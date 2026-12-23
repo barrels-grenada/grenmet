@@ -1,6 +1,8 @@
 """On-site push agents: pairing, heartbeat and revocation (#1314)."""
 
 import asyncio
+import logging
+import os
 from collections import Counter
 from collections.abc import Callable
 from datetime import timedelta
@@ -8,10 +10,15 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import func, select, update
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from alembic.script import ScriptDirectory
+from sqlalchemy import Connection, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.config import settings
 from src.organisations import push_agents
 from src.organisations.config import organisations_settings
 from src.organisations.models import (
@@ -23,8 +30,10 @@ from src.organisations.models import (
 )
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
+from tests.database_target import require_owned_database
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
+from tests.utils.lock_waits import wait_until_blocked
 
 URL = "/api/v1/organisations"
 CODES = f"{URL}/admin/push-agents/pairing-codes"
@@ -440,3 +449,276 @@ async def test_pairing_and_revocation_are_audited_without_secrets(
         assert secret not in dump
     assert created["code"] not in dump
     assert paired["device_token"] not in dump
+
+
+async def test_equipment_migration_preserves_existing_codes_and_devices(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, org = await _setup(db_async)
+    await _paired(async_client, headers, org)
+    require_owned_database(settings.POSTGRES_DB, os.environ)
+
+    def round_trip(connection: Connection) -> None:
+        revision = ScriptDirectory.from_config(Config("alembic.ini")).get_revision(
+            "orgpushpurpose20261223"
+        )
+        assert revision is not None
+        # Keep the prepared statement's result type stable across schema changes.
+        code = text("SELECT to_jsonb(c) FROM org.push_agent_pairing_code c")
+        device = text("SELECT to_jsonb(d) FROM org.push_agent_device d")
+        binding = {"purpose": None, "binding_id": None}
+        added = {
+            code: {**binding, "cancelled_at": None},
+            device: {
+                **binding,
+                "last_upload_at": None,
+                "pending_count": None,
+                "oldest_pending_at": None,
+            },
+        }
+        before = {q: connection.execute(q).scalar_one() for q in added}
+        with Operations.context(MigrationContext.configure(connection)):
+            revision.module.downgrade()
+            for query, fields in added.items():
+                old = connection.execute(query).scalar_one()
+                assert old.keys().isdisjoint(fields)
+                assert old | fields == before[query]
+            revision.module.upgrade()
+            for query in added:
+                assert connection.execute(query).scalar_one() == before[query]
+
+    try:
+        await (await db_async.connection()).run_sync(round_trip)
+    finally:
+        await db_async.rollback()
+
+
+async def test_only_the_issuer_sets_the_device_binding(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger=push_agents.__name__)
+    headers, org = await _setup(db_async)
+    binding = {"purpose": "station_readings", "binding_id": "station-1"}
+    for invalid in (
+        {"purpose": "station_readings"},
+        {"binding_id": "station-1"},
+        {**binding, "purpose": "unknown"},
+        {**binding, "binding_id": " "},
+        {**binding, "binding_id": "invalid\x00id"},
+        {"extra": True},
+    ):
+        response = await async_client.post(
+            CODES,
+            headers=headers,
+            json={"organisation_id": org.id, "label": "Device", **invalid},
+        )
+        assert response.status_code == 422
+
+    created = await _code(async_client, headers, org, **binding)
+    code = created["code"]
+    refused = await async_client.post(PAIR, json={"code": code, **binding})
+    assert refused.status_code == 422
+    assert code not in refused.text
+    paired = await _pair(async_client, code)
+    assert paired.status_code == 201
+    assert (await _pair(async_client, code)).status_code == 409
+    refused = await async_client.post(
+        HEARTBEAT,
+        headers=_bearer(paired.json()["device_token"]),
+        json={"binding_id": "station-2"},
+    )
+    assert refused.status_code == 422
+    listed = await async_client.get(DEVICES, headers=headers)
+    [device] = listed.json()["data"]
+    for row in (created, paired.json(), device):
+        assert row["purpose"] == binding["purpose"]
+        assert row["binding_id"] == binding["binding_id"]
+    used = await async_client.post(f"{CODES}/{created['id']}/cancel", headers=headers)
+    assert used.status_code == 409
+    assert code not in used.text
+    for record in caplog.records:
+        for secret in (code, paired.json()["device_token"]):
+            assert secret not in str(vars(record))
+            assert push_agents.hash_secret(secret) not in str(vars(record))
+
+
+async def test_only_open_codes_are_listed_without_secrets(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, org = await _setup(db_async)
+    await _paired(async_client, headers, org)
+    expired = await _code(async_client, headers, org)
+    await db_async.execute(
+        update(PushAgentPairingCode)
+        .where(PushAgentPairingCode.id == expired["id"])
+        .values(expires_at=utc_now() - timedelta(minutes=1))
+    )
+    await db_async.commit()
+    await _code(async_client, headers, await make_org(db_async, "Other"))
+    issuer = await make_user(db_async, superuser=True)
+    created = await _code(
+        async_client,
+        headers_for(issuer),
+        org,
+        purpose="station_readings",
+        binding_id="station-1",
+    )
+    legacy = await _code(async_client, headers, org)
+    params = {"organisation_id": org.id, "page": 2, "size": 1}
+    response = await async_client.get(CODES, headers=headers, params=params)
+    assert response.status_code == 200
+    page = response.json()
+    assert (page["count"], page["page"], page["size"]) == (2, 2, 1)
+    [row] = page["data"]
+    assert row["id"] == created["id"]
+    assert row["label"] == created["label"]
+    assert row["purpose"] == "station_readings"
+    assert row["binding_id"] == "station-1"
+    assert row["created_by_user_id"] == str(issuer.id)
+    assert row["expires_at"] == created["expires_at"]
+    assert "code" not in row
+    assert "code_hash" not in row
+    assert created["code"] not in response.text
+    assert push_agents.hash_secret(created["code"]) not in response.text
+    assert (await _pair(async_client, legacy["code"])).status_code == 201
+
+
+async def test_cancel_once_is_audited_and_prevents_pairing(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger=push_agents.__name__)
+    headers, org = await _setup(db_async)
+    created = await _code(async_client, headers, org)
+    admin = await make_user(db_async, superuser=True)
+    cancel = f"{CODES}/{created['id']}/cancel"
+    first = await async_client.post(cancel, headers=headers_for(admin))
+    assert first.status_code == 200
+    assert first.json()["cancelled_at"]
+    again = await async_client.post(cancel, headers=headers)
+    assert again.status_code == 200
+    assert again.json() == first.json()
+    assert (await async_client.get(CODES, headers=headers)).json()["count"] == 0
+    refused = await _pair(async_client, created["code"])
+    assert refused.status_code == 410
+    missing = await async_client.post(f"{CODES}/unknown/cancel", headers=headers)
+    assert missing.status_code == 404
+
+    [entry] = (
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.record_type == "organisation_push_agent_pairing_code",
+                AuditEntry.record_id == created["id"],
+                AuditEntry.action == "update",
+            )
+        )
+    ).all()
+    assert entry.actor_user_id == admin.id
+    assert {change["field"] for change in entry.changes} == {"cancelled_at"}
+    logs = " ".join(str(vars(record)) for record in caplog.records)
+    for result in (first.text, refused.text, str(entry.changes), logs):
+        assert created["code"] not in result
+        assert push_agents.hash_secret(created["code"]) not in result
+
+
+async def test_pair_and_cancel_wait_on_the_same_code_and_only_one_wins(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, org = await _setup(db_async)
+    created = await _code(async_client, headers, org)
+    code_id = created["id"]
+    # Each request has its own session. Hold both at the code row before racing.
+    await db_async.get(PushAgentPairingCode, code_id, with_for_update=True)
+    async with asyncio.TaskGroup() as tasks:
+        pair = tasks.create_task(_pair(async_client, created["code"]))
+        cancel = tasks.create_task(
+            async_client.post(f"{CODES}/{code_id}/cancel", headers=headers)
+        )
+        await wait_until_blocked(count=2)
+        await db_async.commit()
+    outcome = (pair.result().status_code, cancel.result().status_code)
+    assert outcome in {(201, 409), (410, 200)}
+    row = await db_async.get(PushAgentPairingCode, code_id, populate_existing=True)
+    assert row is not None
+    assert (row.used_at is not None) == (outcome[0] == 201)
+    assert (row.cancelled_at is not None) == (outcome[1] == 200)
+    devices = await db_async.scalar(
+        select(func.count()).where(PushAgentDevice.pairing_code_id == code_id)
+    )
+    assert devices == (1 if row.used_at else 0)
+
+
+async def test_code_list_and_cancel_require_permission_and_feature(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    headers, org = await _setup(db_async)
+    created = await _code(async_client, headers, org)
+    cancel = f"{CODES}/{created['id']}/cancel"
+    plain = headers_for(await make_user(db_async))
+    assert (await async_client.get(CODES, headers=plain)).status_code == 403
+    assert (await async_client.post(cancel, headers=plain)).status_code == 403
+    monkeypatch.setattr(organisations_settings, "ORG_PUSH_AGENTS_ENABLED", False)
+    assert (await async_client.get(CODES, headers=headers)).status_code == 404
+    assert (await async_client.post(cancel, headers=headers)).status_code == 404
+
+
+async def test_unbound_device_reports_backlog_and_omitted_fields_stay_put(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, org = await _setup(db_async)
+    paired = await _paired(async_client, headers, org)
+    assert paired["purpose"] is None
+    assert paired["binding_id"] is None
+    token = _bearer(paired["device_token"])
+    [before] = (await async_client.get(DEVICES, headers=headers)).json()["data"]
+    assert before["pending_count"] is None
+    assert before["oldest_pending_at"] is None
+    for body in (
+        {"pending_count": 1_000_000, "oldest_pending_at": "2025-01-01T10:00:00-04:00"},
+        {},
+    ):
+        beat = await async_client.post(HEARTBEAT, headers=token, json=body)
+        assert beat.status_code == 200
+    [row] = (await async_client.get(DEVICES, headers=headers)).json()["data"]
+    assert row["purpose"] is None
+    assert row["binding_id"] is None
+    assert row["pending_count"] == 1_000_000
+    assert row["oldest_pending_at"] == "2025-01-01T14:00:00Z"
+    assert row["last_upload_at"] is None
+    cleared = await async_client.post(
+        HEARTBEAT, headers=token, json={"pending_count": 0, "oldest_pending_at": None}
+    )
+    assert cleared.status_code == 200
+    [row] = (await async_client.get(DEVICES, headers=headers)).json()["data"]
+    assert row["pending_count"] == 0
+    assert row["oldest_pending_at"] is None
+
+
+async def test_heartbeat_validates_backlog_and_rejects_upload_time(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, org = await _setup(db_async)
+    paired = await _paired(async_client, headers, org)
+    token = _bearer(paired["device_token"])
+    for invalid in (
+        {"pending_count": -1},
+        {"pending_count": 1_000_001},
+        {"pending_count": True},
+        {"oldest_pending_at": 1},
+        {"oldest_pending_at": "2025-01-01T12:00:00"},
+        {"oldest_pending_at": (utc_now() + timedelta(minutes=11)).isoformat() + "Z"},
+        {"last_upload_at": "2025-01-01T12:00:00Z"},
+    ):
+        response = await async_client.post(HEARTBEAT, headers=token, json=invalid)
+        assert response.status_code == 422
+        assert paired["device_token"] not in response.text
+    edge = (utc_now() + timedelta(minutes=10)).isoformat() + "Z"
+    response = await async_client.post(
+        HEARTBEAT, headers=token, json={"oldest_pending_at": edge}
+    )
+    assert response.status_code == 200

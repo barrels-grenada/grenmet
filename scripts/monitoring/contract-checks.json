@@ -437,6 +437,10 @@
         "reason": "reads every membership, employment, contact and role assignment row for an ADR-0088 audit; run on demand, not nightly"
       },
       {
+        "path": "/api/v1/organisations/admin/push-agents/pairing-codes",
+        "reason": "returns 404 when ORG_PUSH_AGENTS_ENABLED is off, so the sweep cannot judge it"
+      },
+      {
         "path": "/api/v1/monitoring/admin/freshness/probe",
         "reason": "takes its own probe secret and is rate limited; Better Stack checks it"
       },

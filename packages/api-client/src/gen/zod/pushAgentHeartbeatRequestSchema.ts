@@ -8,7 +8,7 @@ import * as z from "zod";
 /**
  * PushAgentHeartbeatRequest
  */
-export const pushAgentHeartbeatRequestSchema = z.object({
+export const pushAgentHeartbeatRequestSchema = z.strictObject({
   /**
    * Agent Version
    */
@@ -21,5 +21,18 @@ export const pushAgentHeartbeatRequestSchema = z.object({
         .regex(/^[\w.+-]+$/),
       z.null().nullable(),
     ])
+    .optional(),
+  /**
+   * Pending Count
+   */
+  pending_count: z
+    .union([z.int().min(0).max(1000000), z.null().nullable()])
+    .optional(),
+  /**
+   * Oldest Pending At
+   * Time with a zone, at most ten minutes ahead. Send null to clear.
+   */
+  oldest_pending_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional(),
 });

@@ -4,11 +4,12 @@
  */
 
 import * as z from "zod";
+import { pushAgentPurposeSchema } from "./pushAgentPurposeSchema.js";
 
 /**
  * PushAgentPairingCodeCreate
  */
-export const pushAgentPairingCodeCreateSchema = z.object({
+export const pushAgentPairingCodeCreateSchema = z.strictObject({
   /**
    * Organisation Id
    */
@@ -18,6 +19,21 @@ export const pushAgentPairingCodeCreateSchema = z.object({
    * What the device is, for example `Terminal 1, arrivals hall`.
    */
   label: z.string().min(1).max(120),
+  purpose: z.union([pushAgentPurposeSchema, z.null().nullable()]).optional(),
+  /**
+   * Binding Id
+   * Station id for station_readings.
+   */
+  binding_id: z
+    .union([
+      z
+        .string()
+        .min(1)
+        .max(100)
+        .regex(/^[^\x00]+$/),
+      z.null().nullable(),
+    ])
+    .optional(),
   /**
    * Expires In Minutes
    * How long the code works, in minutes (at most 48 hours).

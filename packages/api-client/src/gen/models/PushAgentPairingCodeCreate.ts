@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { PushAgentPurpose } from "./PushAgentPurpose.js";
+
 export type PushAgentPairingCodeCreate = {
   /**
    * @maxLength 100
@@ -14,6 +16,11 @@ export type PushAgentPairingCodeCreate = {
    * @maxLength 120
    */
   label: string;
+  purpose?: PushAgentPurpose | null;
+  /**
+   * @description Station id for station_readings.
+   */
+  binding_id?: string | null;
   /**
    * @description How long the code works, in minutes (at most 48 hours).
    * @minimum 5

@@ -2,16 +2,12 @@
 
 Two zones (ADR-0025):
 
-- ``admin``: a platform administrator makes a one-time pairing code for one
-  organisation, lists the paired devices with their last heartbeat, and revokes a
-  device. One global key per action (``organisations.push_agents.*``, declared in
-  ``src/auth/register.py``); making a code and revoking a device also need a fresh
-  step-up, as API key revocation does.
+- ``admin``: a platform administrator issues, lists and cancels pairing codes
+  and lists and revokes devices. Writes require a fresh step-up.
 - ``public``: the agent exchanges the code for its device token, then sends a
   heartbeat every five minutes with ``Authorization: Bearer bdt_...``.
 
-While ``ORG_PUSH_AGENTS_ENABLED`` is off, code creation, pairing and heartbeats
-answer 404; listing and revoking always work, so a device can be stopped at any time.
+While ``ORG_PUSH_AGENTS_ENABLED`` is off, only device listing and revocation work.
 """
 
 from typing import Annotated, Any
@@ -30,24 +26,29 @@ from src.dependencies import (
 from src.models import ApiError
 from src.openapi_responses import (
     AUTHENTICATED,
+    CONFLICT,
     NOT_FOUND,
     RateLimitedBody,
     ResponseMap,
 )
 from src.pagination import PaginationDep
 from src.rate_limit import limiter, visitor_address
+from src.utils.query_types import SqlText
 
 from . import push_agents
 from .exceptions import PushAgentRateLimitedError
-from .models import PushAgentDevice
+from .models import PushAgentDevice, PushAgentPurpose
 from .schemas import (
     PushAgentDeviceListPublic,
     PushAgentDevicePublic,
     PushAgentHeartbeatPublic,
     PushAgentHeartbeatRequest,
     PushAgentPaired,
+    PushAgentPairingCodeCancelled,
     PushAgentPairingCodeCreate,
     PushAgentPairingCodeCreated,
+    PushAgentPairingCodeListPublic,
+    PushAgentPairingCodePublic,
     PushAgentPairingRequest,
 )
 
@@ -98,7 +99,10 @@ PAIRING_RESPONSES: ResponseMap = {
     401: {"model": ApiError, "description": "The pairing code is not recognised"},
     403: {"model": ApiError, "description": "The organisation is suspended"},
     409: {"model": ApiError, "description": "The pairing code has already been used"},
-    410: {"model": ApiError, "description": "The pairing code has expired"},
+    410: {
+        "model": ApiError,
+        "description": "The pairing code expired or was cancelled",
+    },
 }
 DEVICE_RESPONSES: ResponseMap = {
     401: {
@@ -162,6 +166,8 @@ CurrentDevice = Annotated[PushAgentDevice, Depends(_current_device)]
     summary="Make a one-time pairing code for an on-site push agent",
     description=(
         "Control plane, needs `organisations.push_agents.pair` and a fresh step-up. "
+        "Set purpose and binding_id together or omit both. Pairing fixes both "
+        "on the device. "
         "The code is shown once, works once and expires (default one hour, at most "
         "48 hours). 404 while push agents are off or the organisation is unknown; "
         "403 for a suspended organisation."
@@ -180,6 +186,8 @@ async def create_push_agent_pairing_code(
         admin,
         organisation_id=body.organisation_id,
         label=body.label,
+        purpose=body.purpose,
+        binding_id=body.binding_id,
         expires_in_minutes=body.expires_in_minutes,
     )
     await session.commit()
@@ -187,10 +195,74 @@ async def create_push_agent_pairing_code(
         id=row.id,
         organisation_id=row.organisation_id,
         label=row.label,
+        purpose=body.purpose,
+        binding_id=row.binding_id,
+        created_by_user_id=row.created_by_user_id,
         code=code,
         expires_at=row.expires_at,
         created_at=row.created_at,
     )
+
+
+@router.get(
+    "/admin/push-agents/pairing-codes",
+    response_model=PushAgentPairingCodeListPublic,
+    status_code=status.HTTP_200_OK,
+    summary="List open push agent pairing codes",
+    description=(
+        "Needs `organisations.push_agents.read`. Lists unused, unexpired codes "
+        "that have not been cancelled. Filter with `organisation_id`. "
+        "Never returns the code or its hash."
+    ),
+    responses={**AUTHENTICATED, **FEATURE_OFF},
+)
+async def list_push_agent_pairing_codes(
+    *,
+    session: SessionDep,
+    _admin: DeviceReader,
+    pagination: PaginationDep,
+    organisation_id: Annotated[SqlText | None, Query(max_length=100)] = None,
+) -> Any:
+    push_agents.require_enabled()
+    rows, total = await push_agents.list_pairing_codes(
+        session,
+        organisation_id=organisation_id,
+        skip=pagination.skip,
+        limit=pagination.limit,
+    )
+    return PushAgentPairingCodeListPublic(
+        data=[
+            PushAgentPairingCodePublic.model_validate(row, from_attributes=True)
+            for row in rows
+        ],
+        count=total,
+        page=pagination.page,
+        size=pagination.size,
+    )
+
+
+@router.post(
+    "/admin/push-agents/pairing-codes/{code_id}/cancel",
+    response_model=PushAgentPairingCodeCancelled,
+    status_code=status.HTTP_200_OK,
+    summary="Cancel an unused push agent pairing code",
+    description=(
+        "Needs `organisations.push_agents.revoke` and a fresh step-up. "
+        "Repeating the request returns the first cancellation time. "
+        "409 for a used code, 404 for an unknown code or while switched off."
+    ),
+    responses={**AUTHENTICATED, **NOT_FOUND, **CONFLICT},
+)
+async def cancel_push_agent_pairing_code(
+    *,
+    session: SessionDep,
+    admin: DeviceRevoker,
+    code_id: Annotated[SqlText, Path(max_length=100)],
+) -> Any:
+    push_agents.require_enabled()
+    row = await push_agents.cancel_pairing_code(session, admin, code_id=code_id)
+    await session.commit()
+    return row
 
 
 @router.get(
@@ -199,7 +271,8 @@ async def create_push_agent_pairing_code(
     summary="List paired on-site push agents",
     description=(
         "Control plane, needs `organisations.push_agents.read`. Shows each device's "
-        "last heartbeat; filter with `organisation_id`. Never returns a token."
+        "purpose, binding, last heartbeat, last upload and reported backlog. "
+        "Filter with `organisation_id`. Never returns a token."
     ),
     responses={**AUTHENTICATED},
 )
@@ -257,8 +330,8 @@ async def revoke_push_agent_device(
     description=(
         "No account: the code is the proof. Returns the device token once. Limited to "
         "10 attempts a minute per address. 401 for an unknown code, 409 for a used "
-        "one, 410 for an expired one, 403 for a suspended organisation (the code is "
-        "not spent)."
+        "one, 410 for an expired or cancelled one, 403 for a suspended organisation "
+        "(the code is not spent)."
     ),
     responses={**PAIRING_RESPONSES, **FEATURE_OFF, **RATE_LIMITED},
 )
@@ -279,6 +352,8 @@ async def pair_push_agent(
         device_id=device.id,
         organisation_id=device.organisation_id,
         label=device.label,
+        purpose=PushAgentPurpose(device.purpose) if device.purpose else None,
+        binding_id=device.binding_id,
         device_token=token,
         expires_at=device.expires_at,
         heartbeat_interval_seconds=push_agents.HEARTBEAT_INTERVAL_SECONDS,
@@ -292,6 +367,7 @@ async def pair_push_agent(
     description=(
         "Authenticated with `Authorization: Bearer bdt_...` (the device token from "
         "pairing, not a user session). Send one every `heartbeat_interval_seconds`. "
+        "Omit either backlog field to keep its last value or send null to clear it. "
         "A 401 means the device was revoked or expired: stop and wait to be paired "
         "again. Limited to 120 a minute per address, counted before the token is "
         "checked (so bad tokens count too), and 6 a minute per device; 429 past "
@@ -305,9 +381,7 @@ async def push_agent_heartbeat(
     device: CurrentDevice,
     body: PushAgentHeartbeatRequest,
 ) -> Any:
-    received_at = await push_agents.record_heartbeat(
-        session, device, agent_version=body.agent_version
-    )
+    received_at = await push_agents.record_heartbeat(session, device, body)
     await session.commit()
     return PushAgentHeartbeatPublic(
         device_id=device.id,

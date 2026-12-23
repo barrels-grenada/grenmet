@@ -3,10 +3,14 @@
  * Do not edit manually.
  */
 
+import type { PushAgentPurpose } from "./PushAgentPurpose.js";
+
 export type PushAgentPaired = {
   device_id: string;
   organisation_id: string;
   label: string;
+  purpose?: PushAgentPurpose | null;
+  binding_id?: string | null;
   /**
    * @description The device credential, sent as `Authorization: Bearer <token>`. Shown once; only its hash is stored.
    */

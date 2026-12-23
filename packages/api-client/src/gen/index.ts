@@ -876,6 +876,7 @@ export { opslogUpdateLog } from "./clients/opslogUpdateLog.js";
 export { opspictureGetPicture } from "./clients/opspictureGetPicture.js";
 export { organisationsAcceptInvitation } from "./clients/organisationsAcceptInvitation.js";
 export { organisationsAddMemberAdmin } from "./clients/organisationsAddMemberAdmin.js";
+export { organisationsCancelPushAgentPairingCode } from "./clients/organisationsCancelPushAgentPairingCode.js";
 export { organisationsCreateAdminSite } from "./clients/organisationsCreateAdminSite.js";
 export { organisationsCreateApiKey } from "./clients/organisationsCreateApiKey.js";
 export { organisationsCreateInvitation } from "./clients/organisationsCreateInvitation.js";
@@ -902,6 +903,7 @@ export { organisationsListMine } from "./clients/organisationsListMine.js";
 export { organisationsListOrgApiKeys } from "./clients/organisationsListOrgApiKeys.js";
 export { organisationsListOrgSites } from "./clients/organisationsListOrgSites.js";
 export { organisationsListPushAgentDevices } from "./clients/organisationsListPushAgentDevices.js";
+export { organisationsListPushAgentPairingCodes } from "./clients/organisationsListPushAgentPairingCodes.js";
 export { organisationsListRoleBundles } from "./clients/organisationsListRoleBundles.js";
 export { organisationsListTeamMembers } from "./clients/organisationsListTeamMembers.js";
 export { organisationsMyTeamCapabilities } from "./clients/organisationsMyTeamCapabilities.js";
@@ -5820,6 +5822,11 @@ export {
   useOrganisationsAddMemberAdmin,
 } from "./hooks/useOrganisationsAddMemberAdmin.js";
 export {
+  organisationsCancelPushAgentPairingCodeMutationKey,
+  organisationsCancelPushAgentPairingCodeMutationOptions,
+  useOrganisationsCancelPushAgentPairingCode,
+} from "./hooks/useOrganisationsCancelPushAgentPairingCode.js";
+export {
   organisationsCreateAdminSiteMutationKey,
   organisationsCreateAdminSiteMutationOptions,
   useOrganisationsCreateAdminSite,
@@ -5967,6 +5974,12 @@ export {
   organisationsListPushAgentDevicesQueryOptions,
   useOrganisationsListPushAgentDevices,
 } from "./hooks/useOrganisationsListPushAgentDevices.js";
+export type { OrganisationsListPushAgentPairingCodesQueryKey } from "./hooks/useOrganisationsListPushAgentPairingCodes.js";
+export {
+  organisationsListPushAgentPairingCodesQueryKey,
+  organisationsListPushAgentPairingCodesQueryOptions,
+  useOrganisationsListPushAgentPairingCodes,
+} from "./hooks/useOrganisationsListPushAgentPairingCodes.js";
 export type { OrganisationsListRoleBundlesQueryKey } from "./hooks/useOrganisationsListRoleBundles.js";
 export {
   organisationsListRoleBundlesQueryKey,
@@ -8699,9 +8712,14 @@ export type { PushAgentDevicePublic } from "./models/PushAgentDevicePublic.js";
 export type { PushAgentHeartbeatPublic } from "./models/PushAgentHeartbeatPublic.js";
 export type { PushAgentHeartbeatRequest } from "./models/PushAgentHeartbeatRequest.js";
 export type { PushAgentPaired } from "./models/PushAgentPaired.js";
+export type { PushAgentPairingCodeCancelled } from "./models/PushAgentPairingCodeCancelled.js";
 export type { PushAgentPairingCodeCreate } from "./models/PushAgentPairingCodeCreate.js";
 export type { PushAgentPairingCodeCreated } from "./models/PushAgentPairingCodeCreated.js";
+export type { PushAgentPairingCodeListPublic } from "./models/PushAgentPairingCodeListPublic.js";
+export type { PushAgentPairingCodePublic } from "./models/PushAgentPairingCodePublic.js";
 export type { PushAgentPairingRequest } from "./models/PushAgentPairingRequest.js";
+export type { PushAgentPurpose } from "./models/PushAgentPurpose.js";
+export { pushAgentPurpose } from "./models/PushAgentPurpose.js";
 export type { PushKeys } from "./models/PushKeys.js";
 export type { PushSubscribeRequest } from "./models/PushSubscribeRequest.js";
 export type { PushUnsubscribeRequest } from "./models/PushUnsubscribeRequest.js";
@@ -21081,6 +21099,18 @@ export {
   organisationsAddMemberAdminStatus422Schema,
 } from "./zod/organisationsAddMemberAdminSchema.js";
 export {
+  organisationsCancelPushAgentPairingCodeErrorSchema,
+  organisationsCancelPushAgentPairingCodePathCodeIdSchema,
+  organisationsCancelPushAgentPairingCodePathSchema,
+  organisationsCancelPushAgentPairingCodeResponseSchema,
+  organisationsCancelPushAgentPairingCodeStatus200Schema,
+  organisationsCancelPushAgentPairingCodeStatus401Schema,
+  organisationsCancelPushAgentPairingCodeStatus403Schema,
+  organisationsCancelPushAgentPairingCodeStatus404Schema,
+  organisationsCancelPushAgentPairingCodeStatus409Schema,
+  organisationsCancelPushAgentPairingCodeStatus422Schema,
+} from "./zod/organisationsCancelPushAgentPairingCodeSchema.js";
+export {
   organisationsCreateAdminSiteBodySchema,
   organisationsCreateAdminSiteErrorSchema,
   organisationsCreateAdminSiteResponseSchema,
@@ -21405,6 +21435,19 @@ export {
   organisationsListPushAgentDevicesStatus403Schema,
   organisationsListPushAgentDevicesStatus422Schema,
 } from "./zod/organisationsListPushAgentDevicesSchema.js";
+export {
+  organisationsListPushAgentPairingCodesErrorSchema,
+  organisationsListPushAgentPairingCodesQueryOrganisationIdSchema,
+  organisationsListPushAgentPairingCodesQueryPageSchema,
+  organisationsListPushAgentPairingCodesQuerySchema,
+  organisationsListPushAgentPairingCodesQuerySizeSchema,
+  organisationsListPushAgentPairingCodesResponseSchema,
+  organisationsListPushAgentPairingCodesStatus200Schema,
+  organisationsListPushAgentPairingCodesStatus401Schema,
+  organisationsListPushAgentPairingCodesStatus403Schema,
+  organisationsListPushAgentPairingCodesStatus404Schema,
+  organisationsListPushAgentPairingCodesStatus422Schema,
+} from "./zod/organisationsListPushAgentPairingCodesSchema.js";
 export {
   organisationsListRoleBundlesErrorSchema,
   organisationsListRoleBundlesHeadersSchema,
@@ -22239,9 +22282,13 @@ export { pushAgentDevicePublicSchema } from "./zod/pushAgentDevicePublicSchema.j
 export { pushAgentHeartbeatPublicSchema } from "./zod/pushAgentHeartbeatPublicSchema.js";
 export { pushAgentHeartbeatRequestSchema } from "./zod/pushAgentHeartbeatRequestSchema.js";
 export { pushAgentPairedSchema } from "./zod/pushAgentPairedSchema.js";
+export { pushAgentPairingCodeCancelledSchema } from "./zod/pushAgentPairingCodeCancelledSchema.js";
 export { pushAgentPairingCodeCreatedSchema } from "./zod/pushAgentPairingCodeCreatedSchema.js";
 export { pushAgentPairingCodeCreateSchema } from "./zod/pushAgentPairingCodeCreateSchema.js";
+export { pushAgentPairingCodeListPublicSchema } from "./zod/pushAgentPairingCodeListPublicSchema.js";
+export { pushAgentPairingCodePublicSchema } from "./zod/pushAgentPairingCodePublicSchema.js";
 export { pushAgentPairingRequestSchema } from "./zod/pushAgentPairingRequestSchema.js";
+export { pushAgentPurposeSchema } from "./zod/pushAgentPurposeSchema.js";
 export { pushKeysSchema } from "./zod/pushKeysSchema.js";
 export { pushSubscribeRequestSchema } from "./zod/pushSubscribeRequestSchema.js";
 export {

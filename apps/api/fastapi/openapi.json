@@ -47660,17 +47660,22 @@
           "organisations-push-agents"
         ],
         "summary": "Make a one-time pairing code for an on-site push agent",
-        "description": "Control plane, needs `organisations.push_agents.pair` and a fresh step-up. The code is shown once, works once and expires (default one hour, at most 48 hours). 404 while push agents are off or the organisation is unknown; 403 for a suspended organisation.",
+        "description": "Control plane, needs `organisations.push_agents.pair` and a fresh step-up. Set purpose and binding_id together or omit both. Pairing fixes both on the device. The code is shown once, works once and expires (default one hour, at most 48 hours). 404 while push agents are off or the organisation is unknown; 403 for a suspended organisation.",
         "operationId": "organisationsCreatePushAgentPairingCode",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PushAgentPairingCodeCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -47684,14 +47689,14 @@
             }
           },
           "422": {
-            "description": "Unprocessable Content",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Content"
           },
           "401": {
             "description": "Missing or invalid credentials",
@@ -47723,12 +47728,208 @@
               }
             }
           }
-        },
+        }
+      },
+      "get": {
+        "tags": [
+          "organisations-push-agents"
+        ],
+        "summary": "List open push agent pairing codes",
+        "description": "Needs `organisations.push_agents.read`. Lists unused, unexpired codes that have not been cancelled. Filter with `organisation_id`. Never returns the code or its hash.",
+        "operationId": "organisationsListPushAgentPairingCodes",
         "security": [
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAgentPairingCodeListPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Push agents are switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/admin/push-agents/pairing-codes/{code_id}/cancel": {
+      "post": {
+        "tags": [
+          "organisations-push-agents"
+        ],
+        "summary": "Cancel an unused push agent pairing code",
+        "description": "Needs `organisations.push_agents.revoke` and a fresh step-up. Repeating the request returns the first cancellation time. 409 for a used code, 404 for an unknown code or while switched off.",
+        "operationId": "organisationsCancelPushAgentPairingCode",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Code Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAgentPairingCodeCancelled"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/organisations/admin/push-agents": {
@@ -47737,7 +47938,7 @@
           "organisations-push-agents"
         ],
         "summary": "List paired on-site push agents",
-        "description": "Control plane, needs `organisations.push_agents.read`. Shows each device's last heartbeat; filter with `organisation_id`. Never returns a token.",
+        "description": "Control plane, needs `organisations.push_agents.read`. Shows each device's purpose, binding, last heartbeat, last upload and reported backlog. Filter with `organisation_id`. Never returns a token.",
         "operationId": "organisationsListPushAgentDevices",
         "security": [
           {
@@ -47920,7 +48121,7 @@
           "organisations-push-agents"
         ],
         "summary": "Pair an on-site push agent with its one-time code",
-        "description": "No account: the code is the proof. Returns the device token once. Limited to 10 attempts a minute per address. 401 for an unknown code, 409 for a used one, 410 for an expired one, 403 for a suspended organisation (the code is not spent).",
+        "description": "No account: the code is the proof. Returns the device token once. Limited to 10 attempts a minute per address. 401 for an unknown code, 409 for a used one, 410 for an expired or cancelled one, 403 for a suspended organisation (the code is not spent).",
         "operationId": "organisationsPairPushAgent",
         "requestBody": {
           "content": {
@@ -47984,7 +48185,7 @@
             }
           },
           "410": {
-            "description": "The pairing code has expired",
+            "description": "The pairing code expired or was cancelled",
             "content": {
               "application/json": {
                 "schema": {
@@ -48030,7 +48231,7 @@
           "organisations-push-agents"
         ],
         "summary": "Report that an on-site push agent is alive",
-        "description": "Authenticated with `Authorization: Bearer bdt_...` (the device token from pairing, not a user session). Send one every `heartbeat_interval_seconds`. A 401 means the device was revoked or expired: stop and wait to be paired again. Limited to 120 a minute per address, counted before the token is checked (so bad tokens count too), and 6 a minute per device; 429 past either.",
+        "description": "Authenticated with `Authorization: Bearer bdt_...` (the device token from pairing, not a user session). Send one every `heartbeat_interval_seconds`. Omit either backlog field to keep its last value or send null to clear it. A 401 means the device was revoked or expired: stop and wait to be paired again. Limited to 120 a minute per address, counted before the token is checked (so bad tokens count too), and 6 a minute per device; 429 past either.",
         "operationId": "organisationsPushAgentHeartbeat",
         "requestBody": {
           "content": {
@@ -161046,6 +161247,27 @@
             "type": "string",
             "title": "Label"
           },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushAgentPurpose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Id"
+          },
           "token_prefix": {
             "type": "string",
             "title": "Token Prefix"
@@ -161089,6 +161311,41 @@
               }
             ],
             "title": "Last Heartbeat At"
+          },
+          "last_upload_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Upload At"
+          },
+          "pending_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Count"
+          },
+          "oldest_pending_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Pending At"
           },
           "revoked_at": {
             "anyOf": [
@@ -161175,8 +161432,35 @@
               }
             ],
             "title": "Agent Version"
+          },
+          "pending_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Count"
+          },
+          "oldest_pending_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Pending At",
+            "description": "Time with a zone, at most ten minutes ahead. Send null to clear."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "PushAgentHeartbeatRequest"
       },
@@ -161193,6 +161477,27 @@
           "label": {
             "type": "string",
             "title": "Label"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushAgentPurpose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Id"
           },
           "device_token": {
             "type": "string",
@@ -161220,6 +161525,25 @@
         ],
         "title": "PushAgentPaired"
       },
+      "PushAgentPairingCodeCancelled": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "cancelled_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cancelled At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "cancelled_at"
+        ],
+        "title": "PushAgentPairingCodeCancelled"
+      },
       "PushAgentPairingCodeCreate": {
         "properties": {
           "organisation_id": {
@@ -161234,6 +161558,31 @@
             "title": "Label",
             "description": "What the device is, for example `Terminal 1, arrivals hall`."
           },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushAgentPurpose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Id",
+            "description": "Station id for station_readings."
+          },
           "expires_in_minutes": {
             "type": "integer",
             "maximum": 2880.0,
@@ -161243,6 +161592,7 @@
             "default": 60
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "organisation_id",
@@ -161264,10 +161614,143 @@
             "type": "string",
             "title": "Label"
           },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushAgentPurpose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Id"
+          },
+          "created_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By User Id"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
           "code": {
             "type": "string",
             "title": "Code",
             "description": "The one-time pairing code. Shown once; only its hash is stored."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organisation_id",
+          "label",
+          "expires_at",
+          "created_at",
+          "code"
+        ],
+        "title": "PushAgentPairingCodeCreated"
+      },
+      "PushAgentPairingCodeListPublic": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PushAgentPairingCodePublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size"
+        ],
+        "title": "PushAgentPairingCodeListPublic"
+      },
+      "PushAgentPairingCodePublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushAgentPurpose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Id"
+          },
+          "created_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By User Id"
           },
           "expires_at": {
             "type": "string",
@@ -161285,11 +161768,10 @@
           "id",
           "organisation_id",
           "label",
-          "code",
           "expires_at",
           "created_at"
         ],
-        "title": "PushAgentPairingCodeCreated"
+        "title": "PushAgentPairingCodePublic"
       },
       "PushAgentPairingRequest": {
         "properties": {
@@ -161314,11 +161796,19 @@
             "title": "Agent Version"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "code"
         ],
         "title": "PushAgentPairingRequest"
+      },
+      "PushAgentPurpose": {
+        "type": "string",
+        "enum": [
+          "station_readings"
+        ],
+        "title": "PushAgentPurpose"
       },
       "PushKeys": {
         "properties": {

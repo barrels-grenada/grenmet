@@ -23,7 +23,7 @@ type OrganisationsListPushAgentDevicesResponses = {
 
 /**
  * `GET /api/v1/organisations/admin/push-agents`
- * @description Control plane, needs `organisations.push_agents.read`. Shows each device's last heartbeat; filter with `organisation_id`. Never returns a token.
+ * @description Control plane, needs `organisations.push_agents.read`. Shows each device's purpose, binding, last heartbeat, last upload and reported backlog. Filter with `organisation_id`. Never returns a token.
  * @summary List paired on-site push agents
  */
 export function organisationsListPushAgentDevices<

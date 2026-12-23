@@ -3,14 +3,15 @@
  * Do not edit manually.
  */
 
+import type { PushAgentPurpose } from "./PushAgentPurpose.js";
+
 export type PushAgentPairingCodeCreated = {
   id: string;
   organisation_id: string;
   label: string;
-  /**
-   * @description The one-time pairing code. Shown once; only its hash is stored.
-   */
-  code: string;
+  purpose?: PushAgentPurpose | null;
+  binding_id?: string | null;
+  created_by_user_id?: string | null;
   /**
    * Format: `date-time`
    */
@@ -19,4 +20,8 @@ export type PushAgentPairingCodeCreated = {
    * Format: `date-time`
    */
   created_at: string;
+  /**
+   * @description The one-time pairing code. Shown once; only its hash is stored.
+   */
+  code: string;
 };

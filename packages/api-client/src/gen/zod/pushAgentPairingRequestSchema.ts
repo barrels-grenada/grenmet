@@ -8,7 +8,7 @@ import * as z from "zod";
 /**
  * PushAgentPairingRequest
  */
-export const pushAgentPairingRequestSchema = z.object({
+export const pushAgentPairingRequestSchema = z.strictObject({
   /**
    * Code
    */

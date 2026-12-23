@@ -171,17 +171,27 @@ export function clean(text, limit = TEXT_LIMIT) {
   return safe.length > limit ? `${safe.slice(0, limit - 1)}…` : safe;
 }
 
+// The merge itself runs as the App barrels-factory (ADR-0084); without its key
+// the wrapper warns and uses the login of `gh`. Reads stay on plain `gh`: an App
+// token cannot answer `gh api user`, which land-flow.mjs needs.
+const GH_AS_APP = fileURLToPath(new URL("./gh-as-app", import.meta.url));
+const APP_WARNING = /^gh-as-app: .*\n?/gmu;
+
 /** Runs `gh`; tests pass their own runner with the same shape. */
 export function defaultGh(args, { input } = {}) {
-  const result = spawnSync("gh", args, {
+  const command = args.includes("--match-head-commit") ? GH_AS_APP : "gh";
+  const result = spawnSync(command, args, {
     encoding: "utf8",
     input,
     maxBuffer: GH_MAX_BUFFER,
     timeout: GH_TIMEOUT_MS,
   });
+  const stderr = result.stderr ?? "";
+  for (const warning of stderr.match(APP_WARNING) ?? [])
+    console.error(warning.trim());
   return {
     status: result.status ?? 1,
-    stderr: result.stderr ?? "",
+    stderr: stderr.replace(APP_WARNING, ""),
     stdout: result.stdout ?? "",
   };
 }
@@ -201,7 +211,7 @@ function ghJson(gh, args, what) {
   }
 }
 
-function reviewedHead(value) {
+export function reviewedHead(value) {
   if (!FULL_SHA.test(value ?? ""))
     throw new Error("--head takes the full 40-character reviewed head sha");
   return value;

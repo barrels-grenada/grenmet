@@ -1,7 +1,16 @@
 import "../lib/pin-repo.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
@@ -16,6 +25,7 @@ import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import {
   classifyPaths,
   clean,
+  defaultGh,
   EXIT,
   evaluate,
   loadPull,
@@ -1660,4 +1670,65 @@ test("a removal followed by a new queue entry or a new commit is not EJECTED", (
 test("an unreadable timeline does not invent an ejection", () => {
   const result = land(["7"], { timelineFails: true });
   assert.ok(!result.text.includes("EJECTED"));
+});
+
+// A fake gh on PATH that says which token it got; no real key is read.
+function asApp(args, { key }) {
+  const root = mkdtempSync(join(tmpdir(), "land-gh-"));
+  const saved = { ...process.env };
+  try {
+    const cache = join(root, "cache");
+    mkdirSync(cache);
+    mkdirSync(join(root, "config"));
+    if (key) {
+      writeFileSync(join(root, "config", "barrels-factory.pem"), "not a key");
+      writeFileSync(
+        join(root, "config", "barrels-factory.json"),
+        JSON.stringify({ app_id: 1, installation_id: 77 })
+      );
+      writeFileSync(
+        join(cache, "token-77.json"),
+        JSON.stringify({
+          expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+          token: "app-token-test",
+        })
+      );
+    }
+    const fake = join(root, "gh");
+    writeFileSync(
+      fake,
+      '#!/bin/sh\necho "token=$GH_TOKEN"\necho "refused" >&2\nexit 1\n'
+    );
+    chmodSync(fake, 0o755);
+    Object.assign(process.env, {
+      GH_TOKEN: "",
+      GRENMET_FACTORY_APP: "on",
+      GRENMET_FACTORY_CACHE_DIR: cache,
+      GRENMET_FACTORY_CONFIG_DIR: join(root, "config"),
+      PATH: `${root}:${process.env.PATH}`,
+    });
+    return defaultGh(args);
+  } finally {
+    for (const name of Object.keys(process.env))
+      if (!(name in saved)) delete process.env[name];
+    Object.assign(process.env, saved);
+    rmSync(root, { force: true, recursive: true });
+  }
+}
+
+test("only the pinned merge command runs as the App, and only where its key exists", () => {
+  const pinned = ["pr", "merge", "7", "--merge", "--match-head-commit", HEAD];
+  assert.equal(asApp(pinned, { key: true }).stdout, "token=app-token-test\n");
+  assert.equal(
+    asApp(["api", "user"], { key: true }).stdout,
+    "token=\n",
+    "an App token cannot answer reads such as gh api user"
+  );
+  const fallback = asApp(pinned, { key: false });
+  assert.equal(fallback.stdout, "token=\n");
+  assert.equal(
+    fallback.stderr,
+    "refused\n",
+    "the wrapper's warning must not hide GitHub's reason"
+  );
 });

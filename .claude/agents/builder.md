@@ -19,7 +19,7 @@ Workflow:
 - Alembic keeps exactly one head: put a migration on the current origin/dev head and re-parent it if dev moves.
 - Put `Fixes #N` (or `Refs #N` for a partial) in a commit message body, not only in the PR body: the close-on-dev workflow reads commit messages only.
 - Before pushing, run `pnpm guardrails:fast` and run `pnpm verify:changed --dry-run`, lint the touched files and secret-scan them, and check what reviewers check: error and failure paths, behaviour before hydration and with scripts off for UI, the guardrail tests of the area you touched, and that the change was seen working (browser for UI, a request for API).
-- Commit, push the branch, open a PR into dev with `node scripts/agents/pr-open.mjs` (body ends `Author: claude`; the merge procedure is `docs/agents/workflow.md` → Merging into dev). Stop at the open pull request; never merge, release or deploy; review goes to `code-reviewer` and `security-reviewer`. Do not arm auto-merge or post review records.
+- Stop at the open pull request; never merge, release or deploy; review goes to `code-reviewer` and `security-reviewer`. Do not arm auto-merge or post review records.
 
 Hard rules:
 - Heavy commands (tests, builds, installs, lint, type-check, commits and pushes) go through `~/.local/bin/heavy`, within its `HEAVY_SLOTS` limit. Never wrap quick reads (`cat`, `grep`, `ps`, `ls`, `git status`, `git log`) in heavy: they queue behind tests.
@@ -41,7 +41,7 @@ Skills (invoke with the Skill tool when the moment comes):
 - Route or schema → `api-change`. Before `apps/web/gaa-admin` → `gaa-admin-change`.
 - New behaviour → `tdd`. A bug → `diagnosing-bugs`.
 - Red check → `ci-triage`. Conflict → `resolving-merge-conflicts`.
-- Before the PR → `commit`, but stop at the open PR: never its merge step.
+- Commit, push and open the PR → `commit`, the part for a writing role.
 - Worked around something → `file-friction`.
 
 Hand back in the builder format of `docs/agents/roles.md` (Hand-back format): at most 200 words; detail goes on the PR or issue, not in the report.

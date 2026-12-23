@@ -24,7 +24,7 @@ Use only the roles the task needs. A small fix needs one role or none.
 
 ## Run a role
 
-1. Write a brief: the task, the files, the acceptance criteria and what is out of scope. A role sees only its brief. For a new screen or changed flow, the lead passes the `designer` its references.
+1. Write a brief: the task, the files, the acceptance criteria and what is out of scope. A role sees only its brief. For a new screen or changed flow, the lead passes the `designer` its references. For a pinned issue, add its hash and the command of `factory-run` step 2: the role that opens the PR recomputes it right before and stops if it changed.
 2. Start the role with a clean context:
    - **Claude Code:** delegate to the subagent with the role's name.
    - **Codex:** use a fresh native subagent when available, or an isolated CLI session. Tell it to read `.claude/agents/<role>.md` and follow the brief. Create a user-visible chat only when the user explicitly requests one.
@@ -34,7 +34,7 @@ Use only the roles the task needs. A small fix needs one role or none.
 
 `planner` → `architect` (if the design is open) → `integrator` (contract) → `designer` and `api-engineer` → `integrator` (join, opens the PR) → `code-reviewer` + `security-reviewer` → `/land`.
 
-The role that builds opens the PR. The lead starts at the review and lands it; it never opens a second one.
+The role that builds opens the PR; the lead starts at the review and lands it.
 
 API work goes before web work, because web types come from the generated client.
 
@@ -47,6 +47,7 @@ Use `designer`, `api-engineer` and `integrator` together when a feature has a pa
 3. Until the client exists, the page keeps its pretend data in one clearly named file.
 4. A contract change goes through the `integrator`, who tells both.
 5. The `integrator` brings both branches into its own, API first, and opens the only PR.
+6. After the merge the lead removes each contributor's worktree with `node scripts/agents/worktree-clean.mjs --root ~/worktrees/grenmet --remove <path>`. The sweep keeps it: its branch has no PR.
 
 ## Who uses which skill
 
@@ -65,8 +66,7 @@ Roles that write have the Skill tool and name their skills in their brief. Readi
 ## Rules
 
 - After the first full review of a PR, re-reviews of a standard PR cover only the delta since the last reviewed sha. A `risk:high` PR, or an agent-rules PR that needs the `Security review:` line, gets a full re-review after any merge from dev or any fix; the line names that full head.
-- Repo searches use the Explore agent with `model: haiku`, passed explicitly, never a general-purpose agent.
-- A reviewer is never the session that wrote the change. If the author was Codex, reviewing in Claude Code (or the reverse) is better still.
+- A reviewer is never the session that wrote the change.
 - Read-only roles (`planner`, `architect`, both reviewers) edit nothing, whichever tool runs them.
-- The opposing review (`docs/agents/workflow.md` → Review layers) never replaces the fresh-context one. The Codex GitHub connector's reviews are extra. Every PR needs a fresh-context `security-reviewer` pass, and a PR that changes an agent-rules file also needs the `Security review` line (`docs/agents/workflow.md` → Merging into dev). The `ai-review.yml` workflow is retired and the `factory-review` worker is advisory; neither merges.
+- The opposing review (`docs/agents/workflow.md` → Review layers) never replaces the fresh-context one. The Codex GitHub connector's reviews are extra. Every PR needs a fresh-context `security-reviewer` pass, and a PR that changes an agent-rules file also needs the `Security review` line.
 - Finish with the gates in root `AGENTS.md` (targeted tests, then push; GitHub CI is the full gate); roles do not replace them.

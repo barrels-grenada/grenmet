@@ -47,7 +47,7 @@ An orchestrating session hands each builder `.claude/agents/builder.md` as its b
 
 ### Choosing the model
 
-The role sets the model and effort in its brief's frontmatter, so nobody switches by hand; `scripts/guardrails/agent-roles.test.mjs` checks that this table and the briefs agree and that no brief uses `inherit` (a builder on `inherit` ran on the orchestrator's most expensive model, 5 Dec 2026). The rule (owner, 24 Oct 2026, kept 6 Dec 2026): Haiku for web work, Sonnet for Python, database and general building, Fable for design (`architect`), Opus for security review. Code review stays on Sonnet. Codex runs on `gpt-6.3-astra` at high effort. See #2752 for the original role decisions.
+The role sets the model and effort in its brief's frontmatter, so nobody switches by hand; `scripts/guardrails/agent-roles.test.mjs` checks that this table and the briefs agree and that no brief uses `inherit`. The rule (owner, 24 Oct 2026, kept 6 Dec 2026): designer: Opus (owner, 22 December 2026: best model per task), Sonnet for Python, database and general building, Fable for design (`architect`), Opus for security review. Code review stays on Sonnet. Codex runs on `gpt-6.3-astra` at high effort. See #2752 for the original role decisions.
 
 Raise the tier, never lower it, by passing `model` or `effort` when the orchestrator starts the agent:
 

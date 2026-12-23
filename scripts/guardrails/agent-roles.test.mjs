@@ -223,6 +223,8 @@ const SKILL_PATH = /`\.claude\/skills\/([a-z-]+)\/SKILL\.md`/gu;
 const LEAD_TABLE = /## Who uses which skill\n([\s\S]*?)\n## /u;
 const MAX_SKILL_LINES = 5;
 const LIST_SEPARATORS = /[[\],\s]+/u;
+// The skills a role may load at the start; every other role loads none.
+const PRELOADED = { "api-engineer": ["api-change"] };
 const names = (text, pattern) => [...text.matchAll(pattern)].map((m) => m[1]);
 const skillLines = (body) =>
   (SKILLS_PART.exec(body)?.[1] ?? "").trim().split("\n").filter(Boolean);
@@ -260,9 +262,10 @@ test("writing roles have the Skill tool and a short Skills part; reading roles h
     const writes = WRITING_ROLES.includes(fields.name);
     assert.equal(writes, !READ_ONLY_ROLES.has(fields.name), fields.name);
     assert.equal(has, writes, `${fields.name}: Skill tool`);
-    assert.ok(
-      writes || fields.skills === undefined,
-      `${fields.name}: a reading role loads no skills in its frontmatter`
+    assert.deepEqual(
+      (fields.skills ?? "").split(LIST_SEPARATORS).filter(Boolean),
+      PRELOADED[fields.name] ?? [],
+      `${fields.name}: skills loaded at the start`
     );
     const count = skillLines(body).length;
     assert.ok(

@@ -30,6 +30,8 @@ const CANNOT_READ = /cannot read/u;
 const POSITIVE = /positive/u;
 const REPO_RULE = /owner\/name/u;
 const UNEXPECTED = /unexpected/u;
+const NEEDS_HEAD = /--head <full reviewed sha> is needed/u;
+const FULL_HEAD = /full 40-character/u;
 const SUMMARY =
   /^LAND-SUMMARY pr=7 head=a{40} ci_rounds=0 review_rounds=0 wall=\d+s outcome=merged$/u;
 const MAIN_CHECKOUT = /main checkout/u;
@@ -193,8 +195,9 @@ function harness(overrides = {}, { land, cleaner } = {}) {
   const out = [];
   let clock = 0;
   const landCalls = [];
+  // A merge needs the reviewed head; a test that is about its absence calls run.
   const code = (argv) =>
-    run(argv, {
+    run(argv.includes("--head") ? argv : [...argv, "--head", HEAD], {
       clean: cleaner ?? (() => ({ removed: ["node_modules"], why: "" })),
       gh: fake.gh,
       planOf: () => buildPlan,
@@ -404,6 +407,30 @@ test("dry run asks land for the gate only and merges nothing", () => {
   assert.equal(merges(h.calls).length, 0);
 });
 
+test("without the reviewed head a run stops before it reads or changes anything", () => {
+  const { calls, gh } = fakeGh();
+  let landed = false;
+  const land = () => {
+    landed = true;
+    return EXIT.READY;
+  };
+  assert.throws(
+    () => run(["7"], { gh, land, log: () => undefined }),
+    NEEDS_HEAD
+  );
+  assert.throws(() => parseArgs(["7", "--head", "abc1234"]), FULL_HEAD);
+  assert.equal(calls.length, 0);
+  assert.equal(landed, false);
+});
+
+test("the reviewed head is passed on to land, not the head read from the PR", () => {
+  const h = harness();
+  h.code(["7", "--head", H1]);
+  const args = h.landCalls[0];
+  assert.ok(args.includes("--merge"));
+  assert.equal(args[args.indexOf("--head") + 1], H1);
+});
+
 test("a full run merges through land, checks dev, cleans and summarises", () => {
   const cleaned = [];
   const h = harness(
@@ -593,7 +620,7 @@ test("a head that changed during the run blocks", () => {
 
 test("an unreadable PR waits, it is not a usage error", () => {
   const out = [];
-  const code = run(["7"], {
+  const code = run(["7", "--head", HEAD], {
     gh: () => ({ status: 1, stderr: "x", stdout: "" }),
     log: (text) => out.push(text),
     now: () => 0,

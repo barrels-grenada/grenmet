@@ -3,10 +3,14 @@
 // step, no model calls. It wraps scripts/agents/land.mjs (verdict, review
 // gate, pinned merge) with the steps the orchestrating session did by hand.
 //
-// Usage: node scripts/agents/land-flow.mjs <pr> [--dry-run] [--no-clean]
+// Usage: node scripts/agents/land-flow.mjs <pr> --head <full reviewed sha>
+//          [--dry-run] [--no-clean]
 //          [--wait-minutes N] [--poll-seconds N] [--worktree <path>]
 //          [--repo owner/name] [--tokens-file <json>] [--trust login,login]
 //          [--no-ui-check "<reason>"]
+//
+// --head is the sha in the review records; land.mjs refuses any other head.
+// Without it the flow stops (exit 2), except with --dry-run.
 //
 // Steps, in order (each prints `[step] ...`):
 //   ci      wait for CI on the head in bounded foreground polls (never a
@@ -66,6 +70,7 @@ import {
   EXIT as LAND_EXIT,
   run as landRun,
   loadPull,
+  reviewedHead,
   summariseChecks,
 } from "./land.mjs";
 import {
@@ -134,6 +139,9 @@ function positive(value, name) {
 
 // Flags that take the next argument: each sets its option from that value.
 const VALUE_OPTIONS = {
+  "--head": (options, value) => {
+    options.head = reviewedHead(value);
+  },
   "--no-ui-check": (options, value) => {
     const reason = (value ?? "").trim();
     if (!reason || reason.startsWith("--"))
@@ -972,6 +980,7 @@ function mergeStop(ctx, { find, gate, land }) {
       "--repo",
       options.repo,
       options.dryRun ? "--gate" : "--merge",
+      ...(options.head ? ["--head", options.head] : []),
     ],
     {
       find,
@@ -1140,6 +1149,10 @@ export function run(
   } = {}
 ) {
   const options = parseArgs(argv);
+  if (!(options.head || options.dryRun))
+    throw new Error(
+      "--head <full reviewed sha> is needed to merge; take it from the review records"
+    );
   const ctx = startFlow(options, { gh, log, wait, now });
   if (options.dryRun)
     ctx.say("plan", "dry run: nothing is posted, merged or removed");
@@ -1180,7 +1193,7 @@ if (invokedDirectly()) {
       `land-flow: ${error instanceof Error ? error.message : error}`
     );
     console.error(
-      "Usage: node scripts/agents/land-flow.mjs <pr> [--dry-run] [--no-clean] [--wait-minutes N] [--poll-seconds N] [--worktree <path>] [--repo owner/name] [--tokens-file <json>] [--trust login,login] [--no-ui-check <reason>]"
+      "Usage: node scripts/agents/land-flow.mjs <pr> --head <full reviewed sha> [--dry-run] [--no-clean] [--wait-minutes N] [--poll-seconds N] [--worktree <path>] [--repo owner/name] [--tokens-file <json>] [--trust login,login] [--no-ui-check <reason>]"
     );
     process.exitCode = EXIT.USAGE;
   }

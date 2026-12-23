@@ -269,8 +269,12 @@ def _filed(
 
     async def check(session: AsyncSession, actor: User, entity_id: str) -> bool:
         record_id = parse_uuid(entity_id)
-        record = await session.get(model, record_id) if record_id else None
-        if record is None or record_id is None:
+        if record_id is None:
+            return False
+        record: AttendanceRecord | StatusReport | Timesheet | None = await session.get(
+            model, record_id
+        )
+        if record is None:
             return False
         if getattr(record, owner_attr) == actor.id:
             return True

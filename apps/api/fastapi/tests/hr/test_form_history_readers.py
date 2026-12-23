@@ -179,6 +179,42 @@ async def test_a_named_approver_reads_attendance_only_while_they_work_there(
     assert await _history(db_async, approver, "attendance", record_id) is None
 
 
+@pytest.mark.parametrize(
+    "status", [EmploymentStatus.TERMINATED, EmploymentStatus.INACTIVE]
+)
+async def test_whoever_approved_a_step_reads_its_history_only_while_they_work_there(
+    db_async: AsyncSession, status: EmploymentStatus
+) -> None:
+    """Recorded as the approver of a role's step, not named for it."""
+    employee, record = await _attendance(db_async)
+    record_id = record.id
+    await attendance.submit_attendance(
+        session=db_async,
+        current_user=employee,
+        attendance_id=record_id,
+        expected_revision=1,
+    )
+    approver = await _reader(db_async, record.department_id, "workflow.instance.view")
+    step = await db_async.scalar(
+        select(WorkflowStepInstance).where(
+            WorkflowStepInstance.workflow_instance_id == record.workflow_instance_id
+        )
+    )
+    assert step is not None
+    step.approver_user_id = approver.id
+    await db_async.commit()
+    assert await _history(db_async, approver, "attendance", record_id) is not None
+
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == approver.id)
+        .values(status=status)
+    )
+    await db_async.commit()
+
+    assert await _history(db_async, approver, "attendance", record_id) is None
+
+
 async def test_union_coverage_is_masked_in_a_persons_history(
     db_async: AsyncSession,
 ) -> None:

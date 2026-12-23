@@ -651,7 +651,8 @@ async def recover_password(
     ) and await password_recovery_send_limit.allow(normalised_address(str(email)))
     if not within_limits:
         return Message(message=SUCCESS_PASSWORD_RECOVERY_SENT)
-    user = await service.get_user_by_email(session=session, email=email)
+    # Account before its challenges (#3357).
+    user = await service.get_user_by_email(session=session, email=email, lock=True)
     if user and user.is_active:
         await session.execute(
             delete(AuthChallenge).where(

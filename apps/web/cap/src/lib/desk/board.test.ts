@@ -95,6 +95,28 @@ describe("Cancel messages on the board", () => {
     });
   });
 
+  it("mark only the warning they withdrew, not the earlier messages they also name", () => {
+    const replaced = deskAlert({
+      id: "id-first",
+      identifier: "gms-first",
+      lifecycle_state: "EXPIRED",
+    });
+    const cancel = {
+      ...cancelOf("gms-rain"),
+      references: ["gms-rain", "gms-first"].map((identifier) => ({
+        identifier,
+        sender: "meteorology@gaa.gd",
+        sent: NOW_ISO,
+      })) as never,
+    };
+    const sections = boardSections(
+      [[[]], [[]], [[]], [[cancel]], [[replaced], [cancelled]]],
+      NOW
+    );
+    expect(sections[4]?.marks?.["id-warning"]).toHaveProperty("cancelled");
+    expect(sections[4]?.marks?.["id-first"]).toBeUndefined();
+  });
+
   it("go under Ended, marked as such, when no ended warning matches", () => {
     const orphan = cancelOf("not-here");
     const sections = boardSections(

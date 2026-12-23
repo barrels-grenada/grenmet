@@ -394,8 +394,16 @@ describe("Governance panels", () => {
       http.get(`${base}/api/v1/auth/permissions`, () =>
         HttpResponse.json({
           data: [
-            { key: "workflow.instance.action", description: "Act" },
-            { key: "workflow.instance.view", description: "View" },
+            {
+              id: "workflow.instance.action",
+              key: "workflow.instance.action",
+              description: "Act",
+            },
+            {
+              id: "workflow.instance.view",
+              key: "workflow.instance.view",
+              description: "View",
+            },
           ],
           count: 2,
         })
@@ -423,10 +431,26 @@ describe("Governance panels", () => {
   it("groups the permission list by domain and shows every key once", async () => {
     let saved: unknown;
     const data = [
-      { key: "cap.alert.publish", description: "Publish" },
-      { key: "cap.alert.cancel", description: "Cancel" },
-      { key: "aviationmet.warnings.cancel", description: "Cancel warning" },
-      { key: "workflow.instance.view", description: "View" },
+      {
+        id: "cap.alert.publish",
+        key: "cap.alert.publish",
+        description: "Publish",
+      },
+      {
+        id: "cap.alert.cancel",
+        key: "cap.alert.cancel",
+        description: "Cancel",
+      },
+      {
+        id: "aviationmet.warnings.cancel",
+        key: "aviationmet.warnings.cancel",
+        description: "Cancel warning",
+      },
+      {
+        id: "workflow.instance.view",
+        key: "workflow.instance.view",
+        description: "View",
+      },
     ];
     server.use(
       http.get(`${base}/api/v1/auth/permissions`, () =>

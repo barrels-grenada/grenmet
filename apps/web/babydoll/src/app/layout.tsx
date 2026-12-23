@@ -14,12 +14,14 @@ const italiana = Italiana({
   subsets: ["latin"],
   weight: "400",
   variable: "--font-italiana",
+  fallback: ["Georgia", "serif"],
   display: "swap",
 });
 const montserrat = Montserrat({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
   variable: "--font-montserrat",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 

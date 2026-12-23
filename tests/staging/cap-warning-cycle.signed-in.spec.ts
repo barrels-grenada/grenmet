@@ -276,6 +276,10 @@ test.describe("CAP desk, warning cycle", {
             event: "Heavy Rainfall",
             urgency: "Expected",
             severity: "Severe",
+            parameters: [
+              { value_name: "GMS:product", value: "Warning" },
+              { value_name: "awareness_level", value: "3; orange; Severe" },
+            ],
             certainty: "Likely",
             effective: new Date(now - 60_000).toISOString(),
             expires: new Date(now + 3 * HOURS).toISOString(),

@@ -16,10 +16,15 @@ import type { AdminSearchProps } from "./admin-search";
 import { AdminSearch } from "./admin-search";
 import type { AdminBrand, AdminUserSlot } from "./admin-sidebar";
 import { AdminSidebar } from "./admin-sidebar";
-import { AdminTabBar, TAB_BAR_CLEARANCE_CLASS } from "./admin-tab-bar";
+import { AdminTabBar } from "./admin-tab-bar";
 import type { LayoutControlsProps } from "./layout-controls";
 import { LayoutControls } from "./layout-controls";
 import { ThemeSwitcher } from "./theme-switcher";
+
+// Keep this string in the server frame. An import from the client tab bar
+// would give cn() a client reference instead of a CSS class.
+const TAB_BAR_CLEARANCE_CLASS =
+  "max-md:pb-[calc(5rem+env(safe-area-inset-bottom))]";
 
 export interface AdminShellSlots {
   readonly brand: AdminBrand;

@@ -11,6 +11,7 @@ from enum import Enum
 
 from pydantic import Field, field_validator, model_validator
 
+from src.iwxxm.aviation_rules import AviationIssue
 from src.models import BaseModel, UtcDateTime
 
 from .models import TafMessageType, TafStatus
@@ -197,6 +198,9 @@ class TafPublic(BaseModel):
     revision: int
     #: The text form: as issued once issued, otherwise how it would read now.
     text: str
+    #: What the TAF coding rules say about ``text``; advice, it never blocks an issue.
+    #: Null once the TAF is no longer a draft or checked.
+    findings: list[AviationIssue] | None
     drafted_by: uuid.UUID
     checked_by: uuid.UUID | None
     checked_at: UtcDateTime | None

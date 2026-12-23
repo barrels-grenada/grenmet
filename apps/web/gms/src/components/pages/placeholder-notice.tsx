@@ -25,7 +25,7 @@ export function PlaceholderNotice({
 }) {
   const line = (
     <>
-      {product} will appear here once GMS publishes it.
+      {product} will appear here once published by GMS.
       {source && (
         <>
           {" "}

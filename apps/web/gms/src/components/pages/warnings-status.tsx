@@ -94,7 +94,10 @@ export async function GreenSection({ green }: { green: Promise<GreenAlerts> }) {
   return <GreenAlertList green={await green} />;
 }
 
-/** True only when both lists were read in full and hold nothing. */
+/**
+ * True only when both lists were read in full and hold nothing. `activeCount` leaves
+ * drills out, so the list itself is read too: a drill has a card to show.
+ */
 export function nothingInEffect(
   alerts: AlertsResult,
   status: GreenStatus | undefined
@@ -102,6 +105,7 @@ export function nothingInEffect(
   return (
     alerts.status === "ok" &&
     alerts.activeCount === 0 &&
+    alerts.groups.every((group) => group.alerts.length === 0) &&
     status !== undefined &&
     status.status !== "unavailable" &&
     status.complete &&

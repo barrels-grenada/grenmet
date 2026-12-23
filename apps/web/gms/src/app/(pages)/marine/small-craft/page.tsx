@@ -26,7 +26,7 @@ export default async function SmallCraftPage() {
         description="Marine alerts and warnings for small vessels in Grenada waters."
         title="Small craft alerts and warnings"
       />
-      <ExerciseBanner result={alerts} />
+      <ExerciseBanner only={["Marine / Small Craft"]} result={alerts} />
       <PageSection heading="Warnings in effect now">
         <LiveAlertGroups
           emptyLabel={NO_SMALL_CRAFT_WARNING}

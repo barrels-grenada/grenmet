@@ -597,3 +597,61 @@ describe("letter template validation and links", () => {
     }
   });
 });
+
+describe("cap-alert template", () => {
+  const cancellation = {
+    alertLink: "https://weather.example.test/alerts/x",
+    areas: "Grenada",
+    capLink: "https://api.example.test/api/cap/x.xml",
+    certainty: "Likely",
+    event: "Flooding is over",
+    headline: "Flood warning lifted",
+    instruction: "You can go home.",
+    label: "Weather alert cancelled",
+    listName: "GMS weather alerts",
+    projectName: "Barrels Grenada",
+    reason: "The rain has moved away",
+    severity: "Minor",
+    unsubscribeLink: base.unsubscribeLink,
+    urgency: "Past",
+  };
+
+  it("says that there are other parts only when there are", async () => {
+    const more =
+      "Other parts have their own area, level or time. Read the full warning.";
+    const several = await renderTemplate("cap-alert", {
+      ...cancellation,
+      otherParts: more,
+    });
+    expect(several.html).toContain(more);
+    const one = await renderTemplate("cap-alert", cancellation);
+    expect(one.html).not.toContain("Other parts");
+  });
+
+  it("keeps the reason of a cancellation apart from what to do now", async () => {
+    const { html } = await renderTemplate("cap-alert", cancellation);
+    expect(html).toContain(
+      "<strong>Reason:</strong> <!-- -->The rain has moved away"
+    );
+    expect(html).toContain(
+      "<strong>What to do:</strong> <!-- -->You can go home."
+    );
+  });
+
+  it("gives advice with the time in which it counts", async () => {
+    const { html } = await renderTemplate("cap-alert", {
+      ...cancellation,
+      advice: "What the message said to do",
+    });
+    expect(html).toContain("<strong>What the message said to do:</strong>");
+    expect(html).not.toContain("What to do");
+  });
+
+  it("has no reason line for a warning", async () => {
+    const { html } = await renderTemplate("cap-alert", {
+      ...cancellation,
+      reason: null,
+    });
+    expect(html).not.toContain("Reason:");
+  });
+});

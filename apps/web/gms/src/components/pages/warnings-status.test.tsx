@@ -280,6 +280,19 @@ describe("the short checklist is never shown unless everything was read and is e
     );
   });
 
+  it("is not shown while a drill is listed, which the count leaves out", async () => {
+    if (WARNING.status !== "ok") throw new Error("setup");
+    const drill: AlertsResult = {
+      activeCount: 0,
+      groups: WARNING.groups.map((group) => ({
+        ...group,
+        alerts: group.alerts.map((alert) => ({ ...alert, status: "Exercise" })),
+      })),
+      status: "ok",
+    };
+    expect(nothingInEffect(drill, await statusOf(outlookOf({})))).toBe(false);
+  });
+
   it("is not shown while a warning is in effect", async () => {
     expect(nothingInEffect(WARNING, await statusOf(outlookOf({})))).toBe(false);
   });

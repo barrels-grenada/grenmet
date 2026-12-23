@@ -39,12 +39,17 @@ it.each([
 });
 
 describe("a press without signal", () => {
+  function setSignal(online: boolean) {
+    vi.stubGlobal("navigator", { onLine: online });
+    onlineManager.setOnline(online);
+  }
+
   it("fails at once, says so, and is never sent later", async () => {
     // As the page does: this is what resumes held mutations on "online".
     queryClient.mount();
     const send = vi.fn().mockResolvedValue("sent");
     const press = new MutationObserver(queryClient, { mutationFn: send });
-    onlineManager.setOnline(false);
+    setSignal(false);
     press.mutate(undefined).catch(() => undefined);
     await vi.waitFor(() =>
       expect(press.getCurrentResult()).toMatchObject({
@@ -55,21 +60,61 @@ describe("a press without signal", () => {
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledWith(NOT_SENT, expect.anything());
 
-    onlineManager.setOnline(true);
+    setSignal(true);
     await queryClient.resumePausedMutations();
     expect(send).not.toHaveBeenCalled();
 
-    // Only a new press sends, and it takes the message away.
-    expect(toast.dismiss).not.toHaveBeenCalled();
+    // Only a new press sends.
     await expect(press.mutate(undefined)).resolves.toBe("sent");
     expect(send).toHaveBeenCalledTimes(1);
-    expect(toast.dismiss).toHaveBeenCalledWith("not-sent");
     queryClient.unmount();
+  });
+
+  it("takes the message away when the next press leaves, also when its answer is lost", async () => {
+    setSignal(false);
+    const refused = new MutationObserver(queryClient, { mutationFn: vi.fn() });
+    await expect(refused.mutate(undefined)).rejects.toThrow("You are offline.");
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.dismiss).not.toHaveBeenCalled();
+
+    setSignal(true);
+    const send = vi.fn(() => {
+      // Gone before the call leaves, not only when an answer comes.
+      expect(toast.dismiss).toHaveBeenCalledWith("not-sent");
+      return Promise.reject(new TypeError("Failed to fetch"));
+    });
+    const next = new MutationObserver(queryClient, { mutationFn: send });
+    await expect(next.mutate(undefined)).rejects.toThrow("Failed to fetch");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the message when an older press succeeds after the refused one", async () => {
+    let answer: (value: string) => void = () => undefined;
+    const send = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          answer = resolve;
+        })
+    );
+    const older = new MutationObserver(queryClient, {
+      mutationFn: send,
+    }).mutate(undefined);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    vi.mocked(toast.dismiss).mockClear();
+
+    setSignal(false);
+    const refused = new MutationObserver(queryClient, { mutationFn: vi.fn() });
+    await expect(refused.mutate(undefined)).rejects.toThrow("You are offline.");
+    answer("saved");
+    await expect(older).resolves.toBe("saved");
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.dismiss).not.toHaveBeenCalled();
   });
 
   it("refuses only the second of two calls when the signal goes in between", async () => {
     const first = vi.fn(() => {
-      onlineManager.setOnline(false);
+      setSignal(false);
       return Promise.resolve("first");
     });
     const second = vi.fn();

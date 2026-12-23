@@ -17,6 +17,7 @@ import {
 } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import { isOffline } from "@barrelsgd/ui/lib/not-sent";
 import { onlineManager } from "@tanstack/react-query";
 import Link from "next/link";
 import type { FormEvent } from "react";
@@ -802,12 +803,12 @@ export function ERegister() {
 
   // These calls are no mutations, so nothing else looks at the signal before a press.
   function noSignal(): boolean {
-    const online = onlineManager.isOnline();
+    const offline = isOffline(onlineManager.isOnline());
     setSaveState((current) => {
-      if (!online) return "offline";
+      if (offline) return "offline";
       return current === "offline" ? "idle" : current;
     });
-    return !online;
+    return offline;
   }
 
   // A call that throws (offline) must not leave the form on "saving".
@@ -979,7 +980,7 @@ export function ERegister() {
 
   async function acceptSaved(saved: RegisterObservationRead) {
     const { id } = saved;
-    if (!onlineManager.isOnline()) {
+    if (isOffline(onlineManager.isOnline())) {
       setApprovalStatus("error");
       setApprovalMessage(
         "Saved as a draft. You are offline: the approval was not sent and will not be sent later. Press again when the signal is back."

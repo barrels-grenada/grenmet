@@ -2253,10 +2253,15 @@ describe("a new observation", () => {
     expect(mocks.correct).not.toHaveBeenCalled();
   });
 
+  function setSignal(online: boolean) {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+    onlineManager.setOnline(online);
+  }
+
   it("says that a save without signal was not sent, and sends it only when pressed again", async () => {
     mocks.create.mockResolvedValue({ data: SAVED });
     await keyAir();
-    onlineManager.setOnline(false);
+    setSignal(false);
     try {
       press("Save draft");
       await screen.findByText(NOT_SENT);
@@ -2267,7 +2272,7 @@ describe("a new observation", () => {
       expect(screen.getAllByText(NOT_SENT)).toHaveLength(1);
       expect(mocks.validate).toHaveBeenCalledTimes(checks);
     } finally {
-      onlineManager.setOnline(true);
+      setSignal(true);
     }
     expect(mocks.create).not.toHaveBeenCalled();
     await waitFor(() => expect(isDisabled("Save draft")).toBe(false));
@@ -2279,7 +2284,7 @@ describe("a new observation", () => {
 
   it("does not send an approval when the signal goes after the save", async () => {
     mocks.create.mockImplementation(() => {
-      onlineManager.setOnline(false);
+      setSignal(false);
       return Promise.resolve({ data: SAVED });
     });
     try {
@@ -2287,7 +2292,7 @@ describe("a new observation", () => {
       approve();
       await screen.findByText(APPROVAL_NOT_SENT);
     } finally {
-      onlineManager.setOnline(true);
+      setSignal(true);
     }
     expect(mocks.accept).not.toHaveBeenCalled();
   });

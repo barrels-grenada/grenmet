@@ -15,6 +15,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -214,28 +215,75 @@ describe("PasskeysSection", () => {
     expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
   });
 
-  it("refuses a removal without signal and does not send it later", async () => {
+  describe("without signal", () => {
     let sent = 0;
-    server.use(
-      http.delete(`${BASE}/api/v1/auth/passkeys/${ID}`, () => {
-        sent += 1;
-        return new HttpResponse(null, { status: 204 });
-      })
-    );
-    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-    onlineManager.setOnline(false);
-    try {
-      render(<PasskeysSection addUrl={ADD_URL} initial={[PASSKEY]} />);
+
+    function setSignal(online: boolean) {
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+      onlineManager.setOnline(online);
+    }
+
+    beforeEach(() => {
+      sent = 0;
+      server.use(
+        http.get(`${BASE}/round-trip`, () => HttpResponse.json({})),
+        http.delete(`${BASE}/api/v1/auth/passkeys/${ID}`, () => {
+          sent += 1;
+          return new HttpResponse(null, { status: 204 });
+        })
+      );
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      onlineManager.setOnline(true);
+    });
+
+    function pressRemove() {
       fireEvent.click(
         screen.getByRole("button", { name: "Remove passkey Passkey on iPhone" })
       );
       fireEvent.click(screen.getByRole("button", { name: "Yes, remove it" }));
-      expect(await screen.findByText(NOT_SENT)).toBeVisible();
-    } finally {
-      onLine.mockRestore();
-      onlineManager.setOnline(true);
     }
-    expect(screen.getByText("Passkey on iPhone")).toBeVisible();
-    expect(sent).toBe(0);
+
+    /** A call that started before this one has reached the server by its end. */
+    const roundTrip = () => fetch(`${BASE}/round-trip`);
+
+    it("refuses a removal at once and keeps the passkey", async () => {
+      setSignal(false);
+      render(<PasskeysSection addUrl={ADD_URL} initial={[PASSKEY]} />);
+      pressRemove();
+      expect(await screen.findByText(NOT_SENT)).toBeVisible();
+      expect(screen.getByText("Passkey on iPhone")).toBeVisible();
+    });
+
+    it("does not send the removal when the network returns", async () => {
+      setSignal(false);
+      render(<PasskeysSection addUrl={ADD_URL} initial={[PASSKEY]} />);
+      pressRemove();
+      await roundTrip();
+      // A held call would leave now: React Query resumes it on this event.
+      setSignal(true);
+      await roundTrip();
+      await roundTrip();
+      expect(sent).toBe(0);
+    });
+
+    it("sends a press after a return of the network that no panel heard", async () => {
+      const page = render(
+        <PasskeysSection addUrl={ADD_URL} initial={[PASSKEY]} />
+      );
+      const onLine = vi.spyOn(navigator, "onLine", "get");
+      onLine.mockReturnValue(false);
+      window.dispatchEvent(new Event("offline"));
+      page.unmount();
+      onLine.mockReturnValue(true);
+      window.dispatchEvent(new Event("online"));
+      expect(onlineManager.isOnline()).toBe(false);
+
+      render(<PasskeysSection addUrl={ADD_URL} initial={[PASSKEY]} />);
+      pressRemove();
+      await waitFor(() => expect(sent).toBe(1));
+      expect(screen.queryByText(NOT_SENT)).toBeNull();
+    });
   });
 });

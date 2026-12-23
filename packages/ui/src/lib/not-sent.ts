@@ -21,12 +21,21 @@ export class NotSentError extends Error {
 }
 
 /**
- * Throws before anything is sent when the signal went away. Pass
- * `onlineManager.isOnline()`: it follows the browser's events, so a browser that
- * wrongly calls itself offline from the start does not block every save.
+ * True only when React Query (`onlineManager.isOnline()`) and the browser both say
+ * so. The manager alone misses a return of the network while no provider listens;
+ * the browser alone can wrongly call itself offline from the start.
  */
-export function refuseWhenOffline(online: boolean): void {
-  if (!online) throw new NotSentError();
+export function isOffline(managerOnline: boolean): boolean {
+  return (
+    !managerOnline &&
+    typeof navigator !== "undefined" &&
+    navigator.onLine === false
+  );
+}
+
+/** Throws before anything is sent when there is no signal. */
+export function refuseWhenOffline(managerOnline: boolean): void {
+  if (isOffline(managerOnline)) throw new NotSentError();
 }
 
 /** The full words for a refused press, or null for every other failure. */

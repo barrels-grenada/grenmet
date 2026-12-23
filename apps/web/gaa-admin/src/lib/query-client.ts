@@ -66,9 +66,9 @@ const NOT_SENT_TOAST = "not-sent";
 
 const mutationCache = new MutationCache({
   // Runs before the call of every mutation: what it throws ends the press.
-  onMutate: () => refuseWhenOffline(onlineManager.isOnline()),
-  // A press that went through ends the message about the one that did not.
-  onSuccess: () => {
+  onMutate: () => {
+    refuseWhenOffline(onlineManager.isOnline());
+    // This press goes out: "not sent" would be read as said about it.
     toast.dismiss(NOT_SENT_TOAST);
   },
   onError: (error) => {

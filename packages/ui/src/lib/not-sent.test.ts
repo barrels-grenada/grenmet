@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   NOT_SENT,
   NotSentError,
@@ -6,10 +6,22 @@ import {
   refuseWhenOffline,
 } from "./not-sent";
 
-it("refuses only without signal", () => {
-  expect(() => refuseWhenOffline(false)).toThrow(NotSentError);
-  expect(() => refuseWhenOffline(true)).not.toThrow();
-});
+afterEach(() => vi.unstubAllGlobals());
+
+it.each([
+  { browser: false, manager: false, refused: true },
+  { browser: true, manager: false, refused: false },
+  { browser: false, manager: true, refused: false },
+  { browser: true, manager: true, refused: false },
+])(
+  "refuses only when both say offline: %o",
+  ({ browser, manager, refused }) => {
+    vi.stubGlobal("navigator", { onLine: browser });
+    const press = () => refuseWhenOffline(manager);
+    if (refused) expect(press).toThrow(NotSentError);
+    else expect(press).not.toThrow();
+  }
+);
 
 it("speaks only for a press that never left", () => {
   expect(notSentMessage(new NotSentError())).toBe(NOT_SENT);

@@ -72,7 +72,7 @@ describe("Logo", () => {
     }
   });
 
-  it("shows the same artwork on light and dark for the bare icon", () => {
+  it("renders the bare icon at the caller's size", () => {
     render(<Logo className="size-7" variant="icon" />);
 
     const [mark, ...rest] = screen.getAllByRole("img", { name: SERVICE_NAME });

@@ -6,6 +6,7 @@ import { cn } from "@barrelsgd/ui/lib/utils";
 import type { StaticImageData } from "next/image";
 import Image from "next/image";
 import icon from "../assets/logo/icon.png";
+import iconWhite from "../assets/logo/icon-white.png";
 import primaryNavy from "../assets/logo/primary-navy.png";
 import primaryWhite from "../assets/logo/primary-white.png";
 import submarkNavy from "../assets/logo/submark-navyblue.png";
@@ -38,7 +39,7 @@ const LOGO_ASSETS: Record<LogoVariant, LogoAsset> = {
   monogram: PRIMARY,
   submark: { light: submarkNavy, dark: submarkWhite },
   wordmark: { light: wordmarkNavy, dark: wordmarkWhite },
-  icon: { light: icon, dark: icon },
+  icon: { light: icon, dark: iconWhite },
 };
 
 interface LogoProps {

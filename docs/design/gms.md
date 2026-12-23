@@ -96,7 +96,7 @@ typography:
     lineHeight: 1
   heading-display:
     fontFamily: Cabin
-    fontSize: 30px
+    fontSize: 36px
     fontWeight: 700
     lineHeight: 1
   data:
@@ -319,7 +319,7 @@ system mono).
 | Role               | Weight                    | Size / line height | Utilities                                                                           |
 | ------------------ | ------------------------- | ------------------ | ----------------------------------------------------------------------------------- |
 | Display (rare)     | bold                      | 34 / 36            | `text-heading-lg leading-heading-lg`                                                |
-| Page title (h1) | Cabin bold, uppercase | 30 / 1 | `PageHeader`: `font-gm-heading text-gm-display uppercase tracking-wide` |
+| Page title (h1) | Cabin bold, uppercase | 30–36 / 1 | `PageHeader`: `font-gm-heading text-gm-display uppercase tracking-wide` |
 | Sub-heading        | bold                      | 26 / 32            | `text-heading-base leading-heading-base`                                            |
 | Section title (h2) | Cabin bold | 30 / 36 | `PageSection`: `font-gm-heading text-heading-md leading-heading-md` (sentence case) |
 | Card title         | bold                      | 22 / 28            | `text-heading-sm leading-heading-sm`                                                |
@@ -332,7 +332,7 @@ system mono).
 | Micro              | regular                   | 10 / 16            | `text-micro leading-micro` — metadata only                                          |
 | Hero numeral       | condensed 600             | 84–124 / 0.9       | `font-gm-display text-gm-numeral-hero` — current temperature only                   |
 | Stat numeral       | condensed bold            | 46 / 1             | `font-gm-display text-gm-numeral`                                                   |
-| Heading display | Cabin bold, uppercase | 30 / 1 | `font-gm-heading text-gm-display uppercase`: section h2 on the home page |
+| Heading display | Cabin bold, uppercase | 30–36 / 1 | `font-gm-heading text-gm-display uppercase`: section h2 on the home page |
 
 - Always pair `text-<step>` with `leading-<step>`. Never raw `text-xl`/`text-3xl`.
 - Headings bold, UI emphasis semibold, body regular. No light weights.
@@ -400,7 +400,7 @@ Each: **Role** · **Specs** · **Context**.
 - **Footer** (`apps/web/gms/src/components/footer.tsx`) · Top: "Get official alerts first" (app, WhatsApp, email, alerts feed) beside "In an emergency" (911, NaDMA, local radio); then the full logo, published contacts, social links and link columns; then the legal row · No staff sign-in link.
 - **Site search** (`…/site-search.tsx`) · Find any page or article · masthead button and `/`; `CommandDialog` with local ranking · Planned pages show "coming soon".
 - **Breadcrumbs** (`apps/web/gms/src/components/site-breadcrumbs.tsx`) · Where am I · Home › section (sitemap anchor or section page) › URL ancestors; current page omitted (the `h1` names it); `text-body-sm` secondary, blue-ink hover · Automatic on every standing page; logic in `src/lib/breadcrumbs.ts`.
-- **Logo** (`@barrelsgd/gms/components/logo`) · Brand mark · variants `primary | submark | wordmark | monogram | icon`, all raster from the official files (`monogram` shows the full lockup until there is a short version); size via `className` only (`h-9 w-auto` header, `size-7` icon); dark mode handled automatically. Placement: the `monogram` (the kit's secondary "GMS" logo, the owner's preferred mark) in headers and other tight bars; the `primary` lockup where the full name earns its space (footer, official documents); `icon` below ~32px; `submark` (badge) only at 180px and above.
+- **Logo** (`@barrelsgd/gms/components/logo`) · Brand mark · variants `primary | submark | wordmark | monogram | icon`, all raster from the official files (`monogram` shows the full lockup until there is a short version). The weather header shows the `icon` below the medium width and the lockup from it; size via `className` only (`h-9 w-auto` header, `size-7` icon); dark mode handled automatically. Placement: the `monogram` (the kit's secondary "GMS" logo, the owner's preferred mark) in headers and other tight bars; the `primary` lockup where the full name earns its space (footer, official documents); `icon` below ~32px; `submark` (badge) only at 180px and above.
 - **Badge / Alert / Dialog / Tabs** (`@barrelsgd/ui`) · Already branded by the GMS brand layer — don't restyle per app.
 
 ### States every surface must design

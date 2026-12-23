@@ -295,8 +295,9 @@ Favicons and home-screen icons are made from the icon file: `favicon.ico`
 (16, 32, 48), `favicon-16x16`/`32x32` and a 180px `apple-icon.png` on white. A
 simpler mark for 16px is wanted from the designer.
 
-`docs` is a Barrels product: it keeps the earlier vector mark
-(`apps/web/docs/src/components/logo-marks.tsx`) until the Barrels look is designed.
+`docs` is a Barrels product: it keeps the earlier mark and colours, frozen in
+`apps/web/docs` (`components/logo-marks.tsx`,
+`styles/gms-before-2026-logo.css`), until the Barrels look is designed.
 `auth` shows no GMS logo.
 
 **Open item.** `--gm-shift-day` (`#a35c00`) still derives from the retired

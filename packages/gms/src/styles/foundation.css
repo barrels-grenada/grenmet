@@ -138,7 +138,9 @@
     /* Numeral sizes above the shared type scale (which tops out at 34px). */
     --gm-font-size-numeral-hero: clamp(84px, 16vw, 124px);
     --gm-font-size-numeral: 46px;
-    --gm-font-size-display: 30px;
+    /* Page and home headings. Narrower phones get 30px so the longest word
+       still fits on one line. */
+    --gm-font-size-display: clamp(30px, 9vw, 36px);
 
     /* Heading ink. Navy on light; white in dark mode. Use this, not
        text-gm-navy, for headings and emphasised text, so navy stays free to
@@ -212,6 +214,7 @@
   h3,
   h4 {
     font-family: var(--gm-font-heading);
+    overflow-wrap: break-word;
   }
 
   :where(.gm-paper, [data-print-root], .font-document) :where(h1, h2, h3, h4) {

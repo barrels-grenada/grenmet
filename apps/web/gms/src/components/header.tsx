@@ -109,7 +109,12 @@ export function Header({ alerts, green }: HeaderProps) {
             className="dark shrink-0"
             href="/"
           >
-            <Logo className="h-9 w-auto" variant="monogram" />
+            <span className="md:hidden">
+              <Logo className="size-9" variant="icon" />
+            </span>
+            <span className="hidden md:block">
+              <Logo className="h-8 w-auto" />
+            </span>
           </Link>
 
           <div className="flex min-w-0 flex-1 justify-center">

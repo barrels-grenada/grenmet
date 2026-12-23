@@ -21,23 +21,17 @@ paths; ``worker_jobs()`` imports job modules when called), so
 
 from collections.abc import Callable, Iterable, Mapping
 from importlib import import_module
+from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from src.almanac.register import DOMAIN as ALMANAC
 from src.analytics.register import DOMAIN as ANALYTICS
-from src.app_waitlists.register import DOMAIN as APP_WAITLISTS
 from src.approvals.register import DOMAIN as APPROVALS
 from src.audit.register import DOMAIN as AUDIT
 from src.auth.register import DOMAIN as AUTH
-from src.aviation_reports.register import DOMAIN as AVIATION_REPORTS
-from src.aviationmet.register import DOMAIN as AVIATIONMET
 from src.baseline.register import DOMAIN as BASELINE
 from src.billing.register import DOMAIN as BILLING
-from src.bookings.register import DOMAIN as BOOKINGS
-from src.cap.register import DOMAIN as CAP
 from src.cases.register import DOMAIN as CASES
-from src.climate_bulletins.register import DOMAIN as CLIMATE_BULLETINS
 from src.commerce.register import DOMAIN as COMMERCE
 from src.contact_forms.register import DOMAIN as CONTACT_FORMS
 from src.contacts.register import DOMAIN as CONTACTS
@@ -51,23 +45,14 @@ from src.domain_manifest import (
     resolve_function,
 )
 from src.environmental.register import DOMAIN as ENVIRONMENTAL
-from src.eregister.register import DOMAIN as EREGISTER
-from src.events.register import DOMAIN as EVENTS
 from src.feature_flags.register import DOMAIN as FEATURE_FLAGS
 from src.feedback.register import DOMAIN as FEEDBACK
 from src.flights.register import DOMAIN as FLIGHTS
-from src.forecast_verification.register import DOMAIN as FORECAST_VERIFICATION
-from src.forecasts.register import DOMAIN as FORECASTS
 from src.hazard_library.register import DOMAIN as HAZARD_LIBRARY
-from src.hr.register import DOMAIN as HR
-from src.incidents.register import DOMAIN as INCIDENTS
-from src.janitorial.register import DOMAIN as JANITORIAL
-from src.models_guidance.register import DOMAIN as MODELS_GUIDANCE
+from src.module_layers import PRODUCT_MODULES
 from src.monitoring.register import DOMAIN as MONITORING
-from src.nhc.register import DOMAIN as NHC
 from src.notifications.register import DOMAIN as NOTIFICATIONS
 from src.operations.register import DOMAIN as OPERATIONS
-from src.opslog.register import DOMAIN as OPSLOG
 from src.opspicture.register import DOMAIN as OPSPICTURE
 from src.organisations.register import DOMAIN as ORGANISATIONS
 from src.payments.register import DOMAIN as PAYMENTS
@@ -76,17 +61,29 @@ from src.push.register import DOMAIN as PUSH
 from src.rewards.register import DOMAIN as REWARDS
 from src.rewards_gamification.register import DOMAIN as REWARDS_GAMIFICATION
 from src.rewards_social.register import DOMAIN as REWARDS_SOCIAL
-from src.salesbus.register import DOMAIN as SALESBUS
 from src.storage.register import DOMAIN as STORAGE
-from src.stores.register import DOMAIN as STORES
 from src.subscriptions.register import DOMAIN as SUBSCRIPTIONS
-from src.ticketing.register import DOMAIN as TICKETING
-from src.transport.register import DOMAIN as TRANSPORT
-from src.tropical_systems.register import DOMAIN as TROPICAL_SYSTEMS
 from src.webhooks.register import DOMAIN as WEBHOOKS
 from src.webhooks_out.register import DOMAIN as WEBHOOKS_OUT
-from src.wxproducts.register import DOMAIN as WXPRODUCTS
-from src.wxwatch.register import DOMAIN as WXWATCH
+
+
+def installed(module: str) -> bool:
+    """False only for a product module whose package is not there (#2873)."""
+    return module not in PRODUCT_MODULES or find_spec(f"src.{module}") is not None
+
+
+def _product(name: str) -> tuple[Domain, ...]:
+    """A product's manifest, or nothing when the product is not installed.
+
+    A platform module is imported above and must be there; a product that is
+    there but broken still fails here.
+    """
+    if name not in PRODUCT_MODULES:
+        raise ValueError(f"{name!r} is not a product module (src/module_layers.py)")
+    if not installed(name):
+        return ()
+    return (import_module(f"src.{name}.register").DOMAIN,)
+
 
 # Registered manifests, one line per domain. Leaving a line out drops everything
 # that manifest declares, its permission keys included; a domain with mounts must
@@ -96,22 +93,22 @@ DOMAINS: tuple[Domain, ...] = (
     CONTACTS,
     FLIGHTS,
     PROFILE_IMAGES,
-    TICKETING,
+    *_product("ticketing"),
     MONITORING,
-    OPSLOG,
+    *_product("opslog"),
     ANALYTICS,
-    INCIDENTS,
-    AVIATIONMET,
-    AVIATION_REPORTS,
-    CLIMATE_BULLETINS,
-    TROPICAL_SYSTEMS,
-    FORECASTS,
-    FORECAST_VERIFICATION,
+    *_product("incidents"),
+    *_product("aviationmet"),
+    *_product("aviation_reports"),
+    *_product("climate_bulletins"),
+    *_product("tropical_systems"),
+    *_product("forecasts"),
+    *_product("forecast_verification"),
     OPSPICTURE,
     APPROVALS,
     CASES,
     COMMERCE,
-    SALESBUS,
+    *_product("salesbus"),
     ORGANISATIONS,
     OPERATIONS,
     STORAGE,
@@ -121,32 +118,32 @@ DOMAINS: tuple[Domain, ...] = (
     FEEDBACK,
     CONTENT_DISTRIBUTION,
     ENVIRONMENTAL,
-    ALMANAC,
-    WXWATCH,
-    NHC,
+    *_product("almanac"),
+    *_product("wxwatch"),
+    *_product("nhc"),
     AUTH,
     AUDIT,
     BASELINE,
     BILLING,
-    BOOKINGS,
-    CAP,
+    *_product("bookings"),
+    *_product("cap"),
     HAZARD_LIBRARY,
-    EREGISTER,
-    EVENTS,
+    *_product("eregister"),
+    *_product("events"),
     FEATURE_FLAGS,
-    HR,
-    JANITORIAL,
-    MODELS_GUIDANCE,
+    *_product("hr"),
+    *_product("janitorial"),
+    *_product("models_guidance"),
     NOTIFICATIONS,
     PAYMENTS,
     REWARDS,
     REWARDS_GAMIFICATION,
     REWARDS_SOCIAL,
-    STORES,
+    *_product("stores"),
     SUBSCRIPTIONS,
-    APP_WAITLISTS,
-    TRANSPORT,
-    WXPRODUCTS,
+    *_product("app_waitlists"),
+    *_product("transport"),
+    *_product("wxproducts"),
 )
 
 if TYPE_CHECKING:
@@ -274,7 +271,10 @@ MOUNT_ORDER: tuple[str, ...] = (
 
 
 def ordered_mounts(domains: Iterable[Domain] = DOMAINS) -> list[Mount]:
-    """Every mount in ``MOUNT_ORDER``; fails on a gap, a duplicate or a stray key."""
+    """Every mount in ``MOUNT_ORDER``; fails on a gap, a duplicate or a stray key.
+
+    The keys of a product that is not installed are passed over.
+    """
     by_key: dict[str, Mount] = {}
     names: set[str] = set()
     for domain in domains:
@@ -291,14 +291,15 @@ def ordered_mounts(domains: Iterable[Domain] = DOMAINS) -> list[Mount]:
             by_key[mount.key] = mount
     if len(set(MOUNT_ORDER)) != len(MOUNT_ORDER):
         raise ValueError("MOUNT_ORDER lists a mount twice")
-    missing = sorted(set(by_key) - set(MOUNT_ORDER))
-    unknown = sorted(set(MOUNT_ORDER) - set(by_key))
+    order = [key for key in MOUNT_ORDER if installed(key.partition(".")[0])]
+    missing = sorted(set(by_key) - set(order))
+    unknown = sorted(set(order) - set(by_key))
     if missing or unknown:
         raise ValueError(
             f"MOUNT_ORDER and the mounts disagree: not in MOUNT_ORDER {missing}, "
             f"no router for {unknown}"
         )
-    return [by_key[key] for key in MOUNT_ORDER]
+    return [by_key[key] for key in order]
 
 
 def tracked_schemas(domains: Iterable[Domain] = DOMAINS) -> set[str]:
@@ -428,6 +429,8 @@ def declared_domains() -> tuple[Domain, ...]:
     found: list[Domain] = []
     for path in sorted(Path(__file__).resolve().parent.glob("*/register.py")):
         name = path.parent.name
+        if not installed(name):
+            continue
         domain = registered.get(name)
         if domain is None:
             domain = import_module(f"src.{name}.register").DOMAIN

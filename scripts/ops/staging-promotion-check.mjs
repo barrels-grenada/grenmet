@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Check the current weekday slot only. A start says nothing about deployment.
+// Check the latest eligible slot. A start says nothing about deployment.
 import { fileURLToPath } from "node:url";
 import { gate } from "./promote-staging.mjs";
 
 const LABEL = "staging-promotion-missed";
 const TITLE = "Staging promotion missed at ";
+const HOUR_MS = 3_600_000;
 const NEXT = /rel="next"/u;
 const ISO_TIME =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u;
@@ -19,14 +20,24 @@ export function promotionSlot(now) {
   if (!new Date(calendar).toISOString().startsWith(calendar)) {
     throw new Error("Invalid calendar date");
   }
-  const date = new Date(time);
-  const hour = date.getUTCHours();
-  const day = date.getUTCDay();
-  const slot = date.setUTCMinutes(17, 0, 0);
-  if (day === 0 || day === 6 || hour < 12 || hour > 21) {
-    return null;
+  if (time > Date.now()) {
+    throw new Error("Check time cannot be in the future");
   }
-  return time - slot > 25 * 60_000 ? date.toISOString() : null;
+
+  // A delayed check can cross into the next hour or day.
+  const first = new Date(time).setUTCMinutes(17, 0, 0);
+  for (let slot = first; time - slot <= 24 * HOUR_MS; slot -= HOUR_MS) {
+    const date = new Date(slot);
+    const hour = date.getUTCHours();
+    const day = date.getUTCDay();
+    if (day === 0 || day === 6 || hour < 12 || hour > 21) {
+      continue;
+    }
+    if (time - slot > 25 * 60_000) {
+      return date.toISOString();
+    }
+  }
+  return null;
 }
 
 function isAlert(issue) {
@@ -53,7 +64,13 @@ export function promotionAlert(slot, runs, issues) {
   }
   // A manual check of a past slot cannot resolve a newer miss.
   const close = alerts
-    .filter((issue) => Date.parse(issue.title.slice(TITLE.length)) < scheduled)
+    .filter((issue) => {
+      const timestamp = issue.title.slice(
+        TITLE.length,
+        TITLE.length + slot.length
+      );
+      return Date.parse(timestamp) <= scheduled;
+    })
     .map((issue) => issue.number);
   return close.length ? { close, runId: start.id } : null;
 }

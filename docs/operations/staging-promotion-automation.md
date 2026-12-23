@@ -109,8 +109,10 @@ It sends only `{"ref":"main"}` to the workflow dispatch endpoint.
 
 - At :17 it starts `promote-staging.yml`. GitHub's own schedule remains a
   fallback. A duplicate promotion run is harmless.
-- At :48 it starts `staging-promotion-check.yml` (#4740). The check runs
-  only on the default branch and uses the short-lived job token with
+- At :48 both the Worker and GitHub's own schedule (`48 12-21 * * 1-5` UTC)
+  start `staging-promotion-check.yml` (#4740). The checks run one at a time
+  in the same concurrency group. Each runs only on the default branch
+  and uses the short-lived job token with
   `contents: read`, `actions: read` and `issues: write`. It reads both
   promotion switches from `vars` and skips disabled or held promotions.
 
@@ -122,25 +124,43 @@ that token. GitHub can dispatch a workflow only once its file is on `main`.
 If deployed early, the :48 dispatch fails visibly in Cloudflare and does
 nothing else. The :17 dispatch is independent.
 
-The check looks at the current UTC hour's :17 slot once it is more than
-25 minutes old. A run of `promote-staging.yml` created on `main` at or after
-that time counts, even if queued or started by hand. Runs named
+The check looks back up to 24 hours for the most recent weekday :17 slot
+more than 25 minutes old. For example, a 15:48 UTC check delayed until 16:38
+still checks 15:17. A run of `promote-staging.yml` created on `main` at or
+after that time counts, even if queued or started by hand. Runs named
 `Promote Staging (dry run)` are excluded. The check tracks starts only.
 Staging Smoke covers the deployment.
 
 On a miss the job creates the `staging-promotion-missed` label if needed
 and opens one issue with the UTC slot and Grenada time (UTC−4 year-round).
-Further misses leave it alone. When a later slot starts, the check comments
-with the run link and closes every earlier open alert with that label, the title prefix
-`Staging promotion missed at ` and author `github-actions[bot]`. A manual
-dispatch can supply an ISO time with a zone in `now`. It acts on real issues.
+While the alert is open, repeat checks and further misses cannot open a
+second issue. When a check finds a start, it links the run and closes alerts for
+that slot and earlier slots. It matches the label, author `github-actions[bot]`
+and title prefix `Staging promotion missed at ` followed by the UTC timestamp.
+Text after the timestamp is ignored. A manual dispatch can supply an ISO
+time with a zone in `now`. Future times are rejected. The check acts on real issues.
 
 The Worker has no fetch handler. Any dispatch response other than 204 fails
 the Cloudflare invocation with only the status code. Once dispatched, an
 unexpected GitHub response, including 403, fails the check in Actions.
 Compare Cloudflare Triggers with the cron above and look for both
-`workflow_dispatch` runs in Actions. CI never deploys the Worker. A stopped
-Worker can miss both events.
+`workflow_dispatch` runs in Actions. CI never deploys the Worker.
+
+If the Worker stops or `GITHUB_DISPATCH_TOKEN` expires, both Worker
+dispatches fail. GitHub's schedules run independently of that token. If neither
+starter runs the check, the alarm is silent. Look for both `schedule` and
+`workflow_dispatch` events in Actions for the missed hour. GitHub can start a
+schedule hours late, so with the Worker down the alarm can come late and can
+pass over an hour.
+
+A check does not know when a hold or the off switch was lifted. A check that
+runs soon afterwards can report a slot from the paused time; the next start
+closes that alert.
+
+To check expiry without printing the token, sign in to the account that
+created it. In GitHub, open **Settings → Developer settings → Personal
+access tokens → Fine-grained tokens** and read the expiration date beside
+the dedicated dispatch token.
 
 What the token can do. Actions write is wider than "promote staging": the
 holder can dispatch any `workflow_dispatch` workflow in this repository, with

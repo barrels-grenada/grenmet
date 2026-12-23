@@ -175,7 +175,7 @@ test("each Worker minute dispatches only its own workflow on main", async (t) =>
   ]);
 });
 
-for (const status of [403, 200, 307]) {
+for (const status of [401, 403, 200, 307]) {
   test(`both dispatches expose only the status on HTTP ${status}`, async (t) => {
     t.mock.method(
       globalThis,
@@ -195,25 +195,42 @@ const enabled = {
   NOW: "2026-12-22T15:48Z",
 };
 const slot = "2026-12-22T15:17:00.000Z";
+const friday = "2026-12-18T21:17:00.000Z";
 
-test("only a weekday slot over 25 minutes old is checked", () => {
-  for (const now of [
-    "2026-12-19T15:48Z",
-    "2026-12-20T15:48Z",
-    "2026-12-21T11:48Z",
-    "2026-12-22T15:42Z",
-    "2026-12-22T22:48Z",
-  ]) {
-    assert.equal(promotionSlot(now), null);
-  }
-  assert.equal(promotionSlot("2026-12-22T15:42:00.001Z"), slot);
-  assert.equal(
-    promotionSlot("2026-12-18T17:48:00-04:00"),
-    "2026-12-18T21:17:00.000Z"
-  );
+function fixCheckClock(t, now = "2026-12-22T17:00Z") {
+  t.mock.method(Date, "now", () => Date.parse(now));
+}
+
+test("a manual check rejects invalid and future times", (t) => {
+  fixCheckClock(t, enabled.NOW);
+  assert.equal(promotionSlot(enabled.NOW), slot);
+  assert.throws(() => promotionSlot("2026-12-22T11:48:00.001-04:00"), {
+    message: "Check time cannot be in the future",
+  });
   assert.throws(() => promotionSlot("2026-12-22"));
   assert.throws(() => promotionSlot("2026-12-22T99:48Z"));
   assert.throws(() => promotionSlot("2026-02-30T15:48Z"));
+});
+
+test("a check 50 minutes late uses the latest slot over 25 minutes old", (t) => {
+  fixCheckClock(t);
+  assert.equal(promotionSlot("2026-12-22T16:38Z"), slot);
+  assert.equal(promotionSlot("2026-12-22T16:42Z"), slot);
+  assert.equal(
+    promotionSlot("2026-12-22T16:42:00.001Z"),
+    "2026-12-22T16:17:00.000Z"
+  );
+});
+
+test("Friday's last slot stays eligible for at most one day", (t) => {
+  fixCheckClock(t);
+  assert.equal(promotionSlot("2026-12-18T17:48:00-04:00"), friday);
+  assert.equal(promotionSlot("2026-12-19T15:48Z"), friday);
+  assert.equal(promotionSlot("2026-12-19T21:17Z"), friday);
+  assert.equal(promotionSlot("2026-12-19T21:17:00.001Z"), null);
+  assert.equal(promotionSlot("2026-12-20T15:48Z"), null);
+  assert.equal(promotionSlot("2026-12-21T12:42Z"), null);
+  assert.equal(promotionSlot("2026-12-22T11:48Z"), "2026-12-21T21:17:00.000Z");
 });
 
 const label = "staging-promotion-missed";
@@ -230,7 +247,7 @@ const alert = {
   state: "open",
   labels: [{ name: label }],
   user: { login: "github-actions[bot]" },
-  title: "Staging promotion missed at 2026-12-18T21:17:00.000Z",
+  title: `Staging promotion missed at ${friday}`,
 };
 const copy = { ...alert, number: 8, user: { login: "other" } };
 const dryRun = { ...run, display_title: "Promote Staging (dry run)" };
@@ -249,11 +266,20 @@ test("creation on main counts even when queued or late, but a dry run never coun
   assert.ok(promote.includes("inputs.dry_run && 'Promote Staging (dry run)'"));
 });
 
-test("a Monday start clears Friday's alert and ignores copies and unrelated issues", () => {
+test("a manual start after Friday's last slot clears that slot's alert", () => {
+  const manual = { ...run, created_at: "2026-12-18T22:05Z" };
+  assert.deepEqual(promotionAlert(friday, [manual], [alert]), {
+    close: [7],
+    runId: 42,
+  });
+});
+
+test("a Monday start clears Friday's edited alert and ignores unrelated issues", (t) => {
+  fixCheckClock(t);
   const monday = promotionSlot("2026-12-21T12:48Z");
   assert.equal(monday, "2026-12-21T12:17:00.000Z");
   const issues = [
-    alert,
+    { ...alert, title: `${alert.title} [investigating]` },
     copy,
     { ...alert, number: 9, title: "Unrelated" },
     { ...alert, number: 10, labels: [] },
@@ -314,7 +340,8 @@ function fakeCheck({ runs = [[]], issues = [[]], labelStatus = 200 } = {}) {
   return { fetchImpl, writes };
 }
 
-test("a miss creates the missing label and one alert with local time and runbook", async () => {
+test("a miss creates the missing label and one alert with local time and runbook", async (t) => {
+  fixCheckClock(t);
   const { fetchImpl, writes } = fakeCheck({
     issues: [[copy]],
     labelStatus: 404,
@@ -335,13 +362,27 @@ test("a miss creates the missing label and one alert with local time and runbook
   );
 });
 
-test("a miss with an open alert on the next page writes nothing", async () => {
+test("two checks for the same missed slot open only one issue", async (t) => {
+  fixCheckClock(t);
+  const issues = [[]];
+  const { fetchImpl, writes } = fakeCheck({ issues });
+  await checkPromotion(enabled, fetchImpl);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0].slice(0, 2), ["POST", "/issues"]);
+  issues[0].push({ ...alert, title: writes[0][2].title });
+  await checkPromotion(enabled, fetchImpl);
+  assert.equal(writes.length, 1);
+});
+
+test("a miss with an open alert on the next page writes nothing", async (t) => {
+  fixCheckClock(t);
   const { fetchImpl, writes } = fakeCheck({ issues: [[copy], [alert]] });
   await checkPromotion(enabled, fetchImpl);
   assert.deepEqual(writes, []);
 });
 
-test("a real start on page two comments once and closes every open alert", async () => {
+test("a real start on page two comments once and closes every open alert", async (t) => {
+  fixCheckClock(t);
   const { fetchImpl, writes } = fakeCheck({
     runs: [[dryRun], [run]],
     issues: [[alert, copy], [{ ...alert, number: 9 }]],
@@ -360,7 +401,8 @@ test("a real start on page two comments once and closes every open alert", async
   }
 });
 
-test("GitHub refusals fail the check and never expose the response", async () => {
+test("GitHub refusals fail the check and never expose the response", async (t) => {
+  fixCheckClock(t);
   const forbidden = () => new Response("test-token", { status: 403 });
   await assert.rejects(checkPromotion(enabled, forbidden), {
     message: "GitHub status 403",
@@ -377,7 +419,7 @@ const CHECK_TRIGGERS = /^ {2}[\w-]+:/gmu;
 const CHECK_RUN = /^ +run: .*$/gmu;
 const expression = (name) => `\${{ ${name} }}`;
 
-test("only a default-branch dispatch can check promotions with the job token", () => {
+test("only default-branch dispatches and the weekday :48 schedule can check promotions", () => {
   const job = jobKeys(monitor, "check");
   assert.equal(job.if, jobKeys(promote, "promote").if);
   assert.equal(job["timeout-minutes"], "5");
@@ -397,7 +439,12 @@ test("only a default-branch dispatch can check promotions with the job token", (
     )
   );
   const triggers = monitor.split("\non:\n")[1].split("\n\n")[0];
-  assert.deepEqual(triggers.match(CHECK_TRIGGERS), ["  workflow_dispatch:"]);
+  assert.deepEqual(triggers.match(CHECK_TRIGGERS), [
+    "  schedule:",
+    "  workflow_dispatch:",
+  ]);
+  assert.ok(triggers.includes('cron: "48 12-21 * * 1-5"'));
+  assert.equal(triggers.match(CRON_LINE).length, 1);
   assert.deepEqual(
     monitor.match(CHECK_RUN).map((line) => line.trim()),
     ["run: node scripts/ops/staging-promotion-check.mjs"]

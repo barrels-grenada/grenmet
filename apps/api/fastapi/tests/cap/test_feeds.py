@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import service as cap_service
@@ -18,6 +18,7 @@ from src.cap import validation
 from src.cap.exceptions import CapImportError
 from src.cap.models import CapAlert, CapFeedImport, CapIntegrationStatus
 from src.cap.schemas import CapFeedImportCreate
+from src.database import async_session_factory
 from src.db_io import assert_no_open_transaction
 from src.exceptions import AuthorizationError
 from tests.factories import make_user
@@ -399,10 +400,9 @@ async def test_only_the_first_entries_of_a_poll_are_read(
 async def test_an_entry_the_database_could_not_store_keeps_the_old_etag(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A deadlock or a timeout is not the entry's fault: the new etag is not stored, so
-    the next look reads the feed again instead of getting 304 and never seeing it."""
-    from sqlalchemy.exc import OperationalError
-
+    """A real lock timeout (SQLSTATE 55P03, which asyncpg raises as a DBAPIError) is not
+    the entry's fault: the new etag is not stored, so the next look reads the feed again
+    instead of getting 304 and never seeing the entry."""
     su = await make_user(db_async, superuser=True)
     feed = await _feed_row(db_async)
     feed.last_etag = "old"
@@ -412,22 +412,51 @@ async def test_an_entry_the_database_could_not_store_keeps_the_old_etag(
         f"https://feeds.test/{name.decode()}.xml": _ENTRY_XML.replace(b"FEED-001", name)
         for name in names
     }
-    create = cap_service._create_children
+    import_entry = cap_service._import_entry
+    other = async_session_factory()
 
-    async def fails_for_one(**parts: Any) -> None:
+    async def locked_for_one(**parts: Any) -> None:
         if parts["payload"].identifier == "FEED-LOCKED":
-            raise OperationalError("insert", {}, Exception("deadlock detected"))
-        await create(**parts)
+            # Another connection blocks inserts into the alert table; this one waits
+            # 200 ms for it.
+            await other.execute(text("LOCK TABLE cap.alert IN SHARE MODE"))
+            await parts["session"].execute(text("SET LOCAL lock_timeout = '200ms'"))
+        await import_entry(**parts)
 
-    monkeypatch.setattr(cap_service, "_create_children", fails_for_one)
+    monkeypatch.setattr(cap_service, "_import_entry", locked_for_one)
     handler = _feed_handler(list(bodies), bodies, etag="new")
-    async with httpx.AsyncClient(transport=handler) as client:
-        result = await cap_service.ingest_feed(
-            session=db_async, feed=feed, system_user=su, http_client=client
-        )
+    try:
+        async with httpx.AsyncClient(transport=handler) as client:
+            result = await cap_service.ingest_feed(
+                session=db_async, feed=feed, system_user=su, http_client=client
+            )
+    finally:
+        await other.rollback()
+        await other.close()
     assert result == {"created": 1, "skipped": 1}
     await db_async.rollback()
     etag = await db_async.scalar(
         select(CapFeedImport.last_etag).where(CapFeedImport.id == feed.id)
     )
     assert etag == "old"
+
+
+async def test_a_feed_whose_account_may_not_import_fails_as_a_whole(
+    db_async: AsyncSession,
+) -> None:
+    """Without the right every entry would be refused one by one, and the look would end
+    as read (new etag, no error). The right is checked once, before the fetch."""
+    plain = await make_user(db_async)
+    feed = await _feed_row(db_async)
+    fetched: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        fetched.append(str(request.url))
+        return httpx.Response(200)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(AuthorizationError):
+            await cap_service.ingest_feed(
+                session=db_async, feed=feed, system_user=plain, http_client=client
+            )
+    assert fetched == []

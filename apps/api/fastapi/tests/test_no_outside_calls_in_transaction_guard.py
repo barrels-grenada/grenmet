@@ -54,7 +54,7 @@ BILLING_GATEWAY = {
     "sync_extra_login_quantity",
     "create_billing_portal_session",
 }
-SENDS = {"pinned_post", "pinned_fetch", "send_ping", "webpush", "_siteverify"}
+SENDS = {"send", "post_pinned", "fetch_pinned", "send_ping", "webpush", "_siteverify"}
 #: ``_read_import`` has no session and fetches a CAP document: its callers have one.
 FETCHES = {"_fetch_document", "_read_import", "fetch_cams", "fetch_marine"}
 #: End the transaction themselves when given ``session=``.
@@ -201,6 +201,10 @@ EXCEPTIONS: dict[str, tuple[str, str]] = {
         "a new claim state would need a migration. Goes with the legacy drain once its "
         "backlog count stays 0 (docs/api/worker-reference.md).",
     ),
+    "webhooks_out/delivery.py::deliver": (
+        "webhooks_out",
+        "The webhook.deliver outbox handler holds the endpoint row lock (FOR UPDATE) and the outbox row's transaction while it sends, as the mail outbox does: the lock is the claim, and the failure record is committed before the handler raises. Ending the transaction needs the outbox to allow a handler to commit part-way (not built).",
+    ),
     "payments/service.py::create_intent": (
         "payments",
         "Payments are parked: the callers own the transaction (savepoints, the outbox "
@@ -325,3 +329,21 @@ def test_the_scan_finds_what_it_should(
     source: str, expected: set[tuple[str, str]]
 ) -> None:
     assert findings_in(source) == expected
+
+
+#: Names that are imported from a package, not defined under ``src``.
+IMPORTED_NAMES = {"webpush"}
+
+
+def test_every_name_in_the_lists_is_a_function_under_src() -> None:
+    """A misspelt name watches nothing (``pinned_post`` was once listed for
+    ``post_pinned``). Each name the guard looks for must be defined somewhere."""
+    defined: set[str] = set()
+    for path in SRC.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                defined.add(node.name)
+    listed = (
+        STORAGE | EMAIL | PROVIDERS | BILLING_GATEWAY | SENDS | FETCHES | SELF_ENDING
+    ) - IMPORTED_NAMES
+    assert not (listed - defined), sorted(listed - defined)

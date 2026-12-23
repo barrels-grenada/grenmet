@@ -12,7 +12,6 @@ import sqlalchemy as sa
 from fastapi.concurrency import run_in_threadpool
 from lxml import etree
 from sqlalchemy import select
-from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -157,6 +156,7 @@ from src.cap.xml import alert_to_cap_xml, ensure_well_formed, xml_to_alert_data
 from src.cap.xsd import first_schema_error, gate_cap_xml
 from src.config import settings as app_config
 from src.db_io import end_transaction
+from src.exceptions import is_transient_database_error
 from src.feature_flags.keys import CAP_OASIS_EVENT_TERMS
 from src.feature_flags.service import is_enabled as is_flag_enabled
 from src.hazard_library.levels import GmsProduct
@@ -2302,6 +2302,10 @@ async def ingest_feed(
             session.add(feed)
             await session.commit()
         return {"created": 0, "skipped": 0}
+    # The importing account's right is checked once, before anything is fetched: without
+    # it the feed fails as a whole (marked, the next feed is still read) and is never
+    # counted as read with every entry skipped.
+    require_permission(current_user=system_user, permission_key="cap.alert.import")
     try:
         validate_import_url(feed.url)
         headers = {"If-None-Match": feed.last_etag} if feed.last_etag else None
@@ -2357,17 +2361,12 @@ async def ingest_feed(
                 )
         except CapImportError:  # malformed, a DTD, or a duplicate: skip, keep going
             skipped += 1
-        except OperationalError as exc:
-            # The database could not do it just now (deadlock, lock or statement
-            # timeout): the entry is valid, so this look must not count as complete.
-            skipped += 1
-            unread = True
-            logger.warning(
-                "CAP feed entry could not be stored now",
-                extra={"feed_id": str(feed.id), "error_type": type(exc).__name__},
-            )
         except Exception as exc:  # refused by the database, for example: the same
             skipped += 1
+            if is_transient_database_error(exc):
+                # Deadlock, lock or statement timeout: the entry is fine, so this look
+                # must not count as complete.
+                unread = True
             logger.warning(
                 "CAP feed entry could not be stored",
                 extra={"feed_id": str(feed.id), "error_type": type(exc).__name__},

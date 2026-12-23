@@ -9,7 +9,8 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap.models import CapJobEvent, CapJobStatus
+from src.cap.models import CapIntegrationStatus, CapJobEvent, CapJobStatus, CapWebhook
+from src.cap.publish import publishers
 from src.cap.publish.dispatch import dispatch_job
 from src.db_io import assert_no_open_transaction
 from src.storage.service import StorageNotConfiguredError, storage_service
@@ -68,3 +69,36 @@ async def test_storage_that_is_not_set_up_still_skips_cleanly(
 
     assert job.status == CapJobStatus.SKIPPED, job.result
     assert job.result["reason"] == "storage not configured"
+
+
+async def test_the_first_webhook_post_is_made_with_no_transaction_open(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_async.add(
+        CapWebhook(
+            name="hook",
+            url="https://hooks.example.com/cap",
+            status=CapIntegrationStatus.ACTIVE,
+        )
+    )
+    await db_async.commit()
+    seen: list[bool] = []
+
+    async def deliver(**_kwargs: object) -> httpx.Response:
+        seen.append(db_async.in_transaction())
+        return httpx.Response(200)
+
+    monkeypatch.setattr(publishers, "_deliver_to_hook", deliver)
+    alert = await _add_published_alert(db_async)
+    job = CapJobEvent(
+        alert_id=alert.id,
+        kind="publish.webhooks",
+        payload={"alert_id": str(alert.id)},
+    )
+    db_async.add(job)
+    await db_async.commit()
+
+    async with httpx.AsyncClient() as client:
+        await dispatch_job(session=db_async, job=job, http_client=client)
+
+    assert seen == [False]

@@ -2402,6 +2402,11 @@ export {
   useEregisterReviewRegisterObservation,
 } from "./useEregisterReviewRegisterObservation.js";
 export {
+  eregisterUploadStationReadingsMutationKey,
+  eregisterUploadStationReadingsMutationOptions,
+  useEregisterUploadStationReadings,
+} from "./useEregisterUploadStationReadings.js";
+export {
   eregisterValidateSynopObservationMutationKey,
   eregisterValidateSynopObservationMutationOptions,
   useEregisterValidateSynopObservation,

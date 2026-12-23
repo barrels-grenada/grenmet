@@ -6041,6 +6041,21 @@ export {
   eregisterReviewRegisterObservationStatus422Schema,
 } from "./eregisterReviewRegisterObservationSchema.js";
 export {
+  eregisterUploadStationReadingsBodySchema,
+  eregisterUploadStationReadingsErrorSchema,
+  eregisterUploadStationReadingsPathBindingIdSchema,
+  eregisterUploadStationReadingsPathSchema,
+  eregisterUploadStationReadingsResponseSchema,
+  eregisterUploadStationReadingsStatus200Schema,
+  eregisterUploadStationReadingsStatus401Schema,
+  eregisterUploadStationReadingsStatus403Schema,
+  eregisterUploadStationReadingsStatus404Schema,
+  eregisterUploadStationReadingsStatus413Schema,
+  eregisterUploadStationReadingsStatus422Schema,
+  eregisterUploadStationReadingsStatus429Schema,
+  eregisterUploadStationReadingsStatus503Schema,
+} from "./eregisterUploadStationReadingsSchema.js";
+export {
   eregisterValidateSynopObservationBodySchema,
   eregisterValidateSynopObservationErrorSchema,
   eregisterValidateSynopObservationResponseSchema,
@@ -13705,6 +13720,9 @@ export { staffSetupSchema } from "./staffSetupSchema.js";
 export { staffUpdateSchema } from "./staffUpdateSchema.js";
 export { stationCreatePropertiesSourceKindEnumSchema } from "./stationCreatePropertiesSourceKindEnumSchema.js";
 export { stationCreateSchema } from "./stationCreateSchema.js";
+export { stationReadingBatchSchema } from "./stationReadingBatchSchema.js";
+export { stationReadingReceiptSchema } from "./stationReadingReceiptSchema.js";
+export { stationReadingSchema } from "./stationReadingSchema.js";
 export { stationRecordListSchema } from "./stationRecordListSchema.js";
 export { stationRecordPropertiesScheduleEnumSchema } from "./stationRecordPropertiesScheduleEnumSchema.js";
 export { stationRecordSchema } from "./stationRecordSchema.js";

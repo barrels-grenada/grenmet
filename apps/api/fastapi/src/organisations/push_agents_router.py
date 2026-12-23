@@ -10,14 +10,19 @@ Two zones (ADR-0025):
 While ``ORG_PUSH_AGENTS_ENABLED`` is off, only device listing and revocation work.
 """
 
+from dataclasses import dataclass
 from typing import Annotated, Any
 
+import asyncpg
 from fastapi import APIRouter, Depends, Path, Query, Request, Security, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import APIKeyHeader
 from limits import parse
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.db_io import end_transaction
 from src.dependencies import (
     SessionDep,
     require_global_permission,
@@ -36,7 +41,7 @@ from src.rate_limit import limiter, visitor_address
 from src.utils.query_types import SqlText
 
 from . import push_agents
-from .exceptions import PushAgentRateLimitedError
+from .exceptions import PushAgentRateLimitedError, PushAgentUnavailableError
 from .models import PushAgentDevice, PushAgentPurpose
 from .schemas import (
     PushAgentDeviceListPublic,
@@ -66,6 +71,8 @@ PAIR_LIMIT = "10/minute"
 ADDRESS_LIMIT = parse("120/minute")
 #: Per device, counted after the token is accepted, keyed on the device id.
 DEVICE_LIMIT = parse("6/minute")
+# Six full batches and up to nineteen attempts to isolate one bad reading.
+UPLOAD_LIMIT = parse("30/minute")
 
 PairingCodeIssuer = Annotated[
     User,
@@ -141,22 +148,55 @@ async def _within_limit(request: Request, device_id: str | None) -> bool:
     )
 
 
-async def _current_device(
-    request: Request,
-    session: SessionDep,
-    authorization: Annotated[str | None, Security(_device_header)],
+DeviceHeader = Annotated[str | None, Security(_device_header)]
+
+
+async def _authenticate(
+    request: Request, session: AsyncSession, authorization: str | None
 ) -> PushAgentDevice:
-    """Switch, address cap, token, device cap: in that order (ADR-0029 pattern)."""
     push_agents.require_enabled()
     if not await _within_limit(request, None):
         raise PushAgentRateLimitedError()
-    device = await push_agents.authenticate(session, _token_from_header(authorization))
+    return await push_agents.authenticate(session, _token_from_header(authorization))
+
+
+async def _current_device(
+    request: Request, session: SessionDep, authorization: DeviceHeader
+) -> PushAgentDevice:
+    device = await _authenticate(request, session, authorization)
     if not await _within_limit(request, device.id):
         raise PushAgentRateLimitedError()
     return device
 
 
 CurrentDevice = Annotated[PushAgentDevice, Depends(_current_device)]
+
+
+@dataclass(frozen=True)
+class UploadDevice:
+    id: str
+    purpose: str | None
+    binding_id: str | None
+
+
+async def _upload_device(
+    request: Request, session: SessionDep, authorization: DeviceHeader
+) -> UploadDevice:
+    """Release the connection before the product reads the upload stream."""
+    try:
+        device = await _authenticate(request, session, authorization)
+        agent = UploadDevice(device.id, device.purpose, device.binding_id)
+        await end_transaction(session)
+    except SQLAlchemyError, asyncpg.PostgresError, asyncpg.InterfaceError, OSError:
+        raise PushAgentUnavailableError() from None
+    if limiter.enabled and not await run_in_threadpool(
+        limiter.limiter.hit, UPLOAD_LIMIT, "push-agent-upload", agent.id
+    ):
+        raise PushAgentRateLimitedError()
+    return agent
+
+
+UploadAgent = Annotated[UploadDevice, Depends(_upload_device)]
 
 
 @router.post(

@@ -2,13 +2,28 @@
 
 **Status:** Active reference  
 **Owner:** GMS (data); Barrels maintains the code  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-23
 
 How each eRegister feature works, moved out of `apps/api/fastapi/src/eregister/AGENTS.md`
 so agents load it only when they work on that feature. The AGENTS.md file keeps the
 invariants and says which section to read. Paths without a folder are files in
 `apps/api/fastapi/src/eregister/`; `tests/...` and `scripts/...` are under
 `apps/api/fastapi/`. Keep this file current in the PR that changes the behaviour.
+
+## Raw station readings (#1314)
+
+The [device upload](contracts.md#raw-station-readings) writes only to
+`station_readings` in the eRegister database (migration `eregister_0015`).
+The pairing binding identifies the station independently of the station registry.
+`station_readings.py` inserts in key order and compares repeats with the committed
+winner. The route commits the batch before updating the device's `last_upload_at`
+in the application database. A failed timestamp update leaves the receipt valid.
+There is no read route. These rows never enter the manual register, the decoded
+observation store, WIS2, public pages or messages.
+
+**Open retention decision.** GMS must specify how long to keep raw readings.
+The 90-day upload window limits the age at intake only. There is no deletion job.
+Tests live in `tests/test_eregister_station_readings.py`.
 
 ## Encoders (#3003)
 

@@ -443,6 +443,7 @@ export { eregisterRejectRegisterObservation } from "./eregisterRejectRegisterObs
 export { eregisterReopenRegisterObservation } from "./eregisterReopenRegisterObservation.js";
 export { eregisterReviewRegisterDay } from "./eregisterReviewRegisterDay.js";
 export { eregisterReviewRegisterObservation } from "./eregisterReviewRegisterObservation.js";
+export { eregisterUploadStationReadings } from "./eregisterUploadStationReadings.js";
 export { eregisterValidateSynopObservation } from "./eregisterValidateSynopObservation.js";
 export { eventsAcceptConnection } from "./eventsAcceptConnection.js";
 export { eventsAdminListEvents } from "./eventsAdminListEvents.js";

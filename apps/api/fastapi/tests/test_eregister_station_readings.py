@@ -1,0 +1,370 @@
+"""Raw device uploads (#1314), with separate sessions for concurrent requests."""
+
+import asyncio
+import json
+from collections.abc import AsyncIterator, Callable
+from datetime import UTC, datetime, timedelta, timezone
+from typing import Any
+
+import httpx
+import pytest
+from alembic.config import Config
+from sqlalchemy import Engine, event, select, text, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from alembic import command
+from src.eregister import database
+from src.main import app
+from src.organisations import push_agents
+from src.organisations.config import organisations_settings
+from src.organisations.models import (
+    OrganisationStatus,
+    PlatformOrganisation,
+    PushAgentDevice,
+)
+from src.rate_limit import limiter
+from src.utils.datetime import utc_now
+from tests import test_eregister_public as public_tests
+from tests.fuzz_deny import is_denied, operation_domains
+from tests.organisations import test_push_agents as agents
+from tests.utils.lock_waits import wait_until_blocked
+
+register_db = public_tests.register_db
+push_agents_on = agents.push_agents_on
+BASE = "/api/v1/eregister/public/station-readings"
+URL = f"{BASE}/AWS-1"
+ROWS = text("SELECT * FROM station_readings ORDER BY tag")
+type Reading = dict[str, Any]
+
+
+@pytest.fixture
+async def device(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    register_db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> dict[str, Any]:
+    monkeypatch.setattr(database, "get_engine", lambda: register_db.bind)
+    headers, org = await agents._setup(db_async)
+    issued = await agents._code(
+        async_client, headers, org, purpose="station_readings", binding_id="AWS-1"
+    )
+    paired = await agents._pair(async_client, issued["code"])
+    assert paired.status_code == 201
+    return paired.json()
+
+
+def _reading(**changes: object) -> Reading:
+    return {
+        "observed_at": datetime.now(UTC).isoformat(),
+        "tag": "TEMP_1",
+        "value": "007.50",
+        "status": ["OK", "AUTO"],
+        "raw": " TEMP_1 007.50 ",
+        **changes,
+    }
+
+
+@pytest.fixture
+def upload(async_client: httpx.AsyncClient, device: dict[str, Any]):
+    async def send(*rows: Reading, url: str = URL) -> httpx.Response:
+        return await async_client.post(
+            url, headers=agents._bearer(device["device_token"]), json={"readings": rows}
+        )
+
+    return send
+
+
+def _receipt(
+    response: httpx.Response, stored: int, duplicates: int, conflicts: int
+) -> datetime:
+    assert response.status_code == 200, response.text
+    body = response.json()
+    received = datetime.fromisoformat(body.pop("received_at"))
+    assert received.tzinfo is not None
+    assert all(type(count) is int for count in body.values())
+    assert body == {"stored": stored, "duplicates": duplicates, "conflicts": conflicts}
+    return received
+
+
+async def test_repeat_stores_once_preserves_text_and_counts_every_reading(
+    upload, device, register_db: AsyncSession, db_async: AsyncSession
+) -> None:
+    row = _reading()
+    first = _receipt(await upload(row), 1, 0, 0)
+    same = datetime.fromisoformat(row["observed_at"]).astimezone(
+        timezone(timedelta(hours=-4))
+    )
+    again = _receipt(await upload({**row, "observed_at": same.isoformat()}), 0, 1, 0)
+    [stored] = (await register_db.execute(ROWS)).mappings().all()
+    assert stored["binding_id"] == "AWS-1"
+    assert stored["device_id"] == device["device_id"]
+    assert stored["received_at"] == first
+    assert stored["observed_at"] == same
+    assert stored["value"].encode() == b"007.50"
+    assert stored["status"] == row["status"]
+    assert stored["raw"] == row["raw"]
+    count = await register_db.scalar(text("SELECT count(*) FROM register_observations"))
+    assert count == 0
+    stamp = await db_async.scalar(
+        select(PushAgentDevice.last_upload_at).where(
+            PushAgentDevice.id == device["device_id"]
+        )
+    )
+    assert stamp == again.astimezone(UTC).replace(tzinfo=None)
+
+
+async def test_conflicts_preserve_first_content_and_log_only_key_and_device(
+    upload, device, register_db: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    row = _reading()
+    _receipt(await upload(row), 1, 0, 0)
+    caplog.clear()
+    changed = await upload(
+        {**row, "value": "008.50"}, {**row, "status": []}, {**row, "raw": "different"}
+    )
+    _receipt(changed, 0, 0, 3)
+    [stored] = (await register_db.execute(ROWS)).mappings().all()
+    for field in ("value", "status", "raw"):
+        assert stored[field] == row[field]
+    for part in (row["tag"], row["observed_at"], device["device_id"]):
+        assert part in caplog.text
+    for secret in ("007.50", "008.50", "different", device["device_token"]):
+        assert secret not in caplog.text
+
+
+async def test_first_occurrence_wins_within_one_call(upload, register_db) -> None:
+    row = _reading()
+    changed = {**row, "value": "0"}
+    _receipt(await upload(row, changed, changed, row), 1, 1, 2)
+    assert (await register_db.execute(ROWS)).one().value == "007.50"
+
+
+async def test_concurrent_calls_in_reverse_order_store_each_row_once(
+    upload, register_db: AsyncSession
+) -> None:
+    rows = [_reading(tag=f"T{i}") for i in range(12)]
+    await register_db.execute(text("LOCK TABLE station_readings IN SHARE MODE"))
+    async with asyncio.TaskGroup() as tasks:
+        first = tasks.create_task(upload(*rows))
+        second = tasks.create_task(upload(*reversed(rows)))
+        await wait_until_blocked(
+            count=2, session_factory=lambda: AsyncSession(register_db.bind)
+        )
+        await register_db.commit()
+    responses = [first.result(), second.result()]
+    for response in responses:
+        stored = response.json()["stored"]
+        _receipt(response, stored, len(rows) - stored, 0)
+    assert sum(r.json()["stored"] for r in responses) == len(rows)
+    assert len((await register_db.execute(ROWS)).all()) == len(rows)
+
+
+async def test_other_station_and_disabled_feature_give_the_same_404(
+    upload, register_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    known = await upload(_reading(), url=f"{BASE}/78958")
+    unknown = await upload(_reading(), url=f"{BASE}/missing")
+    monkeypatch.setattr(organisations_settings, "ORG_PUSH_AGENTS_ENABLED", False)
+    disabled = await upload(_reading())
+    assert known.status_code == unknown.status_code == disabled.status_code == 404
+    assert known.json() == unknown.json() == disabled.json()
+    assert not (await register_db.execute(ROWS)).all()
+
+
+async def test_unbound_device_and_suspended_organisation_are_forbidden(
+    upload, device, async_client, register_db, db_async
+) -> None:
+    headers, org = await agents._setup(db_async)
+    unbound = await agents._paired(async_client, headers, org)
+    response = await async_client.post(
+        URL,
+        headers=agents._bearer(unbound["device_token"]),
+        json={"readings": [_reading()]},
+    )
+    assert response.status_code == 403
+    await db_async.execute(
+        update(PlatformOrganisation)
+        .where(PlatformOrganisation.id == device["organisation_id"])
+        .values(status=OrganisationStatus.SUSPENDED.value)
+    )
+    await db_async.commit()
+    assert (await upload(_reading())).status_code == 403
+    assert not (await register_db.execute(ROWS)).all()
+
+
+@pytest.mark.parametrize("field", ["revoked_at", "expires_at"])
+async def test_revoked_or_expired_device_cannot_store_even_on_retry(
+    upload, device, register_db, db_async, field: str
+) -> None:
+    row = _reading()
+    _receipt(await upload(row), 1, 0, 0)
+    await db_async.execute(
+        update(PushAgentDevice)
+        .where(PushAgentDevice.id == device["device_id"])
+        .values({field: utc_now() - timedelta(seconds=1)})
+    )
+    await db_async.commit()
+    assert (await upload(row)).status_code == 401
+    assert (await upload(_reading(tag="NEW"))).status_code == 401
+    assert (await register_db.execute(ROWS)).one().tag == row["tag"]
+
+
+async def test_only_device_tokens_work_and_they_cannot_access_staff_or_me_routes(
+    async_client, register_db, device, normal_user_token_headers_async
+) -> None:
+    token = device["device_token"]
+    for headers in (
+        {},
+        normal_user_token_headers_async,
+        agents._bearer("bk_00000000_unknown"),
+        agents._bearer("bdt_00000000_unknown"),
+        {"Authorization": f"Basic {token}"},
+    ):
+        response = await async_client.post(
+            URL, headers=headers, json={"readings": [_reading()]}
+        )
+        assert response.status_code == 401
+    assert not (await register_db.execute(ROWS)).all()
+    for path in ("/api/v1/eregister/stations", agents.DEVICES, "/api/v1/auth/users/me"):
+        response = await async_client.get(path, headers=agents._bearer(token))
+        assert response.status_code == 401, path
+
+
+async def test_one_bad_reading_refuses_the_whole_batch_and_can_be_isolated(
+    upload, register_db
+) -> None:
+    now = datetime.now(UTC)
+    good = _reading()
+    assert (await upload()).status_code == 422
+    for bad in (
+        _reading(observed_at=now.replace(tzinfo=None).isoformat()),
+        _reading(observed_at=(now - timedelta(days=91)).isoformat()),
+        _reading(observed_at=(now + timedelta(minutes=11)).isoformat()),
+        _reading(observed_at=int(now.timestamp())),
+        _reading(tag=""),
+        _reading(tag="A" * 17),
+        _reading(tag="a-b"),
+        _reading(value=7.5),
+        _reading(value="x" * 257),
+        _reading(raw="x" * 2049),
+        _reading(status=["bad\x00"]),
+        _reading(value="\x00"),
+        _reading(extra=True),
+    ):
+        assert (await upload(good, bad)).status_code == 422
+        assert (await upload(bad)).status_code == 422
+    assert not (await register_db.execute(ROWS)).all()
+    _receipt(await upload(good), 1, 0, 0)
+
+
+async def test_count_and_stream_size_are_bounded_before_row_validation(
+    upload, register_db, async_client, device
+) -> None:
+    rows = [_reading(tag=f"T{i}") for i in range(500)]
+    assert (await upload(*rows, rows[0])).status_code == 413
+    assert (await upload(*rows, {})).status_code == 413
+    headers = agents._bearer(device["device_token"])
+    payload = json.dumps({"readings": rows}).encode().ljust(256 * 1024)
+
+    async def chunks() -> AsyncIterator[bytes]:
+        yield payload
+        yield b"!"
+
+    for content in (payload + b"!", chunks()):
+        response = await async_client.post(URL, content=content, headers=headers)
+        assert response.status_code == 413
+    assert not (await register_db.execute(ROWS)).all()
+    _receipt(await async_client.post(URL, headers=headers, content=payload), 500, 0, 0)
+    _receipt(await upload(*rows), 0, 500, 0)
+
+
+async def test_register_commit_failure_neither_acknowledges_nor_stamps_the_batch(
+    upload, register_db, db_async, device
+) -> None:
+    @event.listens_for(register_db.bind.sync_engine, "commit", once=True)
+    def fail_commit(_connection: object) -> None:
+        raise ConnectionError
+
+    rows = [_reading(tag="A"), _reading(tag="B")]
+    assert (await upload(*rows)).status_code == 503
+    assert not (await register_db.execute(ROWS)).all()
+    stamp = await db_async.scalar(
+        select(PushAgentDevice.last_upload_at).where(
+            PushAgentDevice.id == device["device_id"]
+        )
+    )
+    assert stamp is None
+    _receipt(await upload(*rows), 2, 0, 0)
+
+
+async def test_failed_upload_stamp_still_acknowledges_committed_readings(
+    upload, register_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    visible = []
+
+    async def fail(*_args: object, **_kwargs: object) -> None:
+        visible.extend((await register_db.execute(ROWS)).all())
+        raise OSError("unavailable")
+
+    monkeypatch.setattr(push_agents, "record_upload", fail)
+    _receipt(await upload(_reading()), 1, 0, 0)
+    [stored] = visible
+    assert stored.value == "007.50"
+
+
+async def test_unavailable_databases_are_retryable(
+    upload, register_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def unavailable(*_args: object, **_kwargs: object) -> None:
+        raise TimeoutError
+
+    def cannot_open() -> None:
+        raise ConnectionError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(push_agents, "authenticate", unavailable)
+        assert (await upload(_reading())).status_code == 503
+    monkeypatch.setattr(database, "create_session", cannot_open)
+    assert (await upload(_reading())).status_code == 503
+    monkeypatch.setattr(database, "create_session", lambda: None)
+    assert (await upload(_reading())).status_code == 503
+    assert not (await register_db.execute(ROWS)).all()
+
+
+async def test_device_can_split_a_backlog_before_rate_limit_with_retry_after(
+    upload, monkeypatch: pytest.MonkeyPatch, patch_limiter_hit: Callable[..., None]
+) -> None:
+    monkeypatch.setattr(limiter, "enabled", True)
+    patch_limiter_hit(agents._counting_hit())
+    row = _reading()
+    for _ in range(30):
+        assert (await upload(row)).status_code == 200
+    limited = await upload(row)
+    assert limited.status_code == 429
+    assert int(limited.headers["Retry-After"]) > 0
+
+
+def test_schema_documents_the_device_and_batch_and_allows_write_fuzz() -> None:
+    path = f"{BASE}/{{binding_id}}"
+    spec = app.openapi()
+    post = spec["paths"][path]["post"]
+    assert post["security"] == [{"PushAgentDevice": []}]
+    schema = post["requestBody"]["content"]["application/json"]["schema"]
+    batch = spec["components"]["schemas"][schema["$ref"].split("/")[-1]]
+    assert batch["properties"]["readings"]["maxItems"] == 500
+    assert not is_denied("POST", path, operation_domains(app))
+
+
+def test_station_readings_migration_up_down_up(fresh_weather_engine: Engine) -> None:
+    config = Config(str(public_tests.ROOT / "src/eregister/alembic.ini"))
+    config.attributes["expected_database"] = fresh_weather_engine.url.database
+    exists = text("SELECT to_regclass('station_readings') IS NOT NULL")
+    with fresh_weather_engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "eregister_0015")
+        assert connection.scalar(exists)
+        command.downgrade(config, "eregister_0014")
+        assert not connection.scalar(exists)
+        command.upgrade(config, "eregister_0015")
+        assert connection.scalar(exists)

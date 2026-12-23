@@ -323,6 +323,13 @@ class DeviceTokenInvalidError(AppException):
         )
 
 
+class PushAgentUnavailableError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "Device check unavailable", status.HTTP_503_SERVICE_UNAVAILABLE
+        )
+
+
 class PushAgentRateLimitedError(AppException):
     def __init__(self) -> None:
         super().__init__(

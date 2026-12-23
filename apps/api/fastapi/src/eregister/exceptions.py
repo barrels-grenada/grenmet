@@ -20,6 +20,11 @@ class HourHeldError(AppException):
         )
 
 
+class ReadingBatchTooLargeError(AppException):
+    def __init__(self) -> None:
+        super().__init__("Reading batch too large", status.HTTP_413_CONTENT_TOO_LARGE)
+
+
 class RegisterDatabaseUnavailableError(AppException):
     def __init__(self) -> None:
         super().__init__(

@@ -1,6 +1,7 @@
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Annotated
 
+import asyncpg
 from fastapi import Depends
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,22 +10,40 @@ from src.auth.browser import BrowserUser
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.eregister.exceptions import RegisterDatabaseUnavailableError
+from src.exceptions import AuthorizationError, NotFoundError
+from src.organisations.push_agents_router import UploadAgent
 
 from . import database
 
 
 async def get_session() -> AsyncGenerator[AsyncSession]:
-    session = database.create_session()
-    if session is None:
-        raise RegisterDatabaseUnavailableError()
     try:
+        session = database.create_session()
+        if session is None:
+            raise RegisterDatabaseUnavailableError()
         async with session:
             yield session
-    except (SQLAlchemyError, OSError, TimeoutError) as exc:
+    except (
+        SQLAlchemyError,
+        asyncpg.PostgresError,
+        asyncpg.InterfaceError,
+        OSError,
+    ) as exc:
         raise RegisterDatabaseUnavailableError() from exc
 
 
 RegisterSession = Annotated[AsyncSession, Depends(get_session)]
+
+
+async def station_device_id(binding_id: str, device: UploadAgent) -> str:
+    if device.purpose != "station_readings":
+        raise AuthorizationError()
+    if device.binding_id != binding_id:
+        raise NotFoundError("Not found")
+    return device.id
+
+
+StationDeviceId = Annotated[str, Depends(station_device_id)]
 
 
 def key_holder(permission_key: str) -> Callable[[User], Awaitable[User]]:

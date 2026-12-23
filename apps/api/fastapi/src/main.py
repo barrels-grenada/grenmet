@@ -32,6 +32,7 @@ from src.config import settings
 from src.domain_manifest import resolve_router
 from src.domains import ordered_mounts
 from src.eregister import database as eregister_database
+from src.eregister.schemas import StationReadingBatch
 from src.exceptions import (
     AppException,
     app_exception_handler,
@@ -672,16 +673,15 @@ def _custom_openapi() -> dict[str, Any]:
     _lift_inline_enums(schema)
     _name_binary_bodies(schema)
     declare_shared_errors(schema)
-    # The phone-app error intake reads its body as a stream, so its schema is
-    # registered here as a named component (see monitoring's router).
-    # Its nested models (the ClientErrorApp enum) become named components too, so
-    # no reference points at a local $defs the client generator cannot resolve.
+    # Streamed bodies have no FastAPI body parameter. Register their schemas and
+    # nested models so the client generator can resolve every reference.
     components = schema.setdefault("components", {}).setdefault("schemas", {})
-    report = ClientErrorReport.model_json_schema(
-        mode="validation", ref_template="#/components/schemas/{model}"
-    )
-    components.update(report.pop("$defs", {}))
-    components["ClientErrorReport"] = report
+    for model in (ClientErrorReport, StationReadingBatch):
+        body = model.model_json_schema(
+            mode="validation", ref_template="#/components/schemas/{model}"
+        )
+        components.update(body.pop("$defs", {}))
+        components[model.__name__] = body
     app.openapi_schema = schema
     return schema
 

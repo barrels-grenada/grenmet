@@ -64659,6 +64659,132 @@
         }
       }
     },
+    "/api/v1/eregister/public/station-readings/{binding_id}": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Store raw readings from a paired station",
+        "description": "Send up to 500 readings (256 KiB) with the station's device token. Each station, instant and tag keeps its first content. Repeats count as duplicates and changed content counts as a conflict. No register entry or message is created.",
+        "operationId": "eregisterUploadStationReadings",
+        "security": [
+          {
+            "PushAgentDevice": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Binding Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationReadingReceipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid batch or reading",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid device token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong purpose or suspended owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Wrong binding or uploads disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too many readings or bytes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Wait for Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eregisteruploadstationreadings"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable, retry later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StationReadingBatch"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/eregister/public/current": {
       "get": {
         "tags": [
@@ -173303,6 +173429,38 @@
         "title": "StationCreate",
         "description": "Add a station. An automatic station never has observer hours."
       },
+      "StationReadingReceipt": {
+        "properties": {
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "stored": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Stored"
+          },
+          "duplicates": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Duplicates"
+          },
+          "conflicts": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Conflicts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "received_at",
+          "stored",
+          "duplicates",
+          "conflicts"
+        ],
+        "title": "StationReadingReceipt"
+      },
       "StationRecord": {
         "properties": {
           "station_id": {
@@ -190992,6 +191150,66 @@
           "count"
         ],
         "title": "ClientErrorReport",
+        "type": "object"
+      },
+      "StationReading": {
+        "additionalProperties": false,
+        "properties": {
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "tag": {
+            "pattern": "^[A-Z0-9_]{1,16}$",
+            "title": "Tag",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 256,
+            "title": "Value",
+            "type": "string"
+          },
+          "status": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Status",
+            "type": "array"
+          },
+          "raw": {
+            "maxLength": 2048,
+            "title": "Raw",
+            "type": "string"
+          }
+        },
+        "required": [
+          "observed_at",
+          "tag",
+          "value",
+          "status",
+          "raw"
+        ],
+        "title": "StationReading",
+        "type": "object"
+      },
+      "StationReadingBatch": {
+        "additionalProperties": false,
+        "properties": {
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/StationReading"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Readings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "readings"
+        ],
+        "title": "StationReadingBatch",
         "type": "object"
       }
     },

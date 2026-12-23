@@ -456,6 +456,7 @@ export { eregisterRejectRegisterObservation } from "./clients/eregisterRejectReg
 export { eregisterReopenRegisterObservation } from "./clients/eregisterReopenRegisterObservation.js";
 export { eregisterReviewRegisterDay } from "./clients/eregisterReviewRegisterDay.js";
 export { eregisterReviewRegisterObservation } from "./clients/eregisterReviewRegisterObservation.js";
+export { eregisterUploadStationReadings } from "./clients/eregisterUploadStationReadings.js";
 export { eregisterValidateSynopObservation } from "./clients/eregisterValidateSynopObservation.js";
 export { eventsAcceptConnection } from "./clients/eventsAcceptConnection.js";
 export { eventsAdminListEvents } from "./clients/eventsAdminListEvents.js";
@@ -3551,6 +3552,11 @@ export {
   eregisterReviewRegisterObservationMutationOptions,
   useEregisterReviewRegisterObservation,
 } from "./hooks/useEregisterReviewRegisterObservation.js";
+export {
+  eregisterUploadStationReadingsMutationKey,
+  eregisterUploadStationReadingsMutationOptions,
+  useEregisterUploadStationReadings,
+} from "./hooks/useEregisterUploadStationReadings.js";
 export {
   eregisterValidateSynopObservationMutationKey,
   eregisterValidateSynopObservationMutationOptions,
@@ -9016,6 +9022,9 @@ export type { StaffUpdate } from "./models/StaffUpdate.js";
 export type { StationCreate } from "./models/StationCreate.js";
 export type { StationCreatePropertiesSourceKindEnum } from "./models/StationCreatePropertiesSourceKindEnum.js";
 export { stationCreatePropertiesSourceKindEnum } from "./models/StationCreatePropertiesSourceKindEnum.js";
+export type { StationReading } from "./models/StationReading.js";
+export type { StationReadingBatch } from "./models/StationReadingBatch.js";
+export type { StationReadingReceipt } from "./models/StationReadingReceipt.js";
 export type { StationRecord } from "./models/StationRecord.js";
 export type { StationRecordList } from "./models/StationRecordList.js";
 export type { StationRecordPropertiesScheduleEnum } from "./models/StationRecordPropertiesScheduleEnum.js";
@@ -15480,6 +15489,21 @@ export {
   eregisterReviewRegisterObservationStatus409Schema,
   eregisterReviewRegisterObservationStatus422Schema,
 } from "./zod/eregisterReviewRegisterObservationSchema.js";
+export {
+  eregisterUploadStationReadingsBodySchema,
+  eregisterUploadStationReadingsErrorSchema,
+  eregisterUploadStationReadingsPathBindingIdSchema,
+  eregisterUploadStationReadingsPathSchema,
+  eregisterUploadStationReadingsResponseSchema,
+  eregisterUploadStationReadingsStatus200Schema,
+  eregisterUploadStationReadingsStatus401Schema,
+  eregisterUploadStationReadingsStatus403Schema,
+  eregisterUploadStationReadingsStatus404Schema,
+  eregisterUploadStationReadingsStatus413Schema,
+  eregisterUploadStationReadingsStatus422Schema,
+  eregisterUploadStationReadingsStatus429Schema,
+  eregisterUploadStationReadingsStatus503Schema,
+} from "./zod/eregisterUploadStationReadingsSchema.js";
 export {
   eregisterValidateSynopObservationBodySchema,
   eregisterValidateSynopObservationErrorSchema,
@@ -23145,6 +23169,9 @@ export { staffSetupSchema } from "./zod/staffSetupSchema.js";
 export { staffUpdateSchema } from "./zod/staffUpdateSchema.js";
 export { stationCreatePropertiesSourceKindEnumSchema } from "./zod/stationCreatePropertiesSourceKindEnumSchema.js";
 export { stationCreateSchema } from "./zod/stationCreateSchema.js";
+export { stationReadingBatchSchema } from "./zod/stationReadingBatchSchema.js";
+export { stationReadingReceiptSchema } from "./zod/stationReadingReceiptSchema.js";
+export { stationReadingSchema } from "./zod/stationReadingSchema.js";
 export { stationRecordListSchema } from "./zod/stationRecordListSchema.js";
 export { stationRecordPropertiesScheduleEnumSchema } from "./zod/stationRecordPropertiesScheduleEnumSchema.js";
 export { stationRecordSchema } from "./zod/stationRecordSchema.js";

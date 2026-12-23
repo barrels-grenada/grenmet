@@ -507,6 +507,8 @@ async def test_only_the_issuer_sets_the_device_binding(
         {**binding, "purpose": "unknown"},
         {**binding, "binding_id": " "},
         {**binding, "binding_id": "invalid\x00id"},
+        {**binding, "binding_id": "station 1"},
+        {**binding, "binding_id": "../station"},
         {"extra": True},
     ):
         response = await async_client.post(

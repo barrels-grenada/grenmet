@@ -23,7 +23,7 @@ import hmac
 import logging
 import secrets
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -285,6 +285,18 @@ async def authenticate(session: AsyncSession, token: str | None) -> PushAgentDev
     if organisation_status != OrganisationStatus.ACTIVE.value:
         raise OrganisationSuspendedError()
     return device
+
+
+async def record_upload(
+    session: AsyncSession, device_id: str, received_at: datetime
+) -> None:
+    """Overlapping uploads may finish out of order. Keep the latest receipt."""
+    stamp = received_at.astimezone(UTC).replace(tzinfo=None)
+    await session.execute(
+        update(PushAgentDevice)
+        .where(PushAgentDevice.id == device_id)
+        .values(last_upload_at=func.greatest(PushAgentDevice.last_upload_at, stamp))
+    )
 
 
 async def record_heartbeat(

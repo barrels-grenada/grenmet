@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from datetime import date as CalendarDate
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID, uuid4
@@ -14,11 +15,58 @@ from pydantic import (
 
 from src.auth import shown_names
 from src.models import BaseModel, UtcDateTime
+from src.utils.query_types import SqlText
 
 from . import transitions
+from .exceptions import ReadingBatchTooLargeError
 from .transitions import RegisterState
 
 ObservationKind = Literal["SYNOP", "METAR", "SPECI"]
+MAX_STATION_READINGS = 500
+
+
+class StationReading(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    observed_at: UtcDateTime
+    tag: str = Field(pattern=r"^[A-Z0-9_]{1,16}$")
+    value: SqlText = Field(max_length=256)
+    status: list[SqlText]
+    raw: SqlText = Field(max_length=2048)
+
+    @field_validator("observed_at", mode="before")
+    @classmethod
+    def _observed_at(cls, value: object) -> datetime:
+        if isinstance(value, str):
+            value = datetime.fromisoformat(value)
+        if not isinstance(value, datetime) or value.tzinfo is None:
+            raise ValueError("Expected a timestamp with a time zone")
+        now = datetime.now(UTC)
+        if not now - timedelta(days=90) <= value <= now + timedelta(minutes=10):
+            raise ValueError("Reading outside the upload window")
+        return value.astimezone(UTC)
+
+
+class StationReadingBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    readings: list[StationReading] = Field(
+        min_length=1, max_length=MAX_STATION_READINGS
+    )
+
+    @field_validator("readings", mode="before")
+    @classmethod
+    def _limit_before_validating_rows(cls, value: object) -> object:
+        if isinstance(value, list) and len(value) > MAX_STATION_READINGS:
+            raise ReadingBatchTooLargeError()
+        return value
+
+
+class StationReadingReceipt(BaseModel):
+    received_at: UtcDateTime
+    stored: int = Field(ge=0)
+    duplicates: int = Field(ge=0)
+    conflicts: int = Field(ge=0)
 
 
 class SynopWorkbook(BaseModel):

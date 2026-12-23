@@ -77,7 +77,11 @@ def test_every_eregister_operation_is_classified() -> None:
 
     assert documented.keys() == OPERATIONS.keys(), "Update eregister-zone-audit.md"
     for key, authenticated in OPERATIONS.items():
-        assert (documented[key] == "public") == (not authenticated), key
+        if key[0] == "eregisterUploadStationReadings":
+            assert documented[key] == "public", key
+            assert authenticated, key
+        else:
+            assert (documented[key] == "public") == (not authenticated), key
 
 
 def test_new_eregister_routes_use_canonical_zones() -> None:

@@ -18,6 +18,7 @@ export const getWeatherSnapshot = cache(async () => {
   const observation = current?.observation;
   return {
     ...weather,
+    todayIssuedAt: forecast?.periods[0]?.source?.issued_at,
     current: observation ? currentConditions(observation) : null,
   };
 });

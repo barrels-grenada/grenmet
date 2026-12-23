@@ -207,7 +207,8 @@ src/app/
   station" (or "Last observed …" past two hours), temperature with today's
   lowest and highest so far either side, sky (observer's words, else cloud),
   feels like and wind with gusts, and a link to today's forecast. Day card:
-  date, low, high, chance of rain, sky, wind with gusts, the forecaster's
+  date, on today the time of issue (day, date and time; marked when it is from
+  another day or missing), low, high, chance of rain, sky, wind with gusts, the forecaster's
   sentence. Tabs: high, a filled sky icon (`sky-glyph.tsx`) on the line, rain
   chance, low, then day and date. Panels (`lib/hero-readings.ts`) hold only
   what the card does not: Now = humidity, dew point, pressure with its trend,

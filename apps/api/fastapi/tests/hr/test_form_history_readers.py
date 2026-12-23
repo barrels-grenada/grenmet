@@ -18,10 +18,11 @@ from src.hr.attendance import service as attendance
 from src.hr.attendance.models import AttendanceRecord
 from src.hr.dailystatus.models import StatusReport
 from src.hr.models import EmploymentRecord, EmploymentStatus, Organisation
-from src.hr.roster.models import WorkerType
+from src.hr.roster.models import RosterAssignment, WorkerType
 from src.hr.roster.rule_service import update_rule_profile
 from src.hr.roster.schemas import RosterRuleProfileUpdate
 from src.hr.timesheet.models import Timesheet
+from src.hr.timesheet.service import read_timesheet_details
 from src.hr.workflow.models import (
     WorkflowInstance,
     WorkflowStatus,
@@ -229,7 +230,7 @@ async def test_whoever_approved_a_step_reads_its_history_only_while_they_work_th
 
 async def _in_approval(
     db: AsyncSession,
-) -> tuple[AttendanceRecord, WorkflowInstance, WorkflowStepInstance]:
+) -> tuple[User, AttendanceRecord, WorkflowInstance, WorkflowStepInstance]:
     employee, record = await _attendance(db)
     await attendance.submit_attendance(
         session=db,
@@ -245,7 +246,54 @@ async def _in_approval(
     )
     assert approval is not None
     assert step is not None
-    return record, approval, step
+    return employee, record, approval, step
+
+
+async def _approval_for(
+    db: AsyncSession,
+    like: WorkflowInstance,
+    reviewer: User,
+    *,
+    entity_type: str,
+    entity_id: uuid.UUID,
+    department_id: str,
+) -> WorkflowInstance:
+    """A pending approval of the same template that names ``reviewer``."""
+    approval = WorkflowInstance(
+        workflow_template_id=like.workflow_template_id,
+        department_id=department_id,
+        workflow_type=like.workflow_type,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        requested_by_user_id=like.requested_by_user_id,
+        status=WorkflowStatus.PENDING,
+        current_step_order=1,
+    )
+    db.add(approval)
+    await db.flush()
+    db.add(
+        WorkflowStepInstance(
+            workflow_instance_id=approval.id,
+            step_order=1,
+            required_user_id=reviewer.id,
+            required_scope=RoleAssignmentScope.ALL,
+            is_required=True,
+        )
+    )
+    await db.commit()
+    return approval
+
+
+async def _may_open_timesheet(
+    db: AsyncSession, actor: User, timesheet_id: uuid.UUID
+) -> bool:
+    try:
+        await read_timesheet_details(
+            session=db, current_user=actor, timesheet_id=timesheet_id
+        )
+    except AppException:
+        return False
+    return True
 
 
 async def _may_open(db: AsyncSession, actor: User, approval_id: uuid.UUID) -> bool:
@@ -265,7 +313,7 @@ async def test_an_approver_reads_the_history_only_while_the_approval_opens(
     db_async: AsyncSession, on_the_step: str
 ) -> None:
     """Still employed, but no longer allowed to look at approvals."""
-    record, approval, step = await _in_approval(db_async)
+    _, record, approval, step = await _in_approval(db_async)
     record_id, approval_id = record.id, approval.id
     department_id = record.department_id
     view = "workflow.instance.view"
@@ -285,14 +333,133 @@ async def test_an_approver_reads_the_history_only_while_the_approval_opens(
     assert await _history(db_async, approver, "attendance", record_id) is None
 
 
-@pytest.mark.parametrize("other", ["kind of record", "organisation"])
+async def test_an_edited_form_leaves_the_reviewer_who_returned_it(
+    db_async: AsyncSession,
+) -> None:
+    employee, record, approval, step = await _in_approval(db_async)
+    record_id = record.id
+    reviewer = await _reader(db_async, record.department_id, "workflow.instance.view")
+    step.required_role_id, step.required_user_id = None, reviewer.id
+    approval.status = WorkflowStatus.RETURNED
+    await db_async.commit()
+    assert await _history(db_async, reviewer, "attendance", record_id) is not None
+
+    shift = await db_async.get(RosterAssignment, record.roster_assignment_id)
+    assert shift is not None
+    await attendance.save_attendance(
+        session=db_async,
+        current_user=employee,
+        payload=payload(shift, break_minutes=45, expected_revision=record.revision),
+    )
+
+    assert await _history(db_async, reviewer, "attendance", record_id) is None
+    assert await _history(db_async, employee, "attendance", record_id) is not None
+
+
+async def test_a_form_sent_again_is_read_by_its_present_reviewer(
+    db_async: AsyncSession,
+) -> None:
+    employee, record, like, _ = await _in_approval(db_async)
+    department_id = record.department_id
+    report = StatusReport(
+        department_id=department_id,
+        report_date=date(2026, 9, 26),
+        shift_code="N",
+        submitted_by_user_id=employee.id,
+    )
+    db_async.add(report)
+    await db_async.commit()
+    reviewers = [
+        await _reader(db_async, department_id, "workflow.instance.view")
+        for _ in range(2)
+    ]
+
+    readable = []
+    for reviewer in reviewers:
+        sent = await _approval_for(
+            db_async,
+            like,
+            reviewer,
+            entity_type="status_report",
+            entity_id=report.id,
+            department_id=department_id,
+        )
+        report.workflow_instance_id = sent.id
+        await db_async.commit()
+        readable.append(
+            [
+                await _history(db_async, person, "status_report", report.id) is not None
+                for person in reviewers
+            ]
+        )
+
+    assert readable == [[True, False], [False, True]]
+
+
+async def test_a_timesheets_history_is_read_by_whoever_may_open_the_timesheet(
+    db_async: AsyncSession,
+) -> None:
+    employee, record, like, _ = await _in_approval(db_async)
+    department_id = record.department_id
+    timesheet = Timesheet(
+        user_id=employee.id,
+        department_id=department_id,
+        period_start=date(2026, 9, 1),
+        period_end=date(2026, 9, 30),
+    )
+    db_async.add(timesheet)
+    await db_async.commit()
+    timesheet_id = timesheet.id
+    first, second = [
+        await _reader(db_async, department_id, "workflow.instance.view")
+        for _ in range(2)
+    ]
+    department = await _reader(db_async, department_id, "timesheet.read.department")
+
+    async def readers() -> list[bool]:
+        answers = []
+        for person in (employee, department, first, second):
+            reads = await _history(db_async, person, "timesheet", timesheet_id)
+            assert (reads is not None) == await _may_open_timesheet(
+                db_async, person, timesheet_id
+            )
+            answers.append(reads is not None)
+        return answers
+
+    assert await readers() == [True, True, False, False]
+    for reviewer, expected in (
+        (first, [True, True, True, False]),
+        (second, [True, True, False, True]),
+    ):
+        await _approval_for(
+            db_async,
+            like,
+            reviewer,
+            entity_type="timesheet",
+            entity_id=timesheet_id,
+            department_id=department_id,
+        )
+        assert await readers() == expected
+
+    # The owner keeps their own record after the last day.
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == employee.id)
+        .values(status=EmploymentStatus.INACTIVE)
+    )
+    await db_async.commit()
+    assert await readers() == [True, True, False, True]
+
+
+@pytest.mark.parametrize("other", ["kind of record", "record", "organisation"])
 async def test_only_the_forms_own_approval_opens_its_history(
     db_async: AsyncSession, other: str
 ) -> None:
-    """An approval that carries the same id, but was not made for this form."""
-    record, approval, step = await _in_approval(db_async)
+    """An approval made for something else, even when the form points to it: after an
+    approved correction an attendance points to the approval of the correction."""
+    _, record, like, _ = await _in_approval(db_async)
     record_id = record.id
-    department_id, entity_type = record.department_id, "note"
+    department_id = record.department_id
     if other == "organisation":
         organisation = Organisation(
             id="org_other_forms", name="Other organisation", code="OTHERFORMS"
@@ -300,41 +467,35 @@ async def test_only_the_forms_own_approval_opens_its_history(
         db_async.add(organisation)
         await db_async.commit()
         elsewhere = await make_department(db_async, organisation_id=organisation.id)
-        department_id, entity_type = elsewhere.id, "attendance"
+        department_id = elsewhere.id
     reader = await _reader(db_async, department_id, "workflow.instance.view")
-    lookalike = WorkflowInstance(
-        workflow_template_id=approval.workflow_template_id,
+    lookalike = await _approval_for(
+        db_async,
+        like,
+        reader,
+        entity_type="attendance_correction"
+        if other == "kind of record"
+        else "attendance",
+        entity_id=uuid.uuid4() if other == "record" else record_id,
         department_id=department_id,
-        workflow_type=approval.workflow_type,
-        entity_type=entity_type,
-        entity_id=record_id,
-        requested_by_user_id=reader.id,
-        status=WorkflowStatus.PENDING,
-        current_step_order=1,
     )
-    db_async.add(lookalike)
-    await db_async.flush()
-    db_async.add(
-        WorkflowStepInstance(
-            workflow_instance_id=lookalike.id,
-            step_order=1,
-            required_user_id=reader.id,
-            required_scope=step.required_scope,
-            is_required=True,
-        )
-    )
-    await db_async.commit()
     assert await _may_open(db_async, reader, lookalike.id)
+    assert await _history(db_async, reader, "attendance", record_id) is None
+
+    record.workflow_instance_id = lookalike.id
+    await db_async.commit()
 
     assert await _history(db_async, reader, "attendance", record_id) is None
 
 
-def test_every_form_with_an_approval_is_created_by_its_own_route() -> None:
-    """The general workflow route refuses these kinds, so nobody can add an approval
-    to someone else's form and read its history through it."""
+def test_every_form_opened_by_an_approval_points_to_its_own() -> None:
+    """The form names its approval, and only the form's own route creates one: the
+    general workflow route refuses these kinds."""
     from src.hr import audit
 
-    assert set(audit.APPROVAL_ENTITY_TYPES.values()) <= FORM_BACKED_ENTITY_TYPES
+    for model, entity_type in audit.APPROVAL_ENTITY_TYPES.items():
+        assert "workflow_instance_id" in model.__table__.columns, entity_type
+        assert entity_type in FORM_BACKED_ENTITY_TYPES
 
 
 async def test_union_coverage_is_masked_in_a_persons_history(

@@ -87,8 +87,8 @@ async def _scoped_to_any(
     return False
 
 
-#: The forms an approval decides, by the name their approval carries. Their own routes
-#: create it (``workflow.service.FORM_BACKED_ENTITY_TYPES``), never the general one.
+#: The forms that point to their own approval (``workflow_instance_id``), by the name
+#: that approval carries. A timesheet does not: see ``_may_read_timesheet``.
 APPROVAL_ENTITY_TYPES: dict[type[Base], str] = {
     AbsenteeReport: "absentee_report",
     AttendanceRecord: "attendance",
@@ -96,61 +96,71 @@ APPROVAL_ENTITY_TYPES: dict[type[Base], str] = {
     ParkingPermit: "parking_permit",
     ShiftSwapRequest: "shift_swap",
     StatusReport: "status_report",
-    Timesheet: "timesheet",
 }
 
 
-async def _approvals_open_to(
+async def _named_on_current_approval(
     session: AsyncSession, actor: User, record: Base
-) -> set[uuid.UUID]:
-    """The form's own approvals that name the actor and that they may open today.
+) -> bool:
+    """The approval the form points to now names the actor, who may open it.
 
-    A name on a step is not a grant: the actor still works in the organisation the
-    form was filed in, and passes the check of the approval's detail page."""
-    from .workflow.service import (
-        _named_actor_in_organisation,
-        read_workflow_instance_details,
-    )
+    Earlier rounds do not count, and a name is not a grant: the approval's detail page
+    decides. It must be this form's own approval, matched as a decision matches it
+    (``workflow/finalize.py``)."""
+    from .workflow.service import read_workflow_instance_details
 
     entity_type = APPROVAL_ENTITY_TYPES.get(type(record))
     if entity_type is None:
-        return set()
-    record_id, department_id = (
-        getattr(record, attr) for attr in ("id", "department_id")
+        return False
+    record_id, department_id, approval_id = (
+        getattr(record, attr)
+        for attr in ("id", "department_id", "workflow_instance_id")
     )
-    department = await session.get(Department, department_id)
-    if department is None or not await _named_actor_in_organisation(
-        session, actor.id, department.organisation_id
-    ):
-        return set()
-    named = await session.scalars(
-        select(WorkflowInstance.id)
-        .join(Department, Department.id == WorkflowInstance.department_id)
+    named = await session.scalar(
+        select(WorkflowStepInstance.id)
         .join(
-            WorkflowStepInstance,
-            WorkflowStepInstance.workflow_instance_id == WorkflowInstance.id,
+            WorkflowInstance,
+            WorkflowInstance.id == WorkflowStepInstance.workflow_instance_id,
         )
         .where(
+            WorkflowInstance.id == approval_id,
             WorkflowInstance.entity_type == entity_type,
             WorkflowInstance.entity_id == record_id,
-            Department.organisation_id == department.organisation_id,
+            WorkflowInstance.department_id == department_id,
             or_(
                 WorkflowStepInstance.approver_user_id == actor.id,
                 WorkflowStepInstance.required_user_id == actor.id,
             ),
         )
-        .distinct()
+        .limit(1)
     )
-    opened: set[uuid.UUID] = set()
-    for approval_id in named.all():
-        try:
-            await read_workflow_instance_details(
-                session=session, workflow_instance_id=approval_id, current_user=actor
-            )
-        except AppException:
-            continue
-        opened.add(approval_id)
-    return opened
+    if named is None:
+        return False
+    try:
+        await read_workflow_instance_details(
+            session=session, workflow_instance_id=approval_id, current_user=actor
+        )
+    except AppException:
+        return False
+    return True
+
+
+async def _may_read_timesheet(
+    session: AsyncSession, actor: User, entity_id: str
+) -> bool:
+    """Whoever may open the timesheet now reads its history, and nobody else."""
+    from .timesheet.service import read_timesheet_details
+
+    timesheet_id = parse_uuid(entity_id)
+    if timesheet_id is None:
+        return False
+    try:
+        await read_timesheet_details(
+            session=session, current_user=actor, timesheet_id=timesheet_id
+        )
+    except AppException:
+        return False
+    return True
 
 
 def _owned(
@@ -170,7 +180,7 @@ def _owned(
         ]
         if await _scoped_to_any(session, actor, owners, keys):
             return True
-        return bool(await _approvals_open_to(session, actor, record))
+        return await _named_on_current_approval(session, actor, record)
 
     return check
 
@@ -284,33 +294,43 @@ _OTHER_USER_COLUMNS = tuple(
 )
 
 
+async def _reads_where_filed(
+    session: AsyncSession,
+    actor: User,
+    record: AttendanceRecord | ShiftSwapRequest | StatusReport,
+    keys: tuple[str, ...],
+) -> bool:
+    """Holders of a key over the department the form was filed in (not the one its
+    owner works in now), and whoever its current approval names."""
+    department = await session.get(Department, record.department_id)
+    if department is not None:
+        for key in keys:
+            if department.id in await permitted_departments(
+                session, actor, department.organisation_id, key
+            ):
+                return True
+    return await _named_on_current_approval(session, actor, record)
+
+
 def _filed(
-    model: type[AttendanceRecord | StatusReport | Timesheet],
+    model: type[AttendanceRecord | StatusReport],
     owner_attr: str,
     keys: tuple[str, ...],
 ) -> registry.ReadCheck:
-    """A form read by its owner, by those who hold a key over the department it was
-    filed in (not the one its owner works in now), and by its approval chain."""
+    """A form read by its owner and by those who read it where it was filed."""
 
     async def check(session: AsyncSession, actor: User, entity_id: str) -> bool:
         record_id = parse_uuid(entity_id)
         if record_id is None:
             return False
-        record: AttendanceRecord | StatusReport | Timesheet | None = await session.get(
+        record: AttendanceRecord | StatusReport | None = await session.get(
             model, record_id
         )
         if record is None:
             return False
         if getattr(record, owner_attr) == actor.id:
             return True
-        department = await session.get(Department, record.department_id)
-        if department is not None:
-            for key in keys:
-                if department.id in await permitted_departments(
-                    session, actor, department.organisation_id, key
-                ):
-                    return True
-        return bool(await _approvals_open_to(session, actor, record))
+        return await _reads_where_filed(session, actor, record, keys)
 
     return check
 
@@ -319,8 +339,8 @@ async def _may_read_exchange(
     session: AsyncSession, actor: User, entity_id: str
 ) -> bool:
     """While it is being written (a draft, or returned for changes) an exchange is its
-    author's alone. Once sent it is also read by those who decide exchanges, by the
-    colleague it names, and by whoever is on the approval of the version in progress."""
+    author's alone. Once sent it is also read by the colleague it names and by those
+    who read it where it was filed."""
     record_id = parse_uuid(entity_id)
     exchange = await session.get(ShiftSwapRequest, record_id) if record_id else None
     if exchange is None:
@@ -331,12 +351,8 @@ async def _may_read_exchange(
         return False
     if exchange.counterpart_user_id == actor.id:
         return True
-    if await _scoped_to_any(
-        session, actor, [exchange.requesting_user_id], ("shift_swap.request.action",)
-    ):
-        return True
-    return exchange.workflow_instance_id in await _approvals_open_to(
-        session, actor, exchange
+    return await _reads_where_filed(
+        session, actor, exchange, ("shift_swap.request.action",)
     )
 
 
@@ -434,10 +450,7 @@ def register() -> None:
         sensitive=("notes",),
     )
 
-    registry.register_entity(
-        "timesheet",
-        _filed(Timesheet, "user_id", ("timesheet.read.department",)),
-    )
+    registry.register_entity("timesheet", _may_read_timesheet)
     registry.track(Timesheet, record_type="timesheet", label="Timesheet")
     attendance_check = _filed(
         AttendanceRecord,

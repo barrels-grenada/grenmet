@@ -1,28 +1,31 @@
 """Who reads a shift exchange: its author while it is being written, and the colleague
 named on it once it is sent. Each signed copy belongs to the people named on that copy."""
 
+import asyncio
 import uuid
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.models import RoleAssignmentScope, User
+from src.database import async_session_factory
 from src.exceptions import AppException, AuthorizationError
-from src.hr.exceptions import HRPermissionDeniedError
+from src.hr.exceptions import HRPermissionDeniedError, HRValidationError
 from src.hr.exchange import service
 from src.hr.exchange.models import ShiftSwapRequest
 from src.hr.exchange.schemas import ShiftSwapRequestCreate, ShiftSwapSubmit
 from src.hr.exchange.swap_rules import check_swap_rules
-from src.hr.models import RequestStatus
+from src.hr.models import EmploymentRecord, RequestStatus
 from src.hr.roster.models import RosterAssignment
 from src.hr.signatures import service as signatures
 from src.hr.signatures.models import SignedDocument
 from src.hr.workflow.models import WorkflowAction
 from tests.factories import (
     assign_role,
+    make_department,
     make_ready_staff,
     make_role_with_permission,
     make_user,
@@ -30,6 +33,7 @@ from tests.factories import (
 from tests.hr.test_exchange_service import _payload
 from tests.hr.test_exchange_workflow import action, setup_exchange
 from tests.hr.test_signatures import signature_data
+from tests.utils.lock_waits import wait_until_blocked
 
 
 async def _listed(db: AsyncSession, user: User) -> list[uuid.UUID]:
@@ -207,6 +211,100 @@ async def test_a_form_being_written_is_its_authors_whoever_decides_exchanges(
     await db_async.refresh(request)
     await action(db_async, colleague, request, WorkflowAction.RETURN)
     assert await readers() == only_the_author
+
+
+async def test_an_exchange_stays_with_the_department_it_was_filed_in(
+    db_async: AsyncSession,
+) -> None:
+    requester, colleague, _, dept, _ = await setup_exchange(db_async)
+    decides_here = await _department_reader(db_async, dept.id)
+    elsewhere = await make_department(db_async)
+    decides_there = await _department_reader(db_async, elsewhere.id)
+    request = await _draft(db_async, requester, _payload(colleague.id, dept.id))
+    await _submit(db_async, requester, request.id)
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == requester.id)
+        .values(department_id=elsewhere.id, grade_id=None)
+    )
+    await db_async.commit()
+
+    assert [
+        await _may_read_history(db_async, person, request.id)
+        for person in (requester, decides_here, decides_there)
+    ] == [True, True, False]
+
+
+async def _change(
+    db: AsyncSession,
+    change: str,
+    requester: User,
+    request_id: uuid.UUID,
+    payload: ShiftSwapRequestCreate,
+) -> None:
+    if change == "edit":
+        await service.update_shift_swap_request(
+            session=db,
+            current_user=requester,
+            shift_swap_id=request_id,
+            payload=payload.model_copy(update={"reason": "Too late"}),
+        )
+    elif change == "send":
+        await _submit(db, requester, request_id)
+    else:
+        await service.delete_shift_swap_request(
+            session=db, current_user=requester, shift_swap_id=request_id
+        )
+
+
+@pytest.mark.parametrize("change", ["edit", "send", "delete"])
+async def test_a_form_sent_in_one_tab_is_closed_in_the_other(
+    db_async: AsyncSession, change: str
+) -> None:
+    requester, colleague, _, dept, _ = await setup_exchange(db_async)
+    payload = _payload(colleague.id, dept.id)
+    request = await _draft(db_async, requester, payload)
+    request_id = request.id
+    async with async_session_factory() as other_tab:
+        seen_as_draft = await other_tab.get(ShiftSwapRequest, request_id)
+        assert seen_as_draft is not None
+        await _submit(db_async, requester, request_id)
+
+        with pytest.raises(HRValidationError):
+            await _change(other_tab, change, requester, request_id, payload)
+
+    await db_async.refresh(request)
+    assert request.status == RequestStatus.SUBMITTED
+    assert request.reason == payload.reason
+
+
+async def test_an_edit_waits_for_a_send_in_progress_and_is_refused(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    requester, colleague, _, dept, _ = await setup_exchange(db_async)
+    payload = _payload(colleague.id, dept.id)
+    request = await _draft(db_async, requester, payload)
+    request_id = request.id
+    save = db_async.commit
+    edits: list[asyncio.Task[None]] = []
+
+    async def edit_in_another_tab() -> None:
+        async with async_session_factory() as other_tab:
+            await _change(other_tab, "edit", requester, request_id, payload)
+
+    async def save_while_an_edit_waits() -> None:
+        edits.append(asyncio.create_task(edit_in_another_tab()))
+        await wait_until_blocked()
+        await save()
+
+    monkeypatch.setattr(db_async, "commit", save_while_an_edit_waits)
+    await _submit(db_async, requester, request_id)
+
+    with pytest.raises(HRValidationError):
+        await edits[0]
+    await db_async.refresh(request)
+    assert request.status == RequestStatus.SUBMITTED
+    assert request.reason == payload.reason
 
 
 @pytest.mark.parametrize("final", [WorkflowAction.REJECT, WorkflowAction.CANCEL])

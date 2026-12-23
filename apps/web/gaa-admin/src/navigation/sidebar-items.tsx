@@ -42,7 +42,7 @@ export type NavGroup = AdminNavGroup;
 
 // Group order is deliberate: daily coordination and HR (the actively built
 // surface) sit ungrouped up top, then "Products" (every forecaster-facing
-// product and composer), then "Services" (Climate & Data), then station
+// product and composer), then "Services" (quality pages), then station
 // "Operations".
 const allSidebarItems: AdminNavGroup[] = [
   {

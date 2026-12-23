@@ -18,6 +18,10 @@ export type KeyPublic = {
   note: string | null;
   vehicle_id: string | null;
   status: KeyStatus;
+  loan_id: string | null;
+  offered_to: string | null;
+  offered_at: string | null;
+  offered_to_me: boolean;
   out_since: string | null;
   due_back_at: string | null;
   signed_out_by: string | null;

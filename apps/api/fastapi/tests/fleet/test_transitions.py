@@ -7,7 +7,14 @@ from src.fleet.models import Defect, Key, Vehicle
 def test_key_moves() -> None:
     expected = {
         "in": {"signed_out": "out", "reported_lost": "lost", "retired": "retired"},
-        "out": {"handed_over": "out", "taken_back": "in", "reported_lost": "lost"},
+        "out": {
+            "handed_over": "out",
+            "taken_back": "in",
+            "reported_lost": "lost",
+            "offered": "out",
+            "declined": "out",
+            "withdrawn": "out",
+        },
         "lost": {"found": "in", "retired": "retired"},
         "retired": {},
     }

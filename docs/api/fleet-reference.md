@@ -1,5 +1,9 @@
 # Keys and vehicles
 
+**Status:** Active reference  
+**Owner:** Barrels Grenada  
+**Last updated:** 2026-12-23
+
 The API lives under `/api/v1/fleet/org`. Use a signed-in member's token and the
 `X-Barrels-Organisation` header. Lists take `page` and `size` and return
 `data`, `count`, `page`, `size` and `total_pages`. A missing record and a
@@ -7,53 +11,95 @@ record from another organisation both return 404.
 
 ## Roles
 
+Everybody starts with no rights here; a job, a department or joining gives none.
+The owner of the organisation gives a role to a named person, and somebody with
+`fleet-team` can do the same for the roles whose permissions they hold. What a key
+opens is the one exception: only an owner gives that role, and somebody else has to
+give it to the owner. Each permission has a short label (its description) that a
+page can show beside a switch, and each refusal says the reason and the next step.
+
 Grant roles through `POST /api/v1/organisations/org/members/{membership_id}/grants`.
-The grantor needs the permissions in the role and `fleet.team.manage`.
+Ordinary roles require the grantor to hold the role's permissions and
+`fleet.team.manage`. Only an owner using two-step sign-in can grant or revoke
+`fleet-key-places`. Nobody may grant themselves a role. Owners and administrators
+also need this named grant to see what keys open.
 
 | Role | Work |
 | --- | --- |
-| `fleet-driver` | Read and check vehicles, report defects, see and pass on own keys |
-| `fleet-keys-officer` | Register keys, see what they open, read history and record custody, loss and retirement |
+| `fleet-driver` | Read and check vehicles, report defects, offer keys and answer offers |
+| `fleet-keys-officer` | Register keys, read history and record custody, loss and retirement |
+| `fleet-key-places` | See what keys open on records the member can read |
 | `fleet-workshop` | Read vehicles and defects, request work orders and record repairs |
-| `fleet-manager` | All operational actions, including reading places and releasing vehicles |
+| `fleet-manager` | Manage keys, vehicles and defects, including releases |
 | `fleet-team` | Manage roles within the grantor's own permissions |
 
 ## Phone requests
 
 Send a new UUID in `client_key` and a timestamp in `client_time` for each
 custody step except retirement, each vehicle check or defect report, and each
-block or release. Repeating the same request returns its original event,
-check or defect report. A different actor, action, target or payload under
-the same key in the organisation returns 409. Timestamps are UTC. Dates use
-the Grenada calendar.
+block or release. For `accept`, `decline` and `withdraw`, send `client_key` and
+`loan_id`. The `client_time` is optional for these three actions. Phone times
+must fall in 2020 through 2100. For 60 days after receipt, repeating
+the same request returns its original event, check or defect report. A different
+actor, action, target or payload under the same key in the organisation returns
+409. Timestamps are UTC. Dates use the Grenada calendar.
 
 ## Keys
 
 Register a key with `POST /keys`. Give every physical copy its own number of
 1 to 40 characters. Capitalisation makes no difference, even after retirement.
 The optional `vehicle_id` links a key to a vehicle. `PATCH /keys/{key_id}`
-changes the link, note or what the key opens.
+changes the link, note or what the key opens. An unchanged patch adds no history.
+Do not write what a key opens in its note. Anyone with `fleet.keys.write` can
+update `opens`. The response hides it unless the writer has the separate grant.
+
+Send the `loan_id` from the key when returning it, reporting a loss, handing
+it over at the desk or answering or withdrawing an offer. Send null for a loss
+from storage. A different loan returns 409. A holder can also include the loan
+ID when making an offer.
 
 - `GET /keys` filters by `status`, `vehicle_id`, `overdue`, `left` and a literal
   number search in `q`. `left=true` includes outstanding keys of former members,
   including deleted accounts. Account holders are identified by user ID alone.
-- `GET /keys/mine` lists the caller's keys. `GET /keys/{key_id}` reads one key.
+- `GET /keys/mine` lists keys the caller holds and keys offered to them.
+  Any active member can see this list and answer their own offers while the
+  product is enabled. A member without a fleet role returns keys at the desk.
+  Incoming offers have `offered_to_me` set to true. The holder, the recipient
+  and members who can read keys see `offered_to` and `offered_at`.
+  `GET /keys/{key_id}` reads one key.
   Only `fleet.key_places.read` holders can see `opens`. Search places with
   `POST /keys/search` and an `opens` field in the body. The search also requires
   key read access. The list ignores an `opens` query parameter.
   `GET /keys/{key_id}/history` omits the `opens` field for everyone.
 - Under `/keys/{key_id}`, post to `sign-out` or `hand-over` with a member's
   `holder_user_id` or both `holder_name` and `holder_company` for a contractor.
-  A holder may pass a key to another active member and must omit `due_back_at`.
-  Only someone with `fleet.keys.sign_out` may choose a contractor, set or clear
-  the deadline, or act for another holder. Handovers preserve checkout time and
-  any omitted deadline. A new member holder gets a bell. A competing sign-out
-  returns 409 with the current holder.
+  A competing sign-out returns 409 with the current holder.
+- When the holder posts to `hand-over` for another member, the response is
+  `offered`. Offering and withdrawing need `fleet.keys.hand_over`.
+  The recipient must be active.
+  Omit `due_back_at`. The colleague gets a bell. The key stays out with the
+  first holder, who remains responsible for overdue returns.
+- Only the recipient can `POST /keys/{key_id}/accept` or
+  `POST /keys/{key_id}/decline`. Acceptance records `handed_over` with the
+  new holder and keeps the loan, checkout time, deadline and reminder.
+  Declining records `declined` and leaves custody unchanged. Both answers
+  clear the offer and notify the first holder. History records the intended
+  recipient on `offered`, `declined` and `withdrawn` events.
+- The holder can `POST /keys/{key_id}/withdraw` to record `withdrawn` or
+  make another offer to replace the current one. A stale reply returns 409.
+- With `fleet.keys.sign_out`, an officer acts immediately for another holder
+  or when handing a key to a contractor. For a direct handover the officer
+  can set or clear the deadline. A member receiving the key at the desk
+  needs no handover permission and gets a bell. Officers offering their own
+  keys to members follow the same confirmation steps as other holders.
+- A return, loss or direct handover clears any offer. Tenant events leave it
+  in place.
 - Post to `take-back`, `lost`, `found` or `retire` to record the next step.
   Loss and retirement require a reason. Only a returned or lost key can retire.
 - An outstanding tenant number sets `with_tenant` and prevents sign-out.
   The tenant reader keeps the latest outgoing and return times per item even
-  while fleet is disabled. A return wins a tie.
+  while fleet is disabled. It uses `key_number` and the event time `occurred_at`.
+  A return wins a tie.
 
 ## Vehicles
 
@@ -65,9 +111,8 @@ in service or blocked. `GET /vehicles/{vehicle_id}` shows the same advice.
 A block, retirement, expired licence or insurance, or a failed latest check
 today gives `no`. Otherwise a missing check gives `check_first`, and a pass
 or minor fault gives `yes`. An empty date has no effect. Overdue service
-is a separate flag. When the latest check failed before the last release,
-based on server receipt time, it counts as missing. The vehicle needs a fresh
-check even if an earlier check passed. The original checks stay in history.
+is a separate flag. After release only a check both made and received
+after the release counts, whatever the earlier result. All checks stay in history.
 
 Use `PATCH /vehicles/{vehicle_id}` to change `name`, `home_place`, `registration`,
 `asset_code` or the three dates. The first two must have a value when supplied.
@@ -82,8 +127,9 @@ Under `/vehicles/{vehicle_id}`, read `check-list` and post to `checks` with
 kit. Tractors and other vehicles may lack a windscreen, seat belts, mirrors
 or a horn. Trailers may lack brakes or lights. After an update the previous
 version also works offline. Confirm a lower odometer reading with
-`odometer_corrected`. The comparison uses the latest reading by effective
-time and skips checks with no reading. A correction becomes the new baseline.
+`odometer_corrected`. The comparison uses the latest reading made strictly
+before this check. A safety fault always goes on record and blocks the vehicle
+even if the odometer went backwards.
 `GET` on the same checks route includes every submission. The latest
 effective phone time determines today's check, capped at receipt time.
 Checks over 48 hours old remain in history without counting for today.
@@ -93,14 +139,17 @@ report to `defects` with `safety` and `note`. Safety faults block immediately,
 even on a late check. If the same point already has an open minor defect,
 the safety finding upgrades it in place. The first block reason stands.
 Post to `block` or
-`retire` with a reason. A `release` requires all safety defects repaired and
-a person who recorded none of those repairs since the last release.
+`retire` with a reason. Send the current `block_id` with `release`. It identifies
+the first blocking event and stays the same through further faults. A stale ID
+returns 409. All safety defects must be repaired. Anyone who recorded a repair
+of any defect since the last release, or was named as a repairer on its work
+order, must leave release to someone else.
 
 ## Defects and messages
 
 `GET /defects` filters by `open`, `safety` and `vehicle_id`. Post a note to
 `/defects/{defect_id}/repair` to record a repair. The `work-order` subroute
-requests an order, including after a refusal. Safety defects request one
+requests an order, including after a refusal or cancellation. Safety defects request one
 automatically. When work orders are unavailable a manual request returns
 409. A new safety defect still blocks the vehicle and stays `not_asked`.
 
@@ -110,7 +159,8 @@ as the label. The description carries the fault remark or manual report
 note. Describe the fault without naming people. The request includes no
 holder, reporter or location fields with personal data. The outbox clears
 the payload after delivery.
-Replies must match the current request and advance its version. Finishing an
+Replies must match the current request and advance its version. A refusal has
+no order or version and answers only a pending request. Finishing an
 order leaves the defect and vehicle for their own decisions.
 
 The readers for `tenancies.key_handed_out`, `tenancies.key_taken_back` and
@@ -125,3 +175,5 @@ urgent missed reminder. Changing a date starts its reminders again. Overdue
 keys trigger one bell per deadline to the member holder and signing officers.
 At 12:10 UTC a separate job removes contractor names and companies from the
 loan's history twelve months after return, recovery or retirement of a lost key.
+A new loan does not delay this cleanup. The job also clears phone request receipts older than 60 days in batches and logs
+how many it removed. The underlying history stays available.

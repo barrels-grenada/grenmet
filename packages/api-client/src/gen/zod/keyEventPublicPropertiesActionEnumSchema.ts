@@ -7,6 +7,9 @@ import * as z from "zod";
 
 export const keyEventPublicPropertiesActionEnumSchema = z.enum([
   "signed_out",
+  "offered",
+  "declined",
+  "withdrawn",
   "handed_over",
   "taken_back",
   "reported_lost",

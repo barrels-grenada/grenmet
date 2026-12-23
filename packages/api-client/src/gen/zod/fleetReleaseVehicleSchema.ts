@@ -5,7 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { phoneSchema } from "./phoneSchema.js";
+import { releaseSchema } from "./releaseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { vehicleEventPublicSchema } from "./vehicleEventPublicSchema.js";
 
@@ -76,9 +76,9 @@ export const fleetReleaseVehicleErrorSchema = z.union([
 ]);
 
 /**
- * Phone
+ * Release
  */
-export const fleetReleaseVehicleBodySchema = phoneSchema;
+export const fleetReleaseVehicleBodySchema = releaseSchema;
 
 export const fleetReleaseVehiclePathSchema = z.object({
   vehicle_id: fleetReleaseVehiclePathVehicleIdSchema,

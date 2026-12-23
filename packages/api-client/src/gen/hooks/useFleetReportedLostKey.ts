@@ -13,11 +13,11 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { fleetReportedLostKey } from "../clients/fleetReportedLostKey.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { KeyEventPublic } from "../models/KeyEventPublic.js";
-import type { PhoneReason } from "../models/PhoneReason.js";
+import type { Loss } from "../models/Loss.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type FleetReportedLostKeyOptions = {
-  body: PhoneReason;
+  body: Loss;
   path: {
     key_id: string;
   };
@@ -67,7 +67,7 @@ export function fleetReportedLostKeyMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/fleet/org/keys/{key_id}/lost`
- * @description Returns the custody event recorded by this action.
+ * @description Send the current loan_id or null if the key was in storage.
  * @summary Report a missing key
  */
 export function useFleetReportedLostKey<TContext>(

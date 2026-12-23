@@ -44578,7 +44578,7 @@
           "organisations"
         ],
         "summary": "Grant a role bundle to a member",
-        "description": "You must hold every permission in the bundle and its product's team-manage permission, you cannot change your own roles (403), and the grant cannot outlast your own access (422). `expires_at` is UTC and must be in the future. 409 when the member already holds the role or another request changed it at the same time.",
+        "description": "Grant-only roles require an owner with two-step sign-in instead of the bundle. Otherwise you must hold every permission in the bundle and its product's team-manage permission, you cannot change your own roles (403), and the grant cannot outlast your own access (422). `expires_at` is UTC and must be in the future. 409 when the member already holds the role or another request changed it at the same time.",
         "operationId": "organisationsGrantMemberRole",
         "security": [
           {
@@ -44814,7 +44814,7 @@
           "organisations"
         ],
         "summary": "Revoke a role grant",
-        "description": "Needs the bundle's permissions and its product's team-manage permission. Nobody can revoke their own grant (403). Revoking an already revoked grant returns it unchanged. Grants that depended on it, through the members it was granted to, are revoked too; ``cascaded_revocations`` counts them. Revoking a team grant can end the grants its holder issued. 409 when the cascade would end more than 200 roles.",
+        "description": "Grant-only roles require an owner with two-step sign-in. Otherwise needs the bundle's permissions and its product's team-manage permission. Nobody can revoke their own grant (403). Revoking an already revoked grant returns it unchanged. Grants that depended on it, through the members it was granted to, are revoked too; ``cascaded_revocations`` counts them. Revoking a team grant can end the grants its holder issued. 409 when the cascade would end more than 200 roles.",
         "operationId": "organisationsRevokeMemberGrant",
         "security": [
           {
@@ -97809,7 +97809,7 @@
           "fleet"
         ],
         "summary": "List my keys",
-        "description": "Only keys held by the signed-in member.",
+        "description": "Keys held by or offered to the signed-in member. Incoming offers have offered_to_me set.",
         "operationId": "fleetMyKeys",
         "security": [
           {
@@ -98563,7 +98563,7 @@
           "fleet"
         ],
         "summary": "Hand over a key",
-        "description": "Holders may pass to active members. Only signing officers may specify a deadline or contractor.",
+        "description": "A holder offers their key to an active member. Officers send loan_id to transfer directly for another holder or to a contractor.",
         "operationId": "fleetHandedOverKey",
         "security": [
           {
@@ -98605,7 +98605,388 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Issue"
+                "$ref": "#/components/schemas/HandOver"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyEventPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fleet/org/keys/{key_id}/accept": {
+      "post": {
+        "tags": [
+          "fleet"
+        ],
+        "summary": "Accept a key offer",
+        "description": "Only the recipient can take over the current loan and deadline.",
+        "operationId": "fleetAcceptKeyOffer",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Key Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferReply"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyEventPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fleet/org/keys/{key_id}/decline": {
+      "post": {
+        "tags": [
+          "fleet"
+        ],
+        "summary": "Decline a key offer",
+        "description": "Only the recipient can decline. The original holder keeps the key.",
+        "operationId": "fleetDeclineKeyOffer",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Key Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferReply"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyEventPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fleet/org/keys/{key_id}/withdraw": {
+      "post": {
+        "tags": [
+          "fleet"
+        ],
+        "summary": "Withdraw a key offer",
+        "description": "Only the current holder can withdraw an offer.",
+        "operationId": "fleetWithdrawKeyOffer",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Key Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferReply"
               }
             }
           }
@@ -98732,7 +99113,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/KeyStep"
+                "$ref": "#/components/schemas/TakeBack"
               }
             }
           }
@@ -98817,7 +99198,7 @@
           "fleet"
         ],
         "summary": "Report a missing key",
-        "description": "Returns the custody event recorded by this action.",
+        "description": "Send the current loan_id or null if the key was in storage.",
         "operationId": "fleetReportedLostKey",
         "security": [
           {
@@ -98859,7 +99240,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PhoneReason"
+                "$ref": "#/components/schemas/Loss"
               }
             }
           }
@@ -100489,7 +100870,7 @@
           "fleet"
         ],
         "summary": "Release a vehicle",
-        "description": "Returns the recorded vehicle event.",
+        "description": "Send the current block_id. Repairers since the last release must leave this step to someone else.",
         "operationId": "fleetReleaseVehicle",
         "security": [
           {
@@ -100531,7 +100912,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Phone"
+                "$ref": "#/components/schemas/Release"
               }
             }
           }
@@ -137570,6 +137951,18 @@
               }
             ],
             "title": "Work Order Reason"
+          },
+          "work_order_repaired_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Repaired By"
           }
         },
         "type": "object",
@@ -137593,7 +137986,8 @@
           "work_order_number",
           "work_order_status",
           "work_order_version",
-          "work_order_reason"
+          "work_order_reason",
+          "work_order_repaired_by"
         ],
         "title": "DefectPublic"
       },
@@ -143315,6 +143709,103 @@
         ],
         "title": "GuidanceSystem"
       },
+      "HandOver": {
+        "properties": {
+          "client_key": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Key"
+          },
+          "client_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Client Time"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "holder_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder User Id"
+          },
+          "holder_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Name"
+          },
+          "holder_company": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Company"
+          },
+          "due_back_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Back At"
+          },
+          "loan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loan Id",
+            "description": "Required for a direct handover at the desk."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_key",
+          "client_time"
+        ],
+        "title": "HandOver"
+      },
       "HrDashboardPublic": {
         "properties": {
           "date": {
@@ -148082,6 +148573,30 @@
             ],
             "title": "Holder Company"
           },
+          "loan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loan Id"
+          },
+          "offered_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered To"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -148158,6 +148673,8 @@
           "holder_user_id",
           "holder_name",
           "holder_company",
+          "loan_id",
+          "offered_to",
           "id",
           "key_id",
           "action",
@@ -148252,6 +148769,46 @@
           "status": {
             "$ref": "#/components/schemas/KeyStatus"
           },
+          "loan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loan Id"
+          },
+          "offered_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered To"
+          },
+          "offered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered At"
+          },
+          "offered_to_me": {
+            "type": "boolean",
+            "title": "Offered To Me"
+          },
           "out_since": {
             "anyOf": [
               {
@@ -148312,6 +148869,10 @@
           "note",
           "vehicle_id",
           "status",
+          "loan_id",
+          "offered_to",
+          "offered_at",
+          "offered_to_me",
           "out_since",
           "due_back_at",
           "signed_out_by",
@@ -150054,6 +150615,47 @@
         },
         "type": "object",
         "title": "LocationUpdate"
+      },
+      "Loss": {
+        "properties": {
+          "client_key": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Key"
+          },
+          "client_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Client Time"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "\\S",
+            "title": "Reason"
+          },
+          "loan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loan Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_key",
+          "client_time",
+          "reason",
+          "loan_id"
+        ],
+        "title": "Loss"
       },
       "ManagedListing": {
         "properties": {
@@ -153751,6 +154353,39 @@
           "sends"
         ],
         "title": "ObservationSendList"
+      },
+      "OfferReply": {
+        "properties": {
+          "loan_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Loan Id"
+          },
+          "client_key": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Key"
+          },
+          "client_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Time"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "loan_id",
+          "client_key"
+        ],
+        "title": "OfferReply"
       },
       "OnboardingStatus": {
         "properties": {
@@ -162402,27 +163037,6 @@
         "title": "Phenomenon",
         "description": "Aerodrome warning phenomena (Annex 3 Appendix 6, local agreement) and the\none a wind-shear warning is about."
       },
-      "Phone": {
-        "properties": {
-          "client_key": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Client Key"
-          },
-          "client_time": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Client Time"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "client_key",
-          "client_time"
-        ],
-        "title": "Phone"
-      },
       "PhoneReason": {
         "properties": {
           "client_key": {
@@ -168413,6 +169027,33 @@
           "updated_at"
         ],
         "title": "RegisterObservationRead"
+      },
+      "Release": {
+        "properties": {
+          "client_key": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Key"
+          },
+          "client_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Client Time"
+          },
+          "block_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Block Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_key",
+          "client_time",
+          "block_id"
+        ],
+        "title": "Release"
       },
       "Repair": {
         "properties": {
@@ -183649,6 +184290,46 @@
         ],
         "title": "TafWeatherScore"
       },
+      "TakeBack": {
+        "properties": {
+          "client_key": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Key"
+          },
+          "client_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Client Time"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "loan_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Loan Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_key",
+          "client_time",
+          "loan_id"
+        ],
+        "title": "TakeBack"
+      },
       "TaskCreate": {
         "properties": {
           "activity": {
@@ -191475,6 +192156,18 @@
             ],
             "title": "Blocked Reason"
           },
+          "block_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Id"
+          },
           "blocked_at": {
             "anyOf": [
               {
@@ -191583,6 +192276,7 @@
           "asset_code",
           "status",
           "blocked_reason",
+          "block_id",
           "blocked_at",
           "service_due_on",
           "licence_until",
@@ -195843,6 +196537,9 @@
         "type": "string",
         "enum": [
           "signed_out",
+          "offered",
+          "declined",
+          "withdrawn",
           "handed_over",
           "taken_back",
           "reported_lost",

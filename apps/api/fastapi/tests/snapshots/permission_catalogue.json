@@ -1638,7 +1638,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Request a work order"
+      "description": "Can ask for a work order"
     },
     "fleet.defects.read": {
       "binding": "organisation",
@@ -1646,7 +1646,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Read defects"
+      "description": "Can see vehicle faults"
     },
     "fleet.defects.repair": {
       "binding": "organisation",
@@ -1654,7 +1654,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Record repairs"
+      "description": "Can record a repair"
     },
     "fleet.defects.report": {
       "binding": "organisation",
@@ -1662,15 +1662,15 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Report defects"
+      "description": "Can record a vehicle fault"
     },
     "fleet.key_places.read": {
       "binding": "organisation",
       "entitlement": "fleet",
       "risk": "standard",
-      "grant_only": false,
+      "grant_only": true,
       "audit_reads": false,
-      "description": "See what keys open"
+      "description": "Can see what keys open"
     },
     "fleet.keys.hand_over": {
       "binding": "organisation",
@@ -1678,7 +1678,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Hand over a key you hold"
+      "description": "Can pass on a key they hold"
     },
     "fleet.keys.read": {
       "binding": "organisation",
@@ -1686,7 +1686,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Read keys and their history"
+      "description": "Can see keys and who has them"
     },
     "fleet.keys.report_lost": {
       "binding": "organisation",
@@ -1694,7 +1694,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Record lost and found keys"
+      "description": "Can record lost and found keys"
     },
     "fleet.keys.retire": {
       "binding": "organisation",
@@ -1702,7 +1702,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Retire keys"
+      "description": "Can retire keys"
     },
     "fleet.keys.sign_out": {
       "binding": "organisation",
@@ -1710,7 +1710,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Sign keys out"
+      "description": "Can sign out keys"
     },
     "fleet.keys.take_back": {
       "binding": "organisation",
@@ -1718,7 +1718,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Take keys back"
+      "description": "Can take keys back"
     },
     "fleet.keys.write": {
       "binding": "organisation",
@@ -1726,7 +1726,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Register and update keys"
+      "description": "Can add and change keys"
     },
     "fleet.team.manage": {
       "binding": "organisation",
@@ -1734,7 +1734,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Manage key and vehicle roles"
+      "description": "Can give the roles of this app"
     },
     "fleet.vehicles.block": {
       "binding": "organisation",
@@ -1742,7 +1742,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Block a vehicle"
+      "description": "Can block a vehicle"
     },
     "fleet.vehicles.check": {
       "binding": "organisation",
@@ -1750,7 +1750,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Record a vehicle check"
+      "description": "Can record a vehicle check"
     },
     "fleet.vehicles.read": {
       "binding": "organisation",
@@ -1758,7 +1758,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Read vehicles and their checks"
+      "description": "Can see vehicles and their checks"
     },
     "fleet.vehicles.release": {
       "binding": "organisation",
@@ -1766,7 +1766,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Release a vehicle"
+      "description": "Can release a vehicle"
     },
     "fleet.vehicles.retire": {
       "binding": "organisation",
@@ -1774,7 +1774,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Retire vehicles"
+      "description": "Can retire vehicles"
     },
     "fleet.vehicles.write": {
       "binding": "organisation",
@@ -1782,7 +1782,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Register vehicles and update dates"
+      "description": "Can add and change vehicles"
     },
     "gaa-admin.forecast-verification.read": {
       "binding": "organisation",

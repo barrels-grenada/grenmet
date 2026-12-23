@@ -6,9 +6,8 @@ organisation-bound permission keys, which each product declares in its manifest
 bundles below are the product's to edit. A registry test requires every key to
 exist with ``binding="organisation"``.
 
-``owner`` and ``admin`` need no grant: they hold every organisation key of every
-entitled product (``grants.effective_keys``). Add Bookings bundles in ADR-0044
-slice S4.
+Owners and admins need explicit grants for grant-only keys (see
+``grants.effective_keys``).
 """
 
 from types import MappingProxyType
@@ -158,9 +157,9 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "fleet.keys.hand_over",
             }
         ),
+        "fleet-key-places": frozenset({"fleet.key_places.read"}),
         "fleet-keys-officer": frozenset(
             {
-                "fleet.key_places.read",
                 "fleet.keys.read",
                 "fleet.keys.write",
                 "fleet.keys.sign_out",
@@ -187,7 +186,6 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "fleet.keys.take_back",
                 "fleet.keys.report_lost",
                 "fleet.keys.retire",
-                "fleet.key_places.read",
                 "fleet.vehicles.read",
                 "fleet.vehicles.write",
                 "fleet.vehicles.check",
@@ -542,9 +540,10 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Driver",
             "Read and check vehicles, report faults and hand over your keys.",
         ),
+        "fleet-key-places": ("Key places", "Sees what keys open"),
         "fleet-keys-officer": (
             "Keys officer",
-            "Register keys, see what they open and manage holders and returns.",
+            "Register keys and manage holders and returns.",
         ),
         "fleet-workshop": (
             "Workshop",
@@ -552,7 +551,7 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "fleet-manager": (
             "Keys and vehicles manager",
-            "Manage keys, see what they open and manage vehicles and repairs.",
+            "Manage keys, vehicles and repairs.",
         ),
         "fleet-team": (
             "Team manager",

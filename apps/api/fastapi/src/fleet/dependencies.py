@@ -5,13 +5,17 @@ from fastapi import Depends
 from src.organisations.dependencies import (
     OrgContext,
     require_org_any_permission,
+    require_org_app,
     require_org_permission,
 )
 
 ReadKeys = Annotated[OrgContext, Depends(require_org_permission("fleet.keys.read"))]
 WriteKeys = Annotated[OrgContext, Depends(require_org_permission("fleet.keys.write"))]
 SignOut = Annotated[OrgContext, Depends(require_org_permission("fleet.keys.sign_out"))]
-Mine = Annotated[OrgContext, Depends(require_org_permission("fleet.keys.hand_over"))]
+Mine = Annotated[OrgContext, Depends(require_org_app("fleet"))]
+Withdraw = Annotated[
+    OrgContext, Depends(require_org_permission("fleet.keys.hand_over"))
+]
 TakeBack = Annotated[
     OrgContext, Depends(require_org_permission("fleet.keys.take_back"))
 ]

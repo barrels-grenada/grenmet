@@ -44,6 +44,22 @@ export const keyPublicSchema = z.object({
   vehicle_id: z.union([z.uuid(), z.null().nullable()]),
   status: keyStatusSchema,
   /**
+   * Loan Id
+   */
+  loan_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Offered To
+   */
+  offered_to: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Offered At
+   */
+  offered_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Offered To Me
+   */
+  offered_to_me: z.boolean(),
+  /**
    * Out Since
    */
   out_since: z.union([z.iso.datetime(), z.null().nullable()]),

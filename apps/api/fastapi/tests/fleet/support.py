@@ -74,6 +74,12 @@ class World:
     async def key(self) -> str:
         return f"/keys/{(await self.call('/keys', KEY, code=201))['id']}"
 
+    async def loan(self, path: str, **fields: object) -> dict[str, Any]:
+        return phone(loan_id=(await self.call(path))["loan_id"], **fields)
+
+    async def release(self, path: str) -> dict[str, Any]:
+        return phone(block_id=(await self.call(path))["block_id"])
+
     async def vehicle(self, **changes: object) -> str:
         return f"/vehicles/{(await self.call('/vehicles', VEHICLE | changes, code=201))['id']}"
 

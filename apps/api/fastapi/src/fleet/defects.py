@@ -59,7 +59,7 @@ async def record(
             entry.request_hash = receipt.request_hash
         session.add(entry)
     await session.flush()
-    if request_order and defect.work_order_status in ("not_asked", "refused"):
+    if request_order and defect.work_order_status in work_orders.REQUESTABLE:
         await work_orders.ask(session, defect, vehicle, automatic=True, remark=note)
     return defect
 

@@ -11,7 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { Issue } from "../models/Issue.js";
+import type { HandOver } from "../models/HandOver.js";
 import type { KeyEventPublic } from "../models/KeyEventPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -27,13 +27,13 @@ type FleetHandedOverKeyResponses = {
 
 /**
  * `POST /api/v1/fleet/org/keys/{key_id}/hand-over`
- * @description Holders may pass to active members. Only signing officers may specify a deadline or contractor.
+ * @description A holder offers their key to an active member. Officers send loan_id to transfer directly for another holder or to a contractor.
  * @summary Hand over a key
  */
 export function fleetHandedOverKey<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: Issue;
+      body: HandOver;
       path: {
         key_id: string;
       };

@@ -12,12 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { fleetHandedOverKey } from "../clients/fleetHandedOverKey.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { Issue } from "../models/Issue.js";
+import type { HandOver } from "../models/HandOver.js";
 import type { KeyEventPublic } from "../models/KeyEventPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type FleetHandedOverKeyOptions = {
-  body: Issue;
+  body: HandOver;
   path: {
     key_id: string;
   };
@@ -67,7 +67,7 @@ export function fleetHandedOverKeyMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/fleet/org/keys/{key_id}/hand-over`
- * @description Holders may pass to active members. Only signing officers may specify a deadline or contractor.
+ * @description A holder offers their key to an active member. Officers send loan_id to transfer directly for another holder or to a contractor.
  * @summary Hand over a key
  */
 export function useFleetHandedOverKey<TContext>(

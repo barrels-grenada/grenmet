@@ -50,10 +50,26 @@ Note = Annotated[str, StringConstraints(pattern=r"\S", max_length=2000)]
 
 
 def naive(value: datetime) -> datetime:
-    return value.astimezone(UTC).replace(tzinfo=None) if value.tzinfo else value
+    try:
+        return value.astimezone(UTC).replace(tzinfo=None) if value.tzinfo else value
+    except OverflowError as exc:
+        raise ValueError(
+            "This time cannot be right. Check the clock of the phone."
+        ) from exc
+
+
+def phone_time(value: datetime) -> datetime:
+    if not 2020 <= value.year <= 2100:
+        raise ValueError(
+            "The clock of the phone is wrong. Set date and time, then send again."
+        )
+    return value
 
 
 Timestamp = Annotated[UtcDateTime, AfterValidator(naive)]
+
+
+ClientTime = Annotated[Timestamp, AfterValidator(phone_time)]
 
 
 class Input(BaseModel):
@@ -66,7 +82,13 @@ class Public(BaseModel):
 
 class Phone(Input):
     client_key: UUID
-    client_time: Timestamp
+    client_time: ClientTime
+
+
+class OfferReply(Input):
+    loan_id: UUID
+    client_key: UUID
+    client_time: ClientTime | None = None
 
 
 class Reason(Input):
@@ -77,8 +99,20 @@ class PhoneReason(Phone):
     reason: Note
 
 
+class Loss(PhoneReason):
+    loan_id: UUID | None
+
+
+class Release(Phone):
+    block_id: UUID
+
+
 class KeyStep(Phone):
     note: Note | None = None
+
+
+class TakeBack(KeyStep):
+    loan_id: UUID
 
 
 class Issue(KeyStep):
@@ -93,8 +127,16 @@ class Issue(KeyStep):
         if member == (self.holder_name is not None) or member == (
             self.holder_company is not None
         ):
-            raise ValueError("Choose a member or give both a name and a company")
+            raise ValueError(
+                "Choose a colleague, or give the name and the company of a contractor."
+            )
         return self
+
+
+class HandOver(Issue):
+    loan_id: UUID | None = Field(
+        default=None, description="Required for a direct handover at the desk."
+    )
 
 
 class KeyChange(Input):
@@ -120,6 +162,10 @@ class KeyPublic(Holder):
     note: str | None
     vehicle_id: UUID | None
     status: KeyStatus
+    loan_id: UUID | None
+    offered_to: UUID | None
+    offered_at: UtcDateTime | None
+    offered_to_me: bool
     out_since: UtcDateTime | None
     due_back_at: UtcDateTime | None
     signed_out_by: UUID | None
@@ -129,10 +175,15 @@ class KeyPublic(Holder):
 
 
 class KeyEventPublic(Holder):
+    loan_id: UUID | None
+    offered_to: UUID | None
     id: UUID
     key_id: UUID
     action: Literal[
         "signed_out",
+        "offered",
+        "declined",
+        "withdrawn",
         "handed_over",
         "taken_back",
         "reported_lost",
@@ -173,7 +224,7 @@ class VehicleChange(Dates):
     @classmethod
     def required_when_supplied(cls, value: str | None) -> str:
         if value is None:
-            raise ValueError("A vehicle needs a name and home place")
+            raise ValueError("A vehicle needs a name and a home place. Fill in both.")
         return value
 
 
@@ -187,6 +238,7 @@ class VehiclePublic(Public):
     asset_code: str | None
     status: VehicleStatus
     blocked_reason: str | None
+    block_id: UUID | None
     blocked_at: UtcDateTime | None
     service_due_on: date | None
     licence_until: date | None
@@ -289,6 +341,7 @@ class DefectPublic(DefectReportPublic):
     work_order_status: str
     work_order_version: int | None
     work_order_reason: str | None
+    work_order_repaired_by: UUID | None
 
 
 class PlaceSearch(Input):

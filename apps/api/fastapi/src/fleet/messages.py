@@ -23,11 +23,13 @@ class WorkOrderOpen(BaseModel):
 
 
 class OrderChanged(BaseModel):
+    organisation_id: str
+    repaired_by: UUID | None
     source_kind: str
     source_id: UUID
     request_id: UUID
     order_id: str | None = Field(default=None, max_length=100)
     order_number: Annotated[str, Field(max_length=100)] | int | None = None
     status: str = Field(min_length=1, max_length=40, pattern="^[a-z_]+$")
-    version: int = Field(ge=0, le=9223372036854775807)
+    version: int | None = Field(ge=0, le=9223372036854775807)
     reason: str | None = Field(default=None, max_length=2000)

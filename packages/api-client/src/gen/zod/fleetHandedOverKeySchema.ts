@@ -5,7 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { issueSchema } from "./issueSchema.js";
+import { handOverSchema } from "./handOverSchema.js";
 import { keyEventPublicSchema } from "./keyEventPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -76,9 +76,9 @@ export const fleetHandedOverKeyErrorSchema = z.union([
 ]);
 
 /**
- * Issue
+ * HandOver
  */
-export const fleetHandedOverKeyBodySchema = issueSchema;
+export const fleetHandedOverKeyBodySchema = handOverSchema;
 
 export const fleetHandedOverKeyPathSchema = z.object({
   key_id: fleetHandedOverKeyPathKeyIdSchema,

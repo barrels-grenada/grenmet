@@ -23,6 +23,14 @@ export const keyEventPublicSchema = z.object({
    */
   holder_company: z.union([z.string(), z.null().nullable()]),
   /**
+   * Loan Id
+   */
+  loan_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Offered To
+   */
+  offered_to: z.union([z.uuid(), z.null().nullable()]),
+  /**
    * Id
    */
   id: z.uuid(),

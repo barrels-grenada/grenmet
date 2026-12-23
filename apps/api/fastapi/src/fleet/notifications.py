@@ -15,6 +15,9 @@ from src.organisations.models import (
     PlatformOrganisation,
 )
 
+OFFERED = "fleet.offered"
+TAKEN_OVER = "fleet.taken_over"
+DECLINED = "fleet.declined"
 HANDOVER = "fleet.handed_over"
 TENANT = "fleet.tenant_conflict"
 OVERDUE = "fleet.key_overdue"
@@ -27,6 +30,9 @@ DATES = {
 
 def register() -> None:
     notices = {
+        OFFERED: ("A key is offered to you", "Proposed holder"),
+        TAKEN_OVER: ("Key taken over", "Previous holder"),
+        DECLINED: ("Key offer declined", "Current holder"),
         HANDOVER: ("Key handed to you", "New holder"),
         TENANT: ("Key also held by a tenant", "Keys officers"),
         OVERDUE: ("Key overdue", "Holder and keys officers"),

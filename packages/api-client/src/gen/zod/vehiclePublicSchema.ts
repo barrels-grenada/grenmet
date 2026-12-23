@@ -45,6 +45,10 @@ export const vehiclePublicSchema = z.object({
    */
   blocked_reason: z.union([z.string(), z.null().nullable()]),
   /**
+   * Block Id
+   */
+  block_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
    * Blocked At
    */
   blocked_at: z.union([z.iso.datetime(), z.null().nullable()]),

@@ -3,7 +3,7 @@
  * Do not edit manually.
  */
 
-export type Phone = {
+export type Loss = {
   /**
    * Format: `uuid`
    */
@@ -12,4 +12,10 @@ export type Phone = {
    * Format: `date-time`
    */
   client_time: string;
+  /**
+   * @maxLength 2000
+   * @pattern \S
+   */
+  reason: string;
+  loan_id: string | null;
 };

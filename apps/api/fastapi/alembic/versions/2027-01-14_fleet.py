@@ -30,6 +30,7 @@ def upgrade() -> None:
         sa.Column("asset_code", sa.String(100), nullable=True),
         sa.Column("status", sa.String(20), nullable=False),
         sa.Column("blocked_reason", sa.Text(), nullable=True),
+        sa.Column("block_id", sa.Uuid(), nullable=True),
         sa.Column("blocked_at", sa.DateTime(), nullable=True),
         sa.Column("released_at", sa.DateTime(), nullable=True),
         sa.Column("service_due_on", sa.Date(), nullable=True),
@@ -39,6 +40,7 @@ def upgrade() -> None:
         sa.Column("licence_stage", sa.Integer(), nullable=False),
         sa.Column("insurance_stage", sa.Integer(), nullable=False),
         sa.UniqueConstraint("organisation_id", "id", name="uq_vehicle_org_id"),
+        sa.CheckConstraint("(status='blocked') = (block_id IS NOT NULL)", name="block"),
         sa.CheckConstraint(
             "status IN ('in_service','blocked','retired')", name="status"
         ),
@@ -99,6 +101,8 @@ def upgrade() -> None:
         sa.Column("holder_user_id", sa.Uuid(), nullable=True),
         sa.Column("holder_name", sa.String(160), nullable=True),
         sa.Column("holder_company", sa.String(160), nullable=True),
+        sa.Column("offered_to", sa.Uuid(), nullable=True),
+        sa.Column("offered_at", sa.DateTime(), nullable=True),
         sa.Column("out_since", sa.DateTime(), nullable=True),
         sa.Column("due_back_at", sa.DateTime(), nullable=True),
         sa.Column("signed_out_by", sa.Uuid(), nullable=True),
@@ -115,7 +119,16 @@ def upgrade() -> None:
             "(status='out' AND out_since IS NOT NULL AND ((holder_user_id IS NOT NULL AND holder_name IS NULL AND holder_company IS NULL) OR (holder_user_id IS NULL AND holder_name IS NOT NULL AND holder_company IS NOT NULL))) OR (status<>'out' AND holder_user_id IS NULL AND holder_name IS NULL AND holder_company IS NULL)",
             name="holder",
         ),
+        sa.CheckConstraint(
+            "(offered_to IS NULL AND offered_at IS NULL) OR "
+            "(status='out' AND holder_user_id IS NOT NULL AND offered_to IS NOT NULL "
+            "AND offered_at IS NOT NULL AND offered_to <> holder_user_id)",
+            name="offer",
+        ),
         schema="fleet",
+    )
+    op.create_index(
+        "ix_key_offered_to", "key", ["organisation_id", "offered_to"], schema="fleet"
     )
     op.create_index(
         "ix_key_status", "key", ["organisation_id", "status"], schema="fleet"
@@ -160,6 +173,7 @@ def upgrade() -> None:
         sa.Column("request_hash", sa.String(64), nullable=True),
         sa.Column("client_time", sa.DateTime(), nullable=True),
         sa.Column("note", sa.Text(), nullable=True),
+        sa.Column("offered_to", sa.Uuid(), nullable=True),
         sa.Column("holder_removed_at", sa.DateTime(), nullable=True),
         sa.ForeignKeyConstraint(
             ["organisation_id", "key_id"],
@@ -167,7 +181,7 @@ def upgrade() -> None:
             name="fk_key_event_key_id",
         ),
         sa.CheckConstraint(
-            "action IN ('signed_out','handed_over','taken_back','reported_lost','found','changed','retired')",
+            "action IN ('signed_out','offered','declined','withdrawn','handed_over','taken_back','reported_lost','found','changed','retired')",
             name="action",
         ),
         schema="fleet",
@@ -299,6 +313,8 @@ def upgrade() -> None:
         sa.Column("work_order_number", sa.String(100), nullable=True),
         sa.Column("work_order_status", sa.String(40), nullable=False),
         sa.Column("work_order_version", sa.BigInteger(), nullable=True),
+        sa.Column("work_order_repaired_by", sa.Uuid(), nullable=True),
+        sa.Column("work_order_repaired_at", sa.DateTime(), nullable=True),
         sa.Column("work_order_reason", sa.Text(), nullable=True),
         sa.ForeignKeyConstraint(
             ["organisation_id", "vehicle_id"],
@@ -371,6 +387,13 @@ def upgrade() -> None:
         sa.Column("client_key", sa.Uuid(), primary_key=True, nullable=False),
         sa.Column("request_hash", sa.String(64), nullable=False),
         sa.Column("result_id", sa.Uuid(), nullable=False),
+        sa.Column("created_at", sa.DateTime(), nullable=False),
+        schema="fleet",
+    )
+    op.create_index(
+        "ix_phone_request_created_at",
+        "phone_request",
+        ["organisation_id", "created_at"],
         schema="fleet",
     )
 

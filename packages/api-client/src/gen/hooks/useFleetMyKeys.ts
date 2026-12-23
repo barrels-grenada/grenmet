@@ -72,7 +72,7 @@ export function fleetMyKeysQueryOptions(
 
 /**
  * `GET /api/v1/fleet/org/keys/mine`
- * @description Only keys held by the signed-in member.
+ * @description Keys held by or offered to the signed-in member. Incoming offers have offered_to_me set.
  * @summary List my keys
  */
 export function useFleetMyKeys<

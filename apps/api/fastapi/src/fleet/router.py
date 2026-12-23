@@ -55,7 +55,7 @@ async def list_keys(
     response_model=PaginatedResponse[s.KeyPublic],
     status_code=200,
     summary="List my keys",
-    description="Only keys held by the signed-in member.",
+    description="Keys held by or offered to the signed-in member. Incoming offers have offered_to_me set.",
     operation_id="fleetMyKeys",
     responses=READ_ERRORS,
 )
@@ -166,14 +166,65 @@ async def signed_out_key(
     response_model=s.KeyEventPublic,
     status_code=200,
     summary="Hand over a key",
-    description="Holders may pass to active members. Only signing officers may specify a deadline or contractor.",
+    description="A holder offers their key to an active member. Officers send loan_id to transfer directly for another holder or to a contractor.",
     operation_id="fleetHandedOverKey",
     responses=WRITE_ERRORS,
 )
 async def handed_over_key(
-    *, session: SessionDep, org: deps.HandOver, key_id: UUID, body: s.Issue
+    *, session: SessionDep, org: deps.HandOver, key_id: UUID, body: s.HandOver
 ) -> Any:
     result = await keys.move(session, org, key_id, "handed_over", body)
+    await session.commit()
+    return result
+
+
+@router.post(
+    "/org/keys/{key_id}/accept",
+    response_model=s.KeyEventPublic,
+    status_code=200,
+    summary="Accept a key offer",
+    description="Only the recipient can take over the current loan and deadline.",
+    operation_id="fleetAcceptKeyOffer",
+    responses=WRITE_ERRORS,
+)
+async def accept_key_offer(
+    *, session: SessionDep, org: deps.Mine, key_id: UUID, body: s.OfferReply
+) -> Any:
+    result = await keys.move(session, org, key_id, "accepted", body)
+    await session.commit()
+    return result
+
+
+@router.post(
+    "/org/keys/{key_id}/decline",
+    response_model=s.KeyEventPublic,
+    status_code=200,
+    summary="Decline a key offer",
+    description="Only the recipient can decline. The original holder keeps the key.",
+    operation_id="fleetDeclineKeyOffer",
+    responses=WRITE_ERRORS,
+)
+async def decline_key_offer(
+    *, session: SessionDep, org: deps.Mine, key_id: UUID, body: s.OfferReply
+) -> Any:
+    result = await keys.move(session, org, key_id, "declined", body)
+    await session.commit()
+    return result
+
+
+@router.post(
+    "/org/keys/{key_id}/withdraw",
+    response_model=s.KeyEventPublic,
+    status_code=200,
+    summary="Withdraw a key offer",
+    description="Only the current holder can withdraw an offer.",
+    operation_id="fleetWithdrawKeyOffer",
+    responses=WRITE_ERRORS,
+)
+async def withdraw_key_offer(
+    *, session: SessionDep, org: deps.Withdraw, key_id: UUID, body: s.OfferReply
+) -> Any:
+    result = await keys.move(session, org, key_id, "withdrawn", body)
     await session.commit()
     return result
 
@@ -188,7 +239,7 @@ async def handed_over_key(
     responses=WRITE_ERRORS,
 )
 async def taken_back_key(
-    *, session: SessionDep, org: deps.TakeBack, key_id: UUID, body: s.KeyStep
+    *, session: SessionDep, org: deps.TakeBack, key_id: UUID, body: s.TakeBack
 ) -> Any:
     result = await keys.move(session, org, key_id, "taken_back", body)
     await session.commit()
@@ -200,12 +251,12 @@ async def taken_back_key(
     response_model=s.KeyEventPublic,
     status_code=200,
     summary="Report a missing key",
-    description="Returns the custody event recorded by this action.",
+    description="Send the current loan_id or null if the key was in storage.",
     operation_id="fleetReportedLostKey",
     responses=WRITE_ERRORS,
 )
 async def reported_lost_key(
-    *, session: SessionDep, org: deps.Lost, key_id: UUID, body: s.PhoneReason
+    *, session: SessionDep, org: deps.Lost, key_id: UUID, body: s.Loss
 ) -> Any:
     result = await keys.move(session, org, key_id, "reported_lost", body)
     await session.commit()
@@ -430,12 +481,12 @@ async def block_vehicle(
     response_model=s.VehicleEventPublic,
     status_code=200,
     summary="Release a vehicle",
-    description="Returns the recorded vehicle event.",
+    description="Send the current block_id. Repairers since the last release must leave this step to someone else.",
     operation_id="fleetReleaseVehicle",
     responses=WRITE_ERRORS,
 )
 async def release_vehicle(
-    *, session: SessionDep, org: deps.Release, vehicle_id: UUID, body: s.Phone
+    *, session: SessionDep, org: deps.Release, vehicle_id: UUID, body: s.Release
 ) -> Any:
     result = await vehicles.move(session, org, vehicle_id, "released", body)
     await session.commit()

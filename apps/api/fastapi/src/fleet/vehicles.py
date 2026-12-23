@@ -2,7 +2,7 @@
 
 from datetime import date
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import Select, and_, case, func, or_, select
 from sqlalchemy.dialects.postgresql import array
@@ -30,7 +30,24 @@ def driving(org: str, today: date) -> Select[Any]:
             VehicleCheck.received_at,
             VehicleCheck.result,
         )
-        .where(VehicleCheck.organisation_id == org, VehicleCheck.check_day == today)
+        .join(
+            Vehicle,
+            and_(
+                Vehicle.id == VehicleCheck.vehicle_id,
+                Vehicle.organisation_id == VehicleCheck.organisation_id,
+            ),
+        )
+        .where(
+            VehicleCheck.organisation_id == org,
+            VehicleCheck.check_day == today,
+            or_(
+                Vehicle.released_at.is_(None),
+                and_(
+                    VehicleCheck.effective_at > Vehicle.released_at,
+                    VehicleCheck.received_at > Vehicle.released_at,
+                ),
+            ),
+        )
         .distinct(VehicleCheck.vehicle_id)
         .order_by(
             VehicleCheck.vehicle_id,
@@ -70,19 +87,7 @@ def driving(org: str, today: date) -> Select[Any]:
             checks.c.effective_at.label("checked_at"),
             checks.c.result,
         )
-        # Discard a superseded failure after picking the latest check.
-        # Filtering earlier would revive a pass from before the failure.
-        .outerjoin(
-            checks,
-            and_(
-                checks.c.vehicle_id == Vehicle.id,
-                or_(
-                    checks.c.result != "failed",
-                    Vehicle.released_at.is_(None),
-                    checks.c.received_at > Vehicle.released_at,
-                ),
-            ),
-        )
+        .outerjoin(checks, checks.c.vehicle_id == Vehicle.id)
         .where(Vehicle.organisation_id == org)
     )
 
@@ -150,7 +155,7 @@ async def detail(
 ) -> s.VehiclePublic:
     rows = await search(session, org, PaginationParams(size=1), vehicle_id=vehicle_id)
     if not rows.data:
-        raise NotFoundError()
+        raise NotFoundError(service.NOT_FOUND)
     return rows.data[0]
 
 
@@ -205,13 +210,19 @@ async def editable(session: AsyncSession, org: OrgContext, vehicle_id: UUID) -> 
         session, Vehicle, org.organisation_id, vehicle_id, lock=True
     )
     if vehicle.status == "retired":
-        raise Conflict("This vehicle is retired")
+        raise Conflict(
+            "This vehicle is retired and stays as it is. Choose another vehicle."
+        )
     return vehicle
 
 
-def block(vehicle: Vehicle, actor: UUID, reason: str) -> VehicleEvent:
+def block(
+    vehicle: Vehicle, actor: UUID, reason: str, event_id: UUID | None = None
+) -> VehicleEvent:
     transitions.move_vehicle(vehicle, "blocked")
     entry = event(vehicle, actor, "blocked", reason)
+    entry.id = event_id or uuid4()
+    vehicle.block_id = entry.id
     vehicle.blocked_at = entry.recorded_at
     vehicle.blocked_reason = reason
     return entry
@@ -234,25 +245,46 @@ async def move(
     vehicle = await editable(session, org, vehicle_id)
     actor = org.user.id
     if isinstance(body, s.PhoneReason):
-        entry = block(vehicle, actor, body.reason)
+        assert receipt is not None
+        entry = block(vehicle, actor, body.reason, receipt.result_id)
     else:
-        if action == "released":
-            safety = select(Defect.id).where(
+        if isinstance(body, s.Release):
+            if body.block_id != vehicle.block_id:
+                raise Conflict(
+                    "This vehicle was blocked again meanwhile. Open it and read the new reason."
+                )
+            defects = select(Defect.id).where(
                 Defect.organisation_id == org.organisation_id,
                 Defect.vehicle_id == vehicle_id,
-                Defect.safety.is_(True),
             )
-            if await session.scalar(safety.where(Defect.status == "open")):
-                raise Conflict("Repair all safety defects before release")
-            mine = safety.where(Defect.repaired_by == actor)
-            if vehicle.released_at:
-                mine = mine.where(Defect.repaired_at > vehicle.released_at)
-            if await session.scalar(mine):
-                raise Conflict("Somebody else has to release it")
+            if await session.scalar(
+                defects.where(Defect.safety.is_(True), Defect.status == "open")
+            ):
+                raise Conflict(
+                    "A safety fault is still open. Record its repair, then release the vehicle."
+                )
+            # A work order can name the repairer before the workshop
+            # records the repair here, or arrive later as a separate update.
+            repaired = or_(
+                Defect.repaired_by == actor, Defect.work_order_repaired_by == actor
+            )
+            if vehicle.released_at is not None:
+                repaired = or_(
+                    and_(Defect.repaired_at > vehicle.released_at, repaired),
+                    and_(
+                        Defect.work_order_repaired_at > vehicle.released_at,
+                        Defect.work_order_repaired_by == actor,
+                    ),
+                )
+            if await session.scalar(defects.where(repaired)):
+                raise Conflict(
+                    "You repaired this vehicle. Somebody else has to release it."
+                )
         transitions.move_vehicle(vehicle, action)
         entry = event(
             vehicle, actor, action, body.reason if isinstance(body, s.Reason) else None
         )
+        vehicle.block_id = None
         if action == "released":
             vehicle.blocked_at = vehicle.blocked_reason = None
             vehicle.released_at = entry.recorded_at

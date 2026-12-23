@@ -6,9 +6,9 @@
 import * as z from "zod";
 
 /**
- * Phone
+ * Loss
  */
-export const phoneSchema = z.strictObject({
+export const lossSchema = z.strictObject({
   /**
    * Client Key
    */
@@ -17,4 +17,12 @@ export const phoneSchema = z.strictObject({
    * Client Time
    */
   client_time: z.iso.datetime(),
+  /**
+   * Reason
+   */
+  reason: z.string().max(2000).regex(/\S/),
+  /**
+   * Loan Id
+   */
+  loan_id: z.union([z.uuid(), z.null().nullable()]),
 });

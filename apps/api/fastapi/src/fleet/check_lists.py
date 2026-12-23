@@ -71,20 +71,26 @@ def evaluate(kind: str, body: s.CheckSend) -> tuple[s.Result, list[s.Point]]:
         (v for v in LISTS[kind][-2:] if v.version == body.list_version), None
     )
     if checklist is None:
-        raise AppValidationError("Refresh the check list")
+        raise AppValidationError(
+            "The check list has changed. Load it again and answer the new points."
+        )
     answers = {a.key: a for a in body.answers}
     if len(answers) != len(body.answers) or answers.keys() != {
         p.key for p in checklist.points
     }:
-        raise AppValidationError("Answer every point exactly once")
+        raise AppValidationError(
+            "A point is missing or answered twice. Answer each point once."
+        )
     faults = []
     for item in checklist.points:
         answer = answers[item.key]
         if answer.answer == "not_applicable" and not item.may_not_apply:
-            raise AppValidationError("This point must be checked")
+            raise AppValidationError(
+                f"{item.label}: this point always applies. Look at it and answer OK or fault."
+            )
         if answer.answer != "ok" and not answer.remark:
             raise AppValidationError(
-                "Explain the fault or why the point does not apply"
+                f"{item.label}: say what is wrong, or why the point does not apply."
             )
         if answer.answer == "fault":
             faults.append(item)

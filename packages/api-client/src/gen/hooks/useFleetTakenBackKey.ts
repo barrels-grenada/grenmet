@@ -13,11 +13,11 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { fleetTakenBackKey } from "../clients/fleetTakenBackKey.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { KeyEventPublic } from "../models/KeyEventPublic.js";
-import type { KeyStep } from "../models/KeyStep.js";
+import type { TakeBack } from "../models/TakeBack.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type FleetTakenBackKeyOptions = {
-  body: KeyStep;
+  body: TakeBack;
   path: {
     key_id: string;
   };

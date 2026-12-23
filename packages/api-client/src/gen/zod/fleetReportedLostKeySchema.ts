@@ -6,7 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { keyEventPublicSchema } from "./keyEventPublicSchema.js";
-import { phoneReasonSchema } from "./phoneReasonSchema.js";
+import { lossSchema } from "./lossSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -77,9 +77,9 @@ export const fleetReportedLostKeyErrorSchema = z.union([
 ]);
 
 /**
- * PhoneReason
+ * Loss
  */
-export const fleetReportedLostKeyBodySchema = phoneReasonSchema;
+export const fleetReportedLostKeyBodySchema = lossSchema;
 
 export const fleetReportedLostKeyPathSchema = z.object({
   key_id: fleetReportedLostKeyPathKeyIdSchema,

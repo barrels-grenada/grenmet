@@ -7298,6 +7298,22 @@ export { flagPublicSchema } from "./flagPublicSchema.js";
 export { flagReasonSchema } from "./flagReasonSchema.js";
 export { flagResolveSchema } from "./flagResolveSchema.js";
 export {
+  fleetAcceptKeyOfferBodySchema,
+  fleetAcceptKeyOfferErrorSchema,
+  fleetAcceptKeyOfferHeadersSchema,
+  fleetAcceptKeyOfferHeaderXBarrelsOrganisationSchema,
+  fleetAcceptKeyOfferPathKeyIdSchema,
+  fleetAcceptKeyOfferPathSchema,
+  fleetAcceptKeyOfferResponseSchema,
+  fleetAcceptKeyOfferStatus200Schema,
+  fleetAcceptKeyOfferStatus400Schema,
+  fleetAcceptKeyOfferStatus401Schema,
+  fleetAcceptKeyOfferStatus403Schema,
+  fleetAcceptKeyOfferStatus404Schema,
+  fleetAcceptKeyOfferStatus409Schema,
+  fleetAcceptKeyOfferStatus422Schema,
+} from "./fleetAcceptKeyOfferSchema.js";
+export {
   fleetBlockVehicleBodySchema,
   fleetBlockVehicleErrorSchema,
   fleetBlockVehicleHeadersSchema,
@@ -7355,6 +7371,22 @@ export {
   fleetCreateVehicleStatus409Schema,
   fleetCreateVehicleStatus422Schema,
 } from "./fleetCreateVehicleSchema.js";
+export {
+  fleetDeclineKeyOfferBodySchema,
+  fleetDeclineKeyOfferErrorSchema,
+  fleetDeclineKeyOfferHeadersSchema,
+  fleetDeclineKeyOfferHeaderXBarrelsOrganisationSchema,
+  fleetDeclineKeyOfferPathKeyIdSchema,
+  fleetDeclineKeyOfferPathSchema,
+  fleetDeclineKeyOfferResponseSchema,
+  fleetDeclineKeyOfferStatus200Schema,
+  fleetDeclineKeyOfferStatus400Schema,
+  fleetDeclineKeyOfferStatus401Schema,
+  fleetDeclineKeyOfferStatus403Schema,
+  fleetDeclineKeyOfferStatus404Schema,
+  fleetDeclineKeyOfferStatus409Schema,
+  fleetDeclineKeyOfferStatus422Schema,
+} from "./fleetDeclineKeyOfferSchema.js";
 export {
   fleetFoundKeyBodySchema,
   fleetFoundKeyErrorSchema,
@@ -7760,6 +7792,22 @@ export {
   fleetVehicleHistoryStatus404Schema,
   fleetVehicleHistoryStatus422Schema,
 } from "./fleetVehicleHistorySchema.js";
+export {
+  fleetWithdrawKeyOfferBodySchema,
+  fleetWithdrawKeyOfferErrorSchema,
+  fleetWithdrawKeyOfferHeadersSchema,
+  fleetWithdrawKeyOfferHeaderXBarrelsOrganisationSchema,
+  fleetWithdrawKeyOfferPathKeyIdSchema,
+  fleetWithdrawKeyOfferPathSchema,
+  fleetWithdrawKeyOfferResponseSchema,
+  fleetWithdrawKeyOfferStatus200Schema,
+  fleetWithdrawKeyOfferStatus400Schema,
+  fleetWithdrawKeyOfferStatus401Schema,
+  fleetWithdrawKeyOfferStatus403Schema,
+  fleetWithdrawKeyOfferStatus404Schema,
+  fleetWithdrawKeyOfferStatus409Schema,
+  fleetWithdrawKeyOfferStatus422Schema,
+} from "./fleetWithdrawKeyOfferSchema.js";
 export { flightBoardResponsePropertiesBoardEnumSchema } from "./flightBoardResponsePropertiesBoardEnumSchema.js";
 export { flightBoardResponseSchema } from "./flightBoardResponseSchema.js";
 export { flightRowSchema } from "./flightRowSchema.js";
@@ -7858,6 +7906,7 @@ export { guidancePointPublicSchema } from "./guidancePointPublicSchema.js";
 export { guidanceSourceSchema } from "./guidanceSourceSchema.js";
 export { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemPropertiesFeatureTypeEnumSchema.js";
 export { guidanceSystemSchema } from "./guidanceSystemSchema.js";
+export { handOverSchema } from "./handOverSchema.js";
 export {
   hrActionLeaveRequestBodySchema,
   hrActionLeaveRequestErrorSchema,
@@ -11382,6 +11431,7 @@ export { locationListPublicSchema } from "./locationListPublicSchema.js";
 export { locationOutSchema } from "./locationOutSchema.js";
 export { locationPublicSchema } from "./locationPublicSchema.js";
 export { locationUpdateSchema } from "./locationUpdateSchema.js";
+export { lossSchema } from "./lossSchema.js";
 export { managedListingSchema } from "./managedListingSchema.js";
 export { managedOrganiserSchema } from "./managedOrganiserSchema.js";
 export { manifestRowPropertiesChannelEnumSchema } from "./manifestRowPropertiesChannelEnumSchema.js";
@@ -11735,6 +11785,7 @@ export { observationSendListSchema } from "./observationSendListSchema.js";
 export { observationSendPropertiesStatusEnumSchema } from "./observationSendPropertiesStatusEnumSchema.js";
 export { observationSendPropertiesTargetEnumSchema } from "./observationSendPropertiesTargetEnumSchema.js";
 export { observationSendSchema } from "./observationSendSchema.js";
+export { offerReplySchema } from "./offerReplySchema.js";
 export { onboardingStatusSchema } from "./onboardingStatusSchema.js";
 export { opsLogAttachmentCreateSchema } from "./opsLogAttachmentCreateSchema.js";
 export { opsLogAttachmentPublicSchema } from "./opsLogAttachmentPublicSchema.js";
@@ -13147,7 +13198,6 @@ export { personnelStatusSchema } from "./personnelStatusSchema.js";
 export { personSuggestionSchema } from "./personSuggestionSchema.js";
 export { phenomenonSchema } from "./phenomenonSchema.js";
 export { phoneReasonSchema } from "./phoneReasonSchema.js";
-export { phoneSchema } from "./phoneSchema.js";
 export { photoAttachSchema } from "./photoAttachSchema.js";
 export { photoLinkSchema } from "./photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./photoUploadSetupSchema.js";
@@ -13384,6 +13434,7 @@ export { registerObservationListSchema } from "./registerObservationListSchema.j
 export { registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema } from "./registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema.js";
 export { registerObservationReadPropertiesStateEnumSchema } from "./registerObservationReadPropertiesStateEnumSchema.js";
 export { registerObservationReadSchema } from "./registerObservationReadSchema.js";
+export { releaseSchema } from "./releaseSchema.js";
 export { repairSchema } from "./repairSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./reportCreatePropertiesSubjectTypeEnumSchema.js";
 export { reportCreateSchema } from "./reportCreateSchema.js";
@@ -14719,6 +14770,7 @@ export { tafTempoScoreSchema } from "./tafTempoScoreSchema.js";
 export { tafUpdateSchema } from "./tafUpdateSchema.js";
 export { tafVerificationSchema } from "./tafVerificationSchema.js";
 export { tafWeatherScoreSchema } from "./tafWeatherScoreSchema.js";
+export { takeBackSchema } from "./takeBackSchema.js";
 export { taskCreateSchema } from "./taskCreateSchema.js";
 export { taskUpdateSchema } from "./taskUpdateSchema.js";
 export { taskViewSchema } from "./taskViewSchema.js";

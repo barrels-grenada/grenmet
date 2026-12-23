@@ -2,8 +2,10 @@
 
 - Every query uses the organisation in the member context or event envelope. Keep parent and organisation together on child references.
 - Reserve phone requests before locking the key or vehicle. Record the original result in the same transaction. Only transitions.py writes lifecycle states.
-- Select key places only for authorised readers. Keep places, names and remarks out of history summaries, bells, audit changes and logs. Work requests include the defect remark, with no holder or reporter details.
-- A holder can hand a key to an active member. Changing the deadline or handing it to a contractor requires sign-out permission.
-- Keep published check lists. A safety fault blocks even when late or already recorded as a minor defect. A release invalidates the earlier failed check without reviving an older pass.
+- Only a named grant of fleet-key-places reveals what a key opens. A writer may still update it. Never put it in the key note. Keep places, names and remarks out of history summaries, bells, audit changes and logs. Work requests include the defect remark, with no holder or reporter details.
+- Offering and withdrawing require handover permission. Any active member of an enabled organisation can see their own keys and answer their own offers. Custody, deadline and overdue reminders stay with the holder until the recipient accepts. Only the holder can withdraw or replace the offer. Only the recipient can answer.
+- Officers transfer immediately for another holder or to a contractor. Check the observed loan ID on desk changes, returns, losses and offer responses. A return, loss or change of holder clears any offer. Tenant messages leave offers alone.
+- Daily cleanup removes phone receipts older than 60 days in batches. Remove contractor details by completed loan, even during another loan.
+- Keep published check lists. A safety fault blocks even when late or already recorded as a minor defect. Match the block ID on release and exclude repairers of any defect since last release, including those named on work orders. Only checks made and received after release count.
 - A work order reply only updates the order fields. Tenant key events must survive a disabled product.
 - See [the API reference](../../../../../docs/api/fleet-reference.md) and the tests under tests/fleet.

@@ -9,6 +9,8 @@ export type KeyEventPublic = {
   holder_user_id: string | null;
   holder_name: string | null;
   holder_company: string | null;
+  loan_id: string | null;
+  offered_to: string | null;
   /**
    * Format: `uuid`
    */

@@ -12,14 +12,22 @@ from src.idempotency import hash_request
 from src.models import BaseModel
 from src.organisations.dependencies import OrgContext
 from src.pagination import PaginatedResponse, PaginationParams
+from src.utils.datetime import utc_now
 
 from . import models as m
 from . import schemas as s
 from .transitions import Conflict
 
+#: One answer for a missing record and for one of another organisation.
+NOT_FOUND = "This is not in your organisation. Go back to the list and open it again."
+
 
 async def claim(
-    session: AsyncSession, org: OrgContext, action: str, target: UUID, body: s.Phone
+    session: AsyncSession,
+    org: OrgContext,
+    action: str,
+    target: UUID,
+    body: s.Phone | s.OfferReply,
 ) -> tuple[m.PhoneRequest, bool]:
     """Reserve across every phone action. Keep a reference, never a second copy of personal data."""
     audit.set_actor(session, org.user.id)
@@ -31,6 +39,7 @@ async def claim(
         client_key=body.client_key,
         request_hash=digest,
         result_id=uuid4(),
+        created_at=utc_now(),
     )
     try:
         async with session.begin_nested():
@@ -43,7 +52,9 @@ async def claim(
         if previous is None:
             raise
         if previous.request_hash != digest:
-            raise Conflict("This client key was used for another request") from None
+            raise Conflict(
+                "This step was sent before with other content. Open the page again and repeat it."
+            ) from None
         return previous, False
     return receipt, True
 
@@ -65,7 +76,7 @@ async def get[
         query = query.with_for_update().execution_options(populate_existing=True)
     row = await session.scalar(query)
     if row is None:
-        raise NotFoundError()
+        raise NotFoundError(NOT_FOUND)
     return row
 
 
@@ -95,4 +106,6 @@ async def register(
     try:
         await session.flush()
     except IntegrityError:
-        raise Conflict("Number in use. Give every copy its own number.") from None
+        raise Conflict(
+            "This number is taken, maybe by a retired one. Give every copy its own number."
+        ) from None

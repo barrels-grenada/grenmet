@@ -11,7 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { Phone } from "../models/Phone.js";
+import type { Release } from "../models/Release.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 import type { VehicleEventPublic } from "../models/VehicleEventPublic.js";
 
@@ -27,13 +27,13 @@ type FleetReleaseVehicleResponses = {
 
 /**
  * `POST /api/v1/fleet/org/vehicles/{vehicle_id}/release`
- * @description Returns the recorded vehicle event.
+ * @description Send the current block_id. Repairers since the last release must leave this step to someone else.
  * @summary Release a vehicle
  */
 export function fleetReleaseVehicle<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: Phone;
+      body: Release;
       path: {
         vehicle_id: string;
       };

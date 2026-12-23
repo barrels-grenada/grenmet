@@ -6,7 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { keyEventPublicSchema } from "./keyEventPublicSchema.js";
-import { keyStepSchema } from "./keyStepSchema.js";
+import { takeBackSchema } from "./takeBackSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -75,9 +75,9 @@ export const fleetTakenBackKeyErrorSchema = z.union([
 ]);
 
 /**
- * KeyStep
+ * TakeBack
  */
-export const fleetTakenBackKeyBodySchema = keyStepSchema;
+export const fleetTakenBackKeyBodySchema = takeBackSchema;
 
 export const fleetTakenBackKeyPathSchema = z.object({
   key_id: fleetTakenBackKeyPathKeyIdSchema,

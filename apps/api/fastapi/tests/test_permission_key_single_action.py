@@ -423,6 +423,9 @@ def classify(method: str, path: str) -> str:
         return READ
     if method == "DELETE":
         return "delete"
+    # A holder can recall their own offer until custody changes.
+    if method == "POST" and path == "/fleet/org/keys/{key_id}/withdraw":
+        return "write"
     last = [segment for segment in path.split("/") if segment][-1]
     return POST_VERBS.get(last, "write")
 

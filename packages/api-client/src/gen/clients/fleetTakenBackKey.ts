@@ -12,7 +12,7 @@ import {
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { KeyEventPublic } from "../models/KeyEventPublic.js";
-import type { KeyStep } from "../models/KeyStep.js";
+import type { TakeBack } from "../models/TakeBack.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type FleetTakenBackKeyResponses = {
@@ -33,7 +33,7 @@ type FleetTakenBackKeyResponses = {
 export function fleetTakenBackKey<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: KeyStep;
+      body: TakeBack;
       path: {
         key_id: string;
       };

@@ -14,6 +14,7 @@ class Vehicle(Base):
     __tablename__ = "vehicle"
     __table_args__ = (
         sa.UniqueConstraint("organisation_id", "id", name="uq_vehicle_org_id"),
+        sa.CheckConstraint("(status='blocked') = (block_id IS NOT NULL)", name="block"),
         sa.CheckConstraint(
             "status IN ('in_service','blocked','retired')", name="status"
         ),
@@ -46,6 +47,7 @@ class Vehicle(Base):
     asset_code: Mapped[str | None] = mapped_column(sa.String(100))
     status: Mapped[str] = mapped_column(sa.String(20), default="in_service")
     blocked_reason: Mapped[str | None] = mapped_column(sa.Text())
+    block_id: Mapped[UUID | None] = mapped_column(sa.Uuid())
     blocked_at: Mapped[datetime | None] = mapped_column(sa.DateTime())
     released_at: Mapped[datetime | None] = mapped_column(sa.DateTime())
     service_due_on: Mapped[date | None] = mapped_column(sa.Date())
@@ -70,6 +72,13 @@ class Key(Base):
             "(status='out' AND out_since IS NOT NULL AND ((holder_user_id IS NOT NULL AND holder_name IS NULL AND holder_company IS NULL) OR (holder_user_id IS NULL AND holder_name IS NOT NULL AND holder_company IS NOT NULL))) OR (status<>'out' AND holder_user_id IS NULL AND holder_name IS NULL AND holder_company IS NULL)",
             name="holder",
         ),
+        sa.CheckConstraint(
+            "(offered_to IS NULL AND offered_at IS NULL) OR "
+            "(status='out' AND holder_user_id IS NOT NULL AND offered_to IS NOT NULL "
+            "AND offered_at IS NOT NULL AND offered_to <> holder_user_id)",
+            name="offer",
+        ),
+        sa.Index("ix_key_offered_to", "organisation_id", "offered_to"),
         sa.Index("ix_key_status", "organisation_id", "status"),
         sa.Index("ix_key_holder_user_id", "organisation_id", "holder_user_id"),
         sa.Index("ix_key_due_back_at", "organisation_id", "due_back_at"),
@@ -91,6 +100,8 @@ class Key(Base):
     holder_user_id: Mapped[UUID | None] = mapped_column(sa.Uuid())
     holder_name: Mapped[str | None] = mapped_column(sa.String(160))
     holder_company: Mapped[str | None] = mapped_column(sa.String(160))
+    offered_to: Mapped[UUID | None] = mapped_column(sa.Uuid())
+    offered_at: Mapped[datetime | None] = mapped_column(sa.DateTime())
     out_since: Mapped[datetime | None] = mapped_column(sa.DateTime())
     due_back_at: Mapped[datetime | None] = mapped_column(sa.DateTime())
     signed_out_by: Mapped[UUID | None] = mapped_column(sa.Uuid())
@@ -107,7 +118,7 @@ class KeyEvent(Base):
             name="fk_key_event_key_id",
         ),
         sa.CheckConstraint(
-            "action IN ('signed_out','handed_over','taken_back','reported_lost','found','changed','retired')",
+            "action IN ('signed_out','offered','declined','withdrawn','handed_over','taken_back','reported_lost','found','changed','retired')",
             name="action",
         ),
         sa.Index(
@@ -141,6 +152,7 @@ class KeyEvent(Base):
     request_hash: Mapped[str | None] = mapped_column(sa.String(64))
     client_time: Mapped[datetime | None] = mapped_column(sa.DateTime())
     note: Mapped[str | None] = mapped_column(sa.Text())
+    offered_to: Mapped[UUID | None] = mapped_column(sa.Uuid())
     holder_removed_at: Mapped[datetime | None] = mapped_column(sa.DateTime())
 
 
@@ -295,6 +307,8 @@ class Defect(Base):
     work_order_number: Mapped[str | None] = mapped_column(sa.String(100))
     work_order_status: Mapped[str] = mapped_column(sa.String(40), default="not_asked")
     work_order_version: Mapped[int | None] = mapped_column(sa.BigInteger())
+    work_order_repaired_by: Mapped[UUID | None] = mapped_column(sa.Uuid())
+    work_order_repaired_at: Mapped[datetime | None] = mapped_column(sa.DateTime())
     work_order_reason: Mapped[str | None] = mapped_column(sa.Text())
 
 
@@ -320,7 +334,11 @@ class KeyWithTenant(Base):
 
 class PhoneRequest(Base):
     __tablename__ = "phone_request"
-    __table_args__ = ({"schema": "fleet"},)
+    __table_args__ = (
+        sa.Index("ix_phone_request_created_at", "organisation_id", "created_at"),
+        {"schema": "fleet"},
+    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime())
     organisation_id: Mapped[str] = mapped_column(
         sa.String(100),
         sa.ForeignKey("org.organisation.id", ondelete="CASCADE"),

@@ -5,6 +5,9 @@
 
 export const keyEventPublicPropertiesActionEnum = {
   signed_out: "signed_out",
+  offered: "offered",
+  declined: "declined",
+  withdrawn: "withdrawn",
   handed_over: "handed_over",
   taken_back: "taken_back",
   reported_lost: "reported_lost",

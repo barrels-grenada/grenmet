@@ -1,10 +1,12 @@
-import pytest
+from collections.abc import Awaitable, Callable
+
 from sqlalchemy import select
 
 from src.audit.models import AuditEntry
 from src.auth import service as auth
+from src.auth.models import User
 from src.notifications.models import Notification
-from src.organisations import role_bundles, service
+from src.organisations import service
 from src.organisations.models import Membership, MembershipRole
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
@@ -12,7 +14,9 @@ from tests.organisations.support import headers_for, make_org
 from .support import API, KEY, VEHICLE, World, phone
 
 
-async def test_grants_and_places(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_grants_and_places(
+    w: World, mfa_admin: Callable[[], Awaitable[tuple[User, dict[str, str]]]]
+) -> None:
     path = await w.key()
     await w.call("/keys", by=w.driver, code=403)
     await w.call("/defects", by=w.driver, code=403)
@@ -21,16 +25,14 @@ async def test_grants_and_places(w: World, monkeypatch: pytest.MonkeyPatch) -> N
     await w.grant(w.driver, "workshop")
     await w.call("/defects", by=w.driver)
     await w.call("/keys", by=w.driver, code=403)
-    await w.call(path, {"opens": "Changed place"}, method="PATCH")
+    updated = await w.call(path, {"opens": "Changed place"}, method="PATCH")
+    assert updated["opens"] is None
+    assert (await w.call(path))["opens"] is None
+    await w.call("/keys/search", {"opens": "place"}, code=403)
+    await w.grant(w.driver, "keys-officer")
     await w.call(path + "/sign-out", phone(holder_user_id=str(w.driver.id)))
     assert (await w.call("/keys/mine", by=w.driver))["data"][0]["opens"] is None
-    monkeypatch.setattr(
-        role_bundles,
-        "ROLE_BUNDLES",
-        {**role_bundles.ROLE_BUNDLES, "fleet-reader": frozenset({"fleet.keys.read"})},
-    )
-    await w.grant(w.driver, "reader")
-    assert (await w.call(path, by=w.manager))["opens"] == "Changed place"
+    assert (await w.call(path, by=w.manager))["opens"] is None
     assert (await w.call(path, by=w.driver))["opens"] is None
     history = (await w.call(path + "/history", by=w.driver))["data"]
     assert any(entry["action"] == "changed" for entry in history)
@@ -44,7 +46,35 @@ async def test_grants_and_places(w: World, monkeypatch: pytest.MonkeyPatch) -> N
     assert (await w.call("/keys?q=place", by=w.driver))["count"] == 0
     assert (await w.call("/keys?opens=unrelated", by=w.driver))["count"] == 1
     await w.call("/keys/search", {"opens": "place"}, by=w.driver, code=403)
-    await w.grant(w.driver, "keys-officer")
+    owner, headers = await mfa_admin()
+    admin = await make_user(w.db)
+    for person, role in ((owner, MembershipRole.OWNER), (admin, MembershipRole.ADMIN)):
+        await service.add_member(
+            w.db, organisation_id=w.org, user_id=person.id, role=role
+        )
+    await w.db.commit()
+    headers["X-Barrels-Organisation"] = w.org
+    assert (await w.call(path, by=admin))["opens"] is None
+
+    async def grant_url(person: User) -> str:
+        member = await w.db.scalar(
+            select(Membership.id).where(
+                Membership.organisation_id == w.org, Membership.user_id == person.id
+            )
+        )
+        return f"/api/v1/organisations/org/members/{member}/grants"
+
+    body = {"role_key": "fleet-key-places"}
+    target = await grant_url(w.driver)
+    for actor in (w.owner, admin):
+        refused = await w.client.post(
+            target, headers=headers_for(actor, w.org), json=body
+        )
+        assert refused.status_code == 403
+    own = await w.client.post(await grant_url(owner), headers=headers, json=body)
+    assert own.status_code == 403
+    granted = await w.client.post(target, headers=headers, json=body)
+    assert granted.status_code == 201, granted.text
     assert (await w.call(path, by=w.driver))["opens"] == "Changed place"
     matches = await w.call("/keys/search", {"opens": "place"}, by=w.driver)
     assert matches["count"] == 1
@@ -53,6 +83,11 @@ async def test_grants_and_places(w: World, monkeypatch: pytest.MonkeyPatch) -> N
         "opens" not in row
         for row in (await w.call(path + "/history", by=w.driver))["data"]
     )
+    revoke = f"/api/v1/organisations/org/grants/{granted.json()['id']}/revoke"
+    denied = await w.client.post(revoke, headers=headers_for(w.owner, w.org))
+    assert denied.status_code == 403
+    assert (await w.client.post(revoke, headers=headers)).status_code == 200
+    assert (await w.call(path, by=w.driver))["opens"] is None
     changes = (
         await w.db.scalars(
             select(AuditEntry.changes).where(AuditEntry.record_type.like("fleet%"))
@@ -66,6 +101,9 @@ async def test_grants_and_places(w: World, monkeypatch: pytest.MonkeyPatch) -> N
 async def test_former_member_still_holds_key(w: World) -> None:
     path = await w.key()
     await w.call(path + "/sign-out", phone(holder_user_id=str(w.driver.id)))
+    await w.call(
+        path + "/hand-over", phone(holder_user_id=str(w.manager.id)), by=w.driver
+    )
     member_id = await w.db.scalar(
         select(Membership.id).where(
             Membership.organisation_id == w.org, Membership.user_id == w.driver.id
@@ -81,8 +119,9 @@ async def test_former_member_still_holds_key(w: World) -> None:
     left = await w.call("/keys?left=true")
     assert left["count"] == 1
     assert left["data"][0]["holder_user_id"] == str(w.driver.id)
+    assert left["data"][0]["offered_to"] == str(w.manager.id)
     assert (await w.call(path))["left"]
-    await w.call(path + "/take-back", phone())
+    await w.call(path + "/take-back", await w.loan(path))
     await w.call(path + "/sign-out", phone(holder_user_id=str(w.driver.id)), code=422)
 
 
@@ -95,7 +134,7 @@ async def test_account_leaves_with_key(w: World) -> None:
     result = await w.call("/keys?left=true")
     assert result["count"] == 1
     assert result["data"][0]["holder_user_id"] == str(w.driver.id)
-    await w.call(path + "/take-back", phone())
+    await w.call(path + "/take-back", await w.loan(path))
     assert (await w.call("/keys?left=true"))["count"] == 0
 
 
@@ -122,5 +161,6 @@ async def test_collection_isolation_and_product_gate(w: World) -> None:
         w.db, organisation_id=w.org, app_key="fleet", enabled=False
     )
     await w.db.commit()
+    await w.call("/keys/mine", code=403)
     await w.call("/vehicles", code=403)
     await w.call("/keys", code=403)

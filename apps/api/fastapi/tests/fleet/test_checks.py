@@ -126,7 +126,7 @@ async def test_release_invalidates_the_failure_without_reviving_a_pass(
     assert "failed_today" in (await w.call(path))["reasons"]
     defect = (await w.call("/defects"))["data"][0]
     await w.call("/defects/" + defect["id"] + "/repair", {"note": "Replaced"})
-    await w.call(path + "/release", phone(), by=w.manager)
+    await w.call(path + "/release", await w.release(path), by=w.manager)
     row = await w.call(path)
     assert row["drive"] == "check_first"
     assert row["reasons"] == ["not_checked_today"]
@@ -203,3 +203,44 @@ async def test_day_border_and_non_safety_fault(w: World) -> None:
     assert result["check_day"] == today.isoformat()
     assert (await w.call(path))["drive"] == "yes"
     assert (await w.call("/defects?open=true&safety=false"))["count"] == 1
+
+
+async def test_pass_before_release_and_delayed_upload(w: World) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/checks", await w.check(path), code=201)
+    await w.call(path + "/block", phone(reason="Hold"))
+    delayed = await w.check(path)
+    await w.call(path + "/release", await w.release(path))
+    assert (await w.call(path))["drive"] == "check_first"
+    await w.call(path + "/checks", delayed, code=201)
+    assert (await w.call(path))["result"] is None
+    await w.call(path + "/checks", await w.check(path), code=201)
+    assert (await w.call(path))["drive"] == "yes"
+    delayed["answers"][0].update(answer="fault", remark="Flat tyre")
+    delayed["client_key"] = str(uuid4())
+    await w.call(path + "/checks", delayed, code=201)
+    row = await w.call(path)
+    assert row["status"] == "blocked"
+    assert row["result"] == "passed"
+
+
+async def test_earlier_reading_and_safety_override(w: World) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/checks", await w.check(path, odometer_km=200), code=201)
+    earlier = (utc_now() - timedelta(hours=1)).isoformat()
+    await w.call(
+        path + "/checks",
+        await w.check(path, odometer_km=100, client_time=earlier),
+        code=201,
+    )
+    fault = await w.check(path, odometer_km=50)
+    fault["answers"][0].update(answer="fault", remark="Flat tyre")
+    result = await w.call(path + "/checks", fault, code=201)
+    assert result["odometer_km"] == 50
+    assert (await w.call(path))["status"] == "blocked"
+
+
+@pytest.mark.parametrize("when", ["0001-01-01T00:00:00+12:00", "9999-12-31T23:59:59Z"])
+async def test_extreme_time(w: World, when: str) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/checks", await w.check(path, client_time=when), code=422)

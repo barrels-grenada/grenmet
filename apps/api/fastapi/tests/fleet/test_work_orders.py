@@ -10,23 +10,27 @@ from src.organisations import entitlements, service
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
 
+from . import senders
 from .support import World, phone
 
 
 async def reply(
     w: World,
     row: dict[str, Any],
-    version: int,
+    version: int | None,
     status: str,
     kind: str = messages.SOURCE,
     org: str | None = None,
+    repaired_by: UUID | None = None,
 ) -> None:
-    data = messages.OrderChanged(
+    data = senders.OrderChanged(
+        organisation_id=w.org,
+        repaired_by=repaired_by,
         source_kind=kind,
         source_id=UUID(row["id"]),
         request_id=UUID(row["request_id"]),
-        order_id="order",
-        order_number=1,
+        order_id=None if status == "refused" else "wo_1",
+        order_number=None if status == "refused" else "WO-2026-0001",
         version=version,
         status=status,
         reason="Private reply",
@@ -63,7 +67,7 @@ async def test_product_off(
     assert row["request_id"] is None
     assert (await w.call(path))["status"] == "blocked"
     refused = await w.call("/defects/" + row["id"] + "/work-order", {}, code=409)
-    assert "unavailable" in refused["detail"]
+    assert "switched off" in refused["detail"]
     manual = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
     await w.call("/defects/" + manual["id"] + "/work-order", {}, code=409)
     assert (
@@ -91,13 +95,19 @@ async def test_requests_refusal_and_stale_events(
     await w.call("/defects/" + ordinary["id"] + "/work-order", {})
     order = "/defects/" + safety_row["id"] + "/work-order"
     await w.call(order, {}, code=409)
-    await reply(w, safety_row, 1, "refused")
+    await reply(w, safety_row, None, "refused")
+    await reply(w, safety_row, None, "refused")
+    refused = (await w.call("/defects?safety=true"))["data"][0]
+    assert refused["work_order_reason"] == "Private reply"
+    assert refused["work_order_version"] is None
+    assert refused["work_order_status"] == "refused"
     current = await w.call(order, {})
     assert current["request_id"] != safety_row["request_id"]
     await reply(w, current, 2, "finished")
     await reply(w, current, 1, "open")
     await reply(w, current, 2, "open")
-    await reply(w, safety_row, 6, "refused")
+    await reply(w, safety_row, None, "refused")
+    await reply(w, current, None, "refused")
     await reply(w, current, 7, "open", kind="other")
     await reply(w, current, 8, "open", org="other")
     row = (await w.call("/defects?safety=true"))["data"][0]
@@ -113,3 +123,30 @@ async def test_requests_refusal_and_stale_events(
     assert all("reported_by" not in msg and "holder_name" not in msg for msg in queued)
     assert str(w.owner.id) not in str(queued)
     assert {msg["place"] for msg in queued} == {"Depot"}
+
+
+async def test_cancelled_retry_and_external_repairer(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=True
+    )
+    await w.db.commit()
+    path = await w.vehicle()
+    await w.call(path + "/block", phone(reason="Hold"))
+    defect = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    route = "/defects/" + defect["id"]
+    first = await w.call(route + "/work-order", {})
+    await reply(w, first, 1, "cancelled")
+    current = await w.call(route + "/work-order", {})
+    assert current["request_id"] != first["request_id"]
+    await reply(w, current, 2, "finished", repaired_by=w.owner.id)
+    row = (await w.call("/defects"))["data"][0]
+    assert row["work_order_repaired_by"] == str(w.owner.id)
+    await w.grant(w.driver, "workshop")
+    await w.call(route + "/repair", {"note": "Fixed"}, by=w.driver)
+    await w.call(path + "/release", await w.release(path), code=409)
+    await w.call(path + "/release", await w.release(path), by=w.manager)
+    await w.call(path + "/block", phone(reason="Hold"))
+    await w.call(path + "/release", await w.release(path))

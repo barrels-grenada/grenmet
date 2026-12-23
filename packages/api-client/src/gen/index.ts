@@ -552,10 +552,12 @@ export { featureListFlags } from "./clients/featureListFlags.js";
 export { featureListStaleFlags } from "./clients/featureListStaleFlags.js";
 export { featureUpdateFlag } from "./clients/featureUpdateFlag.js";
 export { feedbackSendPageFeedback } from "./clients/feedbackSendPageFeedback.js";
+export { fleetAcceptKeyOffer } from "./clients/fleetAcceptKeyOffer.js";
 export { fleetBlockVehicle } from "./clients/fleetBlockVehicle.js";
 export { fleetCheckList } from "./clients/fleetCheckList.js";
 export { fleetCreateKey } from "./clients/fleetCreateKey.js";
 export { fleetCreateVehicle } from "./clients/fleetCreateVehicle.js";
+export { fleetDeclineKeyOffer } from "./clients/fleetDeclineKeyOffer.js";
 export { fleetFoundKey } from "./clients/fleetFoundKey.js";
 export { fleetGetKey } from "./clients/fleetGetKey.js";
 export { fleetGetVehicle } from "./clients/fleetGetVehicle.js";
@@ -581,6 +583,7 @@ export { fleetToday } from "./clients/fleetToday.js";
 export { fleetUpdateKey } from "./clients/fleetUpdateKey.js";
 export { fleetUpdateVehicle } from "./clients/fleetUpdateVehicle.js";
 export { fleetVehicleHistory } from "./clients/fleetVehicleHistory.js";
+export { fleetWithdrawKeyOffer } from "./clients/fleetWithdrawKeyOffer.js";
 export { flightsGetFlightBoard } from "./clients/flightsGetFlightBoard.js";
 export { forecastVerificationOrgMbia } from "./clients/forecastVerificationOrgMbia.js";
 export { forecastVerificationOrgTafs } from "./clients/forecastVerificationOrgTafs.js";
@@ -4100,6 +4103,11 @@ export {
   useFeedbackSendPageFeedback,
 } from "./hooks/useFeedbackSendPageFeedback.js";
 export {
+  fleetAcceptKeyOfferMutationKey,
+  fleetAcceptKeyOfferMutationOptions,
+  useFleetAcceptKeyOffer,
+} from "./hooks/useFleetAcceptKeyOffer.js";
+export {
   fleetBlockVehicleMutationKey,
   fleetBlockVehicleMutationOptions,
   useFleetBlockVehicle,
@@ -4120,6 +4128,11 @@ export {
   fleetCreateVehicleMutationOptions,
   useFleetCreateVehicle,
 } from "./hooks/useFleetCreateVehicle.js";
+export {
+  fleetDeclineKeyOfferMutationKey,
+  fleetDeclineKeyOfferMutationOptions,
+  useFleetDeclineKeyOffer,
+} from "./hooks/useFleetDeclineKeyOffer.js";
 export {
   fleetFoundKeyMutationKey,
   fleetFoundKeyMutationOptions,
@@ -4255,6 +4268,11 @@ export {
   fleetVehicleHistoryQueryOptions,
   useFleetVehicleHistory,
 } from "./hooks/useFleetVehicleHistory.js";
+export {
+  fleetWithdrawKeyOfferMutationKey,
+  fleetWithdrawKeyOfferMutationOptions,
+  useFleetWithdrawKeyOffer,
+} from "./hooks/useFleetWithdrawKeyOffer.js";
 export type { FlightsGetFlightBoardQueryKey } from "./hooks/useFlightsGetFlightBoard.js";
 export {
   flightsGetFlightBoardQueryKey,
@@ -8312,6 +8330,7 @@ export type { GuidanceSource } from "./models/GuidanceSource.js";
 export type { GuidanceSystem } from "./models/GuidanceSystem.js";
 export type { GuidanceSystemPropertiesFeatureTypeEnum } from "./models/GuidanceSystemPropertiesFeatureTypeEnum.js";
 export { guidanceSystemPropertiesFeatureTypeEnum } from "./models/GuidanceSystemPropertiesFeatureTypeEnum.js";
+export type { HandOver } from "./models/HandOver.js";
 export type { HrDashboardPublic } from "./models/HrDashboardPublic.js";
 export type { HrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignmentsParametersSchemaEnum.js";
 export { hrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignmentsParametersSchemaEnum.js";
@@ -8482,6 +8501,7 @@ export type { LocationListPublic } from "./models/LocationListPublic.js";
 export type { LocationOut } from "./models/LocationOut.js";
 export type { LocationPublic } from "./models/LocationPublic.js";
 export type { LocationUpdate } from "./models/LocationUpdate.js";
+export type { Loss } from "./models/Loss.js";
 export type { ManagedListing } from "./models/ManagedListing.js";
 export type { ManagedOrganiser } from "./models/ManagedOrganiser.js";
 export type { Manifest } from "./models/Manifest.js";
@@ -8597,6 +8617,7 @@ export type { ObservationSendPropertiesStatusEnum } from "./models/ObservationSe
 export { observationSendPropertiesStatusEnum } from "./models/ObservationSendPropertiesStatusEnum.js";
 export type { ObservationSendPropertiesTargetEnum } from "./models/ObservationSendPropertiesTargetEnum.js";
 export { observationSendPropertiesTargetEnum } from "./models/ObservationSendPropertiesTargetEnum.js";
+export type { OfferReply } from "./models/OfferReply.js";
 export type { OnboardingStatus } from "./models/OnboardingStatus.js";
 export type { OpsLogAttachmentCreate } from "./models/OpsLogAttachmentCreate.js";
 export type { OpsLogAttachmentPublic } from "./models/OpsLogAttachmentPublic.js";
@@ -8813,7 +8834,6 @@ export { personnelStatus } from "./models/PersonnelStatus.js";
 export type { PersonSuggestion } from "./models/PersonSuggestion.js";
 export type { Phenomenon } from "./models/Phenomenon.js";
 export { phenomenon } from "./models/Phenomenon.js";
-export type { Phone } from "./models/Phone.js";
 export type { PhoneReason } from "./models/PhoneReason.js";
 export type { PhotoAttach } from "./models/PhotoAttach.js";
 export type { PhotoLink } from "./models/PhotoLink.js";
@@ -8976,6 +8996,7 @@ export type { RegisterObservationReadPropertiesReviewOutcomeAnyOfEnum } from "./
 export { registerObservationReadPropertiesReviewOutcomeAnyOfEnum } from "./models/RegisterObservationReadPropertiesReviewOutcomeAnyOfEnum.js";
 export type { RegisterObservationReadPropertiesStateEnum } from "./models/RegisterObservationReadPropertiesStateEnum.js";
 export { registerObservationReadPropertiesStateEnum } from "./models/RegisterObservationReadPropertiesStateEnum.js";
+export type { Release } from "./models/Release.js";
 export type { Repair } from "./models/Repair.js";
 export type { Report } from "./models/Report.js";
 export type { ReportCreate } from "./models/ReportCreate.js";
@@ -9349,6 +9370,7 @@ export type { TafTempoScore } from "./models/TafTempoScore.js";
 export type { TafUpdate } from "./models/TafUpdate.js";
 export type { TafVerification } from "./models/TafVerification.js";
 export type { TafWeatherScore } from "./models/TafWeatherScore.js";
+export type { TakeBack } from "./models/TakeBack.js";
 export type { TaskCreate } from "./models/TaskCreate.js";
 export type { TaskUpdate } from "./models/TaskUpdate.js";
 export type { TaskView } from "./models/TaskView.js";
@@ -16963,6 +16985,22 @@ export { flagPublicSchema } from "./zod/flagPublicSchema.js";
 export { flagReasonSchema } from "./zod/flagReasonSchema.js";
 export { flagResolveSchema } from "./zod/flagResolveSchema.js";
 export {
+  fleetAcceptKeyOfferBodySchema,
+  fleetAcceptKeyOfferErrorSchema,
+  fleetAcceptKeyOfferHeadersSchema,
+  fleetAcceptKeyOfferHeaderXBarrelsOrganisationSchema,
+  fleetAcceptKeyOfferPathKeyIdSchema,
+  fleetAcceptKeyOfferPathSchema,
+  fleetAcceptKeyOfferResponseSchema,
+  fleetAcceptKeyOfferStatus200Schema,
+  fleetAcceptKeyOfferStatus400Schema,
+  fleetAcceptKeyOfferStatus401Schema,
+  fleetAcceptKeyOfferStatus403Schema,
+  fleetAcceptKeyOfferStatus404Schema,
+  fleetAcceptKeyOfferStatus409Schema,
+  fleetAcceptKeyOfferStatus422Schema,
+} from "./zod/fleetAcceptKeyOfferSchema.js";
+export {
   fleetBlockVehicleBodySchema,
   fleetBlockVehicleErrorSchema,
   fleetBlockVehicleHeadersSchema,
@@ -17020,6 +17058,22 @@ export {
   fleetCreateVehicleStatus409Schema,
   fleetCreateVehicleStatus422Schema,
 } from "./zod/fleetCreateVehicleSchema.js";
+export {
+  fleetDeclineKeyOfferBodySchema,
+  fleetDeclineKeyOfferErrorSchema,
+  fleetDeclineKeyOfferHeadersSchema,
+  fleetDeclineKeyOfferHeaderXBarrelsOrganisationSchema,
+  fleetDeclineKeyOfferPathKeyIdSchema,
+  fleetDeclineKeyOfferPathSchema,
+  fleetDeclineKeyOfferResponseSchema,
+  fleetDeclineKeyOfferStatus200Schema,
+  fleetDeclineKeyOfferStatus400Schema,
+  fleetDeclineKeyOfferStatus401Schema,
+  fleetDeclineKeyOfferStatus403Schema,
+  fleetDeclineKeyOfferStatus404Schema,
+  fleetDeclineKeyOfferStatus409Schema,
+  fleetDeclineKeyOfferStatus422Schema,
+} from "./zod/fleetDeclineKeyOfferSchema.js";
 export {
   fleetFoundKeyBodySchema,
   fleetFoundKeyErrorSchema,
@@ -17425,6 +17479,22 @@ export {
   fleetVehicleHistoryStatus404Schema,
   fleetVehicleHistoryStatus422Schema,
 } from "./zod/fleetVehicleHistorySchema.js";
+export {
+  fleetWithdrawKeyOfferBodySchema,
+  fleetWithdrawKeyOfferErrorSchema,
+  fleetWithdrawKeyOfferHeadersSchema,
+  fleetWithdrawKeyOfferHeaderXBarrelsOrganisationSchema,
+  fleetWithdrawKeyOfferPathKeyIdSchema,
+  fleetWithdrawKeyOfferPathSchema,
+  fleetWithdrawKeyOfferResponseSchema,
+  fleetWithdrawKeyOfferStatus200Schema,
+  fleetWithdrawKeyOfferStatus400Schema,
+  fleetWithdrawKeyOfferStatus401Schema,
+  fleetWithdrawKeyOfferStatus403Schema,
+  fleetWithdrawKeyOfferStatus404Schema,
+  fleetWithdrawKeyOfferStatus409Schema,
+  fleetWithdrawKeyOfferStatus422Schema,
+} from "./zod/fleetWithdrawKeyOfferSchema.js";
 export { flightBoardResponsePropertiesBoardEnumSchema } from "./zod/flightBoardResponsePropertiesBoardEnumSchema.js";
 export { flightBoardResponseSchema } from "./zod/flightBoardResponseSchema.js";
 export { flightRowSchema } from "./zod/flightRowSchema.js";
@@ -17523,6 +17593,7 @@ export { guidancePointPublicSchema } from "./zod/guidancePointPublicSchema.js";
 export { guidanceSourceSchema } from "./zod/guidanceSourceSchema.js";
 export { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./zod/guidanceSystemPropertiesFeatureTypeEnumSchema.js";
 export { guidanceSystemSchema } from "./zod/guidanceSystemSchema.js";
+export { handOverSchema } from "./zod/handOverSchema.js";
 export {
   hrActionLeaveRequestBodySchema,
   hrActionLeaveRequestErrorSchema,
@@ -21047,6 +21118,7 @@ export { locationListPublicSchema } from "./zod/locationListPublicSchema.js";
 export { locationOutSchema } from "./zod/locationOutSchema.js";
 export { locationPublicSchema } from "./zod/locationPublicSchema.js";
 export { locationUpdateSchema } from "./zod/locationUpdateSchema.js";
+export { lossSchema } from "./zod/lossSchema.js";
 export { managedListingSchema } from "./zod/managedListingSchema.js";
 export { managedOrganiserSchema } from "./zod/managedOrganiserSchema.js";
 export { manifestRowPropertiesChannelEnumSchema } from "./zod/manifestRowPropertiesChannelEnumSchema.js";
@@ -21400,6 +21472,7 @@ export { observationSendListSchema } from "./zod/observationSendListSchema.js";
 export { observationSendPropertiesStatusEnumSchema } from "./zod/observationSendPropertiesStatusEnumSchema.js";
 export { observationSendPropertiesTargetEnumSchema } from "./zod/observationSendPropertiesTargetEnumSchema.js";
 export { observationSendSchema } from "./zod/observationSendSchema.js";
+export { offerReplySchema } from "./zod/offerReplySchema.js";
 export { onboardingStatusSchema } from "./zod/onboardingStatusSchema.js";
 export { opsLogAttachmentCreateSchema } from "./zod/opsLogAttachmentCreateSchema.js";
 export { opsLogAttachmentPublicSchema } from "./zod/opsLogAttachmentPublicSchema.js";
@@ -22812,7 +22885,6 @@ export { personnelStatusSchema } from "./zod/personnelStatusSchema.js";
 export { personSuggestionSchema } from "./zod/personSuggestionSchema.js";
 export { phenomenonSchema } from "./zod/phenomenonSchema.js";
 export { phoneReasonSchema } from "./zod/phoneReasonSchema.js";
-export { phoneSchema } from "./zod/phoneSchema.js";
 export { photoAttachSchema } from "./zod/photoAttachSchema.js";
 export { photoLinkSchema } from "./zod/photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./zod/photoUploadSetupSchema.js";
@@ -23049,6 +23121,7 @@ export { registerObservationListSchema } from "./zod/registerObservationListSche
 export { registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema } from "./zod/registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema.js";
 export { registerObservationReadPropertiesStateEnumSchema } from "./zod/registerObservationReadPropertiesStateEnumSchema.js";
 export { registerObservationReadSchema } from "./zod/registerObservationReadSchema.js";
+export { releaseSchema } from "./zod/releaseSchema.js";
 export { repairSchema } from "./zod/repairSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./zod/reportCreatePropertiesSubjectTypeEnumSchema.js";
 export { reportCreateSchema } from "./zod/reportCreateSchema.js";
@@ -24384,6 +24457,7 @@ export { tafTempoScoreSchema } from "./zod/tafTempoScoreSchema.js";
 export { tafUpdateSchema } from "./zod/tafUpdateSchema.js";
 export { tafVerificationSchema } from "./zod/tafVerificationSchema.js";
 export { tafWeatherScoreSchema } from "./zod/tafWeatherScoreSchema.js";
+export { takeBackSchema } from "./zod/takeBackSchema.js";
 export { taskCreateSchema } from "./zod/taskCreateSchema.js";
 export { taskUpdateSchema } from "./zod/taskUpdateSchema.js";
 export { taskViewSchema } from "./zod/taskViewSchema.js";

@@ -22,6 +22,7 @@ export type VehiclePublic = {
   asset_code: string | null;
   status: VehicleStatus;
   blocked_reason: string | null;
+  block_id: string | null;
   blocked_at: string | null;
   service_due_on: string | null;
   licence_until: string | null;

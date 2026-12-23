@@ -42,6 +42,7 @@ async def test_change_vehicle_details_and_dates(w: World) -> None:
         assert row[field] == value
     assert (await w.call("/vehicles?q=V12"))["data"] == [row]
     await w.call(path, fields, method="PATCH")
+    await w.call(path, {}, method="PATCH")
     history = (await w.call(path + "/history"))["data"]
     assert len(history) == 2
     changed = next(e for e in history if e["action"] == "changed")
@@ -75,18 +76,19 @@ async def test_repair_and_release(w: World) -> None:
     first = await w.call(path + "/block", block)
     report = phone(safety=True, note="Repair")
     defect = await w.call(path + "/defects", report, by=w.driver, code=201)
+    assert (await w.call(path))["block_id"] == first["id"]
     assert (await w.call(path))["blocked_reason"] == "Hold"
-    await w.call(path + "/release", phone(), code=409)
+    await w.call(path + "/release", await w.release(path), code=409)
     await w.call("/defects/" + defect["id"] + "/repair", {"note": "Fixed"})
     assert defect == await w.call(path + "/defects", report, by=w.driver, code=201)
-    await w.call(path + "/release", phone(), code=409)
-    release = phone()
+    await w.call(path + "/release", await w.release(path), code=409)
+    release = await w.release(path)
     result = await w.call(path + "/release", release, by=w.manager)
     assert result == await w.call(path + "/release", release, by=w.manager)
     assert first == await w.call(path + "/block", block)
     assert (await w.call(path))["status"] == "in_service"
     await w.call(path + "/block", phone(reason="Stop"))
-    await w.call(path + "/release", phone())
+    await w.call(path + "/release", await w.release(path))
     assert (await w.call("/defects?open=false&safety=true"))["count"] == 1
 
 
@@ -111,9 +113,24 @@ async def test_report_and_block_retry_conflicts(w: World) -> None:
     block = phone(reason="First reason")
     await w.call(path + "/block", block)
     await w.call(path + "/block", block | {"reason": "Other"}, code=409)
-    release = phone()
+    release = await w.release(path)
     await w.call(path + "/release", release)
     await w.call(
         path + "/release", release | {"client_time": "2026-12-20T11:40:00Z"}, code=409
     )
     assert (await w.call(path + "/history"))["count"] == 2
+
+
+async def test_new_block_and_non_safety_repair(w: World) -> None:
+    path = await w.vehicle()
+    first = await w.call(path + "/block", phone(reason="First"))
+    delayed = await w.release(path)
+    assert delayed["block_id"] == first["id"]
+    await w.call(path + "/release", await w.release(path))
+    assert (await w.call(path))["block_id"] is None
+    await w.call(path + "/block", phone(reason="Second"))
+    await w.call(path + "/release", delayed, code=409)
+    defect = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    await w.call("/defects/" + defect["id"] + "/repair", {"note": "Fixed"})
+    await w.call(path + "/release", await w.release(path), code=409)
+    await w.call(path + "/release", await w.release(path), by=w.manager)

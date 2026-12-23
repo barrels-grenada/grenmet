@@ -32,13 +32,20 @@ async def submit(
         )
     vehicle = await vehicles.editable(session, org, vehicle_id)
     result, faults = check_lists.evaluate(vehicle.kind, body)
-    if body.odometer_km is not None and not body.odometer_corrected:
+    now = utc_now()
+    effective = min(body.client_time, now)
+    if (
+        result != "failed"
+        and body.odometer_km is not None
+        and not body.odometer_corrected
+    ):
         latest = await session.scalar(
             select(VehicleCheck.odometer_km)
             .where(
                 VehicleCheck.organisation_id == org.organisation_id,
                 VehicleCheck.vehicle_id == vehicle_id,
                 VehicleCheck.odometer_km.is_not(None),
+                VehicleCheck.effective_at < effective,
             )
             .order_by(
                 VehicleCheck.effective_at.desc(),
@@ -48,9 +55,9 @@ async def submit(
             .limit(1)
         )
         if latest is not None and body.odometer_km < latest:
-            raise AppValidationError("Confirm the corrected odometer reading")
-    now = utc_now()
-    effective = min(body.client_time, now)
+            raise AppValidationError(
+                "The odometer shows less than at the last check. Correct it, or confirm it."
+            )
     day = (
         utc_to_local(effective, GRENADA).date()
         if now - effective <= timedelta(hours=48)

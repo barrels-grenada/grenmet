@@ -358,7 +358,7 @@ export async function ForecastDesk() {
     kicker: "Latest from the forecasters",
     title: "From the Desk",
   });
-  const showNotes = !settings.hiddenSections.includes("reports");
+  const showNotes = !(await isSectionHidden("reports"));
   const level = alertsLevel(alerts);
   const feed = buildDeskFeed({
     cardPictures: content.cardPictures,

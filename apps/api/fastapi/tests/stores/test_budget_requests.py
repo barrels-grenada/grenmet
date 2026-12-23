@@ -28,6 +28,7 @@ from tests.stores.budget_support import (
     read,
     requester,
     step_states,
+    with_role,
 )
 
 # --- Asking --------------------------------------------------------------------
@@ -436,6 +437,43 @@ async def test_the_deputy_must_be_an_active_employee(
         json={"user_id": str(without_job.id)},
     )
     assert response.status_code == 422
+
+
+async def test_a_deputy_without_the_deputy_role_is_refused_and_with_it_signs(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    admin = await person(db_async, "dept_hq", DEPUTY_ADMIN, scope=ALL)
+    candidate = await person(db_async, "dept_a")  # employed, no role at all
+
+    refused = await async_client.put(
+        f"{API}/budget-deputy",
+        headers=auth(admin),
+        json={"user_id": str(candidate.id)},
+    )
+    assert refused.status_code == 422
+    assert "stores-budget-deputy" in refused.json()["detail"]
+    assert (await async_client.get(f"{API}/budget-deputy", headers=auth(admin))).json()[
+        "user_id"
+    ] is None
+
+    await with_role(db_async, candidate, "stores-budget-deputy", department="dept_a")
+    named = await async_client.put(
+        f"{API}/budget-deputy",
+        headers=auth(admin),
+        json={"user_id": str(candidate.id)},
+    )
+    assert named.status_code == 200, named.text
+
+    # The whole way of a general manager's own request, signed by that deputy.
+    boss = await person(
+        db_async, "dept_hq", READ, WRITE, GENERAL, MANAGER, DIRECTOR, scope=ALL
+    )
+    created = await asked(async_client, boss, submit=True)
+    assert created["status"] == "waiting_general"
+    assert (await read(async_client, candidate, created["id"])).status_code == 200
+    done = await act(async_client, candidate, created["id"], "approve")
+    assert done.status_code == 200, done.text
+    assert done.json()["status"] == "approved"
 
 
 async def test_the_deputy_needs_the_key_for_the_whole_organisation(

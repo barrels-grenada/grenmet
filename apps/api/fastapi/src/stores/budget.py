@@ -13,9 +13,11 @@ from dataclasses import dataclass
 from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from src.audit import service as audit_service
-from src.auth.models import User
+from src.auth.models import Role, User
+from src.auth.organisation_scope import active_assignments
 from src.auth.policy import has_permission
 from src.staff.models import Department, EmploymentRecord, EmploymentStatus
 from src.utils.datetime import utc_now
@@ -185,6 +187,35 @@ async def get_deputy(session: AsyncSession, ctx: Context) -> BudgetDeputyPublic:
     )
 
 
+async def _read_key_held(
+    session: AsyncSession, ctx: Context, user_id: uuid.UUID
+) -> bool:
+    """The person holds the budget read key in this organisation, through a role
+    assignment in effect now (any scope: reading only needs a role to open the request)."""
+    person = await session.get(User, user_id)
+    if person is None:
+        return False
+    if person.is_superuser:
+        return True
+    role_ids = {
+        a.role_id
+        for a in await active_assignments(session, user_id)
+        if a.organisation_id == ctx.organisation_id
+    }
+    if not role_ids:
+        return False
+    roles = await session.scalars(
+        select(Role)
+        .where(Role.id.in_(role_ids))
+        .options(selectinload(Role.permissions))
+    )
+    return any(
+        permission.key.lower() == access.BUDGET_READ
+        for role in roles.all()
+        for permission in role.permissions
+    )
+
+
 async def set_deputy(
     session: AsyncSession, ctx: Context, user_id: uuid.UUID
 ) -> BudgetDeputyPublic:
@@ -200,6 +231,11 @@ async def set_deputy(
     if employed is None:
         raise StoresValidationError(
             "The deputy must be an active employee of the organisation"
+        )
+    if not await _read_key_held(session, ctx, user_id):
+        raise StoresValidationError(
+            "Give this person the role stores-budget-deputy first: without it "
+            "they cannot open the requests they are asked to sign"
         )
     audit_service.set_actor(session, ctx.user.id)
     deputy = await session.get(BudgetDeputy, ctx.organisation_id, with_for_update=True)

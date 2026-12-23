@@ -597,9 +597,10 @@ export function QcQueue({
     setRefusal(null);
     setActive({ action, observation });
   };
-  // The same decision about the same hour: a reason to reject is no note to accept.
+  // The same decision about the same entry: a reason to reject is no note to accept, and
+  // none for another entry of the hour.
   const decisionOf = (action: QcAction, observation: RegisterObservationRead) =>
-    `${action} ${observation.observed_at}`;
+    `${action} ${observation.id}`;
   const refused = (
     action: QcAction,
     observation: RegisterObservationRead,

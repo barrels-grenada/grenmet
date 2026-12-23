@@ -3118,8 +3118,9 @@ create and correct bodies are read-only and ignored on write.
 when opening the record. If the record was saved or decided since (accept, reject and reopen also move
 `updated_at`), the review is refused with `409`; omitting it keeps the earlier behaviour.
 The register gives `updated_at` of an observation to the microsecond, so send it back
-exactly as received. A value without a part of a second, from an older page, is compared
-to the second.
+exactly as received. Only a review, of one observation or of a day, compares a value
+without a part of a second to the second: an older page sends it like that. Saves and
+decisions compare it exactly.
 
 Recording and reading the register (`POST` and `GET
 /api/v1/eregister/observations`, `GET .../{id}/sends`) need one of

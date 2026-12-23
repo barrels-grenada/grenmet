@@ -1298,6 +1298,34 @@ async def test_two_saves_within_one_second_are_two_versions(
     assert fresh.status_code == 200, fresh.text
 
 
+async def test_whole_seconds_are_an_older_pages_version_only_in_a_review(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    """Saves and decisions took no version before, so no older page can send one."""
+    client, _ = send_client
+    observation = await save(client)
+    await register_exec(
+        "UPDATE register_observations SET updated_at = '2026-10-19T12:01:05.9Z'"
+    )
+    seen = "2026-10-19T12:01:05.000000Z"
+    body = {**FULL_ROW, "source": "eregister-workbook"}
+    answers = [
+        await client.post(OBS_URL, json=record(), params={"updated_at": seen}),
+        await client.post(
+            qc_url(observation, "correct"),
+            json={"body": body},
+            params={"updated_at": seen},
+        ),
+        await client.post(qc_url(observation, "accept"), json={"updated_at": seen}),
+    ]
+    assert [answer.status_code for answer in answers] == [409, 409, 409]
+    await as_staff(db_async, "eregister.send")
+    review = await client.post(
+        qc_url(observation, "review"), json={"outcome": "reviewed", "updated_at": seen}
+    )
+    assert review.status_code == 200, review.text
+
+
 @pytest.mark.parametrize("sent", ["2026-10-19T12:00:00", "soon"])
 async def test_a_version_without_a_time_zone_is_refused(
     send_client: tuple[httpx.AsyncClient, User], sent: str

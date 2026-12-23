@@ -852,8 +852,10 @@ it("asks before replacing another observer's draft and keeps the entries on Go b
   expect(question.textContent).toContain(
     "Your values replace it as a correction. The earlier entry stays listed, struck out. The hour counts again once your correction is approved."
   );
-  expect(document.activeElement).toBe(
-    screen.getByRole("button", { name: "Go back" })
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Go back" })
+    )
   );
   expect(mocks.correct).not.toHaveBeenCalled();
   clickButton("Go back");
@@ -920,8 +922,10 @@ it("asks again when a different entry holds the hour at confirmation", async () 
       "Next observer"
     )
   );
-  expect(document.activeElement).toBe(
-    screen.getByRole("button", { name: "Go back" })
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Go back" })
+    )
   );
   expect(mocks.correct).not.toHaveBeenCalled();
   clickButton(REPLACE);
@@ -1948,6 +1952,32 @@ describe("a new observation", () => {
     });
   });
 
+  it("sends nothing for the values approved here once another tab approved others in the same entry", async () => {
+    mocks.accept.mockResolvedValue({
+      data: { ...ACCEPTED, body: { air_temp: "284" } },
+    });
+    await keyAir();
+    approve();
+    await screen.findByText(APPROVED_TEXT);
+    expect(isDisabled("Email observation")).toBe(false);
+
+    registerHolds({
+      ...ACCEPTED,
+      body: { air_temp: "300" },
+      updated_at: "2026-11-08T12:09:00Z",
+    });
+    press("Save draft");
+    await screen.findByRole("alertdialog");
+    press("Go back");
+    expect(isDisabled("Email observation")).toBe(true);
+    // The other send saves first, so it asks about the other values once more.
+    press("Send last obs");
+    press("Confirm");
+    await screen.findByRole("alertdialog");
+    expect(mocks.publish).not.toHaveBeenCalled();
+    expect(mocks.email).not.toHaveBeenCalled();
+  });
+
   describe("the suggested METAR", () => {
     const PLAIN = "METAR TGPY 081200Z CHECKED=";
     const MARKED = "METAR COR TGPY 081200Z CHECKED=";
@@ -2342,18 +2372,23 @@ describe("a new observation", () => {
         expect(dates()).toEqual([EARLIER, LATER, LATER, LATER, LATER]);
       });
 
-      it("approves the date that it was asked about", async () => {
+      it("closes it at a new save, also when that one fails", async () => {
         await askAtTheEndOfTheMonth();
-        // Another press moves the clock of the page and leaves the question open.
         mocks.create.mockResolvedValueOnce({ error: { detail: "down" } });
         press("Save draft");
         await screen.findByText(NOT_STORED);
+        expect(screen.queryByText(ONE_NOTE)).toBeNull();
+        expect(
+          screen.queryByRole("button", { name: "Approve anyway" })
+        ).toBeNull();
+        approve();
+        await screen.findByText(ONE_NOTE);
         press("Approve anyway");
         await screen.findByText(APPROVED_TEXT);
         const saved = mocks.create.mock.calls.map(
           ([call]) => call.body.observed_at
         );
-        expect(saved).toEqual([LATER, EARLIER]);
+        expect(saved).toEqual([LATER, LATER]);
       });
     });
 

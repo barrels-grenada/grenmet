@@ -519,11 +519,15 @@ export function ERegister() {
     }
   }
 
-  async function validateDraft() {
-    // The question is about an earlier check: a new one can have another date.
+  // The question is about an earlier check: a new check or save can have another date.
+  function closeApprovalQuestion() {
     setApprovalStatus((current) =>
       current === "confirming" ? "idle" : current
     );
+  }
+
+  async function validateDraft() {
+    closeApprovalQuestion();
     await checkObservation(dateNow(), false);
   }
 
@@ -535,9 +539,9 @@ export function ERegister() {
     record: RegisterObservationRead;
   } | null>(null);
 
-  // Approved observations by the values they hold, an approval still waiting
+  // Approved observations by the values keyed for them, an approval still waiting
   // to be confirmed, and a guard against two approvals running at once.
-  const approvedRef = useRef<Map<string, string>>(new Map());
+  const approvedRef = useRef<Map<string, RegisterObservationRead>>(new Map());
   const unconfirmedRef = useRef<PendingApproval | null>(null);
   const approvingRef = useRef(false);
 
@@ -551,17 +555,21 @@ export function ERegister() {
   // The id of the accepted observation for this hour holding exactly these
   // values, if the register still has it accepted. Saving them again would only
   // make a correction of what was already approved. The record approved in this
-  // visit is checked first; after a reload the accepted list is checked by value.
+  // visit is checked first, and only while it holds what was approved: another tab can
+  // reopen, change and approve it. After a reload the accepted list is checked by value.
   function approvedAsKeyed(at: Date): string | null {
     const key = JSON.stringify(structuredValues);
     const known = approvedRef.current.get(key);
     if (
       known &&
       liveObservations.some(
-        (item) => item.id === known && item.state === "accepted"
+        (item) =>
+          item.id === known.id &&
+          item.state === "accepted" &&
+          sameBody(item.body, known.body)
       )
     ) {
-      return known;
+      return known.id;
     }
     const hour = at.getTime();
     const match = liveObservations.find(
@@ -838,11 +846,13 @@ export function ERegister() {
     confirmed?: RegisterObservationRead
   ): Promise<SaveOutcome> {
     setSaving(true);
+    if (action === "draft") closeApprovalQuestion();
     try {
       const result = await saveObservation(at, confirmed);
       if (result?.kind === "confirm") {
-        // Another entry holds the hour, so the readings are only here.
-        setKeptValues(null);
+        // Another entry holds the hour, or other values in the same one: the readings
+        // are only here, and nothing of them can be sent.
+        forgetKept();
         sends.cancel();
         setSaveState("idle");
         setApprovalStatus("idle");
@@ -885,7 +895,7 @@ export function ERegister() {
   // Save and approve on the entry screen: the observer decides their own
   // observation (another person may still review it afterwards).
   function markApproved(approved: RegisterObservationRead, key: string) {
-    approvedRef.current.set(key, approved.id);
+    approvedRef.current.set(key, approved);
     unconfirmedRef.current = null;
     // An hour outside the newest 24 comes in too, or it could never be emailed.
     setLiveObservations((current) => withEntry(current, approved));

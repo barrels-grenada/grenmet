@@ -505,7 +505,7 @@ async def review(
             raise AuthorizationError(
                 "A different person from the observer records the review"
             )
-        transitions.check_version(row["updated_at"], seen_updated_at)
+        transitions.check_version(row["updated_at"], seen_updated_at, older_page=True)
         if row["state"] not in transitions.REVIEWABLE_STATES:
             raise AppException(
                 f"Cannot review an observation that is {row['state']}", 409
@@ -624,7 +624,9 @@ async def review_day(
             row
             for row in fresh
             if str(row["id"]) in seen
-            and not transitions.changed_since(row["updated_at"], seen[str(row["id"])])
+            and not transitions.changed_since(
+                row["updated_at"], seen[str(row["id"])], older_page=True
+            )
         ]
     if todo:
         await register.execute(

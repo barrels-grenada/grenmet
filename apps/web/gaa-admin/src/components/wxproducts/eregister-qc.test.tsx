@@ -68,6 +68,7 @@ function observation(
 }
 
 const REASON_LABEL = /Reason \(required\)/u;
+const SAM_OBSERVER = /Sam Observer/u;
 const NOTE_OR_REASON = /Note \(optional\)|Reason \(required\)/u;
 const NOTE_LABEL = /Note \(optional\)/u;
 const RECORDED_BY = /Recorded by Pat Observer/u;
@@ -396,6 +397,31 @@ describe("QcQueue", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
     expect(typed()).toBe("Wrong station");
+  });
+
+  it("does not take the typed reason over to another entry of the same hour", async () => {
+    mocks.reject.mockImplementation(() => {
+      serve({
+        awaiting: [
+          observation({ actor_name: "Sam Observer", id: "another-entry" }),
+        ],
+      });
+      return Promise.resolve({
+        data: undefined,
+        error: { detail: "The observation was corrected meanwhile" },
+        response: { status: 409 },
+      });
+    });
+    serve({ awaiting: [observation({})] });
+    render(<QcQueue onDecided={vi.fn()} userId={ME} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+      target: { value: "Wrong station" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reject observation" }));
+    await screen.findByText(SAM_OBSERVER);
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    expect(screen.getByLabelText(NOTE_OR_REASON)).toHaveProperty("value", "");
   });
 
   it("needs a reason before rejecting", async () => {

@@ -55,6 +55,7 @@ export default async function MyPlansPage() {
           <Link
             className={cn(buttonVariants({ variant: "outline" }))}
             href={`/people/${viewer.handle}`}
+            prefetch={false}
           >
             View profile
           </Link>

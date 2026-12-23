@@ -2,18 +2,23 @@
 
 import re
 import uuid
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from limits.storage import MemoryStorage, memory
+from limits.strategies import MovingWindowRateLimiter
 from sqlalchemy import select, update
 
 from src.auth.models import User
-from src.events import member_names
+from src.events import member_names, router
 from src.events.models import MemberProfile
 from src.events.schemas import ConnectionCreate
+from src.rate_limit import account_address, limiter
 from tests.events.support import (
     ALEX,
     BASE,
+    DANA,
     SessionFactory,
     client_as,
     make_user,
@@ -24,6 +29,8 @@ from tests.events.support import (
 
 GROUP = f"{BASE}/groups/anse-runners"
 ID = uuid.UUID("0123456789ab4def8123456789abcdef")
+# Made with a key that each local process draws for itself, so it is never a test
+# parameter of its own: parallel workers would then name the same test differently.
 NEUTRAL = member_names.neutral_handle(ID)
 
 
@@ -115,6 +122,20 @@ def test_what_is_shown(
         ("asha-example-3f9a", "Asha", "asha.example", ("asha-example-3f9a", "Asha")),
         ("asha-example", "asha.example", "asha.example", (NEUTRAL, None)),
         ("asha-example-1987", "Asha", "asha.example.1987", (NEUTRAL, "Asha")),
+        # A member can type a longer address than the ones made here.
+        (
+            "asha-example-of-gouyave",
+            "Asha",
+            "asha.example.of.gouyave",
+            (NEUTRAL, "Asha"),
+        ),
+        ("asha-example-of-gouya", "Asha", "asha.example.of.gouyave", (NEUTRAL, "Asha")),
+        (
+            "asha-example-of-gouyave",
+            "Asha",
+            "new.address",
+            ("asha-example-of-gouyave", "Asha"),
+        ),
     ],
 )
 def test_an_own_name_that_also_starts_the_email_address(
@@ -129,6 +150,184 @@ def test_an_own_name_that_also_starts_the_email_address(
         email=f"{email}@example.test",
     )
     assert (member.handle, member.name) == shown
+
+
+@pytest.mark.parametrize("email", ["old.name", "old--name", "old.-name", "Old__Name"])
+@pytest.mark.parametrize(
+    "handle", ["old-name", "old--name", "old-name-", "old---name--", "old--name--3f9a"]
+)
+def test_more_hyphens_make_no_other_address(handle: str, email: str):
+    for saved in ("Asha", "Spice Runner"):
+        member = member_names.shown_member(
+            ID,
+            handle,
+            saved,
+            first="Asha",
+            last="Example",
+            email=f"{email}@example.test",
+        )
+        assert (member.handle, member.name) == (NEUTRAL, saved)
+
+
+@pytest.mark.parametrize(
+    ("handle", "start", "kept"),
+    [
+        ("old--name-of-the-long-road", "old.name.of.the.long.road", False),
+        ("old-name--of-the-long", "old.name.of.the.long.road", False),
+        # Long only because of its hyphens, so it says no more than "old-n".
+        ("old" + "-" * 19 + "n", "old.name.of.the.long.road", True),
+        # The member's own name, typed with more hyphens.
+        ("asha--example", "asha--example", True),
+    ],
+)
+def test_an_address_is_as_long_as_it_is_without_extra_hyphens(
+    handle: str, start: str, kept: bool
+):
+    member = member_names.shown_member(
+        ID,
+        handle,
+        "Asha",
+        first="Asha",
+        last="Example",
+        email=f"{start}@example.test",
+    )
+    assert (member.handle, member.name) == (handle if kept else NEUTRAL, "Asha")
+
+
+# What an email address starts with, the handles that say it, and handles that do not.
+# A new way to write an address belongs here, not in a test of its own.
+LONG = "asha.example.of.the.long.road.to.gouyave"
+AWKWARD: list[tuple[str, list[str], list[str]]] = [
+    # Nothing but signs says nothing.
+    ("---", [], ["member", "x-member"]),
+    ("...", [], ["member"]),
+    ("_+_", [], ["member"]),
+    # One letter or digit, which a made address fills up.
+    ("x", ["x-", "x---", "x-member", "x-3f9a", "x-member-3f9a"], ["xy", "x-ray"]),
+    ("x--", ["x-", "x--", "x-member", "x---3f9a"], ["xx", "member"]),
+    (".x.", ["x-", "x-member"], ["x-o"]),
+    ("7", ["7-", "7-member"], ["77"]),
+    ("X+events", ["x-", "x-member", "x-events", "xevents"], ["events"]),
+    # Two letters, and hyphens or dots between, before or after them.
+    ("al", ["al", "al-", "a-l", "al-3f9a"], ["ali", "la"]),
+    ("a.l", ["al", "a-l", "a--l", "a-l-"], ["ali"]),
+    ("-a..l-", ["al", "a-l"], ["a-li"]),
+    ("josé", ["jose", "jos", "jose-3f9a"], ["joseph"]),
+    # An accented letter, written as its plain letter or left out.
+    ("élise", ["elise", "lise", "lise-3f9a"], ["elis", "lis"]),
+    (
+        "élise.example.of.the.long.road",
+        [
+            "lise-example-of-the",
+            "lise-example-of-the-long-road",
+            "elise-example-of-the",
+            "elise-example-of-the-long-road",
+        ],
+        ["elise", "lise-example"],
+    ),
+    # Capitals, digits and signs.
+    ("ASHA.E", ["asha-e", "ashae", "asha--e-", "asha-e-3f9a"], ["asha"]),
+    ("1987", ["1987", "19-87", "1987-", "1987-3f9a"], ["198", "19870"]),
+    ("asha.1987", ["asha-1987", "asha1987"], ["asha", "asha-1988"]),
+    ("asha_o'neil", ["asha-o-neil", "ashaoneil", "asha-oneil"], ["asha-o"]),
+    # A tag: the part before the plus sign is an address too.
+    ("asha+", ["asha", "asha-", "asha-3f9a"], ["ash"]),
+    ("asha+events", ["asha", "a-sha", "asha-events", "ashaevents"], ["events"]),
+    ("asha.e+a+b", ["asha-e", "ashae", "asha-e-a-b"], ["asha", "a-b"]),
+    ("asha.1987+events", ["asha-1987", "asha-1987-events"], ["asha"]),
+    ("+events", ["events", "events-3f9a"], ["event"]),
+    # Longer than an address made here, and than one a member can type.
+    (
+        LONG,
+        [
+            "asha-example-of-the",
+            "asha-example-of-the-",
+            "asha-example-of-the-3f9a",
+            "ashaexampleofthe",
+            "ashaexampleofthelongroadtogouy",
+            "asha-example-of-the-long-road",
+        ],
+        ["asha", "asha-example", "asha-example-of-th", "long-road"],
+    ),
+    (f"{LONG}+events", ["asha-example-of-the", "ashaexampleofthelong"], ["asha"]),
+    ("a.b.c.d.e.f.g.h.i.j.k.l", ["abcdefghij", "a-b-c-d-e-f-g-h-i-j-k"], ["abc"]),
+    ("a" * 64, ["a" * 20, "a" * 30, "a-" * 5 + "a" * 15], ["a" * 19]),
+]
+
+
+@pytest.mark.parametrize(("start", "said", "not_said"), AWKWARD)
+def test_an_awkward_address_is_never_said_by_a_handle(
+    start: str, said: list[str], not_said: list[str]
+):
+    for saved in ("Spice Runner", "Member", start):
+        shown = {
+            handle: member_names.shown_member(
+                ID,
+                handle,
+                saved,
+                first="Spice",
+                last="Runner",
+                email=f"{start}@example.test",
+            ).handle
+            for handle in (*said, *not_said)
+        }
+        assert shown == {
+            **dict.fromkeys(said, NEUTRAL),
+            **{handle: handle for handle in not_said},
+        }
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "start", "handle"),
+    [
+        ("Asha", "Example", "asha+events", "asha"),
+        ("Asha", "Example", "asha.example+events", "asha-example"),
+        ("Asha", "Example", "asha.example", "ashaexample"),
+        ("X", "Example", "x", "x-member"),
+        ("X", "Example", "x+events", "x-"),
+        ("Élise", "Example", "elis", "elise"),
+        ("Élise", "Example", "elis", "lise"),
+        ("Élise", "Example", "elise", "elise"),
+        ("Élise", "Example", "lise", "lise"),
+    ],
+)
+def test_an_own_name_stays_readable_beside_an_awkward_address(
+    first: str, last: str, start: str, handle: str
+):
+    member = member_names.shown_member(
+        ID, handle, first, first=first, last=last, email=f"{start}@example.test"
+    )
+    assert (member.handle, member.name) == (handle, first)
+
+
+@pytest.mark.parametrize(
+    ("first", "start"), [("Élise", "elis"), ("Éléonore", "eleono"), ("Asha", "ash")]
+)
+@pytest.mark.parametrize("ending", ["", "-", "-3f9a"])
+def test_a_part_of_an_own_name_is_not_that_name(first: str, start: str, ending: str):
+    for saved in ("Spice Runner", first, f"{first} Example"):
+        member = member_names.shown_member(
+            ID,
+            start + ending,
+            saved,
+            first=first,
+            last="Example",
+            email=f"{start}@example.test",
+        )
+        assert (member.handle, member.name) == (NEUTRAL, saved)
+
+
+@pytest.mark.parametrize("name", ["Asha.E", "Asha.E+Events"])
+def test_a_name_that_starts_an_address_with_a_tag_is_left_out(name: str):
+    member = member_names.shown_member(
+        ID,
+        "runner",
+        name,
+        first="Spice",
+        last="Runner",
+        email="asha.e+events@example.test",
+    )
+    assert (member.handle, member.name) == ("runner", None)
 
 
 def test_long_names_are_compared_as_they_were_shortened():
@@ -190,6 +389,23 @@ def test_a_new_profile_with_only_a_last_name_to_show(
         ID, handle, name, first="asha", last=last, email=user.email
     )
     assert shown.chip.model_dump() == {"handle": handle, "display_name": name}
+
+
+@pytest.mark.parametrize(
+    ("last", "handle"),
+    [
+        ("Example Sample", "asha-example-sample"),
+        ("Example-Sample", "asha-example-sample"),
+        ("Example Sample Long", "asha-example-sample-"),
+        ("Example Sample Long", "asha-example-sample-long"),
+    ],
+)
+def test_an_own_name_of_several_words_or_of_any_length(last: str, handle: str):
+    start = f"asha.{last}".replace(" ", ".").lower()
+    member = member_names.shown_member(
+        ID, handle, "Asha", first="Asha", last=last, email=f"{start}@example.test"
+    )
+    assert (member.handle, member.name) == (handle, "Asha")
 
 
 # --- New profiles --------------------------------------------------------------------
@@ -274,6 +490,18 @@ async def test_an_older_profile_is_neutral_everywhere_and_its_address_still_work
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("handle", ["asha--example", "asha-example-"])
+async def test_an_older_address_with_more_hyphens_is_neutral_too(events_db, handle):
+    asha = _nameless()
+    await _older_member(events_db, asha, handle=handle, display_name="Spice Runner")
+    async with client_as(None) as client:
+        person = await client.get(f"{BASE}/people/{handle}")
+    assert person.status_code == 200, person.text
+    assert person.json()["handle"] == member_names.neutral_handle(asha.id)
+    assert await _saved(events_db, asha) == (handle, "Spice Runner")
+
+
+@pytest.mark.asyncio
 async def test_a_name_added_to_the_account_is_not_published(events_db):
     asha = _nameless()
     await _older_member(
@@ -313,6 +541,34 @@ async def test_group_members_are_ordered_by_the_name_shown(events_db):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("start", "said", "not_said"), AWKWARD)
+async def test_an_awkward_address_is_not_shown_and_cannot_be_chosen(
+    events_db, start: str, said: list[str], not_said: list[str]
+):
+    member = _person("Spice", "Runner", f"{start}@example.test")
+    await _older_member(events_db, member, handle="runner", display_name="Spice")
+    neutral = member_names.neutral_handle(member.id)
+    async with client_as(member) as client:
+        for handle, answer in (
+            *((h, 422) for h in said),
+            *((h, 200) for h in not_said),
+        ):
+            changed = await client.patch(f"{BASE}/me/profile", json={"handle": handle})
+            assert changed.status_code == answer, (handle, changed.text)
+            # Saved before the rule: the page still opens, under the neutral address.
+            async with events_db() as db:
+                await db.execute(
+                    update(MemberProfile)
+                    .where(MemberProfile.user_id == member.id)
+                    .values(handle=handle)
+                )
+                await db.commit()
+            page = await client.get(f"{BASE}/people/{handle}")
+            assert page.status_code == 200, (handle, page.text)
+            assert page.json()["handle"] == (neutral if answer == 422 else handle)
+
+
+@pytest.mark.asyncio
 async def test_saving_a_form_keeps_the_stored_name_and_address(events_db):
     asha = _nameless()
     await _older_member(
@@ -347,6 +603,8 @@ async def test_a_chosen_name_is_shown_or_refused_never_swapped(events_db):
             {"display_name": "A.Example"},
             {"display_name": "asha@example.test"},
             {"handle": "a-example"},
+            {"handle": "a--example"},
+            {"handle": "a-example-"},
             {"handle": "member-3f9a21bc"},
             {"handle": member_names.neutral_handle(asha.id)},
         ):
@@ -467,3 +725,120 @@ async def test_a_neutral_address_belongs_to_one_member(events_db):
             select(MemberProfile.handle).where(MemberProfile.user_id == ALEX.id)
         )
     assert saved == "alex"
+
+
+@pytest.fixture
+def limits(monkeypatch):
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """A clock for the limiter alone, whose counts are kept in memory for the test."""
+    clock = SimpleNamespace(now=1_800_000_000.0)
+    monkeypatch.setattr(memory, "time", SimpleNamespace(time=lambda: clock.now))
+    counts = MovingWindowRateLimiter(MemoryStorage())
+    monkeypatch.setattr(limiter, "_limiter", counts)
+    monkeypatch.setattr(limiter, "_fallback_limiter", counts)
+    return clock
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("limits")
+@pytest.mark.parametrize(
+    ("method", "path", "body", "a_minute", "an_hour"),
+    [
+        ("GET", "people/dana", None, 60, 600),
+        ("PATCH", "me/profile", {"headline": "Runner"}, 10, 60),
+    ],
+)
+async def test_the_hour_is_counted_over_many_minutes(
+    events_db, clock, method: str, path: str, body: Any, a_minute: int, an_hour: int
+):
+    await profiles(events_db, ALEX, DANA)
+    async with client_as(ALEX) as client:
+
+        async def status() -> int:
+            answer = await client.request(method, f"{BASE}/{path}", json=body)
+            return answer.status_code
+
+        for minute in range(an_hour // a_minute):
+            answers = {await status() for _ in range(a_minute)}
+            assert answers == {200}, minute
+            # Refused for this minute, and not counted for the hour.
+            assert await status() == 429
+            clock.now += 61
+        # A new minute, but the hour is used up.
+        assert await status() == 429
+        clock.now += 60 * 60
+        assert await status() == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("limits")
+async def test_member_pages_have_one_limit_whatever_the_address(events_db):
+    await profiles(events_db, ALEX, DANA)
+    for visitor in (ALEX, None):
+        async with client_as(visitor) as client:
+            for n in range(60):
+                page = await client.get(f"{BASE}/people/nobody-{n}")
+                assert page.status_code == 404, (n, page.text)
+            assert (await client.get(f"{BASE}/people/alex")).status_code == 429
+    # Members behind one network address do not use up each other's count.
+    async with client_as(DANA) as client:
+        assert (await client.get(f"{BASE}/people/alex")).status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("limits")
+async def test_blocking_and_unblocking_share_one_limit(events_db):
+    await profiles(events_db, ALEX, DANA)
+    async with client_as(ALEX) as client:
+        for n in range(30):
+            block = await client.put(f"{BASE}/blocks/nobody-{n}")
+            assert block.status_code == 404, (n, block.text)
+        assert (await client.delete(f"{BASE}/blocks/dana")).status_code == 429
+    async with client_as(DANA) as client:
+        assert (await client.put(f"{BASE}/blocks/alex")).status_code == 204
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("limits")
+async def test_changing_a_profile_has_a_limit_for_each_member(events_db):
+    await profiles(events_db, ALEX, DANA)
+    async with client_as(ALEX) as client:
+        for n in range(10):
+            saved = await client.patch(
+                f"{BASE}/me/profile", json={"headline": f"Runner {n}"}
+            )
+            assert saved.status_code == 200, (n, saved.text)
+        refused = await client.patch(f"{BASE}/me/profile", json={"handle": "dana"})
+        assert refused.status_code == 429
+    async with client_as(DANA) as client:
+        taken = await client.patch(f"{BASE}/me/profile", json={"handle": "alex"})
+        assert taken.status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("route", "scope", "amounts"),
+    [
+        (router.get_person, "events-member-page", (60, 600)),
+        (router.update_my_profile, "events-profile", (10, 60)),
+        (router.block_member, "events-block", (30, 300)),
+        (router.unblock_member, "events-block", (30, 300)),
+    ],
+)
+def test_each_limit_also_counts_by_the_hour(route, scope, amounts):
+    found = limiter._route_limits[f"{route.__module__}.{route.__name__}"]
+    a_minute, an_hour = amounts
+    # The minute is counted first, so a refused request does not use up the hour.
+    assert [str(limit.limit) for limit in found] == [
+        f"{a_minute} per 1 minute",
+        f"{an_hour} per 1 hour",
+    ]
+    assert {(limit.scope, limit.key_func) for limit in found} == {
+        (scope, account_address)
+    }

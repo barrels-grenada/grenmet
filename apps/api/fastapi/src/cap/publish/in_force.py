@@ -1,0 +1,122 @@
+"""Whether a warning message may still be sent (#4783).
+
+One rule for email, browser alerts and webhooks, read again right before each send, so a
+retry never tells people something that a later message already changed.
+"""
+
+import uuid
+
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
+
+from src.cap.models import (
+    CapAlert,
+    CapInfo,
+    CapLifecycleState,
+    CapMessageType,
+    CapReference,
+)
+from src.utils.datetime import utc_now
+
+
+class SendingStopped(Exception):
+    """The message lost its place during a run: what is left is skipped, not failed."""
+
+    def __init__(self, reason: str, delivered: list[str]) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.delivered = delivered
+
+
+def _open() -> ColumnElement[bool]:
+    return or_(CapInfo.expires.is_(None), CapInfo.expires > utc_now())
+
+
+async def reason_not_to_send(
+    *, session: AsyncSession, alert_id: uuid.UUID
+) -> str | None:
+    """Why this message must not go out any more, or None while it should.
+
+    - A Cancel always goes out: a false warning must be withdrawable.
+    - A message that was cancelled, or that a later one replaced, does not.
+    - An Alert that has ended does not. Ended is every info block over, also before
+      ``expiry.py`` says so, or expired by hand.
+    - An Update that has ended does not either, unless an earlier message it names would
+      still be running: people who hold that one must hear that it ended.
+    """
+    # Columns, not the mapped row: the session may still hold that row from earlier.
+    alert = (
+        await session.execute(
+            select(
+                CapAlert.identifier,
+                CapAlert.sender,
+                CapAlert.status,
+                CapAlert.scope,
+                CapAlert.msg_type,
+                CapAlert.lifecycle_state,
+            ).where(CapAlert.id == alert_id)
+        )
+    ).one_or_none()
+    if alert is None or alert.msg_type == CapMessageType.CANCEL:
+        return None
+    if alert.lifecycle_state == CapLifecycleState.CANCELLED:
+        return "alert is cancelled"
+    update = alert.msg_type == CapMessageType.UPDATE
+    if update and await session.scalar(
+        # Publishing checked these references, so a published message that names this
+        # one did replace it. ``expiry.py`` leaves the same state as a replacement.
+        select(CapAlert.id)
+        .join(CapReference, CapReference.alert_id == CapAlert.id)
+        .where(
+            CapReference.identifier == alert.identifier,
+            CapAlert.published_at.is_not(None),
+            CapAlert.msg_type.in_((CapMessageType.UPDATE, CapMessageType.CANCEL)),
+            CapAlert.sender == alert.sender,
+            CapAlert.status == alert.status,
+            CapAlert.scope == alert.scope,
+        )
+        .limit(1)
+    ):
+        return "alert is replaced"
+    if alert.lifecycle_state == CapLifecycleState.EXPIRED:
+        reason = "alert is expired"
+    elif await _has_ended(session, alert_id):
+        reason = "alert has expired"
+    else:
+        return None
+    if update and await _an_earlier_one_would_run(session, alert_id):
+        return None
+    return reason
+
+
+async def _has_ended(session: AsyncSession, alert_id: uuid.UUID) -> bool:
+    """True when the message has info blocks and every one is over."""
+    blocks = select(CapInfo.id).where(CapInfo.alert_id == alert_id).limit(1)
+    return (
+        await session.scalar(blocks) is not None
+        and await session.scalar(blocks.where(_open())) is None
+    )
+
+
+async def _an_earlier_one_would_run(session: AsyncSession, alert_id: uuid.UUID) -> bool:
+    """True when a message that this one names has an info block that is not over."""
+    found = await session.scalar(
+        select(CapInfo.id)
+        .join(CapAlert, CapAlert.id == CapInfo.alert_id)
+        .join(CapReference, CapReference.identifier == CapAlert.identifier)
+        .where(CapReference.alert_id == alert_id, _open())
+        .limit(1)
+    )
+    return found is not None
+
+
+async def stop_if_withdrawn(
+    *, session: AsyncSession, alert_id: uuid.UUID | None, delivered: list[str]
+) -> None:
+    """Called before each recipient of a run; raises ``SendingStopped``."""
+    if alert_id is None:
+        return
+    reason = await reason_not_to_send(session=session, alert_id=alert_id)
+    if reason is not None:
+        raise SendingStopped(reason, delivered)

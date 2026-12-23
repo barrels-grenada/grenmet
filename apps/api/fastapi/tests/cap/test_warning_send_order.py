@@ -1,0 +1,433 @@
+"""A retried warning message never goes out after a later one (#4783)."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from datetime import timedelta
+
+import httpx
+import pytest
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.cap.models import (
+    CapAlert,
+    CapInfo,
+    CapJobEvent,
+    CapJobStatus,
+    CapLifecycleState,
+    CapMessageType,
+    CapReference,
+)
+from src.cap.publish import publishers
+from src.cap.publish.dispatch import process_due_jobs
+from src.push import service as push_service
+from src.push.models import PushSubscription
+from src.push.schemas import PushKeys, PushSubscribeRequest
+from src.subscriptions import list_hooks
+from src.utils.datetime import utc_now
+from tests.cap import test_cap_channels as channels
+from tests.cap import test_dispatch as dispatched
+
+_public_webhook_dns = dispatched._public_webhook_dns
+clean_lists = channels.clean_lists
+push_on = channels.push_on
+
+HOUR = timedelta(hours=1)
+
+
+async def _message(
+    db: AsyncSession,
+    *replaces: CapAlert,
+    msg_type: CapMessageType = CapMessageType.ALERT,
+    ends_in: timedelta = HOUR,
+) -> CapAlert:
+    """A published message, with what publishing writes on those it replaces."""
+    alert = await dispatched._add_published_alert(db)
+    now = utc_now()
+    alert.msg_type = msg_type
+    alert.published_at = now
+    await db.execute(
+        update(CapInfo)
+        .where(CapInfo.alert_id == alert.id)
+        .values(expires=now + ends_in)
+    )
+    for number, old in enumerate(replaces):
+        db.add(
+            CapReference(
+                alert_id=alert.id,
+                sequence=number,
+                sender=old.sender,
+                identifier=old.identifier,
+                sent=old.sent,
+            )
+        )
+        old.lifecycle_state = (
+            CapLifecycleState.CANCELLED
+            if msg_type == CapMessageType.CANCEL
+            else CapLifecycleState.EXPIRED
+        )
+        old.expired_at = now
+    await db.commit()
+    return alert
+
+
+async def _queue(db: AsyncSession, alert: CapAlert, kind: str) -> CapJobEvent:
+    job = CapJobEvent(
+        alert_id=alert.id,
+        kind=kind,
+        payload={"alert_id": str(alert.id), "event": "published"},
+    )
+    db.add(job)
+    await db.commit()
+    return job
+
+
+async def _work(db: AsyncSession, job: CapJobEvent) -> CapJobEvent:
+    """Run what is due, now, also when the job waits for its next try."""
+    job.next_retry_at = None
+    await db.commit()
+    async with httpx.AsyncClient() as client:
+        await process_due_jobs(session=db, http_client=client)
+    await db.refresh(job)
+    return job
+
+
+class Receivers:
+    """Two webhook receivers or two browsers that note what reaches them."""
+
+    def __init__(self) -> None:
+        self.got: list[str] = []
+        self.answer = 200
+        self.after_first: Callable[[], Awaitable[None]] | None = None
+
+    async def _hit(self, name: str) -> bool:
+        self.got.append(name)
+        if self.after_first is not None and len(self.got) == 1:
+            await self.after_first()
+        return self.answer == 200
+
+    async def post(self, request: httpx.Request) -> httpx.Response:
+        await self._hit(request.url.path)
+        return httpx.Response(self.answer)
+
+    async def send(
+        self, subscription: push_service.PushTarget, _payload: dict[str, str]
+    ) -> push_service.SendOutcome:
+        ok = await self._hit(subscription.endpoint)
+        return push_service.SendOutcome(ok=ok, error=None if ok else "HTTP 503")
+
+
+@pytest.fixture(params=["publish.webhooks", "publish.push"])
+async def channel(
+    request: pytest.FixtureRequest,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[str, Receivers]:
+    request.getfixturevalue("push_on")
+    receivers = Receivers()
+    dispatched._client(receivers.post)
+    monkeypatch.setattr(push_service, "send", receivers.send)
+    for name in ("one", "two"):
+        await dispatched._add_webhook(db_async, f"https://example.test/{name}")
+        await channels._browser(db_async, name)
+    return request.param, receivers
+
+
+@pytest.mark.parametrize("later", [CapMessageType.CANCEL, CapMessageType.UPDATE])
+@pytest.mark.parametrize("first", [CapMessageType.ALERT, CapMessageType.UPDATE])
+async def test_a_retry_after_a_later_message_sends_nothing(
+    db_async: AsyncSession,
+    channel: tuple[str, Receivers],
+    first: CapMessageType,
+    later: CapMessageType,
+) -> None:
+    kind, receivers = channel
+    warning = await _message(db_async, msg_type=first)
+    job = await _queue(db_async, warning, kind)
+    receivers.answer = 503
+    assert (await _work(db_async, job)).status == CapJobStatus.FAILED
+    assert len(receivers.got) == 2
+
+    receivers.answer = 200
+    newer = await _message(db_async, warning, msg_type=later)
+    assert (await _work(db_async, job)).status == CapJobStatus.SKIPPED
+    assert job.result is not None
+    assert job.result["skipped"] is True
+    assert str(job.result["reason"]).startswith("alert is ")
+    assert len(receivers.got) == 2
+
+    # The later message itself goes to both.
+    sent = await _work(db_async, await _queue(db_async, newer, kind))
+    assert sent.status == CapJobStatus.SUCCEEDED
+    assert len(receivers.got) == 4
+
+
+async def test_a_message_in_force_is_still_retried(
+    db_async: AsyncSession, channel: tuple[str, Receivers]
+) -> None:
+    kind, receivers = channel
+    earlier = await _message(db_async)
+    for warning in (
+        await _message(db_async),
+        await _message(db_async, earlier, msg_type=CapMessageType.UPDATE),
+    ):
+        receivers.answer = 503
+        job = await _queue(db_async, warning, kind)
+        await _work(db_async, job)
+        receivers.answer = 200
+        assert (await _work(db_async, job)).status == CapJobStatus.SUCCEEDED
+
+
+@pytest.mark.parametrize("later", [CapMessageType.CANCEL, CapMessageType.UPDATE])
+async def test_a_later_message_during_a_run_stops_the_rest(
+    db_async: AsyncSession, channel: tuple[str, Receivers], later: CapMessageType
+) -> None:
+    kind, receivers = channel
+    warning = await _message(db_async, msg_type=CapMessageType.UPDATE)
+    job = await _queue(db_async, warning, kind)
+    warning_id = warning.id
+
+    async def publish_the_later_one() -> None:
+        async with AsyncSession(bind=db_async.bind, expire_on_commit=False) as other:
+            old = await other.get(CapAlert, warning_id)
+            assert old is not None
+            await _message(other, old, msg_type=later)
+
+    receivers.after_first = publish_the_later_one
+    assert (await _work(db_async, job)).status == CapJobStatus.SKIPPED
+    assert len(receivers.got) == 1
+    assert job.result is not None
+    assert job.result["skipped"] is True
+    assert len(job.result["delivered"]) == 1
+
+
+@pytest.mark.parametrize("by_hand", [False, True])
+@pytest.mark.parametrize(
+    ("earlier_ends_in", "status"),
+    [(HOUR, CapJobStatus.SUCCEEDED), (-HOUR, CapJobStatus.SKIPPED), (None, "SKIPPED")],
+)
+async def test_an_ended_update_goes_out_only_to_end_an_earlier_message(
+    db_async: AsyncSession,
+    channel: tuple[str, Receivers],
+    earlier_ends_in: timedelta | None,
+    status: str,
+    by_hand: bool,
+) -> None:
+    kind, receivers = channel
+    earlier = (
+        []
+        if earlier_ends_in is None
+        else [await _message(db_async, ends_in=earlier_ends_in)]
+    )
+    ended = await _message(
+        db_async,
+        *earlier,
+        msg_type=CapMessageType.UPDATE,
+        ends_in=HOUR if by_hand else -HOUR,
+    )
+    if by_hand:
+        ended.lifecycle_state = CapLifecycleState.EXPIRED
+        await db_async.commit()
+    job = await _work(db_async, await _queue(db_async, ended, kind))
+    assert job.status == status
+    assert len(receivers.got) == (2 if job.status == CapJobStatus.SUCCEEDED else 0)
+
+
+async def test_a_replaced_update_still_gets_its_pdf(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.cap.publish.dispatch import KIND_HANDLERS
+
+    async def drawn(**_kwargs: object) -> dict[str, object]:
+        return {"stored": True}
+
+    monkeypatch.setitem(KIND_HANDLERS, "publish.pdf", drawn)
+    warning = await _message(db_async, msg_type=CapMessageType.UPDATE)
+    await _message(db_async, warning, msg_type=CapMessageType.UPDATE)
+    job = await _work(db_async, await _queue(db_async, warning, "publish.pdf"))
+    assert job.status == CapJobStatus.SUCCEEDED
+
+
+async def test_mail_waiting_in_the_queue_follows_the_same_rule(
+    db_async: AsyncSession,
+) -> None:
+    async def withdrawn(alert: CapAlert) -> str | None:
+        return await list_hooks.mail_withdrawn(
+            db_async, f"cap-alert:{alert.identifier}:someone"
+        )
+
+    first = await _message(db_async)
+    second = await _message(db_async, first, msg_type=CapMessageType.UPDATE)
+    assert await withdrawn(second) is None
+    third = await _message(db_async, second, msg_type=CapMessageType.UPDATE)
+    assert await withdrawn(second) == "alert is replaced"
+    cancel = await _message(db_async, third, msg_type=CapMessageType.CANCEL)
+    assert await withdrawn(third) == "alert is cancelled"
+    assert await withdrawn(cancel) is None
+
+
+async def _browsers(db: AsyncSession, *names: str) -> list[str]:
+    return [str((await channels._browser(db, name)).id) for name in names]
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_push_run_out_of_time_goes_on_where_it_stopped(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ids = await _browsers(db_async, "one", "two", "three")
+    now = [0.0]
+    tried: list[str] = []
+
+    async def slow(
+        subscription: push_service.PushTarget, _payload: dict[str, str]
+    ) -> push_service.SendOutcome:
+        tried.append(str(subscription.id))
+        now[0] += publishers.JOB_BUDGET_SECONDS / 2 - 1
+        return push_service.SendOutcome(ok=False, error="HTTP 503")
+
+    monkeypatch.setattr(publishers, "_clock", lambda: now[0])
+    monkeypatch.setattr(push_service, "send", slow)
+    job = await _queue(db_async, await _message(db_async), "publish.push")
+    async with httpx.AsyncClient() as client:
+        await process_due_jobs(session=db_async, http_client=client, limit=1)
+    await db_async.refresh(job)
+
+    # Two fit in one run. It moved on, so no attempt is used and it is due at once.
+    assert tried == ids[:2]
+    assert (job.status, job.attempts) == (CapJobStatus.FAILED, 0)
+    assert job.result is not None
+    assert job.result["next_hook"] == ids[2]
+    async with httpx.AsyncClient() as client:
+        await process_due_jobs(session=db_async, http_client=client, limit=1)
+    assert tried[2:] == [ids[2], ids[0]]
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_browser_that_renewed_during_the_send_is_sent_to_again(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    [browser] = await _browsers(db_async, "one")
+    keys = PushKeys(p256dh="BPubKeyBBBBBBBBBB", auth="authsecretBBBB")
+    used: list[str] = []
+
+    async def send(
+        subscription: push_service.PushTarget, _payload: dict[str, str]
+    ) -> push_service.SendOutcome:
+        used.append(subscription.p256dh)
+        if len(used) == 1:
+            async with AsyncSession(bind=db_async.bind) as other:
+                await push_service.subscribe(
+                    session=other,
+                    body=PushSubscribeRequest(
+                        endpoint=subscription.endpoint, keys=keys
+                    ),
+                )
+        return push_service.SendOutcome(ok=True)
+
+    monkeypatch.setattr(push_service, "send", send)
+    job = await _queue(db_async, await _message(db_async), "publish.push")
+    assert (await _work(db_async, job)).status == CapJobStatus.FAILED
+    assert (await _work(db_async, job)).status == CapJobStatus.SUCCEEDED
+    assert used == ["BPubKeyAAAAAAAAAA", keys.p256dh]
+    assert job.result is not None
+    assert job.result["delivered"] == [browser]
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_browser_that_left_before_its_turn_is_not_sent_to(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second, third = await _browsers(db_async, "one", "two", "three")
+    left = await db_async.get(PushSubscription, second)
+    assert left is not None
+    endpoint = left.endpoint
+    sent: list[str] = []
+
+    async def send(
+        subscription: push_service.PushTarget, _payload: dict[str, str]
+    ) -> push_service.SendOutcome:
+        sent.append(str(subscription.id))
+        async with AsyncSession(bind=db_async.bind) as other:
+            await push_service.unsubscribe(session=other, endpoint=endpoint)
+        return push_service.SendOutcome(ok=True)
+
+    monkeypatch.setattr(push_service, "send", send)
+    job = await _queue(db_async, await _message(db_async), "publish.push")
+    assert (await _work(db_async, job)).status == CapJobStatus.SUCCEEDED
+    assert sent == [first, third]
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        push_service.SendOutcome(ok=True),
+        push_service.SendOutcome(ok=False, gone=True, error="HTTP 410"),
+        push_service.SendOutcome(ok=False, error="HTTP 503"),
+    ],
+    ids=["accepted", "gone", "refused"],
+)
+@pytest.mark.usefixtures("push_on")
+async def test_a_browser_that_left_during_the_send_counts_as_removed(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    outcome: push_service.SendOutcome,
+) -> None:
+    await _browsers(db_async, "one")
+
+    async def send(
+        subscription: push_service.PushTarget, _payload: dict[str, str]
+    ) -> push_service.SendOutcome:
+        async with AsyncSession(bind=db_async.bind) as other:
+            await push_service.unsubscribe(
+                session=other, endpoint=subscription.endpoint
+            )
+        return outcome
+
+    monkeypatch.setattr(push_service, "send", send)
+    job = await _queue(db_async, await _message(db_async), "publish.push")
+    assert (await _work(db_async, job)).status == CapJobStatus.SUCCEEDED
+    assert job.result == {"delivered": [], "count": 0, "removed": 1}
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_push_run_whose_worker_stopped_is_taken_over_for_the_others(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second, third = await _browsers(db_async, "one", "two", "three")
+    sent: list[str] = []
+
+    async def send(
+        subscription: push_service.PushTarget, _payload: dict[str, str]
+    ) -> push_service.SendOutcome:
+        if str(subscription.id) == second and len(sent) == 1:
+            sent.append("stopped")
+            raise asyncio.CancelledError
+        sent.append(str(subscription.id))
+        return push_service.SendOutcome(ok=True)
+
+    monkeypatch.setattr(push_service, "send", send)
+    job = await _queue(db_async, await _message(db_async), "publish.push")
+    job_id = job.id
+    with pytest.raises(asyncio.CancelledError):
+        await _work(db_async, job)
+    await db_async.rollback()
+
+    async def look() -> CapJobEvent:
+        found = await db_async.scalar(
+            select(CapJobEvent)
+            .where(CapJobEvent.id == job_id)
+            .execution_options(populate_existing=True)
+        )
+        assert found is not None
+        return found
+
+    async with httpx.AsyncClient() as client:
+        await process_due_jobs(session=db_async, http_client=client)
+        running = await look()
+        assert running.status == CapJobStatus.RUNNING
+        assert sent == [first, "stopped"]
+        running.updated_at = utc_now() - timedelta(minutes=16)
+        await db_async.commit()
+        await process_due_jobs(session=db_async, http_client=client)
+    assert (await look()).status == CapJobStatus.SUCCEEDED
+    assert sorted(sent[2:]) == sorted([second, third])

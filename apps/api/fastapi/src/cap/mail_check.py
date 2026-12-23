@@ -1,4 +1,4 @@
-"""Drops a queued warning mail whose warning ended while it waited (#4798).
+"""Drops a queued warning mail whose warning no longer stands (#4798, #4783).
 
 Installed by the cap manifest's ``registrations``, so the platform mail code
 imports no CAP code. The mail is found by the dedupe key ``email_channel`` gives
@@ -17,17 +17,15 @@ _PREFIX = "cap-alert:"
 async def _withdrawn(session: AsyncSession, dedupe_key: str) -> str | None:
     if not dedupe_key.startswith(_PREFIX):
         return None
-    from src.cap.publish import dispatch
+    from src.cap.publish import in_force
 
     identifier = dedupe_key.removeprefix(_PREFIX).rpartition(":")[0]
-    alert = await session.scalar(
-        select(CapAlert)
-        .where(CapAlert.identifier == identifier)
-        .execution_options(populate_existing=True)
+    alert_id = await session.scalar(
+        select(CapAlert.id).where(CapAlert.identifier == identifier)
     )
-    if alert is None:
+    if alert_id is None:
         return None
-    return await dispatch.alert_not_in_force(session=session, alert=alert)
+    return await in_force.reason_not_to_send(session=session, alert_id=alert_id)
 
 
 def register() -> None:

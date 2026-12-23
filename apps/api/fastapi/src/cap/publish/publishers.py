@@ -48,7 +48,9 @@ from src.cap.models import (
 from src.cap.pdf import render_alert_pdf
 from src.cap.picture import Part, Standing
 from src.cap.publish.content import referenced_alert
+from src.cap.publish.in_force import stop_if_withdrawn
 from src.cap.publish.pictures import state_of
+from src.db_io import end_transaction
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
 from src.utils.datetime import utc_now
@@ -112,9 +114,13 @@ def batch_deadline() -> float:
     return _clock() + JOB_BUDGET_SECONDS
 
 
+def time_left(deadline: float) -> float:
+    return deadline - _clock()
+
+
 def batch_open(deadline: float) -> bool:
     """True while there is time for at least one more hook before ``deadline``."""
-    return deadline - _clock() >= HOOK_BUDGET_SECONDS
+    return time_left(deadline) >= HOOK_BUDGET_SECONDS
 
 
 def _interleave_families(addresses: list[str]) -> list[str]:
@@ -281,8 +287,9 @@ async def publish_webhooks(
     Each hook's delivery is saved as it finishes. A hook starts only when it can finish
     before ``deadline`` (the batch's, by default this job's own budget); the rest are
     left for the retry. Each hook (its DNS check and its POST) is cut off after
-    ``HOOK_BUDGET_SECONDS``. Failure records hold only the error class or the HTTP
-    status, never the URL.
+    ``HOOK_BUDGET_SECONDS``. The run stops when the message is cancelled or replaced
+    meanwhile. Failure records hold only the error class or the HTTP status, never the
+    URL.
     """
     # The event id derives from the job id, so jobs must be persisted first.
     if job.id is None:
@@ -329,6 +336,10 @@ async def publish_webhooks(
             failures.append({"webhook_id": hook_id, "error": "time budget reached"})
             stopped_at = hook_id
             break
+        await stop_if_withdrawn(
+            session=session, alert_id=job.alert_id, delivered=delivered
+        )
+        await end_transaction(session)
         try:
             async with asyncio.timeout(HOOK_BUDGET_SECONDS):
                 sent = await _deliver_to_hook(

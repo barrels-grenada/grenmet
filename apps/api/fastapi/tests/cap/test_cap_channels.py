@@ -512,7 +512,10 @@ async def test_push_outcome_preserves_a_concurrent_subscription_change(
     # Also for 404 and 410: the retry must reach the renewed subscription.
     assert job.status == CapJobStatus.FAILED
     assert job.result is not None
-    assert job.result["delivered"] == [str(gone.id)]
+    # The one that left is removed, neither served nor failed (#4783).
+    assert job.result["delivered"] == []
+    assert job.result["removed"] == 1
+    assert [f["subscription_id"] for f in job.result["failures"]] == [str(renewed.id)]
     assert sent[1]["subscription_info"]["keys"] == old_keys
     async with AsyncSession(bind=db_async.bind) as reader:
         assert await reader.get(PushSubscription, gone.id) is None

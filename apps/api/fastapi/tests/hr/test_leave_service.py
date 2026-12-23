@@ -10,7 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import async_session_factory
 from src.exceptions import AuthorizationError
-from src.hr.exceptions import HRPermissionDeniedError, HRValidationError
+from src.hr.exceptions import (
+    HRPermissionDeniedError,
+    HRValidationError,
+    LeaveRequestNotFoundError,
+)
 from src.hr.leave import ledger
 from src.hr.leave.models import LeaveRequest, LeaveType
 from src.hr.leave.schemas import (
@@ -21,6 +25,7 @@ from src.hr.leave.schemas import (
 from src.hr.leave.service import (
     action_leave_request,
     create_leave_request,
+    delete_leave_request,
     submit_leave_request,
     validate_leave_fields,
 )
@@ -324,6 +329,56 @@ async def test_a_form_sent_while_a_decision_waits_goes_to_its_workflow(
     await db_async.refresh(draft)
     assert draft.status == RequestStatus.SUBMITTED
     assert draft.workflow_instance_id is not None
+    assert await ledger.balance(db_async, author_id, "VACATION") == Decimal("30")
+
+
+async def test_a_draft_deleted_while_a_decision_waits_is_not_found(
+    db_async: AsyncSession,
+) -> None:
+    manager, author, dept, _ = await make_supervised_pair(
+        db_async, "leave.request.action"
+    )
+    role, _ = await make_role_with_permission(db_async, "leave.request.create.self")
+    await assign_role(db_async, user=author, role=role)
+    await make_ready_staff(db_async, author, dept.id)
+    draft = LeaveRequest(
+        user_id=author.id,
+        department_id=dept.id,
+        leave_type=LeaveType.VACATION,
+        start_date=date(2026, 9, 1),
+        end_date=date(2026, 9, 3),
+        days_requested=Decimal("3.0"),
+        status=RequestStatus.DRAFT,
+    )
+    db_async.add(draft)
+    await db_async.commit()
+    author_id, manager_id, draft_id = author.id, manager.id, draft.id
+    author_has_the_lock = asyncio.Event()
+
+    async def delete() -> None:
+        async with async_session_factory() as session:
+            owner = await _load_user_with_roles(session, author_id)
+            await ledger.lock_employee(session, author_id)
+            author_has_the_lock.set()
+            await wait_until_blocked()  # the decision has read the draft and waits
+            await delete_leave_request(
+                session=session, current_user=owner, leave_request_id=draft_id
+            )
+
+    async def decide() -> None:
+        async with async_session_factory() as session:
+            actor = await _load_user_with_roles(session, manager_id)
+            await author_has_the_lock.wait()
+            with pytest.raises(LeaveRequestNotFoundError):
+                await action_leave_request(
+                    session=session,
+                    current_user=actor,
+                    leave_request_id=draft_id,
+                    payload=LeaveRequestAction(status=RequestStatus.APPROVED),
+                )
+
+    await asyncio.gather(delete(), decide())
+
     assert await ledger.balance(db_async, author_id, "VACATION") == Decimal("30")
 
 

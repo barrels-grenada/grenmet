@@ -23,6 +23,7 @@ from src.hr.exceptions import (
     HRPermissionDeniedError,
     HRValidationError,
     LeaveOverlapError,
+    LeaveRequestNotFoundError,
 )
 from src.hr.models import (
     EDITABLE_STATUSES,
@@ -635,9 +636,13 @@ async def action_leave_request(
         await session.refresh(leave_request)
         return leave_request
     await ledger.lock_employee(session, leave_request.user_id)
-    # Re-read all of it under the lock: its author may have sent or changed it, or a
-    # concurrent action resolved it, since it was loaded.
-    await session.refresh(leave_request)
+    # Re-read all of it under the lock: its author may have sent, changed or deleted
+    # it, or a concurrent action resolved it, since it was loaded.
+    if (
+        await session.get(LeaveRequest, leave_request_id, populate_existing=True)
+        is None
+    ):
+        raise LeaveRequestNotFoundError()
     await _require_scope_to_update_leave_request(session, current_user, leave_request)
     if leave_request.workflow_instance_id:
         # Sending it started a workflow; from then on only that decides it.

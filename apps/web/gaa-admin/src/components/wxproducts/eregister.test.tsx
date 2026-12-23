@@ -669,6 +669,23 @@ it("closes the confirmation when the values change, so the notes seen are the no
   expect(mocks.accept).not.toHaveBeenCalled();
 });
 
+it("closes the confirmation at a new check, whose notes can be others", async () => {
+  checked([
+    { code: "c", field: "wind_gust", message: "A note", severity: "warning" },
+  ]);
+  await openEntryForm();
+
+  approve();
+  await screen.findByRole("alertdialog");
+  clickButton("Validate observation");
+
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await waitFor(() => expect(mocks.validate).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(mocks.accept).not.toHaveBeenCalled();
+});
+
 it("does not save or approve while the checks have errors", async () => {
   checked(
     [{ code: "c", field: "wind_dir", message: "Bad", severity: "error" }],
@@ -1530,6 +1547,7 @@ const REJECTED_SINCE =
   /The entry for this hour was rejected in the meantime, so nothing was saved/u;
 const ANY_OTHER_HOUR = /These readings are from/u;
 const TOO_EARLY = /is in the future/u;
+const SEND_QUEUED = "Queued for WIS2 12:00Z";
 const CHECKS_PASSED = /WMO checks passed for the current workbook/u;
 const FIRST_OF_DECEMBER_HELD = /The entry for 2026-12-01 00:00 UTC/u;
 const THEIRS_APPROVED = /is approved\. Your values replace it/u;
@@ -2566,10 +2584,7 @@ describe("a new observation", () => {
     it.each([
       ["Validate observation", () => screen.findByText(CHECKS_PASSED)],
       ["Save and approve", () => screen.findByText(APPROVED_TEXT)],
-      [
-        "Send last obs",
-        () => waitFor(() => expect(mocks.publish).toHaveBeenCalledTimes(1)),
-      ],
+      ["Send last obs", () => screen.findByText(SEND_QUEUED)],
     ])(
       "%s too early changes nothing, and works later without typing again",
       async (button, done) => {
@@ -2577,6 +2592,7 @@ describe("a new observation", () => {
           press(button);
           if (button === "Send last obs") press("Confirm");
         };
+        mocks.publish.mockResolvedValue({ data: QUEUED });
         clock("2026-12-31T22:55:00Z");
         await keyAir();
         typeHour("0100");
@@ -2704,21 +2720,22 @@ describe("a new observation", () => {
         });
       });
 
-      it("never sends the approved record from an email question of another date", async () => {
-        const detail = "Only an accepted observation can be sent.";
-        mocks.email.mockResolvedValue({ error: { detail } });
+      it("closes an email question when the values change, and saves nothing for it", async () => {
         await keyFirstOfDecember();
         approve();
         await screen.findByText(APPROVED_TEXT);
+        const saves = mocks.create.mock.calls.length;
         press("Email observation");
+        expect(
+          screen.getByRole("group", { name: "Confirm send" })
+        ).toBeTruthy();
         lastEvening();
         typeAgain();
-        press("Confirm");
-        await screen.findByText(detail);
-        const sent = mocks.email.mock.calls.map(
-          ([call]) => call.path.observation_id
-        );
-        expect(sent).toEqual([idOf(LATER)]);
+        expect(
+          screen.queryByRole("group", { name: "Confirm send" })
+        ).toBeNull();
+        expect(mocks.create).toHaveBeenCalledTimes(saves);
+        expect(mocks.email).not.toHaveBeenCalled();
       });
 
       async function askToReplaceTheFirstOfDecember() {

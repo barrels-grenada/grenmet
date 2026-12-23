@@ -336,6 +336,20 @@ async def test_the_check_before_a_correction_uses_the_archive_limit(
     assert (CODE in codes) is refused
 
 
+def test_the_refusal_of_an_early_hour_says_when_it_can_be_saved() -> None:
+    """The form dates an hour up to 12 hours early, so the date itself can be right."""
+    hour = datetime(2027, 1, 1, tzinfo=UTC)
+    [early] = observation_date.check(hour, now=datetime(2026, 12, 31, 20, tzinfo=UTC))
+    assert "It can be saved from 2026-12-31 23:00 UTC" in early.message
+    assert (
+        observation_date.check(hour, now=datetime(2026, 12, 31, 23, tzinfo=UTC)) == []
+    )
+    [old] = observation_date.check(
+        datetime(1990, 1, 1, tzinfo=UTC), now=datetime(2026, 12, 31, tzinfo=UTC)
+    )
+    assert "It can be saved from" not in old.message
+
+
 @pytest.mark.parametrize(
     ("historical", "status"), [(True, "ready"), (False, "blocked")]
 )

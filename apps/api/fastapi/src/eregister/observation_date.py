@@ -106,7 +106,10 @@ def check(
         observed_at = observed_at.replace(tzinfo=UTC)
     earliest = EARLIEST_ARCHIVE if archive else EARLIEST_ENTRY
     if observed_at > now + AHEAD:
-        problem = "is in the future"
+        problem = (
+            "is in the future. It can be saved from "
+            f"{_utc_text(observed_at - AHEAD)}, if it is the right one"
+        )
     elif observed_at < earliest:
         problem = f"is before {earliest.year}, when these records start"
     else:

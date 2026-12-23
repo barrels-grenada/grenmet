@@ -1220,6 +1220,8 @@ export function ERegister() {
             current === "unchanged" || current === "saved" ? "idle" : current
           );
           setReplacement(null);
+          // A question about sending was about the values before this edit.
+          sends.cancel();
           if (key === "day" || key === "time_utc") setTypedAt(new Date());
           setStructuredValues((current) => ({ ...current, [key]: value }));
         }}

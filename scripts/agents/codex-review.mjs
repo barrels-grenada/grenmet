@@ -251,6 +251,7 @@ export function reviewConfig({
   const roots = [...new Set([workspaceRoot, pinnedRoot])];
   return [
     'model = "gpt-6.3-astra"',
+    'model_reasoning_effort = "high"',
     `default_permissions = ${tomlString(REVIEW_PERMISSION_PROFILE)}`,
     "",
     `[permissions.${REVIEW_PERMISSION_PROFILE}]`,
@@ -753,6 +754,21 @@ function checkReview(root, info, spawn) {
   return 0;
 }
 
+/** The CLI is signed in with ChatGPT, not with an API key that would be billed. */
+export function hasChatgptLogin(spawn, { bin = "codex", cwd, env }) {
+  // Never print login output: API login may include key details.
+  const auth = spawn(bin, ["login", "status"], {
+    cwd,
+    encoding: "utf8",
+    env,
+    timeout: 30_000,
+  });
+  return (
+    auth.status === 0 &&
+    CHATGPT_LOGIN.test(`${auth.stdout ?? ""}\n${auth.stderr ?? ""}`)
+  );
+}
+
 function subscriptionHome({
   workspaceRoot,
   pinnedRoot,
@@ -769,27 +785,12 @@ function subscriptionHome({
     );
     return null;
   }
-  let auth;
   try {
-    // Never print login output: API login may include key details.
-    auth = spawn("codex", ["login", "status"], {
-      cwd: workspaceRoot,
-      encoding: "utf8",
-      env: isolated.env,
-      timeout: 30_000,
-    });
+    if (hasChatgptLogin(spawn, { cwd: workspaceRoot, env: isolated.env })) {
+      return isolated;
+    }
   } catch {
-    isolated.release();
-    console.error(
-      "Review not started: sign in to the Codex CLI with ChatGPT. API-key billing is not enabled by this runner."
-    );
-    return null;
-  }
-  if (
-    auth.status === 0 &&
-    CHATGPT_LOGIN.test(`${auth.stdout ?? ""}\n${auth.stderr ?? ""}`)
-  ) {
-    return isolated;
+    // Not provably a ChatGPT login: refused below.
   }
   isolated.release();
   console.error(

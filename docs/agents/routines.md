@@ -7,8 +7,8 @@
 **No build routine runs on a schedule today.** Two advisory jobs do run on a
 timer (the review worker and the audit worker); they never build or merge, and
 [review-worker.md](review-worker.md) → What runs on a schedule lists them. The Claude cloud scheduled tasks are
-not set up, and the Codex GitHub review is not connected to this repository
-(#1991); both are open follow-ups in [factory.md](factory.md). Everything below
+not set up ([factory.md](factory.md)). The Codex GitHub connector's reviews are
+extra, not the opposing review. Everything below
 describes the plan: when connected, routines would run as Claude cloud
 scheduled tasks, with Codex as the opposing reviewer. Versioned prompts for the planned
 unattended runs follow. Only **one** runner

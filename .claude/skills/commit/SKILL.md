@@ -93,9 +93,9 @@ Claude Code fills these in; in Codex, run the commands.
       updated, so check every gate line yourself and merge only when all of them pass: CI green on
       the head, the `Security review` line for this exact head, and each other line the gate prints
       (the risk label, the review records, the commit
-      trailers). A FAIL or WAIT on any of them blocks the merge. Exit 2: bad arguments. A
-      `risk:high` cross-family FAIL is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner).
-      Only on exit 0, or with that one informational FAIL, merge it yourself,
+      trailers). A FAIL or WAIT on any of them blocks the merge. Exit 2: bad arguments.
+      The gate does not check the opposing review: check it by hand first
+      (`docs/agents/workflow.md` → Review layers). Only on exit 0, merge it yourself,
       alone in its command:
       `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`.
    6. Send the owner a phone alert: the PR number, title and link. Send one just

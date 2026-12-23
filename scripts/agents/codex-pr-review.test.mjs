@@ -59,6 +59,8 @@ const NOT_ON_PATH = /codex CLI is not on PATH/u;
 const NO_BWRAP = /bubblewrap \(bwrap\) is missing.*--unconfined/su;
 const UNCONFINED_WARNING = /WARNING: --unconfined/u;
 const NOT_MERGED = /is not merged/u;
+const NO_CHATGPT_LOGIN = /not signed in with ChatGPT/u;
+const LOGIN_OUTPUT = /Logged in using an API key/u;
 const NO_LOGIN = /no Codex login found/u;
 const PR_NUMBER_REQUIRED = /pull request number is required/u;
 const LUNA_HEADER = /model gpt-6-luna, reasoning effort high/u;
@@ -245,6 +247,8 @@ test("the prompt treats inputs as untrusted and asks for the exact verdict line"
     "every changed source file in full",
     "callers",
     "tests",
+    "Start from the assumption that it is wrong",
+    "when an attempt to break the change fails, say in one line what you tried",
     "file:line",
     "scenario",
     "no quoting, formatting or text after it",
@@ -457,6 +461,7 @@ function fakeSpawn({
   diff = "diff --git a/x b/x\n+change\n",
   writeLastMessage = true,
   codexStatus = 0,
+  loginStatus = { status: 0, stderr: "Logged in using ChatGPT\n", stdout: "" },
 } = {}) {
   const calls = [];
   const codexExec = (args) => {
@@ -483,6 +488,9 @@ function fakeSpawn({
             stderr: "bwrap: setting up uid map: Permission denied",
             stdout: "",
           };
+    }
+    if (command === CODEX_BIN && args[0] === "login") {
+      return loginStatus;
     }
     if (command === "bwrap" || command === CODEX_BIN) {
       return codexExec(args.slice(args.indexOf("exec")));
@@ -599,6 +607,21 @@ test("refuses without a Codex login", (t) => {
   const { deps, err } = harness(t, {}, { login: false });
   assert.equal(run(["7"], deps), EXIT_ERROR);
   assert.match(err.join("\n"), NO_LOGIN);
+});
+
+test("refuses an API-key login or an unreadable one before codex runs", (t) => {
+  for (const loginStatus of [
+    { status: 0, stderr: "Logged in using an API key - test\n", stdout: "" },
+    { status: 1, stderr: "Not logged in\n", stdout: "" },
+    { error: new Error("timed out"), status: null },
+  ]) {
+    const { calls, deps, err, leftovers } = harness(t, { loginStatus });
+    assert.equal(run(["7"], deps), EXIT_ERROR);
+    assert.match(err.join("\n"), NO_CHATGPT_LOGIN);
+    assert.doesNotMatch(err.join("\n"), LOGIN_OUTPUT);
+    assert.equal(reviewCall(calls), undefined, "codex never runs");
+    assert.deepEqual(leftovers(), []);
+  }
 });
 
 // --------------------------------------------------------------- happy path

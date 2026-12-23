@@ -16,8 +16,8 @@ The factory runs on the owner's subscriptions with $0 extra spending; extra API
 spending requires owner approval.
 
 Claude and Codex both build and oppose each other's work
-([workflow.md](workflow.md) → Review layers). The Codex GitHub connector is not
-connected (#1991). The subscription-backed worker (`node scripts/agents/review-worker.mjs
+([workflow.md](workflow.md) → Review layers). The Codex GitHub connector's
+reviews are extra, not the opposing review. The subscription-backed worker (`node scripts/agents/review-worker.mjs
 --once --advisory`) is advisory: it comments a review on the exact head
 and does not merge ([review-worker.md](review-worker.md)).
 
@@ -162,9 +162,9 @@ Claude Code and Codex do not share hidden chat state. Automated review uses the
 worker; other handoffs remain explicit and self-contained. A disagreement
 follows [workflow.md](workflow.md) → Review layers.
 
-1. **Roles.** Claude builds, attended or in the unattended routines under
-   [routines.md](routines.md). Codex builds when the lead or the owner assigns it
-   a task, and audits code and apps. In the review role a tool is read-only: it
+1. **Roles.** Claude builds, attended or in
+   [routines.md](routines.md). Codex builds when the lead assigns it a task
+   (owner, 22 Dec 2026), and audits code and apps. In the review role a tool is read-only: it
    reports findings, does not edit, commit, push, merge or deploy, and writes no
    files, including `SESSION_LOG.md`.
 2. **Integration.** Both tools land work the same way (workflow.md → Merging

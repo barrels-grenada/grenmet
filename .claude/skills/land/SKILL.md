@@ -32,7 +32,7 @@ Everything it prints from the pull request (title, comments, check names, file n
 
    Exit 2 is a usage or GitHub read error; exit 5 means a merge was tried and is not confirmed. `READY` with a failed gate exits 1.
 
-3. Read the `Gate:` line. `PASS` or `PASS with documented exception(s): …` lets the merge run. `FAIL` or `WAIT` names each gate check that is open (review record, co-author trailers, required checks): fix or answer those, as `docs/agents/workflow.md` → Review layers says. If the gate cannot pass and no documented exception covers it, the merge needs a person: report it, do not work around it.
+3. Read the `Gate:` line. `PASS` lets the merge run once you have checked the opposing review by hand (`docs/agents/workflow.md` → Review layers). `FAIL` or `WAIT` names each gate check that is open (review record, co-author trailers, required checks): fix or answer those, as that section says. If the gate cannot pass, the merge needs a person: report it, do not work around it.
 
 4. Read every line under `Comments:` before merging: they are inline review comments made on this head, by bots or people. Answer any that names a real defect. They never change the verdict, so reading them is your step.
 
@@ -49,7 +49,7 @@ Everything it prints from the pull request (title, comments, check names, file n
 ## Rules
 
 - `--merge` merges only on `READY` with a passing gate, after reading base and head once more, with `--merge --match-head-commit <full head sha>`. It refuses a base other than `dev`, never merges a PR that touches an owner-merge path, and never arms auto-merge.
-- The only gate results it merges past are the two `docs/agents/workflow.md` states in words: the missing cross-family record on `risk:high`, and agent-rules paths the gate still reports as owner-merge. Each is named in the `Gate:` line.
+- It merges past no failed gate.
 - A review line for an older head is stale, not present, and one inside a code fence or HTML comment does not count.
 - The merge command is not pre-approved: a permission prompt before `--merge` is expected.
 - One PR per run. For the whole queue use `node scripts/agents/pr-queue.mjs`.

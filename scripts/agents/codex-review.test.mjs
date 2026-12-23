@@ -302,6 +302,7 @@ test("the minimal permission profile denies host, temp, network and writes", () 
     toolchainRoot: "/opt/node",
   });
   assert.ok(config.includes('model = "gpt-6.3-astra"'));
+  assert.ok(config.includes('model_reasoning_effort = "high"'));
   assert.ok(config.includes('default_permissions = "grenmet-review-readonly"'));
   assert.ok(!config.includes("sandbox_mode"));
   assert.ok(config.includes('":root" = "deny"'));

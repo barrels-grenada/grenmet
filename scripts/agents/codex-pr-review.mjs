@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Cross-family review of a pull request by the local Codex CLI: Codex reviews a
-// Claude-authored PR (docs/agents/workflow.md → Cross-family review). It never
-// posts to GitHub: the author agent reads the result and writes the PR comment
-// in its own words, because the repository is public.
+// Claude-authored PR (docs/agents/workflow.md → Review layers). It never posts
+// to GitHub: the lead scans the result and posts it, the verdict quoted unchanged.
 //
 //   node scripts/agents/codex-pr-review.mjs <pr-number>            # the PR head
 //   node scripts/agents/codex-pr-review.mjs <pr-number> --merged   # its merge commit
@@ -32,15 +31,15 @@
 //   verdict. The verdict is the LAST non-empty line of the final message and
 //   must read exactly "Verdict: no blocking findings (<sha>)" or
 //   "Verdict: blocking findings (<sha>)". The output can still quote secrets
-//   the PR contains: the author scans it before quoting any of it.
+//   the PR contains: the lead scans it before quoting any of it.
 //
 // Setup: codex and node may come from PATH, nvm or mise. A mise shim (a link to
 // the mise executable) is resolved with `mise which`, and the directories of the
 // real codex and node lead the sandbox PATH so `#!/usr/bin/env node` works.
 //
 // Exit codes: 0 no blocking findings, 1 blocking findings, 3 no valid verdict,
-// 2 usage error, refusal or failure. Exit 0 is advisory evidence for the
-// author, never a merge gate.
+// 2 usage error, refusal or failure. The review gate does not
+// read this result: the lead checks it by hand.
 // (A different tool from codex-review.mjs, which reviews the current branch in
 // an isolated sandbox and keeps a local receipt; see docs/agents/roles.md.)
 
@@ -71,6 +70,7 @@ import {
 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GRENMET_REPO } from "../lib/repo.mjs";
+import { hasChatgptLogin } from "./codex-review.mjs";
 
 export const REPO = GRENMET_REPO;
 export const EXIT_CLEAN = 0;
@@ -895,6 +895,11 @@ function runCodex(ctx, { options, outDir, dir, prompt, codex, system }) {
     home,
     pathDirs: codex.pathDirs,
   });
+  if (!hasChatgptLogin(ctx.spawn, { bin: codex.bin, cwd: outDir, env })) {
+    throw new Error(
+      "the Codex CLI is not signed in with ChatGPT; an API key would be billed, so nothing was sent. Run `codex logout` and `codex login`."
+    );
+  }
   const codexArgs = buildCodexArgs({
     dir,
     lastMessageFile,

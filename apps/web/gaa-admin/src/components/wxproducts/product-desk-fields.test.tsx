@@ -32,7 +32,9 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
-  almanacGetAstronomy: () => ({ unwrap: actions.astronomy }),
+  almanacGetAstronomy: ({ query }: { query: { from: string } }) => ({
+    unwrap: () => actions.astronomy(query.from),
+  }),
   almanacGetTides: ({ query }: { query: { from: string } }) => ({
     unwrap: () => actions.tides(query.from),
   }),
@@ -64,6 +66,8 @@ const NEW_FLOOD = /^New Flood/u;
 const CONFIRM = /I have checked/u;
 const START_FROM = /^Start from /u;
 const ANY_CHANGE_LINE = /Your change to the tides/u;
+const THESE_TIMES = /^These times are for /u;
+const NOT_NOON_TODAY = /not 12:00 on this day/u;
 const WEATHER_SUMMARY = /Weather forecast/u;
 
 function render(ui: ReactElement) {
@@ -342,7 +346,7 @@ it("leaves tides blank when the new date has no answer, even after a late reply"
   expect(actions.tides).toHaveBeenCalledTimes(3);
 });
 
-it("stops reading tides after the first save and keeps the saved values", async () => {
+it("stops reading tides after the first save, keeps the saved values and says which day they are for", async () => {
   saveProducts();
   actions.tides.mockResolvedValue(tideTable("2026-11-09", "04:09"));
   await open(["marine"]);
@@ -350,11 +354,251 @@ it("stops reading tides after the first save and keeps the saved values", async 
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
   await screen.findByText("Draft saved.");
   await waitFor(() => expect(screen.getByLabelText(ISSUE_DATE)).toBeEnabled());
+  expect(screen.queryByText(THESE_TIMES)).toBeNull();
   fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
     target: { value: "2026-11-10T05:00" },
   });
   expect(actions.tides).toHaveBeenCalledOnce();
   expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:09");
+  expect(screen.getByText("These times are for 9 Nov 2026.")).toBeVisible();
+});
+
+/** A marine alert saved with its tides of 9 Nov, then moved to 10 Nov. */
+async function savedAndMoved(tides: (date: string) => unknown) {
+  saveProducts();
+  actions.tides.mockImplementation(async (date: string) => tides(date));
+  await open(["marine"]);
+  await waitFor(() => expect(actions.tides).toHaveBeenCalled());
+  await act(async () => undefined);
+  return async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Draft saved.");
+    await waitFor(() =>
+      expect(screen.getByLabelText(ISSUE_DATE)).toBeEnabled()
+    );
+    fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
+      target: { value: "2026-11-10T05:00" },
+    });
+  };
+}
+
+it("replaces saved tides on Fill again when a row equals the old table, and the line goes", async () => {
+  const move = await savedAndMoved((date) =>
+    tideTable(date, `04:${date.slice(-2)}`)
+  );
+  await move();
+  fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:10")
+  );
+  expect(screen.queryByText(THESE_TIMES)).toBeNull();
+  expect(screen.queryByText(ANY_CHANGE_LINE)).toBeNull();
+  expect(screen.getByText("Unsaved changes")).toBeVisible();
+});
+
+it("replaces all saved tides on Fill again and names a corrected one", async () => {
+  const move = await savedAndMoved((date) =>
+    date === "2026-11-09" ? twoTides(date) : tideTable(date, "05:30")
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 2 time")).toHaveValue("10:00")
+  );
+  fireEvent.change(screen.getByLabelText("Tide 2 time"), {
+    target: { value: "10:20" },
+  });
+  await move();
+  fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 1 time")).toHaveValue("05:30")
+  );
+  expect(screen.getByLabelText("Tide 2 time")).toHaveValue("");
+  expect(screen.getByText(YOUR_CHANGE)).toBeVisible();
+});
+
+it("keeps saved tides that do not come from the table", async () => {
+  const move = await savedAndMoved((date) =>
+    date === "2026-11-09" ? { events: [] } : tideTable(date, "04:10")
+  );
+  fireEvent.change(screen.getByLabelText("Tide 1 time"), {
+    target: { value: "06:30" },
+  });
+  await move();
+  expect(screen.getByText("These times are for 9 Nov 2026.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
+  expect(
+    await screen.findByText(
+      "These tides do not come from the table, so they stay. Clear them to fill."
+    )
+  ).toBeVisible();
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("06:30");
+});
+
+it("changes nothing and says so when the table of the old date cannot be read", async () => {
+  let calls = 0;
+  const move = await savedAndMoved((date) => {
+    calls += 1;
+    if (calls > 1 && date === "2026-11-09") throw new Error("down");
+    return tideTable(date, `04:${date.slice(-2)}`);
+  });
+  await move();
+  fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
+  expect(
+    await screen.findByText(
+      "The tide table could not be read. Nothing was filled."
+    )
+  ).toBeVisible();
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:09");
+  expect(screen.getByText("These times are for 9 Nov 2026.")).toBeVisible();
+});
+
+function sunTable(from: string) {
+  const next = new Date(`${from}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  const tomorrow = next.toISOString().slice(0, 10);
+  return {
+    days: [
+      {
+        date: from,
+        sunset: { local: `${from}T17:${from.slice(-2)}:00-04:00` },
+      },
+      {
+        date: tomorrow,
+        sunrise: { local: `${tomorrow}T06:${tomorrow.slice(-2)}:00-04:00` },
+      },
+    ],
+    phases: [],
+  };
+}
+
+/** Save a morning forecast of 9 Nov, then let the preview move it to 10 Nov. */
+async function savedMorningMoved(typed?: Record<string, string>) {
+  saveProducts();
+  actions.astronomy.mockImplementation(async (from: string) => sunTable(from));
+  actions.tides.mockImplementation(async (date: string) =>
+    tideTable(date, `04:${date.slice(-2)}`)
+  );
+  await open(["morning"]);
+  await waitFor(() =>
+    expect(screen.getByLabelText("Sunset today")).toHaveValue("17:09")
+  );
+  for (const [label, value] of Object.entries(typed ?? {}))
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  await screen.findByText("Draft saved.");
+  await waitFor(() =>
+    expect(screen.getByLabelText("Sunset today")).toBeEnabled()
+  );
+  previewAnswers({ issuedAt: "2026-11-10T07:00" });
+  await previewAgain();
+  await waitFor(() =>
+    expect(screen.getAllByText(THESE_TIMES).length).toBeGreaterThan(0)
+  );
+}
+
+it("replaces saved sun times that came from the table and names the typed ones", async () => {
+  await savedMorningMoved({ "Sunrise tomorrow": "06:45" });
+  const sun = within(screen.getByRole("region", { name: "Astronomy fields" }));
+  expect(sun.getByText("These times are for 9 Nov 2026.")).toBeVisible();
+  fireEvent.click(
+    sun.getByRole("button", { name: "Fill again: sun and moon" })
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText("Sunset today")).toHaveValue("17:10")
+  );
+  expect(screen.getByLabelText("Sunrise tomorrow")).toHaveValue("06:45");
+  expect(sun.getByText("Kept as typed: Sunrise tomorrow.")).toBeVisible();
+});
+
+it("drops the line when the times were typed after the date changed", async () => {
+  await savedMorningMoved();
+  const sun = within(screen.getByRole("region", { name: "Astronomy fields" }));
+  expect(sun.getByText("These times are for 9 Nov 2026.")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Sunset today"), {
+    target: { value: "17:30" },
+  });
+  expect(sun.getByText("These times are for 9 Nov 2026.")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Sunrise tomorrow"), {
+    target: { value: "06:30" },
+  });
+  expect(sun.queryByText(THESE_TIMES)).toBeNull();
+});
+
+it("keeps a saved noon temperature of another day and says which day it is for", async () => {
+  saveProducts();
+  actions.current.mockResolvedValue(noon);
+  await open(["midday"]);
+  expect(await screen.findByDisplayValue("30.4")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  await screen.findByText("Draft saved.");
+  await waitFor(() => expect(screen.getByDisplayValue("30.4")).toBeEnabled());
+  previewAnswers({ issuedAt: "2026-11-10T07:00" });
+  await previewAgain();
+  const weather = within(
+    screen.getByRole("region", { name: "Weather fields" })
+  );
+  expect(
+    await weather.findByText("This temperature is for 9 Nov 2026.")
+  ).toBeVisible();
+  fireEvent.click(
+    weather.getByRole("button", { name: "Fill again: midday temperature" })
+  );
+  expect(await weather.findByText(NOT_NOON_TODAY)).toBeVisible();
+  expect(screen.getByDisplayValue("30.4")).toBeVisible();
+  expect(
+    weather.getByText("This temperature is for 9 Nov 2026.")
+  ).toBeVisible();
+});
+
+const TIDES_TO_CHECK = /^Tides to check: /u;
+
+it("names the days whose tides need a look, and drops them once read", async () => {
+  actions.tides.mockImplementation((date: string) =>
+    date === "2026-11-12"
+      ? Promise.reject(new Error("down"))
+      : Promise.resolve(
+          date === "2026-11-09" ? { events: [] } : tideTable(date, "04:10")
+        )
+  );
+  await open(["evening"]);
+  const line = await screen.findByText(
+    "Tides to check: Tonight, Day 3. Open the day and use Fill again."
+  );
+  expect(line).toHaveAttribute("aria-live", "polite");
+  actions.tides.mockImplementation(async (date: string) =>
+    tideTable(date, "04:10")
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "Day 3" }));
+  fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
+  await screen.findByText(
+    "Tides to check: Tonight. Open the day and use Fill again."
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "Tonight" }));
+  fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
+  await waitFor(() => expect(screen.queryByText(TIDES_TO_CHECK)).toBeNull());
+});
+
+it("names a day whose saved tides belong to another date", async () => {
+  saveProducts();
+  actions.tides.mockImplementation(async (date: string) =>
+    tideTable(date, "04:10")
+  );
+  await open(["evening"]);
+  await waitFor(() => expect(actions.tides).toHaveBeenCalledTimes(5));
+  expect(screen.queryByText(TIDES_TO_CHECK)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  await screen.findByText("Draft saved.");
+  await waitFor(() =>
+    expect(screen.getByRole("tab", { name: "Day 1" })).toBeEnabled()
+  );
+  previewAnswers({ day1Date: "2026-11-12" });
+  await previewAgain();
+  expect(
+    await screen.findByText(
+      "Tides to check: Day 1. Open the day and use Fill again."
+    )
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("tab", { name: "Day 1" }));
+  expect(screen.getByText("These times are for 10 Nov 2026.")).toBeVisible();
 });
 
 it("drops a late table after an edit, even if the typed value was cleared", async () => {

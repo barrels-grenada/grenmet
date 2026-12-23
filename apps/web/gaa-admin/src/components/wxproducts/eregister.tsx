@@ -465,8 +465,9 @@ export function ERegister() {
     );
   }
 
-  // At a press, before anything starts: 01 and 00 typed before 23:00 UTC on the last day
-  // of a month are the first hour of that month, and an hour later that of the next one.
+  // At a press, before anything starts. An hour typed more than an hour before it is
+  // dated a month back (`observationTime`), and by the time of the press it can be the
+  // coming hour: 01 and 00 typed before 23:00 UTC on the last day of a month.
   function asksMonth(): boolean {
     const now = new Date();
     const byClock = hourText(dateBy(now));

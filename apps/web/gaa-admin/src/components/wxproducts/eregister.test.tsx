@@ -2430,6 +2430,39 @@ describe("a new observation", () => {
       expect(new Set(dates())).toEqual(new Set([EARLIER]));
     });
 
+    async function keyThenWait(before: string, typed: string, after: string) {
+      vi.setSystemTime(new Date(before));
+      await keyAir();
+      fireEvent.change(screen.getByLabelText(HOUR_BOX), {
+        target: { value: typed },
+      });
+      vi.setSystemTime(new Date(after));
+      press("Save draft");
+    }
+
+    it("asks on any day for an hour typed more than an hour before it", async () => {
+      await keyThenWait("2026-12-15T22:55:00Z", "1600", "2026-12-15T23:01:00Z");
+      press("Use 2026-12-16 00:00 UTC");
+      press("Save draft");
+      await screen.findByText(DRAFT_SAVED);
+      const next = "2026-12-16T00:00:00.000Z";
+      expect(dates()).toEqual([next, next]);
+    });
+
+    it.each([
+      ["2026-12-15T11:55:00Z", "1512", "2026-12-15T12:05:00Z"],
+      ["2026-12-15T23:05:00Z", "1600", "2026-12-16T00:05:00Z"],
+      ["2026-12-31T23:05:00Z", "0100", "2027-01-01T00:05:00Z"],
+    ])(
+      "asks nothing for the coming hour, typed at %s",
+      async (before, typed, after) => {
+        await keyThenWait(before, typed, after);
+        await screen.findByText(DRAFT_SAVED);
+        const hour = `${after.slice(0, 13)}:00:00.000Z`;
+        expect(dates()).toEqual([hour, hour]);
+      }
+    );
+
     it("takes the month by the clock when the hour is typed again", async () => {
       await keyFirstOfTheMonth();
       passMonth();

@@ -4,8 +4,9 @@ An amendment begins when it is drafted, often hours into the TAF, and the IWXXM 
 refuses a group that begins before its message does. The copy says the same as the TAF
 for the hours that are left: a TEMPO or PROB that is over is left out, a BECMG or FM that
 is complete goes into the base forecast (it is the prevailing one by then), and a group
-under way begins with the amendment. When one of them cannot be placed, all stay as they
-were typed, and the coding check names what is over.
+under way begins with the amendment. When one of them cannot be placed, or an FM has begun
+and the groups are not in order of time, all stay as they were typed, and the coding check
+names what is over or out of order.
 """
 
 from datetime import UTC, datetime
@@ -69,6 +70,9 @@ def _left(forecast: TafForecast, start: datetime) -> TafForecast:
         if change.indicator is ChangeIndicator.FM and change.from_time <= start
     ]
     complete: list[TafChange] = []
+    if begun and changes != sorted(changes, key=lambda change: change.from_time):
+        # An FM ends what is written before it, also a group that is still to come.
+        return forecast
     if begun:
         # An FM ends every group written before it.
         complete, changes = [changes[begun[-1]]], changes[begun[-1] + 1 :]

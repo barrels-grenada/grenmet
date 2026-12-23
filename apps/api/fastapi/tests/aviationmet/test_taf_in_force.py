@@ -357,6 +357,113 @@ async def test_a_taf_issued_since_is_not_replaced_by_an_older_one(
 
 
 @pytest.mark.parametrize("action", ["issue", "amend", "cancel"])
+@pytest.mark.parametrize(
+    ("following", "passes"),
+    [("not begun", True), ("begun", False), ("begun and cancelled", False)],
+)
+async def test_an_older_taf_ends_when_the_next_one_begins(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    action: str,
+    following: str,
+    passes: bool,
+) -> None:
+    """An amendment of the 00Z TAF is checked at 0555Z and issued at 0605Z, when the 06Z
+    TAF is in force: sent then, it would be the newest message of the aerodrome. The
+    older TAF is the one issued last, as after an amendment."""
+    world = await _world(db_async)
+    forecaster, reason = world.h(world.forecaster), {"reason": "Wind stronger"}
+    old = await _running(db_async, world)
+    old.issued_at = utc_now() - timedelta(minutes=10)
+    await db_async.commit()
+    begins = utc_now() + timedelta(minutes=5)
+
+    def row(name: str, kind: str, status: str, replaces: str | None = None) -> Taf:
+        return Taf(
+            id=name,
+            organisation_id=world.org_id,
+            message_type=kind,
+            aerodrome="TGPY",
+            valid_from=begins,
+            valid_to=begins + timedelta(hours=24),
+            forecast=old.forecast if kind == "TAF" else {},
+            status=status,
+            supersedes_id=replaces,
+            drafted_by=world.forecaster.id,
+            checked_by=world.checker.id,
+            issued_by=world.forecaster.id,
+            issued_at=begins - timedelta(hours=2),
+            issued_text="TAF TGPY=",
+        )
+
+    gone = following == "begun and cancelled"
+    db_async.add(row("next", "TAF", "cancelled" if gone else "issued"))
+    await db_async.flush()
+    if gone:
+        db_async.add(row("next_cnl", "CNL", "issued", "next"))
+    await db_async.commit()
+
+    target = str(old.id)
+    if action == "issue":
+        draft = await async_client.post(
+            f"{TAFS}/{old.id}/amend", headers=forecaster, json=reason
+        )
+        assert draft.status_code == 201, draft.text
+        target = draft.json()["id"]
+        assert (await _check(async_client, world, target)).status_code == 200
+    if following != "not begun":
+        ten = timedelta(minutes=10)
+        await db_async.execute(
+            update(Taf)
+            .where(Taf.id.in_(("next", "next_cnl")))
+            .values(valid_from=Taf.valid_from - ten, valid_to=Taf.valid_to - ten)
+        )
+        await db_async.commit()
+
+    answer = await async_client.post(
+        f"{TAFS}/{target}/{action}", headers=forecaster, json=reason
+    )
+    if passes:
+        assert answer.status_code in (200, 201), answer.text
+    else:
+        assert answer.status_code == 409, answer.text
+        assert NEWER in answer.json()["detail"]
+        # The older one does not come back, also when the next one was cancelled.
+        found = await taf_in_force.in_force(db_async, organisation_id=world.org_id)
+        assert [taf.id for taf in found] == ([] if gone else ["next"])
+
+
+@pytest.mark.parametrize("action", ["issue", "amend", "cancel"])
+async def test_a_taf_still_to_come_stands_beside_the_one_in_force(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, action: str
+) -> None:
+    """Nor does a TAF that is to begin after it end it."""
+    world = await _world(db_async)
+    forecaster, reason = world.h(world.forecaster), {"reason": "Wind stronger"}
+    await _running(db_async, world)
+    ahead = target = await _issued(async_client, world)
+    later = await _issued(async_client, world)
+    six = timedelta(hours=6)
+    await db_async.execute(
+        update(Taf)
+        .where(Taf.id == later)
+        .values(valid_from=Taf.valid_from + six, valid_to=Taf.valid_to + six)
+    )
+    await db_async.commit()
+    if action == "issue":
+        draft = await async_client.post(
+            f"{TAFS}/{ahead}/amend", headers=forecaster, json=reason
+        )
+        assert draft.status_code == 201, draft.text
+        target = draft.json()["id"]
+        assert (await _check(async_client, world, target)).status_code == 200
+    answer = await async_client.post(
+        f"{TAFS}/{target}/{action}", headers=forecaster, json=reason
+    )
+    assert answer.status_code in (200, 201), answer.text
+
+
+@pytest.mark.parametrize("action", ["issue", "amend", "cancel"])
 async def test_an_older_taf_waits_for_a_new_one_that_is_being_issued(
     async_client: httpx.AsyncClient, db_async: AsyncSession, action: str
 ) -> None:

@@ -89,21 +89,17 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
   and archives the CNL row. A cancelled TAF that has not ended can be amended: the AMD supersedes
   the CNL and has no `delta`. No expiry job, no integration events.
-- **What an amendment takes over** (`taf_remaining.py`): the forecast for the hours that are left,
-  counted in whole hours as the text gives them. A TEMPO or PROB with no whole hour left is left out;
-  a BECMG with none left, or a begun FM, is complete and goes into the base in order of time (a BECMG
-  changes what it names, an FM replaces everything); any other group begins with the amendment. A
-  change without a safe place (an FM without wind or visibility, more than three codes) leaves all as
-  typed, and the coding check names what is over. `changes_taken_in_at` on the open draft makes the
-  desk say that the base forecast is another one.
+- **What an amendment takes over** (`taf_remaining.py`): the forecast for the hours that are left, or
+  everything as typed when a change has no safe place or groups are out of order around a begun FM.
 - **Never past a newer TAF** (`taf_in_force.stands`): issuing an AMD, amending and cancelling are 409
-  once another TAF for that aerodrome and end of validity was issued later. The three take one
-  advisory lock per organisation before any row (`_one_at_a_time`); keep that order.
-- **In force** (`taf_in_force.py`, the only place that decides it): messages with one `valid_to` are one TAF in its versions, begun 24 h before that end; in force is the begun one that ends last, in the version issued last, and a CNL there means none. The desk has the same rule (`placesOf`); both read the cases in `tests/fixtures/taf_in_force.json`, so change the table first.
-- **Coding findings** (`service_taf.findings_of`, #4102): a draft or checked TAF carries `findings`, what the platform's coding rules say about its text; null for any other TAF. Advice only: no finding, and no fault in the rules, may stop a check or an issue.
-- **Text form**: a period that ends at midnight ends at hour 24 (`1800/1824`); TEMPO, BECMG and PROB times are whole hours, checked on input only so that a stored TAF stays readable; a cancellation reads `TAF AMD <icao> ... CNL` (rows issued before 23 Dec 2026 read `TAF CNL <icao> ...`).
-- **Verification** (`verification_source.py`, #4102): gives issued original TAFs (time and text only, one organisation) to forecast_verification through `src/verification_sources.py`; no author, checker or issuer leaves the module.
-- **IWXXM** (`GET /aviationmet/org/tafs/{id}/iwxxm`, key `aviationmet.tafs.read`): the IWXXM 2025-2 document of an issued TAF, AMD or CNL, built on request from `issued_text` with the platform module `src/iwxxm` (`service_taf.iwxxm_record`; never stored, never sent). A draft or checked TAF is 409; an encoder failure is an invalid record, not a 500. `iwxxm_source_text` maps the older `TAF CNL <icao>` header to `TAF AMD <icao> ... CNL`. Tests `tests/aviationmet/test_taf_iwxxm.py`.
+  once a later message for that aerodrome and end of validity was issued, or once a TAF that ends later
+  has begun, cancelled or not. The three take one advisory lock per organisation before any row
+  (`_one_at_a_time`); keep that order.
+- **In force** (`taf_in_force.py`, the only place that decides it): the begun TAF that ends last, in the version issued last; a CNL there means none. The desk has the same rule (`placesOf`); both read `tests/fixtures/taf_in_force.json`, so change the table first.
+- **Coding findings** (`service_taf.findings_of`, #4102): a draft or checked TAF carries `findings`, what the coding rules say about its text. Advice only: no finding, and no fault in the rules, may stop a check or an issue.
+- **Verification** (`verification_source.py`, #4102): gives issued original TAFs (time and text only, one organisation) to forecast_verification; no author, checker or issuer leaves the module.
+- **IWXXM** (`GET /aviationmet/org/tafs/{id}/iwxxm`): built on request from `issued_text` with `src/iwxxm`; never stored, never sent.
+- How amendments, the text form and IWXXM work: `docs/api/aviationmet-reference.md`, "TAF desk".
 
 ## GMS Pro read (slice 2, owner decision 16 Dec)
 
@@ -112,15 +108,15 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   member, or GMS staff with `gmsdash.guidance.view`); no `aviationmet.*` key.
 - Returns ISSUED TAFs only: status `issued`, type `TAF` or `AMD` (never CNL, draft, checked,
   cancelled, superseded, discarded), the one in force per aerodrome (`taf_in_force.py`: a TAF issued ahead appears when it begins), from the one organisation named by
-  `AVIATIONMET_ISSUER_ORGANISATION_ID` (default `gaa`; empty returns nothing, never another tenant's TAFs). Body `GmsProTaf` carries no user ids or notes; keep it narrow.
+  `AVIATIONMET_ISSUER_ORGANISATION_ID` (default `gaa`; empty returns nothing). Body `GmsProTaf` carries no user ids or notes; keep it narrow.
   Warnings, briefings and METAR are not exposed.
 
 ## Plain-language summary (public, off by default; owner 19 Dec)
 
-- `GET /aviationmet/public/aerodrome-weather` (`summary_router.py`, zone `public`, 600/min per IP; the second non-`org` route): the current TGPY TAF (`service_taf`, same issuer rule as GMS Pro) and METAR (`src.aerodrome_reports`, never a new fetch) as issued, plus `summary_status` and `summary` (`summary.py`). The page `/services/aviation/metar-taf` always shows the official reports beside it.
+- `GET /aviationmet/public/aerodrome-weather` (`summary_router.py`, zone `public`, 600/min per IP; the second non-`org` route): the current TGPY TAF (`service_taf`, same issuer rule as GMS Pro) and METAR (`src.aerodrome_reports`, never a new fetch) as issued, plus `summary_status` and `summary` (`summary.py`).
 - **Off unless** flag `aviationmet-plain-summary` is on AND `AVIATIONMET_ANTHROPIC_API_KEY` is set; otherwise `summary` is null and nothing is called. Never a summary of a missing or expired report (METAR current 90 min, TAF to `valid_to`).
-- **A read never calls the model:** it returns stored or `pending` and queues the pair in Redis; the worker job `generate_summaries` (15 s) writes it. One billed attempt per distinct pair: cache by sha256 of the normalised texts (TTL to the earlier expiry, at most 12 h, at least 1 s), a Redis lock, a daily cap of attempts (`AVIATIONMET_SUMMARY_DAILY_CALL_CAP`, 200; the client makes no retries) and a short memory of a refused or rejected pair. No Redis means no call. A fault never hides the reports.
-- `summary_client.py` is the only Anthropic caller (`claude-opus-5-5`, effort low, structured output, refusal fallback, `stop_reason` checked first; errors give no summary). `summary_check.py` rejects any number not in the reports, any advice wording, and (`summary_phenomena.py`, #4492) a hazard word the reports do not state or a significant phenomenon they state that the summary omits (TS, CB, SQ, GR, FC, VA, WS, `+` groups, visibility under 1000 m, ceiling under 500 ft; a negated mention counts as neither). Tests mock the client; never run `scripts/eval_taf_summary.py` without the owner (billed).
+- **A read never calls the model:** it returns stored or `pending` and queues the pair in Redis; the worker job `generate_summaries` writes it. One billed attempt per distinct pair, under a daily cap (`AVIATIONMET_SUMMARY_DAILY_CALL_CAP`); no Redis means no call. A fault never hides the reports.
+- `summary_client.py` is the only Anthropic caller. `summary_check.py` and `summary_phenomena.py` (#4492) reject a summary with a number or hazard the reports do not state, a significant one it omits, or advice. Tests mock the client; never run `scripts/eval_taf_summary.py` without the owner (billed).
 - Owner runbook and cost: `docs/operations/aviation-plain-summary.md`; reference: `docs/api/aviationmet-reference.md`.
 
 ## Tests

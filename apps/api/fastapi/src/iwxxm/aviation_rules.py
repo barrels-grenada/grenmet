@@ -1496,6 +1496,21 @@ def _validate_taf(
     groups = 0
     spans: list[_Span] = []
     prevailing = _change_state(base, NO_WEATHER)
+    latest = 0  # start of the latest group so far, in minutes
+
+    def check_order(name: str, start: int) -> None:
+        """TEMPO, BECMG and PROB groups alone say the same in any order."""
+        nonlocal latest
+        if start < latest and last_fm is not None:
+            r.warn(
+                "group_order",
+                "This group begins before one that is written before it. An FM group "
+                "ends every group written before it: enter the groups in order of time.",
+                name,
+            )
+        # Not one outside the validity: a day before it reads as a day of the next month.
+        if window and start < window[1] * 60:
+            latest = max(latest, start)
 
     def check_change(group: str, section: _Section, *, replaces: bool) -> None:
         nonlocal prevailing
@@ -1533,9 +1548,12 @@ def _validate_taf(
                         "FM time lies outside the TAF validity.",
                         token,
                     )
-                if last_fm is not None and start * 60 + minute <= last_fm:
+                begins = start * 60 + minute
+                before, last_fm = last_fm, begins
+                if before is not None and begins <= before:
                     r.error("fm_order", "FM groups follow in time order.", token)
-                last_fm = start * 60 + minute
+                else:
+                    check_order(token, begins)
             i = _taf_elements(r, tokens, i, section, base=False)
             _taf_complete(r, section, token)
             name = token
@@ -1560,6 +1578,8 @@ def _validate_taf(
             name = f"{group} {tokens[i]}" if TAF_PERIOD.match(tokens[i]) else group
             i += 1
             i = _taf_elements(r, tokens, i, section, base=False)
+            if start_hour is not None:
+                check_order(name, start_hour * 60)
             if start_hour is not None and end_hour is not None:
                 _check_overlap(
                     r,

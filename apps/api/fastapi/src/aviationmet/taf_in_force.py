@@ -14,7 +14,7 @@ Both are tested with ``tests/fixtures/taf_in_force.json``.
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.utils.datetime import utc_now
@@ -54,18 +54,22 @@ async def in_force(
 
 
 async def stands(session: AsyncSession, taf: Taf) -> bool:
-    """Whether an issued message is the version that counts for its TAF. It no longer is
-    once another one for the same aerodrome and end of validity was issued after it."""
+    """Whether an issued message still counts, now or when its TAF begins. It no longer
+    does once another one for the same aerodrome and end of validity was issued after it,
+    or once a TAF that ends later has begun, also when that one was cancelled."""
     newest = await session.scalar(
         select(Taf.id)
         .where(
             Taf.organisation_id == taf.organisation_id,
             Taf.aerodrome == taf.aerodrome,
-            Taf.valid_to == taf.valid_to,
+            or_(
+                Taf.valid_to == taf.valid_to,
+                and_(Taf.valid_to > taf.valid_to, Taf.valid_to <= utc_now() + VALIDITY),
+            ),
             Taf.status == TafStatus.ISSUED.value,
             Taf.issued_at.is_not(None),
         )
-        .order_by(*_STANDING_FIRST)
+        .order_by(Taf.valid_to.desc(), *_STANDING_FIRST)
         .limit(1)
     )
     return newest == taf.id

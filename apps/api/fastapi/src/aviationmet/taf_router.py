@@ -241,7 +241,8 @@ async def check_taf(
         "Needs a check by a different person (403 when the issuer is the "
         "checker). Records the issue time and the lead time; issuing an AMD "
         "supersedes the TAF it amends and records the delta. An AMD is refused "
-        "(409) once a newer TAF was issued for the same aerodrome and period."
+        "(409) once a newer TAF was issued for the same aerodrome and period, or the "
+        "next TAF has begun."
     ),
     operation_id="aviationmetIssueTaf",
     responses=WRITE_ERRORS,
@@ -266,8 +267,8 @@ async def issue_taf(*, session: SessionDep, org: Issuer, taf_id: str) -> Any:
         "and a group under way begins with the amendment. Edit, check and issue "
         "it as any draft. One open amendment per TAF (409); only an issued or "
         "cancelled TAF that has not ended and that no newer TAF for the same "
-        "period follows. The amendment of a cancelled TAF replaces the "
-        "cancellation."
+        "period or begun next TAF has replaced. The amendment of a cancelled TAF "
+        "replaces the cancellation."
     ),
     operation_id="aviationmetAmendTaf",
     responses=WRITE_ERRORS,
@@ -293,7 +294,7 @@ async def amend_taf(
     summary="Cancel an issued TAF (CNL)",
     description=(
         "Withdraws an issued TAF that has not ended and that no newer TAF for the "
-        "same period follows (409). Returns the CNL message, "
+        "same period or begun next TAF has replaced (409). Returns the CNL message, "
         "issued at once and archived; the TAF becomes `cancelled`."
     ),
     operation_id="aviationmetCancelTaf",

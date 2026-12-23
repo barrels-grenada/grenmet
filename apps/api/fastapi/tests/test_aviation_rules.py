@@ -481,6 +481,42 @@ def test_taf_fm_groups() -> None:
     assert "change_outside" in errors(fm.replace("FM190200", "FM192200"), "TAF")
 
 
+@pytest.mark.parametrize(
+    ("groups", "named"),
+    [
+        ("TEMPO 1814/1816 3000 SHRA FM181200 12018KT 9999 SCT020", "FM181200"),
+        (
+            "FM181200 12018KT 9999 SCT020 BECMG 1810/1812 4000 BR",
+            "BECMG 1810/1812",
+        ),
+        ("FM181230 12018KT 9999 SCT020 TEMPO 1812/1814 3000 SHRA", "TEMPO 1812/1814"),
+        # In order, begun together, or without an FM: nothing to say.
+        ("FM181200 12018KT 9999 SCT020 TEMPO 1814/1816 3000 SHRA", None),
+        ("TEMPO 1812/1816 3000 SHRA FM181200 12018KT 9999 SCT020", None),
+        ("TEMPO 1814/1816 3000 SHRA BECMG 1810/1812 12018KT", None),
+        # The day before the validity is named as outside; the group after it is in order.
+        ("FM172300 12018KT 9999 SCT020 TEMPO 1814/1816 3000 SHRA", None),
+        (
+            "TEMPO 1814/1816 3000 SHRA BECMG 1810/1812 12018KT "
+            "FM181800 09010KT 9999 FEW020",
+            None,
+        ),
+    ],
+)
+def test_taf_groups_around_an_fm_are_in_order_of_time(
+    groups: str, named: str | None
+) -> None:
+    text = f"TAF TGPY 180400Z 1806/1906 09010KT 9999 FEW020 {groups}="
+    issued = datetime(2026, 12, 18, 4, tzinfo=UTC)
+    found = [
+        i
+        for i in validate_aviation("TAF", "TGPY", text, issued_at=issued)
+        if i.code == "group_order"
+    ]
+    assert [i.group for i in found] == ([named] if named else [])
+    assert all(i.severity == "warning" for i in found)
+
+
 def test_taf_prob_groups() -> None:
     prob = TAF.replace("TEMPO 1810/1814", "PROB30 TEMPO 1810/1814")
     assert errors(prob, "TAF") == set()

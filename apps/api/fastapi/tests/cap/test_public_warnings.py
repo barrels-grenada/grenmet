@@ -511,7 +511,7 @@ async def _seed_published(
     await db.commit()
 
 
-async def test_warning_query_loads_only_alerts_in_effect(
+async def test_warning_query_loads_only_alerts_that_are_not_over(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Published alerts never move to EXPIRED by themselves, so the query must
@@ -555,11 +555,12 @@ async def test_warning_query_loads_only_alerts_in_effect(
 
     assert active in loaded
     assert expired not in loaded
-    assert not_yet not in loaded
     shown = [item.identifier for group in result.groups for item in group.alerts]
     assert active in shown
     assert expired not in shown
     assert not_yet not in shown
+    # It is loaded only to be named apart, with its start.
+    assert [item.identifier for item in result.later] == [not_yet]
 
 
 @pytest.mark.no_db_reset

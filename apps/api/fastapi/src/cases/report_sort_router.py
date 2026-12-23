@@ -48,6 +48,7 @@ def _report(row: report_sorting.Row) -> PublicReportEntry:
         place_id=report.place_id,
         place_name=row.place_name,
         has_contact=report.reporter_contact is not None,
+        contact_removed_at=report.contact_removed_at,
         photo_file_id=str(report.photo_file_id) if report.photo_file_id else None,
         case_id=report.case_id,
         case_reference=row.case_reference,

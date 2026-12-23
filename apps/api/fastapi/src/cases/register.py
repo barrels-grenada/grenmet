@@ -14,6 +14,7 @@ DOMAIN = Domain(
     schemas=("cases",),
     model_modules=("src.cases.models", "src.cases.hazard_models"),
     upload_references=("src.cases.hazard_models:PublicReport.photo_file_id",),
+    worker_modules=("src.cases.report_alerts",),
     registrations=(
         "src.cases.audit",
         "src.cases.record_links",
@@ -24,6 +25,11 @@ DOMAIN = Domain(
         WorkerJob(
             "src.cases.jobs:remind_overdue_case_actions",
             cron={"hour": {11}, "minute": {30}},
+        ),
+        # Name, contact and photo of sorted reports past their period, 03:20 UTC.
+        WorkerJob(
+            "src.cases.jobs:remove_expired_report_contacts",
+            cron={"hour": {3}, "minute": {20}},
         ),
     ),
     permissions=(

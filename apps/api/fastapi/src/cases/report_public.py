@@ -37,6 +37,7 @@ from src.storage import service as storage
 from src.storage.models import OrgUpload, UploadStatus
 from src.utils.datetime import utc_now
 
+from . import report_alerts
 from .exceptions import (
     PublicNotAvailableError,
     PublicPhotoUnavailableError,
@@ -309,17 +310,18 @@ async def save_report(
             )
         )
         await session.flush()
-    session.add(
-        PublicReport(
-            organisation_id=place.organisation_id,
-            programme=place.programme,
-            place_id=place.place_id,
-            words=submission.words,
-            where_detail=submission.where,
-            occurred_at=submission.when,
-            reporter_name=name,
-            reporter_contact=contact,
-            photo_file_id=photo.upload_id if photo else None,
-        )
+    report = PublicReport(
+        organisation_id=place.organisation_id,
+        programme=place.programme,
+        place_id=place.place_id,
+        words=submission.words,
+        where_detail=submission.where,
+        occurred_at=submission.when,
+        reporter_name=name,
+        reporter_contact=contact,
+        photo_file_id=photo.upload_id if photo else None,
     )
+    session.add(report)
     await session.flush()
+    # The bell is the worker's work: one message, written with the report.
+    await report_alerts.enqueue_arrival(session, report)

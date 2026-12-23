@@ -51,11 +51,15 @@ def _place(place: ReportPlace) -> ReportPlacePublic:
 def _settings(row: ReportSettings | None) -> ReportSettingsPublic:
     if row is None:
         return ReportSettingsPublic(
-            allow_public=False, allow_anonymous=False, updated_at=None
+            allow_public=False,
+            allow_anonymous=False,
+            contact_kept_months=report_places.DEFAULT_KEPT_MONTHS,
+            updated_at=None,
         )
     return ReportSettingsPublic(
         allow_public=row.allow_public,
         allow_anonymous=row.allow_anonymous,
+        contact_kept_months=row.contact_kept_months,
         updated_at=row.updated_at,
     )
 

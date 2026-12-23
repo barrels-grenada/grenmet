@@ -4,9 +4,10 @@ Readable by that organisation's admins and owners, who hold every incidents key,
 and by platform superusers (``src/organisations/audit.py``, the platform's support
 access; private note text is visible there although the incidents routes refuse
 them). Status, lock and reopening changes are what a review needs on record, so
-nothing is excluded. A person's ``treatment`` and ``treated_by`` are kept in the history
-without their values (the redaction word stands in): it records that they changed,
-who changed them and when, never what they said.
+nothing is excluded. A person's ``injury_notes``, ``treatment`` and ``treated_by`` are
+kept in the history without their values (the redaction word stands in): it records that
+they changed, who changed them and when, never what they said. Entries written before
+``injury_notes`` joined the list keep what they hold; they are not rewritten.
 """
 
 from src.audit import registry
@@ -40,9 +41,9 @@ def register() -> None:
             "treated_by",
             "statement",
         ),
-        # Treatment is health data and the trail outlives the record: the history
-        # says that it changed, who and when, never what it said.
-        without_values=("treatment", "treated_by"),
+        # Injury notes and treatment are health data and the trail outlives the
+        # record: the history says that it changed, who and when, never what it said.
+        without_values=("injury_notes", "treatment", "treated_by"),
         label="Incident person",
     )
     for model, record_type, label in (

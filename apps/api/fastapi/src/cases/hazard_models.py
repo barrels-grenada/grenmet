@@ -159,6 +159,9 @@ class HazardClassSeed(Base):
     __tablename__ = "hazard_class_seed"
     __table_args__ = (
         sa.CheckConstraint(_PROGRAMME_CHECK, name="programme"),
+        sa.CheckConstraint(
+            "contact_kept_months BETWEEN 1 AND 60", name="contact_kept_months"
+        ),
         {"schema": SCHEMA},
     )
 
@@ -449,6 +452,8 @@ class ReportSettings(Base):
     programme: Mapped[str] = mapped_column(String(30), primary_key=True)
     allow_public: Mapped[bool] = mapped_column(default=False)
     allow_anonymous: Mapped[bool] = mapped_column(default=False)
+    #: Months after sorting that a report's name, contact and photo are kept.
+    contact_kept_months: Mapped[int] = mapped_column(default=12, server_default="12")
     updated_by: Mapped[uuid.UUID]
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -536,7 +541,19 @@ class PublicReport(Base):
         ),
         sa.Index("public_report_place_idx", "place_id"),
         sa.Index("public_report_case_idx", "case_id"),
+        sa.CheckConstraint(
+            "contact_removed_at IS NULL OR (reporter_name IS NULL "
+            "AND reporter_contact IS NULL AND photo_file_id IS NULL)",
+            name="removed_state",
+        ),
         sa.Index("public_report_photo_idx", "photo_file_id"),
+        sa.Index(
+            "public_report_retention_idx",
+            "sorted_at",
+            postgresql_where=sa.text(
+                "sorted_at IS NOT NULL AND contact_removed_at IS NULL"
+            ),
+        ),
         {"schema": SCHEMA},
     )
 
@@ -564,4 +581,6 @@ class PublicReport(Base):
     close_reason: Mapped[str | None] = mapped_column(String(1000))
     sorted_by: Mapped[uuid.UUID | None]
     sorted_at: Mapped[datetime | None]
+    #: When the retention job removed the name, contact and photo.
+    contact_removed_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)

@@ -406,6 +406,12 @@ def upgrade() -> None:
         sa.Column("programme", sa.String(30), nullable=False),
         sa.Column("allow_public", sa.Boolean(), nullable=False),
         sa.Column("allow_anonymous", sa.Boolean(), nullable=False),
+        sa.Column(
+            "contact_kept_months",
+            sa.Integer(),
+            nullable=False,
+            server_default="12",
+        ),
         sa.Column("updated_by", sa.Uuid(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.PrimaryKeyConstraint(
@@ -418,6 +424,10 @@ def upgrade() -> None:
             ondelete="CASCADE",
         ),
         sa.CheckConstraint(_PROGRAMME, name=op.f("report_settings_programme_check")),
+        sa.CheckConstraint(
+            "contact_kept_months BETWEEN 1 AND 60",
+            name=op.f("report_settings_contact_kept_months_check"),
+        ),
         schema=SCHEMA,
     )
     op.create_table(
@@ -477,6 +487,7 @@ def upgrade() -> None:
         sa.Column("close_reason", sa.String(1000), nullable=True),
         sa.Column("sorted_by", sa.Uuid(), nullable=True),
         sa.Column("sorted_at", sa.DateTime(), nullable=True),
+        sa.Column("contact_removed_at", sa.DateTime(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
             ["organisation_id"],
@@ -537,6 +548,11 @@ def upgrade() -> None:
             "(status = 'closed') = (close_reason IS NOT NULL)",
             name=op.f("public_report_close_state_check"),
         ),
+        sa.CheckConstraint(
+            "contact_removed_at IS NULL OR (reporter_name IS NULL "
+            "AND reporter_contact IS NULL AND photo_file_id IS NULL)",
+            name=op.f("public_report_removed_state_check"),
+        ),
         schema=SCHEMA,
     )
     op.create_index(
@@ -559,6 +575,15 @@ def upgrade() -> None:
     )
     op.create_index(
         "public_report_photo_idx", "public_report", ["photo_file_id"], schema=SCHEMA
+    )
+    op.create_index(
+        "public_report_retention_idx",
+        "public_report",
+        ["sorted_at"],
+        schema=SCHEMA,
+        postgresql_where=sa.text(
+            "sorted_at IS NOT NULL AND contact_removed_at IS NULL"
+        ),
     )
 
 

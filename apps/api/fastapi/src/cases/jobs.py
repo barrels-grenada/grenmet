@@ -26,3 +26,16 @@ async def remind_overdue_case_actions(_ctx: dict[str, Any]) -> int:
     async with async_session_factory() as session:
         result = await overdue.remind_overdue_actions(session, today=today)
         return result.notified
+
+
+@monitored(schedule="20 3 * * *", checkin_margin=30, max_runtime=30)
+async def remove_expired_report_contacts(_ctx: dict[str, Any]) -> int:
+    """Remove the name, contact and photo of reports sorted longer ago than the
+    organisation keeps them (12 months unless set). 03:20 UTC. Safe to rerun."""
+    from src.database import async_session_factory
+
+    from . import report_retention
+
+    async with async_session_factory() as session:
+        result = await report_retention.remove_expired_contacts(session)
+        return result.removed

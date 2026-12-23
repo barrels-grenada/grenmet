@@ -14,6 +14,9 @@ class ReportSettingsPublic(BaseModel):
 
     allow_public: bool
     allow_anonymous: bool
+    #: Months after sorting that a report's name, contact and photo are kept (12 until
+    #: the organisation sets it).
+    contact_kept_months: int
     updated_at: UtcDateTime | None
 
 
@@ -22,6 +25,8 @@ class ReportSettingsUpdate(BaseModel):
     allow_public: bool
     #: May they stay anonymous. When not, a name and a contact are required.
     allow_anonymous: bool
+    #: Not sent: unchanged (12 for a new row). 1 to 60 months after a report is sorted.
+    contact_kept_months: int | None = Field(default=None, ge=1, le=60)
 
 
 class ReportPlaceCreate(BaseModel):
@@ -143,6 +148,8 @@ class PublicReportEntry(BaseModel):
     place_id: str
     place_name: str
     has_contact: bool
+    #: When the name, contact and photo were removed after the period; null before.
+    contact_removed_at: UtcDateTime | None
     photo_file_id: str | None
     case_id: str | None
     case_reference: str | None

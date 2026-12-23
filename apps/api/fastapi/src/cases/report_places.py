@@ -23,6 +23,8 @@ from .report_schemas import ReportPlaceCreate, ReportPlaceUpdate, ReportSettings
 
 #: The most places one organisation keeps for a programme.
 MAX_PLACES = 200
+#: Months a sorted report keeps its name, contact and photo, until set otherwise.
+DEFAULT_KEPT_MONTHS = 12
 
 
 async def get_settings(
@@ -51,12 +53,15 @@ async def set_settings(
             programme=programme.value,
             allow_public=payload.allow_public,
             allow_anonymous=payload.allow_anonymous,
+            contact_kept_months=payload.contact_kept_months or DEFAULT_KEPT_MONTHS,
             updated_by=actor.id,
         )
         session.add(row)
     else:
         row.allow_public = payload.allow_public
         row.allow_anonymous = payload.allow_anonymous
+        if payload.contact_kept_months is not None:
+            row.contact_kept_months = payload.contact_kept_months
         row.updated_by = actor.id
     await session.flush()
     return row

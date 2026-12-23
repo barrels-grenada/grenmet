@@ -7,6 +7,7 @@ import type {
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import {
   CircleAlert,
@@ -41,6 +42,8 @@ export type SaveStatus =
   | "rejected"
   /** The check before saving gave no answer. */
   | "unchecked"
+  /** Pressed without signal: nothing left this page. */
+  | "offline"
   | "error";
 
 /** Save and approve in one step; notes (warnings) ask for a confirmation first. */
@@ -707,6 +710,11 @@ export function ERegisterWorkbook({
                 The checks could not run. Try again.
               </p>
             )}
+          {saveStatus === "offline" && (
+            <p className="text-destructive text-xs" role="alert">
+              {NOT_SENT}
+            </p>
+          )}
           {saveStatus === "error" && (
             <p className="text-destructive text-xs" role="alert">
               Draft could not be saved. Check the API and try again.

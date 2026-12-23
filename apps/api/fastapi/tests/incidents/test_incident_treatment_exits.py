@@ -135,9 +135,13 @@ async def test_audit_marks_it_sensitive(
         if c["field"] in {"treatment", "treated_by"}
     ]
     assert changes
-    # Every stored change of the two fields carries the sensitive flag, so the
-    # history shows its value only to a holder of the audit's sensitive key.
     assert all(c["sensitive"] is True for c in changes)
+    # The trail keeps that it changed, never what it said.
+    stored = str([row.changes for row in rows])
+    for word in (*WORDS, "Changed to"):
+        assert word not in stored
+    assert all(c["old"] in (None, "[redacted]") for c in changes)
+    assert all(c["new"] in (None, "[redacted]") for c in changes)
 
 
 async def _first_incident(db: AsyncSession, team: People) -> str:

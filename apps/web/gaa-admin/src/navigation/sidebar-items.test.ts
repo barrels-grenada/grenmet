@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   allSidebarItems,
   HIDDEN_SIDEBAR_ITEM_IDS,
+  offNavSearchEntries,
   sidebarItems,
   visibleSidebarGroups,
 } from "./sidebar-items";
@@ -40,6 +41,29 @@ describe("sidebar visibility", () => {
     ]) {
       expect(shown).toContain(id);
     }
+  });
+
+  it("lists the products in order, with one TAF entry", () => {
+    const products = sidebarItems.find((group) => group.label === "Products");
+    expect(products?.items.map((item) => item.title)).toEqual([
+      "wxRegister",
+      "WxWatch",
+      "Forecasts",
+      "TAF",
+      "Aviation warnings",
+      "Alerts",
+      "NHC Products",
+    ]);
+    expect(products?.items.find((item) => item.id === "taf")).toMatchObject({
+      url: "/wxproducts/taf",
+      activePrefixes: ["/wxproducts/aviation"],
+    });
+  });
+
+  it("keeps the pages that left the menu findable in search", () => {
+    expect(offNavSearchEntries.map((entry) => entry.url)).toEqual(
+      expect.arrayContaining(["/wxproducts/climate", "/wxproducts/aviation"])
+    );
   });
 
   it("links Organisation settings to /roles (#4203)", () => {

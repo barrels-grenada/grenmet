@@ -20,6 +20,7 @@ This file holds the invariants. How each feature works is in [`docs/web/gaa-admi
 - **One toaster:** call `toast()` (sonner) from client code; the only `<Toaster />` is `AppToaster` in the root layout.
 - **Change history:** the API applies record access and masking; never re-derive either client-side.
 - **CAP is retired here (#2277):** warnings are issued only in the CAP desk (`apps/web/cap`, ADR-0054); `src/proxy.ts` redirects `/cap/*` to it.
+- **One TAF menu item:** `/wxproducts/taf` (title TAF) links to the plain-text composer at `/wxproducts/aviation`, which must stay reachable while the TAF desk is off. The Climate Bulletin has no menu item: it opens from Climate & Data.
 - **Aviation warnings and TAF desks** are off in production until GMS names its approvers and the keys are granted; a check by a second person only when the organisation turns the rule on; never issue on your own check. Rules in `lib/aviationmet/` mirror the API.
 - **Shared shell (owner, 19 Dec 2026):** the portal uses `AdminShell` from `@barrelsgd/admin-kit` through `src/components/layout/gms-admin-shell.tsx`; navigation is `src/navigation/sidebar-items.tsx`. Change the shell in the kit, not here (`docs/web/admin-kit.md`).
 - **Salesbus** keeps its own `CartProvider`, scoped via `(admin)/salesbus/layout.tsx`, inside the shared shell; do not lift its state into a shared provider.

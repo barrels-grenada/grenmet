@@ -136,28 +136,19 @@ const allSidebarItems: AdminNavGroup[] = [
         icon: <CloudSun />,
       },
       {
-        id: "climate-bulletin",
-        title: "Climate Bulletin",
-        url: "/wxproducts/climate",
-        icon: <CalendarDays />,
-      },
-      {
-        id: "taf-metar",
-        title: "TAF/Metar Composer",
-        url: "/wxproducts/aviation",
+        // One entry for both: the plain-text composer is linked from this page,
+        // and stays usable while the structured desk is off.
+        id: "taf",
+        title: "TAF",
+        url: "/wxproducts/taf",
         icon: <Plane />,
+        activePrefixes: ["/wxproducts/aviation"],
       },
       {
         id: "aviation-warnings",
         title: "Aviation warnings",
         url: "/wxproducts/warnings",
         icon: <AlertTriangle />,
-      },
-      {
-        id: "aviation-taf-desk",
-        title: "TAF desk",
-        url: "/wxproducts/taf",
-        icon: <FileText />,
       },
       {
         id: "bulletin-marine",
@@ -309,11 +300,25 @@ export const sidebarItems: NavGroup[] = visibleSidebarGroups(allSidebarItems);
 export { allSidebarItems };
 
 /**
- * Reachable pages that are deliberately not in the sidebar: configuration and
- * exports, launched from the HR dashboard. They stay findable in the search
- * palette, so leaving the nav does not mean leaving the product.
+ * Reachable pages that are deliberately not in the sidebar, each launched from
+ * a page that is. They stay findable in the search palette, so leaving the nav
+ * does not mean leaving the product.
  */
 export const offNavSearchEntries: readonly AdminSearchEntry[] = [
+  {
+    group: "Products",
+    icon: <CalendarDays />,
+    id: "climate-bulletin",
+    label: "Climate Bulletin",
+    url: "/wxproducts/climate",
+  },
+  {
+    group: "Products",
+    icon: <Plane />,
+    id: "taf-metar",
+    label: "TAF / METAR Composer",
+    url: "/wxproducts/aviation",
+  },
   {
     group: "Human Resources",
     icon: <LayoutGrid />,

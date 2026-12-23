@@ -6,22 +6,22 @@ import { Prose } from "@/components/pages/prose";
 export const metadata = {
   title: "Exercises and drills",
   description:
-    "How the Grenada Meteorological Service marks test warnings during exercises so they are never mistaken for real ones.",
+    "How practice messages of the Grenada Meteorological Service are labelled on this site.",
 };
 
 export default function ExercisePage() {
   return (
     <>
       <PageHeader
-        description="How test warnings are marked during exercises."
+        description="How practice messages are labelled."
         title="Exercises and drills"
       />
-      <PageSection heading="Test messages are always marked">
+      <PageSection heading="How to tell a practice message">
         <Prose
           paragraphs={[
-            "During an exercise, every message the Grenada Meteorological Service issues carries the word EXERCISE at the start of the headline, in the message body, and in the structured CAP status field. Warning pages on this site display an exercise banner for the whole duration.",
-            "A test warning is never issued without those markings. If you see a warning without them, treat it as real.",
-            "Exercise messages are also flagged in the machine-readable feed, so broadcasters and alerting apps can suppress or label them automatically rather than relying on someone reading the text.",
+            "A practice message has the status Exercise or Test. The alerts page labels it “Exercise: not a live warning” or “Test: not a live warning”.",
+            "The headline and the text of a practice message can read like those of a real warning, so look for the label. If in doubt, treat it as real.",
+            "Our RSS and GeoJSON feeds carry real warnings only. Practice messages are left out of them.",
           ]}
         />
       </PageSection>

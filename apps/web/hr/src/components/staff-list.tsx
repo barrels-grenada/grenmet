@@ -1,7 +1,11 @@
 import type { StaffSetup } from "@barrelsgd/api-client";
 import type { Route } from "next";
 import Link from "next/link";
-import { StaffFact, StaffStatusBadge } from "@/components/staff-status";
+import {
+  HrDetailsFact,
+  StaffFact,
+  StaffStatusBadge,
+} from "@/components/staff-status";
 
 /**
  * Read-only staff list for an HR administrator. Each row names the person, links
@@ -26,7 +30,7 @@ export function StaffList({
             >
               {member.name}
             </Link>
-            <StaffStatusBadge status={member.status} />
+            <StaffStatusBadge member={member} />
           </div>
           <p className="text-muted-foreground text-sm break-all">
             {member.email}
@@ -48,10 +52,7 @@ export function StaffList({
                 member.registration_pending ? "approval needed" : "approved"
               }
             />
-            <StaffFact
-              label="HR details"
-              value={member.employment_ready ? "ready" : "incomplete"}
-            />
+            <HrDetailsFact member={member} />
             <StaffFact
               label="Employee number"
               value={member.employee_number ?? "not set"}

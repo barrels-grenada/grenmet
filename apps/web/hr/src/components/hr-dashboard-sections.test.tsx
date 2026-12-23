@@ -121,7 +121,8 @@ describe("RosterGaps", () => {
           ok: true,
           value: {
             date: "2026-12-19",
-            departmentsTotal: 20,
+            departmentsRead: 59,
+            departmentsTotal: 61,
             failed: 1,
             rows: [
               {
@@ -146,9 +147,54 @@ describe("RosterGaps", () => {
     expect(screen.getByText("1 away")).toBeInTheDocument();
     expect(screen.getByText("Full")).toBeInTheDocument();
     expect(screen.getByText("Sat 19 Dec")).toBeInTheDocument();
-    const notes = screen.getAllByRole("status").map((n) => n.textContent);
-    expect(notes).toContain("Showing 12 of 20 departments.");
-    expect(notes).toContain("One department could not be read.");
+    const note = screen.getByRole("status");
+    expect(note).toHaveTextContent("Showing 59 of 61 departments.");
+    expect(note).toHaveTextContent("One department could not be read.");
+  });
+
+  it.each([
+    { departmentsRead: 16, departmentsTotal: 17, failed: 1 },
+    { departmentsRead: 60, departmentsTotal: 61, failed: 0 },
+  ])("shows partial cover with no shifts ($departmentsRead read)", (counts) => {
+    const { departmentsRead, departmentsTotal } = counts;
+    render(
+      <RosterGaps
+        load={{
+          ok: true,
+          value: { date: "2026-12-19", ...counts, rows: [] },
+        }}
+        rosterHref="/x"
+      />
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      `Showing ${departmentsRead} of ${departmentsTotal} departments.`
+    );
+    expect(screen.queryByText("No shifts today")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("No one is rostered to work today.")
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not say no one is on duty when there is no department to read", () => {
+    render(
+      <RosterGaps
+        load={{
+          ok: true,
+          value: {
+            date: "2026-12-19",
+            departmentsRead: 0,
+            departmentsTotal: 0,
+            failed: 0,
+            rows: [],
+          },
+        }}
+        rosterHref="/x"
+      />
+    );
+    expect(screen.getByText("No departments to show")).toBeInTheDocument();
+    expect(
+      screen.queryByText("No one is rostered to work today.")
+    ).not.toBeInTheDocument();
   });
 
   it("says when no one is rostered", () => {
@@ -158,6 +204,7 @@ describe("RosterGaps", () => {
           ok: true,
           value: {
             date: "2026-12-19",
+            departmentsRead: 1,
             departmentsTotal: 1,
             failed: 0,
             rows: [],

@@ -53,7 +53,7 @@ const ADA = {
   mailbox_ready: true,
   email_verified: true,
   employment_ready: true,
-  status: "active",
+  status: "ready",
   account_active: true,
   registration_pending: false,
   employee_number: "E-100",
@@ -129,7 +129,7 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
     const access = screen.getByRole("heading", {
       name: "Account and access",
     });
-    expect(access.parentElement).toHaveTextContent("Active");
+    expect(access.parentElement).toHaveTextContent("HR details ready");
     expect(access.parentElement).toHaveTextContent("Account:enabled");
     expect(access.parentElement).toHaveTextContent("Email:verified");
     expect(access.parentElement).toHaveTextContent("Staff access:approved");
@@ -158,16 +158,59 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
       record: {
         ...ADA,
         end_date: "2026-11-30",
+        status: "inactive",
+        employment_ready: false,
         employment_status: "TERMINATED",
       },
     });
     render(await StaffRecordPage(params("gaa", ADA_ID)));
 
     expect(screen.getByText("30 November 2026")).toBeInTheDocument();
+    expect(screen.getByText("Offboarded")).toBeInTheDocument();
     expect(screen.getAllByText("Ended").length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Employment status")).toHaveValue(
       "TERMINATED"
     );
+  });
+
+  it.each(["INACTIVE", "TERMINATED"] as const)(
+    "never calls a full record incomplete when the employment is %s",
+    async (employment_status) => {
+      givenOrganisations();
+      vi.mocked(loadStaffRecord).mockResolvedValue({
+        ok: true,
+        // What the API sends: "draft" covers an employment that is not active.
+        record: {
+          ...ADA,
+          employment_ready: false,
+          employment_status,
+          status: "draft",
+        },
+      });
+      render(await StaffRecordPage(params("gaa", ADA_ID)));
+      expect(screen.getByText("Employment not active")).toBeInTheDocument();
+      const access = screen.getByRole("heading", {
+        name: "Account and access",
+      });
+      expect(access.parentElement).toHaveTextContent("HR details:ready");
+      expect(access.parentElement).not.toHaveTextContent("incomplete");
+    }
+  );
+
+  it("distinguishes incomplete HR details from active employment", async () => {
+    givenOrganisations();
+    vi.mocked(loadStaffRecord).mockResolvedValue({
+      ok: true,
+      record: {
+        ...ADA,
+        employee_number: null,
+        employment_ready: false,
+        status: "draft",
+      },
+    });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    expect(screen.getByText("HR details incomplete")).toBeInTheDocument();
+    expect(screen.getByLabelText("Employment status")).toHaveValue("ACTIVE");
   });
 
   it("says a supervisor who is not on this staff list is set, without showing a raw id", async () => {

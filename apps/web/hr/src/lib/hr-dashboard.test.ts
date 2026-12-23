@@ -46,6 +46,7 @@ const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   server.resetHandlers();
+  vi.restoreAllMocks();
   vi.mocked(reportError).mockClear();
 });
 afterAll(() => server.close());
@@ -109,19 +110,48 @@ describe("loadLeaveWaiting", () => {
   });
 });
 
+function departments(count: number) {
+  const data = Array.from({ length: count }, (_, i) => ({
+    id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+    organisation_id: ORG_ID,
+    code: `D${i + 1}`,
+    name: `Department ${i + 1}`,
+  }));
+  server.use(
+    http.get(`${BASE}/departments`, () => HttpResponse.json({ data, count }))
+  );
+  return data;
+}
+
 describe("loadRosterCover", () => {
-  it("reads today for each department and counts who is away", async () => {
+  it("finds the only shift in department 17, six reads at a time", async () => {
+    const list = departments(17);
     let seen: URL | undefined;
+    const roster = await import("@/lib/hr-roster");
+    const read = roster.loadRosterWindow;
+    let active = 0;
+    let peak = 0;
+    const reads = vi
+      .spyOn(roster, "loadRosterWindow")
+      .mockImplementation((token, range) => {
+        active += 1;
+        peak = Math.max(peak, active);
+        return read(token, range).finally(() => {
+          active -= 1;
+        });
+      });
     server.use(
-      http.get(`${BASE}/departments`, () => HttpResponse.json(DEPARTMENTS)),
       http.get(`${BASE}/rosters/assignments`, ({ request }) => {
         seen = new URL(request.url);
+        if (seen.searchParams.get("department_id") !== list.at(-1)?.id) {
+          return HttpResponse.json({ data: [], count: 0 });
+        }
         return HttpResponse.json({
           data: [
             {
               user_id: "55555555-5555-4555-8555-555555555555",
               display_name: "A",
-              assignment_date: "2026-12-19",
+              assignment_date: seen.searchParams.get("start"),
               shift_code: "D",
               label: "Day",
               category: "WORK",
@@ -137,35 +167,44 @@ describe("loadRosterCover", () => {
     const load = await loadRosterCover("tok-1", ORG_ID);
     expect(seen?.searchParams.get("scope")).toBe("department");
     expect(seen?.searchParams.get("start")).toBe(seen?.searchParams.get("end"));
-    expect(load.ok && load.value.rows[0]).toMatchObject({
-      department: "Operations",
-      rostered: 1,
-      away: 1,
+    expect(load.ok && load.value.rows).toMatchObject([
+      { department: "Department 17", rostered: 1, away: 1 },
+    ]);
+    expect(reads).toHaveBeenCalledTimes(17);
+    expect(peak).toBeLessThanOrEqual(6);
+  });
+
+  it.each([403, 500])("counts successful reads after a %i", async (status) => {
+    const list = departments(17);
+    server.use(
+      http.get(`${BASE}/rosters/assignments`, ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        return query.get("department_id") === list[0]?.id
+          ? refuse(status)()
+          : HttpResponse.json({ data: [], count: 0 });
+      })
+    );
+    expect(await loadRosterCover("tok-1", ORG_ID)).toMatchObject({
+      ok: true,
+      value: { departmentsRead: 16, departmentsTotal: 17, failed: 1, rows: [] },
     });
   });
 
-  it("reads at most twelve departments and says how many there are", async () => {
+  it("stops at 60 and keeps the total number of departments", async () => {
+    departments(61);
     let reads = 0;
     server.use(
-      http.get(`${BASE}/departments`, () =>
-        HttpResponse.json({
-          data: Array.from({ length: 15 }, (_, i) => ({
-            id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
-            organisation_id: ORG_ID,
-            code: `D${i}`,
-            name: `Department ${i}`,
-          })),
-          count: 15,
-        })
-      ),
       http.get(`${BASE}/rosters/assignments`, () => {
         reads += 1;
         return HttpResponse.json({ data: [], count: 0 });
       })
     );
     const load = await loadRosterCover("tok-1", ORG_ID);
-    expect(reads).toBe(12);
-    expect(load.ok && load.value.departmentsTotal).toBe(15);
+    expect(reads).toBe(60);
+    expect(load).toMatchObject({
+      ok: true,
+      value: { departmentsRead: 60, departmentsTotal: 61, failed: 0, rows: [] },
+    });
   });
 
   it("is not granted when departments are refused", async () => {
@@ -176,10 +215,10 @@ describe("loadRosterCover", () => {
     });
   });
 
-  it("is unavailable when every department read fails", async () => {
+  it.each([403, 500])("all reads fail with %i", async (status) => {
     server.use(
       http.get(`${BASE}/departments`, () => HttpResponse.json(DEPARTMENTS)),
-      http.get(`${BASE}/rosters/assignments`, refuse(500))
+      http.get(`${BASE}/rosters/assignments`, refuse(status))
     );
     expect(await loadRosterCover("tok-1", ORG_ID)).toEqual({
       ok: false,

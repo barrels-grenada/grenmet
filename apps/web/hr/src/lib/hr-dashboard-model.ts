@@ -204,5 +204,5 @@ export function coverToday(
   );
 }
 
-/** Most departments read for today's roster at once. */
-export const MAX_DEPARTMENTS = 12;
+/** Maximum department rosters read per dashboard visit. */
+export const MAX_DEPARTMENTS = 60;

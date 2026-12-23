@@ -35,6 +35,13 @@ interface Answer {
   summary?: string[];
 }
 
+/** What each button fills, so their names differ for a screen reader. */
+const FILLS = {
+  almanac: "sun and moon",
+  "tide table": "tides",
+  register: "midday temperature",
+};
+
 /** One read per date or explicit retry. Ordinary edits never start a read. */
 export function DatedFillButton({
   automatic,
@@ -120,7 +127,13 @@ export function DatedFillButton({
           type="button"
           variant="outline"
         >
-          {busy ? `Reading the ${source}…` : "Fill again"}
+          {busy ? (
+            `Reading the ${source}…`
+          ) : (
+            <>
+              Fill again<span className="sr-only">: {FILLS[source]}</span>
+            </>
+          )}
         </Button>
         {date ? null : (
           <span className="text-muted-foreground text-xs">

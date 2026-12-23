@@ -140,7 +140,9 @@ it("opens with editable sun and tide predictions without an unsaved change", asy
   expect(screen.queryByText("Unsaved changes")).toBeNull();
 
   const sun = within(screen.getByRole("region", { name: "Astronomy fields" }));
-  fireEvent.click(sun.getByRole("button", { name: "Fill again" }));
+  fireEvent.click(
+    sun.getByRole("button", { name: "Fill again: sun and moon" })
+  );
   expect(
     await sun.findByText("Filled from the almanac (predicted)")
   ).toBeVisible();
@@ -205,7 +207,9 @@ it("leaves tides blank when the new date has no answer, even after a late reply"
   });
   expect(time).toHaveValue("");
   fireEvent.change(issue, { target: { value: "" } });
-  expect(screen.getByRole("button", { name: "Fill again" })).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Fill again: tides" })
+  ).toBeDisabled();
   expect(actions.tides).toHaveBeenCalledTimes(3);
 });
 
@@ -298,7 +302,9 @@ it("offers a retry for a missing noon reading and keeps a typed temperature", as
   const weather = within(
     screen.getByRole("region", { name: "Weather fields" })
   );
-  const retry = weather.getByRole("button", { name: "Fill again" });
+  const retry = weather.getByRole("button", {
+    name: "Fill again: midday temperature",
+  });
   fireEvent.click(retry);
   const temperature = await screen.findByDisplayValue("30.4");
   expect(screen.queryByText("Unsaved changes")).toBeNull();

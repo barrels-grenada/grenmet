@@ -100,7 +100,9 @@ describe("Fill from almanac", () => {
       onFill: vi.fn(() => ["sunsetToday", "sunriseTomorrow"]),
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Fill again" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fill again: sun and moon" })
+    );
 
     expect(
       await screen.findByText("Filled from the almanac (predicted)")
@@ -120,7 +122,9 @@ describe("Fill from almanac", () => {
     mocks.astronomy.mockResolvedValue({ ...astronomyAnswer(), days: [] });
     renderButton({ onFill: vi.fn(() => []) });
 
-    fireEvent.click(screen.getByRole("button", { name: "Fill again" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fill again: sun and moon" })
+    );
 
     expect(
       await screen.findByText("No almanac values for this date.")
@@ -156,7 +160,9 @@ describe("Fill from almanac", () => {
     mocks.astronomy.mockRejectedValue(new Error("network"));
     renderButton({});
 
-    fireEvent.click(screen.getByRole("button", { name: "Fill again" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fill again: sun and moon" })
+    );
 
     expect(
       await screen.findByText(
@@ -169,7 +175,9 @@ describe("Fill from almanac", () => {
   it("cannot fill an evening day with no date yet", () => {
     renderButton({ date: null });
 
-    const button = screen.getByRole("button", { name: "Fill again" });
+    const button = screen.getByRole("button", {
+      name: "Fill again: sun and moon",
+    });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Set the date for this day first.")).toBeTruthy();
     expect(mocks.astronomy).not.toHaveBeenCalled();
@@ -197,7 +205,7 @@ describe("Fill from tide table", () => {
     });
 
     expect(screen.getByText("Predicted, not for navigation.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Fill again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
 
     expect(
       await screen.findByText(
@@ -228,7 +236,7 @@ describe("Fill from tide table", () => {
     });
     renderButton({ source: "tides", onFill: vi.fn(() => []) });
 
-    fireEvent.click(screen.getByRole("button", { name: "Fill again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
 
     expect(
       await screen.findByText(

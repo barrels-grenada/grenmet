@@ -156,15 +156,17 @@ async def test_a_full_day_passes_and_then_each_check_fails_on_its_own_fault(
     said: list[str] = []
     after: list[str] = []
 
-    async def check_spoil_check(self: rehearsal.Rehearsal, say: rehearsal.Say) -> bool:
+    async def check_spoil_check(
+        self: rehearsal.Rehearsal, say: rehearsal.Say
+    ) -> set[int]:
         """The day is filled once: checked as it is, then again with the faults."""
-        passed = await checks(self, say)
+        failed = await checks(self, say)
         rows.extend(await _rows())
         assert await _count(db_async, ERegisterSend) == 0
         assert await _count(db_async, OutboundEmail) == 0
         await _spoil(db_async, day)
-        assert await checks(self, after.append) is False
-        return passed
+        assert await checks(self, after.append) == {1, 2, 3, 5}
+        return failed
 
     monkeypatch.setattr(rehearsal.Rehearsal, "checks", check_spoil_check)
     assert await rehearsal.run(client, day, _account(staff), said.append) == 0, said
@@ -437,6 +439,43 @@ async def test_a_page_without_hours_is_never_a_pass(day: date) -> None:
         "FAIL  Check 2, all 24 hours are recorded and accepted: the page lists 0 hours."
         in said
     )
+
+
+def _send(_: FakeStaging) -> dict[str, Any]:
+    return {"sends": [{"target": "wis2", "status": "queued"}]}
+
+
+def _all_approved(state: FakeStaging) -> bool:
+    return state.calls.count("accept") == len(rehearsal.HOURS)
+
+
+def _on_after_the_last_approval(state: FakeStaging) -> dict[str, Any]:
+    return {"sends_enabled": _all_approved(state)}
+
+
+def _no_hours_after_the_last_approval(state: FakeStaging) -> dict[str, Any]:
+    return {"hours": [] if _all_approved(state) else [{}] * 24}
+
+
+@pytest.mark.parametrize(
+    ("path", "answer", "advice"),
+    [
+        ("settings", _on_after_the_last_approval, True),  # check 1
+        ("missing-hours", _no_hours_after_the_last_approval, False),  # check 2
+        ("sends", _send, True),  # check 3
+        ("sends", httpx.Response(500), True),  # check 3 could not look
+    ],
+)
+async def test_a_full_day_with_something_sent_ends_with_the_same_advice(
+    day: date, path: str, answer: Any, advice: bool
+) -> None:
+    """Sending may be on, or something may have gone out: as after a run that stopped."""
+    fake, said = FakeStaging(day), list[str]()
+    fake.answers[path] = answer
+    assert await fake.rehearse(said) == 1
+    assert fake.calls.count("accept") == 24
+    assert (said[-1] == _left_behind(day, 24)) is advice
+    assert sum("Change nothing in production" in line for line in said) == advice
 
 
 async def test_a_server_already_past_midnight_still_lists_the_day(day: date) -> None:

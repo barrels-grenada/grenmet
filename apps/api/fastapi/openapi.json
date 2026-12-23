@@ -24350,7 +24350,7 @@
           "hr"
         ],
         "summary": "Update employment (admin)",
-        "description": "Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
+        "description": "Update employment, approval authority and verified service/probation facts with their HR source, and return the employment record. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
         "operationId": "hrUpdateHrEmployment",
         "security": [
           {
@@ -24385,7 +24385,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserProfilePublic"
+                  "$ref": "#/components/schemas/EmploymentRecordPublic"
                 }
               }
             }
@@ -36609,6 +36609,16 @@
             },
             "description": "Unprocessable Content"
           },
+          "400": {
+            "description": "Not a decision, or the request is not open for one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Not allowed to action this leave request",
             "content": {
@@ -37520,7 +37530,7 @@
           "hr-exchange"
         ],
         "summary": "List my shift swap requests",
-        "description": "Return shift swap requests created by the current user, newest first.",
+        "description": "Return shift swap requests the current user created and those sent to them as the colleague, newest first. A request still being written (draft or returned) is shown to its author only.",
         "operationId": "hrListMyShiftSwaps",
         "security": [
           {
@@ -38071,7 +38081,7 @@
           "hr-exchange"
         ],
         "summary": "Check a shift exchange against department roster rules",
-        "description": "Return the roster rule breaches this exchange would introduce for the two employees, and short notice for each exchanged date. Final approval of an exchange with breaches needs a rule_override_reason. Available to the two employees and to holders of roster.view in the department scope.",
+        "description": "Return the roster rule breaches this exchange would introduce for the two employees, and short notice for each exchanged date. Final approval of an exchange with breaches needs a rule_override_reason. Available to the two employees and to holders of roster.view in the department scope; while the request is still being written (draft or returned), to its author only.",
         "operationId": "hrCheckShiftSwapRules",
         "security": [
           {
@@ -38150,7 +38160,7 @@
           "hr-dailystatus"
         ],
         "summary": "Get planned shift staffing",
-        "description": "Published or closed roster staff and approved exceptions for the local M/E/N shift start date. Scheduled staffing does not establish actual attendance. Requires scoped status.report.create permission.",
+        "description": "Published or closed roster staff and approved exceptions for the local M/E/N shift start date. Scheduled staffing does not establish actual attendance. Requires scoped status.report.create permission. Recorded arrival, departure and review status (null otherwise) are returned to holders of timesheet.read.department over the department, and to each person for their own shift.",
         "operationId": "hrGetStatusStaffing",
         "security": [
           {
@@ -62144,7 +62154,7 @@
           "eregister"
         ],
         "summary": "Validate a SYNOP observation",
-        "description": "Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field).",
+        "description": "Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field). A typed wind or temperature that is not possible, or a group before any trend or remark that no report can have, is an error on that field.",
         "operationId": "eregisterValidateSynopObservation",
         "requestBody": {
           "content": {
@@ -166494,7 +166504,8 @@
           "snapshot": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Snapshot"
+            "title": "Snapshot",
+            "description": "The roster as this revision left it, with any rule warnings. The reason given for saving despite them is read in the department's override log."
           },
           "created_at": {
             "type": "string",
@@ -176534,7 +176545,7 @@
               }
             ],
             "title": "Metar Text",
-            "description": "The METAR typed or copied by the observer; each element is compared with the observation (warnings only)."
+            "description": "The METAR typed or copied by the observer. An element that differs from the observation is a warning. A wind or temperature that is not possible, or a group before any trend or remark that no report can have, is an error."
           },
           "observer_initials": {
             "anyOf": [

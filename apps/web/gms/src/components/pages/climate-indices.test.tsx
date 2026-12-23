@@ -9,7 +9,6 @@ import {
   parseYear,
   RAIN_GROUP,
   TEMPERATURE_GROUP,
-  yearOptions,
 } from "@/components/pages/climate-indices";
 import { yearSlots } from "@/components/pages/climate-yearly";
 
@@ -208,13 +207,54 @@ describe("incomplete periods", () => {
   });
 });
 
-describe("year helpers", () => {
-  it("lists years newest first and falls back to the current year", () => {
-    expect(yearOptions(2026)[0]).toBe(2026);
-    expect(parseYear("2024", 2026)).toBe(2024);
-    expect(parseYear("2099", 2026)).toBe(2026);
-    expect(parseYear("abc", 2026)).toBe(2026);
-    expect(parseYear(undefined, 2026)).toBe(2026);
+describe("year picker", () => {
+  it("offers years back to the first recorded year", () => {
+    ui(ok(year(), [record(2023), record(2026)]));
+    const picker = screen.getByRole("combobox", { name: "Year" });
+    const options = within(picker).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "2026",
+      "2025",
+      "2024",
+      "2023",
+    ]);
+  });
+
+  it("accepts a pre-2015 year and preserves gaps", () => {
+    const selected = parseYear("2012", 2026);
+    ui({ status: "no-data", years: [record(2010), record(2014)] }, selected);
+    const picker = screen.getByRole("combobox", { name: "Year" });
+    expect(picker).toHaveValue("2012");
+    expect(within(picker).getByRole("option", { name: "2010" })).toBeEnabled();
+    expect(within(picker).getByRole("option", { name: "2013" })).toBeEnabled();
+    expect(within(picker).getByRole("option", { name: "2026" })).toBeEnabled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "No register observations are available for 2012"
+    );
+  });
+
+  it("offers every year back to 2015 and keeps an older link while the series is missing", () => {
+    ui({ status: "no-data", years: null }, parseYear("1900", 2026));
+    const picker = screen.getByRole("combobox", { name: "Year" });
+    expect(picker).toHaveValue("1900");
+    const options = within(picker).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      ...Array.from({ length: 12 }, (_, index) => String(2026 - index)),
+      "1900",
+    ]);
+    expect(screen.getByText(YEARS_DOWN)).toBeVisible();
+  });
+
+  it("offers every year back to 2015 while the record is empty", () => {
+    ui({ status: "no-data", years: [] });
+    const picker = screen.getByRole("combobox", { name: "Year" });
+    expect(within(picker).getAllByRole("option")).toHaveLength(12);
+  });
+
+  it("rejects invalid and future years", () => {
+    for (const value of [undefined, "", "2e03", "1899", "2012x", "2027"]) {
+      expect(parseYear(value, 2026)).toBe(2026);
+    }
   });
 });
 
@@ -314,6 +354,7 @@ describe("ClimateIndicesSection", () => {
   it("says so when there is no data or the feed is down, with no table", () => {
     const emptyYear = 2020;
     ui({ status: "no-data", years: [] }, emptyYear);
+    expect(screen.getByLabelText("Year")).toHaveValue("2020");
     expect(screen.getByRole("status")).toHaveTextContent(
       "No register observations are available for 2020"
     );
@@ -321,7 +362,9 @@ describe("ClimateIndicesSection", () => {
   });
 
   it("says so when unavailable", () => {
-    ui({ status: "unavailable" });
+    const pastYear = 1999;
+    ui({ status: "unavailable" }, pastYear);
+    expect(screen.getByLabelText("Year")).toHaveValue("1999");
     expect(screen.getByRole("status")).toHaveTextContent(
       "not available right now"
     );
@@ -425,6 +468,7 @@ describe("yearly values", () => {
   it("still shows the years on record when the picked year is empty", () => {
     const emptyYear = 2020;
     ui({ status: "no-data", years }, emptyYear);
+    expect(screen.getByLabelText("Year")).toHaveValue("2020");
     expect(screen.getByTestId("chart-prcptot")).toBeVisible();
   });
 });

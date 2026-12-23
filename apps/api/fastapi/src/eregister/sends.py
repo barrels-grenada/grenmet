@@ -117,7 +117,10 @@ async def load_sendable(
     ) and state not in SENDABLE_ACCEPTED_STATES:
         raise AppException("Only QC-accepted observations can be sent", 409)
     issues = entries.validation_issues(
-        data["body"] or {}, data["observed_at"], stored=True
+        data["body"] or {},
+        data["observed_at"],
+        station_id=data["station_id"],
+        stored=True,
     )
     errors = [issue for issue in issues if issue.severity == "error"]
     if errors:

@@ -1,6 +1,8 @@
 """CAP dissemination channels: email fan-out and browser push worker jobs."""
 
+import asyncio
 import json
+import threading
 import uuid
 from datetime import timedelta
 from types import SimpleNamespace
@@ -11,9 +13,14 @@ import httpx
 import pytest
 from pydantic import SecretStr
 from pywebpush import WebPushException
-from sqlalchemy import delete, select, update
+from resend import exceptions as resend_errors
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import email as email_module
+from src import outbox
+from src.cap import public_queries
+from src.cap import service as cap_service
 from src.cap.models import (
     CapAlert,
     CapArea,
@@ -28,8 +35,10 @@ from src.cap.models import (
     CapStatus,
     CapUrgency,
 )
+from src.cap.publish import dispatch as publish_dispatch
 from src.cap.publish.content import format_time
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
+from src.cap.schemas import CapAlertAction
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS, PUBLISH_JOB_KINDS
 from src.email_config import email_settings
 from src.hazard_library.cap_codes import CapSeverity
@@ -40,10 +49,18 @@ from src.push import service as push_service
 from src.push.config import push_settings
 from src.push.models import PushSubscription
 from src.push.schemas import PushKeys, PushSubscribeRequest
+from src.storage.service import storage_service
+from src.subscriptions import list_hooks
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from tests.cap.parts import add_part, message, now_and_later, refer
+from tests.cap.test_cap_lineage import (
+    cancel_message_for,
+    publish_new,
+    publish_update_of,
+)
 from tests.cap.test_dispatch import _add_published_alert
+from tests.factories import make_user
 
 _LIST = "gms-alerts"
 
@@ -85,11 +102,14 @@ async def _run(db: AsyncSession, alert: CapAlert, kind: str) -> CapJobEvent:
 
 
 async def _mails(db: AsyncSession, identifier: str) -> list[OutboundEmail]:
+    alert_id = await db.scalar(
+        select(CapAlert.id).where(CapAlert.identifier == identifier)
+    )
     return list(
         (
             await db.scalars(
                 select(OutboundEmail).where(
-                    OutboundEmail.dedupe_key.like(f"cap-alert:{identifier}:%")
+                    OutboundEmail.dedupe_key.like(f"cap-mail:{alert_id}:%")
                 )
             )
         ).all()
@@ -168,6 +188,47 @@ async def test_email_carries_the_most_severe_block(db_async: AsyncSession) -> No
     (mail,) = await _mails(db_async, ident)
     assert mail.subject == "Weather alert: Red heavy rain warning"
     assert mail.props["severity"] == "Extreme"
+
+
+@pytest.mark.parametrize("kind", ["publish.pdf", "publish.last_known_good"])
+async def test_both_warnings_have_queued_mail_when_storage_hangs(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    await _subscriber(db_async)
+    first = await _add_published_alert(db_async)
+    second = await _add_published_alert(db_async)
+    db_async.add(CapJobEvent(alert_id=first.id, kind=kind))
+    for alert in (first, second):
+        db_async.add(CapJobEvent(alert_id=alert.id, kind="publish.email"))
+    await db_async.commit()
+
+    loop = asyncio.get_running_loop()
+    entered = asyncio.Event()
+    release = threading.Event()
+
+    def stalled_write(*_args: object, **_kwargs: object) -> None:
+        loop.call_soon_threadsafe(entered.set)
+        release.wait()
+
+    monkeypatch.setattr(storage_service, "put_object", stalled_write)
+    run = asyncio.create_task(process_due_jobs(session=db_async))
+    run.add_done_callback(lambda _: entered.set())
+    try:
+        await entered.wait()
+        assert not run.done()
+        async with AsyncSession(bind=db_async.bind) as reader:
+            for alert in (first, second):
+                ident = alert.identifier
+                [mail] = await _mails(reader, ident)
+                path = f"/alerts/{quote(ident, safe='')}"
+                assert mail.props["alertLink"].endswith(path)
+                public = await public_queries.public_alert_by_identifier(
+                    session=reader, identifier=ident
+                )
+                assert public.id == alert.id
+    finally:
+        release.set()
+        await run
 
 
 async def test_email_is_idempotent_per_alert_and_subscriber(
@@ -873,3 +934,225 @@ async def test_push_failure_increments_the_current_count(
             assert current is None
             assert job.result is not None
             assert job.result["removed"] == 1
+
+
+@pytest.mark.parametrize(
+    ("ending", "reason"),
+    [("cancelled", "alert is cancelled"), ("ran out", "alert has expired")],
+)
+async def test_a_held_warning_mail_is_dropped_once_its_warning_ends(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    ending: str,
+    reason: str,
+) -> None:
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.com")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    await _subscriber(db_async)
+    alert = await _add_published_alert(db_async)
+    await _run(db_async, alert, "publish.email")
+
+    def refuse(**_kwargs: object) -> None:
+        resend_errors.raise_for_code_and_type(429, "rate_limit_exceeded", "Busy")
+
+    monkeypatch.setattr(email_module, "send_email", refuse)
+    topics = [notification_service.EMAIL_DELIVER]
+    moment = utc_now() + timedelta(seconds=1)
+    assert await outbox.drain(db_async, now=moment, only_topics=topics) == 0
+
+    await db_async.refresh(alert)
+    cancel = await _add_published_alert(db_async)
+    cancel.msg_type = CapMessageType.CANCEL
+    if ending == "cancelled":
+        alert.lifecycle_state = CapLifecycleState.CANCELLED
+    else:
+        past = utc_now() - timedelta(minutes=1)
+        await db_async.execute(
+            update(CapInfo)
+            .where(CapInfo.alert_id.in_([alert.id, cancel.id]))
+            .values(expires=past)
+        )
+    await db_async.commit()
+    await _run(db_async, cancel, "publish.email")
+
+    sent: list[str] = []
+
+    def accept(**kwargs: Any) -> None:
+        sent.append(kwargs["subject"])
+
+    monkeypatch.setattr(email_module, "send_email", accept)
+    later = moment + timedelta(hours=1)
+    await outbox.drain(db_async, now=later, only_topics=topics)
+
+    [held] = await _mails(db_async, alert.identifier)
+    [withdrawal] = await _mails(db_async, cancel.identifier)
+    await db_async.refresh(held)
+    await db_async.refresh(withdrawal)
+    assert (held.status, held.last_error) == ("skipped", reason)
+    assert withdrawal.status == "sent"
+    assert len(sent) == 1
+
+
+async def test_a_reader_who_unsubscribed_gets_no_held_warning_mail(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _add_published_alert(db_async)
+    stays = await _subscriber(db_async)
+    leaves = await _subscriber(db_async)
+    leaves.status = SubscriptionStatus.UNSUBSCRIBED.value
+    await db_async.commit()
+
+    reasons = [
+        await list_hooks.mail_withdrawn(db_async, f"cap-mail:{alert.id}:{row.id}")
+        for row in (stays, leaves)
+    ]
+
+    assert reasons == [None, "No longer subscribed to this list"]
+
+
+async def test_every_reader_is_mailed_whatever_the_identifier_length(
+    db_async: AsyncSession,
+) -> None:
+    readers = {(await _subscriber(db_async)).email for _ in range(2)}
+    alert = await _add_published_alert(db_async)
+    alert.identifier = uuid.uuid4().hex.ljust(200, "x")
+    await db_async.commit()
+
+    await _run(db_async, alert, "publish.email")
+
+    queued = await db_async.scalars(
+        select(OutboundEmail.to_email).where(OutboundEmail.to_email.in_(readers))
+    )
+    assert set(queued) == readers
+
+
+@pytest.mark.parametrize(
+    ("ending", "reason"),
+    [("cancelled", "alert is cancelled"), ("replaced", "alert is replaced")],
+)
+async def test_a_held_update_is_dropped_once_it_is_withdrawn(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    ending: str,
+    reason: str,
+) -> None:
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.com")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    await _subscriber(db_async)
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    update_message, _ = await publish_update_of(db_async, user, alert.id)
+    row = await db_async.get(CapAlert, update_message.id)
+    assert row is not None
+    await _run(db_async, row, "publish.email")
+
+    def refuse(**_kwargs: object) -> None:
+        resend_errors.raise_for_code_and_type(429, "rate_limit_exceeded", "Busy")
+
+    monkeypatch.setattr(email_module, "send_email", refuse)
+    topics = [notification_service.EMAIL_DELIVER]
+    moment = utc_now() + timedelta(seconds=1)
+    assert await outbox.drain(db_async, now=moment, only_topics=topics) == 0
+    [held] = await _mails(db_async, update_message.identifier)
+    assert held.status == "pending"
+
+    await db_async.refresh(user)
+    if ending == "cancelled":
+        await cap_service.cancel_alert(
+            session=db_async,
+            current_user=user,
+            alert_id=update_message.id,
+            payload=CapAlertAction(note="Hazard has ended"),
+        )
+        later_message = await cancel_message_for(db_async, update_message.identifier)
+    else:
+        later_message, _ = await publish_update_of(db_async, user, update_message.id)
+    later_row = await db_async.get(CapAlert, later_message.id)
+    assert later_row is not None
+    await _run(db_async, later_row, "publish.email")
+
+    monkeypatch.setattr(email_module, "send_email", lambda **_kwargs: None)
+    later = moment + timedelta(hours=1)
+    await outbox.drain(db_async, now=later, only_topics=topics)
+
+    await db_async.refresh(held)
+    assert (held.status, held.last_error) == ("skipped", reason)
+    [newer] = await _mails(db_async, later_message.identifier)
+    await db_async.refresh(newer)
+    assert newer.status == "sent"
+
+
+async def test_a_new_form_key_is_checked_too(db_async: AsyncSession) -> None:
+    reader = await _subscriber(db_async)
+    alert = await _add_published_alert(db_async)
+    alert.lifecycle_state = CapLifecycleState.CANCELLED
+    await db_async.commit()
+
+    key = f"cap-mail:{alert.id}:{reader.id}"
+
+    assert await list_hooks.mail_withdrawn(db_async, key) == "alert is cancelled"
+
+
+async def test_a_warning_mail_is_sent_when_its_check_fails(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reader = await _subscriber(db_async)
+    alert = await _add_published_alert(db_async)
+
+    async def broken(**kwargs: Any) -> str | None:
+        session: AsyncSession = kwargs["session"]
+        await session.execute(text("select 1/0"))
+        return "not reached"
+
+    monkeypatch.setattr(publish_dispatch, "alert_not_in_force", broken)
+    alert_id = alert.id
+    key = f"cap-mail:{alert_id}:{reader.id}"
+
+    assert await list_hooks.mail_withdrawn(db_async, key) is None
+    # The transaction is still usable for the send that follows.
+    assert await db_async.scalar(select(CapAlert.id).where(CapAlert.id == alert_id))
+
+
+async def test_a_draft_named_like_an_alert_id_changes_nothing(
+    db_async: AsyncSession,
+) -> None:
+    reader = await _subscriber(db_async)
+    alert = await _add_published_alert(db_async)
+    alert.lifecycle_state = CapLifecycleState.CANCELLED
+    draft = await _add_published_alert(db_async)
+    draft.identifier = str(alert.id)
+    draft.lifecycle_state = CapLifecycleState.DRAFT
+    await db_async.commit()
+
+    key = f"cap-mail:{alert.id}:{reader.id}"
+
+    assert await list_hooks.mail_withdrawn(db_async, key) == "alert is cancelled"
+
+
+async def test_a_mail_with_the_old_key_is_sent_once_and_unchecked(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.com")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    reader = await _subscriber(db_async)
+    alert = await _add_published_alert(db_async)
+    await _run(db_async, alert, "publish.email")
+    [queued] = await _mails(db_async, alert.identifier)
+    queued.dedupe_key = f"cap-alert:{alert.identifier}:{reader.id}"
+    alert.lifecycle_state = CapLifecycleState.CANCELLED
+    await db_async.commit()
+    sent: list[str] = []
+
+    def accept(**kwargs: Any) -> None:
+        sent.append(kwargs["email_to"])
+
+    monkeypatch.setattr(email_module, "send_email", accept)
+    later = utc_now() + timedelta(seconds=1)
+    topics = [notification_service.EMAIL_DELIVER]
+    for _ in range(2):
+        await outbox.drain(db_async, now=later, only_topics=topics)
+
+    assert sent == [reader.email]

@@ -1058,6 +1058,23 @@ test("--merge re-reads head and base just before merging and stops on a change",
   assert.deepEqual(retargeted.merges, []);
 });
 
+test("--merge --head merges only the reviewed head, also when a push lands in between", () => {
+  const before = land(["7", "--merge", "--head", OLD]);
+  assert.equal(before.exitCode, EXIT.BLOCKED);
+  assert.match(before.text, STALE_HEAD);
+  assert.deepEqual(before.merges, []);
+  const during = land(["7", "--merge", "--head", HEAD], {
+    secondView: { headRefOid: OLD },
+  });
+  assert.equal(during.exitCode, EXIT.BLOCKED);
+  assert.match(during.text, REFUSED_CHANGED);
+  assert.deepEqual(during.merges, []);
+  const same = land(["7", "--merge", "--head", HEAD]);
+  assert.equal(same.exitCode, EXIT.READY);
+  assert.equal(same.merges.length, 1);
+  assert.ok(same.merges[0].join(" ").includes(`--match-head-commit ${HEAD}`));
+});
+
 test("a hook that throws is a refusal, never a merge", () => {
   const find = () => {
     throw new Error("hook exploded");

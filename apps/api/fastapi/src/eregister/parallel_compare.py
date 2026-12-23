@@ -15,7 +15,6 @@ ignored; the sheet's own calculated dew point and humidity may differ from the
 register's formula by the same tolerance the importer uses.
 """
 
-import math
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, timezone
@@ -63,8 +62,6 @@ WEATHER_OMITTED = (2, 3, 5, 6)
 #: The highest code of each weather element that is "without significance" (WMO-No. 306
 #: Vol. I.1, 12.2.6.2). When nothing is above them the weather group is left out.
 PLAIN_WEATHER = {"present_wx": 3, "past_wx_1": 2, "past_wx_2": 2}
-#: The highest layer height code is 21 000 m; the sheet keeps metres / 10.
-MAX_SHEET_HEIGHT = 2100
 #: Calculated elements with the largest gap still counted as the same observation
 #: (dew point in tenths of a degree, humidity in percent).
 TOLERANCES = {
@@ -152,11 +149,6 @@ def _fields(row: Mapping[str, Any]) -> Mapping[str, Any]:
     return nested if isinstance(nested, Mapping) else fields
 
 
-def _finite(cell: str) -> float | None:
-    value = _number(cell)
-    return value if value is not None and math.isfinite(value) else None
-
-
 def _moment(value: object) -> datetime:
     """The UTC time of an export row; an unreadable one raises ``ValueError``."""
     if isinstance(value, datetime):
@@ -184,7 +176,8 @@ def _left_out(cells: Sequence[str], coded: Mapping[str, str]) -> dict[str, str]:
     beside a height. A cell that holds no code is left to ``_unreadable``, never rounded.
     """
     found: dict[str, str] = {}
-    included = _finite(cells[cl1_import.WEATHER_INDICATOR]) in WEATHER_INCLUDED
+    indicator = cl1_import.whole_number(cells[cl1_import.WEATHER_INDICATOR])
+    included = indicator in WEATHER_INCLUDED
     present = cl1_import.whole_number(cells[cl1_import.PRESENT_WEATHER])
     if present or (included and present is not None):
         found["present_wx"] = f"{present:02d}"
@@ -196,7 +189,7 @@ def _left_out(cells: Sequence[str], coded: Mapping[str, str]) -> dict[str, str]:
         cl1_import.LAYER_COLUMNS, start=1
     ):
         form = cl1_import.whole_number(cells[form_column])
-        height = _finite(cells[height_column])
+        height = cl1_import.finite_number(cells[height_column])
         if form or (form is not None and height):
             found[f"s3_layer{n}_form"] = str(form)
         if height:
@@ -227,13 +220,12 @@ def _unreadable(
 ) -> dict[str, str]:
     """``UNREADABLE`` for each field whose sheet cell holds something else than a value.
 
-    The importer raises no issue for the form and height of a layer without an amount,
-    so those cells are read here, and it turns a height that no cloud can have into the
-    nearest code. It does raise one for a layer's empty height: that is an incomplete
-    record, not an unreadable one. Past weather is one cell for two fields, W1 and W2,
-    and the importer names the first.
+    The importer does not read the form and height of a layer without an amount, so
+    those cells are read here. It names that layer, and one with an empty height: both
+    are incomplete records, not unreadable ones, and are compared as they are. Past
+    weather is one cell for two fields, W1 and W2, and the importer names the first.
     """
-    fields = {issue.field for issue in issues}
+    fields = {i.field for i in issues if i.code != cl1_import.INCOMPLETE_LAYER}
     if "past_wx_1" in fields:
         fields.add("past_wx_2")
     columns: dict[str, int] = {}
@@ -245,8 +237,8 @@ def _unreadable(
             fields.discard(name)
             continue
         if name.endswith("_height"):
-            value = _finite(cell)
-            if value is None or not 0 <= value <= MAX_SHEET_HEIGHT:
+            value = cl1_import.finite_number(cell)
+            if value is None or not 0 <= value <= cl1_import.MAX_SHEET_HEIGHT:
                 fields.add(name)
         elif cl1_import.whole_number(cell) is None:
             fields.add(name)

@@ -6,15 +6,17 @@ filter, review of a day at once, the importer's ``--historical`` save, the one-o
 converter and the public status.
 """
 
+import argparse
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
 import httpx
 import pytest
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from scripts import import_cl1_synop
 from src.audit.models import AuditEntry
@@ -446,6 +448,8 @@ async def test_the_summary_names_blocked_hours_that_an_earlier_import_still_hold
         importer,
         cl1_tests.cells(c3=8, c36=30),
         cl1_tests.cells(c3=9),
+        cl1_tests.cells(c3=11),
+        cl1_tests.cells(c3=13),
         state="draft",
     )
     second = cl1_tests.check(
@@ -453,6 +457,8 @@ async def test_the_summary_names_blocked_hours_that_an_earlier_import_still_hold
             cl1_tests.cells(c3=8, c36="nan"),  # held by the first run
             cl1_tests.cells(c3=9),  # refreshed
             cl1_tests.cells(c3=10, c7="10.4"),  # never saved
+            cl1_tests.cells(c3="11.4"),  # the first run took it for 11
+            cl1_tests.cells(c3=13, c12=0, c13=""),  # now an hour nobody observed
         ]
     )
     monkeypatch.setattr(
@@ -460,11 +466,22 @@ async def test_the_summary_names_blocked_hours_that_an_earlier_import_still_hold
     )
     await import_cl1_synop.show_still_imported(second)
     shown = capsys.readouterr().out
-    assert "still in the register from an earlier import: 1." in shown
-    assert "2026-10-01 12:00 UTC (sheet row 2): draft" in shown
+    assert "still in the register from an earlier import: 3." in shown
+    assert "2026-10-01 12:00 UTC (sheet row 2, blocked): draft" in shown
+    assert "2026-10-01 15:00 UTC (sheet row 5, unreadable time): draft" in shown
+    assert "2026-10-01 17:00 UTC (sheet row 6, not observed): draft" in shown
     assert "13:00" not in shown
     assert "14:00" not in shown
-    # The group that the first run stored is still there.
+    # The second run is saved for real: the group that the first run stored is still there.
+    async with register_session() as register:
+        again = await historical.save_hours(
+            register=register,
+            app_session=db_async,
+            actor=importer,
+            ready=[item for r in second if (item := r.saveable()) is not None],
+            state="draft",
+        )
+    assert (again.created, again.updated) == (0, 1)
     held = await register_rows(
         "SELECT body->>'s3_group_909' AS spsp FROM register_observations"
         " WHERE observed_at = '2026-10-01T12:00:00Z'"
@@ -473,6 +490,54 @@ async def test_the_summary_names_blocked_hours_that_an_earlier_import_still_hold
     await register_exec("UPDATE register_observations SET state = 'rejected'")
     await import_cl1_synop.show_still_imported(second)
     assert capsys.readouterr().out == ""
+
+
+async def test_an_imported_hour_that_waits_for_its_correction_is_still_named(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    """The public pages show the imported value until the correction is approved."""
+    client, importer = send_client
+    await import_hours(db_async, importer, cl1_tests.cells(c3=8), state="draft")
+    hour = datetime(2026, 10, 1, 12, tzinfo=UTC)
+    [original] = await register_rows("SELECT id, body FROM register_observations")
+    body = {**original["body"], "air_temp": "290"}
+    corrected = await client.post(
+        qc_url(str(original["id"]), "correct"), json={"body": body, "reason": "typo"}
+    )
+    assert corrected.status_code == 201, corrected.text
+    async with register_session() as register:
+        assert await historical.still_imported(register, [hour]) == {
+            hour: historical.WAITS_FOR_CORRECTION
+        }
+    await set_state(corrected.json()["id"], "accepted")
+    async with register_session() as register:
+        assert await historical.still_imported(register, [hour]) == {}
+
+
+async def test_the_report_is_written_when_the_register_does_not_answer(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A preview worked without the register before, and still does."""
+    nobody = create_async_engine("postgresql+asyncpg://x:x@127.0.0.1:1/none")
+    monkeypatch.setattr(
+        import_cl1_synop.database, "create_session", lambda: AsyncSession(nobody)
+    )
+    report = tmp_path / "report.csv"
+    args = argparse.Namespace(
+        utc_offset_hours=4, historical=False, report=str(report), apply=False
+    )
+    rows = [(2, cl1_tests.cells(c7="10.4"))]
+    await import_cl1_synop.run(args, rows)
+    shown = capsys.readouterr().out
+    assert "The register did not answer" in shown
+    assert "not known" in shown
+    assert "unreadable_cell" in report.read_text(encoding="utf-8")
+    # Without a register at all the same is said.
+    monkeypatch.setattr(import_cl1_synop.database, "create_session", lambda: None)
+    await import_cl1_synop.run(args, rows)
+    assert "not known" in capsys.readouterr().out
 
 
 async def test_importer_leaves_an_observers_keyed_hour_alone(

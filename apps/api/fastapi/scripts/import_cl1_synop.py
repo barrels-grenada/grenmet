@@ -39,6 +39,7 @@ from typing import Literal
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy import select, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from src.auth.models import User
 from src.config import settings
@@ -48,6 +49,12 @@ from src.eregister.config import eregister_settings
 
 PROTECTED_DATABASES = {"app", "app_prod", "app_staging", "app_test", "postgres"}
 SAMPLES = 3
+#: Why a row saves nothing, so that the values of an earlier import stay.
+NOT_SAVED = {
+    "blocked": "blocked",
+    "unreadable": "unreadable time",
+    "not_observed": "not observed",
+}
 
 
 def summary(reports: list[cl1_import.HourReport]) -> None:
@@ -90,28 +97,40 @@ def summary(reports: list[cl1_import.HourReport]) -> None:
             )
 
 
-def blocked_hours(reports: list[cl1_import.HourReport]) -> dict[datetime, int]:
-    """Each hour of which no row can be saved, with its first sheet row."""
+def unsaved_hours(reports: list[cl1_import.HourReport]) -> dict[datetime, str]:
+    """Each hour of which no row is saved: its first sheet row, and why.
+
+    A row without a readable time counts for the hour that an older version took it for.
+    """
     ready = {r.observed_at for r in reports if r.status == "ready"}
-    blocked: dict[datetime, int] = {}
+    unsaved: dict[datetime, str] = {}
     for report in reports:
-        if (
-            report.status == "blocked"
-            and report.observed_at is not None
-            and report.observed_at not in ready
-        ):
-            blocked.setdefault(report.observed_at, report.row)
-    return blocked
+        hour = report.observed_at or report.earlier_hour
+        if report.status in NOT_SAVED and hour is not None and hour not in ready:
+            why = f"sheet row {report.row}, {NOT_SAVED[report.status]}"
+            unsaved.setdefault(hour, why)
+    return unsaved
 
 
 async def show_still_imported(reports: list[cl1_import.HourReport]) -> None:
-    """Name the blocked hours that an earlier run saved: those values are still there."""
-    blocked = blocked_hours(reports)
-    register = database.create_session()
-    if register is None or not blocked:
+    """Name the unsaved hours that an earlier run saved: those values are still there."""
+    unsaved = unsaved_hours(reports)
+    if not unsaved:
         return
-    async with register as session:
-        held = await historical.still_imported(session, list(blocked))
+    unknown = (
+        "so it is not known whether an earlier import still holds an hour that is not "
+        f"saved now ({len(unsaved)} in this sheet)."
+    )
+    register = database.create_session()
+    if register is None:
+        print(f"\nNo register is set, {unknown}")
+        return
+    try:
+        async with register as session:
+            held = await historical.still_imported(session, list(unsaved))
+    except (SQLAlchemyError, OSError) as exc:
+        print(f"\nThe register did not answer ({type(exc).__name__}), {unknown}")
+        return
     if not held:
         return
     print(
@@ -120,7 +139,7 @@ async def show_still_imported(reports: list[cl1_import.HourReport]) -> None:
         "approved. Correct the sheet and run again, or correct the hour in the register:"
     )
     for hour, state in held.items():
-        print(f"  {hour:%Y-%m-%d %H:%M} UTC (sheet row {blocked[hour]}): {state}")
+        print(f"  {hour:%Y-%m-%d %H:%M} UTC ({unsaved[hour]}): {state}")
 
 
 def write_report(path: Path, reports: list[cl1_import.HourReport]) -> None:
@@ -235,9 +254,9 @@ async def run(args: argparse.Namespace, rows: list[tuple[int, list[str]]]) -> No
         archive=args.historical,
     )
     summary(reports)
-    await show_still_imported(reports)
     if args.report:
         write_report(Path(args.report), reports)
+    await show_still_imported(reports)
     if args.apply:
         await save(args, reports)
     else:

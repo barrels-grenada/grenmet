@@ -397,6 +397,17 @@ def test_what_only_the_sheet_holds_is_a_difference(
     assert parallel_compare.compare(old, same).differences == []
 
 
+def test_an_indicator_with_a_formula_remainder_still_says_included() -> None:
+    """Past weather 00 beside indicator 4 is a report, so eRegister must hold it."""
+    changes: dict[str, object] = {"c9": "4.0000000001", "c10": 0, "c11": 0}
+    old, _ = parallel_compare.old_hours(sheet(row(**changes)))
+    assert old[HOUR]["station_wx_indicator"] == "4"
+    fields = dict(old[HOUR]) | dict.fromkeys(parallel_compare.PLAIN_WEATHER, "")
+    new = parallel_compare.new_hours([export_row(fields)])
+    found = parallel_compare.compare(old, new).differences
+    assert {d.element for d in found} == set(parallel_compare.PLAIN_WEATHER)
+
+
 @pytest.mark.parametrize(
     ("element", "sheet_value", "register_value"),
     [("station_wx_indicator", 2, "3"), ("s3_group_909", 30, "90931")],

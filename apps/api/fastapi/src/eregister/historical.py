@@ -23,7 +23,7 @@ from src.audit import service as audit_service
 from src.auth.models import User
 from src.exceptions import AppException
 
-from . import entries
+from . import entries, public
 from .cl1_import import (
     IMPORT_NOTE_PREFIX,
     STATION_ID,
@@ -173,13 +173,20 @@ _LIVE_ROW = text(
 )
 
 
-_STILL_IMPORTED = text(
-    "SELECT observed_at, state::text AS state FROM register_observations"
-    " WHERE station_id = :station AND kind = 'SYNOP'"
-    " AND observed_at = ANY(CAST(:hours AS timestamptz[]))"
-    " AND state NOT IN ('rejected', 'superseded')"
-    " AND starts_with(coalesce(body->>'notes', ''), :prefix)"
-    " ORDER BY observed_at"
+#: The state shown for an imported hour whose correction is not approved yet.
+WAITS_FOR_CORRECTION = "replaced, but public until its correction is approved"
+
+# A live row, or one that a waiting correction replaced: the public rule decides that.
+_STILL_IMPORTED = public.public_query(
+    """
+    SELECT o.observed_at, o.state::text AS state
+    FROM register_observations o
+    WHERE o.station_id = :station AND o.kind = 'SYNOP'
+      AND o.observed_at = ANY(CAST(:hours AS timestamptz[]))
+      AND starts_with(coalesce(o.body->>'notes', ''), :import_mark)
+      AND (o.state NOT IN ('rejected', 'superseded') OR %PUBLIC_ROW%)
+    ORDER BY o.observed_at, o.created_at
+    """
 )
 
 
@@ -188,13 +195,22 @@ async def still_imported(
 ) -> dict[datetime, str]:
     """The hours among these that still hold a row this importer made, with its state.
 
-    An hour that a new run blocks keeps the values of the earlier run.
+    An hour that a new run does not save keeps the values of the earlier run.
     """
     rows = await register.execute(
         _STILL_IMPORTED,
-        {"station": STATION_ID, "hours": list(hours), "prefix": IMPORT_NOTE_PREFIX},
+        {
+            "station": STATION_ID,
+            "hours": list(hours),
+            "import_mark": IMPORT_NOTE_PREFIX,
+        },
     )
-    return {row.observed_at.astimezone(UTC): str(row.state) for row in rows}
+    return {
+        row.observed_at.astimezone(UTC): (
+            WAITS_FOR_CORRECTION if row.state == "superseded" else str(row.state)
+        )
+        for row in rows
+    }
 
 
 @dataclass

@@ -16,8 +16,10 @@ What the sheet holds, and how it maps (verified against the October 2026 sheet):
   sea level pressure keeps the last four digits in tenths of hPa (thousands omitted).
 * Cloud layer heights are metres divided by ten (the sheet decodes the register's hh
   code); the register stores the hh code, so the nearest code is used.
-* Dew point and relative humidity are the sheet's own calculated columns. They are kept
-  as the record, then compared with the register's formula (``derive``) as a check.
+* Sea level pressure, dew point and relative humidity are the sheet's own calculated
+  columns (a cell holds 140.0000000001, which nobody types), so they are rounded. Dew
+  point and humidity are kept as the record, then compared with the register's formula
+  (``derive``) as a check.
 * Present and past weather are coded only when the weather indicator ix is 1; the
   sheet's values for other hours are kept in the notes, never coded.
 * The sheet has no rainfall, no maximum or minimum temperature, no gust, no pressure
@@ -29,7 +31,7 @@ What the sheet holds, and how it maps (verified against the October 2026 sheet):
 import csv
 import io
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, Literal
@@ -74,6 +76,9 @@ DEW_POINT_TOLERANCE_C = 0.3
 HUMIDITY_TOLERANCE_PERCENT = 3
 LAYER_COLUMNS = ((22, 23, 24), (26, 27, 28), (29, 30, 31), (32, 33, 34))
 HEIGHT_UNIT_M = 10  # the sheet's layer height is metres / 10
+# The highest layer height code is 21 000 m.
+MAX_SHEET_HEIGHT = 2100
+INCOMPLETE_LAYER = "incomplete_layer"
 LAYER_HEIGHT_CODES = (*range(0, 51), *range(56, 90))
 MAX_REMARK_LENGTH = 4000
 # How far a cell may be from a whole number and still hold one: a formula leaves
@@ -128,6 +133,9 @@ class HourReport:
     observed_at: datetime | None = None
     workbook: SynopWorkbook | None = None
     issues: list[SynopValidationIssue] = field(default_factory=list)
+    #: Only for a row without a readable time: the hour that an older version of this
+    #: importer, which rounded, took it for. It says where values may still be stored.
+    earlier_hour: datetime | None = None
 
     @property
     def errors(self) -> list[SynopValidationIssue]:
@@ -161,7 +169,10 @@ def read_sheet(text: str) -> list[tuple[int, list[str]]]:
     ]
 
 
-def _number(cell: str) -> float | None:
+def finite_number(cell: str) -> float | None:
+    """The number in a cell, or none. ``1_0`` is a slip, though Python reads it as 10."""
+    if "_" in cell:
+        return None
     try:
         value = float(cell.strip())
     except ValueError:
@@ -171,13 +182,13 @@ def _number(cell: str) -> float | None:
 
 def _rounded(cell: str) -> int | None:
     """The nearest whole number, for a column that the sheet calculates."""
-    value = _number(cell)
+    value = finite_number(cell)
     return None if value is None else round(value)
 
 
 def whole_number(cell: str) -> int | None:
     """The whole number a person typed, or none. A fraction is never rounded away."""
-    value = _number(cell)
+    value = finite_number(cell)
     if value is None or abs(value - round(value)) > WHOLE_NUMBER_SLACK:
         return None
     return round(value)
@@ -229,39 +240,60 @@ def height_code(sheet_value: float) -> str:
     return f"{best:02d}"
 
 
+def _empty_or_zero(cell: str) -> bool:
+    return not cell.strip() or finite_number(cell) == 0
+
+
 def _is_unobserved(cells: Sequence[str]) -> bool:
     """Pressure and dry bulb are both empty or zero. Anything else was typed, and a cell
     that cannot be read is reported, never taken for an hour without an observation."""
-    return all(
-        not cells[column].strip() or _number(cells[column]) == 0
-        for column in (SEA_LEVEL_PRESSURE, DRY_BULB)
-    )
+    return all(_empty_or_zero(cells[c]) for c in (SEA_LEVEL_PRESSURE, DRY_BULB))
 
 
-def _local_time(cells: Sequence[str], zone: timezone) -> datetime | None:
-    year, month, day, hour = (whole_number(cells[i]) for i in (YEAR, MONTH, DAY, HOUR))
+def _local_time(
+    cells: Sequence[str],
+    zone: timezone,
+    read: Callable[[str], int | None] = whole_number,
+) -> datetime | None:
+    year, month, day, hour = (read(cells[i]) for i in (YEAR, MONTH, DAY, HOUR))
     if None in (year, month, day, hour):
         return None
     try:
-        return datetime(year or 0, month or 0, day or 0, hour or 0, tzinfo=zone)
-    except ValueError:
+        local = datetime(year or 0, month or 0, day or 0, hour or 0, tzinfo=zone)
+        local.astimezone(UTC)
+    except ValueError, OverflowError:
         return None
+    return local
 
 
 def _layers(cells: Sequence[str], issues: list[SynopValidationIssue]) -> dict[str, str]:
     found: dict[str, str] = {}
     for n, (amount_col, form_col, height_col) in enumerate(LAYER_COLUMNS, start=1):
-        if cells[amount_col].strip() in ("", "0"):
-            continue
         name = f"s3_layer{n}"
+        if _empty_or_zero(cells[amount_col]):
+            # Nothing recorded, or a layer that lost its amount. Left out without a
+            # word, that one would remove the layer of an earlier import.
+            if not all(_empty_or_zero(cells[c]) for c in (form_col, height_col)):
+                issues.append(
+                    SynopValidationIssue(
+                        field=f"{name}_amount",
+                        code=INCOMPLETE_LAYER,
+                        message=(
+                            f"Layer {n} has a form or a height in the sheet, but no "
+                            "amount."
+                        ),
+                        severity="error",
+                    )
+                )
+            continue
         amount = _digits(cells, amount_col, f"{name}_amount", issues, slash=True)
         if amount is not None:
             found[f"{name}_amount"] = amount
         form = _digits(cells, form_col, f"{name}_form", issues)
-        height = _number(cells[height_col])
+        height = finite_number(cells[height_col])
         if form is not None:
             found[f"{name}_form"] = form
-        if height is None:
+        if height is None or not 0 <= height <= MAX_SHEET_HEIGHT:
             _problem(issues, f"{name}_height", cells[height_col])
         else:
             found[f"{name}_height"] = height_code(height)
@@ -385,9 +417,11 @@ def convert_row(number: int, cells: Sequence[str], zone: timezone) -> HourReport
     """One sheet row as a coded workbook (not yet validated by the register's rules)."""
     local = _local_time(cells, zone)
     if local is None:
+        rounded = _local_time(cells, zone, _rounded)
         return HourReport(
             number,
             "unreadable",
+            earlier_hour=None if rounded is None else rounded.astimezone(UTC),
             issues=[
                 SynopValidationIssue(
                     field="time_utc",
@@ -434,7 +468,7 @@ def _cross_check(
         amounts,
     )
     issues: list[SynopValidationIssue] = []
-    sheet_dew = _number(cells[DEW_POINT])
+    sheet_dew = finite_number(cells[DEW_POINT])
     if worked.dew_point and sheet_dew is not None:
         gap = abs(int(worked.dew_point) - sheet_dew) / 10
         if gap > DEW_POINT_TOLERANCE_C:
@@ -446,7 +480,7 @@ def _cross_check(
                     severity="warning",
                 )
             )
-    sheet_humidity = _number(cells[RELATIVE_HUMIDITY])
+    sheet_humidity = finite_number(cells[RELATIVE_HUMIDITY])
     if worked.relative_humidity and sheet_humidity is not None:
         gap_percent = abs(int(worked.relative_humidity) - sheet_humidity)
         if gap_percent > HUMIDITY_TOLERANCE_PERCENT:

@@ -202,6 +202,12 @@ def test_an_unreadable_cell_blocks_the_hour_with_the_field_named() -> None:
         (36, "30?", "s3_group_909"),
         (7, "nan", "wind_speed"),
         (7, "inf", "wind_speed"),
+        # Python reads this as 10.
+        (7, "1_0", "wind_speed"),
+        # No cloud has such a base: 9000 is a slip for 900, not the highest code.
+        (24, "-30", "s3_layer1_height"),
+        (24, "9000", "s3_layer1_height"),
+        (28, "2101", "s3_layer2_height"),
     ],
 )
 def test_a_typed_cell_with_a_fraction_is_never_rounded_away(
@@ -212,9 +218,65 @@ def test_a_typed_cell_with_a_fraction_is_never_rounded_away(
     assert errors(report)[name] == "unreadable_cell"
 
 
-def test_a_fraction_in_the_hour_is_no_time() -> None:
-    (report,) = check([cells(c3="12.4")])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"c22": ""},
+        {"c22": 0},
+        {"c22": "0.0", "c23": 0},
+        {"c22": "", "c23": 0, "c24": 48},
+        {"c22": 0, "c23": 8, "c24": 0},
+        {"c22": "", "c23": "x", "c24": ""},
+    ],
+)
+def test_a_layer_without_its_amount_is_named_and_blocks_the_hour(
+    changes: dict[str, object],
+) -> None:
+    """Left out without a word, it would remove the layer of an earlier import."""
+    (report,) = check([cells(**changes)])
+    assert report.status == "blocked"
+    assert errors(report)["s3_layer1_amount"] == "incomplete_layer"
+
+
+@pytest.mark.parametrize("nothing", ["", 0, "0.0"])
+def test_a_layer_of_empty_or_zero_cells_is_no_layer(nothing: object) -> None:
+    (report,) = check([cells(c26=nothing, c27=nothing, c28=nothing)])
+    assert report.status == "ready"
+    assert report.workbook is not None
+    assert report.workbook.s3_layer2_amount is None
+
+
+def test_the_highest_cloud_base_of_the_code_table_is_accepted() -> None:
+    (report,) = check([cells(c28=2100)])
+    assert report.workbook is not None
+    assert report.workbook.s3_layer2_height == "88"
+
+
+@pytest.mark.parametrize(
+    ("cell", "earlier"),
+    [
+        ("12.4", datetime(2026, 10, 1, 16, tzinfo=UTC)),
+        ("11.6", datetime(2026, 10, 1, 16, tzinfo=UTC)),
+        ("x", None),
+        ("nan", None),
+    ],
+)
+def test_a_fraction_in_the_hour_is_no_time(cell: str, earlier: datetime | None) -> None:
+    """Older versions rounded it, so the row says where its values may still be."""
+    (report,) = check([cells(c3=cell)])
     assert report.status == "unreadable"
+    assert report.observed_at is None
+    assert report.earlier_hour == earlier
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"c0": "1e30"}, {"c2": "1e300"}, {"c0": 9999, "c1": 12, "c2": 31, "c3": 23}],
+)
+def test_a_time_outside_the_calendar_names_its_row(changes: dict[str, object]) -> None:
+    (report, good) = check([cells(**changes), cells()])
+    assert (report.row, report.status) == (2, "unreadable")
+    assert good.status == "ready"
 
 
 def test_what_a_formula_leaves_behind_the_point_is_no_fraction() -> None:

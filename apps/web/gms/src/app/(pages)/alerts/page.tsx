@@ -42,10 +42,7 @@ export default async function WarningsPage() {
       <ExerciseBanner result={alerts} />
       <Suspense
         fallback={
-          <p
-            className="rounded-gm-card border-gm-border mb-6 border p-5"
-            role="status"
-          >
+          <p className="ui-card mb-6 p-5" role="status">
             {CHECKING}
           </p>
         }
@@ -58,14 +55,14 @@ export default async function WarningsPage() {
             <AlertLists alerts={alerts} green={green} />
           </Suspense>
           {alertsLevel(alerts) === "none" && (
-            <div className="rounded-gm-card border-gm-border text-body leading-body flex flex-col gap-1 border p-4">
+            <div className="ui-card text-body leading-body flex flex-col gap-1 p-4">
               <b className="text-gm-heading">What we are watching</b>
               <span>
                 The tropical weather outlook covers systems that could affect us
                 over the next seven days.
               </span>
               <Link
-                className="text-gm-blue-ink flex w-fit items-center gap-1 font-semibold hover:underline"
+                className="ui-tap text-gm-blue-ink flex w-fit items-center gap-1 font-semibold hover:underline"
                 href="/weather/tropics"
               >
                 Tropical weather outlook

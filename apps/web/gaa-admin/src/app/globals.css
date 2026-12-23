@@ -363,7 +363,7 @@
     --brand-primary: var(--gm-navy);
     --brand-primary-accent: var(--gm-blue-ink);
     --brand-accent: var(--gm-sky);
-    --brand-highlight: var(--gm-lime);
+    --brand-highlight: var(--gm-accent);
 
     --brand-surface-page: var(--gm-surface-page);
     --brand-surface: var(--gm-surface);
@@ -386,10 +386,10 @@
     --status-negative: var(--gm-risk-red);
     --status-neutral: var(--gm-risk-grey);
 
-    /* The one correction layer 1 cannot express. --accent is the kit sky, a
-       light hue, so it must carry dark ink (6.46:1); the inverse text that
-       layer 2 defaults to would be 2.75:1. */
-    --accent-foreground: var(--gm-text-primary);
+    /* The one correction layer 1 cannot express. --accent is the brand sky,
+       so it carries navy text; the inverse text that layer 2 defaults to
+       would be 2.7:1. */
+    --accent-foreground: var(--gm-navy);
 
     /* Inputs are identified by their outline, so they take the 3:1 input
        border rather than the 1.47:1 hairline --brand-border resolves to. */

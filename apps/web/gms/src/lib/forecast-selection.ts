@@ -36,6 +36,26 @@ const NIGHT_CHOICES: Record<string, ForecastCondition> = {
 const RAIN_WORDS = ["shower", "rain", "thunder", "drizzle"];
 const NO_RAIN = /\b(?:no|without|little chance of) (?:rain|showers?)\b/u;
 
+/** Words for showers that come and go; any heavier or steadier word outranks them. */
+const FEW = /\b(?:brief|few|isolated|or two)\b/u;
+const HEAVIER =
+  /moderate|heavy|thunder|\brain\b|drizzle|numerous|occasional|periods/u;
+
+/**
+ * Showers as a picture: the sun stays in it when they are light and pass on a
+ * fair day, so "mostly fair with a few showers" never looks like a wet day
+ * (owner, 23 Dec 2026). A night has no sun to show.
+ */
+function showersFor(
+  words: string,
+  sky: string | undefined,
+  night: boolean
+): WeatherCondition {
+  if (night || HEAVIER.test(words)) return "showers";
+  const isFair = sky === "sunny" || words.includes("fair");
+  return isFair || FEW.test(words) ? "passing-showers" : "showers";
+}
+
 /**
  * A period's icon. Rain in the chosen weather types wins, because Conditions
  * is cloud cover only; then the forecaster's Conditions choice; only issues
@@ -51,12 +71,14 @@ export function conditionFor(
 ): ForecastCondition | null {
   const rainy = (text: string) =>
     RAIN_WORDS.some((word) => text.includes(word)) && !NO_RAIN.test(text);
-  if (rainy(weatherTypes.toLowerCase())) return "showers";
+  const types = weatherTypes.toLowerCase();
+  const text = summary.toLowerCase();
   const choices = night ? NIGHT_CHOICES : SKY_CHOICES;
   const chosen = sky ? choices[sky.trim().toLowerCase()] : undefined;
+  if (types.includes("thunder")) return "thunderstorms";
+  if (rainy(types)) return showersFor(`${types} ${text}`, chosen, night);
   if (chosen) return chosen;
-  const text = summary.toLowerCase();
-  if (rainy(text)) return "showers";
+  if (rainy(text)) return showersFor(text, undefined, night);
   if (text.includes("partly")) return "partly-cloudy";
   if (text.includes("sunny") || text.includes("fair")) return "sunny";
   if (text.includes("cloudy") || text.includes("overcast")) return "cloudy";

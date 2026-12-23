@@ -18,6 +18,7 @@ import {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { TafAccess, TafPlaces, TafSection } from "@/lib/aviationmet/taf";
 import {
@@ -49,6 +50,21 @@ const LISTS = {
   drafts: { size: PAGE_SIZE, status: "draft" },
   recent: { size: PAGE_SIZE },
 } as const satisfies Record<string, ListQuery>;
+
+/**
+ * The way to the plain-text composer, which needs no TAF desk access. Quiet
+ * beside the title; `forward` when the desk cannot be used.
+ */
+function PlainTextLink({ forward = false }: { forward?: boolean }) {
+  return (
+    <Link
+      className={`text-sm underline underline-offset-4 ${forward ? "text-primary" : "text-muted-foreground"}`}
+      href="/wxproducts/aviation?kind=TAF"
+    >
+      Write as plain text
+    </Link>
+  );
+}
 
 function listKey(organisationId: string, query: ListQuery) {
   return organisationKey(
@@ -286,6 +302,7 @@ function ReadingNote({
       <Button onClick={onReadAgain} size="sm" type="button" variant="outline">
         Read again
       </Button>
+      {denied ? <PlainTextLink forward /> : null}
     </div>
   );
 }
@@ -349,14 +366,18 @@ function Header({
   memberships,
   onChooseOrg,
   organisationId,
+  plainText = true,
   children,
 }: Pick<DeskProps, "memberships" | "onChooseOrg" | "organisationId"> & {
   children?: React.ReactNode;
+  /** Off where the message below already offers the link. */
+  plainText?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-lg font-semibold">TAF desk</h1>
-      <div className="flex items-center gap-2">
+      <h1 className="text-lg font-semibold">TAF</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        {plainText ? <PlainTextLink /> : null}
         {memberships.length > 1 ? (
           <select
             aria-label="Organisation"
@@ -411,28 +432,36 @@ function Desk({
 
   const headerProps = { memberships, onChooseOrg, organisationId };
   if (read.isPending) {
-    return <p role="status">Loading TAFs…</p>;
+    return (
+      <div className="space-y-2">
+        <Header {...headerProps} />
+        <p role="status">Loading TAFs…</p>
+      </div>
+    );
   }
   // Once they were read, a form may be open: a later failure is a note above it.
   if (read.unread) {
     return (
-      <div>
-        <Header {...headerProps} />
+      <div className="space-y-2">
+        <Header {...headerProps} plainText={false} />
         <p role="alert">
           {read.denied ? ACCESS_NEEDED : "The TAFs could not be loaded."}
         </p>
-        {read.denied ? null : (
-          <Button onClick={refetchAll} type="button" variant="outline">
-            Try again
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {read.denied ? null : (
+            <Button onClick={refetchAll} type="button" variant="outline">
+              Try again
+            </Button>
+          )}
+          <PlainTextLink forward />
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <Header {...headerProps}>
+      <Header {...headerProps} plainText={!read.denied}>
         {access.canWrite ? (
           <Button
             onClick={() => {
@@ -593,14 +622,21 @@ export function TafDesk() {
     }
   );
 
-  if (mine.isPending) return <p role="status">Loading…</p>;
-  if (organisationId === null) {
+  if (mine.isPending || organisationId === null) {
     return (
-      <p role="alert">
-        {mine.data
-          ? "You are not a member of an organisation with aviation TAFs."
-          : "Your organisations could not be loaded."}
-      </p>
+      <div className="space-y-2">
+        <h1 className="text-lg font-semibold">TAF</h1>
+        {mine.isPending ? (
+          <p role="status">Loading…</p>
+        ) : (
+          <p role="alert">
+            {mine.data
+              ? "You are not a member of an organisation with aviation TAFs."
+              : "Your organisations could not be loaded."}
+          </p>
+        )}
+        <PlainTextLink forward />
+      </div>
     );
   }
 

@@ -60877,6 +60877,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Weather database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -144265,6 +144275,13 @@
             "type": "array",
             "title": "Errors"
           },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
           "checked_at": {
             "type": "string",
             "format": "date-time",
@@ -144294,6 +144311,18 @@
                 "type": "null"
               }
             ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
           },
           "values": {
             "additionalProperties": {
@@ -152636,6 +152665,13 @@
             "type": "array",
             "title": "Errors"
           },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
           "checked_at": {
             "type": "string",
             "format": "date-time",
@@ -152667,6 +152703,18 @@
                 "type": "null"
               }
             ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
           },
           "values": {
             "$ref": "#/components/schemas/OutlookValuesDraft"

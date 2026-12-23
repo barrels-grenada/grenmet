@@ -2,7 +2,7 @@
 
 **Status:** Active reference. A one-page index, not a replacement for the runbooks it links. Nothing here has been practised unaided yet (see "Practice record").  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22  
+**Last updated:** 2026-12-23  
 
 One person runs this platform, sometimes from a phone at night. This page lists
 the eight operations that person must be able to do alone before hurricane season
@@ -381,8 +381,11 @@ holds the card and, for an Actual public alert, the CAP XML opens at
 
 **Gap.**
 
-- The acceptance sheet is marked **Not yet run**. The cycle has never been
-  executed by anyone, on staging or production.
+- The owner ran the cycle once on staging, on 22 December 2026, with an Exercise
+  and the separate steps
+  ([run record](cap-desk-acceptance.md#run-record)). The one-button
+  **Approve and publish** in step 3 came later and has no recorded run by hand.
+  The sheet is not signed off, and the docs record no run on production.
 - The acceptance sheet covers staging only, and no production desk checklist
   exists.
 - If publishing fails with a CAP format or signing problem, the sheet says what

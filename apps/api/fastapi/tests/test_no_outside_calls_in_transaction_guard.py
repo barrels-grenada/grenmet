@@ -17,8 +17,16 @@ Each must be preceded, on an earlier line of the same function, by ``end_transac
 reason, and the same reason is written in the ``AGENTS.md`` of its domain (this test
 checks that, word for word).
 
+A function nested in one with a session is looked at too when it uses that session, and
+the release has to stand inside it (an earlier ender in the outer function does not count:
+the nested one may run later).
+
 It is a heuristic on names: a helper that hides the call is not seen, and a function
-without a session is not looked at. It finds the next obvious one, not every one.
+without a session is not looked at. Any earlier ender line counts as the release, even on
+another branch. The stricter rule "the last call that touches the session before the
+outside call must be the ender" was tried (Dec 2026): it found 4 more places, all false
+alarms (an early-return branch that reads the row, a loop whose batch commits in a helper),
+so the present rule stays. It finds the next obvious one, not every one.
 """
 
 import ast
@@ -67,16 +75,16 @@ def _tail(node: ast.AST) -> str | None:
     return None
 
 
-def _has_session(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+def _session_params(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
     args = fn.args
+    names: set[str] = set()
     for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
-        if arg.arg in SESSION_NAMES:
-            return True
-        if arg.annotation is not None and any(
-            kind in ast.unparse(arg.annotation) for kind in SESSION_TYPES
+        if arg.arg in SESSION_NAMES or (
+            arg.annotation is not None
+            and any(kind in ast.unparse(arg.annotation) for kind in SESSION_TYPES)
         ):
-            return True
-    return False
+            names.add(arg.arg)
+    return names
 
 
 def _own_nodes(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[ast.AST]:
@@ -89,6 +97,36 @@ def _own_nodes(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[ast.AST]:
         for child in ast.iter_child_nodes(node):
             if not isinstance(child, skipped):
                 stack.append(child)
+
+
+def _scanned(
+    fn: ast.FunctionDef | ast.AsyncFunctionDef, outer: frozenset[str]
+) -> Iterator[tuple[ast.FunctionDef | ast.AsyncFunctionDef, frozenset[str]]]:
+    """Each function to look at with the session names it can reach: its own parameters
+    and, for a function nested in one, the names of the function around it that it uses.
+    A nested function that never touches that session is not looked at."""
+    names = frozenset(_session_params(fn)) | outer
+    uses_outer = any(isinstance(n, ast.Name) and n.id in outer for n in ast.walk(fn))
+    if _session_params(fn) or uses_outer:
+        yield fn, names
+    for node in ast.walk(fn):
+        if (
+            node is not fn
+            and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and _is_direct_child(fn, node)
+        ):
+            yield from _scanned(node, names)
+
+
+def _is_direct_child(parent: ast.AST, child: ast.AST) -> bool:
+    stack = list(ast.iter_child_nodes(parent))
+    while stack:
+        node = stack.pop()
+        if node is child:
+            return True
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            stack.extend(ast.iter_child_nodes(node))
+    return False
 
 
 def _outside_label(node: ast.AST) -> str | None:
@@ -120,21 +158,24 @@ def _outside_label(node: ast.AST) -> str | None:
 def findings_in(source: str) -> set[tuple[str, str]]:
     """``(function name, label)`` of each outside call with no earlier ender."""
     found: set[tuple[str, str]] = set()
-    for fn in ast.walk(ast.parse(source)):
-        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+    seen: set[int] = set()
+    for top in ast.walk(ast.parse(source)):
+        if not isinstance(top, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
-        if not _has_session(fn):
-            continue
-        nodes = list(_own_nodes(fn))
-        ends = [
-            node.lineno
-            for node in nodes
-            if isinstance(node, ast.Call) and _tail(node.func) in ENDERS
-        ]
-        for node in nodes:
-            label = _outside_label(node)
-            if label and not any(line < node.lineno for line in ends):
-                found.add((fn.name, label))
+        for fn, _names in _scanned(top, frozenset()):
+            if id(fn) in seen:
+                continue
+            seen.add(id(fn))
+            nodes = list(_own_nodes(fn))
+            ends = [
+                node.lineno
+                for node in nodes
+                if isinstance(node, ast.Call) and _tail(node.func) in ENDERS
+            ]
+            for node in nodes:
+                label = _outside_label(node)
+                if label and not any(line < node.lineno for line in ends):
+                    found.add((fn.name, label))
     return found
 
 
@@ -256,6 +297,22 @@ def test_every_exception_reason_is_in_its_domains_agents_file(
         ("async def f():\n    await run_send(s)\n", set()),
         (
             "async def f(session):\n    async def g():\n        await run_send(s)\n",
+            set(),
+        ),
+        # A nested function that uses the session around it is looked at like any other.
+        (
+            "async def f(session):\n    async def g():\n        await session.get(1)\n"
+            "        await check_turnstile(r, t)\n",
+            {("g", "check_turnstile")},
+        ),
+        (
+            "async def f(session):\n    await end_transaction(session)\n"
+            "    async def g():\n        await session.get(1)\n        await run_send(s)\n",
+            {("g", "run_send")},
+        ),
+        (
+            "async def f(session):\n    async def g():\n        await session.get(1)\n"
+            "        await end_transaction(session)\n        await run_send(s)\n",
             set(),
         ),
         (

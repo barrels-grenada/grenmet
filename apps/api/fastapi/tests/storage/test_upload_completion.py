@@ -99,9 +99,18 @@ async def test_a_failed_commit_keeps_the_original_so_a_retry_works(
             raise RuntimeError("database went away")
         await real_commit(self)
 
-    monkeypatch.setattr(AsyncSession, "commit", commit)
+    real_put = byte_store.put_object
 
-    armed["next"] = True
+    def put_then_arm(key: str, data: bytes, *, content_type: str | None = None) -> None:
+        # Armed after the PUT, so the commit that fails is the settling one (not the
+        # read phase's end_transaction).
+        real_put(key, data, content_type=content_type)
+        armed["next"] = not armed.setdefault("fired", False)
+        armed["fired"] = True
+
+    monkeypatch.setattr(AsyncSession, "commit", commit)
+    monkeypatch.setattr(byte_store, "put_object", put_then_arm)
+
     with pytest.raises(RuntimeError, match="database went away"):
         await async_client.post(f"{UPLOADS}/{upload_id}/complete", headers=headers)
 

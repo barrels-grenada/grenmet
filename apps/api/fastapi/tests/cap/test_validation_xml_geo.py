@@ -157,12 +157,47 @@ def test_source_bulletin_link_requires_an_exact_revision() -> None:
 def test_geojson_contains_alert_area_features() -> None:
     alert = _alert()
 
-    feature_collection = alerts_to_feature_collection([alert])
+    now = datetime.now(UTC).replace(tzinfo=None)
+    feature_collection = alerts_to_feature_collection([alert], now=now)
 
     assert feature_collection["type"] == "FeatureCollection"
     assert len(feature_collection["features"]) == 1
     assert feature_collection["features"][0]["geometry"]["type"] == "Polygon"
     assert feature_collection["features"][0]["properties"]["identifier"] == "test-alert"
+
+
+def test_geojson_gives_each_area_the_level_of_its_own_block() -> None:
+    alert = _alert()
+    weaker = alert.info[0].model_copy(update={"severity": CapSeverity.MODERATE})
+    stronger = weaker.model_copy(
+        update={
+            "id": uuid4(),
+            "sequence": 1,
+            "severity": CapSeverity.EXTREME,
+            "headline": "Red heavy rainfall warning",
+            "expires": weaker.expires + timedelta(hours=2),
+            "areas": [weaker.areas[0].model_copy(update={"area_desc": "Carriacou"})],
+        }
+    )
+    alert.info = [weaker, stronger]
+
+    def shown(now: datetime) -> dict[str, tuple[str, str]]:
+        features = alerts_to_feature_collection([alert], now=now)["features"]
+        return {
+            item["properties"]["areaDesc"]: (
+                item["properties"]["severity"],
+                item["properties"]["headline"],
+            )
+            for item in features
+        }
+
+    start = datetime.now(UTC).replace(tzinfo=None)
+    red = ("Extreme", "Red heavy rainfall warning")
+    assert shown(start) == {
+        "Grenada": ("Moderate", "Heavy rainfall warning"),
+        "Carriacou": red,
+    }
+    assert shown(start + timedelta(hours=7)) == {"Carriacou": red}
 
 
 def _alert(msg_type: CapMessageType = CapMessageType.ALERT) -> CapAlertPublic:

@@ -199,7 +199,7 @@ async def is_snoozed(
 async def _active_targets(
     session: AsyncSession,
     *,
-    setting: EffectiveSetting,
+    roles: tuple[str, ...],
     organisation_id: str | None,
     recipients: Iterable[uuid.UUID],
     department_id: str | None,
@@ -208,7 +208,7 @@ async def _active_targets(
     """``recipients`` plus the configured roles, less ``exclude`` and inactive accounts."""
     targets = set(recipients) | await users_with_roles(
         session,
-        setting.roles,
+        roles,
         organisation_id=organisation_id,
         department_id=department_id,
     )
@@ -276,7 +276,7 @@ async def count_reachable(
     event = events.get(event_key)
     active = await _active_targets(
         session,
-        setting=setting,
+        roles=setting.roles,
         organisation_id=organisation_id,
         recipients=recipients,
         department_id=None,
@@ -305,9 +305,11 @@ async def notify(
     suppress_within: timedelta | None = None,
     exclude: Iterable[uuid.UUID] = (),
     group_key: str | None = None,
+    recipients_only: bool = False,
 ) -> int:
     """Queue ``event_key`` for ``recipients`` plus the event's configured roles.
 
+    For a reply to specific recipients, ``recipients_only`` skips the extra roles.
     Adds rows to the caller's transaction and never sends anything itself. The
     person who caused the event is normally in ``exclude``. With ``dedupe_key``
     each recipient is told at most once for that key. With ``suppress_within``
@@ -330,7 +332,7 @@ async def notify(
         return 0
     active = await _active_targets(
         session,
-        setting=setting,
+        roles=() if recipients_only else setting.roles,
         organisation_id=organisation_id,
         recipients=recipients,
         department_id=department_id,

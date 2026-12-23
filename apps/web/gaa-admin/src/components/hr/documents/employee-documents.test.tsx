@@ -339,7 +339,7 @@ describe("employee documents", () => {
         await waitFor(() => expect(alert).toHaveFocus());
         input.focus();
         fireEvent.submit(form);
-        expect(screen.getByRole("alert")).toHaveFocus();
+        await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
         expect(uploadDocument).not.toHaveBeenCalled();
       }
     );

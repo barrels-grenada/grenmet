@@ -31,7 +31,7 @@ from src.eregister.models import STATUS_FAILED, TARGET_WIS2, ERegisterSend
 from src.feature_flags import service as flag_service
 from src.feature_flags.models import FeatureFlag
 from src.notifications import gms
-from src.notifications.models import Notification
+from src.notifications.models import Notification, NotificationSetting
 from tests import test_eregister_send as send_tests
 from tests import test_eregister_superseded_send as superseded
 from tests.factories import (
@@ -80,6 +80,10 @@ class Network:
         #: Runs while a look is under way.
         self.during: Callable[[], Awaitable[None]] | None = None
         self.requests: list[httpx.Request] = []
+        self.pauses: list[float] = []
+
+    async def pause(self, seconds: float) -> None:
+        self.pauses.append(seconds)
 
     def add(
         self,
@@ -234,6 +238,19 @@ async def _sent(
     return observation, content
 
 
+async def _two_hours(
+    client: httpx.AsyncClient, db_async: AsyncSession
+) -> tuple[str, str]:
+    first, _ = await _sent(client, db_async)
+    second = await send_tests.save(
+        client,
+        {**send_tests.FULL_ROW, "time_utc": "13"},
+        observed_at=OBSERVED.replace(hour=13).isoformat(),
+    )
+    await _sent(client, db_async, second)
+    return first, second
+
+
 async def _approved_without_hand_over(
     client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> str:
@@ -252,7 +269,7 @@ async def _approved_without_hand_over(
 
 
 async def _look(
-    db_async: AsyncSession, network: Network, redis: Redis, now: datetime = LATER
+    db_async: AsyncSession, network: Network, redis: Redis, now: datetime | None = LATER
 ) -> int:
     register = register_database.create_session()
     assert register is not None
@@ -267,7 +284,12 @@ async def _look(
         httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http,
     ):
         look = await network_seen.run(
-            session=db_async, register=register, redis=redis, client=http, now=now
+            session=db_async,
+            register=register,
+            redis=redis,
+            client=http,
+            now=now,
+            pause=network.pause,
         )
     await db_async.commit()
     await network_seen.remember(redis, look)
@@ -307,7 +329,11 @@ async def test_a_sent_hour_that_is_not_seen_is_told_once_with_both_times(
 
     (told,) = await _told(db_async, observer)
     assert told.title == "Not seen on WMO's network: 12 UTC"
-    assert "Sent, but not seen on the network: 12 (08:00)." in told.body
+    assert "Sent, but not seen on the network: 12 (08:00)" in told.body
+    assert told.body.endswith(
+        " The public copy may have a gap. Check if the register shows each hour "
+        "as sent, then tell your GMS lead."
+    )
     assert "second sender" not in told.body
 
 
@@ -334,8 +360,8 @@ async def test_one_message_names_every_hour_that_is_newly_not_seen(
 
     first, second = await _told(db_async, observer)
     assert first.title == "Not seen on WMO's network: 12, 13 and 14 UTC"
-    assert "Sent, but not seen on the network: 12 (08:00)." in first.body
-    assert "Still not approved, so not sent: 13 (09:00) and 14 (10:00)." in first.body
+    assert "Sent, but not seen on the network: 12 (08:00)" in first.body
+    assert "Still not approved, so not sent: 13 (09:00) and 14 (10:00)" in first.body
     assert second.title == "Not seen on WMO's network: 15 UTC"
 
 
@@ -359,6 +385,9 @@ def test_a_message_has_room_for_every_hour_of_a_window() -> None:
     assert len(key) <= Notification.dedupe_key.type.length
     detail = network_seen._detail("78958", [(hour, True) for hour in hours])
     assert len(detail) <= Notification.body.type.length
+    # The bell and the email show no line breaks, so each part is a sentence.
+    assert "\n" not in detail
+    assert detail.count(". ") + detail.endswith("GMS lead.") == 8
 
 
 async def test_someone_new_on_duty_is_not_told_an_old_hour_again(
@@ -681,7 +710,8 @@ async def test_an_approved_hour_that_was_never_handed_over_is_told(
     assert await _look(db_async, network, redis, LATER + timedelta(minutes=10)) == 0
 
     (told,) = await _told(db_async, observer)
-    assert "no hand-over for sending was found (tell your GMS lead): 12" in told.body
+    assert "no send record found: 12" in told.body
+    assert "then tell your GMS lead" in told.body
 
 
 async def _send_failed(
@@ -717,6 +747,29 @@ async def test_a_failed_send_is_left_out_only_when_it_was_really_told(
     assert len(await _told(db_async, observer)) == int(not told)
 
 
+async def test_both_failed_sends_in_one_unread_message_are_left_out(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    first, second = await _two_hours(send_client[0], db_async)
+    await _send_failed(db_async, first, observer, told=True)
+    await _send_failed(db_async, second, observer, told=True)
+    (folded,) = await db_async.scalars(
+        select(Notification).where(
+            Notification.recipient_user_id == observer.id,
+            Notification.event_key == gms.SEND_FAILED,
+        )
+    )
+    assert folded.repeat_count == 2
+
+    assert await _look(db_async, network, redis, LATER + timedelta(hours=1)) == 0
+    assert network.requests == []
+    assert await _told(db_async, observer) == []
+
+
 async def test_an_hour_approved_again_after_a_failed_send_is_told(
     send_client: Client,
     db_async: AsyncSession,
@@ -732,7 +785,7 @@ async def test_an_hour_approved_again_after_a_failed_send_is_told(
     assert await _look(db_async, network, redis, again + timedelta(minutes=29)) == 0
     assert await _look(db_async, network, redis, again + timedelta(minutes=31)) >= 1
     (told,) = await _told(db_async, observer)
-    assert "no hand-over for sending was found" in told.body
+    assert "no send record found" in told.body
 
 
 async def test_an_approved_hour_without_a_decision_time_counts_from_its_save(
@@ -801,6 +854,37 @@ async def test_only_people_who_may_still_record_hear_that_it_arrived(
     assert len(await _told(db_async, observer)) == 1
 
 
+async def test_a_role_added_after_the_alert_does_not_hear_that_it_arrived(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    _, content = await _sent(send_client[0], db_async)
+    await _look(db_async, network, redis)
+    relief = await make_user(db_async)
+    await make_employee(db_async, user=relief, department_id="gms")
+    role, _ = await make_role_with_permission(db_async, "eregister.observe")
+    await assign_role(db_async, user=relief, role=role, scope=RoleAssignmentScope.ALL)
+    db_async.add(
+        NotificationSetting(
+            organisation_id=gms.organisation_id(),
+            event_key=gms.OBSERVATION_NOT_ON_NETWORK,
+            recipient_roles=[role.name],
+        )
+    )
+    await db_async.commit()
+    network.add(_bufr(content))
+
+    await _look(db_async, network, redis, LATER + timedelta(minutes=10))
+    assert [row.entity_type for row in await _told(db_async, observer)] == [
+        network_seen.NOT_SEEN,
+        network_seen.SEEN,
+    ]
+    assert await _told(db_async, relief) == []
+
+
 # --- corrections ----------------------------------------------------------------
 
 
@@ -828,7 +912,7 @@ async def test_a_correction_that_is_not_seen_is_told_although_the_first_was(
 
     assert await _look(db_async, network, redis, LATER + timedelta(minutes=10)) >= 1
     (told,) = await _told(db_async, observer)
-    assert "not seen on the network: 12 (08:00, correction)." in told.body
+    assert "not seen on the network: 12 (08:00, correction)" in told.body
 
     network.add(_bufr(second))
     assert await _look(db_async, network, redis, LATER + timedelta(minutes=20)) >= 1
@@ -852,7 +936,7 @@ async def test_a_correction_that_stays_a_draft_is_told(
     assert await _look(db_async, network, redis, saved + timedelta(minutes=31)) >= 1
 
     (told,) = await _told(db_async, observer)
-    assert "Still not approved, so not sent: 12 (08:00, correction)." in told.body
+    assert "Still not approved, so not sent: 12 (08:00, correction)" in told.body
 
 
 async def test_after_a_rejected_correction_the_first_report_is_looked_at_again(
@@ -1055,6 +1139,28 @@ async def test_an_hour_from_before_sending_was_off_and_on_is_not_looked_at(
     assert await _told(db_async, observer) == []
 
 
+async def test_sending_stops_and_resumes_during_the_look(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    client, _ = send_client
+    observation, _ = await _sent(client, db_async)
+    hour = datetime.now(UTC) - timedelta(hours=2)
+    await _set_times(observation, observed_at=hour, updated_at=hour, qc_at=hour)
+
+    async def during() -> None:
+        await _switch(client, False)
+        await _switch(client, True)
+
+    network.during = during
+    assert await _look(db_async, network, redis, now=None) == 0
+    assert len(network.requests) == 2
+    assert await _told(db_async, observer) == []
+
+
 async def test_the_check_is_off_without_its_flag(
     send_client: Client, db_async: AsyncSession, network: Network, redis: Redis
 ) -> None:
@@ -1076,6 +1182,38 @@ def _answer(matched: int, *features: Any) -> Callable[[], httpx.Response]:
     return lambda: httpx.Response(
         200, json={"numberMatched": matched, "features": list(features)}
     )
+
+
+async def test_a_second_look_can_find_the_report_without_an_outage_alert(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, content = await _sent(send_client[0], db_async)
+    network.add(_bufr(content))
+    monkeypatch.setattr(
+        network_seen.gms_sweeps,
+        "utc_moment",
+        lambda _now: LATER + timedelta(seconds=sum(network.pauses)),
+    )
+
+    def once() -> httpx.Response:
+        network.answer = None
+        return httpx.Response(503)
+
+    network.answer = once
+    assert await _look(db_async, network, redis) == 0
+    assert network.pauses == [3]
+    assert len(network.requests) == 3
+    assert (
+        network.requests[1]
+        .url.params["datetime"]
+        .endswith(_iso(LATER + timedelta(seconds=3)))
+    )
+    assert await _told(db_async, observer) == []
 
 
 @pytest.mark.parametrize(
@@ -1130,6 +1268,8 @@ async def test_a_network_that_cannot_be_read_is_told_once_a_day_and_never_as_not
     network.answer_reports_only = reports_only
 
     assert await _look(db_async, network, redis) >= 1
+    assert network.pauses == [3]
+    assert len(network.requests) == (4 if reports_only else 2)
     for minutes in (10, 20):
         await _look(db_async, network, redis, LATER + timedelta(minutes=minutes))
 
@@ -1148,6 +1288,63 @@ async def test_a_network_that_cannot_be_read_is_told_once_a_day_and_never_as_not
         network_seen.LOOK,
         network_seen.NOT_SEEN,
     ]
+
+
+async def _store_body(observation: str, body: str) -> None:
+    await send_tests.register_exec(
+        "UPDATE register_observations SET body = CAST(:body AS jsonb) WHERE id = :i",
+        body=body,
+        i=observation,
+    )
+
+
+@pytest.mark.parametrize("body", ["null", "[]", "[1]", '{"workbook": []}'])
+async def test_a_bad_stored_body_does_not_hide_the_next_hour(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    body: str,
+) -> None:
+    first, _ = await _two_hours(send_client[0], db_async)
+    await _store_body(first, body)
+
+    await _look(db_async, network, redis, LATER + timedelta(hours=1))
+    missing, failure = await _told(db_async, observer)
+    assert missing.title == "Not seen on WMO's network: 13 UTC"
+    assert failure.entity_type == network_seen.LOOK
+    assert "could not be compared" in failure.body
+
+
+async def test_each_kind_of_failure_is_told_once_per_day(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    _, second = await _two_hours(send_client[0], db_async)
+    now = LATER + timedelta(hours=1)
+    network.answer = _refuse
+    await _look(db_async, network, redis, now)
+    # The source fails in another way: for the observer that is the same thing.
+    network.answer = lambda: httpx.Response(503)
+    await _look(db_async, network, redis, now + timedelta(minutes=5))
+    network.answer = None
+    network.add(None)
+    await _store_body(second, "[1]")
+    for minutes in (10, 20):
+        await _look(db_async, network, redis, now + timedelta(minutes=minutes))
+
+    alerts = await _told(db_async, observer)
+    assert len(alerts) == 3
+    assert all(alert.entity_type == network_seen.LOOK for alert in alerts)
+    assert (
+        sum(alert.title == "Could not look at WMO's network" for alert in alerts) == 1
+    )
+    assert sum("could not be compared" in alert.body for alert in alerts) == 1
+    assert sum("could not read a report" in alert.body for alert in alerts) == 1
 
 
 async def test_our_own_report_that_cannot_be_encoded_has_its_own_text(
@@ -1216,7 +1413,8 @@ async def test_the_oldest_message_that_was_asked_for_is_fresh(
     # The question has whole seconds; the clock of the job does not.
     now = LATER + timedelta(milliseconds=900)
     assert await _look(db_async, network, redis, now) >= 1
-    assert len(await _told(db_async, observer)) == 1
+    (told,) = await _told(db_async, observer)
+    assert told.entity_type == network_seen.NOT_SEEN
 
 
 async def test_a_relief_observer_is_not_told_the_same_outage_again(

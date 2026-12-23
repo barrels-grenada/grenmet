@@ -1,4 +1,4 @@
-"""Tells the observer when an hour did not reach WMO's network (#4756).
+"""Tells the observer when an hour was not seen on WMO's network (#4756).
 
 ``sent`` in the send log means that wis2box has the file, not that anybody else has it.
 This check looks from outside (``wis2_replay``) and compares what Global Caches hold
@@ -14,7 +14,7 @@ and looks. The send log only words the message, and keeps a second one away when
 ``gms_sweeps.send_failed`` told about that send.
 
 One message names every hour that a run finds, each version once, and one names the hours
-that arrived since. A source that cannot be read says nothing about any hour; that is told
+that arrived since. A failed look is tried once more. Each kind of failure is reported
 once a day. What was told is read back from the notifications themselves (``_codes``).
 
 Ours is recognised by content: our own file is encoded again and must agree with the
@@ -29,7 +29,7 @@ import asyncio
 import json
 import logging
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import cache
@@ -38,13 +38,14 @@ from uuid import UUID
 
 import httpx
 from redis.exceptions import RedisError
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db_io import end_transaction
 from src.feature_flags import service as flag_service
 from src.notifications import gms, gms_sweeps
-from src.notifications.models import Notification
+from src.notifications.models import Notification, NotificationOccurrence
+from src.utils.retry_state import is_exhausted
 from src.utils.timezones import GRENADA
 
 from . import (
@@ -56,7 +57,13 @@ from . import (
 )
 from .config import wis2box_settings
 from .encoders import bufr, encode
-from .models import STATUS_QUEUED, STATUS_SENT, TARGET_WIS2, ERegisterSend
+from .models import (
+    STATUS_FAILED,
+    STATUS_QUEUED,
+    STATUS_SENT,
+    TARGET_WIS2,
+    ERegisterSend,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +113,7 @@ class Hour:
     changed_at: datetime
     correction: bool
     approved: bool
-    body: dict[str, Any]
+    body: object
     sequence: int = 0
     #: Only for the words of the message.
     handover: Literal["none", "queued", "done"] = "none"
@@ -210,6 +217,10 @@ def read_all(reports: Sequence[wis2_replay.CachedReport]) -> list[Read]:
 
 def _expected(hour: Hour) -> dict[str, Any]:
     """Our own file for the hour, encoded as wis2box encodes it, and read back."""
+    if not isinstance(hour.body, dict) or not isinstance(
+        hour.body.get("workbook", hour.body), dict
+    ):
+        raise ValueError("expected an observation workbook")
     workbook = encode.workbook_from_body(hour.body)
     _, decoded = rules.validate_synop(workbook, recompute=False)
     row = encode.wis2_row(
@@ -327,14 +338,24 @@ async def _due(
                 .order_by(ERegisterSend.created_at)
             )
         }
-        failed_told = set(
-            await session.scalars(
-                select(Notification.entity_id).where(
-                    Notification.event_key == gms.SEND_FAILED,
-                    Notification.entity_id.in_([str(s.id) for s in sends.values()]),
+        # Folding replaces entity_id. Each occurrence keeps the original key
+        # gms.send_failed:eregister_send:<send id>:<recipient id>.
+        failed = [str(s.id) for s in sends.values() if s.status == STATUS_FAILED]
+        failed_told: set[str] = set()
+        if failed:
+            key = NotificationOccurrence.dedupe_key
+            send_id = func.split_part(key, ":", 3)
+            failed_told.update(
+                await session.scalars(
+                    select(send_id).where(
+                        NotificationOccurrence.notification_id.is_not(None),
+                        key.startswith(
+                            f"{gms.SEND_FAILED}:eregister_send:", autoescape=True
+                        ),
+                        send_id.in_(failed),
+                    )
                 )
             )
-        )
         for row in rows:
             hour = await _hour(register, station, row, sends.get(row.id), failed_told)
             if hour is not None:
@@ -349,7 +370,7 @@ async def _hour(
     station: str,
     row: Any,
     send: ERegisterSend | None,
-    failed_told: set[str | None],
+    failed_told: set[str],
 ) -> Hour | None:
     """The version of ``row``; None when ``send_failed`` told about its failed send.
 
@@ -380,7 +401,7 @@ async def _hour(
         changed_at=row.changed_at.astimezone(UTC),
         correction=row.supersedes_id is not None,
         approved=row.approved,
-        body=row.body or {},
+        body=row.body,
         sequence=len(await gate.ancestors(register, row.id)) if numbered else 0,
         handover=handover,
     )
@@ -423,7 +444,7 @@ _WORDS: Final = {
     "draft": "Still not approved, so not sent:",
     "queued": "Approved and still waiting to be sent:",
     "done": "Sent, but not seen on the network:",
-    "none": "Approved, but no hand-over for sending was found (tell your GMS lead):",
+    "none": "Approved, but no send record found:",
 }
 
 
@@ -436,7 +457,10 @@ def _utc_hours(hours: Iterable[Hour]) -> str:
 
 
 def _detail(station: str, missing: list[tuple[Hour, bool]]) -> str:
-    """At most 1000 characters are kept, also for the 21 hours that a window can touch."""
+    """At most 1000 characters are kept, also for the 21 hours that a window can touch.
+
+    Full sentences: the bell and the email show no line breaks.
+    """
     parts = [f"Station {station}, hours in UTC (Grenada time)."]
     for kind, words in _WORDS.items():
         names = [
@@ -451,6 +475,11 @@ def _detail(station: str, missing: list[tuple[Hour, bool]]) -> str:
         parts.append(
             f"Another report, not from eRegister, is there for {_utc_hours(others)}:"
             " possibly a second sender."
+        )
+    if any(hour.approved for hour, _ in missing):
+        parts.append(
+            "The public copy may have a gap. Check if the register shows each hour "
+            "as sent, then tell your GMS lead."
         )
     return " ".join(parts)
 
@@ -469,7 +498,7 @@ async def _tell(
     station: str,
     missing: list[tuple[Hour, bool]],
     seen: list[Hour],
-    failure: str | None,
+    failures: Collection[str],
     now: datetime,
 ) -> int:
     """At most one message of each kind to one person."""
@@ -487,31 +516,41 @@ async def _tell(
     already: set[str] = set()
     for alert in alerts:
         for code in _codes(alert):
-            last.setdefault(alert.recipient_user_id, {})[code[:4]] = code
+            if alert.entity_type != LOOK:
+                last.setdefault(alert.recipient_user_id, {})[code[:4]] = code
             already.add(code)
 
     messages: list[tuple[set[UUID], str, str, str, str]] = []
     # Any recipient counts: a new person on duty is not told an old hour again.
     fresh = [item for item in missing if item[0].code not in already]
     today = f"{now.astimezone(GRENADA):%Y-%m-%d}"
-    look_failed = failure is not None and today not in already
-    if fresh or look_failed:
+    new_failures = {
+        kind: f"{today}-{kind}"
+        for kind in sorted(failures)
+        if f"{today}-{kind}" not in already
+    }
+    if fresh or new_failures:
         duty = await gms.duty_or_holders(session, gms.OBSERVER_PERMISSIONS, now=now)
         if fresh:
             fresh.sort(key=lambda item: item[0].observed_at)
             title = f"Not seen on WMO's network: {_utc_hours(h for h, _ in fresh)}"
             key = ",".join(hour.code for hour, _ in fresh)
             messages.append((duty, title, _detail(station, fresh), NOT_SEEN, key))
-        if look_failed:
-            detail = "The check could not read WMO's public network."
-            if failure == "own_report":
+        for failure, key in new_failures.items():
+            if failure == "unreadable_report":
+                title = "Could not read a public report"
+                detail = "The check could not read a report in the public copy."
+            elif failure == "own_report":
+                title = "Could not compare an approved report"
                 detail = (
                     "An approved report could not be made into a WMO message, so it"
                     " could not be compared. Tell your GMS lead."
                 )
+            else:
+                title = "Could not look at WMO's network"
+                detail = "The check could not read WMO's public network."
             detail += f" It is not known whether every report of {station} arrived."
-            title = "Could not look at WMO's network"
-            messages.append((duty, title, detail, LOOK, today))
+            messages.append((duty, title, detail, LOOK, key))
     if seen and last:
         # Only those whose last word was "not seen", and who may still record.
         for user in await gms.permission_holders(session, gms.OBSERVER_PERMISSIONS):
@@ -537,6 +576,7 @@ async def _tell(
             entity_type=kind,
             entity_id=station,
             dedupe_key=f"wis2:{key}",
+            recipients_only=kind == SEEN,
         )
     return told
 
@@ -551,6 +591,31 @@ def _judge_all(
     return [judge(hour, read) for hour in hours]
 
 
+async def _read(
+    http: httpx.AsyncClient,
+    wigos_id: str,
+    since: datetime,
+    now: datetime | None,
+    pause: Callable[[float], Awaitable[None]],
+) -> list[wis2_replay.CachedReport]:
+    topic = wis2box_settings.WIS2BOX_TOPIC_HIERARCHY.strip("/").removeprefix("origin/")
+    attempts = 0
+    while True:
+        try:
+            return await wis2_replay.cached_reports(
+                http,
+                wigos_id=wigos_id,
+                topic=f"cache/{topic}",
+                since=since,
+                now=gms_sweeps.utc_moment(now),
+            )
+        except wis2_replay.ReplayError:
+            attempts += 1
+            if is_exhausted(attempts, 2):
+                raise
+            await pause(3)
+
+
 async def run(
     *,
     session: AsyncSession,
@@ -558,6 +623,7 @@ async def run(
     redis: Any = None,
     client: httpx.AsyncClient | None = None,
     now: datetime | None = None,
+    pause: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> Look:
     """One look. The messages are staged; the job commits them.
 
@@ -575,24 +641,16 @@ async def run(
     missing = [(hour, False) for hour in due if not hour.approved]
     waiting = await _to_look_at(redis, [hour for hour in due if hour.approved])
     seen: list[Hour] = []
-    failure: str | None = None
+    #: kind of failure -> the word for the log. A source can fail in many ways in one day.
+    failures: dict[str, str] = {}
     if waiting:
         http = client or wis2_replay.make_client()
         try:
-            reports = await wis2_replay.cached_reports(
-                http,
-                wigos_id=wigos_id,
-                topic="cache/"
-                + wis2box_settings.WIS2BOX_TOPIC_HIERARCHY.strip("/").removeprefix(
-                    "origin/"
-                ),
-                # A report can be approved, and so published, this long before its hour.
-                since=min(hour.observed_at for hour in waiting)
-                - observation_date.AHEAD,
-                now=moment,
-            )
+            # A report can be approved and published this long before its hour.
+            since = min(hour.observed_at for hour in waiting) - observation_date.AHEAD
+            reports = await _read(http, wigos_id, since, now, pause)
         except wis2_replay.ReplayError as error:
-            failure = error.reason
+            failures["source"] = error.reason
         else:
             verdicts = await asyncio.to_thread(_judge_all, waiting, reports)
             for hour, (verdict, other_sender) in zip(waiting, verdicts, strict=True):
@@ -601,23 +659,24 @@ async def run(
                 elif verdict == "not_seen":
                     missing.append((hour, other_sender))
                 else:
-                    failure = verdict
+                    failures[verdict] = verdict
         finally:
             if client is None:
                 await http.aclose()
         # A look takes time. Say nothing about a version that was replaced, reopened,
         # changed or sent meanwhile, and nothing at all once sending is off.
+        moment = gms_sweeps.utc_moment(now)
         due = await _due(session, register, station, moment)
         if not due:
             return Look()
         missing = [item for item in missing if item[0] in due]
         seen = [hour for hour in seen if hour in due]
 
-    if failure is not None:
+    for failure in failures.values():
         logger.info(
             "eRegister network check could not look",
             extra={"area": "eregister", "error_type": failure},
         )
-    told = await _tell(session, station, missing, seen, failure, moment)
+    told = await _tell(session, station, missing, seen, failures, moment)
     logger.info("eRegister network check finished", extra={"notified": told})
     return Look(told, tuple(seen))

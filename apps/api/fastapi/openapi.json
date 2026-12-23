@@ -88158,7 +88158,7 @@
             }
           },
           "409": {
-            "description": "Setup conflict",
+            "description": "The person changed after the page was read (expected_version is not the stored one; nothing is written), or the credential was offboarded",
             "content": {
               "application/json": {
                 "schema": {
@@ -89292,7 +89292,7 @@
             }
           },
           "409": {
-            "description": "The account cannot be added as staff, or was added concurrently",
+            "description": "The account cannot be added as staff, was added concurrently, or changed after the page was read (expected_version is not the stored one; nothing is written)",
             "content": {
               "application/json": {
                 "schema": {
@@ -172102,6 +172102,19 @@
               }
             ],
             "title": "Last Name"
+          },
+          "expected_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version",
+            "description": "Optional: the version of the person's row the page showed (a known person only). When it has changed since, the answer is 409."
           }
         },
         "type": "object",
@@ -172463,6 +172476,19 @@
               }
             ],
             "title": "Mailbox Ready"
+          },
+          "expected_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version",
+            "description": "Optional: the version of the row the page showed. When the stored state has changed since, nothing is written and the answer is 409."
           }
         },
         "type": "object",
@@ -172783,6 +172809,18 @@
             "type": "string",
             "title": "Status"
           },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Opaque version of the stored state this row shows. Send it back as expected_version; a save made on an older state is refused with 409."
+          },
           "department_name": {
             "anyOf": [
               {
@@ -173016,6 +173054,18 @@
           "status": {
             "type": "string",
             "title": "Status"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Opaque version of the stored state this row shows. Send it back as expected_version; a save made on an older state is refused with 409."
           }
         },
         "type": "object",

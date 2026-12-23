@@ -2508,7 +2508,7 @@ Since #3424 the lists every organisation shares have their own keys instead of `
 
 Since #3424 the clock point routes (`/api/v1/hr/attendance/clock-sites*`) also need `attendance.sites.manage` and the terminal routes (`/api/v1/hr/attendance/terminal-*`: device mappings, import, reprocess, punch list) also need `attendance.terminals.manage`, each in addition to `roster.manage` over the department. Every default role holding `roster.manage` holds both, and migration `attendancekeysplits20270103` copies them to existing roles with one `MIGRATION_GRANT` audit row per role and key.
 
-`PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; a change that makes the record live again, by clearing or moving a past end date forward or setting status back to ACTIVE, is checked too when a console role would come back into effect (#3347); a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307). Such a transfer ends every role assignment in the organisation except the person's own staff access and the member account (an older console role that is linked to the account itself stays); a change within the department ends none. A superuser who sends `role_ids` to `POST /api/v1/hr/org/staff` needs a fresh step-up on the console or GMS portal session, as on `POST /auth/role-assignments` (403 `step_up_required`, nothing saved); no roles or an empty list needs none. It takes an optional `expected_user_id` (#3295): the pending-registration form sends the person's id, and when the account found by email has a different id, or none exists, the request is refused with 409 before any write; without it the email lookup is unchanged.
+`PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; a change that makes the record live again, by clearing or moving a past end date forward or setting status back to ACTIVE, is checked too when a console role would come back into effect (#3347); a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; a department transfer on `PATCH` also clears the employment's grade (a grade belongs to one department; `position` goes too when it is the old grade's label and the request names none), and the new grade is chosen in HR Setup (#2274); when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307). Such a transfer ends every role assignment in the organisation except the person's own staff access and the member account (an older console role that is linked to the account itself stays); a change within the department ends none. A superuser who sends `role_ids` to `POST /api/v1/hr/org/staff` needs a fresh step-up on the console or GMS portal session, as on `POST /auth/role-assignments` (403 `step_up_required`, nothing saved); no roles or an empty list needs none. It takes an optional `expected_user_id` (#3295): the pending-registration form sends the person's id, and when the account found by email has a different id, or none exists, the request is refused with 409 before any write; without it the email lookup is unchanged.
 
 ### CAP hazard profiles
 
@@ -3732,6 +3732,18 @@ accept optional `organisation_id`; legacy omitted context remains superuser-only
 `StaffSetup.organisation_id` reports employment ownership, or an initial credential
 department if employment has not yet been recorded. `StaffInput.organisation_id`
 is optional for compatibility but, when supplied, must match the saved department.
+
+`StaffSetup.version` (optional in the schema, so that a client newer than the API still reads the rows; the server always fills it) is an opaque short hash of the stored state the two HR Setup forms can
+change: of the employment its department, grade, employee number, type, start, continuous
+service, probation and source facts and supervisor, of the credential `mailbox_ready`; not
+status, approval or roles. `StaffInput.expected_version` (`PUT /hr/setup/staff/{user_id}`) and
+`StaffAddInput.expected_version` (`POST /hr/org/staff`) are optional: when given and the stored
+state is another one, the answer is 409 ("Somebody changed this person after the page was
+read…") with nothing written, no role ended and no mail sent. The check runs after the
+permission checks (a caller without the right gets 403, never the 409), under the lock on the
+person, on rows read fresh. Without it nothing changes. `StaffSetup.grade_id` counts a grade only
+in its own department: the employment's grade when it belongs to the employment's department,
+else the credential's when it belongs to it, else empty.
 
 `unassigned=true` on staff setup returns eligible accounts with neither employment
 nor staff credentials and cannot be combined with `organisation_id`. Assigning

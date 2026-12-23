@@ -269,6 +269,7 @@ async def _add(
             department_id=body.department_id,
             grade_id=body.grade_id,
             supervisor_id=await _kept_supervisor(session, before, body.department_id),
+            expected_version=body.expected_version,
         ),
         commit=False,
         claim_unassigned=True,

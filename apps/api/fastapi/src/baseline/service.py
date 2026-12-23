@@ -23,6 +23,7 @@ from src.baseline.schemas import (
     StaffSetup,
 )
 from src.baseline.staff_validation import validate_service_facts, validate_supervisor
+from src.baseline.staff_version import STALE_MESSAGE, staff_version
 from src.exceptions import AppException
 from src.staff.models import (
     Department,
@@ -263,9 +264,49 @@ async def list_staff(
                 )
             ).scalars()
         }
+    # A grade counts only in its own department (the rule of require_ready): one
+    # batched lookup of the department each stored grade belongs to.
+    grade_ids = {
+        grade_id
+        for credential, user in rows
+        for grade_id in (
+            credential.grade_id if credential else None,
+            employments[user.id].grade_id if user.id in employments else None,
+        )
+        if grade_id
+    }
+    grade_departments: dict[str, str] = {}
+    if grade_ids:
+        grade_departments = dict(
+            (
+                await session.execute(
+                    select(Grade.id, Grade.department_id).where(Grade.id.in_(grade_ids))
+                )
+            )
+            .tuples()
+            .all()
+        )
     result = []
     for credential, user in rows:
         employment = employments.get(user.id)
+        own_department_id = (
+            employment.department_id
+            if employment
+            else credential.department_id
+            if credential
+            else ""
+        )
+        shown_grade_id = next(
+            (
+                candidate
+                for candidate in (
+                    employment.grade_id if employment else None,
+                    credential.grade_id if credential else None,
+                )
+                if candidate and grade_departments.get(candidate) == own_department_id
+            ),
+            "",
+        )
         department = (
             departments.get(credential.department_id)
             or await department_for(session, credential.department_id)
@@ -289,11 +330,7 @@ async def list_staff(
                 else credential.department_id
                 if credential
                 else "",
-                grade_id=employment.grade_id
-                if employment and employment.grade_id
-                else credential.grade_id
-                if credential
-                else "",
+                grade_id=shown_grade_id,
                 mailbox_ready=credential.mailbox_ready if credential else False,
                 account_active=user.is_active,
                 staff_approval_ready=identity_ready_for_approval(user),
@@ -320,6 +357,7 @@ async def list_staff(
                 else "ready"
                 if employment_complete(employment)
                 else "draft",
+                version=staff_version(employment, credential),
             )
         )
     return result
@@ -409,7 +447,13 @@ async def save_staff(
         and department.organisation_id != body.organisation_id
     ):
         raise AppException("Department is outside the selected organisation", 400)
-    credential = await session.get(StaffCredential, user_id)
+    credential = (
+        await session.scalars(
+            select(StaffCredential)
+            .where(StaffCredential.user_id == user_id)
+            .execution_options(populate_existing=True)
+        )
+    ).first()
     if credential and credential.revoked_at:
         raise AppException(
             "Offboarded credentials cannot be reactivated through onboarding", 409
@@ -418,15 +462,15 @@ async def save_staff(
         console_guard,
         await roles_ended_by_transfer(session, user_id, body.department_id),
     )
-    if not credential:
-        credential = StaffCredential(
-            user_id=user_id, department_id=body.department_id, grade_id=body.grade_id
+    employment = (
+        await session.scalars(
+            select(EmploymentRecord)
+            .where(EmploymentRecord.user_id == user_id)
+            .execution_options(populate_existing=True)
         )
-    credential.department_id, credential.grade_id = body.department_id, body.grade_id
-    if body.mailbox_ready is not None:
-        credential.mailbox_ready = body.mailbox_ready
-    session.add(credential)
-    employment = await employment_for(session, user_id)
+    ).first()
+    # What is stored now, for the version check; a new record is not stored yet.
+    stored_employment = employment
     department = await department_for(session, body.department_id)
     if employment and employment.organisation_id != department.organisation_id:
         raise AppException(
@@ -438,35 +482,6 @@ async def save_staff(
             department_id=body.department_id,
             organisation_id=department.organisation_id,
         )
-    if body.supervisor_id:
-        supervisor = await employment_for(session, body.supervisor_id)
-        if (
-            body.supervisor_id == user_id
-            or not supervisor
-            or supervisor.department_id != body.department_id
-            or supervisor.status != EmploymentStatus.ACTIVE
-        ):
-            raise AppException(
-                "Supervisor must be another active employee in the department", 400
-            )
-    await validate_supervisor(
-        session, body.supervisor_id, department.organisation_id, user_id
-    )
-    personnel_updates = body.model_dump(exclude_unset=True)
-    # Existing onboarding blanks preserve verified commencement and identity fields.
-    personnel_updates = {
-        key: value
-        for key, value in personnel_updates.items()
-        if value is not None
-        or key
-        in {
-            "continuous_service_date",
-            "probation_end_date",
-            "probation_completed_date",
-            "service_details_source",
-        }
-    }
-    await validate_service_facts(personnel_updates, employment)
     # A department move re-assigns everything: the person's live roles in the
     # organisation end (the baseline SELF-scope staff role stays) and an
     # administrator re-grants at the destination. Same rule as the HR route
@@ -502,12 +517,6 @@ async def save_staff(
                 "organisation-wide HR employment authority",
                 403,
             )
-        await auth_assignments.end_assignments_for_employment(
-            session=session,
-            user_id=user_id,
-            organisation_id=employment.organisation_id,
-            organisation_wide=True,
-        )
     elif employment.grade_id is not None and employment.grade_id != body.grade_id:
         # Same department, another grade: its own key (#4134), at the department.
         await require_organisation_permission(
@@ -516,6 +525,59 @@ async def save_staff(
             employment.organisation_id,
             HR_GRADE_KEY,
             body.department_id,
+        )
+    # After every permission check, so nobody without the right learns from a 409
+    # that the person changed; on rows read fresh under the user lock, and before
+    # the first write.
+    if body.expected_version is not None and body.expected_version != staff_version(
+        stored_employment, credential
+    ):
+        raise AppException(STALE_MESSAGE, 409)
+    if not credential:
+        credential = StaffCredential(
+            user_id=user_id, department_id=body.department_id, grade_id=body.grade_id
+        )
+    credential.department_id, credential.grade_id = body.department_id, body.grade_id
+    if body.mailbox_ready is not None:
+        credential.mailbox_ready = body.mailbox_ready
+    session.add(credential)
+    if body.supervisor_id:
+        supervisor = await employment_for(session, body.supervisor_id)
+        if (
+            body.supervisor_id == user_id
+            or not supervisor
+            or supervisor.department_id != body.department_id
+            or supervisor.status != EmploymentStatus.ACTIVE
+        ):
+            raise AppException(
+                "Supervisor must be another active employee in the department", 400
+            )
+    await validate_supervisor(
+        session, body.supervisor_id, department.organisation_id, user_id
+    )
+    personnel_updates = body.model_dump(
+        exclude_unset=True, exclude={"expected_version"}
+    )
+    # Existing onboarding blanks preserve verified commencement and identity fields.
+    personnel_updates = {
+        key: value
+        for key, value in personnel_updates.items()
+        if value is not None
+        or key
+        in {
+            "continuous_service_date",
+            "probation_end_date",
+            "probation_completed_date",
+            "service_details_source",
+        }
+    }
+    await validate_service_facts(personnel_updates, employment)
+    if moved_department:
+        await auth_assignments.end_assignments_for_employment(
+            session=session,
+            user_id=user_id,
+            organisation_id=employment.organisation_id,
+            organisation_wide=True,
         )
     employment.department_id = body.department_id
     employment.grade_id = body.grade_id
@@ -542,7 +604,7 @@ async def save_staff(
         subject_id=user_id,
         organisation_id=employment.organisation_id,
         action="staff.setup",
-        details=body.model_dump(mode="json"),
+        details=body.model_dump(mode="json", exclude={"expected_version"}),
     )
     if commit:
         await session.commit()

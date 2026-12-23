@@ -24,4 +24,8 @@ export type StaffAddInput = {
   role_ids?: string[];
   first_name?: string | null;
   last_name?: string | null;
+  /**
+   * @description Optional: the version of the person's row the page showed (a known person only). When it has changed since, the answer is 409.
+   */
+  expected_version?: string | null;
 };

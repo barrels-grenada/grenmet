@@ -62,6 +62,8 @@ const OPEN_FLOOD = /^Open Flood/u;
 const OPEN_MARINE = /^Open Marine/u;
 const NEW_FLOOD = /^New Flood/u;
 const CONFIRM = /I have checked/u;
+const START_FROM = /^Start from /u;
+const WEATHER_SUMMARY = /Weather forecast/u;
 
 function render(ui: ReactElement) {
   return baseRender(
@@ -265,6 +267,113 @@ it("still fills the tides while the forecaster writes elsewhere", async () => {
   expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:10");
   expect(synopsis).toHaveValue("High seas");
   expect(screen.getByText("Unsaved changes")).toBeVisible();
+});
+
+const PREVIEW = { name: "Validate and preview" };
+
+/** The next preview answers like FastAPI: it hands back the derived tide text. */
+function previewAnswers(...changes: Record<string, string>[]) {
+  for (const change of changes)
+    actions.previewProductAction.mockImplementationOnce(
+      async ({ values }: { values: Record<string, string> }) => ({
+        ok: true,
+        preview: { values: { ...values, ...change }, errors: [], warnings: [] },
+      })
+    );
+  actions.previewProductAction.mockImplementation(
+    async ({ values }: { values: Record<string, string> }) => ({
+      ok: true,
+      preview: { values, errors: [], warnings: [] },
+    })
+  );
+}
+
+async function previewAgain() {
+  const button = await screen.findByRole("button", PREVIEW);
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  await waitFor(() => expect(button).toBeEnabled());
+}
+
+it("sends no old tide text after the morning date changed and the table has no answer", async () => {
+  actions.tides.mockImplementation(async (date: string) =>
+    date === "2026-11-09" ? tideTable(date, "04:09") : { events: [] }
+  );
+  previewAnswers({
+    issuedAt: "2026-11-10T07:00",
+    highTides: "04:09 (2 ft)",
+    lowTides: "",
+  });
+  await open(["morning"]);
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:09")
+  );
+  await previewAgain();
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 1 time")).toHaveValue("")
+  );
+  await previewAgain();
+  expect(actions.previewProductAction).toHaveBeenCalledTimes(2);
+  const sent = actions.previewProductAction.mock.calls[1]?.[0].values;
+  expect(sent.tide1Time).toBe("");
+  expect(sent.highTides).toBe("");
+  expect(sent.lowTides).toBe("");
+});
+
+it("sends no old tide text for Day 1 after its date changed and the table has no answer", async () => {
+  actions.tides.mockImplementation(async (date: string) =>
+    date === "2026-11-12" ? { events: [] } : tideTable(date, "04:10")
+  );
+  previewAnswers({
+    day1Date: "2026-11-12",
+    day1HighTides: "04:10 (2 ft)",
+    day1LowTides: "",
+  });
+  await open(["evening"]);
+  await waitFor(() => expect(actions.tides).toHaveBeenCalledTimes(5));
+  await previewAgain();
+  await waitFor(() => expect(actions.tides).toHaveBeenCalledWith("2026-11-12"));
+  fireEvent.click(screen.getByRole("tab", { name: "Day 1" }));
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 1 time")).toHaveValue("")
+  );
+  await previewAgain();
+  const sent = actions.previewProductAction.mock.calls[1]?.[0].values;
+  expect(sent.day1Tide1Time).toBe("");
+  expect(sent.day1HighTides).toBe("");
+  expect(sent.day1LowTides).toBe("");
+  // Other days keep what they have.
+  expect(sent.day2Tide1Time).toBe("04:10");
+});
+
+it("starts a copy with no tide text of the earlier forecast", async () => {
+  previewAnswers();
+  await open(
+    ["morning"],
+    [
+      {
+        id: "morning-earlier",
+        kind: "morning",
+        revision: 2,
+        publishedRevision: 2,
+        updatedAt: "2026-11-08T07:00:00-04:00",
+        values: {
+          issuedAt: "2026-11-08T07:00",
+          summary: "Copied wording.",
+          tide1Type: "High",
+          tide1Time: "05:50",
+          highTides: "05:50",
+          lowTides: "",
+        },
+      },
+    ]
+  );
+  fireEvent.click(screen.getByRole("button", { name: START_FROM }));
+  expect(screen.getByLabelText(WEATHER_SUMMARY)).toHaveValue("Copied wording.");
+  await previewAgain();
+  const sent = actions.previewProductAction.mock.calls[0]?.[0].values;
+  expect(sent.highTides ?? "").toBe("");
+  expect(sent.lowTides ?? "").toBe("");
 });
 
 it("opens an issued bulletin without filling its empty tide fields", async () => {

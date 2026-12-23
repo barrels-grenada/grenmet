@@ -73,6 +73,42 @@ export function emptyKeys(
   return Object.keys(patch).filter((key) => !(current(key) ?? "").trim());
 }
 
+const TIDE_KEY = /^(day\d)?[tT]ide\d(?:Type|Time|Height)$/u;
+
+/**
+ * The two texts FastAPI derives from a period's tide fields (`highTides`,
+ * `lowTides`), emptied when they still hold text. They are hidden in the form
+ * but printed on the public page, so they must not outlive the fields.
+ */
+export function emptyTideTexts(
+  prefix: string,
+  current: (key: string) => string | undefined
+): ProductValues {
+  return Object.fromEntries(
+    ["highTides", "lowTides"]
+      .map((name) => parameterKey(prefix, name))
+      .filter((key) => (current(key) ?? "") !== "")
+      .map((key) => [key, ""])
+  );
+}
+
+/** The derived tide texts to empty, because a patch writes tide fields of their period. */
+export function derivedTideTexts(
+  patch: ProductValues,
+  current: (key: string) => string | undefined
+): ProductValues {
+  const periods = new Set(
+    Object.keys(patch).flatMap((key) => {
+      const match = TIDE_KEY.exec(key);
+      return match ? [match[1] ?? ""] : [];
+    })
+  );
+  return Object.assign(
+    {},
+    ...[...periods].map((prefix) => emptyTideTexts(prefix, current))
+  );
+}
+
 /** The moon phase name as the form lists it ("Waxing Crescent" → "Waxing crescent"). */
 function matchMoonPhase(name: string): string | null {
   const wanted = name.trim().toLowerCase();

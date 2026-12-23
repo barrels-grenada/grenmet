@@ -63,7 +63,12 @@ import {
   ABOVE_GREEN_MESSAGE,
   isAboveGreen,
 } from "@/lib/wxproducts/alert-level";
-import { emptyKeys, fillDate } from "@/lib/wxproducts/almanac-fill";
+import {
+  derivedTideTexts,
+  emptyKeys,
+  emptyTideTexts,
+  fillDate,
+} from "@/lib/wxproducts/almanac-fill";
 import { bulletinExample } from "@/lib/wxproducts/bulletin-examples";
 import { visibleProductFields } from "@/lib/wxproducts/visible-fields";
 import { CapForecastPicker } from "./cap-forecast-picker";
@@ -515,14 +520,16 @@ function ProductEditor({
   // Change only the suggested keys in the baseline. Parallel reads must not
   // absorb a forecaster's edits or undo each other's starting values.
   function writeFill(patch: ProductValues, date: string | null) {
-    for (const [key, value] of Object.entries(patch)) {
+    const texts = derivedTideTexts(patch, (key) => form.getFieldValue(key));
+    for (const [key, value] of Object.entries({ ...patch, ...texts })) {
       form.setFieldValue(key, value);
       if (automatic) {
         if (date && value) suggested.current.set(key, { date, value });
         else suggested.current.delete(key);
       }
     }
-    if (automatic) setBaseline((previous) => ({ ...previous, ...patch }));
+    if (automatic)
+      setBaseline((previous) => ({ ...previous, ...patch, ...texts }));
   }
   function beginFill(
     group: readonly ProductField[],
@@ -879,6 +886,11 @@ function ProductEditor({
               if (moved) suggested.current.set(target, moved);
               form.setFieldValue(target, values[source] ?? "");
             }
+          // The text FastAPI derives from the tides goes with them.
+          for (const [textKey, text] of Object.entries(
+            emptyTideTexts(prefix, (name) => values[name])
+          ))
+            form.setFieldValue(textKey, text);
           setTideRows((rows) => ({
             ...rows,
             [prefix]: Math.max(1, (rows[prefix] ?? 1) - 1),

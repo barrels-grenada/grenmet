@@ -240,7 +240,7 @@ def upgrade() -> None:
     op.create_index(
         "wo_asset_idx",
         "work_order",
-        ["organisation_id", "asset_id"],
+        ["asset_id"],
         unique=False,
         schema="workorders",
     )
@@ -251,9 +251,67 @@ def upgrade() -> None:
         unique=False,
         schema="workorders",
     )
+    op.create_index(
+        "wo_schedule_org_idx",
+        "schedule",
+        ["organisation_id"],
+        unique=False,
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_schedule_asset_idx",
+        "schedule",
+        ["asset_id"],
+        unique=False,
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_schedule_template_idx",
+        "schedule",
+        ["template_id"],
+        unique=False,
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_template_idx",
+        "work_order",
+        ["template_id"],
+        unique=False,
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_check_org_idx",
+        "order_check",
+        ["organisation_id"],
+        unique=False,
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_line_org_idx",
+        "line",
+        ["organisation_id"],
+        unique=False,
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_line_file_idx",
+        "line",
+        ["file_id"],
+        unique=False,
+        schema="workorders",
+    )
 
 
 def downgrade() -> None:
+    op.drop_index("wo_line_file_idx", table_name="line", schema="workorders")
+    op.drop_index("wo_line_org_idx", table_name="line", schema="workorders")
+    op.drop_index("wo_check_org_idx", table_name="order_check", schema="workorders")
+    op.drop_index("wo_template_idx", table_name="work_order", schema="workorders")
+    op.drop_index(
+        "wo_schedule_template_idx", table_name="schedule", schema="workorders"
+    )
+    op.drop_index("wo_schedule_asset_idx", table_name="schedule", schema="workorders")
+    op.drop_index("wo_schedule_org_idx", table_name="schedule", schema="workorders")
     op.drop_index("wo_board_idx", table_name="work_order", schema="workorders")
     op.drop_index("wo_asset_idx", table_name="work_order", schema="workorders")
     op.drop_index("wo_schedule_due_idx", table_name="schedule", schema="workorders")

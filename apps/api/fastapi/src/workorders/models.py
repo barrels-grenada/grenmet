@@ -88,6 +88,9 @@ class WorkOrderSchedule(WorkOrderRow, Base):
             "every > 0 AND unit IN ('days','weeks','months')", name="period"
         ),
         sa.Index("wo_schedule_due_idx", "next_due", "organisation_id"),
+        sa.Index("wo_schedule_org_idx", "organisation_id"),
+        sa.Index("wo_schedule_asset_idx", "asset_id"),
+        sa.Index("wo_schedule_template_idx", "template_id"),
         {"schema": SCHEMA},
     )
     template_id: Mapped[str] = mapped_column(sa.ForeignKey("workorders.template.id"))
@@ -120,7 +123,8 @@ class WorkOrder(WorkOrderRow, Base):
             "priority IN ('urgent','high','normal','low')", name="priority"
         ),
         sa.Index("wo_board_idx", "organisation_id", "status", "due_at"),
-        sa.Index("wo_asset_idx", "organisation_id", "asset_id"),
+        sa.Index("wo_asset_idx", "asset_id"),
+        sa.Index("wo_template_idx", "template_id"),
         {"schema": SCHEMA},
     )
     number: Mapped[str] = mapped_column(sa.String(30))
@@ -153,7 +157,11 @@ class WorkOrder(WorkOrderRow, Base):
 
 class WorkOrderCheck(WorkOrderRow, Base):
     __tablename__ = "order_check"
-    __table_args__ = (sa.UniqueConstraint("order_id", "position"), {"schema": SCHEMA})
+    __table_args__ = (
+        sa.UniqueConstraint("order_id", "position"),
+        sa.Index("wo_check_org_idx", "organisation_id"),
+        {"schema": SCHEMA},
+    )
     order_id: Mapped[str] = mapped_column(sa.ForeignKey("workorders.work_order.id"))
     position: Mapped[int]
     label: Mapped[str] = mapped_column(sa.String(200))
@@ -165,7 +173,12 @@ class WorkOrderLine(WorkOrderRow, Base):
     """Append-only comment, labour, part or private photo."""
 
     __tablename__ = "line"
-    __table_args__ = (sa.UniqueConstraint("order_id", "file_id"), {"schema": SCHEMA})
+    __table_args__ = (
+        sa.UniqueConstraint("order_id", "file_id"),
+        sa.Index("wo_line_org_idx", "organisation_id"),
+        sa.Index("wo_line_file_idx", "file_id"),
+        {"schema": SCHEMA},
+    )
     order_id: Mapped[str] = mapped_column(sa.ForeignKey("workorders.work_order.id"))
     author_id: Mapped[uuid.UUID]
     text: Mapped[str | None] = mapped_column(sa.Text)

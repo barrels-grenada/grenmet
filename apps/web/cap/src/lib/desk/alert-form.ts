@@ -60,7 +60,8 @@ export interface AlertFormState {
   /**
    * Only for a saved text with the All Clear mark: does the text still say that the
    * danger is over? Null until the forecaster answers, at every edit, because every
-   * edit can change what the text says.
+   * edit can change what the text says; a yes is taken back when the words or the
+   * level change.
    */
   allClear?: boolean | null;
   areas: CapAreaCreate[];
@@ -277,9 +278,29 @@ export const isAllClear = (
   info: Pick<CapInfoPublic, "response_types" | "severity">
 ): boolean => partLevel(info) === "all-clear";
 
-/** An answer "still an All Clear" was given for another level, so it is asked again. */
-export const levelReconsidered = (form: AlertFormState): AlertFormState =>
-  form.allClear ? { ...form, allClear: null } : form;
+/** The words and the level that an answer "still an All Clear" is given for. */
+const judged = ({ colour, fields, product }: AlertFormState): string =>
+  JSON.stringify([
+    product,
+    colour,
+    fields.severity,
+    fields.headline,
+    fields.event,
+    fields.description,
+    fields.instruction,
+  ]);
+
+/**
+ * A yes does not outlive what it was said about: after any change of the words or the
+ * level it is asked again. A no stays: the text warns.
+ */
+export const answerReconsidered = (
+  prev: AlertFormState,
+  next: AlertFormState
+): AlertFormState =>
+  next.allClear && judged(prev) !== judged(next)
+    ? { ...next, allClear: null }
+    : next;
 
 /** A saved draft back into the form, plus what the form must carry over untouched. */
 export function formFromAlert(

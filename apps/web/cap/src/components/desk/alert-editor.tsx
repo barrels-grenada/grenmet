@@ -47,13 +47,13 @@ import type {
   EditCarryOver,
 } from "@/lib/desk/alert-form";
 import {
+  answerReconsidered,
   blockingError,
   buildCreatePayload,
   buildUpdatePayload,
   emptyForm,
   formFromAlert,
   isAllClear,
-  levelReconsidered,
 } from "@/lib/desk/alert-form";
 import {
   readSourceBulletinLink,
@@ -153,7 +153,7 @@ function levelChanged(
   colour: GmsColour | null,
   catalogue: ReturnType<typeof useGmsCatalogue>
 ): AlertFormState {
-  const next = { ...levelReconsidered(prev), colour, product };
+  const next = { ...prev, colour, product };
   if (colour) {
     return {
       ...next,
@@ -395,7 +395,13 @@ export function AlertEditor(props: AlertEditorProps) {
       form: emptyForm(props.settings, props.defaultStatus),
     };
   }, [editing, catalogue, props.settings, props.defaultStatus]);
-  const [form, setForm] = useState<AlertFormState>(initial.form);
+  const [form, setFormState] = useState<AlertFormState>(initial.form);
+  /** Every change of the form passes here, so that a yes never outlives its text. */
+  const setForm = useCallback(
+    (change: (prev: AlertFormState) => AlertFormState) =>
+      setFormState((prev) => answerReconsidered(prev, change(prev))),
+    []
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<DeskError | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -427,9 +433,12 @@ export function AlertEditor(props: AlertEditorProps) {
     setForm((prev) => levelChanged(prev, product, colour, catalogue));
   }
 
-  const setAreas = useCallback((areas: CapAreaCreate[]) => {
-    setForm((prev) => ({ ...prev, areas }));
-  }, []);
+  const setAreas = useCallback(
+    (areas: CapAreaCreate[]) => {
+      setForm((prev) => ({ ...prev, areas }));
+    },
+    [setForm]
+  );
 
   async function loadBulletins() {
     setBulletinsLoading(true);
@@ -608,12 +617,7 @@ export function AlertEditor(props: AlertEditorProps) {
                 <RiskLadder
                   colored
                   label="Severity"
-                  onChange={(severity) =>
-                    setForm((prev) => ({
-                      ...levelReconsidered(prev),
-                      fields: { ...prev.fields, severity },
-                    }))
-                  }
+                  onChange={(severity) => setField("severity", severity)}
                   options={SEVERITY_ORDER}
                   value={fields.severity}
                 />

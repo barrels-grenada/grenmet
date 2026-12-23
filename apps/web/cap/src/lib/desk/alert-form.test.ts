@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gmsCatalogueFixture as catalogue } from "@/test/cap-gms-catalogue.fixture";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import {
+  answerReconsidered,
   blockingError,
   buildCreatePayload,
   buildUpdatePayload,
@@ -355,5 +356,46 @@ describe("default status per environment", () => {
     form.fields.status = "Actual";
     form.product = "Outlook";
     expect(buildCreatePayload(form, catalogue).status).toBe("Actual");
+  });
+});
+
+describe("a yes to the All Clear question", () => {
+  const { form } = formFromAlert(
+    deskAlert({ info: [deskInfo({ response_types: ["AllClear"] })] }),
+    catalogue
+  );
+  const yes = { ...form, allClear: true };
+
+  it.each(["headline", "event", "description", "instruction"] as const)(
+    "is taken back by a change of the %s",
+    (key) => {
+      const next = {
+        ...yes,
+        fields: { ...yes.fields, [key]: "Flood over the south" },
+      };
+      expect(answerReconsidered(yes, next).allClear).toBeNull();
+      // A no stays: the text warns already.
+      const no = { ...yes, allClear: false };
+      expect(
+        answerReconsidered(no, { ...next, allClear: false }).allClear
+      ).toBe(false);
+    }
+  );
+
+  it("is taken back by a change of the level", () => {
+    for (const next of [
+      { ...yes, colour: "red" as const },
+      { ...yes, product: "Watch" as const },
+      { ...yes, fields: { ...yes.fields, severity: "Extreme" as const } },
+    ]) {
+      expect(answerReconsidered(yes, next).allClear).toBeNull();
+    }
+  });
+
+  it("stays through a change that says nothing about the danger", () => {
+    const next = { ...yes, fields: { ...yes.fields, note: "Thank you" } };
+    expect(answerReconsidered(yes, next)).toBe(next);
+    // Giving the answer is such a change.
+    expect(answerReconsidered(form, yes).allClear).toBe(true);
   });
 });

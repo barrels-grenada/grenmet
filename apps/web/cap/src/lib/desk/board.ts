@@ -8,7 +8,11 @@ import {
   WARNING_LEVEL_COLOUR_NAME,
   WARNING_LEVEL_LABEL,
 } from "@barrelsgd/gms/warning-levels";
-import { partLevel } from "@barrelsgd/gms/warning-parts";
+import {
+  hasEnded as partHasEnded,
+  partLevel,
+  partToTell,
+} from "@barrelsgd/gms/warning-parts";
 import type { BoardSection, CardMark } from "./board-filter";
 import { grenadaTime } from "./board-time";
 
@@ -258,16 +262,20 @@ export interface CardSeverity {
 /**
  * The issued colour and its words for a card; never a colour without words. The card
  * carries the headline of the first part. When that one is an All Clear, the card also
- * says that another part still warns.
+ * says that another part still warns: one that is not over, as the public pages tell it.
  */
-export function cardSeverity(alert: CapAlertPublic): CardSeverity {
+export function cardSeverity(
+  alert: CapAlertPublic,
+  now = new Date()
+): CardSeverity {
   const parts = alert.info ?? [];
   const first = levelWords(parts[0]);
-  const warns =
-    first.level === "all-clear"
-      ? parts.find((part) => partLevel(part) !== "all-clear")
-      : undefined;
-  if (!warns) return first;
+  if (first.level !== "all-clear") return first;
+  const warns = partToTell(
+    parts.filter((part) => !partHasEnded(part, now)),
+    now
+  );
+  if (!warns || partLevel(warns) === "all-clear") return first;
   const { level, words } = levelWords(warns);
   return { level, words: `${first.words}; another part: ${words}` };
 }

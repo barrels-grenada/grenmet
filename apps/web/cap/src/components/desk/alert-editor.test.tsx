@@ -52,6 +52,7 @@ const STILL_ALL_CLEAR = /Is it still one\?/u;
 const YES_ALL_CLEAR = /^Yes\. It warns of nothing/u;
 const NO_IT_WARNS = /^No, it warns/u;
 const ANSWER_FIRST = /Say whether this text is still an All Clear/u;
+const ASKED_AGAIN = /so answer again/u;
 const LATER_ALL_CLEAR =
   /Marked as an All Clear, and saved as one: “Over in the south”/u;
 
@@ -442,6 +443,44 @@ describe("editing a saved draft", () => {
       fireEvent.click(answer(NO_IT_WARNS));
       fireEvent.click(screen.getByRole("radio", { name: "Orange" }));
       expect(answer(NO_IT_WARNS)).toBeChecked();
+    });
+
+    it("asks again, aloud, when the words are rewritten after a yes", async () => {
+      const answer = edit();
+      fireEvent.click(answer(YES_ALL_CLEAR));
+      expect(screen.queryByText(ASKED_AGAIN)).toBeNull();
+      fireEvent.change(screen.getByLabelText(PATTERN_1), {
+        target: { value: "Flood over the south" },
+      });
+
+      expect(answer(YES_ALL_CLEAR)).not.toBeChecked();
+      expect(
+        screen.getByText(ASKED_AGAIN).closest('[aria-live="polite"]')
+      ).not.toBeNull();
+      clickSave();
+      expect(screen.getByText(ANSWER_FIRST)).toBeVisible();
+      expect(api.capUpdateAlert).not.toHaveBeenCalled();
+
+      fireEvent.click(answer(NO_IT_WARNS));
+      expect(screen.queryByText(ASKED_AGAIN)).toBeNull();
+      clickSave();
+      expect(await sent()).toEqual(["Prepare"]);
+    });
+
+    it("keeps what was typed before the answer", async () => {
+      const answer = edit();
+      fireEvent.change(screen.getByLabelText(PATTERN_1), {
+        target: { value: "Flood over the south" },
+      });
+      expect(screen.queryByText(ASKED_AGAIN)).toBeNull();
+      fireEvent.click(answer(YES_ALL_CLEAR));
+      clickSave();
+
+      expect(await sent()).toEqual(["AllClear", "Prepare"]);
+      const [{ body }] = firstCall<{ body: CapAlertUpdate }>(
+        api.capUpdateAlert.mock.calls
+      );
+      expect(body.info?.[0]?.headline).toBe("Flood over the south");
     });
 
     it("names a later part that has it, and asks nothing about the first", () => {

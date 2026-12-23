@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 
 /**
  * Shown only for a text that carries the All Clear mark. Such a text warns of nothing, so
@@ -14,6 +14,13 @@ export function AllClearChoice({
   readonly value: boolean | null | undefined;
 }) {
   const id = useId();
+  // A yes that a change of the text takes back is said, also to a screen reader.
+  const [seen, setSeen] = useState(value);
+  const [takenBack, setTakenBack] = useState(false);
+  if (seen !== value) {
+    setSeen(value);
+    setTakenBack(seen === true && value === null);
+  }
   if (value === undefined) return null;
   const answers = [
     [true, "Yes. It warns of nothing, so the weather site does not list it."],
@@ -27,6 +34,9 @@ export function AllClearChoice({
       <p className="font-semibold" id={`${id}-question`}>
         This text is marked as an All Clear: the danger is over. Is it still
         one?
+      </p>
+      <p aria-live="polite" className="font-semibold">
+        {takenBack ? "The text or its level changed, so answer again." : null}
       </p>
       {answers.map(([answer, words]) => (
         <label className="flex min-h-11 items-center gap-3" key={words}>

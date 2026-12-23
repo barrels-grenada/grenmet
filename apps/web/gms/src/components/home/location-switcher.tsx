@@ -30,7 +30,7 @@ export function LocationSwitcher({
               <Link
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "text-body-sm leading-body-sm focus-visible:ring-gm-lime flex min-h-11 items-center gap-1 rounded-full border px-3 font-semibold outline-none focus-visible:ring-2",
+                  "text-body-sm leading-body-sm focus-visible:ring-gm-accent flex min-h-11 items-center gap-1 rounded-full border px-3 font-semibold outline-none focus-visible:ring-2",
                   active
                     ? "border-gm-text-inverse bg-gm-text-inverse text-gm-navy"
                     : "border-gm-text-inverse/60 bg-gm-scrim"

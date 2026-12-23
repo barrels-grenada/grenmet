@@ -49,7 +49,7 @@ export function AerodromeSummaryCard({
         {SUMMARY_LABEL}
       </p>
       <h2
-        className="font-gm-display text-gm-heading text-heading-md leading-heading-md mb-3 font-bold text-balance"
+        className="font-gm-heading text-gm-heading text-heading-md leading-heading-md mb-3 font-bold text-balance"
         id="aerodrome-summary-heading"
       >
         {summary.headline}

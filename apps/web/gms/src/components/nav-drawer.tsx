@@ -138,7 +138,7 @@ export function NavDrawer({
         <div className="flex h-1 w-full shrink-0">
           <div className="bg-gm-blue h-full flex-[55]" />
           <div className="bg-gm-sky h-full flex-[25]" />
-          <div className="bg-gm-lime h-full flex-[20]" />
+          <div className="bg-gm-accent h-full flex-[20]" />
         </div>
 
         <div className="border-gm-border grid shrink-0 grid-cols-4 gap-1 border-b px-2 py-2">

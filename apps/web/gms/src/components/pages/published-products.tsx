@@ -91,7 +91,7 @@ export async function PublishedProducts({
         if (emptyHeading && issues.length === 0) return null;
         return (
           <section className="space-y-3" key={kind}>
-            <h2 className="font-gm-display text-gm-heading text-heading-md leading-heading-md font-bold">
+            <h2 className="font-gm-heading text-gm-heading text-heading-md leading-heading-md font-bold">
               {productTitle(kind)}
             </h2>
             {issues.length ? (

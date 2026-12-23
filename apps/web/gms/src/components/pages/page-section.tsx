@@ -12,7 +12,7 @@ export function PageSection({
   return (
     <section className="mb-8 lg:mb-12">
       {heading && (
-        <h2 className="font-gm-display text-gm-heading text-heading-md leading-heading-md mb-3 font-bold text-balance lg:mb-4">
+        <h2 className="font-gm-heading text-gm-heading text-heading-md leading-heading-md mb-3 font-bold text-balance lg:mb-4">
           {heading}
         </h2>
       )}

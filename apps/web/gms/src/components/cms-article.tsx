@@ -20,7 +20,7 @@ const SECTIONS = {
 
 /** Running text on the type scale: 16/24 body, condensed h2, a readable measure. */
 const PROSE =
-  "max-w-prose space-y-4 text-body-base leading-body-base [&_a]:text-gm-blue-ink [&_a]:underline [&_h2]:mt-8 [&_h2]:font-bold [&_h2]:font-gm-display [&_h2]:text-gm-heading [&_h2]:text-heading-md [&_h2]:leading-heading-md [&_h3]:font-bold [&_h3]:text-gm-heading [&_h3]:text-heading-sm [&_h3]:leading-heading-sm [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc";
+  "max-w-prose space-y-4 text-body-base leading-body-base [&_a]:text-gm-blue-ink [&_a]:underline [&_h2]:mt-8 [&_h2]:font-bold [&_h2]:font-gm-heading [&_h2]:text-gm-heading [&_h2]:text-heading-md [&_h2]:leading-heading-md [&_h3]:font-bold [&_h3]:text-gm-heading [&_h3]:text-heading-sm [&_h3]:leading-heading-sm [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc";
 
 const ASIDE_BOX =
   "flex flex-col gap-2 rounded-gm-card border border-gm-border p-4 text-body leading-body";
@@ -96,7 +96,7 @@ export function CmsArticleBody({ content }: { content: PublishedContent }) {
   return (
     <>
       <p className="border-gm-border text-body-sm text-gm-text-secondary leading-body-sm mt-3 flex flex-wrap items-center gap-2 border-b pb-3">
-        <span className="bg-gm-lime text-gm-navy text-label leading-label rounded px-2 py-0.5 font-bold tracking-wider uppercase">
+        <span className="bg-gm-accent text-gm-navy text-label leading-label rounded px-2 py-0.5 font-bold tracking-wider uppercase">
           Earth &amp; Weather
         </span>
         Editorial content. For official forecasts and warnings, see{" "}
@@ -112,7 +112,7 @@ export function CmsArticleBody({ content }: { content: PublishedContent }) {
             <p className="text-gm-sky-ink text-label leading-label font-bold tracking-widest uppercase">
               {section.title}
             </p>
-            <h1 className="font-gm-display text-gm-display text-gm-heading max-w-[24ch] font-bold tracking-wide text-balance uppercase">
+            <h1 className="font-gm-heading text-gm-display text-gm-heading max-w-[24ch] font-bold tracking-wide text-balance uppercase">
               {article.title}
             </h1>
             {content.category && (

@@ -169,7 +169,7 @@ function ForecastLink({ today }: { today: TodayLink }) {
     : (today.dayName ?? "Today's forecast");
   return (
     <TabLink
-      className="bg-gm-text-inverse/12 text-body-sm leading-body-sm hover:bg-gm-text-inverse/20 focus-visible:ring-gm-lime mt-2 rounded-full px-3.5 py-2 font-bold outline-none focus-visible:ring-2"
+      className="bg-gm-text-inverse/12 text-body-sm leading-body-sm hover:bg-gm-text-inverse/20 focus-visible:ring-gm-accent mt-2 rounded-full px-3.5 py-2 font-bold outline-none focus-visible:ring-2"
       currentClassName=""
       data-analytics-day="today"
       data-analytics-event="forecast_tab_selected"

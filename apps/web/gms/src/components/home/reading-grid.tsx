@@ -58,13 +58,13 @@ const TINT: Partial<Record<ReadingIcon, string>> = {
   rainfall: "text-gm-sky",
   seas: "text-gm-sky",
   swell: "text-gm-sky",
-  "temp-high": "text-gm-lime",
+  "temp-high": "text-gm-icon-sun",
   "temp-low": "text-gm-sky",
   "tide-high": "text-gm-sky",
   "tide-low": "text-gm-sky",
-  sunrise: "text-gm-lime",
-  sunset: "text-gm-lime",
-  uv: "text-gm-lime",
+  sunrise: "text-gm-icon-sun",
+  sunset: "text-gm-icon-sun",
+  uv: "text-gm-icon-sun",
 };
 
 const TREND: Record<PressureTrend, LucideIcon> = {
@@ -79,7 +79,7 @@ function Trend({ trend }: { trend: PressureTrend }) {
     <>
       <Arrow
         aria-hidden="true"
-        className="text-gm-lime ml-1 inline size-4 align-[-0.125em]"
+        className="text-gm-accent ml-1 inline size-4 align-[-0.125em]"
         strokeWidth={2.6}
       />
       <span className="sr-only">, {trend}</span>

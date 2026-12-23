@@ -102,7 +102,7 @@ export function WeatherQuiz({
       </ol>
       <p
         aria-live="polite"
-        className="font-gm-display text-gm-heading text-heading-md leading-heading-md font-bold"
+        className="font-gm-heading text-gm-heading text-heading-md leading-heading-md font-bold"
       >
         {answered === questions.length
           ? `You scored ${score} out of ${questions.length}.`

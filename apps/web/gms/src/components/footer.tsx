@@ -123,7 +123,7 @@ export function Footer() {
           <div className="flex items-start gap-3">
             <BellIcon
               aria-hidden="true"
-              className="text-gm-lime mt-0.5 size-5 shrink-0"
+              className="text-gm-accent mt-0.5 size-5 shrink-0"
             />
             <div>
               <h2
@@ -139,7 +139,7 @@ export function Footer() {
             </div>
           </div>
           <Link
-            className="bg-gm-lime text-body text-gm-navy leading-body flex h-11 w-fit items-center justify-center rounded-md px-4 font-bold"
+            className="bg-gm-accent text-body text-gm-navy leading-body flex h-11 w-fit items-center justify-center rounded-md px-4 font-bold"
             href="/alerts/get-alerts"
           >
             Get alerts

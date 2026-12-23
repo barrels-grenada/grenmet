@@ -80,7 +80,7 @@ export async function News({
   return (
     <section className="lg:bg-gm-surface mb-4 flex flex-col gap-4 pt-3 lg:-mx-6 lg:mb-8 lg:gap-7 lg:px-6 lg:py-12 xl:-mx-8 xl:px-8">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h1 className="font-gm-display text-gm-display text-gm-heading font-bold tracking-wide text-balance uppercase">
+        <h1 className="font-gm-heading text-gm-display text-gm-heading font-bold tracking-wide text-balance uppercase">
           {title}
         </h1>
         <Link

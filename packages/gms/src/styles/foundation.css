@@ -16,30 +16,31 @@
 
 @layer base {
   :root {
-    /* Brand hues. Mini Brand Presentation 2026. Use them for fills, borders,
+    /* Brand colours of the 2026 GMS identity. Use them for fills, borders,
        large display type and chart series. For small text, and for fills that
        sit behind small white text, use the matching -ink below instead.
+       --gm-blue is 4.1:1 on white: large areas and large white text only.
+       --gm-sky and --gm-cloud are fills that carry navy text, never white.
+       --gm-orange is for the logo and weather icons ONLY: it is almost the
+       amber warning colour. */
+    --gm-navy: #150578;
+    --gm-blue: #2076ff;
+    --gm-sky: #33a1fd;
+    --gm-cloud: #a2d6f9;
+    --gm-pale: #f5fafe;
+    --gm-night: #0c0344;
+    --gm-orange: #fe9920;
 
-       navy/blue/sky are the kit values unmodified. --gm-lime follows the 2026
-       logo artwork (#b9ee63), not the brand document's #ccf5ab: every icon file
-       in the delivery paints the leaf #b9ee63, and the artwork is the surface a
-       reader actually sees. Pending the designer's confirmation that the deeper
-       green is deliberate — see docs/design-system.md. */
-    --gm-navy: #0b132b;
-    --gm-blue: #2878f5;
-    --gm-sky: #37a3ef;
-    --gm-lime: #b9ee63;
+    /* Roles, so a later theme (the automatic sky) swaps a role and not a
+       brand colour. --gm-accent is the highlight on navy and sky grounds
+       (text, icons, focus rings) and a fill that carries navy text. */
+    --gm-accent: var(--gm-cloud);
+    --gm-icon-sun: var(--gm-orange);
 
-    /* AA inks. The kit hues do not clear WCAG AA (>=4.5:1) on white as small
-       text — blue 4.12:1, sky 2.75:1, lime 1.36:1 — so each carries a darkened,
-       hue-preserving ink at the headroom the shift ramp already uses (~5.2:1).
-       Contrast is symmetric, so an ink doubles as the fill to use when small
-       white text sits on it. --gm-navy needs no ink: it clears white at
-       18.38:1. --gm-lime is a fill only — as ink on white it is never legible,
-       and --gm-lime-ink is a green in the lime hue, not the kit colour. */
-    --gm-blue-ink: #0b63ee;
-    --gm-sky-ink: #0f70b5;
-    --gm-lime-ink: #3f7a0f;
+    /* AA inks (>=4.5:1 on white and on every light surface). --gm-blue-ink is
+       the action colour: links, buttons, small blue text. */
+    --gm-blue-ink: #1565e6;
+    --gm-sky-ink: #0b6bbd;
 
     /* Duty-roster shift inks. The brand ramp read as time of day. Morning and
        evening now point at the AA inks above — identical job (11px ink on
@@ -53,15 +54,15 @@
 
     /* Surfaces */
     --gm-surface-page: #ffffff;
-    --gm-surface: #f3f8fc;
-    --gm-surface-panel: #eaf3fb;
-    --gm-surface-secondary: #eaf2fb;
-    --gm-surface-muted: #e4eef7;
+    --gm-surface: var(--gm-pale);
+    --gm-surface-panel: #ecf6fe;
+    --gm-surface-secondary: #ecf6fe;
+    --gm-surface-muted: #e6f2fd;
 
     /* Text */
     --gm-text-primary: #111827;
     --gm-text-secondary: #4b5563;
-    --gm-text-muted: #6b7280;
+    --gm-text-muted: #5d6472;
     --gm-text-inverse: #ffffff;
 
     /* Risk scale (CAP hazard levels) */
@@ -96,7 +97,7 @@
     --gm-warning-grey-border: var(--gm-risk-grey);
 
     /* Borders and focus */
-    --gm-border: #d0d5dd;
+    --gm-border: #cfe0f3;
     /* Input outline. --gm-border is 1.47:1 on white — fine for decorative
        dividers, but a control identified by its outline needs >=3:1 (WCAG
        1.4.11). This hue-matched grey is 3.56:1 on white and >=3.17:1 on every
@@ -109,22 +110,24 @@
        gradient; its last stop is only 3.97:1 against white, so small text on
        the gradient sits on --gm-scrim (white on scrim-over-light-stop is
        ~7.5:1). Large numerals and headings may sit on the gradient directly. */
-    --gm-sky-deep: #0a2c6b;
-    --gm-sky-mid: #1558b8;
-    --gm-sky-light: #2a82d8;
+    --gm-sky-deep: var(--gm-navy);
+    --gm-sky-mid: #1565e6;
+    --gm-sky-light: var(--gm-blue);
     --gm-gradient-sky: linear-gradient(
       170deg,
       var(--gm-sky-deep) 0%,
       var(--gm-sky-mid) 45%,
       var(--gm-sky-light) 100%
     );
-    --gm-scrim: rgb(11 19 43 / 0.42);
+    --gm-scrim: rgb(12 3 68 / 0.42);
     /* Raised navy surfaces for the dark masthead's menus and panels. */
-    --gm-navy-raised: #0f1a36;
-    --gm-navy-panel: #16244a;
+    --gm-navy-raised: #1c0f6e;
+    --gm-navy-panel: #27179a;
     /* Rounded cards. Off the shared radius scale (xl is 12px, 2xl 16px). */
     --gm-radius-card: 14px;
-    /* Condensed display face for large numerals and section headings. Falls
+    /* Heading face. Cabin where an app loads it, else the body sans. */
+    --gm-font-heading: var(--font-cabin, var(--brand-font-sans, sans-serif));
+    /* Condensed display face for large numerals. Falls
        back to the body sans where an app does not load Barlow Condensed. */
     --gm-font-display: var(
       --font-barlow-condensed,
@@ -135,7 +138,9 @@
     /* Numeral sizes above the shared type scale (which tops out at 34px). */
     --gm-font-size-numeral-hero: clamp(84px, 16vw, 124px);
     --gm-font-size-numeral: 46px;
-    --gm-font-size-display: 38px;
+    /* Page and home headings. Narrower phones get 30px so the longest word
+       still fits on one line. */
+    --gm-font-size-display: clamp(30px, 9vw, 36px);
 
     /* Heading ink. Navy on light; white in dark mode. Use this, not
        text-gm-navy, for headings and emphasised text, so navy stays free to
@@ -154,22 +159,21 @@
      apps that import this foundation — gaa-admin, auth, docs — keep their
      own dark themes until they opt in. */
   .gm-site.dark {
-    --gm-surface-page: #0c1427;
-    --gm-surface: #111b32;
-    --gm-surface-panel: #15223e;
-    --gm-surface-secondary: #15223e;
-    --gm-surface-muted: #1a2846;
+    --gm-surface-page: var(--gm-night);
+    --gm-surface: #160a5c;
+    --gm-surface-panel: #1c0f6e;
+    --gm-surface-secondary: #1c0f6e;
+    --gm-surface-muted: #22128f;
 
-    --gm-text-primary: #e6ecf5;
-    --gm-text-secondary: #b3bfd2;
-    --gm-text-muted: #8e9bb1;
+    --gm-text-primary: #f2f4ff;
+    --gm-text-secondary: #d3dcfa;
+    --gm-text-muted: #a9b4e0;
 
-    --gm-border: #2a3858;
-    --gm-border-input: #6b7fa3;
+    --gm-border: #3b2ea0;
+    --gm-border-input: #7a78c4;
 
-    --gm-blue-ink: #79b4ff;
+    --gm-blue-ink: #8ecbff;
     --gm-sky-ink: #6fc3ff;
-    --gm-lime-ink: #b9ee63;
 
     --gm-heading: #ffffff;
 
@@ -182,18 +186,17 @@
      again, scoped to the paper. */
   .gm-site.dark .gm-paper {
     --gm-surface-page: #ffffff;
-    --gm-surface: #f3f8fc;
-    --gm-surface-panel: #eaf3fb;
-    --gm-surface-secondary: #eaf2fb;
-    --gm-surface-muted: #e4eef7;
+    --gm-surface: var(--gm-pale);
+    --gm-surface-panel: #ecf6fe;
+    --gm-surface-secondary: #ecf6fe;
+    --gm-surface-muted: #e6f2fd;
     --gm-text-primary: #111827;
     --gm-text-secondary: #4b5563;
-    --gm-text-muted: #6b7280;
-    --gm-border: #d0d5dd;
+    --gm-text-muted: #5d6472;
+    --gm-border: #cfe0f3;
     --gm-border-input: #85888d;
-    --gm-blue-ink: #0b63ee;
-    --gm-sky-ink: #0f70b5;
-    --gm-lime-ink: #3f7a0f;
+    --gm-blue-ink: #1565e6;
+    --gm-sky-ink: #0b6bbd;
     --gm-heading: var(--gm-navy);
     --background: #ffffff;
     --foreground: #111827;
@@ -203,19 +206,19 @@
   }
 }
 
-/* Logo ink for the inline vector marks (components/logo-marks.tsx), which fill
-   with currentColor. Plain CSS rather than utilities: apps do not scan this
-   package for Tailwind classes. Navy by default, blue for the bare icon, white
-   whenever the class-based dark theme is on. */
-@layer components {
-  .gm-logo {
-    color: var(--gm-logo-ink, var(--gm-navy));
+/* Headings in the brand typeface. Utilities still win, and printable papers
+   keep their document face. */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--gm-font-heading);
+    overflow-wrap: break-word;
   }
-  .gm-logo-blue {
-    --gm-logo-ink: var(--gm-blue);
-  }
-  .dark .gm-logo {
-    color: var(--gm-text-inverse);
+
+  :where(.gm-paper, [data-print-root], .font-document) :where(h1, h2, h3, h4) {
+    font-family: inherit;
   }
 }
 
@@ -223,10 +226,12 @@
   --color-gm-blue: var(--gm-blue);
   --color-gm-navy: var(--gm-navy);
   --color-gm-sky: var(--gm-sky);
-  --color-gm-lime: var(--gm-lime);
+  --color-gm-cloud: var(--gm-cloud);
+  --color-gm-accent: var(--gm-accent);
+  --color-gm-icon-sun: var(--gm-icon-sun);
+  --font-gm-heading: var(--gm-font-heading);
   --color-gm-blue-ink: var(--gm-blue-ink);
   --color-gm-sky-ink: var(--gm-sky-ink);
-  --color-gm-lime-ink: var(--gm-lime-ink);
   --color-gm-shift-morning: var(--gm-shift-morning);
   --color-gm-shift-day: var(--gm-shift-day);
   --color-gm-shift-evening: var(--gm-shift-evening);

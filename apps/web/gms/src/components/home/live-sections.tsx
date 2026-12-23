@@ -596,17 +596,17 @@ export async function Explained() {
               src={STOCK_PICTURES.explained.src}
             />
           </span>
-          <span className="text-gm-lime text-label leading-label mt-2 px-6 font-bold tracking-wider uppercase">
+          <span className="text-gm-accent text-label leading-label mt-2 px-6 font-bold tracking-wider uppercase">
             Grenada weather
           </span>
-          <span className="font-gm-display text-gm-display px-6 font-bold tracking-wide text-balance uppercase">
+          <span className="font-gm-heading text-gm-display px-6 font-bold tracking-wide text-balance uppercase">
             Grenada's weather and climate, explained
           </span>
           <span className="text-body-base text-gm-text-inverse/85 leading-body-base max-w-prose px-6">
             Plain-language explainers from the forecast desk: trade winds,
             tropical waves, rain shadows and what a forecast really says.
           </span>
-          <span className="text-body text-gm-lime leading-body flex items-center gap-1 px-6 font-semibold group-hover:underline">
+          <span className="text-body text-gm-accent leading-body flex items-center gap-1 px-6 font-semibold group-hover:underline">
             Read the explainers
             <ArrowRightIcon aria-hidden="true" className="size-4" />
           </span>

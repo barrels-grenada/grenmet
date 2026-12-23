@@ -90,7 +90,7 @@ export default async function MonthlyPage() {
       ) : null}
       {bulletin ? (
         <article className="space-y-4">
-          <h2 className="font-gm-display text-gm-heading text-heading-md leading-heading-md font-bold">
+          <h2 className="font-gm-heading text-gm-heading text-heading-md leading-heading-md font-bold">
             {monthName(month)}
           </h2>
           {fields.map((field) =>

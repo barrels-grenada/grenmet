@@ -224,7 +224,7 @@ export async function SectorDeskCard({
                   <span
                     className={cn(
                       "flex aspect-square w-full items-center justify-center rounded-lg",
-                      !peak && "bg-gm-navy text-gm-lime"
+                      !peak && "bg-gm-navy text-gm-accent"
                     )}
                     style={
                       peak
@@ -285,7 +285,7 @@ export async function SectorWeek() {
                   className="flex min-w-0 items-center gap-2 hover:underline"
                   href={href as Route}
                 >
-                  <span className="bg-gm-navy text-gm-lime flex size-8 shrink-0 items-center justify-center rounded-lg">
+                  <span className="bg-gm-navy text-gm-accent flex size-8 shrink-0 items-center justify-center rounded-lg">
                     <Icon aria-hidden="true" className="size-4" />
                   </span>
                   <span className="text-gm-sky-ink text-label leading-label font-semibold tracking-wider uppercase">
@@ -480,7 +480,7 @@ export async function GrenadaInData() {
                 <h3 className="text-body text-gm-heading leading-body flex items-center gap-2 font-bold">
                   <span
                     aria-hidden="true"
-                    className="bg-gm-navy text-gm-lime flex size-8 shrink-0 items-center justify-center rounded-lg"
+                    className="bg-gm-navy text-gm-accent flex size-8 shrink-0 items-center justify-center rounded-lg"
                   >
                     <Icon className="size-4" />
                   </span>

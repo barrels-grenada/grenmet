@@ -31,7 +31,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@barrelsgd/ui/components/ui/select";
-import { useQueryClient } from "@tanstack/react-query";
 import type {
   ColumnFiltersState,
   ColumnVisibilityState,
@@ -187,13 +186,11 @@ function ListNotices({
 function useManage({
   list,
   notices,
-  onRefusal,
   roles,
   rolesIncomplete,
 }: {
   list: Pages<UserPublic> | undefined;
   notices: ReactNode;
-  onRefusal: (refusal: Refusal) => void;
   roles: RolePublic[];
   rolesIncomplete: boolean;
 }) {
@@ -217,7 +214,6 @@ function useManage({
         key={person.id}
         notices={notices}
         onOpenChange={setOpen}
-        onRefusal={onRefusal}
         open={open && !lost}
         roles={roles}
         rolesIncomplete={rolesIncomplete}
@@ -231,7 +227,7 @@ function useManage({
   };
 }
 
-function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
+function StaffList() {
   const actor = useSessionUser();
   const usersQuery = useAllUsers();
   const rolesQuery = useAllRoles();
@@ -265,7 +261,6 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
   const manage = useManage({
     list: usersQuery.data,
     notices,
-    onRefusal,
     roles,
     rolesIncomplete,
   });
@@ -493,30 +488,19 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
   );
 }
 
-/** The page has ended, so no screen uses what it read any more: all of that is dropped. */
-function Refused({ refusal }: { refusal: Refusal }) {
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    queryClient.removeQueries({ type: "inactive" });
-  }, [queryClient]);
-  return (
-    <WithoutList>
-      <p role="alert">{REFUSED[refusal]}</p>
-    </WithoutList>
-  );
-}
-
 /**
  * The first staff list that is refused, for the table or for one person, ends the page as
- * a whole: the table, an open Manage and every other dialog go, with all that was read for
- * them. That is one rule here, and none in each of them. The next visit starts anew.
+ * a whole: the table, an open Manage and every other dialog go, and so do the lists that
+ * were read. That is one rule here, and none in each of them. The next visit starts anew.
  */
 export function UsersManager() {
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   useStaffRefusal(setRefusal);
   return refusal ? (
-    <Refused refusal={refusal} />
+    <WithoutList>
+      <p role="alert">{REFUSED[refusal]}</p>
+    </WithoutList>
   ) : (
-    <StaffList onRefusal={setRefusal} />
+    <StaffList />
   );
 }

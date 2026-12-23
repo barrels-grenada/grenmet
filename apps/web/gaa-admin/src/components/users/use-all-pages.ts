@@ -47,8 +47,9 @@ const STAFF_LISTS = [
 ];
 
 /**
- * Tells when one of the staff lists is refused, whoever on the page read it. The cache
- * says it here before it tells the screens, so no old row is drawn beside the refusal.
+ * Tells when one of the staff lists is refused, whoever on the page read it. By then all
+ * of them are dropped. The cache says it here before it tells the screens, so no old row is
+ * drawn beside the refusal.
  */
 export function useStaffRefusal(onRefusal: (refusal: Refusal) => void) {
   const queryClient = useQueryClient();
@@ -59,14 +60,29 @@ export function useStaffRefusal(onRefusal: (refusal: Refusal) => void) {
         const refusal = refusalOf(event.action.error);
         const { query } = event;
         if (
-          refusal &&
-          STAFF_LISTS.some((queryKey) => matchQuery({ queryKey }, query))
+          !(
+            refusal &&
+            STAFF_LISTS.some((queryKey) => matchQuery({ queryKey }, query))
+          )
         ) {
-          onRefusal(refusal);
+          return;
         }
+        for (const queryKey of STAFF_LISTS) {
+          queryClient.removeQueries({ queryKey });
+        }
+        onRefusal(refusal);
       }),
     [queryClient, onRefusal]
   );
+}
+
+/**
+ * For a read past the cache that was refused, also when it ends after the page was left:
+ * drops all staff lists. Those on the screen are read anew, and the page hears of it when
+ * that is refused as well.
+ */
+export function readStaffAnew(queryClient: QueryClient) {
+  for (const queryKey of STAFF_LISTS) queryClient.resetQueries({ queryKey });
 }
 
 /**

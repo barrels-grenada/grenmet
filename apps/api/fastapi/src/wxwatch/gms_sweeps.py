@@ -18,6 +18,9 @@ from src.notifications import service as notification_service
 from src.worker import cron_monitor
 
 NHC_LOOKBACK = timedelta(hours=1)
+# The collector's own cap for one run. A smaller limit would fill up with
+# downloads already announced and leave the later ones out.
+NHC_MAX_ROWS = 500
 
 
 async def nhc_products(
@@ -37,7 +40,7 @@ async def nhc_products(
                 {
                     "since": moment - NHC_LOOKBACK,
                     "now": moment,
-                    "limit": gms_sweeps.MAX_ROWS,
+                    "limit": NHC_MAX_ROWS,
                 },
             )
         )

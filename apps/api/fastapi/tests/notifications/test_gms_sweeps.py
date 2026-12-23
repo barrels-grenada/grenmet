@@ -864,6 +864,28 @@ async def test_a_long_nhc_list_counts_what_it_cannot_name(
     assert told.repeat_count == 50
 
 
+async def test_announced_nhc_products_do_not_hide_later_ones(
+    sources: AsyncSession,
+) -> None:
+    await _staff(sources)
+    now = datetime.now(UTC)
+    download = text(
+        "INSERT INTO archive_nhc_events VALUES (:id, :id, 'downloaded', :at)"
+    )
+    earlier = now - timedelta(minutes=10)
+    await sources.execute(
+        download, [{"id": f"fixed-{n:02}", "at": earlier} for n in range(50)]
+    )
+    await sources.commit()
+    await wxwatch_sweeps.nhc_products(sources, sources, now)
+    await sources.commit()
+
+    await sources.execute(download, {"id": "storm-track", "at": now})
+    await sources.commit()
+
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 1
+
+
 # ── Runner ───────────────────────────────────────────────────────────────────
 
 

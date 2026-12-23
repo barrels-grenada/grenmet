@@ -917,9 +917,61 @@ it("says that a department move ended other roles, and only saved when the depar
   );
   await waitFor(() =>
     expect(toast.success).toHaveBeenCalledExactlyOnceWith(
-      "Test Staff: saved. The department was changed. Roles from the old department end with the move."
+      "Test Staff: saved. The department was changed. Roles other than ordinary staff access end with a move."
     )
   );
+});
+
+it("a late answer for a closed account dialog does not replace the form of the next opening", async () => {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const reads = vi.fn();
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () => {
+      reads();
+      return HttpResponse.json([user]);
+    }),
+    http.post(`${BASE}/api/v1/auth/onboarding/accounts`, async () => {
+      await held;
+      return HttpResponse.json(NORA, { status: 201 });
+    })
+  );
+  renderSetup("gaa");
+  await screen.findByText("Test Staff · draft");
+  fireEvent.click(
+    screen.getByRole("button", { name: "New account without email" })
+  );
+  for (const [label, value] of [
+    ["First name", "Nora"],
+    ["Last name", "New"],
+    ["Username", "new"],
+    ["Work email address", "new@example.com"],
+  ] as const)
+    fireEvent.change(await screen.findByLabelText(label), {
+      target: { value },
+    });
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("heading", { name: "Create a work account" })
+    ).toBeNull()
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "New account without email" })
+  );
+  fireEvent.change(await screen.findByLabelText("First name"), {
+    target: { value: "Second" },
+  });
+  const before = reads.mock.calls.length;
+  answer();
+  await waitFor(() => expect(reads.mock.calls.length).toBeGreaterThan(before));
+  expect(
+    screen.getByRole("heading", { name: "Create a work account" })
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText("First name")).toHaveValue("Second");
 });
 
 it("keeps what is typed when a refresh changes another field of the same person", async () => {

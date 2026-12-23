@@ -171,7 +171,7 @@ function StaffEditor({
             });
             toast.success(
               moved
-                ? `${staff.name}: saved. The department was changed. Roles from the old department end with the move.`
+                ? `${staff.name}: saved. The department was changed. Roles other than ordinary staff access end with a move.`
                 : `${staff.name}: saved.`
             );
             await onSaved();

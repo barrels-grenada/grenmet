@@ -492,6 +492,56 @@ it("pages through the archive without filtering by the active editor", async () 
   expect(screen.getByRole("button", { name: "Previous" })).toBeEnabled();
 });
 
+const FULL_PAGE: StoredProduct[] = Array.from({ length: 50 }, (_, index) => ({
+  id: `product-${index}`,
+  kind: "marine",
+  values: { issuedAt: "2026-01-01T05:00" },
+  revision: 1,
+  publishedRevision: null,
+  updatedAt: "2026-01-01T09:00:00Z",
+}));
+const NO_PRODUCTS = "No saved products on this page.";
+const OPEN_ROW = /^Open /u;
+
+it("offers a retry after a failed later read, and brings the products back when it works", async () => {
+  actions.loadProductsAction
+    .mockResolvedValueOnce({ ok: true, products: FULL_PAGE })
+    .mockResolvedValueOnce({
+      ok: false,
+      refused: false,
+      error: "Could not load saved products. Try again.",
+    })
+    .mockResolvedValueOnce({ ok: true, products: FULL_PAGE });
+  await openEditor();
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(
+    await screen.findByText("Could not load saved products. Try again.")
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(
+    await screen.findAllByRole("button", { name: OPEN_ROW })
+  ).not.toHaveLength(0);
+});
+
+it("says why the products cannot be seen after a refusal, and shows none", async () => {
+  actions.loadProductsAction
+    .mockResolvedValueOnce({ ok: true, products: FULL_PAGE })
+    .mockResolvedValueOnce({
+      ok: false,
+      refused: true,
+      error: "You may not see these products.",
+    })
+    .mockResolvedValueOnce({ ok: true, products: [] });
+  await openEditor();
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(
+    await screen.findByText("You may not see these products.")
+  ).toBeInTheDocument();
+  expect(screen.queryAllByRole("button", { name: OPEN_ROW })).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText(NO_PRODUCTS)).toBeInTheDocument();
+});
+
 it("opens older products across kinds from the shared archive and starts new forecasts today", async () => {
   const archived: StoredProduct = {
     id: "7d517fe0-a25b-4f12-a2b4-eaaed8116010",

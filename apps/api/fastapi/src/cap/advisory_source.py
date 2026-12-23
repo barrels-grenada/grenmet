@@ -4,22 +4,43 @@ Installed by ``register()`` from the CAP manifest's ``registrations``, so
 ``wxproducts`` imports no CAP code (see ``src/advisory_sources.py``).
 """
 
+from datetime import datetime
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import advisory_sources
 from src.advisory_sources import ActiveWarning
+from src.cap.common import _as_naive
+from src.cap.leading import has_ended, is_all_clear, part_to_tell
+from src.cap.schemas import CapInfoPublic
+from src.utils.datetime import utc_now
 
 
-async def active_warnings(session: AsyncSession) -> list[ActiveWarning]:
+def _begins_by(info: CapInfoPublic, until: datetime | None) -> bool:
+    start = info.onset or info.effective
+    return until is None or start is None or _as_naive(start) <= _as_naive(until)
+
+
+async def active_warnings(
+    session: AsyncSession, until: datetime | None = None
+) -> list[ActiveWarning]:
     from . import public_queries
 
+    now = utc_now()
     alerts = await public_queries.public_latest_active(session=session)
     warnings = []
     for alert in alerts.data:
-        info = next(
-            (i for i in alert.info if i.language.lower().startswith("en")),
-            alert.info[0] if alert.info else None,
-        )
+        # Copied into a product that is read later; each item carries its start. A part
+        # that is over, an All Clear or one beyond the days asked for never stands for
+        # the warning.
+        warns = [
+            info
+            for info in alert.info
+            if _begins_by(info, until)
+            and not has_ended(info, now)
+            and not is_all_clear(info)
+        ]
+        info = part_to_tell(warns, now)
         if info is None:
             continue
         parameters: dict[str, str] = {}

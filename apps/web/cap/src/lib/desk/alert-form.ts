@@ -273,6 +273,15 @@ function importedLevel(
   );
 }
 
+/**
+ * The form does not show an All Clear mark, so a warning written over the text must not
+ * keep it: the public list would leave the warning out. Another service's own draft is
+ * kept as sent for as long as its severity says that it does not warn.
+ */
+const withoutAllClear = (types: CapInfoCreate["response_types"]) =>
+  types?.filter((type) => type !== "AllClear");
+const WARNS: readonly CapSeverity[] = ["Extreme", "Severe", "Moderate"];
+
 /** A saved draft back into the form, plus what the form must carry over untouched. */
 export function formFromAlert(
   alert: CapAlertPublic,
@@ -322,7 +331,9 @@ export function formFromAlert(
         audience: first?.audience,
         event_codes: first?.event_codes,
         resources: first ? infoToCreate(first).resources : [],
-        response_types: first?.response_types,
+        response_types: alert.import_source
+          ? first?.response_types
+          : withoutAllClear(first?.response_types),
       },
       otherInfo: rest.map((info) =>
         carriedInfo(info, Boolean(alert.import_source))
@@ -373,8 +384,12 @@ function buildInfo(
   carryOver: EditCarryOver | null
 ): CapInfoCreate {
   const { fields } = form;
+  const extras = carryOver?.infoExtras;
   return {
-    ...(carryOver?.infoExtras ?? {}),
+    ...extras,
+    ...(WARNS.includes(fields.severity) && {
+      response_types: withoutAllClear(extras?.response_types),
+    }),
     areas: form.areas,
     categories: form.categories,
     certainty: fields.certainty,

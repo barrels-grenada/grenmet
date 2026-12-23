@@ -47,6 +47,11 @@ export function notMadeMessage(username: string): string {
   return `A change for ${username} was not made: it needs a fresh two-step check. Open the person again to make it.`;
 }
 
+/** Said when the answer is missing: the change can have been stored all the same. */
+export function notKnownMessage(what: string, look: string): string {
+  return `It is not known whether ${what}: something went wrong. Check ${look} before you try again.`;
+}
+
 /** Said when a CMS change ends and its field is not there to say it. */
 export function cmsNotChangedMessage(
   username: string,
@@ -55,9 +60,15 @@ export function cmsNotChangedMessage(
   return `The CMS access of ${username} was not changed: ${why}.`;
 }
 
-/** Said when a CMS change failed and its field is not there to say it. */
-export function cmsFailedMessage(username: string): string {
-  return `Changing the CMS access of ${username} failed. Open the person again and look at it.`;
+/** Said when a private link was made and its panel is not there to show it. */
+export function linkNotShownMessage(email: string): string {
+  return `A link was made for ${email}, but it is not shown any more. Make a new one when you need it.`;
+}
+
+/** True when the API said no: nothing was stored. Without such an answer nobody knows. */
+export function isRefusal(error: unknown): boolean {
+  const status = statusOf(error);
+  return status !== undefined && status >= 400 && status < 500;
 }
 
 /** True for the API's 403 `step_up_required` refusal (body `code`, or named in detail). */

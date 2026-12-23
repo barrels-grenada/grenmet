@@ -533,7 +533,7 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "safety-hazard-manager": (
             "Hazard manager",
-            "Everything the hazard officer does, and retire or reopen a hazard.",
+            "Everything the hazard officer does, and retire or reopen a hazard and end a control.",
         ),
         "commerce-van-driver": (
             "Van driver",

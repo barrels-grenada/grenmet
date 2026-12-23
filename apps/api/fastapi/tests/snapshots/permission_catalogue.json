@@ -2718,7 +2718,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: retire a hazard and reopen a retired one"
+      "description": "Safety: retire a hazard, reopen a retired one, and end a hazard's control"
     },
     "safety.hazards.write": {
       "binding": "organisation",

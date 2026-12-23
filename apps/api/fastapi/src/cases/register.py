@@ -100,7 +100,7 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "safety.hazards.retire",
-            "Safety: retire a hazard and reopen a retired one",
+            "Safety: retire a hazard, reopen a retired one, and end a hazard's control",
             binding="organisation",
             entitlement="safety",
         ),

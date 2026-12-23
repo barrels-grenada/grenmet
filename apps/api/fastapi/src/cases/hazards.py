@@ -57,18 +57,18 @@ def today() -> date:
     return utc_now().date()
 
 
-def _text(value: str | None, message: str) -> str:
+def text(value: str | None, message: str) -> str:
     cleaned = (value or "").strip()
     if not cleaned:
         raise AppValidationError(message)
     return cleaned
 
 
-def _optional(value: str | None) -> str | None:
+def optional(value: str | None) -> str | None:
     return (value or "").strip() or None
 
 
-def _require_not_past(value: date, what: str) -> None:
+def require_not_past(value: date, what: str) -> None:
     if value < today():
         raise AppValidationError(f"{what} cannot be in the past")
 
@@ -212,7 +212,7 @@ async def create_class(
     await seed_default_classes(
         session, organisation_id=organisation_id, programme=programme
     )
-    name = _text(payload.name, "A class needs a name")
+    name = text(payload.name, "A class needs a name")
     if await _class_name_taken(
         session, organisation_id=organisation_id, programme=programme, name=name
     ):
@@ -246,7 +246,7 @@ async def update_class(
     )
     sent = payload.model_fields_set
     if "name" in sent:
-        name = _text(payload.name, "A class needs a name")
+        name = text(payload.name, "A class needs a name")
         if await _class_name_taken(
             session,
             organisation_id=organisation_id,
@@ -379,7 +379,7 @@ async def _add_assessment(
         severity=severity,
         severity_label=severity_label,
         band=band.value,
-        remark=_optional(remark),
+        remark=optional(remark),
         copied_forward=copied_forward,
         assessed_by=actor_id,
     )
@@ -399,7 +399,7 @@ async def create_hazard(
     await seed_default_classes(
         session, organisation_id=organisation_id, programme=programme
     )
-    title = _text(payload.title, "A hazard needs a title")
+    title = text(payload.title, "A hazard needs a title")
     await _check_class(
         session,
         organisation_id=organisation_id,
@@ -410,7 +410,7 @@ async def create_hazard(
     await case_service.require_active_member(
         session, organisation_id=organisation_id, user_id=payload.owner_user_id
     )
-    _require_not_past(payload.review_date, "The review date")
+    require_not_past(payload.review_date, "The review date")
     grid = await case_service.get_grid(
         session, organisation_id=organisation_id, programme=programme
     )
@@ -427,9 +427,9 @@ async def create_hazard(
             year=utc_now().year,
         ),
         title=title,
-        description=_optional(payload.description),
+        description=optional(payload.description),
         class_id=payload.class_id,
-        place=_optional(payload.place),
+        place=optional(payload.place),
         owner_user_id=payload.owner_user_id,
         review_date=payload.review_date,
         status=HazardStatus.OPEN.value,
@@ -470,11 +470,11 @@ async def update_hazard(
     require_open(hazard)
     sent = payload.model_fields_set
     if "title" in sent:
-        hazard.title = _text(payload.title, "A hazard needs a title")
+        hazard.title = text(payload.title, "A hazard needs a title")
     if "description" in sent:
-        hazard.description = _optional(payload.description)
+        hazard.description = optional(payload.description)
     if "place" in sent:
-        hazard.place = _optional(payload.place)
+        hazard.place = optional(payload.place)
     if "class_id" in sent:
         await seed_default_classes(
             session, organisation_id=organisation_id, programme=programme
@@ -499,7 +499,7 @@ async def update_hazard(
         if payload.review_date is None:
             raise AppValidationError("A hazard needs a review date")
         if payload.review_date != hazard.review_date:
-            _require_not_past(payload.review_date, "The review date")
+            require_not_past(payload.review_date, "The review date")
             hazard.review_date = payload.review_date
     await session.flush()
     return hazard
@@ -540,7 +540,7 @@ async def review_hazard(
         lock=True,
     )
     require_open(hazard)
-    _require_not_past(payload.next_review_date, "The next review date")
+    require_not_past(payload.next_review_date, "The next review date")
     grid = await case_service.get_grid(
         session, organisation_id=organisation_id, programme=programme
     )
@@ -597,7 +597,7 @@ async def change_status(
         hazard_id=hazard_id,
         lock=True,
     )
-    cleaned = _text(reason, "Give a reason")
+    cleaned = text(reason, "Give a reason")
     transitions.move_hazard(hazard, target, actor_id=actor.id, reason=cleaned)
     await session.flush()
     return hazard

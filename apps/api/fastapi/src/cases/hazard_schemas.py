@@ -139,12 +139,6 @@ class HazardPage(BaseModel):
     total_pages: int
 
 
-class HazardDetail(HazardPublic):
-    """Assessments oldest first."""
-
-    assessments: list[HazardAssessmentPublic]
-
-
 # --- controls -----------------------------------------------------------------------
 # (used from the controls routes)
 
@@ -207,6 +201,13 @@ class HazardControlCheckDone(HazardControlPublic):
     """The control after the check, with the check that was recorded."""
 
     check: HazardControlCheckPublic
+
+
+class HazardDetail(HazardPublic):
+    """Assessments oldest first; controls in use first."""
+
+    assessments: list[HazardAssessmentPublic]
+    controls: list[HazardControlPublic]
 
 
 # --- links and overdue --------------------------------------------------------------

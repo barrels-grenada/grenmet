@@ -15,8 +15,9 @@ from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 
-from . import hazards, service
+from . import hazard_controls, hazards, service
 from .dependencies import CaseContext, require_case_permission
+from .hazard_common import HazardId, public_control
 from .hazard_models import (
     DEFAULT_HAZARD_CLASSES,
     Hazard,
@@ -54,11 +55,6 @@ CaseSettings = Annotated[
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 
-#: A hazard id as the service issues it: ``haz_`` and 16 hex characters.
-HazardId = Annotated[
-    str,
-    Path(pattern=r"^haz_[0-9a-f]{16}$", max_length=20, description="A hazard id."),
-]
 #: A class id as the service issues it: ``hzc_`` and 16 hex characters.
 ClassId = Annotated[
     str,
@@ -144,9 +140,12 @@ async def _detail(session: SessionDep, hazard: Hazard) -> HazardDetail:
         index=view.latest_index,
         owner_name=view.names.get(hazard.owner_user_id),
     )
+    control_rows = await hazard_controls.controls_of(session, hazard)
+    control_names = await hazard_controls.names_of(session, control_rows)
     return HazardDetail(
         **base.model_dump(),
         assessments=[_assessment(a, view.names) for a in view.assessments],
+        controls=[public_control(row, control_names) for row in control_rows],
     )
 
 

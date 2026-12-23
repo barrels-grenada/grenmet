@@ -19,7 +19,7 @@ from src.organisations import record_links
 from src.pagination import PaginationDep
 from src.utils.datetime import utc_now
 
-from . import hazard_router, service
+from . import hazard_control_router, hazard_router, service
 from .dependencies import CaseContext, has_key, require_case_permission
 from .models import (
     Case,
@@ -876,3 +876,4 @@ async def waive_investigation(
 
 
 router.include_router(hazard_router.router)
+router.include_router(hazard_control_router.router)

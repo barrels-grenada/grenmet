@@ -199,6 +199,18 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         # Safety (ADR-0069). Officers work cases; managers also accept risk,
         # verify actions, close cases and set the risk grid.
         "safety-officer": frozenset({"safety.cases.read", "safety.cases.write"}),
+        # Hazard register (ADR-0069 decision 7): three steps, none held by the roles above.
+        "safety-hazard-reader": frozenset({"safety.hazards.read"}),
+        "safety-hazard-officer": frozenset(
+            {"safety.hazards.read", "safety.hazards.write"}
+        ),
+        "safety-hazard-manager": frozenset(
+            {
+                "safety.hazards.read",
+                "safety.hazards.write",
+                "safety.hazards.retire",
+            }
+        ),
         # Salesbus (ADR-0063, #2670). A driver works only their own run and reads
         # the product list; route set-up, sales, voids, catalogue writes and
         # settings stay with owners and admins. Never a default or self-service grant.
@@ -510,6 +522,18 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "safety-officer": (
             "Safety officer",
             "Report and work safety cases, assess risk and manage corrective actions.",
+        ),
+        "safety-hazard-reader": (
+            "Hazard register reader",
+            "Read the hazard register, its risk history, controls and overdue reviews.",
+        ),
+        "safety-hazard-officer": (
+            "Hazard officer",
+            "Enter and change hazards, review them, and keep their controls and links to cases.",
+        ),
+        "safety-hazard-manager": (
+            "Hazard manager",
+            "Everything the hazard officer does, and retire or reopen a hazard.",
         ),
         "commerce-van-driver": (
             "Van driver",

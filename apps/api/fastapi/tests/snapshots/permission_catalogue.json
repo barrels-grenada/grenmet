@@ -2704,6 +2704,30 @@
       "audit_reads": false,
       "description": "Safety: report and work cases, assess risk, set and progress corrective actions"
     },
+    "safety.hazards.read": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: read the hazard register, its classes, risk history, controls and overdue reviews"
+    },
+    "safety.hazards.retire": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: retire a hazard and reopen a retired one"
+    },
+    "safety.hazards.write": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: enter and change hazards, review them, and keep their controls and links to cases"
+    },
     "safety.investigation.approve": {
       "binding": "organisation",
       "entitlement": "safety",

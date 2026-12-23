@@ -87,6 +87,24 @@ DOMAIN = Domain(
             entitlement="safety",
         ),
         PermissionDef(
+            "safety.hazards.read",
+            "Safety: read the hazard register, its classes, risk history, controls and overdue reviews",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.hazards.write",
+            "Safety: enter and change hazards, review them, and keep their controls and links to cases",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.hazards.retire",
+            "Safety: retire a hazard and reopen a retired one",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
             "safety.team.manage",
             "Give organisation members safety roles you hold yourself",
             binding="organisation",

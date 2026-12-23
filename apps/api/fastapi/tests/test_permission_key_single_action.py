@@ -125,6 +125,7 @@ POST_VERBS: dict[str, str] = {
     "no-show": "cancel",
     "close": "close",
     "reopen": "close",
+    "retire": "close",  # retire a hazard: lifecycle, the other half of reopen
     "end": "close",
     "pause": "close",
     "resume": "close",
@@ -304,6 +305,8 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "exceptions",
             "grants",
             "handovers",
+            "hazard-classes",
+            "hazards",
             "invitations",
             "lines",
             "members",

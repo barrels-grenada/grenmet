@@ -108,6 +108,13 @@ async def _require_member(
         raise AppValidationError("The owner must be an active member")
 
 
+async def require_active_member(
+    session: AsyncSession, *, organisation_id: str, user_id: uuid.UUID
+) -> None:
+    """422 unless ``user_id`` is an active member (for owners and responsible people)."""
+    await _require_member(session, organisation_id=organisation_id, user_id=user_id)
+
+
 # --- risk grid ----------------------------------------------------------------------
 
 

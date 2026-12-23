@@ -197,4 +197,20 @@ describe("conditionFor", () => {
     expect(conditionFor("Fair and sunny.")).toBe("sunny");
     expect(conditionFor("Mostly cloudy.", "Unknown")).toBe("cloudy");
   });
+
+  it("knows a clear sky, and never makes one from other words", () => {
+    expect(conditionFor("Clear, dry and bright. No showers expected.")).toBe(
+      "clear"
+    );
+    expect(conditionFor("Cloudy at first, clear later.")).toBe("cloudy");
+    expect(conditionFor("Clear at first. Showers after midnight.")).toBe(
+      "showers"
+    );
+    expect(conditionFor("High surf. Keep clear of the beach.")).toBeNull();
+  });
+
+  it("names no sky when neither a choice nor a known word does", () => {
+    expect(conditionFor("A pleasant evening.")).toBeNull();
+    expect(conditionFor("Not supplied", "")).toBeNull();
+  });
 });

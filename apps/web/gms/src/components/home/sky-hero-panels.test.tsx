@@ -114,6 +114,7 @@ const UNITS_SWITCH = /^Units:/u;
 const LAST_OBSERVED_OTHER_DAY = /^Last observed 29 Sept?, 1:00 p\.m\. · MBIA$/u;
 const TUE_29_SEP = /Tue 29 Sept?/u;
 const TODAY_LINK = /^Today's forecast/u;
+const YESTERDAY_LINK = /^Tue,? 8 Sept?: /u;
 const TONIGHT_LINK = /^Tonight: /u;
 const terms = (region: HTMLElement) =>
   within(region)
@@ -135,11 +136,47 @@ describe("Now", () => {
   });
 
   it("links to today's forecast from the Now card", () => {
-    render(<SkyHero now={at("2026-09-29T17:12:00Z")} weather={weather()} />);
+    render(<SkyHero now={at("2026-09-08T17:12:00Z")} weather={weather()} />);
     expect(
       within(card()).getByRole("link", { name: TODAY_LINK })
     ).toHaveAttribute("href", "/weather/2026/09/08");
   });
+
+  it("goes by the date of the first day once that is yesterday", () => {
+    // 00:20 in Grenada, before the first issue of 9 September.
+    render(<SkyHero now={at("2026-09-09T04:20:00Z")} weather={weather()} />);
+    const link = within(card()).getByRole("link", { name: YESTERDAY_LINK });
+    expect(link).toHaveAttribute("href", "/weather/2026/09/08");
+    expect(
+      within(card()).queryByRole("link", { name: TODAY_LINK })
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["clear", "Tonight: Clear, low"],
+    [null, "Tonight: low"],
+  ] as const)(
+    "says tonight's sky only when the forecast names it: %s",
+    (condition, words) => {
+      const evening = { ...issued(), condition, high: null, low: 24 };
+      render(
+        <SkyHero
+          now={at("2026-09-08T23:12:00Z")}
+          weather={weather({
+            days: [evening, ...REFERENCE_WEATHER.days.slice(1)],
+          })}
+        />
+      );
+      const link = within(card()).getByRole("link", { name: TONIGHT_LINK });
+      expect(link).toHaveTextContent(words);
+      const tab = tabs()[1];
+      expect(tab).not.toHaveTextContent("Cloudy");
+      // The line through the icons stays; only the picture on it goes.
+      expect(tab?.querySelectorAll("svg.size-7")).toHaveLength(
+        condition ? 1 : 0
+      );
+    }
+  );
 
   it("links to tonight, with its low, after the evening forecast", () => {
     const evening = { ...issued(), high: null, low: 24 };

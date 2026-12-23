@@ -1,5 +1,6 @@
+import { MoonIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { WeatherCondition } from "@/lib/weather-icons";
+import type { ForecastCondition } from "@/lib/weather-icons";
 
 const CLOUD =
   "M7 19a4.5 4.5 0 0 1-.4-8.98A6 6 0 0 1 18 9.5a4 4 0 0 1 .5 7.97V19Z";
@@ -8,16 +9,28 @@ const RAYS =
 
 /**
  * A filled, picture-like sky icon for the hero's day tabs: a white cloud,
- * a cloud with blue rain, the sun behind a cloud, or the sun. Decorative:
+ * a cloud with blue rain, the sun behind a cloud, or the sun; a clear night is
+ * the moon of the "Tonight" tile. Decorative:
  * the tab says the sky in words for screen readers.
  */
 export function SkyGlyph({
   className,
+  night = false,
   sky,
 }: {
   className?: string;
-  sky: WeatherCondition;
+  night?: boolean;
+  sky: ForecastCondition;
 }) {
+  if (sky === "clear" && night) {
+    return (
+      <MoonIcon
+        aria-hidden="true"
+        className={cn("text-gm-lime shrink-0", className)}
+        fill="currentColor"
+      />
+    );
+  }
   return (
     <svg
       aria-hidden="true"
@@ -49,7 +62,7 @@ export function SkyGlyph({
           />
         </>
       )}
-      {sky === "sunny" && (
+      {(sky === "sunny" || sky === "clear") && (
         <>
           <circle cx="12" cy="12" fill="var(--gm-risk-yellow)" r="5" />
           <path

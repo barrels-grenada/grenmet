@@ -7,7 +7,7 @@ import type {
 } from "@/lib/forecast-data";
 import type { Measure } from "@/lib/units";
 import { DEFAULT_UNITS, formatMeasure } from "@/lib/units";
-import type { WeatherCondition } from "@/lib/weather-icons";
+import type { ForecastCondition, WeatherCondition } from "@/lib/weather-icons";
 
 const ISSUE_LABELS: Record<string, string> = {
   morning: "Morning",
@@ -29,18 +29,20 @@ const SKY_CHOICES: Record<string, WeatherCondition> = {
 };
 const RAIN_WORDS = ["shower", "rain", "thunder", "drizzle"];
 const NO_RAIN = /\b(?:no|without|little chance of) (?:rain|showers?)\b/u;
+/** "Clear" as a sky, not "keep clear of the beach". */
+const CLEAR_SKY = /\bclear\b(?! of\b)/u;
 
 /**
  * A period's icon. Rain in the chosen weather types wins, because Conditions
  * is cloud cover only; then the forecaster's Conditions choice; only issues
  * saved without one fall back to the words, where "no rain" never reads as
- * rain.
+ * rain. Null when neither a choice nor a known word names the sky.
  */
 export function conditionFor(
   summary: string,
   sky?: string,
   weatherTypes = ""
-): WeatherCondition {
+): ForecastCondition | null {
   const rainy = (text: string) =>
     RAIN_WORDS.some((word) => text.includes(word)) && !NO_RAIN.test(text);
   if (rainy(weatherTypes.toLowerCase())) return "showers";
@@ -50,7 +52,9 @@ export function conditionFor(
   if (rainy(text)) return "showers";
   if (text.includes("partly")) return "partly-cloudy";
   if (text.includes("sunny") || text.includes("fair")) return "sunny";
-  return "cloudy";
+  if (text.includes("cloudy") || text.includes("overcast")) return "cloudy";
+  if (CLEAR_SKY.test(text)) return "clear";
+  return text.includes("cloud") ? "cloudy" : null;
 }
 /**
  * A temperature tile with its numbers, so the page can show it in the visitor's

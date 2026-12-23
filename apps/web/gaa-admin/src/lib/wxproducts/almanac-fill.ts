@@ -61,8 +61,8 @@ export function fillDate(
     const day = values[parameterKey(prefix, "date")] ?? "";
     return ISO_DATE.test(day) ? day : null;
   }
-  const issued = values.issuedAt?.slice(0, 10) ?? "";
-  return ISO_DATE.test(issued) ? issued : issueDate;
+  const issued = values.issuedAt?.slice(0, 10) ?? issueDate;
+  return ISO_DATE.test(issued) ? issued : null;
 }
 
 /** Keys whose current value is blank: the only ones a fill may write. */

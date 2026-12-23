@@ -117,7 +117,11 @@ async def read_staff_setup(
         400: {
             "model": ApiError,
             "description": "Invalid grade, supervisor or recorded service facts",
-        }
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The person changed after the page was read (expected_version is not the stored one; nothing is written), or the credential was offboarded",
+        },
     },
 )
 async def update_staff_setup(
@@ -311,7 +315,7 @@ async def approve_staff_registration(
         },
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
-            "description": "The account cannot be added as staff, or was added concurrently",
+            "description": "The account cannot be added as staff, was added concurrently, or changed after the page was read (expected_version is not the stored one; nothing is written)",
         },
     },
 )

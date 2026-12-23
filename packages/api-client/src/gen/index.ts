@@ -7692,6 +7692,7 @@ export type { CapColourRulePublic } from "./models/CapColourRulePublic.js";
 export type { CapDeliveryChannelPublic } from "./models/CapDeliveryChannelPublic.js";
 export type { CapDeliveryChannelPublicPropertiesStatusEnum } from "./models/CapDeliveryChannelPublicPropertiesStatusEnum.js";
 export { capDeliveryChannelPublicPropertiesStatusEnum } from "./models/CapDeliveryChannelPublicPropertiesStatusEnum.js";
+export type { CapDeliveryRecipientsPublic } from "./models/CapDeliveryRecipientsPublic.js";
 export type { CapDeliveryViewPublic } from "./models/CapDeliveryViewPublic.js";
 export type { CapDisseminationCreate } from "./models/CapDisseminationCreate.js";
 export type { CapDisseminationCreatePropertiesChannelEnum } from "./models/CapDisseminationCreatePropertiesChannelEnum.js";
@@ -13313,6 +13314,7 @@ export {
 } from "./zod/capDeletePredefinedAreaSchema.js";
 export { capDeliveryChannelPublicPropertiesStatusEnumSchema } from "./zod/capDeliveryChannelPublicPropertiesStatusEnumSchema.js";
 export { capDeliveryChannelPublicSchema } from "./zod/capDeliveryChannelPublicSchema.js";
+export { capDeliveryRecipientsPublicSchema } from "./zod/capDeliveryRecipientsPublicSchema.js";
 export { capDeliveryViewPublicSchema } from "./zod/capDeliveryViewPublicSchema.js";
 export { capDisseminationCreatePropertiesChannelEnumSchema } from "./zod/capDisseminationCreatePropertiesChannelEnumSchema.js";
 export { capDisseminationCreateSchema } from "./zod/capDisseminationCreateSchema.js";

@@ -102,8 +102,11 @@ interface Props {
   onValueChange: (key: string, value: string) => void;
   replacement?: {
     cancel: () => void;
-    confirm: () => void;
+    /** Absent for an account without `eregister.observations.correct`. */
+    confirm?: () => void;
     holder: RegisterObservationRead;
+    /** The signed-in observer recorded the entry that holds the hour. */
+    own: boolean;
   };
   saveStatus: SaveStatus;
   send: SendController;
@@ -198,16 +201,24 @@ function SendStatus({ send }: { send: SendController }) {
   );
 }
 
-function replacementText(holder: RegisterObservationRead) {
+function replacementText({
+  confirm,
+  holder,
+  own,
+}: NonNullable<Props["replacement"]>) {
   const hour = new Date(holder.observed_at)
     .toISOString()
     .slice(0, 16)
     .replace("T", " ");
-  const observer = holder.actor_name ?? "another observer";
+  const observer = own ? "you" : (holder.actor_name ?? "another observer");
   let state = "a draft";
   if (holder.state === "qc_pending") state = "waiting for a check";
   if (holder.state === "accepted") state = "approved";
-  return `The entry for ${hour} UTC by ${observer} is ${state}. Your values replace it as a correction. The earlier entry stays listed, struck out. The hour counts again once your correction is approved.`;
+  const found = `The entry for ${hour} UTC by ${observer} is ${state}.`;
+  if (!confirm) {
+    return `${found} Your values are not saved: your account cannot correct an entry. Someone with the eRegister observer role can.`;
+  }
+  return `${found} Your values replace it as a correction. The earlier entry stays listed, struck out. The hour counts again once your correction is approved.`;
 }
 
 function SaveConfirm({
@@ -222,7 +233,8 @@ function SaveConfirm({
   busy: boolean;
   cancel: () => void;
   children: ReactNode;
-  confirm: () => void;
+  /** Absent: nothing to confirm, only the way back. */
+  confirm?: () => void;
   label: string;
 }) {
   const goBack = useRef<HTMLButtonElement>(null);
@@ -246,9 +258,11 @@ function SaveConfirm({
     >
       <p id="eregister-confirm-text">{children}</p>
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy} onClick={confirm} type="button">
-          {action}
-        </Button>
+        {confirm ? (
+          <Button disabled={busy} onClick={confirm} type="button">
+            {action}
+          </Button>
+        ) : null}
         <Button onClick={cancel} ref={goBack} type="button" variant="outline">
           Go back
         </Button>
@@ -618,7 +632,7 @@ export function ERegisterWorkbook({
               key={replacement.holder.id}
               label="Confirm replacement"
             >
-              {replacementText(replacement.holder)}
+              {replacementText(replacement)}
             </SaveConfirm>
           )}
           {approval?.status === "confirming" && (

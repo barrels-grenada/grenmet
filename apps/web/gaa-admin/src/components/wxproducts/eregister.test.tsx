@@ -537,6 +537,22 @@ async function openEntryForm(held: object[] = []) {
   fireEvent.click(screen.getByRole("button", { name: "New observation" }));
 }
 
+/** What the register answers from now on when it is asked who holds the hour. */
+function registerHolds(...observations: object[]) {
+  mocks.list.mockResolvedValue({ data: { observations } });
+}
+
+/** An accept call without an answer, after which the register holds `entry`. */
+function unclearAccept(entry: object) {
+  mocks.accept.mockImplementation(() => {
+    registerHolds(entry);
+    return Promise.reject(new Error("network"));
+  });
+}
+
+const checkedValues = () =>
+  mocks.validate.mock.calls.at(-1)?.[0].body.workbook ?? {};
+
 function checked(issues: object[], valid = true) {
   mocks.validate.mockResolvedValue({ data: { issues, valid } });
 }
@@ -692,8 +708,8 @@ it("a second click in the same moment makes one approval", async () => {
 it("treats an unclear accept as approved when the register says so, and never saves a correction on retry", async () => {
   checked([]);
   mocks.create.mockResolvedValue({ data: SAVED });
-  mocks.accept.mockRejectedValue(new Error("network"));
-  await openEntryForm([ACCEPTED]);
+  unclearAccept(ACCEPTED);
+  await openEntryForm();
 
   approve();
 
@@ -708,8 +724,8 @@ it("treats an unclear accept as approved when the register says so, and never sa
 it("never leaves the form stuck on Approving when a call throws", async () => {
   checked([]);
   mocks.create.mockResolvedValue({ data: SAVED });
-  mocks.accept.mockRejectedValue(new Error("network"));
-  await openEntryForm([SAVED]);
+  unclearAccept(SAVED);
+  await openEntryForm();
 
   approve();
 
@@ -845,8 +861,9 @@ it("saves one correction as a draft only after confirmation", async () => {
   expect(mocks.correct).toHaveBeenCalledTimes(1);
   expect(mocks.correct.mock.calls[0]?.[0]).toMatchObject({
     path: { observation_id: SAVED.id },
-    body: { body: mocks.create.mock.calls[0]?.[0].body.body },
+    body: { body: checkedValues() },
   });
+  expect(mocks.create).not.toHaveBeenCalled();
   expect(mocks.accept).not.toHaveBeenCalled();
 });
 
@@ -933,11 +950,7 @@ async function openApprovedWithTheSameValues() {
   await openHeldHour(ACCEPTED);
   mocks.list.mockImplementation(() =>
     Promise.resolve({
-      data: {
-        observations: [
-          { ...ACCEPTED, body: mocks.create.mock.calls[0]?.[0].body.body },
-        ],
-      },
+      data: { observations: [{ ...ACCEPTED, body: checkedValues() }] },
     })
   );
 }
@@ -977,9 +990,13 @@ it("stops a hand send when saving needs a replacement decision", async () => {
 });
 
 it("asks before it replaces an hour that was approved in this visit", async () => {
-  await openHeldHour(ACCEPTED);
+  checked([]);
+  await openEntryForm();
   mocks.create.mockResolvedValueOnce({ data: SAVED });
-  mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  mocks.accept.mockImplementation(() => {
+    registerHolds(ACCEPTED);
+    return Promise.resolve({ data: ACCEPTED });
+  });
   approve();
   await screen.findByText(APPROVED_TEXT);
   // The page stays open, and the next readings are keyed over the approved ones.
@@ -992,14 +1009,20 @@ it("asks before it replaces an hour that was approved in this visit", async () =
   expect(mocks.accept).toHaveBeenCalledTimes(1);
 });
 
-it("corrects a draft saved in this visit without asking and approves the new version", async () => {
-  await openHeldHour(SAVED);
-  mocks.create.mockResolvedValueOnce({ data: SAVED });
+it("corrects a draft of this form that was already sent without asking", async () => {
+  checked([]);
+  await openEntryForm();
+  mocks.correct.mockResolvedValue({ data: CORRECTION });
+  // The register updates an unsent draft in place and refuses a sent one.
+  mocks.create.mockResolvedValue(CONFLICT).mockResolvedValueOnce({
+    data: SAVED,
+  });
   mocks.accept.mockResolvedValue({
     data: { ...CORRECTION, state: "accepted" },
   });
   clickButton("Save draft");
   await screen.findByText(DRAFT_SAVED);
+  registerHolds(SAVED);
   editAirTemperature();
   approve();
   await screen.findByText(APPROVED_TEXT);
@@ -1013,17 +1036,11 @@ it("corrects a draft saved in this visit without asking and approves the new ver
 it("says approved when another person approved exactly these values first", async () => {
   checked([]);
   mocks.create.mockResolvedValue({ data: SAVED });
-  mocks.accept.mockResolvedValue(CONFLICT);
+  mocks.accept.mockImplementation(() => {
+    registerHolds({ ...ACCEPTED, body: checkedValues() });
+    return Promise.resolve(CONFLICT);
+  });
   await openEntryForm();
-  mocks.list.mockImplementation(() =>
-    Promise.resolve({
-      data: {
-        observations: [
-          { ...ACCEPTED, body: mocks.create.mock.calls[0]?.[0].body.body },
-        ],
-      },
-    })
-  );
   approve();
   await screen.findByText(APPROVED_TEXT);
   expect(mocks.correct).not.toHaveBeenCalled();
@@ -1032,27 +1049,43 @@ it("says approved when another person approved exactly these values first", asyn
 it("does not say approved when the entry was approved with other values", async () => {
   checked([]);
   mocks.create.mockResolvedValue({ data: SAVED });
-  mocks.accept.mockResolvedValue(CONFLICT);
+  mocks.accept.mockImplementation(() => {
+    registerHolds({
+      ...ACCEPTED,
+      body: { ...checkedValues(), air_temp: "0290" },
+    });
+    return Promise.resolve(CONFLICT);
+  });
   await openEntryForm();
-  mocks.list.mockImplementation(() =>
-    Promise.resolve({
-      data: {
-        observations: [
-          {
-            ...ACCEPTED,
-            body: {
-              ...mocks.create.mock.calls[0]?.[0].body.body,
-              air_temp: "0290",
-            },
-          },
-        ],
-      },
-    })
-  );
+  editAirTemperature();
   approve();
   await screen.findByText(CHANGED_ENTRY);
   expect(screen.queryByText(APPROVED_TEXT)).toBeNull();
+
+  // The register no longer holds these readings, so the archive keeps them.
+  clickButton("Observation archive");
+  expect(screen.queryByRole("button", { name: "New observation" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: CONTINUE_ENTRY }));
+  expect(screen.getByLabelText("Air Temperature (TTT)")).toHaveProperty(
+    "value",
+    "5"
+  );
 });
+
+it.each(["rejected", "superseded"])(
+  "keeps the readings when the register shows the saved entry as %s",
+  async (state) => {
+    checked([]);
+    mocks.create.mockResolvedValue({ data: SAVED });
+    unclearAccept({ ...SAVED, state });
+    await openEntryForm();
+    editAirTemperature();
+    approve();
+    await screen.findByText(`Not approved. The register shows it as ${state}.`);
+    clickButton("Observation archive");
+    expect(screen.getByRole("button", { name: CONTINUE_ENTRY })).toBeTruthy();
+  }
+);
 
 it("reports a changed entry on accept without leaving an approval pending", async () => {
   checked([]);
@@ -1065,11 +1098,12 @@ it("reports a changed entry on accept without leaving an approval pending", asyn
   mocks.accept.mockResolvedValue({ data: ACCEPTED });
   approve();
   await screen.findByText(APPROVED_TEXT);
-  // One look at who holds the hour; nothing is left to settle on the second try.
-  expect(mocks.list).toHaveBeenCalledTimes(reads + 1);
+  // A look before each save and one after the refusal; nothing is left to settle.
+  expect(mocks.list).toHaveBeenCalledTimes(reads + 3);
   expect(mocks.create).toHaveBeenCalledTimes(2);
 });
 
+const CONTINUE_ENTRY = /^Continue \d\d:00 UTC$/u;
 const EARLIER_APPROVED =
   /The earlier values were approved\. Your changes are not saved/u;
 const SEND_HISTORY_UNREADABLE =
@@ -1260,6 +1294,30 @@ it("Email waits for an accepted observation and is disabled with the reason unti
   expect(isEnabled("Email observation")).toBe(false);
 });
 
+it("emails an approved hour that is older than the newest 24", async () => {
+  await openApprovedWithTheSameValues();
+  approve();
+  await screen.findByText(APPROVED_TEXT);
+  expect(isEnabled("Email observation")).toBe(true);
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
+it("says who can correct when the account may not replace an entry", async () => {
+  mocks.access.mockReturnValue({
+    data: { is_superuser: false, permission_keys: ["eregister.observe"] },
+  });
+  await openHeldHour({ ...SAVED, actor_name: "Duty observer" });
+  clickButton("Save draft");
+  const question = await screen.findByRole("alertdialog");
+  expect(question.textContent).toContain(
+    "Your values are not saved: your account cannot correct an entry. Someone with the eRegister observer role can."
+  );
+  expect(screen.queryByRole("button", { name: REPLACE })).toBeNull();
+  clickButton("Go back");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
 it("hides approve and the hand sends from an observer without their keys (#3424)", async () => {
   mocks.access.mockReturnValue({
     data: { is_superuser: false, permission_keys: ["eregister.observe"] },
@@ -1297,6 +1355,7 @@ const AIR = "Air Temperature (TTT)";
 const HOUR_BOX = "Date-Time GMT (YYGG)";
 const NOT_SAVED_YET = /The observation of 2026-11-08 12:00 UTC is not saved/u;
 const OTHER_HOUR = /These readings are from 2026-11-08 12:00 UTC/u;
+const NOT_STORED = /Draft could not be saved/u;
 
 const boxValue = (label: string) =>
   (screen.getByLabelText(label) as HTMLInputElement).value;
@@ -1413,6 +1472,145 @@ describe("a new observation", () => {
     expect(
       screen.getByRole("button", { name: "Validate observation" })
     ).toBeTruthy();
+  });
+
+  it("asks before new readings take the place of the observer's own draft", async () => {
+    // The register answers a second save of an own draft with 200, not with 409.
+    const own = { ...SAVED, actor_id: "user-me", actor_name: "Test Observer" };
+    mocks.create.mockImplementation(() => {
+      registerHolds(own);
+      return Promise.resolve({ data: own, response: { status: 200 } });
+    });
+    mocks.correct.mockResolvedValue({ data: CORRECTION });
+    await keyAir();
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+
+    press("Observation archive");
+    vi.setSystemTime(new Date("2026-11-08T12:50:00Z"));
+    press("New observation");
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "301" } });
+    press("Save draft");
+
+    const question = await screen.findByRole("alertdialog");
+    expect(question.textContent).toContain(
+      "The entry for 2026-11-08 12:00 UTC by you is a draft."
+    );
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    press(REPLACE);
+    await screen.findByText(DRAFT_SAVED);
+    // As a correction, so the readings of 12:00 stay listed.
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.correct.mock.calls[0]?.[0]).toMatchObject({
+      body: { body: { air_temp: "301" } },
+      path: { observation_id: own.id },
+    });
+  });
+
+  it("saves its own draft again without a question, unless it changed meanwhile", async () => {
+    mocks.create.mockImplementation(() => {
+      registerHolds(SAVED);
+      return Promise.resolve({ data: SAVED, response: { status: 200 } });
+    });
+    await keyAir();
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "285" } });
+    press("Save draft");
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2));
+    await screen.findByText(DRAFT_SAVED);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    // Saved again in another tab: the same entry with other values.
+    registerHolds({ ...SAVED, updated_at: "2026-11-08T12:09:00Z" });
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "286" } });
+    press("Save draft");
+    expect(await screen.findByRole("alertdialog")).toBeTruthy();
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    expect(mocks.correct).not.toHaveBeenCalled();
+  });
+
+  it("keeps the readings in the archive when another entry took the place of the draft", async () => {
+    await keyAir();
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    registerHolds({ ...SAVED, id: "obs-9", actor_name: "Next observer" });
+    // Pressed again without an edit: the register no longer holds these values.
+    press("Save draft");
+    await screen.findByRole("alertdialog");
+    press("Go back");
+    press("Observation archive");
+    expect(screen.getByText(NOT_SAVED_YET)).toBeTruthy();
+    expect(screen.getByRole("button", { name: CONTINUE_ENTRY })).toBeTruthy();
+  });
+
+  it("does not ask when a save arrived and only its answer was lost", async () => {
+    mocks.create.mockImplementationOnce((call) => {
+      registerHolds({
+        ...SAVED,
+        actor_id: "user-me",
+        body: call.body.body,
+      });
+      return Promise.reject(new Error("network"));
+    });
+    await keyAir();
+    press("Save draft");
+    await screen.findByText(NOT_STORED);
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(mocks.correct).not.toHaveBeenCalled();
+  });
+
+  it("saves nothing while the register cannot say who holds the hour", async () => {
+    await keyAir();
+    mocks.list.mockResolvedValue({ error: {}, response: { status: 503 } });
+    press("Save draft");
+    await screen.findByText(NOT_STORED);
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.correct).not.toHaveBeenCalled();
+  });
+
+  it("drops the answer of a check when the values were edited meanwhile", async () => {
+    let answer: (value: object) => void = () => undefined;
+    mocks.validate.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await keyAir();
+    press("Validate observation");
+    await waitFor(() => expect(mocks.validate).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "285" } });
+    const issue = {
+      code: "out_of_range",
+      field: "air_temp",
+      message: "Air temperature is not possible.",
+      severity: "error",
+    };
+    await act(async () =>
+      answer({
+        data: { expected_metar: "METAR OLD", issues: [issue], valid: false },
+      })
+    );
+    expect(screen.queryByText(issue.message, { exact: false })).toBeNull();
+    expect(screen.queryByText("Checked")).toBeNull();
+  });
+
+  it("keeps the note about another hour when the readings are saved under it", async () => {
+    await keyAir();
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    fireEvent.change(screen.getByLabelText(HOUR_BOX), {
+      target: { value: "0813" },
+    });
+    press("Save draft");
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2));
+    await screen.findByText(DRAFT_SAVED);
+    expect(screen.getByText(OTHER_HOUR)).toBeTruthy();
+    approve();
+    expect(await screen.findByText(ONE_NOTE)).toBeTruthy();
+    expect(mocks.accept).not.toHaveBeenCalled();
   });
 
   it("says so when the hour changes under saved readings, and asks before approving", async () => {

@@ -98,6 +98,8 @@ This guide names no person and no contact: your GMS lead gives you those.
 
 - Not yet approved: change the boxes and save again.
 - If you have left the form, key the whole hour again with its day and hour: a new form is empty.
+  The form asks before it replaces your earlier draft. If the readings are from another hour, press
+  **Go back** and correct the hour.
 - Already approved: change the boxes and press **Save and approve** again. The
   register does not overwrite: it keeps the old observation struck out and saves
   your new values as a correction, which you then approve. A corrected report

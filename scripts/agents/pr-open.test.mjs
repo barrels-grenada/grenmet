@@ -132,7 +132,32 @@ test("dry-run makes no gh call and prints the command", () => {
 test("create marks the PR ready after opening it", () => {
   const h = harness();
   run(["--title", "t"], h.io);
-  assert.deepEqual(h.ghCalls.at(-1).args, ["pr", "ready", "77"]);
+  const create = h.ghCalls[0].args;
+  assert.equal(create[create.indexOf("--repo") + 1], REPO);
+  assert.deepEqual(h.ghCalls.at(-1).args, [
+    "pr",
+    "ready",
+    "77",
+    "--repo",
+    REPO,
+  ]);
+});
+
+test("the local diff lists both names of a renamed file", () => {
+  const calls = [];
+  const h = harness();
+  const { git } = h.io;
+  h.io.git = (args) => {
+    calls.push(args);
+    return git(args);
+  };
+  run(["--title", "t"], h.io);
+  assert.ok(calls.some((args) => args.includes("--no-renames")));
+});
+
+test("a comma cannot hide a computed label", () => {
+  for (const label of ["x,risk:low", " Risk:High ,x", 'x,"risk:standard"'])
+    assert.throws(() => parseArgs(["--title", "t", "--label", label]));
 });
 
 test("--update swaps a stale risk label for the computed one", () => {

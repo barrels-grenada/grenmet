@@ -219,6 +219,50 @@ describe("year helpers", () => {
 });
 
 describe("ClimateIndicesSection", () => {
+  it("replaces empty tables with a sentence each and keeps the missing days", () => {
+    ui(ok(year({ months: [], annual: withheld() }), []));
+    expect(screen.queryByRole("table")).toBeNull();
+    for (const group of ["rain", "temperature"]) {
+      expect(
+        screen.getByText(
+          `Too few days were reported in 2026 to show ${group} figures.`
+        )
+      ).toBeVisible();
+    }
+    expect(
+      screen.getByText("Periods with too few days reported")
+    ).toBeVisible();
+    expect(screen.getByText(YEAR_NOTE)).toBeVisible();
+  });
+
+  it("keeps just the rain table for a single monthly zero", () => {
+    const march = withheld({
+      period: "2026-03",
+      expected_days: 31,
+      rain_days_reported: 31,
+      tx_days: 0,
+      incomplete: [],
+      r10mm: 0,
+    });
+    ui(ok(year({ months: [march], annual: withheld() }), []));
+    const table = screen.getByRole("table");
+    expect(table).toHaveAccessibleName(RAIN_TABLE);
+    expect(within(table).getByText("0")).toBeVisible();
+    expect(
+      screen.getByText(
+        "Too few days were reported in 2026 to show temperature figures."
+      )
+    ).toBeVisible();
+  });
+
+  it("keeps a table when its only figure is annual", () => {
+    const annual = withheld({ tx_days: 365, incomplete: ["rain"], txx: 32 });
+    ui(ok(year({ months: [], annual }), []));
+    expect(screen.getByRole("table")).toHaveAccessibleName(
+      "Temperature by month, 2026, with the year as the last row"
+    );
+  });
+
   it("renders a rain and a temperature table and a year picker form", () => {
     ui(ok(year()));
     const rain = screen.getByRole("table", {

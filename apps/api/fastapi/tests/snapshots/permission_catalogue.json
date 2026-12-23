@@ -2592,6 +2592,22 @@
       "audit_reads": false,
       "description": "API key: change Barrels Rewards data"
     },
+    "roster.holidays.manage": {
+      "binding": "global",
+      "entitlement": "roster",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add and edit the public holidays every organisation shares (only as a platform-wide grant; seeing the list needs roster.view)"
+    },
+    "roster.holidays.remove": {
+      "binding": "global",
+      "entitlement": "roster",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Remove a public holiday every organisation shares (only as a platform-wide grant; seeing the list needs roster.view)"
+    },
     "roster.import": {
       "binding": "global",
       "entitlement": "roster",
@@ -2631,6 +2647,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Edit roster rules and union coverage"
+    },
+    "roster.shift_types.manage": {
+      "binding": "global",
+      "entitlement": "roster",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add, edit and retire the shift types every organisation shares (only as a platform-wide grant)"
     },
     "roster.view": {
       "binding": "global",
@@ -3709,11 +3733,14 @@
         "notifications.manage",
         "parking.permit.issue",
         "parking.permit.read.department",
+        "roster.holidays.manage",
+        "roster.holidays.remove",
         "roster.import",
         "roster.manage",
         "roster.period.close",
         "roster.period.publish",
         "roster.rules.manage",
+        "roster.shift_types.manage",
         "roster.view",
         "shift_swap.request.action",
         "status.report.read",

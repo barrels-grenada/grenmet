@@ -98,7 +98,9 @@ export function parseArgs(argv) {
   } else if (!opts.title?.trim()) {
     throw usageError("--title is required");
   }
-  if (opts.labels.some((label) => RISK_NAME.test(label)))
+  if (opts.labels.some((label) => label.includes(",")))
+    throw usageError("pass one label per --label flag");
+  if (opts.labels.some((label) => RISK_NAME.test(label.trim())))
     throw usageError("risk:* labels are computed, do not pass one");
   return opts;
 }
@@ -178,7 +180,7 @@ export function branchTier(opts, io) {
     io.git([
       "diff",
       "--name-only",
-      "--find-renames",
+      "--no-renames",
       `origin/${opts.base}...HEAD`,
     ]),
     "git diff"
@@ -215,7 +217,16 @@ export function create(opts, io) {
   const body = finishBody(raw, opts.author, branch);
   const tier = branchTier(opts, io);
   const labels = [...new Set([`risk:${tier}`, ...opts.labels])];
-  const args = ["pr", "create", "--base", opts.base, "--title", opts.title];
+  const args = [
+    "pr",
+    "create",
+    "--repo",
+    REPO,
+    "--base",
+    opts.base,
+    "--title",
+    opts.title,
+  ];
   for (const label of labels) args.push("--label", label);
   args.push("--body-file", "-");
   if (opts.dryRun) {
@@ -234,7 +245,7 @@ export function create(opts, io) {
     return EXIT_FAIL;
   }
   // A default can open the PR as a draft and a draft cannot merge.
-  must(io.gh(["pr", "ready", number]), "gh pr ready");
+  must(io.gh(["pr", "ready", number, "--repo", REPO]), "gh pr ready");
   return 0;
 }
 

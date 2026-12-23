@@ -54,8 +54,9 @@ to its legacy role link. This field does not remove any organisation boundary or
 permission-specific rule. The compatible, default-empty `global_permission_keys`
 projection includes only preserved never-scoped legacy authority; canonical
 department-manager appointments require live scoped grants and cannot enter it.
-Shared HR shift and public-holiday definitions require this global
-`roster.manage` authority or a superuser for writes; organisation `ALL`,
+Shared HR shift and public-holiday definitions require this global authority
+for their own key (`roster.shift_types.manage`, `roster.holidays.manage`,
+`roster.holidays.remove`; #3424) or a superuser for writes; organisation `ALL`,
 department and SELF grants cannot mutate definitions shared by other employers.
 
 ## HR payroll inputs (slice 1, added 31 Oct 2026)
@@ -2176,13 +2177,13 @@ the others. Mappings and roster changes are applied by reprocess, not on upload.
 
 ### Public holidays
 
-| Endpoint                                                 | Permission             | Purpose                                                                                                                                             |
-| -------------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/hr/rosters/public-holidays`                 | `roster.view`          | List holidays, optionally by `year` (2000-2100; outside that range returns 422)                                                                     |
-| `POST /api/v1/hr/rosters/public-holidays`                | global `roster.manage` | Add a holiday (optional `source`, `needs_verification`)                                                                                             |
-| `PUT /api/v1/hr/rosters/public-holidays/{holiday_id}`    | global `roster.manage` | Edit name, date, source or verification flag; a date already in use returns 400                                                                     |
-| `POST /api/v1/hr/rosters/public-holidays/provisional`    | global `roster.manage` | Add the provisional Grenada calendar for `year` (2000-2100), skipping dates already present; rows carry `source` "provisional - verify with GAA HR" |
-| `DELETE /api/v1/hr/rosters/public-holidays/{holiday_id}` | global `roster.manage` | Remove a holiday                                                                                                                                    |
+| Endpoint                                                 | Permission                      | Purpose                                                                                                                                             |
+| -------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/hr/rosters/public-holidays`                 | `roster.view`                   | List holidays, optionally by `year` (2000-2100; outside that range returns 422)                                                                     |
+| `POST /api/v1/hr/rosters/public-holidays`                | global `roster.holidays.manage` | Add a holiday (optional `source`, `needs_verification`)                                                                                             |
+| `PUT /api/v1/hr/rosters/public-holidays/{holiday_id}`    | global `roster.holidays.manage` | Edit name, date, source or verification flag; a date already in use returns 400                                                                     |
+| `POST /api/v1/hr/rosters/public-holidays/provisional`    | global `roster.holidays.manage` | Add the provisional Grenada calendar for `year` (2000-2100), skipping dates already present; rows carry `source` "provisional - verify with GAA HR" |
+| `DELETE /api/v1/hr/rosters/public-holidays/{holiday_id}` | global `roster.holidays.remove` | Remove a holiday                                                                                                                                    |
 
 Limits are `min_rest_hours`, `max_consecutive_days` and `max_weekly_hours`, stored
 on `hr.department_policy`. A null limit disables that rule and no defaults are
@@ -2295,10 +2296,10 @@ A normal publish checks the generated XML against the official OASIS CAP 1.2 sch
 
 `GET /api/v1/cap/alerts` (permission `cap.alert.read`) lists the staff's warnings, filtered by `lifecycle_state`. `exclude_cancel=true` leaves Cancel messages out: they stay `PUBLISHED` for good, so the published warnings in force are `lifecycle_state=PUBLISHED&exclude_cancel=true`, not the newest published messages.
 
-`POST /api/v1/cap/alerts/{id}/updates` (permission `cap.alert.create`) starts an Update of a published Alert or Update: a Draft with `msg_type: Update` that copies the content, keeps the status, sender and scope, and references the original (its stored `sent`, exactly). It goes through the normal approval; publishing it supersedes the original. 201 for a new draft, 200 with the existing one when an Update of that alert is already being prepared (draft, submitted or approved). 409 when the alert is not published, is not an Alert or Update, or was imported; 422 when it does not follow the CAP 1.2 schema. The original's audit trail records `update_started`.
+`POST /api/v1/cap/alerts/{id}/updates` (permission `cap.alert.create`) starts an Update of a published Alert or Update: a Draft with `msg_type: Update` that copies the content, keeps the status, sender and scope, and references the original (its stored `sent`, exactly). It goes through the normal approval; publishing it supersedes the original, and the published Update also names every earlier unexpired message of the warning after it (#913). An Alert takes no references (422 on submit and publish; an imported one keeps its sender's). Identifiers and senders written here follow the CAP character rules, no spaces, commas, `<` or `&` (422 on save, submit and publish; an import keeps what its sender wrote, and a warning that is out can always be cancelled). 201 for a new draft, 200 with the existing one when an Update of that alert is already being prepared (draft, submitted or approved). 409 when the alert is not published, is not an Alert or Update, or was imported; 422 when it does not follow the CAP 1.2 schema. The original's audit trail records `update_started`.
 
 CAP feed sources (`GET /api/v1/cap/feeds` needs `cap.feed.read`, `POST /api/v1/cap/feeds`, `PATCH /api/v1/cap/feeds/{id}`, permission `cap.feed.manage`; `DELETE /api/v1/cap/feeds/{id}` needs `cap.feed.delete`, split in #3424) accept only an https URL on port 443 (an explicit `:443` is fine) with a host and no credentials, and no literal private or local host. `PATCH` checks the URL only when it changes. A feed saved on plain http earlier is flagged (`insecure_since`, `grace_ends_at`, `grace_expired` on `CapFeedImportPublic`), keeps being fetched for 14 days from the flag, then is skipped (`last_error` `plain http no longer allowed`) and not deleted. The check runs at save and does no DNS lookup. A refused URL is a 422 with one generic message that does not name the host. A feed's `last_error` is a generic class message (`host refused`, `could not fetch` or `ingest failed`); the detail is in the server log.
-`PATCH /api/v1/cap/settings` accepts `web` only as one https address and `contact` only as plain text (no control characters, line breaks or angle brackets); other values are a 422. Settings changes are recorded in the CAP audit trail as changed field names with old and new values, except `signing_certificate_ref`, which is masked.
+`PATCH /api/v1/cap/settings` accepts `sender` only within the CAP character rules (no spaces, commas, `<` or `&`), `web` only as one https address and `contact` only as plain text (no control characters, line breaks or angle brackets); other values are a 422. Settings changes are recorded in the CAP audit trail as changed field names with old and new values, except `signing_certificate_ref`, which is masked.
 
 An import (`POST /api/v1/cap/alerts/import`, feeds too) is refused only when it is malformed XML or contains a DTD (400). Any other problem is stored: `schema_conformant: false`, with every problem in `schema_error`. An import changed to be storable is flagged the same way and lists each change. `import_source` is `feed` or `manual`. Publishing an imported alert, normally or in an emergency, needs `confirm_imported: true` in the request body (409 without it). Save-time checks (422, naming the value): a `responseType` outside the nine CAP values, a `language` that is not an xs:language tag, a `web` address with spaces, quotes or angle brackets, a character XML cannot carry (vertical tab and form feed become newlines), and a non-finite altitude, ceiling or coordinate. The import body is capped at 5 MB.
 
@@ -2489,6 +2490,8 @@ department; transfers and supervisors across organisations are rejected.
 `approval_authority` (the `can_approve_*` flags) was removed from `UserProfilePublic` and from the body of `PATCH /api/v1/hr/employment/{user_id}`, in #3257 (the table is dropped later) (deprecated in #3244; no approval ever read it).
 
 Since #3424 (D3, D4) a department transfer on that route also needs `hr.employment.transfer` (at the destination too), a status change or end-date change needs `hr.employment.end`, and `PATCH /api/v1/hr/rosters/periods/{period_id}/publish` and `/close` need `roster.period.publish` and `roster.period.close` (a grid import with `publish: true` needs `roster.period.publish` before anything is written); each is held with the broad key by every default role and copied to existing roles by migration `hremploymentrostersplits20261217`.
+
+Since #3424 the lists every organisation shares have their own keys instead of `roster.manage`: `roster.shift_types.manage` for `POST /api/v1/hr/rosters/shifts` and `PATCH /api/v1/hr/rosters/shifts/{code}`, `roster.holidays.manage` for adding, loading and editing public holidays, and `roster.holidays.remove` for removing one. As before, only a role held without a scope counts (`global_permission_keys` in effective access). `GET /api/v1/hr/rosters/shifts?include_inactive=true` accepts `roster.manage` or `roster.shift_types.manage`. Migration `rostersharedkeys20270113` copies the three keys to every role holding `roster.manage`, with one `MIGRATION_GRANT` audit row per role and key, except `department-manager` and `department-assistant-manager`, which could never change these lists. A role given `roster.manage` after this release does not get them with it.
 
 Since #3424 the clock point routes (`/api/v1/hr/attendance/clock-sites*`) also need `attendance.sites.manage` and the terminal routes (`/api/v1/hr/attendance/terminal-*`: device mappings, import, reprocess, punch list) also need `attendance.terminals.manage`, each in addition to `roster.manage` over the department. Every default role holding `roster.manage` holds both, and migration `attendancekeysplits20270103` copies them to existing roles with one `MIGRATION_GRANT` audit row per role and key.
 
@@ -3015,8 +3018,8 @@ The endpoint and GMS request use no-store. Database/validation failures return
 not No active warnings. GMS validates the generated Kubb contract. Existing
 `/api/cap/latest-active` consumers are unchanged. Publishing an Update retires
 only the local messages it validly references. Cancelling publishes a distinct
-CAP Cancel message that references the original and requires a reason in its
-`note`; it preserves the original message identity and XML snapshot. The past endpoint also includes messages
+CAP Cancel message that references the original first and then every earlier
+unexpired message of the warning (#913), and requires a reason in its `note`; it preserves the original message identity and XML snapshot. The past endpoint also includes messages
 whose information blocks have naturally expired, while replacement links keep
 superseded messages out of GMS's Ended list. No database migration.
 

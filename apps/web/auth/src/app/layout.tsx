@@ -13,6 +13,7 @@ import "./globals.css";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 

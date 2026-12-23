@@ -17,12 +17,14 @@ import { env } from "@/lib/env";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 
 const sourceSerif = Source_Serif_4({
   subsets: ["latin"],
   variable: "--font-source-serif",
+  fallback: ["Georgia", "serif"],
   display: "swap",
 });
 

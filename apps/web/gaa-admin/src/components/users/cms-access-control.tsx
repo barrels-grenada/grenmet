@@ -17,9 +17,10 @@ import { invalidateKeys } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
 import {
-  cmsFailedMessage,
   cmsNotChangedMessage,
+  isRefusal,
   isStepUpRequired,
+  notKnownMessage,
   notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
@@ -133,10 +134,23 @@ export function CmsAccessControl({
     return false;
   }
 
-  /** It can have been stored all the same: only the answer is missing. */
-  function sayFailed() {
-    if (isClosed()) toast.error(cmsFailedMessage(user.username));
-    else setCmsError("Unable to update CMS access. Try again.");
+  const readAgain = () =>
+    invalidateKeys(queryClient, [
+      authGetUsersQueryKey({}),
+      authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
+    ]);
+
+  /** Without a refusal it can have been stored all the same: the list says what is. */
+  async function sayFailed(refused: boolean) {
+    const text = refused
+      ? cmsNotChangedMessage(user.username, "the server refused it")
+      : notKnownMessage(
+          `the CMS access of ${user.username} was changed`,
+          "the account"
+        );
+    if (isClosed()) toast.error(text);
+    else setCmsError(text);
+    if (!refused) await readAgain();
   }
 
   async function saveCmsAccess(afterStepUp = false) {
@@ -153,10 +167,7 @@ export function CmsAccessControl({
         session.current = { open, stored: cmsAccess };
       }
       remember(changed, "cms_access");
-      await invalidateKeys(queryClient, [
-        authGetUsersQueryKey({}),
-        authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
-      ]);
+      await readAgain();
       toast.success(
         `CMS access of ${user.username} updated. They must sign in to the CMS again.`
       );
@@ -172,7 +183,7 @@ export function CmsAccessControl({
         return;
       }
       reportError(error, "cms-access");
-      sayFailed();
+      await sayFailed(isRefusal(error));
     }
   }
 

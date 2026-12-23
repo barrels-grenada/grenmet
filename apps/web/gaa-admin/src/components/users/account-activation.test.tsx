@@ -341,6 +341,42 @@ it.each([
   }
 );
 
+it("says that a link was made, but not which, when the dialog was closed before the answer", async () => {
+  const said = vi.spyOn(toast, "info");
+  said.mockClear();
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = vi.fn();
+  server.use(
+    http.post(
+      "http://localhost/api/v1/auth/onboarding/test-user/activation",
+      async () => {
+        asked();
+        await held;
+        return HttpResponse.json({
+          activation_url: "https://auth.example.com/activate#token=private",
+          expires_at: "2026-10-10T00:00:00Z",
+        });
+      }
+    )
+  );
+  const { unmount } = mount();
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create activation link" })
+  );
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  unmount();
+  answer();
+  await waitFor(() =>
+    expect(said).toHaveBeenCalledExactlyOnceWith(
+      "A link was made for staff@example.com, but it is not shown any more. Make a new one when you need it."
+    )
+  );
+});
+
 it.each([
   [
     "a mail that could not be sent",

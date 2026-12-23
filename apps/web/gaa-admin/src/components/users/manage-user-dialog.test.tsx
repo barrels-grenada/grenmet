@@ -3184,32 +3184,49 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     }
   );
 
-  it("says that a CMS change failed when Manage was closed before the answer", async () => {
-    const said = vi.spyOn(toast, "error");
-    said.mockClear();
-    const { held, answer } = holdResponse();
-    const started = vi.fn();
-    server.use(
-      noRecord(),
-      http.patch(`${BASE}/api/v1/auth/users/u-1`, async () => {
-        started();
-        await held;
-        return new HttpResponse(null, { status: 503 });
-      })
-    );
-    const { show } = renderManage();
-    const access = await screen.findByRole("combobox", { name: "CMS access" });
-    fireEvent.change(access, { target: { value: "writer" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
-    await waitFor(() => expect(started).toHaveBeenCalledOnce());
-    show(false);
-    answer();
-    await waitFor(() =>
-      expect(said).toHaveBeenCalledExactlyOnceWith(
-        "Changing the CMS access of jcharles failed. Open the person again and look at it."
-      )
-    );
-  });
+  it.each([
+    [
+      "has no answer",
+      502,
+      "It is not known whether the CMS access of jcharles was changed: something went wrong. Check the account before you try again.",
+    ],
+    [
+      "is refused",
+      422,
+      "The CMS access of jcharles was not changed: the server refused it.",
+    ],
+  ])(
+    "says in the field, and in a toast once Manage is closed, that a CMS change %s",
+    async (_, status, words) => {
+      const said = vi.spyOn(toast, "error");
+      said.mockClear();
+      const { held, answer } = holdResponse();
+      const started = vi.fn();
+      server.use(
+        noRecord(),
+        http.patch(`${BASE}/api/v1/auth/users/u-1`, async () => {
+          started();
+          if (started.mock.calls.length > 1) await held;
+          return new HttpResponse(null, { status });
+        })
+      );
+      const { show } = renderManage();
+      const access = await screen.findByRole("combobox", {
+        name: "CMS access",
+      });
+      fireEvent.change(access, { target: { value: "writer" } });
+      const save = screen.getByRole("button", { name: "Save CMS access" });
+      fireEvent.click(save);
+      expect(await screen.findByText(words)).toHaveAttribute("role", "alert");
+      expect(said).not.toHaveBeenCalled();
+      await waitFor(() => expect(save).toBeEnabled());
+      fireEvent.click(save);
+      await waitFor(() => expect(started).toHaveBeenCalledTimes(2));
+      show(false);
+      answer();
+      await waitFor(() => expect(said).toHaveBeenCalledExactlyOnceWith(words));
+    }
+  );
 
   it("changes no CMS access when the person has become an administrator meanwhile", async () => {
     const said = vi.spyOn(toast, "info");

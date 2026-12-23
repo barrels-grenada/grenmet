@@ -9,10 +9,13 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ZodError } from "zod";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { PagesNotice } from "@/components/users/pages-notice";
 import {
+  isRefusal,
   isStepUpRequired,
+  notKnownMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "@/components/users/superuser-action-error";
 import { useAllRoles } from "@/components/users/use-all-pages";
@@ -34,8 +37,19 @@ interface AddStaffFormProps {
   grades: GradeSetup[];
   /** Called after a successful save with what the server did. */
   onDone?: (result: StaffAddResult) => void;
+  /** Called when the answer never came: the person can have been added all the same. */
+  onNotKnown?: () => void;
   organisationId?: string;
   submitLabel?: string;
+}
+
+/** Why nothing was saved, or null when nobody knows whether it was. */
+function whyNotSaved(error: unknown): string | null {
+  // What was typed is checked before it is sent.
+  if (error instanceof ZodError) {
+    return error.issues.map(({ message }) => message).join("; ");
+  }
+  return isRefusal(error) ? hrApiErrorMessage(error) : null;
 }
 
 /**
@@ -48,6 +62,7 @@ export function AddStaffForm({
   expectedUserId,
   grades,
   onDone,
+  onNotKnown,
   organisationId,
   submitLabel = "Add staff",
 }: AddStaffFormProps) {
@@ -105,7 +120,12 @@ export function AddStaffForm({
       onDone?.(result);
     } catch (error) {
       if (!isStepUpRequired(error)) {
-        fail(hrApiErrorMessage(error), body.email);
+        const why = whyNotSaved(error);
+        fail(
+          why ?? notKnownMessage("this was saved", "the list of staff"),
+          body.email
+        );
+        if (why === null) onNotKnown?.();
       } else if (afterCode) fail(STEP_UP_AGAIN_MESSAGE, body.email);
       else {
         stepUp.ask(() => void send(body, true), {

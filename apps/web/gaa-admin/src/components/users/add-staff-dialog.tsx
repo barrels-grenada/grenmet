@@ -75,6 +75,7 @@ export function AddStaffDialog() {
             grades={grades.data}
             key={organisationId}
             onDone={() => queryClient.invalidateQueries()}
+            onNotKnown={() => queryClient.invalidateQueries()}
             organisationId={organisationId}
           />
         )}

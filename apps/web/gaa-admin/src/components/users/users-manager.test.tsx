@@ -881,6 +881,46 @@ it("shows the saved CMS access again although the list could not be read since",
   ).toHaveValue("writer");
 });
 
+it("shows what is stored when the answer to a CMS change never came", async () => {
+  const [person] = USERS.data;
+  let stored = "none";
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, () =>
+      HttpResponse.json({
+        ...USERS,
+        data: [{ ...person, cms_access: stored }, ...USERS.data.slice(1)],
+      })
+    ),
+    http.get(`${BASE}/api/v1/auth/users/u-1`, () =>
+      HttpResponse.json({ ...person, cms_access: stored })
+    ),
+    http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+      stored = "publisher";
+      return new HttpResponse(null, { status: 502 });
+    })
+  );
+  renderUsers();
+  const table = await screen.findByRole("table");
+  const manage = await openManageDialog(table);
+  fireEvent.change(
+    await manage.findByRole("combobox", { name: "CMS access" }),
+    { target: { value: "publisher" } }
+  );
+  fireEvent.click(manage.getByRole("button", { name: "Save CMS access" }));
+  await waitFor(() => expect(stored).toBe("publisher"));
+  await waitFor(() =>
+    expect(
+      manage.getByRole("button", { name: "Save CMS access" })
+    ).toBeEnabled()
+  );
+  fireEvent.click(manage.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const again = await openManageDialog(table);
+  expect(
+    await again.findByRole("combobox", { name: "CMS access" })
+  ).toHaveValue("publisher");
+});
+
 it("warns in Manage when the roles could not be read again", async () => {
   let broken = false;
   server.use(

@@ -55,7 +55,7 @@ src/app/
     quality-metrics/ ← QMS targets vs measured values (`eregister.qms.read`; GET form for the date range)
     forecast-verification/ ← published forecasts scored against approved MBIA observations (#4102; `gaa-admin.forecast-verification.read`; client page on `GET /forecast-verification/org/mbia`, window 7/30/90 days)
     quality-limits/  ← automatic value-check limits and flagged values (`eregister.qc_limits.read`; edit form needs `.set` and scripts)
-    climate/ hr/ hr-setup/ it-tickets/ resources/ roles/ (notice plus organisation, workflow, permission-set panels; roles and access reviews moved to admin, #2274; nav entry "Organisation settings"; its writes, HR Setup's approval policies and Add staff with roles, and the Staff dialogs (manage, create user, sign-in setup) show the step-up prompt `users/use-step-up-retry.tsx` on 403 `step_up_required`; it always has a Cancel, #4203, #2274); the prompt's "Use your passkey" runs `app/passkey-step-up-actions.ts` (request cookie, redirect to the auth site) and `components/passkey-step-up-return.tsx` on `(admin)/page.tsx` redeems it and returns to the page, #4185 roster/ salesbus/ users/ wxwatch/ wxproducts/   ← GMS routes
+    climate/ hr/ hr-setup/ it-tickets/ resources/ roles/ (notice plus organisation, workflow, permission-set panels; roles and access reviews moved to admin, #2274; nav entry "Organisation settings"; its writes, HR Setup's approval policies and Add staff with roles, and the Staff dialogs (manage, sign-in setup) show the step-up prompt `users/use-step-up-retry.tsx` on 403 `step_up_required`; it always has a Cancel, #4203, #2274); the prompt's "Use your passkey" runs `app/passkey-step-up-actions.ts` (request cookie, redirect to the auth site) and `components/passkey-step-up-return.tsx` on `(admin)/page.tsx` redeems it and returns to the page, #4185 roster/ salesbus/ users/ wxwatch/ wxproducts/   ← GMS routes
     janitor/         ← janitorial admin portal: overview, areas (+[id], labels), shifts, staff, setup; `?site=GND|CRU`; field work is a separate PWA
     bus/             ← staff-bus admin portal (overview, timetable versions + draft editor, stops map); FastAPI `/api/v1/transport/*`; drivers and staff use separate apps
     (others-pages)/  ← calendar (department calendar: events + roster + holidays), profile
@@ -76,7 +76,9 @@ Otherwise a request that was refused for a code is sent again unchanged, as long
 its role is still ticked. Closing Manage or switching people cancels the waiting
 change and what has not been sent yet. A toast tells what was not made, and any refusal
 or failure that arrives after that: the code prompt says it by itself (`notMade` of
-`useStepUpRetry().ask`), the rest looks at `isGone()`.
+`useStepUpRetry().ask`), the rest checks whether its screen is still open. When the
+answer to a change never comes, it can have been stored all the same: the text says that
+this is not known (`notKnownMessage`), and what is stored is read again.
 The stored CMS access is read again in the same way. If it is not what the screen
 showed, nothing is sent, the field shows the new value and an alert says that the
 change was cancelled.

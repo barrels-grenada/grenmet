@@ -20,6 +20,7 @@ import { AdminAccountActions } from "./admin-account-actions";
 import { OneChangeAtATime, useOneChange } from "./one-change";
 import {
   isStepUpRequired,
+  linkNotShownMessage,
   notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
@@ -78,7 +79,8 @@ function ActivationDetails({
         path: { user_id: user.id },
         body: { identity_confirmed: confirmed },
       });
-      setLink(result);
+      if (stepUp.isGone()) toast.info(linkNotShownMessage(user.email));
+      else setLink(result);
       await status.refetch();
     } catch (caught) {
       // Issuing a link needs a fresh two-step check (superuser-only action).

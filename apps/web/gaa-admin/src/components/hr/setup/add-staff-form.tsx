@@ -29,6 +29,8 @@ const ROLE_NOT_LOADED =
   "Nobody was added. A role that you ticked is missing here, because not all roles could be loaded. Load the roles again, then save once more.";
 
 interface AddStaffFormProps {
+  /** The name of the list where the reader can look for the person, as the screen calls it. */
+  checkIn: string;
   /** Pre-fills the grade, for a pending registration that already has one. */
   defaultGradeId?: string;
   /** A fixed address (a pending registration); otherwise the person is typed in. */
@@ -63,6 +65,7 @@ function whyNotSaved(error: unknown): string | null {
  * approval. The same form approves a self-registered pending account.
  */
 export function AddStaffForm({
+  checkIn,
   defaultGradeId = "",
   email,
   expectedUserId,
@@ -128,7 +131,7 @@ export function AddStaffForm({
       if (!isStepUpRequired(error)) {
         const why = whyNotSaved(error);
         const text =
-          why ?? notKnownMessage("this was saved", "the person in HR Setup");
+          why ?? notKnownMessage("this was saved", `the person in ${checkIn}`);
         fail(text, body.email);
         if (why === null) {
           reportError(error, "add-staff");

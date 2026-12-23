@@ -20,6 +20,7 @@ vi.mock("@barrelsgd/auth", () => ({
 
 const BASE = "http://localhost";
 const MISSING_GRADES = /No grades are configured/u;
+const PRIVATE_MARKER = /private-marker/u;
 const user = {
   user_id: "00000000-0000-4000-8000-000000000001",
   name: "Test Staff",
@@ -414,9 +415,7 @@ it("says for whom something was saved, and shows it, while others stay as typed"
     })[0] as HTMLElement
   );
   await waitFor(() =>
-    expect(toast.success).toHaveBeenCalledExactlyOnceWith(
-      "Test Staff: saved. Role assignments are unchanged."
-    )
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith("Test Staff: saved.")
   );
   await waitFor(() =>
     expect(
@@ -770,4 +769,174 @@ it("closes the code prompt when a later policy save goes through without it", as
   );
   expect(screen.queryByLabelText("Authenticator code")).toBeNull();
   expect(sent[1]).toMatchObject({ allow_self_approval: false });
+});
+
+const LIST_HINT = "Show accounts awaiting employer assignment";
+const READ_REFUSED = "Your account cannot see the staff list any more.";
+const OTHER_DEPARTMENT_GRADE = {
+  id: "GMS_OTHER_TECH",
+  department_id: "other_department",
+  code: "OTHER_TECH",
+  label: "Other Technician",
+  rank: 2,
+  is_active: true,
+};
+const NORA = {
+  id: "00000000-0000-4000-8000-000000000009",
+  email: "new@example.com",
+  username: "new",
+  first_name: "Nora",
+  last_name: "New",
+  full_name: "Nora New",
+  is_active: true,
+  is_superuser: false,
+  cms_access: "none",
+  created_at: "2026-12-23T10:00:00Z",
+  updated_at: "2026-12-23T10:00:00Z",
+};
+
+it("keeps what is typed for another person when an account is created", async () => {
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([user, OTHER])
+    ),
+    http.post(`${BASE}/api/v1/auth/onboarding/accounts`, () =>
+      HttpResponse.json(NORA, { status: 201 })
+    )
+  );
+  renderSetup("gaa");
+  const typed = await typeForOther();
+  fireEvent.click(
+    screen.getByRole("button", { name: "New account without email" })
+  );
+  for (const [label, value] of [
+    ["First name", "Nora"],
+    ["Last name", "New"],
+    ["Username", "new"],
+    ["Work email address", "new@example.com"],
+  ] as const)
+    fireEvent.change(await screen.findByLabelText(label), {
+      target: { value },
+    });
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect(
+    await screen.findByText(`Nora is under “${LIST_HINT}”.`)
+  ).toBeInTheDocument();
+  expect(typed).toBeInTheDocument();
+  expect(typed).toHaveValue("MET-777");
+});
+
+it("does not show the words of a server error on the first read", async () => {
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json(
+        { detail: "Upstream https://internal.example.invalid/private-marker" },
+        { status: 503 }
+      )
+    )
+  );
+  renderSetup();
+  expect(
+    await screen.findByText("The server did not answer. Try again in a minute.")
+  ).toBeInTheDocument();
+  expect(screen.queryByText(PRIVATE_MARKER)).toBeNull();
+});
+
+it("hides the staff and says so when a later read is refused", async () => {
+  renderSetup();
+  await screen.findByText("Test Staff · draft");
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json({ detail: "Forbidden" }, { status: 403 })
+    )
+  );
+  fireEvent.click(
+    screen.getAllByRole("button", {
+      name: "Refresh onboarding status",
+    })[0] as HTMLElement
+  );
+  expect(await screen.findByText(READ_REFUSED)).toBeInTheDocument();
+  expect(screen.queryByText("Test Staff · draft")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+it("reads the onboarding status again when Refresh onboarding status is pressed", async () => {
+  const reads = vi.fn();
+  server.use(
+    http.get(`${BASE}/api/v1/auth/onboarding/:id`, ({ params }) => {
+      reads();
+      return HttpResponse.json({
+        user_id: params.id,
+        email_verified: false,
+        password_setup_pending: false,
+        activation_pending: false,
+        can_issue_activation: true,
+        apps: [],
+      });
+    })
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  await waitFor(() => expect(reads).toHaveBeenCalled());
+  const before = reads.mock.calls.length;
+  fireEvent.click(
+    screen.getAllByRole("button", {
+      name: "Refresh onboarding status",
+    })[0] as HTMLElement
+  );
+  await waitFor(() => expect(reads.mock.calls.length).toBeGreaterThan(before));
+});
+
+it("says that a department move ended other roles, and only saved when the department stays", async () => {
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([
+        {
+          ...user,
+          grade_id: "GMS_SENIOR_TECH",
+          department_id: "meteorological_department",
+        },
+      ])
+    ),
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+      HttpResponse.json([...GRADES, OTHER_DEPARTMENT_GRADE])
+    ),
+    http.put(`${BASE}/api/v1/hr/setup/staff/${user.user_id}`, () =>
+      HttpResponse.json({ message: "Staff setup saved" })
+    )
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  fireEvent.change(screen.getByLabelText("Grade"), {
+    target: { value: "GMS_OTHER_TECH" },
+  });
+  fireEvent.click(
+    screen.getAllByRole("button", {
+      name: "Save staff setup",
+    })[0] as HTMLElement
+  );
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+      "Test Staff: saved. The move ended their other roles in this organisation."
+    )
+  );
+});
+
+it("names the department with a renamed grade in the confirmation", async () => {
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () => HttpResponse.json(GRADES)),
+    http.put(`${BASE}/api/v1/hr/setup/grades/GMS_SENIOR_TECH`, () =>
+      HttpResponse.json({ ...GRADES[0], label: "Senior Technician" })
+    )
+  );
+  renderSetup();
+  fireEvent.change(await screen.findByLabelText("Grade label"), {
+    target: { value: "Senior Technician" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save grade" }));
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+      "meteorological_department — Senior Technician: grade saved."
+    )
+  );
 });

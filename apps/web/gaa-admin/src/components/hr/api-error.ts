@@ -1,5 +1,25 @@
-/** Keep the API's validation reason visible instead of showing only HTTP 400. */
+const NO_ANSWER = "The server did not answer. Try again in a minute.";
+
+/**
+ * Keep the API's validation reason visible for a refusal (4xx), instead of showing only
+ * HTTP 400. A server error or a failed connection gets one fixed sentence: the message of
+ * the exception can carry an address.
+ */
 export function hrApiErrorMessage(error: unknown): string {
+  const status =
+    error && typeof error === "object" && "status" in error
+      ? error.status
+      : undefined;
+  if (typeof status === "number" && status >= 500) return NO_ANSWER;
+  if (
+    status === undefined &&
+    !(
+      error &&
+      typeof error === "object" &&
+      ("data" in error || "detail" in error)
+    )
+  )
+    return NO_ANSWER;
   if (error && typeof error === "object") {
     const data = "data" in error ? error.data : undefined;
     let detail: unknown;
@@ -37,5 +57,5 @@ export function hrApiErrorMessage(error: unknown): string {
     }
     if (typeof detail === "string") return detail;
   }
-  return error instanceof Error ? error.message : "Something went wrong";
+  return "Something went wrong";
 }

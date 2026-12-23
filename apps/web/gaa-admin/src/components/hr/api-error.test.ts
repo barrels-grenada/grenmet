@@ -41,8 +41,31 @@ describe("HR API error messages", () => {
       "Something went wrong"
     );
     expect(hrApiErrorMessage(new Error("Network unavailable"))).toBe(
-      "Network unavailable"
+      "The server did not answer. Try again in a minute."
     );
+  });
+
+  it("gives one fixed sentence for a server error, whatever its words", () => {
+    expect(
+      hrApiErrorMessage({
+        status: 503,
+        data: { detail: "Upstream https://internal.example.invalid/private" },
+      })
+    ).toBe("The server did not answer. Try again in a minute.");
+    expect(
+      hrApiErrorMessage(
+        new TypeError("Failed to fetch https://internal.example.invalid/api")
+      )
+    ).toBe("The server did not answer. Try again in a minute.");
+  });
+
+  it("keeps the API's words for a refusal", () => {
+    expect(
+      hrApiErrorMessage({
+        status: 403,
+        data: { detail: "Only HR can do this" },
+      })
+    ).toBe("Only HR can do this");
   });
 
   it("shows field errors from the API's documented validation envelope", () => {

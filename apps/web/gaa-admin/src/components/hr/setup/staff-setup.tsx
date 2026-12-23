@@ -5,6 +5,7 @@ import type {
   ResponseError,
   StaffSetup,
 } from "@barrelsgd/api-client";
+import { authGetOnboardingStatusQueryKey } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,6 +24,7 @@ import {
 import {
   ONLY_ON_SCREEN,
   onceMoreUnlessRefused,
+  refusalOf,
 } from "@/components/users/use-all-pages";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import { invalidateKeys } from "@/lib/hr-invalidation";
@@ -62,6 +64,14 @@ function StaffEditor({
   const [selectedDepartment, setSelectedDepartment] = useState(
     staff.department_id
   );
+  const queryClient = useQueryClient();
+  // The activation panel has a status of its own, so it is read again too.
+  const readOnboarding = () => {
+    void onSaved();
+    void invalidateKeys(queryClient, [
+      authGetOnboardingStatusQueryKey({ path: { user_id: staff.user_id } }),
+    ]);
+  };
   return (
     <details
       className="border-border rounded-lg border p-4"
@@ -83,7 +93,7 @@ function StaffEditor({
         open={expanded}
         user={{ id: staff.user_id, email: staff.email }}
       />
-      <Button onClick={onSaved} type="button" variant="outline">
+      <Button onClick={readOnboarding} type="button" variant="outline">
         Refresh onboarding status
       </Button>
       {staff.registration_pending && (
@@ -100,6 +110,7 @@ function StaffEditor({
             </p>
           )}
           <AddStaffForm
+            checkIn="HR Setup"
             defaultGradeId={staff.grade_id}
             email={staff.email}
             expectedUserId={staff.user_id}
@@ -130,6 +141,10 @@ function StaffEditor({
             setBusy(false);
             return;
           }
+          // The API ends the other roles of someone moved to another department.
+          const moved =
+            Boolean(staff.department_id) &&
+            staff.department_id !== grade.department_id;
           try {
             await saveStaff(staff.user_id, {
               organisation_id: organisationId,
@@ -152,7 +167,9 @@ function StaffEditor({
               mailbox_ready: form.get("mailbox_ready") === "on",
             });
             toast.success(
-              `${staff.name}: saved. Role assignments are unchanged.`
+              moved
+                ? `${staff.name}: saved. The move ended their other roles in this organisation.`
+                : `${staff.name}: saved.`
             );
             onSaved();
           } catch (error) {
@@ -455,12 +472,15 @@ function GradeEditor({
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         try {
-          await saveGrade(grade.id, {
+          const saved = await saveGrade(grade.id, {
             ...grade,
             label: data.get("label"),
             rank: Number(data.get("rank")),
           });
-          toast.success(`${grade.label}: grade saved.`);
+          // Labels repeat across departments, so the department comes with it.
+          toast.success(
+            `${saved.department_id} — ${saved.label}: grade saved.`
+          );
           onSaved();
         } catch (error) {
           setMessage(
@@ -584,6 +604,7 @@ interface Setup {
 }
 
 const SETUP_KEY = ["hr-staff-setup"] as const;
+const LIST_HINT = "Show accounts awaiting employer assignment";
 
 /** One employer's staff, or the accounts that have none yet, with what their forms need. */
 async function readSetup(
@@ -622,6 +643,8 @@ export function StaffSetupManager({
     if (setup.error) reportError(setup.error, "hr-staff-setup");
   }, [setup.error]);
   const readAgain = () => invalidateKeys(queryClient, [SETUP_KEY]);
+  // A refused read (401, 403) hides what was read before: the staff may not see it.
+  const refused = setup.error ? refusalOf(setup.error) : null;
   return (
     <div className="space-y-6">
       <p>
@@ -632,10 +655,8 @@ export function StaffSetupManager({
         .
       </p>
       <CreateAccountDialog
-        onCreated={() => {
-          if (unassigned || !organisationId) void readAgain();
-          else setUnassigned(true);
-        }}
+        listHint={organisationId && !unassigned ? LIST_HINT : undefined}
+        onCreated={() => void readAgain()}
       />
       {organisationId && (
         <Button onClick={() => setUnassigned(!unassigned)} variant="outline">
@@ -652,7 +673,13 @@ export function StaffSetupManager({
         </p>
       )}
       {setup.isPending && <p role="status">Loading staff setup…</p>}
-      {setup.isError && (
+      {setup.isError && refused && (
+        <RetryNotice
+          busy={false}
+          message="Your account cannot see the staff list any more."
+        />
+      )}
+      {setup.isError && !refused && (
         <RetryNotice
           busy={setup.isFetching}
           message={
@@ -663,7 +690,7 @@ export function StaffSetupManager({
           onRetry={() => setup.refetch()}
         />
       )}
-      {setup.data && (
+      {setup.data && !refused && (
         <SetupForms
           {...setup.data}
           onSaved={readAgain}

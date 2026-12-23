@@ -24,6 +24,8 @@ import { CmsAccessControl } from "./cms-access-control";
 import { OneChangeAtATime } from "./one-change";
 
 interface CreateAccountDialogProps {
+  /** The words of the list button where the new account is, when it is not in the list on screen. */
+  listHint?: string;
   onCreated?: () => void;
   /** The size of the button that opens it, to fit the ones beside it. */
   size?: "default" | "sm";
@@ -33,7 +35,11 @@ export function CreateAccountDialog(props: CreateAccountDialogProps) {
   const actor = useSessionUser();
   return actor?.is_superuser ? <CreateAccount {...props} /> : null;
 }
-function CreateAccount({ onCreated, size }: CreateAccountDialogProps) {
+function CreateAccount({
+  listHint,
+  onCreated,
+  size,
+}: CreateAccountDialogProps) {
   const [open, setOpen] = useState(false);
   const [user, setUser] = useState<UserPublic | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +96,11 @@ function CreateAccount({ onCreated, size }: CreateAccountDialogProps) {
         </DialogHeader>
         {user ? (
           <OneChangeAtATime>
+            {listHint ? (
+              <p className="text-sm">
+                {user.first_name} is under “{listHint}”.
+              </p>
+            ) : null}
             <AccountActivation open={open} user={user} />
             <CmsAccessControl key={user.id} open={open} user={user} />
             <p className="text-muted-foreground text-sm">

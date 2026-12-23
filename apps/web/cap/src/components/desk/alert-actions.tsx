@@ -599,7 +599,8 @@ function NextStep({
         {draft
           ? "Next: request review. Then a colleague who can approve opens this warning."
           : "Next: a colleague who can approve opens this warning."}{" "}
-        Approvers on duty are asked; if none, all approvers.
+        Approvers on duty are asked; if none, all approvers. If nobody answers,
+        tell a colleague yourself.
       </p>
     );
   }

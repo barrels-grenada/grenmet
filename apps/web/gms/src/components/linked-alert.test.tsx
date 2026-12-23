@@ -11,13 +11,16 @@ const ALL_CLEAR = /^All clear$/u;
 const ALL_CLEAR_FROM = /^All clear from .*18 Oct/u;
 const A_WARNING = /warning/iu;
 const ANY_TIME = /In effect|Starts|Until/u;
+const TO_COME =
+  /This message also says.*Red[^:]*: Made-up flood\. Saint Andrew, from .*18 Oct/u;
 
 /** A made-up warning whose text counts from and until these years. */
 async function show(
   from: string,
   until: string,
   replacement?: string,
-  part: object = {}
+  part: object = {},
+  more: object[] = []
 ) {
   vi.mocked(fetchPublicAlert).mockResolvedValue({
     alert: {
@@ -35,6 +38,7 @@ async function show(
           severity: "Severe",
           ...part,
         },
+        ...more,
       ],
       lifecycle_state: "PUBLISHED",
       msg_type: "Alert",
@@ -79,6 +83,32 @@ describe("an official warning in a post", () => {
       ).toBeVisible();
     }
   );
+
+  const flood = {
+    areas: [{ area_desc: "Saint Andrew" }],
+    description: "Made-up text",
+    effective: "2098-10-18T16:00:00Z",
+    event: "Flood",
+    expires: "2099-10-19T16:00:00Z",
+    headline: "Made-up flood",
+    id: "later",
+    language: "en",
+    severity: "Extreme",
+  };
+
+  it("does not leave a part to come behind the words All clear", async () => {
+    const clear = { response_types: ["AllClear"] };
+    await show("2026", "2099", undefined, clear, [flood]);
+    expect(screen.getByText(ALL_CLEAR)).toBeVisible();
+    expect(screen.getByRole("complementary")).toHaveTextContent(TO_COME);
+  });
+
+  it("names no other part of a message that another one replaced", async () => {
+    await show("2026", "2099", "made-up-2", {}, [flood]);
+    expect(screen.getByRole("complementary")).not.toHaveTextContent(
+      "Made-up flood"
+    );
+  });
 
   it.each(["2026", "2098"])(
     "says Replaced and no time when another one took its place (from %s)",

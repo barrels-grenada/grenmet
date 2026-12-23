@@ -1,3 +1,4 @@
+import { warningLevelHeading } from "@barrelsgd/gms/warning-levels";
 import { ShieldAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { fetchPublicAlert } from "@/lib/cap";
@@ -43,6 +44,9 @@ export async function LinkedAlert({
   const running = detail.startsLater ? `${later} ${detail.startsLater}` : now;
   const state = detail.ended ? "Ended" : running;
   const what = allClear ? "message" : "warning";
+  // The box opens with one part. The others are named too: a warning to come must
+  // never stand behind the words "All clear" alone.
+  const others = replaced ? [] : detail.others;
   return (
     <aside
       aria-label={`Official ${what}: ${detail.event}`}
@@ -65,6 +69,27 @@ export async function LinkedAlert({
         <p className="text-body-sm text-gm-text-secondary leading-body-sm">
           Until {detail.expires}
         </p>
+      )}
+      {others.length > 0 && (
+        <div className="text-body-sm leading-body-sm flex flex-col gap-1">
+          <p className="text-gm-heading font-semibold">
+            This message also says:
+          </p>
+          <ul className="flex flex-col gap-1">
+            {others.map((part) => (
+              <li key={part.id}>
+                <span className="font-semibold">
+                  {warningLevelHeading(part.level)}
+                </span>
+                : {part.headline}.{" "}
+                {part.areas.length > 0
+                  ? part.areas.join(", ")
+                  : "Areas not stated"}
+                {part.starts ? `, from ${part.starts}` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <Link
         className="text-body text-gm-blue-ink leading-body w-fit font-semibold underline"

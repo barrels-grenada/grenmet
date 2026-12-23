@@ -1093,13 +1093,13 @@ describe("who acts next", () => {
       "Actual",
       "DRAFT",
       NO_APPROVE,
-      "Next: request review. Then a colleague who can approve opens this warning. Approvers on duty are asked; if none, all approvers.",
+      "Next: request review. Then a colleague who can approve opens this warning. Approvers on duty are asked; if none, all approvers. If nobody answers, tell a colleague yourself.",
     ],
     [
       "Actual",
       "SUBMITTED",
       NO_APPROVE,
-      "Next: a colleague who can approve opens this warning. Approvers on duty are asked; if none, all approvers.",
+      "Next: a colleague who can approve opens this warning. Approvers on duty are asked; if none, all approvers. If nobody answers, tell a colleague yourself.",
     ],
     [
       "Exercise",

@@ -7,6 +7,7 @@ import * as z from "zod";
 import { aviationIssueSchema } from "./aviationIssueSchema.js";
 import { tafForecastSchema } from "./tafForecastSchema.js";
 import { tafMessageTypeSchema } from "./tafMessageTypeSchema.js";
+import { tafPlaceSchema } from "./tafPlaceSchema.js";
 import { tafReportCheckSchema } from "./tafReportCheckSchema.js";
 import { tafStatusSchema } from "./tafStatusSchema.js";
 
@@ -72,6 +73,10 @@ export const tafDetailSchema = z.object({
    */
   report_check: z.union([tafReportCheckSchema, z.null().nullable()]),
   /**
+   * Where the TAF stands at the time of this answer. `in_force`: the one in force at its aerodrome. `next`: issued, and in force when it begins. `replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, and it can be amended. Null: none of these (a draft, a checked or ended TAF, a superseded one, a cancellation).
+   */
+  place: z.union([tafPlaceSchema, z.null().nullable()]),
+  /**
    * Drafted By
    */
   drafted_by: z.uuid(),
@@ -100,8 +105,13 @@ export const tafDetailSchema = z.object({
    */
   created_at: z.iso.datetime(),
   /**
+   * Overtaken
+   * A draft or checked amendment that can no longer be issued: the TAF it amends was replaced or cancelled, has ended, or a later one has begun. Its drafter can discard it, also after the check.
+   */
+  overtaken: z.boolean(),
+  /**
    * Changes Taken In At
-   * For an open amendment: BECMG and FM changes that were complete at this time went into its base forecast, so the forecaster should check that. Null: none did, or the TAF is not an open amendment.
+   * For an open amendment: BECMG and FM changes that were complete at this time went into its base forecast, and groups that an FM ended were left out, so the forecaster should check both. Null: neither happened, or the TAF is not an open amendment.
    */
   changes_taken_in_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

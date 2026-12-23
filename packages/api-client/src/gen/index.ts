@@ -9108,6 +9108,8 @@ export type { TafNextWindow } from "./models/TafNextWindow.js";
 export type { TafPage } from "./models/TafPage.js";
 export type { TafPhenomenon } from "./models/TafPhenomenon.js";
 export { tafPhenomenon } from "./models/TafPhenomenon.js";
+export type { TafPlace } from "./models/TafPlace.js";
+export { tafPlace } from "./models/TafPlace.js";
 export type { TafProbScore } from "./models/TafProbScore.js";
 export type { TafProbWeatherScore } from "./models/TafProbWeatherScore.js";
 export type { TafProjectionScore } from "./models/TafProjectionScore.js";
@@ -11525,6 +11527,7 @@ export {
   aviationmetListTafsHeadersSchema,
   aviationmetListTafsHeaderXBarrelsOrganisationSchema,
   aviationmetListTafsQueryAerodromeSchema,
+  aviationmetListTafsQueryCurrentSchema,
   aviationmetListTafsQueryMessageTypeSchema,
   aviationmetListTafsQueryPageSchema,
   aviationmetListTafsQuerySchema,
@@ -23643,6 +23646,7 @@ export { tafMessageTypeSchema } from "./zod/tafMessageTypeSchema.js";
 export { tafNextWindowSchema } from "./zod/tafNextWindowSchema.js";
 export { tafPageSchema } from "./zod/tafPageSchema.js";
 export { tafPhenomenonSchema } from "./zod/tafPhenomenonSchema.js";
+export { tafPlaceSchema } from "./zod/tafPlaceSchema.js";
 export { tafProbScoreSchema } from "./zod/tafProbScoreSchema.js";
 export { tafProbWeatherScoreSchema } from "./zod/tafProbWeatherScoreSchema.js";
 export { tafProjectionScoreSchema } from "./zod/tafProjectionScoreSchema.js";

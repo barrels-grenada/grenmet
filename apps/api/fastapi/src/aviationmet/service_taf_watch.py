@@ -1,23 +1,20 @@
 """The TAF in force against the newest METAR or SPECI (#4102).
 
 Worked out on a read, for the one TAF of each aerodrome that is in force
-(``taf_in_force``). The report comes
-from the ``src.aerodrome_reports`` lookup, never a new fetch. Nothing is stored or sent.
+(``taf_in_force``). The report comes from the ``src.aerodrome_reports`` lookup, never a
+new fetch. Nothing is stored or sent.
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterable
 from datetime import UTC, datetime
-
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import aerodrome_reports
 from src.iwxxm import taf as taf_reader
 from src.iwxxm import taf_watch
 from src.utils.datetime import utc_now
 
-from . import taf_in_force
-from .models import Taf, TafStatus
+from .models import Taf
 from .schemas_taf import TafDifference, TafReportCheck
 from .service_taf import fault_place
 
@@ -27,18 +24,10 @@ logger = logging.getLogger(__name__)
 NO_REPORT = TafReportCheck(report=None, observed_at=None, differences=[])
 
 
-async def checks(
-    session: AsyncSession, *, organisation_id: str, tafs: Sequence[Taf]
-) -> dict[str, TafReportCheck]:
-    """The comparison for those of ``tafs`` that are in force, by TAF id."""
-    issued = {taf.id for taf in tafs if taf.status == TafStatus.ISSUED.value}
-    if not issued:
-        return {}
-    return {
-        taf.id: await _check(taf)
-        for taf in await taf_in_force.in_force(session, organisation_id=organisation_id)
-        if taf.id in issued
-    }
+async def checks(in_force: Iterable[Taf]) -> dict[str, TafReportCheck]:
+    """The comparison for each of these TAFs, by TAF id. The caller asks for the TAFs in
+    force only: one an aerodrome, so one look at the reports for each."""
+    return {taf.id: await _check(taf) for taf in in_force}
 
 
 async def _check(taf: Taf) -> TafReportCheck:

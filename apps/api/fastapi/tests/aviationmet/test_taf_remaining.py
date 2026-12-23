@@ -7,7 +7,7 @@ import pytest
 
 from src.aviationmet.rendering_taf import render_forecast
 from src.aviationmet.schemas_taf import TafForecast
-from src.aviationmet.taf_remaining import remaining, went_into_base
+from src.aviationmet.taf_remaining import reads_differently, remaining
 from src.iwxxm import taf as taf_reader
 from src.iwxxm.aviation_rules import validate_aviation
 
@@ -26,6 +26,7 @@ FAIR = {
     "clouds": FEW,
 }
 SHOWER = {"visibility_m": 4000, "weather": ["SHRA"]}
+STORM = {"visibility_m": 3000, "weather": ["TSRA"]}
 TURN = {"wind_direction_deg": 130, "wind_speed_kt": 18}
 
 
@@ -36,6 +37,9 @@ def _group(kind: str, begins: float, ends: float | None, **says: Any) -> dict[st
     if ends is not None:
         times["to_time"] = day + timedelta(hours=ends)
     return {"indicator": kind, **times, **says}
+
+
+BEGUN = _group("FM", 10, None, **TURN, visibility_m=9999, clouds=FEW)
 
 
 def _stored(base: dict[str, Any], *changes: dict[str, Any]) -> dict[str, Any]:
@@ -78,9 +82,9 @@ def _stored(base: dict[str, Any], *changes: dict[str, Any]) -> dict[str, Any]:
                 _group("PROB30", 10, 14, visibility_m=800),
                 _group("FM", 10, None, **TURN, visibility_m=9999, clouds=FEW),
                 _group("TEMPO", 12, 14, **SHOWER),
-                _group("FM", 11, None, **FAIR),
+                _group("FM", 15, None, **FAIR),
             ],
-            "13018KT 9999 FEW020 TEMPO 2312/2314 4000 SHRA FM231100 09012G24KT 9999 FEW020",
+            "13018KT 9999 FEW020 TEMPO 2312/2314 4000 SHRA FM231500 09012G24KT 9999 FEW020",
             id="an FM that has begun ends what is written before it",
         ),
         pytest.param(
@@ -161,6 +165,47 @@ def _stored(base: dict[str, Any], *changes: dict[str, Any]) -> dict[str, Any]:
             "13018KT 6000",
             id="an FM replaces everything, and a later BECMG changes the FM",
         ),
+        pytest.param(
+            FAIR,
+            [BEGUN, _group("TEMPO", 12, 14, **STORM)],
+            "13018KT 9999 FEW020 TEMPO 2312/2314 3000 TSRA",
+            id="a TEMPO still to come after an FM that has begun, in order of time",
+        ),
+        pytest.param(
+            FAIR,
+            [_group("BECMG", 8, 9, visibility_m=6000), BEGUN],
+            "13018KT 9999 FEW020",
+            id="a BECMG before an FM that has begun, in order of time",
+        ),
+        pytest.param(
+            FAIR,
+            [_group("TEMPO", 12, 14, **STORM), _group("BECMG", 7, 8, **TURN)],
+            "13018KT 9999 FEW020 TEMPO 2312/2314 3000 TSRA",
+            id="without an FM the order of the groups says nothing",
+        ),
+        pytest.param(
+            FAIR,
+            [BEGUN, _group("TEMPO", 14, 16, **STORM), _group("TEMPO", 12, 13, **STORM)],
+            "13018KT 9999 FEW020 TEMPO 2314/2316 3000 TSRA TEMPO 2312/2313 3000 TSRA",
+            id="nor does it say anything of two groups on the same side of an FM",
+        ),
+        pytest.param(
+            FAIR,
+            [_group("TEMPO", 8, 9, **STORM), _group("BECMG", 7, 8, **TURN), BEGUN],
+            "13018KT 9999 FEW020",
+            id="two groups before a begun FM, out of order only with each other",
+        ),
+        pytest.param(
+            FAIR,
+            [
+                BEGUN,
+                _group("TEMPO", 13, 14, **STORM),
+                _group("FM", 12, None, **FAIR),
+            ],
+            "13018KT 9999 FEW020 TEMPO 2313/2314 3000 TSRA "
+            "FM231200 09012G24KT 9999 FEW020",
+            id="an FM still to come moves nothing, the coding check names the order",
+        ),
     ],
 )
 def test_the_copy_says_what_the_taf_said_for_the_hours_left(
@@ -196,15 +241,65 @@ def test_a_change_without_a_safe_place_leaves_everything_as_typed(
         _group("BECMG", 9, 10, visibility_m=6000),
     )
     assert remaining(stored, STORED_START) is stored
-    assert not went_into_base(stored, STORED_START)
+    assert not reads_differently(stored, STORED_START)
+
+
+@pytest.mark.parametrize(
+    ("changes", "named"),
+    [
+        pytest.param(
+            [_group("TEMPO", 12, 14, **STORM), BEGUN],
+            {"group_order": "FM231000"},
+            id="a TEMPO still to come before the FM",
+        ),
+        pytest.param(
+            [BEGUN, _group("BECMG", 8, 9, visibility_m=4000)],
+            {"group_order": "BECMG 2308/2309", "change_outside": "2308/2309"},
+            id="a BECMG that was over before the FM",
+        ),
+    ],
+)
+def test_groups_out_of_order_around_a_begun_fm_stay_as_typed_and_are_named(
+    changes: list[dict[str, Any]], named: dict[str, str]
+) -> None:
+    """The FM ends what is written before it: moved into the base, it took a TEMPO that is
+    still to come with it without a word."""
+    stored = _stored(FAIR, *changes)
+    assert remaining(stored, STORED_START) is stored
+    assert not reads_differently(stored, STORED_START)
+    text = " ".join(render_forecast(TafForecast.model_validate(stored)))
+    found = validate_aviation(
+        "TAF",
+        "TGPY",
+        f"TAF AMD TGPY 231037Z 2310/2406 {text}=",
+        issued_at=AMENDED,
+        valid_from=AMENDED,
+        valid_to=AMENDED.replace(day=24, hour=6, minute=0),
+    )
+    assert named.items() <= {i.code: i.group for i in reversed(found)}.items()
 
 
 def test_only_a_complete_change_goes_into_the_base() -> None:
     over = _group("TEMPO", 7, 9, **SHOWER)
-    assert not went_into_base(_stored(FAIR, over), STORED_START)
+    assert not reads_differently(_stored(FAIR, over), STORED_START)
     under_way = _group("BECMG", 9, 12, **TURN)
-    assert not went_into_base(_stored(FAIR, over, under_way), STORED_START)
-    assert went_into_base(_stored(FAIR, _group("BECMG", 7, 9, **TURN)), STORED_START)
+    assert not reads_differently(_stored(FAIR, over, under_way), STORED_START)
+    assert reads_differently(_stored(FAIR, _group("BECMG", 7, 9, **TURN)), STORED_START)
+
+
+def test_a_group_that_an_fm_ended_early_is_not_left_out_without_a_word() -> None:
+    """Showers until 14Z, and an FM at 10Z that did not repeat them: they are gone from
+    the amendment, also where the base forecast is the same as before."""
+    same = _group("FM", 10, None, **FAIR)
+    assert reads_differently(
+        _stored(FAIR, _group("TEMPO", 8, 14, **SHOWER), same), STORED_START
+    )
+    over = _group("TEMPO", 7, 10, **SHOWER)
+    assert not reads_differently(_stored(FAIR, over, same), STORED_START)
+    assert not reads_differently(_stored(FAIR, same), STORED_START)
+    # It stands after the FM and so it is kept.
+    kept = _group("TEMPO", 10, 14, **SHOWER)
+    assert not reads_differently(_stored(FAIR, same, kept), STORED_START)
 
 
 def test_a_forecast_with_nothing_over_stays_as_it_was_stored() -> None:

@@ -26,6 +26,7 @@ import type { TafAccess, TafPlace, TafPlaces } from "@/lib/aviationmet/taf";
 import {
   amendRule,
   cancelRule,
+  canDiscard,
   canEditDraft,
   changedText,
   checkRule,
@@ -43,8 +44,14 @@ import { useInView } from "./use-in-view";
 import { useSecondPerson } from "./use-second-person";
 import { who } from "./warning-detail";
 
-/** Reports come at least hourly, so an open desk looks again every five minutes. */
-export const REPORT_REFRESH_MS = 300_000;
+export const TICK_MS = 30_000;
+/** A TAF comes into force and ends by the clock, a report comes at any time, and other
+ * people issue TAFs too. */
+export const READ_AGAIN = {
+  refetchInterval: TICK_MS,
+  refetchOnWindowFocus: "always",
+  retry: false,
+} as const;
 
 interface Headers {
   "X-Barrels-Organisation": string;
@@ -77,6 +84,10 @@ export function timeline(
   return rows;
 }
 
+/** Not issued yet: the text can change, so what the coding check says is shown. */
+const isOpen = (taf: TafPublic) =>
+  taf.status === "draft" || taf.status === "checked";
+
 function Summary({
   me,
   now,
@@ -88,8 +99,6 @@ function Summary({
   place: TafPlace | undefined;
   taf: TafDetail;
 }) {
-  // Once issued the text can no longer change, so its findings are no longer shown.
-  const isOpen = taf.status === "draft" || taf.status === "checked";
   return (
     <>
       <div>
@@ -110,11 +119,12 @@ function Summary({
       {taf.changes_taken_in_at ? (
         <p className="text-sm">
           Changes that were complete at {formatDesk(taf.changes_taken_in_at)}{" "}
-          are now part of the base forecast. Check its wind, visibility, weather
-          and cloud.
+          are now part of the base forecast. A group that an FM ended is left
+          out. Check the wind, visibility, weather and cloud, and add what is
+          still expected.
         </p>
       ) : null}
-      {isOpen ? (
+      {isOpen(taf) ? (
         <section aria-label="Coding check" className="space-y-1">
           {taf.findings ? (
             <CodingFindings issues={taf.findings} />
@@ -132,7 +142,7 @@ function Summary({
           ) : null}
         </section>
       ) : null}
-      {taf.report_check ? (
+      {place === "in_force" && taf.report_check ? (
         <section aria-label="Against the latest report" className="space-y-1">
           <h3 className="text-sm font-medium">Against the latest report</h3>
           <ReportCheck check={taf.report_check} />
@@ -180,6 +190,43 @@ function LeadNotice({ amendment, lead }: { amendment: boolean; lead: number }) {
       Issuing now is {Math.floor(lead / 60)} h{" "}
       {String(lead % 60).padStart(2, "0")} min before validity.
     </p>
+  );
+}
+
+/** Nothing is left to check or issue: the TAF it amends was replaced or cancelled. */
+function LateAmendment({
+  access,
+  headers,
+  me,
+  options,
+  taf,
+}: {
+  access: TafAccess;
+  headers: Headers;
+  me: string | null;
+  options: Options;
+  taf: TafDetail;
+}) {
+  const discard = useAviationmetDiscardTaf();
+  return (
+    <div className="space-y-2">
+      <p className="text-sm">
+        This amendment can no longer be issued: the TAF it amends no longer
+        counts. The person who drafted it can discard it.
+      </p>
+      {access.canWrite && canDiscard(taf, me) ? (
+        <Button
+          disabled={discard.isPending}
+          onClick={() =>
+            discard.mutate({ headers, path: { taf_id: taf.id } }, options)
+          }
+          type="button"
+          variant="outline"
+        >
+          Discard amendment
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -329,16 +376,22 @@ function AmendControls({
   taf: TafPublic;
 }) {
   const amend = useAviationmetAmendTaf();
+  // The API refuses it without this word, so one cancelled meanwhile stays cancelled.
+  const cancelled = taf.status === "cancelled";
   return (
     <ReasonForm
-      action="Amend this TAF"
+      action={cancelled ? "Amend the cancelled TAF" : "Amend this TAF"}
       busy={busy || amend.isPending}
       id="amend-reason"
       label="Amendment reason"
       onSubmit={(reason) =>
         send(() =>
           amend.mutate(
-            { body: { reason }, headers, path: { taf_id: taf.id } },
+            {
+              body: cancelled ? { amends_cancelled: true, reason } : { reason },
+              headers,
+              path: { taf_id: taf.id },
+            },
             {
               onError: options.onError,
               onSuccess: (draft) => onAmended(draft.id),
@@ -414,12 +467,6 @@ function CancelControls({
   );
 }
 
-/** The TAFs the desk has read, and where each issued one stands. */
-export interface TafView {
-  places: TafPlaces;
-  tafs: TafPublic[];
-}
-
 export interface TafPanelProps {
   access: TafAccess;
   me: string | null;
@@ -427,11 +474,11 @@ export interface TafPanelProps {
   onChanged: () => void;
   onOpen: (id: string) => void;
   organisationId: string;
-  /** The lists as they are now, or null when they cannot be read. */
-  readAgain: () => Promise<TafView | null>;
+  places: TafPlaces;
+  /** The places as they are now, or null when they cannot be read. */
+  readAgain: () => Promise<TafPlaces>;
   renderEditor: (taf: TafPublic, done: () => void) => React.ReactNode;
   tafId: string;
-  view: TafView;
 }
 
 export function TafPanel({
@@ -441,15 +488,15 @@ export function TafPanel({
   onChanged,
   onOpen,
   organisationId,
+  places,
   readAgain,
   renderEditor,
   tafId,
-  view,
 }: TafPanelProps) {
   const headers = { "X-Barrels-Organisation": organisationId };
   const query = useAviationmetGetTaf(
     { headers, path: { taf_id: tafId } },
-    { query: { refetchInterval: REPORT_REFRESH_MS, retry: false } }
+    { query: READ_AGAIN }
   );
   const [message, setMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
@@ -490,10 +537,12 @@ export function TafPanel({
     setReading(true);
     const latest = await readAgain();
     setReading(false);
-    // The desk itself says so when the lists cannot be read.
-    if (latest === null) return;
-    if (rule(taf, latest.places, latest.tafs)) {
+    if (rule(taf, latest)) {
       action();
+      return;
+    }
+    if (latest === null) {
+      setMessage("Nothing was sent: the TAFs could not be read again.");
       return;
     }
     setConflict(true);
@@ -508,8 +557,17 @@ export function TafPanel({
       className="scroll-mt-20 space-y-4"
       ref={panel}
     >
-      <Summary me={me} now={now} place={view.places.get(taf.id)} taf={taf} />
-      {taf.status === "draft" || taf.status === "checked" ? (
+      <Summary me={me} now={now} place={places?.get(taf.id)} taf={taf} />
+      {taf.overtaken ? (
+        <LateAmendment
+          access={access}
+          headers={headers}
+          me={me}
+          options={options}
+          taf={taf}
+        />
+      ) : null}
+      {isOpen(taf) && !taf.overtaken ? (
         <ReviewControls
           access={access}
           headers={headers}
@@ -521,7 +579,7 @@ export function TafPanel({
         />
       ) : null}
       {editing ? renderEditor(taf, reload) : null}
-      {access.canAmend && amendRule(taf, view.places, view.tafs) ? (
+      {access.canAmend && amendRule(taf, places) ? (
         <AmendControls
           busy={reading}
           headers={headers}
@@ -534,7 +592,7 @@ export function TafPanel({
           taf={taf}
         />
       ) : null}
-      {access.canCancel && cancelRule(taf, view.places) ? (
+      {access.canCancel && cancelRule(taf, places) ? (
         <CancelControls
           busy={reading}
           headers={headers}

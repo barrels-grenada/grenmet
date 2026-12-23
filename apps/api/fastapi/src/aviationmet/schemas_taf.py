@@ -16,7 +16,8 @@ from src.iwxxm.taf_watch import WatchElement
 from src.models import BaseModel, UtcDateTime
 
 from .models import TafMessageType, TafStatus
-from .schemas import aftn_text
+from .schemas import aftn_text, zoned
+from .taf_in_force import TafPlace
 
 #: A TAF is valid for 6 to 30 hours (Annex 3 Appendix 5, local agreement).
 MIN_VALIDITY = timedelta(hours=6)
@@ -116,6 +117,11 @@ class TafChange(TafGroup):
     from_time: UtcDateTime
     to_time: UtcDateTime | None = None
 
+    @field_validator("from_time", "to_time")
+    @classmethod
+    def _zoned(cls, value: datetime | None) -> datetime | None:
+        return None if value is None else zoned(value)
+
     @model_validator(mode="after")
     def _times(self) -> TafChange:
         if self.indicator is ChangeIndicator.FM:
@@ -147,6 +153,8 @@ class TafFields(BaseModel):
     valid_from: UtcDateTime
     valid_to: UtcDateTime
     forecast: TafForecast
+
+    _zoned = field_validator("valid_from", "valid_to")(zoned)
 
     @field_validator("aerodrome")
     @classmethod
@@ -199,7 +207,7 @@ class TafCheck(BaseModel):
     revision: int = Field(ge=1)
 
 
-class TafAmend(BaseModel):
+class TafCancel(BaseModel):
     reason: str = Field(min_length=1, max_length=300)
 
     @field_validator("reason")
@@ -208,8 +216,13 @@ class TafAmend(BaseModel):
         return aftn_text(value, "A reason") or ""
 
 
-class TafCancel(TafAmend):
-    pass
+class TafAmend(TafCancel):
+    amends_cancelled: bool = Field(
+        default=False,
+        description="True to amend a TAF that was cancelled: the amendment then takes "
+        "the place of the cancellation. Without it that is refused (409), because the "
+        "TAF may have been cancelled after it was read.",
+    )
 
 
 class TafDifference(BaseModel):
@@ -253,6 +266,13 @@ class TafPublic(BaseModel):
         description="The TAF in force against the latest METAR or SPECI. Advice. Only "
         "on reads; null for every TAF that is not in force."
     )
+    place: TafPlace | None = Field(
+        description="Where the TAF stands at the time of this answer. `in_force`: the "
+        "one in force at its aerodrome. `next`: issued, and in force when it begins. "
+        "`replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, "
+        "and it can be amended. Null: none of these (a "
+        "draft, a checked or ended TAF, a superseded one, a cancellation)."
+    )
     drafted_by: uuid.UUID
     checked_by: uuid.UUID | None
     checked_at: UtcDateTime | None
@@ -263,10 +283,16 @@ class TafPublic(BaseModel):
 
 
 class TafDetail(TafPublic):
+    overtaken: bool = Field(
+        description="A draft or checked amendment that can no longer be issued: the TAF "
+        "it amends was replaced or cancelled, has ended, or a later one has begun. Its "
+        "drafter can discard it, also after the check.",
+    )
     changes_taken_in_at: UtcDateTime | None = Field(
         description="For an open amendment: BECMG and FM changes that were complete at "
-        "this time went into its base forecast, so the forecaster should check that. "
-        "Null: none did, or the TAF is not an open amendment."
+        "this time went into its base forecast, and groups that an FM ended were left "
+        "out, so the forecaster should check both. "
+        "Null: neither happened, or the TAF is not an open amendment."
     )
 
 

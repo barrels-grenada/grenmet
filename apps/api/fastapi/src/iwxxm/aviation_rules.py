@@ -1496,6 +1496,56 @@ def _validate_taf(
     groups = 0
     spans: list[_Span] = []
     prevailing = _change_state(base, NO_WEATHER)
+    #: The groups since the last FM, and that FM: name, start and end in minutes. Not one
+    #: outside the validity: a day before it reads as a day of the next month.
+    since_fm: list[tuple[str, int, int]] = []
+    newest_fm: tuple[str, int] | None = None
+
+    def inside(start: int) -> bool:
+        return window is not None and start < window[1] * 60
+
+    def check_group(name: str, start: int, end: int) -> None:
+        """TEMPO, BECMG and PROB groups alone say the same in any order."""
+        if newest_fm and start < newest_fm[1]:
+            fm, begins = newest_fm
+            same_hour = start // 60 == begins // 60
+            r.warn(
+                "group_order",
+                f"This group begins before {fm}, which is written before it. "
+                + (
+                    f"Let it begin at {(start // 60 + 1) % 24:02d}, the first whole hour "
+                    "after the FM."
+                    if same_hour
+                    else "An FM group ends every group written before it: enter the "
+                    "groups in order of time."
+                ),
+                name,
+            )
+        if inside(start):
+            since_fm.append((name, start, end))
+
+    def check_fm(name: str, begins: int) -> None:
+        nonlocal newest_fm
+        if any(start > begins for _, start, _ in since_fm):
+            r.warn(
+                "group_order",
+                "This group begins before one that is written before it. An FM group "
+                "ends every group written before it: enter the groups in order of time.",
+                name,
+            )
+        else:
+            for ended, _, end in since_fm:
+                # A group gives whole hours, so it may end in the hour the FM begins in.
+                if end >= begins + 60:
+                    r.warn(
+                        "fm_ends_group",
+                        f"{name} ends this group before its time. If it goes on after "
+                        "that, write it again after the FM.",
+                        ended,
+                    )
+        if inside(begins):
+            newest_fm = name, begins
+            since_fm.clear()
 
     def check_change(group: str, section: _Section, *, replaces: bool) -> None:
         nonlocal prevailing
@@ -1533,9 +1583,12 @@ def _validate_taf(
                         "FM time lies outside the TAF validity.",
                         token,
                     )
-                if last_fm is not None and start * 60 + minute <= last_fm:
+                begins = start * 60 + minute
+                before, last_fm = last_fm, begins
+                if before is not None and begins <= before:
                     r.error("fm_order", "FM groups follow in time order.", token)
-                last_fm = start * 60 + minute
+                else:
+                    check_fm(token, begins)
             i = _taf_elements(r, tokens, i, section, base=False)
             _taf_complete(r, section, token)
             name = token
@@ -1561,6 +1614,7 @@ def _validate_taf(
             i += 1
             i = _taf_elements(r, tokens, i, section, base=False)
             if start_hour is not None and end_hour is not None:
+                check_group(name, start_hour * 60, end_hour * 60)
                 _check_overlap(
                     r,
                     spans,

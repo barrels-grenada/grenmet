@@ -6,6 +6,7 @@
 import type { AviationIssue } from "./AviationIssue.js";
 import type { TafForecast } from "./TafForecast.js";
 import type { TafMessageType } from "./TafMessageType.js";
+import type { TafPlace } from "./TafPlace.js";
 import type { TafReportCheck } from "./TafReportCheck.js";
 import type { TafStatus } from "./TafStatus.js";
 
@@ -38,6 +39,10 @@ export type TafPublic = {
    * @description The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force.
    */
   report_check: TafReportCheck | null;
+  /**
+   * @description Where the TAF stands at the time of this answer. `in_force`: the one in force at its aerodrome. `next`: issued, and in force when it begins. `replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, and it can be amended. Null: none of these (a draft, a checked or ended TAF, a superseded one, a cancellation).
+   */
+  place: TafPlace | null;
   /**
    * Format: `uuid`
    */

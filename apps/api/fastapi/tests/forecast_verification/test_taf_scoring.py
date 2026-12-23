@@ -677,13 +677,17 @@ def test_only_original_tafs_and_the_newest_issued_in_time() -> None:
         START + timedelta(hours=2),
         "TAF AMD TGPY 100200Z 1002/1024 09010KT 9999 BKN001",
     )
+    # A correction of the amendment is no more a routine TAF than the amendment.
+    again = IssuedTaf(
+        START + timedelta(hours=2, minutes=5), amended.text.replace("AMD", "AMD CCA")
+    )
     cancelled = IssuedTaf(
         START + timedelta(hours=3), "TAF AMD TGPY 100300Z 1000/1024 CNL"
     )
     broken = IssuedTaf(START, "TAF TGPY 1000/1024 09010KT 9999")
     line = timeline.build(_reports([(-1, FAIR)]))
     result = score.score(
-        [amended, after, first, broken, corrected, cancelled],
+        [amended, again, after, first, broken, corrected, cancelled],
         line,
         until=START + timedelta(days=2),
     )

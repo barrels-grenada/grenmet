@@ -65,7 +65,7 @@ export function aviationmetIssueTafMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/aviationmet/org/tafs/{taf_id}/issue`
- * @description Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta. An AMD is refused (409) once a newer TAF was issued for the same aerodrome and period.
+ * @description Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta. An AMD is refused (409) once a newer TAF was issued for the same aerodrome and period, or the next TAF has begun.
  * @summary Issue a checked TAF
  */
 export function useAviationmetIssueTaf<TContext>(

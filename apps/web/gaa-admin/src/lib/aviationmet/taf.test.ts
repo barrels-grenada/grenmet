@@ -4,6 +4,7 @@ import type { TafFormValues } from "./taf";
 import {
   amendRule,
   cancelRule,
+  canDiscard,
   changedText,
   checkRule,
   EMPTY_TAF_FORM,
@@ -11,7 +12,7 @@ import {
   issueRule,
   leadTimeText,
   parseClouds,
-  placesOf,
+  placesIn,
   routineWindowError,
   sectionOf,
   statusLabel,
@@ -60,6 +61,7 @@ function taf(over: Partial<TafPublic> = {}): TafPublic {
     issued_by: null,
     lead_time_minutes: null,
     message_type: "TAF",
+    place: null,
     reason: null,
     report_check: null,
     revision: 2,
@@ -389,18 +391,43 @@ describe("rules", () => {
       "Check it first."
     );
   });
-  it("amend and cancel need an issued TAF that has not ended", () => {
+  it("only the drafter discards, and a checked TAF only when it is overtaken", () => {
+    expect(canDiscard(taf(), "alice")).toBe(true);
+    expect(canDiscard(taf(), "bob")).toBe(false);
+    const checked = taf({ status: "checked" });
+    // Undefined: the API of before a release does not say it.
+    expect(canDiscard(checked, "alice")).toBe(false);
+    expect(canDiscard({ ...checked, overtaken: false }, "alice")).toBe(false);
+    expect(canDiscard({ ...checked, overtaken: true }, "alice")).toBe(true);
+    expect(canDiscard({ ...checked, overtaken: true }, "bob")).toBe(false);
+    expect(canDiscard({ ...checked, overtaken: true }, null)).toBe(false);
+    const issued = { ...taf({ status: "issued" }), overtaken: true };
+    expect(canDiscard(issued, "alice")).toBe(false);
+  });
+
+  it("amend and cancel follow the place the API gives", () => {
     const rules = (over: Partial<TafPublic>) => {
       const one = taf(over);
-      const places = placesOf([one], NOW);
-      return [amendRule(one, places, [one]), cancelRule(one, places)];
+      const places = placesIn([one], [], NOW.getTime(), NOW);
+      return [amendRule(one, places), cancelRule(one, places)];
     };
-    expect(rules({ status: "issued" })).toEqual([true, true]);
+    expect(rules({ place: "in_force", status: "issued" })).toEqual([
+      true,
+      true,
+    ]);
+    expect(rules({ place: "next", status: "issued" })).toEqual([true, true]);
+    expect(rules({ place: "cancelled", status: "cancelled" })).toEqual([
+      true,
+      false,
+    ]);
     for (const over of [
-      { message_type: "CNL", status: "issued" },
-      { status: "issued", valid_to: "2026-12-17T08:00:00Z" },
+      { place: "replaced", status: "issued" },
+      { status: "issued" },
       { status: "cancelled" },
       { status: "draft" },
+      // Its status has moved on since the lists were read.
+      { place: "in_force", status: "superseded" },
+      { place: "in_force", status: "cancelled" },
     ] as const) {
       expect(rules(over)).toEqual([false, false]);
     }
@@ -449,84 +476,52 @@ describe("display", () => {
   it("sorts a TAF into one section", () => {
     const section = (over: Partial<TafPublic>) => {
       const one = taf(over);
-      return sectionOf(one, NOW, placesOf([one], NOW));
+      return sectionOf(one, NOW, placesIn([one], [], NOW.getTime(), NOW));
     };
     expect(section({})).toBe("waiting");
     expect(section({ status: "checked" })).toBe("waiting");
-    const today = {
-      valid_from: "2026-12-17T06:00:00Z",
-      valid_to: "2026-12-18T06:00:00Z",
-    };
-    expect(section({ status: "issued", ...today })).toBe("issued");
-    // An amendment may start later than the TAF it replaced did.
-    const later = { ...today, valid_from: "2026-12-17T10:00:00Z" };
-    expect(section({ message_type: "AMD", status: "issued", ...later })).toBe(
-      "issued"
-    );
-    expect(
-      section({ status: "issued", valid_to: "2026-12-17T08:00:00Z" })
-    ).toBe("recent");
+    expect(section({ valid_to: "2026-12-17T08:00:00Z" })).toBe("recent");
+    expect(section({ place: "in_force", status: "issued" })).toBe("issued");
+    expect(section({ place: "next", status: "issued" })).toBe("upcoming");
+    expect(section({ place: "cancelled", status: "cancelled" })).toBe("recent");
+    expect(section({ status: "issued" })).toBe("recent");
     expect(section({ status: "superseded" })).toBe("recent");
+    expect(
+      sectionOf(taf({ place: "in_force", status: "issued" }), NOW, null)
+    ).toBe("recent");
   });
-  it("keeps an issued TAF that has not begun apart from those in force", () => {
-    const next = taf({
-      status: "issued",
-      valid_from: new Date(NOW.getTime() + 3_600_000).toISOString(),
-      valid_to: new Date(NOW.getTime() + 25 * 3_600_000).toISOString(),
-    });
-    expect(sectionOf(next, NOW, placesOf([next], NOW))).toBe("upcoming");
+  it("names a replaced TAF", () => {
+    const one = taf({ status: "issued" });
+    expect(statusLabel(one, NOW, "replaced")).toBe("Replaced by a later TAF");
+    expect(statusLabel(one, NOW, "in_force")).toBe("Issued");
+    expect(statusLabel(one, NOW)).toBe("Issued");
   });
 });
 
-describe("placesOf", () => {
-  const hour = (h: number) =>
-    new Date(NOW.getTime() + h * 3_600_000).toISOString();
-  const issued = (id: string, from: number, over = {}) =>
-    taf({
-      id,
-      issued_at: hour(from - 2),
-      status: "issued",
-      valid_from: hour(from),
-      valid_to: hour(from + 24),
-      ...over,
+describe("placesIn", () => {
+  const running = taf({ id: "running", place: "in_force", status: "issued" });
+  const read = NOW.getTime();
+  const later = (seconds: number) => new Date(read + seconds * 1000);
+
+  it("takes what counts from one reading only", () => {
+    // The other lists were read a moment earlier, when another TAF was in force.
+    const before = taf({ id: "before", place: "in_force", status: "issued" });
+    const old = taf({ id: "old", place: "replaced", status: "issued" });
+    const same = taf({ id: "running", place: "replaced", status: "issued" });
+    const places = placesIn([running], [before, old, same], read, NOW);
+    expect(Object.fromEntries(places ?? [])).toEqual({
+      old: "replaced",
+      running: "in_force",
     });
-  it("gives each aerodrome its own TAF in force, and names the replaced one", () => {
-    const older = issued("older", -9);
-    const current = issued("current", -3);
-    const elsewhere = issued("elsewhere", -9, { aerodrome: "TGPZ" });
-    const places = placesOf(
-      [issued("ahead", 3), older, current, elsewhere],
-      NOW
-    );
-    expect(Object.fromEntries(places)).toEqual({
-      ahead: "next",
-      current: "in-force",
-      elsewhere: "in-force",
-      older: "replaced",
-    });
-    expect(sectionOf(older, NOW, places)).toBe("recent");
-    expect(statusLabel(older, NOW, places.get("older"))).toBe(
-      "Replaced by a later TAF"
-    );
-    expect(statusLabel(current, NOW, places.get("current"))).toBe("Issued");
   });
-  it("gives a TAF of another length a place too: it counts from 24 hours before its end", () => {
-    // The check asks for 24 hours; one stored before it did may differ.
-    const placed = (from: number, hours: number) =>
-      placesOf(
-        [issued("old", from, { valid_to: hour(from + hours) })],
-        NOW
-      ).get("old");
-    expect(placed(-5, 6)).toBe("in-force");
-    expect(placed(-5, 30)).toBe("next");
-    expect(placed(-7, 30)).toBe("in-force");
-    expect(placed(-7, 6)).toBeUndefined();
+  it("does not know them two minutes after the reading", () => {
+    expect(placesIn([running], [], read, later(120))?.size).toBe(1);
+    expect(placesIn([running], [], read, later(121))).toBeNull();
   });
-  it("offers nothing on a TAF whose own status has moved on since the lists were read", () => {
-    const places = placesOf([issued("t1", -3)], NOW);
-    const moved = issued("t1", -3, { status: "superseded" });
-    expect(cancelRule(moved, places)).toBe(false);
-    expect(amendRule(moved, places, [moved])).toBe(false);
+  it("does not know them while the API does not say them", () => {
+    const { place: _place, ...older } = running;
+    expect(placesIn([running, older as TafPublic], [], read, NOW)).toBeNull();
+    expect(placesIn([], [], read, NOW)?.size).toBe(0);
   });
 });
 

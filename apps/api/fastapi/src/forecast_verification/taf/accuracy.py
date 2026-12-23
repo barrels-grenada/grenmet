@@ -258,6 +258,11 @@ def measure(
             total.right += time.credit()
 
 
+def comparable(element: AccuracyElement, seen: Conditions, called: Conditions) -> bool:
+    """Whether there is something to verify."""
+    return _CHECKS[element](seen, called) is not None
+
+
 def states(element: AccuracyElement, group: Group) -> bool:
     """Whether a group says something about an element."""
     exact: Exact = group.exact

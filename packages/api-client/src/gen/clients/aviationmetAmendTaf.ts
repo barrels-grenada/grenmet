@@ -27,7 +27,7 @@ type AviationmetAmendTafResponses = {
 
 /**
  * `POST /api/v1/aviationmet/org/tafs/{taf_id}/amend`
- * @description Creates an AMD draft from the issued TAF for the hours that are left, owned by the caller, with the reason: a TEMPO or PROB that is over is left out, a BECMG or FM that is complete is part of the base forecast, and a group under way begins with the amendment. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued or cancelled TAF that has not ended and that no newer TAF for the same period follows. The amendment of a cancelled TAF replaces the cancellation.
+ * @description Creates an AMD draft from the issued TAF for the hours that are left, owned by the caller, with the reason: a TEMPO or PROB that is over is left out, a BECMG or FM that is complete is part of the base forecast, and a group under way begins with the amendment. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued or cancelled TAF that has not ended and that no newer TAF for the same period or begun next TAF has replaced. The amendment of a cancelled TAF replaces the cancellation, and needs `amends_cancelled` (409 without it).
  * @summary Amend an issued TAF (AMD)
  */
 export function aviationmetAmendTaf<ThrowOnError extends boolean = true>(

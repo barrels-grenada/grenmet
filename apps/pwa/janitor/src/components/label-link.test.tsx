@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TodayTab } from "@/components/today-tab";
+import { CleanerWork } from "@/components/cleaner-work";
 import {
   dropPendingLabel,
   keepLabelFromPath,
@@ -22,7 +22,6 @@ vi.mock("@barrelsgd/pwa-kit/components/barcode-camera", () => ({
 }));
 
 const START = "POST /api/v1/janitorial/me/visits";
-const RE_STARTED = /Visit started at Washroom 1/u;
 
 describe("area label opened with the phone's camera", () => {
   beforeEach(() => window.sessionStorage.clear());
@@ -72,8 +71,10 @@ describe("area label opened with the phone's camera", () => {
     });
     const session = new JanitorSession({ origin: ORIGIN, storage: null });
     session.adopt(parseLogin(loginBody({})));
-    render(<TodayTab session={session} />);
-    expect(await screen.findByText(RE_STARTED)).toBeInTheDocument();
+    render(<CleanerWork session={session} />);
+    expect(
+      await screen.findByRole("heading", { name: "You are in Washroom 1" })
+    ).toBeInTheDocument();
     expect(countCalls(spy, START)).toBe(1);
     expect(takePendingLabel()).toBeNull();
   });

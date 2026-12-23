@@ -1,7 +1,7 @@
 // The cleaner's own calls (`/janitorial/me/*`): today's shifts and visits,
 // starting and finishing a visit, and reporting a problem. Every answer must
-// match the generated schema before a screen shows it. Photos are not here yet:
-// attaching one waits for the contractor's organisation (#2926).
+// match the generated schema before a screen shows it. Photos are in
+// `photo-upload.ts`.
 
 import type {
   CleanerClockIn,
@@ -178,12 +178,18 @@ function reportFailure(error: unknown) {
 export async function startVisit(
   session: JanitorSession,
   qrToken: string,
-  idempotencyKey?: string
+  idempotencyKey?: string,
+  /** Only for a scan that waited for signal: it is judged by the shift it was made on. */
+  late?: { readonly scannedAt: string }
 ): Promise<Outcome<CleanerVisit>> {
   try {
     const data = await session.call(async () => {
       const response = await janitorialStartVisit({
-        body: { qrToken, idempotencyKey },
+        body: {
+          qrToken,
+          idempotencyKey,
+          ...(late ? { scannedAt: late.scannedAt } : {}),
+        },
         signal: signal(),
       });
       return response.data;

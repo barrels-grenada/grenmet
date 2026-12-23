@@ -40,8 +40,11 @@ export function MeTab({
   }
 
   return (
-    <section aria-labelledby="me-title" className="flex flex-col gap-5">
-      <h2 className="text-2xl font-semibold tracking-tight" id="me-title">
+    <section aria-labelledby="me-title" className="flex flex-col gap-5 pb-6">
+      <h2
+        className="text-[1.75rem] leading-tight font-bold tracking-tight"
+        id="me-title"
+      >
         Me
       </h2>
       <dl className="bg-pwa-surface flex flex-col gap-3 rounded-xl p-4 text-lg">

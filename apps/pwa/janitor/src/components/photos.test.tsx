@@ -8,7 +8,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TodayTab } from "@/components/today-tab";
+import { CleanerWork } from "@/components/cleaner-work";
 import { MAX_WAITING_PHOTOS, memoryPhotos } from "@/lib/photo-store";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import type { WorkPayload } from "@/lib/work-queue";
@@ -42,7 +42,8 @@ const SHIFT_ID = "99999999-2222-4333-8444-555555555555";
 const OWNER = "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
 const NOW = () => new Date("2026-12-10T16:00:00Z");
 
-const RE_KEPT = /Photo kept/u;
+const RE_KEPT = /photos? kept/u;
+const RE_IN_AREA = /You are in Washroom 1/u;
 const RE_FULL = /Photo storage on this phone is full/u;
 const RE_SAVING = /Saving the photo/u;
 const RE_LIMIT = /at most 5 photos/u;
@@ -121,7 +122,7 @@ function setup() {
     store: workStore(OWNER),
   });
   render(
-    <TodayTab
+    <CleanerWork
       now={NOW}
       ownerId={OWNER}
       photos={photos}
@@ -138,6 +139,12 @@ const PHOTO_BYTES = "photo-bytes-xyz";
 function pick(label: string) {
   const file = new File([PHOTO_BYTES], "p.jpg", { type: "image/jpeg" });
   fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
+}
+
+/** Opens the area being cleaned from Today; that is where its photos are taken. */
+async function openArea() {
+  fireEvent.click(await screen.findByRole("button", { name: RE_IN_AREA }));
+  await screen.findByRole("button", { name: "Take a photo" });
 }
 
 function setOnline(value: boolean) {
@@ -162,16 +169,19 @@ describe("photo proof", () => {
     );
     setup();
     await screen.findByText("Washroom 1");
-    expect(screen.queryByLabelText("Add a photo, Washroom 1")).toBeNull();
-    expect(screen.getByText("Mark Washroom 1 done")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: RE_IN_AREA }));
+    expect(screen.queryByLabelText("Take a photo")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Done here" })
+    ).toBeInTheDocument();
   });
 
   it("keeps a photo offline in the phone's store and sends it once on reconnect", async () => {
     const spy = routeFetch(routes());
     const { photos, queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
+    await openArea();
     setOnline(false);
-    pick("Add a photo, Washroom 1");
+    pick("Take a photo");
     expect(await screen.findByText(RE_KEPT)).toBeInTheDocument();
     expect((await photos.all()).length).toBe(1);
     // The bytes are in the photo store, not in localStorage.
@@ -207,9 +217,9 @@ describe("photo proof", () => {
       })
     );
     const { photos, queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
+    await openArea();
     setOnline(false);
-    pick("Add a photo, Washroom 1");
+    pick("Take a photo");
     await screen.findByText(RE_KEPT);
     setOnline(true);
     await queue.flush();
@@ -238,8 +248,8 @@ describe("photo proof", () => {
       })
     );
     const { photos, queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
-    pick("Add a photo, Washroom 1");
+    await openArea();
+    pick("Take a photo");
     await screen.findByText(RE_KEPT);
     await queue.flush();
     expect(queue.list()).toEqual([]);
@@ -256,8 +266,8 @@ describe("photo proof", () => {
       })
     );
     const { photos, queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
-    pick("Add a photo, Washroom 1");
+    await openArea();
+    pick("Take a photo");
     await screen.findByText(RE_KEPT);
     await queue.flush();
     expect(queue.list()[0]).toMatchObject({
@@ -270,7 +280,7 @@ describe("photo proof", () => {
   it("says so when the phone's photo storage is full, and keeps nothing", async () => {
     routeFetch(routes());
     const { photos } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
+    await openArea();
     for (let i = 0; i < MAX_WAITING_PHOTOS; i += 1) {
       await photos.put({
         blob: new Blob(["x"]),
@@ -279,7 +289,7 @@ describe("photo proof", () => {
         storedAt: "2026-12-10T10:00:00Z",
       });
     }
-    pick("Add a photo, Washroom 1");
+    pick("Take a photo");
     expect(await screen.findByText(RE_FULL)).toBeInTheDocument();
     expect((await photos.all()).length).toBe(MAX_WAITING_PHOTOS);
   });
@@ -287,17 +297,17 @@ describe("photo proof", () => {
   it("allows at most five photos for one visit", async () => {
     routeFetch(routes());
     const { queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
+    await openArea();
     setOnline(false);
     for (let i = 0; i < 5; i += 1) {
-      pick("Add a photo, Washroom 1");
+      pick("Take a photo");
       await waitFor(() =>
         expect(queue.list().filter((j) => j.kind === "photo")).toHaveLength(
           i + 1
         )
       );
     }
-    pick("Add a photo, Washroom 1");
+    pick("Take a photo");
     expect(await screen.findByText(RE_LIMIT)).toBeInTheDocument();
   });
 
@@ -307,9 +317,9 @@ describe("photo proof", () => {
       routes({ [PUT]: () => new Response(null, { status: 500 }) })
     );
     const { photos, queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
+    await openArea();
     setOnline(false);
-    pick("Add a photo, Washroom 1");
+    pick("Take a photo");
     await screen.findByText(RE_KEPT);
     // Behind the photo: a job that must still go out.
     await queue.enqueue("complete", {
@@ -342,8 +352,8 @@ describe("photo proof", () => {
       routes({ [PUT]: () => new Response(null, { status: 500 }) })
     );
     const { queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
-    pick("Add a photo, Washroom 1");
+    await openArea();
+    pick("Take a photo");
     await screen.findByText(RE_KEPT);
     await queue.flush();
     await queue.flush();
@@ -353,9 +363,9 @@ describe("photo proof", () => {
   it("keeps no photo that finishes after sign-out", async () => {
     routeFetch(routes());
     const { photos, queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
+    await openArea();
     queue.clear();
-    pick("Add a photo, Washroom 1");
+    pick("Take a photo");
     await waitFor(() => expect(screen.queryByText(RE_SAVING)).toBeNull());
     expect(await photos.all()).toEqual([]);
     expect(queue.list()).toEqual([]);

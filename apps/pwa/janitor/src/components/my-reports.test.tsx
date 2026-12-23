@@ -1,17 +1,26 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MyReports } from "@/components/my-reports";
+import { MyReports, ReportRow } from "@/components/my-reports";
+import type { ReportView } from "@/lib/reports";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import { json, loginBody, ORIGIN, routeFetch } from "@/test/janitor-fetch";
 
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 const LIST = "GET /api/v1/janitorial/me/problems";
+const NOW = () => new Date("2026-12-10T16:00:00Z");
 const RE_NONE = /You have not reported anything/u;
 const RE_TRY = /Try again/u;
 const RE_OFFLINE = /No connection/u;
 const RE_WRONG = /Something went wrong/u;
+const RE_WITH = /^With /u;
 
 const report = {
   id: "11111111-2222-4333-8444-555555555555",
@@ -26,6 +35,39 @@ const report = {
   photos: [],
 };
 
+const sorted = {
+  ...report,
+  id: "21111111-2222-4333-8444-555555555555",
+  areaName: "Washroom 1",
+  category: "broken_fixture",
+  // Sent without words, so it holds the kind's own words.
+  description: "Something broken",
+  status: "resolved",
+  reportedAt: "2026-12-09T13:12:00Z",
+  resolvedAt: "2026-12-10T12:00:00Z",
+  photos: [
+    {
+      id: "31111111-2222-4333-8444-555555555555",
+      fileId: "41111111-2222-4333-8444-555555555555",
+      organisationId: "example-cleaning",
+      createdAt: "2026-12-09T13:12:05Z",
+    },
+  ],
+};
+
+const view: ReportView = {
+  answer: null,
+  areaName: "Lobby",
+  handler: null,
+  id: "one",
+  kind: "Spill or mess",
+  photos: 0,
+  reportedAt: "2026-12-10T10:00:00Z",
+  sortedAt: null,
+  state: "sent",
+  words: "Water on the floor",
+};
+
 function session(): JanitorSession {
   const next = new JanitorSession({ origin: ORIGIN, storage: null });
   next.adopt(parseLogin(loginBody({})));
@@ -38,34 +80,53 @@ afterEach(() => {
 });
 
 describe("My reports", () => {
-  it("lists reports with area, kind, words and whether it is sorted", async () => {
-    routeFetch({
-      [LIST]: () =>
-        json(200, [
-          report,
-          {
-            ...report,
-            id: "21111111-2222-4333-8444-555555555555",
-            areaName: "Washroom 1",
-            category: "broken_fixture",
-            description: "Tap leaks",
-            status: "resolved",
-            resolvedAt: "2026-12-10T12:00:00Z",
-          },
-        ]),
-    });
-    render(<MyReports onClose={() => undefined} session={session()} />);
-    expect(await screen.findByText("Lobby")).toBeInTheDocument();
-    expect(screen.getByText("Spill or mess")).toBeInTheDocument();
-    expect(screen.getByText("Water on the floor")).toBeInTheDocument();
-    expect(screen.getByText("Sent")).toBeInTheDocument();
-    expect(screen.getByText("Something broken")).toBeInTheDocument();
-    expect(screen.getByText("Sorted")).toBeInTheDocument();
+  it("lists what is not sorted first, then the sorted ones with their time", async () => {
+    // The server's order must not matter.
+    routeFetch({ [LIST]: () => json(200, [sorted, report]) });
+    render(<MyReports now={NOW} session={session()} />);
+    expect(
+      await screen.findByRole("heading", { name: "Not sorted yet, 1" })
+    ).toBeInTheDocument();
+    const [open, done] = screen.getAllByRole("listitem");
+    if (!(open && done)) {
+      throw new Error("two reports expected");
+    }
+    expect(
+      within(open).getByRole("heading", { name: "Spill or mess, Lobby" })
+    ).toBeInTheDocument();
+    expect(within(open).getByText("Water on the floor")).toBeInTheDocument();
+    expect(open).toHaveTextContent("Reported today 6:00 am");
+    expect(open).toHaveTextContent("Sent to your supervisor");
+    expect(
+      within(done).getByRole("heading", {
+        name: "Something broken, Washroom 1",
+      })
+    ).toBeInTheDocument();
+    expect(done).toHaveTextContent("Reported yesterday 9:12 am, 1 photo");
+    expect(done).toHaveTextContent("Sorted today 8:00 am");
+    // The kind is not said twice.
+    expect(within(done).queryByText("Something broken")).toBeNull();
+    // Nobody is named until the server says who has it.
+    expect(screen.queryByText(RE_WITH)).toBeNull();
+  });
+
+  it("shows who has it and the supervisor's answer once the server gives them", () => {
+    render(
+      <ul>
+        <ReportRow now={NOW()} report={{ ...view, handler: "maintenance" }} />
+        <ReportRow
+          now={NOW()}
+          report={{ ...view, answer: "New washer fitted.", state: "sorted" }}
+        />
+      </ul>
+    );
+    expect(screen.getByText("With maintenance")).toBeInTheDocument();
+    expect(screen.getByText("New washer fitted.")).toBeInTheDocument();
   });
 
   it("says plainly when there are none", async () => {
     routeFetch({ [LIST]: () => json(200, []) });
-    render(<MyReports onClose={() => undefined} session={session()} />);
+    render(<MyReports session={session()} />);
     expect(await screen.findByText(RE_NONE)).toBeInTheDocument();
   });
 
@@ -77,26 +138,27 @@ describe("My reports", () => {
         return calls === 1 ? json(500, { detail: "x" }) : json(200, [report]);
       },
     });
-    render(<MyReports onClose={() => undefined} session={session()} />);
+    render(<MyReports now={NOW} session={session()} />);
     expect(await screen.findByText(RE_WRONG)).toBeInTheDocument();
+    expect(screen.queryByText(RE_NONE)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Lobby")).toBeInTheDocument();
+    expect(await screen.findByText("Water on the floor")).toBeInTheDocument();
     expect(screen.queryByText(RE_TRY)).toBeNull();
     expect(screen.queryByText(RE_OFFLINE)).toBeNull();
   });
 
   it("treats an answer that fails the schema as a failure", async () => {
     routeFetch({ [LIST]: () => json(200, [{ id: 1 }]) });
-    render(<MyReports onClose={() => undefined} session={session()} />);
+    render(<MyReports session={session()} />);
     expect(await screen.findByText(RE_WRONG)).toBeInTheDocument();
   });
 
-  it("closes", async () => {
-    const onClose = vi.fn();
-    routeFetch({ [LIST]: () => json(200, []) });
-    render(<MyReports onClose={onClose} session={session()} />);
-    await screen.findByText(RE_NONE);
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(onClose).toHaveBeenCalled();
+  it("keeps the list it had when there is no signal", async () => {
+    routeFetch({
+      [LIST]: () => Promise.reject(new TypeError("Failed to fetch")),
+    });
+    render(<MyReports known={[view]} now={NOW} session={session()} />);
+    expect(await screen.findByText(RE_OFFLINE)).toBeInTheDocument();
+    expect(screen.getByText("Water on the floor")).toBeInTheDocument();
   });
 });

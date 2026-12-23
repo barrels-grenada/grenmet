@@ -302,7 +302,8 @@ passes the limits above ([MET.OR.215 and MET.TR.220](https://www.legislation.gov
 use one list for change groups and for amendments). The TAF desk therefore holds the TAF in
 force against the newest METAR or SPECI of the last 90 minutes and names each element that
 passes a limit: wind, visibility, weather and cloud. A TEMPO, PROB or unfinished BECMG group
-that allows the value explains it, and what a report leaves out is not compared. It is advice:
+that allows the value explains it; a TEMPO or PROB with only weather in the vicinity does not.
+What a report leaves out is not compared. It is advice:
 nothing is sent, and whether a difference will last, and so whether to amend, is for the
 forecaster. An open desk looks again every five minutes. Code: `iwxxm/taf_watch.py`.
 

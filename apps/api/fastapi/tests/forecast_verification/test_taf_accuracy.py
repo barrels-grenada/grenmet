@@ -205,6 +205,33 @@ def test_a_temporary_group_earns_at_most_half_its_period() -> None:
     assert _within(_verify(taf), AccuracyElement.WIND_SPEED) == (24, 1)
 
 
+@pytest.mark.parametrize(
+    ("weather", "stated"),
+    [
+        ("VCSH", False),
+        ("SQ", False),
+        ("FC", False),
+        ("SQ FC", False),
+        # Precipitation to ICAO, moderate or light, although the rain score leaves it out.
+        ("DZ", True),
+        ("-DZ", True),
+        ("-RA", True),
+        ("NSW", True),
+        ("BR", True),
+    ],
+)
+def test_what_a_temporary_group_says_about_precipitation(
+    weather: str, stated: bool
+) -> None:
+    rain = "09010KT 9999 RA FEW018"
+    found = _verify(f"{rain} TEMPO 1806/1812 {weather}", before=rain)
+    hours, rate = _within(found, AccuracyElement.PRECIPITATION)
+    # It rained throughout. Only drizzle of moderate intensity agrees with that; a group
+    # that says light or none costs a third of its six hours.
+    loses = stated and weather != "DZ"
+    assert (hours, rate) == (24, round((22 if loses else 24) / 24, 3))
+
+
 def test_the_limits_of_a_group_come_from_its_period_not_from_the_hours_verified() -> (
     None
 ):

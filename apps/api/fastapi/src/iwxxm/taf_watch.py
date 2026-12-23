@@ -79,6 +79,13 @@ def _complete(state: ChangeState) -> ChangeState:
     return state if state.weather is not None else replace(state, weather=frozenset())
 
 
+def _only_near_by(group: taf_reader.Forecast) -> bool:
+    """Only weather in the vicinity. A TEMPO or PROB group of it says nothing about the
+    aerodrome, so it does not explain why the prevailing rain is missing. The scores
+    have the same rule (``taf_group`` in ``src/forecast_verification/taf``)."""
+    return bool(group.weather) and all(w.startswith("VC") for w in group.weather)
+
+
 def forecast_at(taf: taf_reader.Taf, at: datetime) -> list[ChangeState]:
     """The prevailing forecast at ``at``, then what a TEMPO, PROB or unfinished BECMG
     group allows beside it. Empty outside the validity."""
@@ -100,6 +107,8 @@ def forecast_at(taf: taf_reader.Taf, at: datetime) -> list[ChangeState]:
         elif group.indicator == "BECOMING" and group.end <= at:
             prevailing = _merge(prevailing, state)
         elif at < group.end:
+            if group.indicator != "BECOMING" and _only_near_by(group):
+                state = replace(state, weather=None)
             beside.append(state)
     return [prevailing, *(_merge(prevailing, state) for state in beside)]
 

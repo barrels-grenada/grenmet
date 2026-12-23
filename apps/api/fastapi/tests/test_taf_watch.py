@@ -62,6 +62,42 @@ def test_what_the_taf_did_not_say() -> None:
     }
 
 
+@pytest.mark.parametrize("group", ["TEMPO", "PROB30", "PROB40 TEMPO"])
+@pytest.mark.parametrize(
+    ("weather", "explained"),
+    [
+        ("VCSH", False),
+        ("VCTS", False),
+        ("SQ", False),
+        ("FC", False),
+        ("DZ", False),
+        ("VCSH -SHRA", True),
+        ("-DZ", True),
+        ("NSW", True),
+    ],
+)
+def test_what_explains_that_the_prevailing_rain_is_missing(
+    group: str, weather: str, explained: bool
+) -> None:
+    """Showers near by are not at the aerodrome, so they explain nothing there."""
+    taf = (
+        "TAF TGPY 180400Z 1806/1906 09012KT 9999 RA FEW018 "
+        f"{group} 1808/1812 {weather}="
+    )
+    found = _found(9, "09012KT 9999 FEW018", taf=taf)
+    assert found == (
+        {}
+        if explained
+        else {"weather": "moderate precipitation | no significant weather"}
+    )
+
+
+def test_becoming_showers_near_by_ends_the_rain() -> None:
+    taf = "TAF TGPY 180400Z 1806/1906 09012KT 9999 RA FEW018 BECMG 1808/1810 VCSH="
+    for hour in (9, 11):  # while it is becoming, and after
+        assert _found(hour, "09012KT 9999 FEW018", taf=taf) == {}
+
+
 def test_better_weather_than_forecast_counts_too() -> None:
     # The BECMG is complete at 18Z: gusts of 34 kt that never came.
     assert _found(19, "09012KT 9999 FEW018") == {

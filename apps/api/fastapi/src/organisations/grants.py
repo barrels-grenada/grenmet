@@ -72,6 +72,12 @@ _PRODUCT_KEYS: frozenset[str] = frozenset(
 
 
 GRANT_ONLY = frozenset(p.key for p in DECLARED_PERMISSIONS if p.grant_only)
+#: Role bundles of grant-only keys. A bundle is wholly grant-only or wholly ordinary
+#: (``test_grant_only_roles.py``): nobody could give a mixed one.
+GRANT_ONLY_ROLES = frozenset(
+    name for name, keys in role_bundles.ROLE_BUNDLES.items() if keys & GRANT_ONLY
+)
+_GRANT_ONLY_PRODUCTS = frozenset(role_bundles.product_of_key(k) for k in GRANT_ONLY)
 
 
 def product_keys() -> frozenset[str]:
@@ -167,6 +173,10 @@ def required_keys(bundle: frozenset[str]) -> set[str]:
     }
 
 
+def _is_owner_session(context: OrgContext) -> bool:
+    return context.role == MembershipRole.OWNER and context.session_app is None
+
+
 def may_change_bundle(
     context: OrgContext, bundle: frozenset[str], held: frozenset[str]
 ) -> bool:
@@ -174,8 +184,7 @@ def may_change_bundle(
     required = required_keys(bundle)
     if bundle & GRANT_ONLY:
         return (
-            context.role == MembershipRole.OWNER
-            and context.session_app is None
+            _is_owner_session(context)
             and bundle <= GRANT_ONLY
             and bundle <= ALL_PERMISSION_KEYS
             and required - GRANT_ONLY <= held
@@ -200,9 +209,15 @@ async def _require_may_change(
         )
         raise GrantNotHeldError()
     if bundle & GRANT_ONLY:
-        from src.auth import privileged_mfa
+        await _require_two_step(session, context, token)
 
-        await privileged_mfa.require_mfa_session(session, context.user, token=token)
+
+async def _require_two_step(
+    session: AsyncSession, context: OrgContext, token: str | None
+) -> None:
+    from src.auth import privileged_mfa
+
+    await privileged_mfa.require_mfa_session(session, context.user, token=token)
 
 
 async def _expiry_ceiling(
@@ -675,11 +690,17 @@ async def revoke_grant_detailed(
         # team-manage key when the role_key prefix names one, else refuse.
         # Product keys contain no "-" (registry test), so the text before the first
         # "-" is the whole product key, matching ``_product_filter``.
-        team_key = f"{grant.role_key.partition('-')[0]}.team.manage"
+        product = grant.role_key.partition("-")[0]
+        team_key = f"{product}.team.manage"
         if team_key not in product_keys() or team_key not in await effective_keys(
             session, membership=context.membership
         ):
             raise GrantNotHeldError()
+        if product in _GRANT_ONLY_PRODUCTS:
+            # The retired role may have been grant-only: ask for what those ask.
+            if not _is_owner_session(context):
+                raise GrantNotHeldError()
+            await _require_two_step(session, context, token)
     if grant.revoked_at is not None:
         return GrantRevocation(grant=grant, cascaded=0)
 
@@ -730,9 +751,15 @@ def _grantor_membership(members: dict[str, Membership], grant: MembershipGrant) 
 
 
 async def revoke_grant(
-    session: AsyncSession, context: OrgContext, *, grant_id: str
+    session: AsyncSession,
+    context: OrgContext,
+    *,
+    grant_id: str,
+    token: str | None = None,
 ) -> MembershipGrant:
-    return (await revoke_grant_detailed(session, context, grant_id=grant_id)).grant
+    return (
+        await revoke_grant_detailed(session, context, grant_id=grant_id, token=token)
+    ).grant
 
 
 async def issued_recipient_ids(
@@ -742,14 +769,17 @@ async def issued_recipient_ids(
     user_id: uuid.UUID,
     products: Collection[str] | None = None,
 ) -> list[str]:
-    """Membership ids of the people holding live grants that ``user_id`` issued here.
+    """Membership ids of the people ``user_id`` gave a role that lets them pass on more.
 
-    Read before those grants are ended, so the cascade can start from them."""
+    Read before those grants are ended, so the cascade can start from them. Grant-only
+    roles are left out: they give no right to delegate, so what their holders gave out
+    rests on something else."""
     rows = await session.scalars(
         select(MembershipGrant.membership_id)
         .where(
             MembershipGrant.organisation_id == organisation_id,
             MembershipGrant.granted_by == user_id,
+            MembershipGrant.role_key.not_in(GRANT_ONLY_ROLES),
             *_live(utc_now()),
             *_product_filter(products),
         )

@@ -63,6 +63,7 @@ describe("sidebar visibility", () => {
       "Aviation warnings",
       "Alerts",
       "NHC Products",
+      "Climate & Data",
     ]);
     expect(products?.items.find((item) => item.id === "taf")).toMatchObject({
       url: "/wxproducts/taf",

@@ -160,18 +160,18 @@ const allSidebarItems: AdminNavGroup[] = [
         url: "/wxproducts/nhc",
         icon: <Tornado />,
       },
-    ],
-  },
-  {
-    id: "group-3",
-    label: "Services",
-    items: [
       {
         id: "climate-data",
         title: "Climate & Data",
         url: "/climate",
         icon: <Thermometer />,
       },
+    ],
+  },
+  {
+    id: "group-3",
+    label: "Services",
+    items: [
       {
         id: "quality-metrics",
         title: "Quality metrics",

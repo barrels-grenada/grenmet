@@ -9,14 +9,18 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ZodError } from "zod";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { PagesNotice } from "@/components/users/pages-notice";
 import {
+  isRefusal,
   isStepUpRequired,
+  notKnownMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "@/components/users/superuser-action-error";
 import { useAllRoles } from "@/components/users/use-all-pages";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
+import { reportError } from "@/lib/report-error";
 import { addStaff } from "./setup-api";
 
 /** The ordinary staff role is always given by approval, so it is not a choice. */
@@ -34,8 +38,26 @@ interface AddStaffFormProps {
   grades: GradeSetup[];
   /** Called after a successful save with what the server did. */
   onDone?: (result: StaffAddResult) => void;
+  /** Called when the answer never came: it can have been saved all the same. */
+  onNotKnown?: () => void;
   organisationId?: string;
   submitLabel?: string;
+  /** Then the person is asked to check this before they try again. */
+  whereToLook?: string;
+}
+
+/** Why nothing was saved, or null when nobody knows whether it was. */
+function whyNotSaved(error: unknown): string | null {
+  // What was typed is checked before it is sent.
+  if (error instanceof ZodError) {
+    return error.issues
+      .map(
+        ({ message, path }) =>
+          `${path.join(" ").replaceAll("_", " ")}: ${message}`
+      )
+      .join("; ");
+  }
+  return isRefusal(error) ? hrApiErrorMessage(error) : null;
 }
 
 /**
@@ -48,8 +70,10 @@ export function AddStaffForm({
   expectedUserId,
   grades,
   onDone,
+  onNotKnown,
   organisationId,
   submitLabel = "Add staff",
+  whereToLook = "the list of staff",
 }: AddStaffFormProps) {
   const fieldId = useId();
   const rolesQuery = useAllRoles();
@@ -105,7 +129,12 @@ export function AddStaffForm({
       onDone?.(result);
     } catch (error) {
       if (!isStepUpRequired(error)) {
-        fail(hrApiErrorMessage(error), body.email);
+        const why = whyNotSaved(error);
+        fail(why ?? notKnownMessage("this was saved", whereToLook), body.email);
+        if (why === null) {
+          reportError(error, "add-staff");
+          onNotKnown?.();
+        }
       } else if (afterCode) fail(STEP_UP_AGAIN_MESSAGE, body.email);
       else {
         stepUp.ask(() => void send(body, true), {

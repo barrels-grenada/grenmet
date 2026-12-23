@@ -106,6 +106,7 @@ export function nothingInEffect(
     alerts.status === "ok" &&
     alerts.activeCount === 0 &&
     alerts.groups.every((group) => group.alerts.length === 0) &&
+    !alerts.later?.length &&
     status !== undefined &&
     status.status !== "unavailable" &&
     status.complete &&

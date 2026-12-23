@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBackgroundRequest } from "./background-request";
+import { BACKGROUND_READ, isBackgroundRequest } from "./background-request";
 
 function request(pathname: string, method = "GET", headers = {}) {
   return { headers: new Headers(headers), method, nextUrl: { pathname } };
@@ -29,6 +29,11 @@ describe("isBackgroundRequest", () => {
     expect(
       isBackgroundRequest(
         request("/api/v1/hr/employees", "GET", { "x-background-request": "1" })
+      )
+    ).toBe(true);
+    expect(
+      isBackgroundRequest(
+        request("/api/v1/aviationmet/org/tafs", "GET", BACKGROUND_READ)
       )
     ).toBe(true);
   });

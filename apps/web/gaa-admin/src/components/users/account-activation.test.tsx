@@ -141,6 +141,36 @@ it("requires identity confirmation, displays blockers, and can revoke a private 
     ).not.toBeInTheDocument()
   );
 });
+it("keeps the private link nowhere but on the screen", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { unmount } = render(
+    <SecurityUrlProvider url="https://auth.example/security">
+      <QueryClientProvider client={client}>
+        <AccountActivation open user={user} />
+      </QueryClientProvider>
+    </SecurityUrlProvider>
+  );
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create activation link" })
+  );
+  await screen.findByDisplayValue(
+    "https://auth.example/activate#token=private"
+  );
+  const kept = () =>
+    JSON.stringify(
+      client
+        .getMutationCache()
+        .getAll()
+        .map(({ state }) => state)
+    );
+  await waitFor(() => expect(kept()).not.toContain("token=private"));
+  unmount();
+  expect(kept()).not.toContain("token=private");
+});
+
 it("asks for the authenticator code when issuing a link needs step-up, then issues once (#3424)", async () => {
   let posts = 0;
   server.use(
@@ -340,6 +370,42 @@ it.each([
     await waitFor(() => expect(said).toHaveBeenCalledExactlyOnceWith(words));
   }
 );
+
+it("says that a link was made, but not which, when the dialog was closed before the answer", async () => {
+  const said = vi.spyOn(toast, "info");
+  said.mockClear();
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = vi.fn();
+  server.use(
+    http.post(
+      "http://localhost/api/v1/auth/onboarding/test-user/activation",
+      async () => {
+        asked();
+        await held;
+        return HttpResponse.json({
+          activation_url: "https://auth.example.com/activate#token=private",
+          expires_at: "2026-10-10T00:00:00Z",
+        });
+      }
+    )
+  );
+  const { unmount } = mount();
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create activation link" })
+  );
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  unmount();
+  answer();
+  await waitFor(() =>
+    expect(said).toHaveBeenCalledExactlyOnceWith(
+      "A link was made for staff@example.com, but it is not shown any more. Make a new one when you need it."
+    )
+  );
+});
 
 it.each([
   [

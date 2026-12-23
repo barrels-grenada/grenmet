@@ -31,6 +31,7 @@ import {
   statusLabel,
   validateCancelReason,
 } from "@/lib/aviationmet/warnings";
+import { useInView } from "./use-in-view";
 import { useSecondPerson } from "./use-second-person";
 
 export function who(id: string | null | undefined, me: string | null): string {
@@ -339,6 +340,7 @@ export function WarningPanel({
   );
   const [message, setMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  const panel = useInView(query.data !== undefined);
 
   if (query.isPending) {
     return <p role="status">Loading warning…</p>;
@@ -374,7 +376,11 @@ export function WarningPanel({
   };
 
   return (
-    <section aria-label="Warning detail" className="space-y-4">
+    <section
+      aria-label="Warning detail"
+      className="scroll-mt-20 space-y-4"
+      ref={panel}
+    >
       <WarningSummary me={me} now={now} warning={warning} />
       {warning.status === "draft" || warning.status === "checked" ? (
         <ReviewControls

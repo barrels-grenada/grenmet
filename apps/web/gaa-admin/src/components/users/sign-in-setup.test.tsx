@@ -347,6 +347,38 @@ it.each([
   }
 );
 
+it("says that a link was made, but not which, when the dialog was closed before the answer", async () => {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = vi.fn();
+  server.use(
+    http.post(SETUP_URL, async () => {
+      asked();
+      await held;
+      return HttpResponse.json(
+        { activation_url: LINK, expires_at: "2026-10-10T00:00:00Z" },
+        { status: 201 }
+      );
+    })
+  );
+  const { unmount } = renderPanel();
+  openPanel();
+  fireEvent.click(screen.getByRole("checkbox"));
+  fillReason();
+  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  vi.mocked(toast.info).mockClear();
+  unmount();
+  answer();
+  await waitFor(() =>
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+      "A link was made for staff@example.com, but it is not shown any more. Make a new one when you need it."
+    )
+  );
+});
+
 it("cannot revoke a link while its replacement waits for a code", async () => {
   let posts = 0;
   server.use(

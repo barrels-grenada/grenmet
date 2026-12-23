@@ -34,12 +34,25 @@ const STATUS_WORDS: Record<CapDeliveryChannelPublic["status"], string> = {
   succeeded: "Delivered",
 };
 
-/** A part without an expiry stays in effect; the API ends a warning later, in a sweep. */
-function inEffect(alert: Reach): boolean {
+/**
+ * The website lists a part from its publication to its end, before its start
+ * under "Alerts that start later" (`select_public_warnings`). One without an end
+ * stays; the API ends a warning later, in a sweep.
+ */
+function drillWords(alert: Reach): string {
   const now = Date.now();
-  return (alert.info ?? []).some(
+  const left = (alert.info ?? []).filter(
     (part) => !part.expires || Date.parse(part.expires) > now
   );
+  if (alert.lifecycle_state !== "PUBLISHED" || left.length === 0) {
+    return "No longer on the website";
+  }
+  const start = Math.min(
+    ...left.map((part) => (part.effective ? Date.parse(part.effective) : now))
+  );
+  return start > now
+    ? `On the website now, marked as a drill; starts ${grenadaTime(new Date(start).toISOString())}`
+    : "On the website, marked as a drill";
 }
 
 /**
@@ -54,10 +67,7 @@ function publicFeedWords(alert: Reach): string {
   const listed =
     (alert.status === "Exercise" || alert.status === "Test") &&
     (alert.msg_type === "Alert" || alert.msg_type === "Update");
-  if (!listed) return "Not on the website";
-  return alert.lifecycle_state === "PUBLISHED" && inEffect(alert)
-    ? "On the website, marked as a drill"
-    : "No longer on the website";
+  return listed ? drillWords(alert) : "Not on the website";
 }
 
 function statusWords(

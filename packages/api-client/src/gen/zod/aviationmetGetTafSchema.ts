@@ -5,7 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { tafPublicSchema } from "./tafPublicSchema.js";
+import { tafDetailSchema } from "./tafDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -22,9 +22,9 @@ export const aviationmetGetTafHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
- * TafPublic
+ * TafDetail
  */
-export const aviationmetGetTafStatus200Schema = tafPublicSchema;
+export const aviationmetGetTafStatus200Schema = tafDetailSchema;
 
 /**
  * ApiError

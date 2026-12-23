@@ -219,8 +219,8 @@ class ReportErase(BaseModel):
 class ReportErased(BaseModel):
     """What removal did, and nothing of the report: the key to delete is not the key to
     read. ``case_text_removed`` is null without a case, true when nothing of the report
-    is left in the case, false when the case holds a text of its own that staff changed
-    (look at it)."""
+    is left in the case, false when the case's text is no longer what sorting wrote: it
+    stays, so look at it."""
 
     id: str
     words_removed_at: UtcDateTime

@@ -169924,7 +169924,7 @@
           "case_text_removed"
         ],
         "title": "ReportErased",
-        "description": "What removal did, and nothing of the report: the key to delete is not the key to\nread. ``case_text_removed`` is null without a case, true when nothing of the report\nis left in the case, false when the case holds a text of its own that staff changed\n(look at it)."
+        "description": "What removal did, and nothing of the report: the key to delete is not the key to\nread. ``case_text_removed`` is null without a case, true when nothing of the report\nis left in the case, false when the case's text is no longer what sorting wrote: it\nstays, so look at it."
       },
       "ReportOutcome": {
         "type": "string",

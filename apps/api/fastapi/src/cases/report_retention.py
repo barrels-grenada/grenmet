@@ -221,14 +221,16 @@ class Erased(NamedTuple):
     report: PublicReport
     removed_at: datetime
     #: Null without a case; true when nothing of the report is left in the case; false
-    #: when staff changed the case's text, which stays because it is theirs.
+    #: when the case's text is no longer what sorting wrote: it stays, staff look at it.
     case_text_removed: bool | None
 
 
 async def _clear_case_text(session: AsyncSession, report: PublicReport) -> bool | None:
     """The case made from the report holds a copy of the words and the place detail. Each
-    is replaced only while it is still exactly what sorting wrote. The report is locked
-    already; the case is locked after it (always in that order)."""
+    is replaced only while it is still exactly what sorting wrote; a place that got a new
+    name since counts as changed. Without a place detail the location holds nothing of the
+    report and is left alone. The report is locked already; the case is locked after it
+    (always in that order)."""
     if report.case_id is None:
         return None
     case = (
@@ -245,16 +247,18 @@ async def _clear_case_text(session: AsyncSession, report: PublicReport) -> bool 
         select(ReportPlace.name).where(ReportPlace.id == report.place_id)
     )
     place_name = place_name or ""
-    own_words = case.description != report.words
-    own_place = case.location != report_sorting.case_location(
-        place_name, report.where_detail
-    )
-    if not own_words:
+    words_left = case.description != report.words
+    if not words_left:
         case.description = CASE_TEXT_REMOVED
-    if not own_place:
-        case.location = place_name[:200]
+    place_left = False
+    if report.where_detail:
+        place_left = case.location != report_sorting.case_location(
+            place_name, report.where_detail
+        )
+        if not place_left:
+            case.location = place_name[:200]
     await session.flush()
-    return not (own_words or own_place)
+    return not (words_left or place_left)
 
 
 async def erase(

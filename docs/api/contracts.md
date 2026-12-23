@@ -259,9 +259,8 @@ only by a grant). `POST .../reports/{id}/erase` (`casesEraseReport`, key `.repor
 removes the words, name, contact and photo at once with a reason, closes a waiting report, and
 clears the copy in a case already made from it while that text is still what sorting wrote;
 the answer holds only `id`, `words_removed_at`, `status`, `case_id`, `case_reference` and
-`case_text_removed` (null without a case, false when staff changed the case text, which
-stays). Breaking, on the branch's own new contract: the answer no longer holds the report and
-`submission_id` is required. A second removal is a 409 and a storage failure a 503.
+`case_text_removed` (null without a case, false when the case text is no longer what sorting
+wrote: it stays, so look at it). A second removal is a 409 and a storage failure a 503.
 
 Anonymous, rate-limited (per IP) endpoints back public site forms. They
 never read existing data and return a fixed acknowledgement. Since PF1

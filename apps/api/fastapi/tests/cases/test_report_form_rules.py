@@ -390,13 +390,14 @@ async def test_a_storage_failure_changes_nothing_and_gives_503(
 
 
 async def sorted_into_case(
-    client: httpx.AsyncClient, db: AsyncSession
+    client: httpx.AsyncClient,
+    db: AsyncSession,
+    *,
+    where: str | None = "Behind the tug",
 ) -> tuple[Crew, str, dict[str, Any]]:
     crew = await make_crew(db)
     code = await open_place(client, crew)
-    report = await report_sorted(
-        client, db, crew, code, months_ago=None, where="Behind the tug"
-    )
+    report = await report_sorted(client, db, crew, code, months_ago=None, where=where)
     made = await client.post(
         f"{REPORTS}/{report}/sort",
         headers=crew.h(crew.owner),
@@ -462,6 +463,29 @@ async def test_removal_keeps_text_staff_changed_and_says_so(
     assert await case_text(async_client, crew, made["case_id"]) == (
         "Staff found a worn tyre",
         "Gate 1",
+    )
+
+
+async def test_a_location_staff_changed_is_not_the_reports_when_it_named_none(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    crew, report, made = await sorted_into_case(async_client, db_async, where=None)
+    await db_async.execute(
+        text("UPDATE cases.case SET location = 'Hangar 2' WHERE id = :c"),
+        {"c": made["case_id"]},
+    )
+    await db_async.commit()
+    done = await async_client.post(
+        f"{REPORTS}/{report}/erase",
+        headers=crew.h(crew.owner),
+        json={"reason": "asked"},
+    )
+    assert done.status_code == 200, done.text
+    # The words are gone and the report said nothing about the place: nothing is left.
+    assert done.json()["case_text_removed"] is True
+    assert await case_text(async_client, crew, made["case_id"]) == (
+        "The content of the report was removed.",
+        "Hangar 2",
     )
 
 

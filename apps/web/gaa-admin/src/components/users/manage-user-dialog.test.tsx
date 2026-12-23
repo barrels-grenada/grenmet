@@ -3188,7 +3188,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     [
       "has no answer",
       502,
-      "It is not known whether the CMS access of jcharles was changed: something went wrong. Check the account before you try again.",
+      "It is not known whether the CMS access of jcharles was changed: something went wrong. What is stored now: No access. Check the account before you try again.",
     ],
     [
       "is refused",
@@ -3271,10 +3271,33 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
     expect(
       await screen.findByText(
-        "It is not known whether the CMS access of jcharles was changed: something went wrong. Check the account before you try again."
+        "It is not known whether the CMS access of jcharles was changed: something went wrong. What is stored now: No access. Check the account before you try again."
       )
     ).toHaveAttribute("role", "alert");
     expect(said).not.toHaveBeenCalled();
+  });
+
+  it("names no stored CMS access when that could not be read after a lost answer", async () => {
+    let sent = false;
+    server.use(
+      noRecord(),
+      http.get(`${BASE}/api/v1/auth/users/u-1`, () =>
+        sent ? new HttpResponse(null, { status: 503 }) : HttpResponse.json(USER)
+      ),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+        sent = true;
+        return new HttpResponse(null, { status: 502 });
+      })
+    );
+    renderManage();
+    const access = await screen.findByRole("combobox", { name: "CMS access" });
+    fireEvent.change(access, { target: { value: "writer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    expect(
+      await screen.findByText(
+        "It is not known whether the CMS access of jcharles was changed: something went wrong. Check the account before you try again."
+      )
+    ).toHaveAttribute("role", "alert");
   });
 
   it("changes no CMS access when the person has become an administrator meanwhile", async () => {

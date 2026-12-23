@@ -1,4 +1,4 @@
-"""RSS channel and item links must be absolute URLs (feed readers, WMO Alert Hub)."""
+"""What feed readers and the WMO Alert Hub need: absolute links and readable dates."""
 
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -69,6 +69,18 @@ def test_rss_keeps_an_absolute_xml_url_as_it_is(
     xml = router._rss_xml([_alert("CAP-3", "https://cdn.example.test/CAP-3.xml")])
     _, item_links = _channel_links(xml)
     assert item_links == ["https://cdn.example.test/CAP-3.xml"]
+
+
+@pytest.mark.parametrize(
+    "stored", [True, False], ids=["stored, no zone", "with a zone"]
+)
+def test_rss_item_date_has_the_rss_format_and_a_zone(stored: bool) -> None:
+    sent = datetime(2026, 12, 23, 11, 24, 28, tzinfo=UTC)
+    alert = _alert("CAP-6", None)
+    alert.sent = sent.replace(tzinfo=None) if stored else sent
+    channel = DefusedET.fromstring(router._rss_xml([alert])).find("channel")
+    assert channel is not None
+    assert channel.findtext("item/pubDate") == "Wed, 23 Dec 2026 11:24:28 GMT"
 
 
 def test_rss_item_has_the_title_of_the_most_severe_block() -> None:

@@ -94,7 +94,7 @@ export default async function IssuedProductPage({ params }: Props) {
           kind="forecast"
           showTime={false}
           source="Grenada Meteorological Service forecast"
-          status="verified"
+          status="issued"
           time={values.issuedAt ?? product.publishedAt}
           validTo={values.validTo ?? null}
         />

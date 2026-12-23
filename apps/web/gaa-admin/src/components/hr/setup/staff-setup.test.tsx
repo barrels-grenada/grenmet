@@ -773,6 +773,8 @@ it("closes the code prompt when a later policy save goes through without it", as
 
 const LIST_HINT = "Show accounts awaiting employer assignment";
 const READ_REFUSED = "Your account cannot see the staff list any more.";
+const SAVE_WAITS =
+  "Saving waits until the page was read again, so that nothing older is stored. Select Try again above; what you typed stays.";
 const OTHER_DEPARTMENT_GRADE = {
   id: "GMS_OTHER_TECH",
   department_id: "other_department",
@@ -1096,37 +1098,109 @@ it("a form that was open does not undo a move that somebody else made meanwhile"
   );
 });
 
-it("keeps what was saved in the form when the page cannot be read after it", async () => {
-  let readable = true;
-  const saved = serveStored(() => (readable ? PLACED : null));
+const OUT_OF_DATE =
+  "The staff could not be read again, so this page may be out of date.";
+const MOVED = {
+  ...PLACED,
+  department_id: "other_department",
+  grade_id: "GMS_OTHER_TECH",
+};
+
+/** The details form waits after a failed read, keeps what is typed, and saves it after a good one. */
+async function saveAfterTheNextGoodRead(saved: unknown[], before: number) {
+  await screen.findByText(OUT_OF_DATE);
+  expect(screen.getByLabelText("Grade")).toHaveValue("GMS_OTHER_TECH");
+  typeNumber("MET-005");
+  const save = screen.getByRole("button", { name: "Save staff setup" });
+  expect(save).toBeDisabled();
+  expect(screen.getByText(SAVE_WAITS)).toBeInTheDocument();
+  return async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(screen.getByLabelText("Verified employee number")).toHaveValue(
+      "MET-005"
+    );
+    saveSetup();
+    await waitFor(() => expect(saved).toHaveLength(before + 1));
+    expect(saved[before]).toMatchObject({
+      department_id: "other_department",
+      employee_number: "MET-005",
+      grade_id: "GMS_OTHER_TECH",
+    });
+    // Nobody is moved by this save.
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenLastCalledWith("Test Staff: saved.")
+    );
+  };
+}
+
+it("keeps what was saved when the page cannot be read after it, and waits with the next save", async () => {
+  let stored: typeof PLACED | null = PLACED;
+  const saved = serveStored(() => stored);
   renderSetup();
   fireEvent.click(await screen.findByText("Test Staff · draft"));
   fireEvent.change(screen.getByLabelText("Grade"), {
     target: { value: "GMS_OTHER_TECH" },
   });
-  readable = false;
+  stored = null;
   saveSetup();
-  await screen.findByText(
-    "The staff could not be read again, so this page may be out of date."
+  const saveNow = await saveAfterTheNextGoodRead(saved, 1);
+  stored = MOVED;
+  await saveNow();
+});
+
+it("does not undo an approval in another department when the page cannot be read after it", async () => {
+  let stored: (typeof PLACED & { registration_pending?: boolean }) | null = {
+    ...PLACED,
+    registration_pending: true,
+  };
+  const saved = serveStored(() => stored);
+  server.use(
+    http.post(`${BASE}/api/v1/hr/org/staff`, () => {
+      stored = null;
+      return HttpResponse.json({
+        user_id: user.user_id,
+        email: user.email,
+        account_created: false,
+        approved: true,
+        department_id: MOVED.department_id,
+        grade_id: MOVED.grade_id,
+        roles_granted: [],
+        roles_already_held: [],
+        email_sent: true,
+        message: "Account found, approved.",
+      });
+    })
   );
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: "Save staff setup" })
-    ).toBeEnabled()
-  );
-  expect(screen.getByLabelText("Grade")).toHaveValue("GMS_OTHER_TECH");
-  typeNumber("MET-005");
-  saveSetup();
-  await waitFor(() => expect(saved).toHaveLength(2));
-  expect(saved[1]).toMatchObject({
-    department_id: "other_department",
-    employee_number: "MET-005",
-    grade_id: "GMS_OTHER_TECH",
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  fireEvent.change(screen.getByLabelText("Department and grade"), {
+    target: { value: "GMS_OTHER_TECH" },
   });
-  // The move was the first save; the second one moves nobody.
-  await waitFor(() =>
-    expect(toast.success).toHaveBeenLastCalledWith("Test Staff: saved.")
+  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
+  const saveNow = await saveAfterTheNextGoodRead(saved, 0);
+  stored = MOVED;
+  await saveNow();
+});
+
+it("a refusal counts also when another read of the page fails before it", async () => {
+  renderSetup();
+  await screen.findByText("Test Staff · draft");
+  server.use(
+    http.get(
+      `${BASE}/api/v1/hr/setup/grades`,
+      () => new HttpResponse(null, { status: 503 })
+    ),
+    http.get(`${BASE}/api/v1/hr/setup/staff`, async () => {
+      await delay(50);
+      return HttpResponse.json({ detail: "Forbidden" }, { status: 403 });
+    })
   );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh onboarding status" })
+  );
+  expect(await screen.findByText(READ_REFUSED)).toBeInTheDocument();
+  expect(screen.queryByText("Test Staff · draft")).toBeNull();
 });
 
 it("a read that the next one cut short does not bring the old values back", async () => {

@@ -100,8 +100,13 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
     redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
-  const body: unknown = await response.json();
   if (!response.ok) {
+    // The status decides about a refusal: an empty 401 or a 403 page on the way to our API is
+    // one too. Any other answer that cannot be read stays a failed call.
+    const body: unknown =
+      response.status === 401 || response.status === 403
+        ? await response.json().catch(() => null)
+        : await response.json();
     const detail = z.object({ detail: z.string() }).safeParse(body);
     throw new ProductApiError(
       [400, 403, 409, 422].includes(response.status) && detail.success
@@ -111,7 +116,7 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
       unknownFieldsOf(body)
     );
   }
-  return body;
+  return response.json();
 }
 function withoutActorIdentity(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;

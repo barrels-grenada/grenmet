@@ -112,7 +112,7 @@ async def read_staff_setup(
     response_model=Message,
     summary="Complete or update staff onboarding",
     status_code=200,
-    description="Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility. A move to another department ends the person's roles in the organisation except their own staff access and the member account; nothing else here changes a role. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+    description="Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility. A move to another department ends the person's role assignments in the organisation except their own staff access and the member account; an older console role that is linked to the account itself stays. Nothing else here changes a role. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
     responses={
         400: {
             "model": ApiError,

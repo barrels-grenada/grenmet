@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { hrApiErrorMessage } from "./api-error";
 import { downloadHrPdf, HrPdfPreview } from "./hr-pdf-preview";
 
 const report = vi.hoisted(() => vi.fn());
@@ -73,6 +74,31 @@ it("downloads the edited PDF without invoking browser print", async () => {
   } finally {
     click.mockRestore();
   }
+});
+
+it.each([
+  [
+    "the reason of our API",
+    () =>
+      Response.json(
+        { detail: "The employee does not belong to this department" },
+        { status: 403 }
+      ),
+    "The employee does not belong to this department",
+  ],
+  [
+    "what to check when there is no reason",
+    () => new Response("<html>", { status: 413 }),
+    "The PDF could not be rendered. Check the form fields and try again.",
+  ],
+])("a refused download says %s", async (_what, answer, words) => {
+  request.mockResolvedValue(answer());
+  const failure: unknown = await downloadHrPdf({
+    payload: {},
+    previewPath: "/api/v1/hr/absentee-reports/preview-pdf",
+    filename: "absentee-report.pdf",
+  }).catch((error: unknown) => error);
+  expect(hrApiErrorMessage(failure)).toBe(words);
 });
 
 it("uses the saved signed document for downloads after submission", async () => {

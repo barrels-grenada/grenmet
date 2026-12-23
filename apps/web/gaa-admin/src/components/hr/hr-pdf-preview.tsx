@@ -4,6 +4,14 @@ import { downloadBlob, PdfPreview } from "@/components/document/pdf-preview";
 import { pdfFilename } from "@/lib/pdf-filename";
 import { hrApiErrorMessage } from "./api-error";
 
+/** The answer goes with the error, because `hrApiErrorMessage` reads the reason from it. */
+function pdfError(status: number, data: unknown): Error {
+  return Object.assign(new Error(hrApiErrorMessage({ data, status })), {
+    data,
+    status,
+  });
+}
+
 export async function fetchHrPdf({
   payload,
   previewPath,
@@ -31,18 +39,19 @@ export async function fetchHrPdf({
     }
   );
   if (!response.ok) {
-    const detail: unknown = await response.json().catch(() => null);
-    throw Object.assign(
-      new Error(
-        detail
-          ? hrApiErrorMessage({ data: detail, status: response.status })
-          : "The PDF could not be rendered. Check the form fields and try again."
-      ),
-      { status: response.status }
+    const answer: unknown = await response.json().catch(() => null);
+    throw pdfError(
+      response.status,
+      answer ?? {
+        detail:
+          "The PDF could not be rendered. Check the form fields and try again.",
+      }
     );
   }
   if (!response.headers.get("content-type")?.startsWith("application/pdf")) {
-    throw new Error("The server returned an invalid PDF response.");
+    throw pdfError(response.status, {
+      detail: "The server returned an invalid PDF response.",
+    });
   }
   return response.blob();
 }

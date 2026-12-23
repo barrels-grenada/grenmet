@@ -49,6 +49,7 @@ function StaffEditor({
   colleagues,
   onSaved,
   organisationId,
+  outOfDate,
   readAt,
 }: {
   staff: StaffSetup;
@@ -57,6 +58,8 @@ function StaffEditor({
   colleagues: StaffSetup[];
   /** Reads the page again. True when that worked. */
   onSaved: () => Promise<boolean>;
+  /** The last read failed, so a field can show something older than what is stored. */
+  outOfDate: boolean;
   /** When the page was read last. A read that fails does not change it. */
   readAt: number;
 }) {
@@ -68,24 +71,32 @@ function StaffEditor({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmOffboard, setConfirmOffboard] = useState(false);
+  // The grade that is stored now, for both forms and for the words about a move. A save and an
+  // approval are stored also when the page cannot be read after them, so they count until the
+  // next good read.
+  const [stored, setStored] = useState<{
+    department: string;
+    grade: string;
+    readAt: number;
+  } | null>(null);
+  const now =
+    stored?.readAt === readAt
+      ? stored
+      : { department: staff.department_id, grade: staff.grade_id };
+  // Looked at when an answer arrives: a read can end while a save is under way.
+  const lastRead = useRef(readAt);
+  useEffect(() => {
+    lastRead.current = readAt;
+  }, [readAt]);
+  const remember = (department: string, grade: string) =>
+    setStored({ department, grade, readAt: lastRead.current });
   // A grade chosen here decides who can be the supervisor, until another grade is stored.
   const [chosen, setChosen] = useState<{
     department: string;
     over: string;
   } | null>(null);
   const selectedDepartment =
-    chosen?.over === staff.grade_id ? chosen.department : staff.department_id;
-  // What was saved is stored, also when the page cannot be read after it. Until the next good
-  // read it is the person's grade for the form for approval and for the words about a move.
-  const [saved, setSaved] = useState<{
-    department: string;
-    grade: string;
-    readAt: number;
-  } | null>(null);
-  const now =
-    saved?.readAt === readAt
-      ? saved
-      : { department: staff.department_id, grade: staff.grade_id };
+    chosen?.over === now.grade ? chosen.department : now.department;
   const queryClient = useQueryClient();
   // The activation panel has a status of its own, so the person's status is read again too.
   const readPerson = () => {
@@ -140,6 +151,7 @@ function StaffEditor({
             key={now.grade}
             onDone={(result) => {
               toast.success(`${staff.name}: ${result.message}`);
+              remember(result.department_id, result.grade_id);
               void readPerson();
             }}
             onNotKnown={(text) => {
@@ -198,11 +210,7 @@ function StaffEditor({
                 ? `${staff.name}: saved. The department was changed. Roles in this organisation end with a move, except ordinary staff access.`
                 : `${staff.name}: saved.`
             );
-            setSaved({
-              department: grade.department_id,
-              grade: grade.id,
-              readAt,
-            });
+            remember(grade.department_id, grade.id);
             if (await onSaved()) {
               setChosen(null);
               setRevision((current) => current + 1);
@@ -218,16 +226,16 @@ function StaffEditor({
           Grade
           <select
             className="border-border bg-background block w-full rounded border p-2"
-            defaultValue={staff.grade_id}
+            defaultValue={now.grade}
             id={`${fieldId}-grade_id`}
-            key={staff.grade_id}
+            key={now.grade}
             name="grade_id"
             onChange={(event) =>
               setChosen({
                 department:
                   grades.find((grade) => grade.id === event.target.value)
                     ?.department_id ?? "",
-                over: staff.grade_id,
+                over: now.grade,
               })
             }
           >
@@ -365,9 +373,15 @@ function StaffEditor({
           you have verified. HR requests require an employee number, employment
           type, and start date. Blank personnel fields preserve existing values.
         </p>
+        {outOfDate && (
+          <p className="text-sm md:col-span-2" role="note">
+            {SAVE_WAITS}
+          </p>
+        )}
         <Button
           disabled={
             busy ||
+            outOfDate ||
             staff.status === "inactive" ||
             !grades.some((grade) => grade.is_active)
           }
@@ -649,6 +663,8 @@ interface Setup {
 
 const SETUP_KEY = ["hr-staff-setup"] as const;
 const LIST_HINT = "Show accounts awaiting employer assignment";
+const SAVE_WAITS =
+  "Saving waits until the page was read again, so that nothing older is stored. Select Try again above; what you typed stays.";
 
 /** One employer's staff, or the accounts that have none yet, with what their forms need. */
 async function readSetup(
@@ -656,12 +672,20 @@ async function readSetup(
   unassigned: boolean
 ): Promise<Setup> {
   const people = readStaff(organisationId, unassigned);
-  const [staff, grades, policies, colleagues] = await Promise.all([
+  const reads = [
     people,
     readGrades(organisationId),
     readPolicies(organisationId),
     unassigned && organisationId ? readStaff(organisationId) : people,
-  ]);
+  ] as const;
+  // A refusal of any of them ends the screen, also when another one failed before it.
+  const failures = (await Promise.allSettled(reads)).flatMap(
+    (result): unknown[] => (result.status === "rejected" ? [result.reason] : [])
+  );
+  if (failures.length > 0) {
+    return Promise.reject(failures.find(refusalOf) ?? failures[0]);
+  }
+  const [staff, grades, policies, colleagues] = await Promise.all(reads);
   return { colleagues, grades, policies, staff };
 }
 
@@ -684,7 +708,8 @@ function isScreenQuery(queryKey: readonly unknown[]): boolean {
  * The page is read again in the background after each change. A field of a person starts
  * anew when its stored value has changed, a grade or a policy when anything of it has; what
  * is typed elsewhere stays. A change can end after the other list was chosen: then that one
- * is read. One refusal (401 or 403) of any read of the screen removes what it kept, the
+ * is read. After a failed read the details of a person can be typed but not saved until a
+ * read succeeds. One refusal (401 or 403) of any read of the screen removes what it kept, the
  * dialog of a new account too, and says that access has ended; it shows again only after a
  * read succeeds.
  */
@@ -788,6 +813,7 @@ export function StaffSetupManager({
           {...setup.data}
           onSaved={readAgain}
           organisationId={organisationId}
+          outOfDate={setup.isError}
           readAt={setup.dataUpdatedAt}
         />
       )}
@@ -800,12 +826,14 @@ function SetupForms({
   grades,
   onSaved,
   organisationId,
+  outOfDate,
   policies,
   readAt,
   staff,
 }: Setup & {
   onSaved: () => Promise<boolean>;
   organisationId?: string;
+  outOfDate: boolean;
   readAt: number;
 }) {
   return (
@@ -838,6 +866,7 @@ function SetupForms({
             key={person.user_id}
             onSaved={onSaved}
             organisationId={organisationId}
+            outOfDate={outOfDate}
             readAt={readAt}
             staff={person}
           />

@@ -2,6 +2,7 @@ import { SessionUserProvider } from "@barrelsgd/auth";
 import type { StoredProduct } from "@barrelsgd/gms/products";
 import { emptyProduct, grenadaDate } from "@barrelsgd/gms/products";
 import {
+  act,
   render as baseRender,
   fireEvent,
   screen,
@@ -580,6 +581,97 @@ it.each([
     await screen.findByText("You may not see these products.")
   ).toBeInTheDocument();
   expect(screen.getByLabelText(WEATHER_SUMMARY_LABEL)).toHaveValue(left);
+});
+
+/** Opens a saved morning forecast from a full first page; the next page is refused. */
+async function openSavedMorning() {
+  actions.loadProductsAction
+    .mockResolvedValueOnce({
+      ok: true,
+      products: [
+        {
+          ...(FULL_PAGE[0] as StoredProduct),
+          kind: "morning",
+          values: {
+            ...emptyProduct("morning", "2026-01-01"),
+            summary: "Showers over the northern parishes.",
+          },
+        },
+        ...FULL_PAGE.slice(1),
+      ],
+    })
+    .mockResolvedValueOnce({
+      ok: false,
+      refused: true,
+      error: "You may not see these products.",
+    });
+  await openEditor();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Open Morning Forecast 2026-01-01T07:00",
+    })
+  );
+}
+
+async function refuseTheNextPage() {
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await screen.findByText("You may not see these products.");
+}
+
+it("a changed product that stays open after a refusal loses its history and previews", async () => {
+  const revision = {
+    revision: 1,
+    action: "save",
+    actorName: "Ann Forecaster",
+    createdAt: "2026-01-01T11:00:00Z",
+    changeSummary: "First wording",
+  };
+  let answerLate: () => void = () => undefined;
+  actions.loadProductHistoryAction
+    .mockResolvedValueOnce({ ok: true, history: [revision] })
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerLate = () => resolve({ ok: true, history: [revision] });
+        })
+    );
+  actions.previewProductAction.mockImplementation(async ({ values }) => ({
+    ok: true,
+    preview: { values, errors: [], checked_at: "2026-01-01T12:00:00Z" },
+  }));
+  await openSavedMorning();
+  const load = screen.getByRole("button", { name: "View revision history" });
+  fireEvent.click(load);
+  await screen.findByText("First wording");
+  fireEvent.change(screen.getByLabelText(WEATHER_SUMMARY_LABEL), {
+    target: { value: "Typed today" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Validate and preview" }));
+  await screen.findByRole("region", { name: "Publication preview" });
+  await waitFor(() => expect(load).toBeEnabled());
+  // Asked before the refusal, answered after it.
+  fireEvent.click(load);
+
+  await refuseTheNextPage();
+  await act(async () => answerLate());
+  expect(screen.queryByText("First wording")).toBeNull();
+  expect(
+    screen.queryByRole("region", { name: "Publication preview" })
+  ).toBeNull();
+  expect(screen.getByLabelText(WEATHER_SUMMARY_LABEL)).toHaveValue(
+    "Typed today"
+  );
+});
+
+it("a typed change note alone is unsaved work and stays after a refusal", async () => {
+  await openSavedMorning();
+  fireEvent.change(screen.getByLabelText("Issue / revision note"), {
+    target: { value: "Corrected the wind" },
+  });
+  await refuseTheNextPage();
+  expect(screen.getByLabelText("Issue / revision note")).toHaveValue(
+    "Corrected the wind"
+  );
 });
 
 it("opens older products across kinds from the shared archive and starts new forecasts today", async () => {

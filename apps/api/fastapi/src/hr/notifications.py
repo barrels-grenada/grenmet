@@ -24,14 +24,14 @@ from src.notifications import service as notification_service
 from src.notifications.events import EventDef
 from src.organisations.models import PlatformOrganisation
 from src.utils.datetime import utc_now
-from src.utils.timezones import GRENADA
+from src.utils.timezones import GRENADA, local_today
 
 from .absentee.models import AbsenteeReport
 from .dailystatus.models import StatusReport
 from .documents.models import DocumentSensitivity, EmployeeDocument
 from .exchange.models import ShiftSwapRequest
 from .leave.models import LeaveRequest
-from .models import Department, EmploymentRecord
+from .models import Department, EmploymentRecord, live_employment_clause
 from .parking.models import ParkingPermit
 from .roster.models import RosterPeriod
 from .timesheet.models import Timesheet
@@ -694,6 +694,27 @@ async def roster_changed(
 # ── Daily sweeps ──────────────────────────────────────────────────────────────
 
 
+async def _supervisors_of(
+    session: AsyncSession, user_ids: set[uuid.UUID], organisation_id: str | None
+) -> set[uuid.UUID]:
+    """The supervisors of ``user_ids`` who work in the organisation today: the name
+    stays on the employment record after the supervisor has left."""
+    if not user_ids or organisation_id is None:
+        return set()
+    named = select(EmploymentRecord.supervisor_id).where(
+        EmploymentRecord.user_id.in_(user_ids),
+        EmploymentRecord.supervisor_id.is_not(None),
+    )
+    working = await session.scalars(
+        select(EmploymentRecord.user_id).where(
+            EmploymentRecord.user_id.in_(named),
+            EmploymentRecord.organisation_id == organisation_id,
+            live_employment_clause(local_today()),
+        )
+    )
+    return set(working.all())
+
+
 async def sweep_overdue_approvals(session: AsyncSession) -> int:
     """Remind approvers after N days; escalate to their supervisors + HR after M."""
     waiting_since = (
@@ -758,24 +779,7 @@ async def sweep_overdue_approvals(session: AsyncSession) -> int:
                 **common,
             )
         if days >= escalate_after:
-            supervisors: set[uuid.UUID] = (
-                {
-                    supervisor
-                    for supervisor in (
-                        await session.execute(
-                            select(EmploymentRecord.supervisor_id).where(
-                                EmploymentRecord.user_id.in_(approvers),
-                                EmploymentRecord.supervisor_id.is_not(None),
-                            )
-                        )
-                    )
-                    .scalars()
-                    .all()
-                    if supervisor is not None
-                }
-                if approvers
-                else set()
-            )
+            supervisors = await _supervisors_of(session, approvers, organisation_id)
             notified += await notification_service.notify(
                 session,
                 event_key="workflow.step_escalated",

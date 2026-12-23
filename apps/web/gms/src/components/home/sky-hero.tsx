@@ -143,7 +143,13 @@ export function SkyHero({
     const issued = weather.days[dayIndex];
     if (!issued) return;
     cards[day.slug] = (
-      <DayCard condition={day.condition} day={issued} tonight={day.tonight} />
+      <DayCard
+        condition={day.condition}
+        day={issued}
+        issuedAt={day.isToday ? (weather.todayIssuedAt ?? null) : undefined}
+        now={now}
+        tonight={day.tonight}
+      />
     );
     panels[day.slug] = (
       <DayPanel

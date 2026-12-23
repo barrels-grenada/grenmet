@@ -284,14 +284,13 @@ async def test_department_admin_transfers_someone_without_organisation_wide_role
     own = await assign_role(db_async, user=user, role=role)
     baseline = await assign_role(db_async, user=user, role=await _staff_role(db_async))
 
-    profile = await _transfer(db_async, admin, user, destination)
+    moved = await _transfer(db_async, admin, user, destination)
 
     live = await _live_ids(db_async, user.id)
     assert local.id not in live
     assert own.id not in live
     assert baseline.id in live
-    assert profile.employment.department is not None
-    assert profile.employment.department.id == destination.id
+    assert moved.department_id == destination.id
 
 
 async def test_expired_organisation_wide_grant_does_not_block_a_department_transfer(
@@ -366,10 +365,9 @@ async def test_department_admin_transfer_with_no_roles_only_moves_the_record(
     user = await make_user(db_async)
     await make_employee(db_async, user=user, department_id=origin.id)
 
-    profile = await _transfer(db_async, admin, user, destination)
+    moved = await _transfer(db_async, admin, user, destination)
 
-    assert profile.employment.department is not None
-    assert profile.employment.department.id == destination.id
+    assert moved.department_id == destination.id
     assert await _live_ids(db_async, user.id) == set()
 
 

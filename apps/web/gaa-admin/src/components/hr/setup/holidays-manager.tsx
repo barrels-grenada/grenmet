@@ -196,6 +196,7 @@ export function HolidaysManager({
         </TableHeader>
         <TableBody>
           {holidays.length === 0 &&
+            !holidaysQuery.isError &&
             !(yearInRange && holidaysQuery.isPending) && (
               <TableRow>
                 <TableCell colSpan={5}>

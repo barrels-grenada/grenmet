@@ -65,9 +65,11 @@ REMARK_WORDS = ("RMK", "REMARK")  # also as RMKS, RMK: or REMARKS
 
 _WIND = re.compile(r"^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT$")
 _VARIATION = re.compile(r"^(\d{3})V(\d{3})$")
+_SHEAR = re.compile(r"^WS\d{3}/(\d{3})\d{2}KT$")
 # NDV: an automatic station that cannot tell whether a direction differs.
 _VISIBILITY = re.compile(r"^(\d{4})(?:NDV)?$")
-_LAYER = re.compile(r"^(FEW|SCT|BKN|OVC)(\d{3}|///)(CB|TCU)?$")
+# Three slashes at the end: an automatic station that cannot tell the kind of cloud.
+_LAYER = re.compile(r"^(FEW|SCT|BKN|OVC)(\d{3}|///)(CB|TCU|///)?$")
 _VERTICAL = re.compile(r"^VV(\d{3}|///)$")
 _TEMPERATURE = re.compile(r"^(M?\d{2})/(M?\d{2}|//)?$")
 _QNH = re.compile(r"^Q(\d{4})$")
@@ -538,15 +540,16 @@ def _unreadable(token: str) -> tuple[str, str]:
 def _group_problems(groups: list[str], at: int) -> list[tuple[str, str]]:
     """(code, sentence) for the typed group ``at`` this place if it cannot be saved."""
     token = groups[at]
-    ends = _VARIATION.match(token)
+    shear = _SHEAR.match(token)
+    ends = shear or _VARIATION.match(token)
     standard = ends or _WIND.match(token) or _TEMPERATURE.match(token)
     named = "" if standard else f" ({token})"
     problems: list[str | None]
     if ends:
         form = _WIND_FORM
+        label = "METAR wind shear" if shear else "METAR wind variation"
         problems = [
-            value_limits.direction_problem("METAR wind variation", int(end))
-            for end in ends.groups()
+            value_limits.direction_problem(label, int(end)) for end in ends.groups()
         ]
     elif wind := _ANY_WIND.match(token):
         direction, directed, alone, gust, unit = wind.groups()
@@ -759,7 +762,7 @@ def _temperature_issues(
     if want.temperature is None and want.dew_point is None:
         return []
     dew = typed.group(2) if typed else None
-    if typed is None and want.temperature is None:
+    if typed is None:
         # ///21, as ``text`` writes a dew point without an air temperature.
         alone = (m.group(3) for t in tokens if (m := _ANY_TEMPERATURE.match(t)))
         dew = next(filter(None, alone), None)
@@ -770,12 +773,15 @@ def _temperature_issues(
             )
         ]
     found: list[SynopValidationIssue] = []
-    if typed and want.temperature and typed.group(1) not in want.temperature:
+    air = typed.group(1) if typed else None
+    if want.temperature and air not in want.temperature:
         shown = "/".join(sorted(want.temperature))
         found.append(
             _warn(
                 "metar_temperature",
-                f"METAR temperature {typed.group(1)} differs from the observation ({shown}; 0.5 rounds up).",
+                f"The METAR has no temperature; the observation gives {shown}."
+                if air is None
+                else f"METAR temperature {air} differs from the observation ({shown}; 0.5 rounds up).",
             )
         )
     if want.dew_point is not None and dew not in want.dew_point:

@@ -172,6 +172,13 @@ def test_the_metar_of_a_report_without_values_is_checked_too() -> None:
         ),
         *(
             (
+                f"WS020/{degrees}45KT",
+                f"METAR wind shear {degrees}° is not possible: the limit is 360°.",
+            )
+            for degrees in (361, 999)
+        ),
+        *(
+            (
                 typed,
                 f"METAR wind variation {degrees}° is not possible: the limit is 360°.",
             )
@@ -246,6 +253,7 @@ def test_an_impossible_number_is_refused_in_any_form_of_the_group(
         "090//KT",
         "36015KT",
         "060V360",
+        "WS020/36045KT",
         "8/1",
         "1/2",
         "28/",
@@ -460,35 +468,35 @@ def test_the_report_the_register_writes_can_always_be_saved(
 
 
 BLANKS = [
-    # As typed, and the same group without the blank.
-    ("090300 KT", "090300KT"),
-    ("090300 G 25KT", "090300G25KT"),
-    ("090// KT", "090//KT"),
-    ("090 15KT", "09015KT"),
-    ("0901 5KT", "09015KT"),
-    ("0803 00KT", "080300KT"),
-    ("09015 G25KT", "09015G25KT"),
-    ("09015G 300KT", "09015G300KT"),
-    ("VRB 300KT", "VRB300KT"),
-    ("VRB 05 G 15 KT", "VRB05G15KT"),
-    ("/// 60", "///60"),
-    ("2 8/21", "28/21"),
-    ("28/2 1", "28/21"),
-    ("FEW 018 CB", "FEW018CB"),
-    ("CAV OK", "CAVOK"),
-    ("0800 NDV", "0800NDV"),
-    ("28 /21", "28/21"),
-    ("28 / 21", "28/21"),
-    ("28/ 21", "28/21"),
-    ("M05 /M10", "M05/M10"),
-    ("280 /21", "280/21"),
+    # As typed, the same group without the blank, and what is read from it.
+    ("090300 KT", "090300KT", {"wind": ("090", 300, None)}),
+    ("090300 G 25KT", "090300G25KT", {"wind": ("090", 300, 25)}),
+    ("090// KT", "090//KT", {}),
+    ("090 15KT", "09015KT", {"wind": ("090", 15, None)}),
+    ("0901 5KT", "09015KT", {"wind": ("090", 15, None)}),
+    ("0803 00KT", "080300KT", {"wind": ("080", 300, None)}),
+    ("09015 G25KT", "09015G25KT", {"wind": ("090", 15, 25)}),
+    ("09015G 300KT", "09015G300KT", {"wind": ("090", 15, 300)}),
+    ("VRB 300KT", "VRB300KT", {"wind": ("VRB", 300, None)}),
+    ("VRB 05 G 15 KT", "VRB05G15KT", {"wind": ("VRB", 5, 15)}),
+    ("/// 60", "///60", {"dew_point": 60}),
+    ("2 8/21", "28/21", {"temperature": 28, "dew_point": 21}),
+    ("28/2 1", "28/21", {"temperature": 28, "dew_point": 21}),
+    ("FEW 018 CB", "FEW018CB", {}),
+    ("CAV OK", "CAVOK", {"visibility": "CAVOK"}),
+    ("0800 NDV", "0800NDV", {"visibility": 800}),
+    ("28 /21", "28/21", {"temperature": 28, "dew_point": 21}),
+    ("28 / 21", "28/21", {"temperature": 28, "dew_point": 21}),
+    ("28/ 21", "28/21", {"temperature": 28, "dew_point": 21}),
+    ("M05 /M10", "M05/M10", {"temperature": -5, "dew_point": -10}),
+    ("280 /21", "280/21", {}),
 ]
 
 
-@pytest.mark.parametrize(("typed", "joined"), BLANKS)
+@pytest.mark.parametrize(("typed", "joined", "values"), BLANKS)
 @pytest.mark.parametrize("nil", [False, True])
 def test_a_blank_inside_a_group_changes_nothing(
-    typed: str, joined: str, nil: bool
+    typed: str, joined: str, values: dict[str, object], nil: bool
 ) -> None:
     """The check, the comparison and the public decoder read the same groups."""
     row = {"day": "30", "time_utc": "12"} if nil else rules_tests.PAPER_ROW
@@ -502,7 +510,9 @@ def test_a_blank_inside_a_group_changes_nothing(
     )
     assert [(i.code, i.message) for i in first] == [(i.code, i.message) for i in second]
     assert metar_decode.decode(typed) == metar_decode.decode(joined)
-    assert awc.elements(typed) == awc.elements(joined)
+    for group in (typed, joined):
+        read = awc.elements(group)
+        assert {name: read[name] for name in read if read[name] is not None} == values
 
 
 @pytest.mark.parametrize(

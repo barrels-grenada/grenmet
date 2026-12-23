@@ -113,6 +113,8 @@ def test_elements_read_variable_wind_and_leave_unkeyed_groups_empty() -> None:
 
 
 def test_elements_of_nothing_are_all_empty() -> None:
+    assert awc.elements("07015KT 0800NDV")["visibility"] == 800
+    assert awc.elements("07015KT ////NDV")["visibility"] is None
     assert set(awc.elements(None).values()) == {None}
     assert set(awc.elements("").values()) == {None}
 

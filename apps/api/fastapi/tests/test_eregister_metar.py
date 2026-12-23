@@ -106,6 +106,20 @@ def test_a_dew_point_without_an_air_temperature_is_compared_too(
     assert codes(text, total_cloud="0", air_temp="", dew_point="0213") == found
 
 
+@pytest.mark.parametrize(
+    ("typed", "found"),
+    [
+        ("///21", {"metar_temperature"}),
+        ("///19", {"metar_temperature", "metar_dew_point"}),
+        ("/////", {"metar_temperature"}),
+    ],
+)
+def test_a_dew_point_after_a_missing_temperature_is_compared(
+    typed: str, found: set[str]
+) -> None:
+    assert codes(f"07015KT 9999 NSC {typed} Q1013", total_cloud="0") == found
+
+
 def test_a_dew_point_that_differs_is_flagged() -> None:
     assert "metar_dew_point" in codes("07015KT 9999 NSC 28/19 Q1013", total_cloud="0")
 
@@ -205,6 +219,17 @@ def test_cloud_layers_are_matched_one_to_one() -> None:
     assert "metar_cloud_missing" in codes(base.format("BKN010"), **layers)
     assert "metar_cloud_extra" in codes(base.format("SCT010 BKN020"), **layers)
     assert "metar_cloud_missing" in codes(base.format("NSC"), **layers)
+
+
+def test_a_cloud_whose_kind_is_not_reported_matches_its_layer() -> None:
+    layer = {"s3_layer1_amount": "3", "s3_layer1_form": "1", "s3_layer1_height": "10"}
+    text = "07015KT 9999 {} 28/21 Q1013"
+    cloud = {"metar_cloud_missing", "metar_cloud_extra"}
+    assert not cloud & codes(text.format("SCT010///"), **layer)
+    assert cloud <= codes(text.format("SCT020///"), **layer)
+    # The observer saw a cumulonimbus: the report has to name it.
+    assert cloud <= codes(text.format("SCT010///"), **{**layer, "s3_layer1_form": "9"})
+    assert "metar_cloud_extra" in codes(text.format("SCT010///"), total_cloud="0")
 
 
 def test_clear_sky_means_no_cloud_groups() -> None:

@@ -108,6 +108,23 @@ def test_vertical_visibility_is_the_ceiling_and_trends_are_ignored() -> None:
     assert result.flight_category == "LIFR"
 
 
+@pytest.mark.parametrize(
+    ("groups", "ceiling", "category"),
+    [
+        ("9999 BKN008///", 800, "IFR"),
+        ("9999NDV BKN008///", 800, "IFR"),
+        ("9999 OVC004///", 400, "LIFR"),
+        ("9999 FEW004/// BKN012///", 1200, "MVFR"),
+        ("9999 BKN012/// VV008", 800, "IFR"),
+    ],
+)
+def test_a_cloud_whose_kind_was_not_observed_is_a_ceiling_too(
+    groups: str, ceiling: int, category: str
+) -> None:
+    result = decode(f"METAR TGPY 221400Z AUTO 07015KT {groups} 27/23 Q1014")
+    assert (result.ceiling_ft, result.flight_category) == (ceiling, category)
+
+
 def test_overcast_below_a_few_layers_takes_the_lowest_ceiling_layer() -> None:
     result = decode("METAR TGPY 191200Z 09005KT 9999 SCT008 OVC012 27/24 Q1012")
     assert result.ceiling_ft == 1200

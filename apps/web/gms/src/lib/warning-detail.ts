@@ -79,6 +79,8 @@ export interface WarningDetail {
   /** Grenada-time text for when it ended, if the record says. */
   endedAt: string | null;
   event: string;
+  /** When the hazard itself is expected, only when that is another time than the start. */
+  expectedFrom: string | null;
   expires: string | null;
   headline: string;
   identifier: string;
@@ -89,8 +91,9 @@ export interface WarningDetail {
   others: WarningPartDetail[];
   sender: string;
   severity: NonNullable<CapInfoPublic["severity"]>;
+  /** From when it counts, everywhere on the page. */
   starts: string | null;
-  /** From when the part shown counts; null once it has started. */
+  /** The same time, null once it has started. */
   startsLater: string | null;
   status: CapAlertPublicView["status"];
   whatToExpect: string;
@@ -101,6 +104,7 @@ export interface WarningPartDetail
   extends Pick<
     WarningDetail,
     | "areas"
+    | "expectedFrom"
     | "expires"
     | "headline"
     | "instruction"
@@ -113,15 +117,18 @@ export interface WarningPartDetail
 }
 
 function toPartDetail(info: CapInfoPublic): WarningPartDetail {
+  const starts = formatWarningTime(info.effective);
+  const expected = formatWarningTime(info.onset);
   return {
     areas: (info.areas ?? []).map((area) => area.area_desc),
+    expectedFrom: expected === starts ? null : expected,
     expires: formatWarningTime(info.expires),
     headline: info.headline,
     id: info.id,
     instruction: info.instruction?.trim() || null,
     level: partLevel(info),
     severity: info.severity ?? "Unknown",
-    starts: formatWarningTime(info.onset ?? info.effective),
+    starts,
     whatToExpect: info.description,
   };
 }

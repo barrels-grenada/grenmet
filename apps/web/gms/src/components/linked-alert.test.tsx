@@ -7,9 +7,10 @@ import { fetchPublicAlert } from "@/lib/cap";
 vi.mock("@/lib/cap", () => ({ fetchPublicAlert: vi.fn() }));
 
 const STARTS = /^Starts .*18 Oct/u;
+const ANY_TIME = /In effect|Starts|Until/u;
 
 /** A made-up warning whose text counts from and until these years. */
-async function show(from: string, until: string) {
+async function show(from: string, until: string, replacement?: string) {
   vi.mocked(fetchPublicAlert).mockResolvedValue({
     alert: {
       identifier: "made-up",
@@ -28,6 +29,7 @@ async function show(from: string, until: string) {
       ],
       lifecycle_state: "PUBLISHED",
       msg_type: "Alert",
+      replaced_by_identifier: replacement,
       sent: "2026-10-01T12:00:00Z",
       status: "Actual",
     } as unknown as CapAlertPublicView,
@@ -49,4 +51,13 @@ describe("an official warning in a post", () => {
     await show("2020", "2021");
     expect(screen.getByText("Ended")).toBeVisible();
   });
+
+  it.each(["2026", "2098"])(
+    "says Replaced and no time when another one took its place (from %s)",
+    async (from) => {
+      await show(from, "2099", "made-up-2");
+      expect(screen.getByText("Replaced")).toBeVisible();
+      expect(screen.getByRole("complementary")).not.toHaveTextContent(ANY_TIME);
+    }
+  );
 });

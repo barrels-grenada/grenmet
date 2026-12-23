@@ -24,6 +24,10 @@ vi.mock("next/navigation", () => ({
 const ORANGE_ACTIVE = /Orange · Be prepared/u;
 const ADVICE_FROM = /^What to do from .*18 Oct.*12:00/u;
 const FROM_THEN = /^Starts .*18 Oct, 12:00 pm AST · Severe severity/u;
+const NOON = /18 Oct, 12:00 pm AST$/u;
+const TWO = /18 Oct, 2:00 pm AST$/u;
+const SOUTH_TIMES =
+  /South · from .*18 Oct, 12:00 pm AST · expected from .*18 Oct, 2:00 pm AST/u;
 const CANCELLED_AT = /Cancelled · .*AST/u;
 const ENDED_AT = /Ended · .*AST/u;
 const WAS_ORANGE = /Was Orange · Be prepared/u;
@@ -65,6 +69,10 @@ async function renderPage() {
     })
   );
 }
+
+/** What the list of facts says of this term. */
+const fact = (term: string) =>
+  screen.getByText(term, { selector: "dt" }).nextElementSibling?.textContent;
 
 beforeEach(() => {
   vi.mocked(fetchPublicAlert).mockReset();
@@ -288,18 +296,41 @@ describe("weather site warning page", () => {
     expect(screen.queryByRole("heading", { name: "What to do" })).toBeNull();
   });
 
-  it("names the start beside the level of a warning that is still to come", async () => {
+  it("gives one start everywhere, and apart from when the hazard is expected", async () => {
+    const times = {
+      effective: "2099-10-18T16:00:00Z",
+      onset: "2099-10-18T18:00:00Z",
+    };
+    const [part] = alert({}, { ...times, severity: "Moderate" }).info ?? [];
     vi.mocked(fetchPublicAlert).mockResolvedValue({
-      alert: alert(
-        {},
-        { effective: "2099-10-18T16:00:00Z", onset: "2099-10-18T18:00:00Z" }
-      ),
+      alert: alert({
+        info: [
+          { ...alert({}, times).info?.[0], id: "north" },
+          { ...part, areas: [{ area_desc: "South" }], id: "south" },
+        ],
+      }),
       status: "ok",
     });
     await renderPage();
     expect(screen.getByText(ORANGE_ACTIVE)).toBeVisible();
     expect(screen.getByText(FROM_THEN)).toBeVisible();
     expect(screen.queryByText("In effect now")).toBeNull();
+    expect(fact("Starts")).toMatch(NOON);
+    expect(fact("Expected from")).toMatch(TWO);
+    expect(document.querySelector("#other-areas")).toHaveTextContent(
+      SOUTH_TIMES
+    );
+  });
+
+  it("gives no second time when the hazard is expected from the start", async () => {
+    const start = "2099-10-18T16:00:00Z";
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert({}, { effective: start, onset: start }),
+      status: "ok",
+    });
+    await renderPage();
+    expect(fact("Starts")).toMatch(NOON);
+    expect(screen.queryByText("Expected from")).toBeNull();
   });
 
   it("shows an unstated severity in grey words", async () => {

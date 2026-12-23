@@ -13,7 +13,7 @@ import {
 } from "@/lib/warning-detail";
 
 const LOCAL_SIX_PM = /6:00\s?pm AST$/u;
-const ENDS_AST = /AST$/u;
+const LOCAL_TWO_PM = /2:00\s?pm AST$/u;
 
 function info(overrides: Partial<CapInfoPublic> = {}): CapInfoPublic {
   return {
@@ -235,7 +235,10 @@ describe("toWarningDetail", () => {
   const now = new Date("2026-09-24T12:00:00Z");
 
   it("maps the content contract: expect, do, where, when, how likely", () => {
-    const detail = toWarningDetail(alert(), now);
+    const detail = toWarningDetail(
+      alert({ info: [info({ effective: "2026-09-24T18:00:00Z" })] }),
+      now
+    );
     expect(detail).toMatchObject({
       areas: ["St. George"],
       certainty: "Likely",
@@ -244,7 +247,8 @@ describe("toWarningDetail", () => {
       instruction: "Avoid crossing flooded roads.",
       whatToExpect: "Heavy showers tonight; 50 to 100 mm possible.",
     });
-    expect(detail?.starts).toMatch(ENDS_AST);
+    expect(detail?.starts).toMatch(LOCAL_TWO_PM);
+    expect(detail?.expectedFrom).toMatch(LOCAL_SIX_PM);
   });
 
   it("prefers the English info block", () => {

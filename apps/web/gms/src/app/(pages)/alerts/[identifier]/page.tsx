@@ -126,11 +126,13 @@ function whenItCounts(
   if (detail.ended) {
     return [
       ["From", detail.starts],
+      ["Expected from", detail.expectedFrom],
       ["Until", detail.expires],
     ];
   }
   return [
     ["Starts", detail.starts ?? "In effect now"],
+    ["Expected from", detail.expectedFrom],
     ["Until", detail.expires ?? "Until further notice"],
     ["How likely", detail.certainty],
   ];
@@ -171,6 +173,9 @@ function OtherAreas({
                     ? part.areas.join(", ")
                     : "Areas not stated"}
                   {part.starts ? ` · from ${part.starts}` : ""}
+                  {part.expectedFrom
+                    ? ` · expected from ${part.expectedFrom}`
+                    : ""}
                   {part.expires ? ` · until ${part.expires}` : ""}
                 </p>
                 <p className="text-body-base text-gm-text-primary leading-body-base max-w-prose text-pretty whitespace-pre-line">

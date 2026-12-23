@@ -10,10 +10,6 @@ import * as z from "zod";
  */
 export const workOrderLineCreateSchema = z.strictObject({
   /**
-   * Version
-   */
-  version: z.int().min(1).max(2147483647),
-  /**
    * Minutes
    */
   minutes: z

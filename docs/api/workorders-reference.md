@@ -13,15 +13,15 @@ gives 404. A disabled product or missing permission gives 403.
 
 ## Roles
 
-An owner or admin can grant another member a role through the organisation team
-routes. That power alone gives no maintenance data access. Each operation has
-a separate organisation key. There are no API key scopes or default grants.
+Owners and admins hold every key by their position, as in other products, and give
+members a role through the organisation team routes. Each operation has a separate
+organisation key. There are no API key scopes or default grants.
 
 | Bundle | Access |
 | --- | --- |
 | `workorders-reporter` | Report a need and receive the new order |
 | `workorders-officer` | Also read orders, assets, templates and schedules, start, pause and complete work, tick checks and append comments, time, parts and photos |
-| `workorders-manager` | Also assign, cancel, close and reopen orders, maintain assets, create templates and manage schedules |
+| `workorders-manager` | Also assign, edit, cancel, close, send back and reopen orders, hide a line, maintain assets, create templates and manage schedules |
 
 ## Orders
 
@@ -32,32 +32,54 @@ Referencing an asset or copying a template checklist needs the corresponding
 read key. The caller is the requester. Numbers start at `WO-YYYY-0001` for
 each organisation and Grenada calendar year.
 
-Use `GET /orders` with `status` for a board column, `mine=true` for a personal
-assignment, `late=true` for overdue outstanding work, `asset_id` for history,
-`number` for an exact match or `q` for a literal case-insensitive search of the
-number, title, description and place. Lists accept `page` and `size` and return
+Use `GET /orders` with `status` for a board column (repeat it for several),
+`mine=true` for a personal assignment, `reported_by_me=true` for own reports,
+`late=true` for overdue outstanding work, `asset_id` for history, `number`,
+`team`, `source_kind`, `source_id`, `place_kind` or `place_id` for an exact match,
+`place` for the exact place text in any case, or `q` for a literal
+case-insensitive search of the number, title, description and place. Lists accept `page` and `size` and return
 `data`, the filtered `count`, `page`, `size` and `total_pages`.
 
 `GET /orders/{order_id}` includes checks, lines and a version starting at 1.
 Every order change requires that `version` in the body and returns the updated
-detail. Reload on a stale version (409). Invalid moves also return 409.
+detail. Reload on a stale version (409). Invalid moves also return 409. Orders,
+checks and lines carry the name beside each account id.
+
+Every POST on an order needs an `Idempotency-Key` header (400 without it). The
+key belongs to one person and one order and is looked at before `version`, so a
+repeated press gets the order as it is now with `Idempotency-Replayed: true`. A
+repeated report gets its first answer. The same key with other content is a 409.
 
 | Operation relative to the order | From | To |
 | --- | --- | --- |
-| PATCH the order with either `assigned_to` (active member user id) or `team` | open, assigned (a correction) | assigned |
+| PATCH the order with either `assigned_to` (active member user id) or `team` | open | assigned |
+| The same PATCH, to change who has it | assigned, in_progress, waiting | unchanged |
 | POST `/start` | assigned, waiting | in_progress |
-| POST `/pause` | in_progress | waiting |
+| POST `/pause` with `reason` and optional `waiting_until` (a day) | in_progress | waiting |
 | POST `/complete` | in_progress with all required checks ticked | done |
-| POST `/close` | done | closed |
-| POST `/reopen` | closed | open, assignment cleared |
-| POST `/cancel` | open, assigned, in_progress, waiting | cancelled |
+| POST `/close`, by someone other than who completed it | done | closed |
+| POST `/resume` with `reason`, under the close key | done | in_progress |
+| POST `/reopen` | closed | open, assignment and ticks cleared |
+| POST `/cancel` with `reason` | open, assigned, in_progress, waiting | cancelled |
+
+The person who completed the work, an owner too, gets a 403 with `code` `completed_by_you` at
+`/close`. `completed_by`, `completed_at`, `closed_by` and `closed_at` are cleared
+when the work goes back or the order reopens. The reason for sending work back is
+a line with `returned` true. The audit keeps who had ticked each check.
 
 Closed and cancelled orders are locked. Only a manager can reopen a closed order.
 The organisation audit retains actor ids and status changes, excluding free text.
 
+- PATCH `/details` with `title`, `priority` or `due_at`. A null `due_at` clears it.
+- `GET /assignees` (not under an order) lists active members, id and name only,
+  for who holds the assign key.
 - PATCH `/checks/{check_id}` with `done` before completion.
 - POST `/comments` with `text`, or `/lines` with positive `minutes` or a `part`
-  and positive `quantity`.
+  and positive `quantity`. Comments, lines and photos need no `version` and do
+  not raise it.
+- POST `/lines/{line_id}/hide` with `reason` empties a line and detaches its
+  photo, on a locked order too. It cannot be undone. The stored text stays in the
+  database and the photo in storage. No route returns them through the order.
 - Complete a private `workorder-photo` upload for app `workorders` through
   [storage](contracts.md#operations-photos-and-record-links-adr-0067). POST its
   `file_id` to `/attachments`. Up to 50 distinct photos are allowed per order.
@@ -87,15 +109,39 @@ The organisation audit retains actor ids and status changes, excluding free text
 ## Outbox
 
 Enqueue `workorders.open` with the organisation id on the envelope and
-`organisation_id`, `source_kind`, `source_id`, `title`, `description`, `place`
-and `priority` in the payload. `place` may be empty or null (the order then says
+`organisation_id`, `source_kind`, `source_id`, `request_id`, `title`,
+`description`, `place`, `priority` and optional `solve_before` (a Grenada day; the
+order is due at its end) in the payload. `place` may be empty or null (the order then says
 "Not given"). Unknown fields are ignored. A mismatched organisation or invalid payload is
-dead-lettered. A disabled product drops the message. Repeat deliveries use the
+dead-lettered. Repeat deliveries use the
 same organisation, kind and id as a single source. Automatic orders have no
 human requester. Attach photos separately through storage.
 
-Each subsequent status change enqueues `workorders.changed` in the same
-transaction with the organisation on the envelope and `source_kind`, `source_id`,
-`work_order_id`, `number` and `status` in the payload. The source module owns
-the consumer. The delivery key includes the order version so resuming work
-can report the same status again.
+Opening an order that came from another module, and each later status change,
+enqueues `workorders.changed` in the same transaction with this payload:
+
+| Field | Value |
+| --- | --- |
+| `organisation_id`, `source_kind`, `source_id` | As in the request |
+| `request_id` | The newest request this order answers, or the refused one. Null for a sender without it |
+| `order_id`, `order_number` | The order, null when refused |
+| `status` | An order status, `open` first, or `refused` |
+| `version` | The order version, null when refused |
+| `reason` | Why it was cancelled, `product_off` when refused, otherwise null |
+| `repaired_by` | Account id of who completed the work, else null |
+
+The asking module makes a new `request_id` for every request:
+
+- The same `request_id` again does nothing, also after a refusal.
+- A new one while the order of that source is neither closed nor cancelled is answered
+  with that order, at its present status and version. From then on the order's
+  messages carry the new id.
+- A new one after `refused`, `cancelled` or `closed` opens a new order.
+- Without a `request_id` a source gets one order ever. After a refusal a new message
+  opens it.
+
+Ignore a message with another `request_id`, and within one request a version that is
+not higher than the last one. When the organisation has no `workorders` entitlement
+the source hears `refused` and no order exists. A closed order cannot be reopened
+(409) while a newer one for the same source is unfinished. The source module owns the
+consumer.

@@ -27,7 +27,7 @@ type WorkordersCreateCommentResponses = {
 
 /**
  * `POST /api/v1/workorders/org/orders/{order_id}/comments`
- * @description Append to the order history at the supplied version.
+ * @description Append to the order history. Needs no version and does not raise it.
  * @summary Append a comment
  */
 export function workordersCreateComment<ThrowOnError extends boolean = true>(
@@ -40,6 +40,7 @@ export function workordersCreateComment<ThrowOnError extends boolean = true>(
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

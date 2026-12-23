@@ -1110,15 +1110,19 @@ export { workordersCreateOrder } from "./clients/workordersCreateOrder.js";
 export { workordersCreatePhoto } from "./clients/workordersCreatePhoto.js";
 export { workordersCreateSchedule } from "./clients/workordersCreateSchedule.js";
 export { workordersCreateTemplate } from "./clients/workordersCreateTemplate.js";
+export { workordersEditOrder } from "./clients/workordersEditOrder.js";
 export { workordersGetAsset } from "./clients/workordersGetAsset.js";
 export { workordersGetAssetByCode } from "./clients/workordersGetAssetByCode.js";
 export { workordersGetOrder } from "./clients/workordersGetOrder.js";
+export { workordersHideLine } from "./clients/workordersHideLine.js";
 export { workordersListAssets } from "./clients/workordersListAssets.js";
+export { workordersListAssignees } from "./clients/workordersListAssignees.js";
 export { workordersListOrders } from "./clients/workordersListOrders.js";
 export { workordersListSchedules } from "./clients/workordersListSchedules.js";
 export { workordersListTemplates } from "./clients/workordersListTemplates.js";
 export { workordersPauseOrder } from "./clients/workordersPauseOrder.js";
 export { workordersReopenOrder } from "./clients/workordersReopenOrder.js";
+export { workordersSendBackOrder } from "./clients/workordersSendBackOrder.js";
 export { workordersStartOrder } from "./clients/workordersStartOrder.js";
 export { workordersUpdateAsset } from "./clients/workordersUpdateAsset.js";
 export { workordersUpdateCheck } from "./clients/workordersUpdateCheck.js";
@@ -7117,6 +7121,11 @@ export {
   workordersCreateTemplateMutationKey,
   workordersCreateTemplateMutationOptions,
 } from "./hooks/useWorkordersCreateTemplate.js";
+export {
+  useWorkordersEditOrder,
+  workordersEditOrderMutationKey,
+  workordersEditOrderMutationOptions,
+} from "./hooks/useWorkordersEditOrder.js";
 export type { WorkordersGetAssetQueryKey } from "./hooks/useWorkordersGetAsset.js";
 export {
   useWorkordersGetAsset,
@@ -7135,12 +7144,23 @@ export {
   workordersGetOrderQueryKey,
   workordersGetOrderQueryOptions,
 } from "./hooks/useWorkordersGetOrder.js";
+export {
+  useWorkordersHideLine,
+  workordersHideLineMutationKey,
+  workordersHideLineMutationOptions,
+} from "./hooks/useWorkordersHideLine.js";
 export type { WorkordersListAssetsQueryKey } from "./hooks/useWorkordersListAssets.js";
 export {
   useWorkordersListAssets,
   workordersListAssetsQueryKey,
   workordersListAssetsQueryOptions,
 } from "./hooks/useWorkordersListAssets.js";
+export type { WorkordersListAssigneesQueryKey } from "./hooks/useWorkordersListAssignees.js";
+export {
+  useWorkordersListAssignees,
+  workordersListAssigneesQueryKey,
+  workordersListAssigneesQueryOptions,
+} from "./hooks/useWorkordersListAssignees.js";
 export type { WorkordersListOrdersQueryKey } from "./hooks/useWorkordersListOrders.js";
 export {
   useWorkordersListOrders,
@@ -7169,6 +7189,11 @@ export {
   workordersReopenOrderMutationKey,
   workordersReopenOrderMutationOptions,
 } from "./hooks/useWorkordersReopenOrder.js";
+export {
+  useWorkordersSendBackOrder,
+  workordersSendBackOrderMutationKey,
+  workordersSendBackOrderMutationOptions,
+} from "./hooks/useWorkordersSendBackOrder.js";
 export {
   useWorkordersStartOrder,
   workordersStartOrderMutationKey,
@@ -8651,6 +8676,7 @@ export type { PaginatedResponseStaffEventRow } from "./models/PaginatedResponseS
 export type { PaginatedResponseStaffOrganiserRow } from "./models/PaginatedResponseStaffOrganiserRow.js";
 export type { PaginatedResponseUserPublic } from "./models/PaginatedResponseUserPublic.js";
 export type { PaginatedResponseWorkOrderAssetPublic } from "./models/PaginatedResponseWorkOrderAssetPublic.js";
+export type { PaginatedResponseWorkOrderAssigneePublic } from "./models/PaginatedResponseWorkOrderAssigneePublic.js";
 export type { PaginatedResponseWorkOrderPublic } from "./models/PaginatedResponseWorkOrderPublic.js";
 export type { PaginatedResponseWorkOrderSchedulePublic } from "./models/PaginatedResponseWorkOrderSchedulePublic.js";
 export type { PaginatedResponseWorkOrderTemplatePublic } from "./models/PaginatedResponseWorkOrderTemplatePublic.js";
@@ -9574,21 +9600,27 @@ export { workingDaysPublicPropertiesMethodEnum } from "./models/WorkingDaysPubli
 export type { WorkOrderAssetCreate } from "./models/WorkOrderAssetCreate.js";
 export type { WorkOrderAssetPublic } from "./models/WorkOrderAssetPublic.js";
 export type { WorkOrderAssetUpdate } from "./models/WorkOrderAssetUpdate.js";
+export type { WorkOrderAssigneePublic } from "./models/WorkOrderAssigneePublic.js";
 export type { WorkOrderAssignment } from "./models/WorkOrderAssignment.js";
 export type { WorkOrderCheckCreate } from "./models/WorkOrderCheckCreate.js";
 export type { WorkOrderCheckPublic } from "./models/WorkOrderCheckPublic.js";
 export type { WorkOrderCheckUpdate } from "./models/WorkOrderCheckUpdate.js";
+export type { WorkOrderCloseRefusal } from "./models/WorkOrderCloseRefusal.js";
 export type { WorkOrderCommentCreate } from "./models/WorkOrderCommentCreate.js";
 export type { WorkOrderCreate } from "./models/WorkOrderCreate.js";
 export type { WorkOrderDetail } from "./models/WorkOrderDetail.js";
+export type { WorkOrderEdit } from "./models/WorkOrderEdit.js";
 export type { WorkOrderLineCreate } from "./models/WorkOrderLineCreate.js";
+export type { WorkOrderLineHide } from "./models/WorkOrderLineHide.js";
 export type { WorkOrderLinePublic } from "./models/WorkOrderLinePublic.js";
+export type { WorkOrderPause } from "./models/WorkOrderPause.js";
 export type { WorkOrderPeriod } from "./models/WorkOrderPeriod.js";
 export { workOrderPeriod } from "./models/WorkOrderPeriod.js";
 export type { WorkOrderPhotoCreate } from "./models/WorkOrderPhotoCreate.js";
 export type { WorkOrderPriority } from "./models/WorkOrderPriority.js";
 export { workOrderPriority } from "./models/WorkOrderPriority.js";
 export type { WorkOrderPublic } from "./models/WorkOrderPublic.js";
+export type { WorkOrderReason } from "./models/WorkOrderReason.js";
 export type { WorkOrderScheduleCreate } from "./models/WorkOrderScheduleCreate.js";
 export type { WorkOrderSchedulePublic } from "./models/WorkOrderSchedulePublic.js";
 export type { WorkOrderScheduleUpdate } from "./models/WorkOrderScheduleUpdate.js";
@@ -21889,6 +21921,7 @@ export { paginatedResponseStaffEventRowSchema } from "./zod/paginatedResponseSta
 export { paginatedResponseStaffOrganiserRowSchema } from "./zod/paginatedResponseStaffOrganiserRowSchema.js";
 export { paginatedResponseUserPublicSchema } from "./zod/paginatedResponseUserPublicSchema.js";
 export { paginatedResponseWorkOrderAssetPublicSchema } from "./zod/paginatedResponseWorkOrderAssetPublicSchema.js";
+export { paginatedResponseWorkOrderAssigneePublicSchema } from "./zod/paginatedResponseWorkOrderAssigneePublicSchema.js";
 export { paginatedResponseWorkOrderPublicSchema } from "./zod/paginatedResponseWorkOrderPublicSchema.js";
 export { paginatedResponseWorkOrderSchedulePublicSchema } from "./zod/paginatedResponseWorkOrderSchedulePublicSchema.js";
 export { paginatedResponseWorkOrderTemplatePublicSchema } from "./zod/paginatedResponseWorkOrderTemplatePublicSchema.js";
@@ -24934,19 +24967,25 @@ export { workingDaysPublicSchema } from "./zod/workingDaysPublicSchema.js";
 export { workOrderAssetCreateSchema } from "./zod/workOrderAssetCreateSchema.js";
 export { workOrderAssetPublicSchema } from "./zod/workOrderAssetPublicSchema.js";
 export { workOrderAssetUpdateSchema } from "./zod/workOrderAssetUpdateSchema.js";
+export { workOrderAssigneePublicSchema } from "./zod/workOrderAssigneePublicSchema.js";
 export { workOrderAssignmentSchema } from "./zod/workOrderAssignmentSchema.js";
 export { workOrderCheckCreateSchema } from "./zod/workOrderCheckCreateSchema.js";
 export { workOrderCheckPublicSchema } from "./zod/workOrderCheckPublicSchema.js";
 export { workOrderCheckUpdateSchema } from "./zod/workOrderCheckUpdateSchema.js";
+export { workOrderCloseRefusalSchema } from "./zod/workOrderCloseRefusalSchema.js";
 export { workOrderCommentCreateSchema } from "./zod/workOrderCommentCreateSchema.js";
 export { workOrderCreateSchema } from "./zod/workOrderCreateSchema.js";
 export { workOrderDetailSchema } from "./zod/workOrderDetailSchema.js";
+export { workOrderEditSchema } from "./zod/workOrderEditSchema.js";
 export { workOrderLineCreateSchema } from "./zod/workOrderLineCreateSchema.js";
+export { workOrderLineHideSchema } from "./zod/workOrderLineHideSchema.js";
 export { workOrderLinePublicSchema } from "./zod/workOrderLinePublicSchema.js";
+export { workOrderPauseSchema } from "./zod/workOrderPauseSchema.js";
 export { workOrderPeriodSchema } from "./zod/workOrderPeriodSchema.js";
 export { workOrderPhotoCreateSchema } from "./zod/workOrderPhotoCreateSchema.js";
 export { workOrderPrioritySchema } from "./zod/workOrderPrioritySchema.js";
 export { workOrderPublicSchema } from "./zod/workOrderPublicSchema.js";
+export { workOrderReasonSchema } from "./zod/workOrderReasonSchema.js";
 export { workOrderScheduleCreateSchema } from "./zod/workOrderScheduleCreateSchema.js";
 export { workOrderSchedulePublicSchema } from "./zod/workOrderSchedulePublicSchema.js";
 export { workOrderScheduleUpdateSchema } from "./zod/workOrderScheduleUpdateSchema.js";
@@ -24973,6 +25012,7 @@ export {
 export {
   workordersCancelOrderBodySchema,
   workordersCancelOrderErrorSchema,
+  workordersCancelOrderHeaderIdempotencyKeySchema,
   workordersCancelOrderHeadersSchema,
   workordersCancelOrderHeaderXBarrelsOrganisationSchema,
   workordersCancelOrderPathOrderIdSchema,
@@ -24989,6 +25029,7 @@ export {
 export {
   workordersCloseOrderBodySchema,
   workordersCloseOrderErrorSchema,
+  workordersCloseOrderHeaderIdempotencyKeySchema,
   workordersCloseOrderHeadersSchema,
   workordersCloseOrderHeaderXBarrelsOrganisationSchema,
   workordersCloseOrderPathOrderIdSchema,
@@ -25005,6 +25046,7 @@ export {
 export {
   workordersCompleteOrderBodySchema,
   workordersCompleteOrderErrorSchema,
+  workordersCompleteOrderHeaderIdempotencyKeySchema,
   workordersCompleteOrderHeadersSchema,
   workordersCompleteOrderHeaderXBarrelsOrganisationSchema,
   workordersCompleteOrderPathOrderIdSchema,
@@ -25035,6 +25077,7 @@ export {
 export {
   workordersCreateCommentBodySchema,
   workordersCreateCommentErrorSchema,
+  workordersCreateCommentHeaderIdempotencyKeySchema,
   workordersCreateCommentHeadersSchema,
   workordersCreateCommentHeaderXBarrelsOrganisationSchema,
   workordersCreateCommentPathOrderIdSchema,
@@ -25051,6 +25094,7 @@ export {
 export {
   workordersCreateLineBodySchema,
   workordersCreateLineErrorSchema,
+  workordersCreateLineHeaderIdempotencyKeySchema,
   workordersCreateLineHeadersSchema,
   workordersCreateLineHeaderXBarrelsOrganisationSchema,
   workordersCreateLinePathOrderIdSchema,
@@ -25067,6 +25111,7 @@ export {
 export {
   workordersCreateOrderBodySchema,
   workordersCreateOrderErrorSchema,
+  workordersCreateOrderHeaderIdempotencyKeySchema,
   workordersCreateOrderHeadersSchema,
   workordersCreateOrderHeaderXBarrelsOrganisationSchema,
   workordersCreateOrderResponseSchema,
@@ -25081,6 +25126,7 @@ export {
 export {
   workordersCreatePhotoBodySchema,
   workordersCreatePhotoErrorSchema,
+  workordersCreatePhotoHeaderIdempotencyKeySchema,
   workordersCreatePhotoHeadersSchema,
   workordersCreatePhotoHeaderXBarrelsOrganisationSchema,
   workordersCreatePhotoPathOrderIdSchema,
@@ -25122,6 +25168,22 @@ export {
   workordersCreateTemplateStatus409Schema,
   workordersCreateTemplateStatus422Schema,
 } from "./zod/workordersCreateTemplateSchema.js";
+export {
+  workordersEditOrderBodySchema,
+  workordersEditOrderErrorSchema,
+  workordersEditOrderHeadersSchema,
+  workordersEditOrderHeaderXBarrelsOrganisationSchema,
+  workordersEditOrderPathOrderIdSchema,
+  workordersEditOrderPathSchema,
+  workordersEditOrderResponseSchema,
+  workordersEditOrderStatus200Schema,
+  workordersEditOrderStatus400Schema,
+  workordersEditOrderStatus401Schema,
+  workordersEditOrderStatus403Schema,
+  workordersEditOrderStatus404Schema,
+  workordersEditOrderStatus409Schema,
+  workordersEditOrderStatus422Schema,
+} from "./zod/workordersEditOrderSchema.js";
 export {
   workordersGetAssetByCodeErrorSchema,
   workordersGetAssetByCodeHeadersSchema,
@@ -25165,6 +25227,24 @@ export {
   workordersGetOrderStatus422Schema,
 } from "./zod/workordersGetOrderSchema.js";
 export {
+  workordersHideLineBodySchema,
+  workordersHideLineErrorSchema,
+  workordersHideLineHeaderIdempotencyKeySchema,
+  workordersHideLineHeadersSchema,
+  workordersHideLineHeaderXBarrelsOrganisationSchema,
+  workordersHideLinePathLineIdSchema,
+  workordersHideLinePathOrderIdSchema,
+  workordersHideLinePathSchema,
+  workordersHideLineResponseSchema,
+  workordersHideLineStatus200Schema,
+  workordersHideLineStatus400Schema,
+  workordersHideLineStatus401Schema,
+  workordersHideLineStatus403Schema,
+  workordersHideLineStatus404Schema,
+  workordersHideLineStatus409Schema,
+  workordersHideLineStatus422Schema,
+} from "./zod/workordersHideLineSchema.js";
+export {
   workordersListAssetsErrorSchema,
   workordersListAssetsHeadersSchema,
   workordersListAssetsHeaderXBarrelsOrganisationSchema,
@@ -25181,6 +25261,21 @@ export {
   workordersListAssetsStatus422Schema,
 } from "./zod/workordersListAssetsSchema.js";
 export {
+  workordersListAssigneesErrorSchema,
+  workordersListAssigneesHeadersSchema,
+  workordersListAssigneesHeaderXBarrelsOrganisationSchema,
+  workordersListAssigneesQueryPageSchema,
+  workordersListAssigneesQuerySchema,
+  workordersListAssigneesQuerySizeSchema,
+  workordersListAssigneesResponseSchema,
+  workordersListAssigneesStatus200Schema,
+  workordersListAssigneesStatus400Schema,
+  workordersListAssigneesStatus401Schema,
+  workordersListAssigneesStatus403Schema,
+  workordersListAssigneesStatus404Schema,
+  workordersListAssigneesStatus422Schema,
+} from "./zod/workordersListAssigneesSchema.js";
+export {
   workordersListOrdersErrorSchema,
   workordersListOrdersHeadersSchema,
   workordersListOrdersHeaderXBarrelsOrganisationSchema,
@@ -25189,10 +25284,17 @@ export {
   workordersListOrdersQueryMineSchema,
   workordersListOrdersQueryNumberSchema,
   workordersListOrdersQueryPageSchema,
+  workordersListOrdersQueryPlaceIdSchema,
+  workordersListOrdersQueryPlaceKindSchema,
+  workordersListOrdersQueryPlaceSchema,
   workordersListOrdersQueryQSchema,
+  workordersListOrdersQueryReportedByMeSchema,
   workordersListOrdersQuerySchema,
   workordersListOrdersQuerySizeSchema,
+  workordersListOrdersQuerySourceIdSchema,
+  workordersListOrdersQuerySourceKindSchema,
   workordersListOrdersQueryStatusSchema,
+  workordersListOrdersQueryTeamSchema,
   workordersListOrdersResponseSchema,
   workordersListOrdersStatus200Schema,
   workordersListOrdersStatus400Schema,
@@ -25234,6 +25336,7 @@ export {
 export {
   workordersPauseOrderBodySchema,
   workordersPauseOrderErrorSchema,
+  workordersPauseOrderHeaderIdempotencyKeySchema,
   workordersPauseOrderHeadersSchema,
   workordersPauseOrderHeaderXBarrelsOrganisationSchema,
   workordersPauseOrderPathOrderIdSchema,
@@ -25250,6 +25353,7 @@ export {
 export {
   workordersReopenOrderBodySchema,
   workordersReopenOrderErrorSchema,
+  workordersReopenOrderHeaderIdempotencyKeySchema,
   workordersReopenOrderHeadersSchema,
   workordersReopenOrderHeaderXBarrelsOrganisationSchema,
   workordersReopenOrderPathOrderIdSchema,
@@ -25264,8 +25368,26 @@ export {
   workordersReopenOrderStatus422Schema,
 } from "./zod/workordersReopenOrderSchema.js";
 export {
+  workordersSendBackOrderBodySchema,
+  workordersSendBackOrderErrorSchema,
+  workordersSendBackOrderHeaderIdempotencyKeySchema,
+  workordersSendBackOrderHeadersSchema,
+  workordersSendBackOrderHeaderXBarrelsOrganisationSchema,
+  workordersSendBackOrderPathOrderIdSchema,
+  workordersSendBackOrderPathSchema,
+  workordersSendBackOrderResponseSchema,
+  workordersSendBackOrderStatus200Schema,
+  workordersSendBackOrderStatus400Schema,
+  workordersSendBackOrderStatus401Schema,
+  workordersSendBackOrderStatus403Schema,
+  workordersSendBackOrderStatus404Schema,
+  workordersSendBackOrderStatus409Schema,
+  workordersSendBackOrderStatus422Schema,
+} from "./zod/workordersSendBackOrderSchema.js";
+export {
   workordersStartOrderBodySchema,
   workordersStartOrderErrorSchema,
+  workordersStartOrderHeaderIdempotencyKeySchema,
   workordersStartOrderHeadersSchema,
   workordersStartOrderHeaderXBarrelsOrganisationSchema,
   workordersStartOrderPathOrderIdSchema,

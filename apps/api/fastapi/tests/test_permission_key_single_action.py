@@ -132,6 +132,7 @@ POST_VERBS: dict[str, str] = {
     "wipay-refunds": "refund",
     "payouts": "refund",
     "discard": "write",
+    "hide": "delete",  # take a line out of view for good (#1880)
     "acknowledge": "write",  # records receipt of a handover; approves nothing (#1875)
     "take-back": "write",  # the maker's own unacknowledged handover (#1875)
     # Real verbs that used to fall through to ``write`` (reviewed, #4500):
@@ -260,6 +261,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "access",
             "client",
             "date-of-birth",
+            "details",
             "favourite",
             "follow-up",
             "hours",

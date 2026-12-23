@@ -3236,7 +3236,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Register assets"
     },
@@ -3244,7 +3244,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Read the asset register"
     },
@@ -3252,7 +3252,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Update or retire assets"
     },
@@ -3260,7 +3260,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Mark checklist items"
     },
@@ -3268,7 +3268,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Comment on work orders"
     },
@@ -3276,15 +3276,23 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Record time or parts"
+    },
+    "workorders.lines.hide": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Hide a line and detach its photo"
     },
     "workorders.orders.assign": {
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Assign a work order"
     },
@@ -3292,7 +3300,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Cancel outstanding work"
     },
@@ -3300,23 +3308,31 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
-      "description": "Close completed work"
+      "description": "Close completed work or send it back"
     },
     "workorders.orders.complete": {
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Mark work done"
+    },
+    "workorders.orders.edit": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Change the title, priority or due time"
     },
     "workorders.orders.pause": {
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Put work on hold"
     },
@@ -3324,7 +3340,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Read work orders"
     },
@@ -3332,7 +3348,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Reopen closed work"
     },
@@ -3340,7 +3356,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Report a maintenance need"
     },
@@ -3348,7 +3364,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Start or resume work"
     },
@@ -3356,7 +3372,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Attach maintenance photos"
     },
@@ -3364,7 +3380,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Create preventive schedules"
     },
@@ -3372,7 +3388,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Read preventive schedules"
     },
@@ -3380,7 +3396,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Pause or resume preventive schedules"
     },
@@ -3396,7 +3412,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Create maintenance templates"
     },
@@ -3404,7 +3420,7 @@
       "binding": "organisation",
       "entitlement": "workorders",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Read maintenance templates"
     },

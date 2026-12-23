@@ -24,6 +24,7 @@ type WorkordersCreatePhotoOptions = {
   query?: never;
   headers?: {
     "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
   };
 };
 
@@ -67,7 +68,7 @@ export function workordersCreatePhotoMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/workorders/org/orders/{order_id}/attachments`
- * @description Append to the order history at the supplied version.
+ * @description Append to the order history. Needs no version and does not raise it.
  * @summary Attach a completed workorder-photo upload
  */
 export function useWorkordersCreatePhoto<TContext>(

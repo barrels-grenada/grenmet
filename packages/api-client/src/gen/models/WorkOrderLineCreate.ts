@@ -4,11 +4,6 @@
  */
 
 export type WorkOrderLineCreate = {
-  /**
-   * @minimum 1
-   * @maximum 2147483647
-   */
-  version: number;
   minutes?: number | null;
   part?: string | null;
   quantity?: number | null;

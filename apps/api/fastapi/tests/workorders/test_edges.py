@@ -14,7 +14,15 @@ from src import outbox
 from src.database import async_session_factory
 from src.workorders import schedules
 from src.workorders.models import WorkOrder
-from tests.workorders.test_routes import API, ASSET, ORDER, TEMPLATE, create, world
+from tests.workorders.test_routes import (
+    API,
+    ASSET,
+    ORDER,
+    TEMPLATE,
+    create,
+    post,
+    world,
+)
 
 pytestmark = pytest.mark.asyncio
 NUL = "\x00"
@@ -91,7 +99,8 @@ async def test_setup_lists_show_one_organisation_only(
         {"template_id": template["id"]},
         {"template_id": theirs["id"], "asset_id": asset["id"]},
     ):
-        res = await async_client.post(
+        res = await post(
+            async_client,
             f"{API}/schedules",
             headers=b.headers(),
             json={"place": "Stand 3", **period, **reference},
@@ -109,7 +118,12 @@ async def test_two_status_changes_at_once_keep_one(
         async_client.patch(
             url, headers=w.headers(), json={"version": 1, "team": "Electrical"}
         ),
-        async_client.post(f"{url}/cancel", headers=w.headers(), json={"version": 1}),
+        post(
+            async_client,
+            f"{url}/cancel",
+            headers=w.headers(),
+            json={"version": 1, "reason": "Twice"},
+        ),
     )
     assert sorted(r.status_code for r in results) == [200, 409]
 
@@ -120,7 +134,7 @@ async def test_reports_at_once_get_their_own_numbers(
     w = await world(db_async, async_client)
     results = await asyncio.gather(
         *(
-            async_client.post(f"{API}/orders", headers=w.headers(), json=ORDER)
+            post(async_client, f"{API}/orders", headers=w.headers(), json=ORDER)
             for _ in range(4)
         )
     )
@@ -182,7 +196,7 @@ async def test_an_assignment_can_be_corrected_and_the_source_hears_once(
             outbox.Outbox.topic == "workorders.changed",
         )
     )
-    assert [m.payload["status"] for m in sent] == ["assigned"]
+    assert [m.payload["status"] for m in sent] == ["open", "assigned"]
 
 
 async def test_a_closed_order_refuses_every_write_but_reopening(
@@ -198,24 +212,30 @@ async def test_a_closed_order_refuses_every_write_but_reopening(
         url, headers=w.headers(), json={"version": 1, "team": "Electrical"}
     )
     assert assigned.status_code == 200, assigned.text
-    for version, action in ((2, "start"), (3, "complete"), (4, "close")):
-        res = await async_client.post(
-            f"{url}/{action}", headers=w.headers(), json={"version": version}
+    for version, action, user in (
+        (2, "start", w.officer),
+        (3, "complete", w.officer),
+        (4, "close", w.manager),
+    ):
+        res = await post(
+            async_client,
+            f"{url}/{action}",
+            headers=w.headers(user),
+            json={"version": version},
         )
         assert res.status_code == 200, res.text
     for path, body in (
-        ("start", {}),
-        ("pause", {}),
-        ("complete", {}),
-        ("close", {}),
-        ("cancel", {}),
+        ("start", {"version": 5}),
+        ("pause", {"version": 5, "reason": "Rain"}),
+        ("complete", {"version": 5}),
+        ("close", {"version": 5}),
+        ("resume", {"version": 5, "reason": "Loose"}),
+        ("cancel", {"version": 5, "reason": "Twice"}),
         ("comments", {"text": "Late remark"}),
         ("lines", {"minutes": 5}),
         ("attachments", {"file_id": str(uuid.uuid4())}),
     ):
-        res = await async_client.post(
-            f"{url}/{path}", headers=w.headers(), json={"version": 5, **body}
-        )
+        res = await post(async_client, f"{url}/{path}", headers=w.headers(), json=body)
         assert res.status_code == 409, path
     reassigned = await async_client.patch(
         url, headers=w.headers(), json={"version": 5, "team": "Civil"}
@@ -239,7 +259,7 @@ async def test_a_nul_character_in_a_body_is_refused(
 ) -> None:
     """PostgreSQL cannot store it, so without the check it is a 500."""
     w = await world(db_async, async_client)
-    res = await async_client.post(f"{API}/{path}", headers=w.headers(), json=body)
+    res = await post(async_client, f"{API}/{path}", headers=w.headers(), json=body)
     assert res.status_code == 422, res.text
 
 

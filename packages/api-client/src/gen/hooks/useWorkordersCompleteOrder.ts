@@ -24,6 +24,7 @@ type WorkordersCompleteOrderOptions = {
   query?: never;
   headers?: {
     "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
   };
 };
 

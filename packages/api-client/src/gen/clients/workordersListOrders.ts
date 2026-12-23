@@ -26,7 +26,7 @@ type WorkordersListOrdersResponses = {
 
 /**
  * `GET /api/v1/workorders/org/orders`
- * @description Filter the board by status, personal assignment, lateness, asset, number or search text.
+ * @description Filter by status (repeat it for several), own assignments, own reports, lateness, asset, place, team, source, number or search text.
  * @summary List work orders
  */
 export function workordersListOrders<ThrowOnError extends boolean = true>(
@@ -35,11 +35,18 @@ export function workordersListOrders<ThrowOnError extends boolean = true>(
       body?: never;
       path?: never;
       query?: {
-        status?: WorkOrderStatus | null;
+        status?: WorkOrderStatus[] | null;
         mine?: boolean;
+        reported_by_me?: boolean;
         late?: boolean;
         asset_id?: string | null;
         number?: string | null;
+        team?: string | null;
+        source_kind?: string | null;
+        source_id?: string | null;
+        place?: string | null;
+        place_kind?: string | null;
+        place_id?: string | null;
         q?: string | null;
         page?: number;
         size?: number;

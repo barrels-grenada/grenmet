@@ -107,8 +107,14 @@ class WorkOrder(WorkOrderRow, Base):
     __tablename__ = "work_order"
     __table_args__ = (
         sa.UniqueConstraint("organisation_id", "number", name="wo_number_key"),
-        sa.UniqueConstraint(
-            "organisation_id", "source_kind", "source_id", name="wo_source_key"
+        sa.Index("wo_source_idx", "organisation_id", "source_kind", "source_id"),
+        sa.Index(
+            "wo_unfinished_source_key",
+            "organisation_id",
+            "source_kind",
+            "source_id",
+            unique=True,
+            postgresql_where=sa.text("status NOT IN ('closed','cancelled')"),
         ),
         sa.CheckConstraint(
             "(source_kind IS NULL) = (source_id IS NULL)", name="source_pair"
@@ -147,12 +153,46 @@ class WorkOrder(WorkOrderRow, Base):
         sa.String(20), default=WorkOrderStatus.OPEN.value
     )
     version: Mapped[int] = mapped_column(default=1)
+    waiting_reason: Mapped[str | None] = mapped_column(sa.String(500))
+    waiting_until: Mapped[date | None]
+    completed_by: Mapped[uuid.UUID | None]
+    completed_at: Mapped[datetime | None]
+    closed_by: Mapped[uuid.UUID | None]
+    closed_at: Mapped[datetime | None]
+    cancel_reason: Mapped[str | None] = mapped_column(sa.String(500))
     source_kind: Mapped[str | None] = mapped_column(sa.String(60))
     source_id: Mapped[str | None] = mapped_column(sa.String(100))
+    #: The newest request this order answers; every message about it carries this.
+    request_id: Mapped[str | None] = mapped_column(sa.String(100))
     schedule_id: Mapped[str | None] = mapped_column(
         sa.ForeignKey("workorders.schedule.id")
     )
     scheduled_for: Mapped[date | None]
+
+
+class WorkOrderRequest(WorkOrderRow, Base):
+    """A request another module made, kept so that a repeat of it does nothing.
+
+    ``order_id`` is empty when it was refused."""
+
+    __tablename__ = "source_request"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "organisation_id",
+            "source_kind",
+            "source_id",
+            "request_id",
+            name="wo_request_key",
+        ),
+        sa.Index("wo_request_order_idx", "order_id"),
+        {"schema": SCHEMA},
+    )
+    source_kind: Mapped[str] = mapped_column(sa.String(60))
+    source_id: Mapped[str] = mapped_column(sa.String(100))
+    request_id: Mapped[str] = mapped_column(sa.String(100))
+    order_id: Mapped[str | None] = mapped_column(
+        sa.ForeignKey("workorders.work_order.id")
+    )
 
 
 class WorkOrderCheck(WorkOrderRow, Base):
@@ -167,10 +207,15 @@ class WorkOrderCheck(WorkOrderRow, Base):
     label: Mapped[str] = mapped_column(sa.String(200))
     required: Mapped[bool]
     done_by: Mapped[uuid.UUID | None]
+    done_at: Mapped[datetime | None]
 
 
 class WorkOrderLine(WorkOrderRow, Base):
-    """Append-only comment, labour, part or private photo."""
+    """Append-only comment, labour, part or private photo.
+
+    A manager can hide one: its content is no longer shown and its photo is
+    detached. ``returned`` marks the reason done work was sent back.
+    """
 
     __tablename__ = "line"
     __table_args__ = (
@@ -186,3 +231,7 @@ class WorkOrderLine(WorkOrderRow, Base):
     part: Mapped[str | None] = mapped_column(sa.String(200))
     quantity: Mapped[int | None]
     file_id: Mapped[uuid.UUID | None]
+    returned: Mapped[bool] = mapped_column(default=False)
+    hidden_by: Mapped[uuid.UUID | None]
+    hidden_at: Mapped[datetime | None]
+    hidden_reason: Mapped[str | None] = mapped_column(sa.String(500))

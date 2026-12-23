@@ -1,12 +1,12 @@
 """Work order request bodies and public views."""
 
 import uuid
-from datetime import UTC, date
-from typing import Annotated, Self
+from datetime import UTC, date, datetime
+from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, ConfigDict, Field, field_validator, model_validator
 
-from src.models import BaseModel, UtcDateTime
+from src.models import ApiError, BaseModel, UtcDateTime
 
 from .dates import WorkOrderPeriod
 from .models import WorkOrderPriority, WorkOrderStatus
@@ -23,6 +23,17 @@ def storable(value: str) -> str:
 
 
 SearchText = Annotated[str, AfterValidator(storable)]
+Reason = Annotated[str, Field(min_length=1, max_length=500)]
+
+
+def as_stored(value: datetime) -> datetime:
+    """The naive UTC time of the column; a time without an offset is UTC already."""
+    if value.tzinfo is None:
+        return value
+    try:
+        return value.astimezone(UTC).replace(tzinfo=None)
+    except OverflowError as exc:
+        raise ValueError("Due time outside supported range") from exc
 
 
 class WorkOrderInput(BaseModel):
@@ -118,16 +129,45 @@ class WorkOrderCreate(WorkOrderInput):
     def validate_details(self) -> Self:
         if (self.place_kind is None) != (self.place_id is None):
             raise ValueError("Supply both parts of a place reference")
-        if self.due_at is not None and self.due_at.tzinfo is not None:
-            try:
-                self.due_at = self.due_at.astimezone(UTC).replace(tzinfo=None)
-            except OverflowError as exc:
-                raise ValueError("Due time outside supported range") from exc
+        if self.due_at is not None:
+            self.due_at = as_stored(self.due_at)
         return self
 
 
 class WorkOrderVersion(WorkOrderInput):
     version: int = Field(ge=1, le=2147483647)
+
+
+class WorkOrderPause(WorkOrderVersion):
+    reason: Reason
+    waiting_until: date | None = None
+
+
+class WorkOrderReason(WorkOrderVersion):
+    reason: Reason
+
+
+class WorkOrderLineHide(WorkOrderInput):
+    reason: Reason
+
+
+class WorkOrderEdit(WorkOrderVersion):
+    """A field left out stays as it is. Only the due time can be cleared."""
+
+    title: Label | None = None
+    priority: WorkOrderPriority | None = None
+    due_at: UtcDateTime | None = None
+
+    @model_validator(mode="after")
+    def something_to_change(self) -> Self:
+        fields = self.model_fields_set - {"version"}
+        if not fields:
+            raise ValueError("Give a title, a priority or a due time")
+        if any(getattr(self, name) is None for name in fields - {"due_at"}):
+            raise ValueError("Only the due time can be cleared")
+        if self.due_at is not None:
+            self.due_at = as_stored(self.due_at)
+        return self
 
 
 class WorkOrderAssignment(WorkOrderVersion):
@@ -145,15 +185,16 @@ class WorkOrderCheckUpdate(WorkOrderVersion):
     done: bool
 
 
-class WorkOrderCommentCreate(WorkOrderVersion):
+# Lines are only added, so they need no version of the order.
+class WorkOrderCommentCreate(WorkOrderInput):
     text: str = Field(min_length=1, max_length=5000)
 
 
-class WorkOrderPhotoCreate(WorkOrderVersion):
+class WorkOrderPhotoCreate(WorkOrderInput):
     file_id: uuid.UUID
 
 
-class WorkOrderLineCreate(WorkOrderVersion):
+class WorkOrderLineCreate(WorkOrderInput):
     minutes: int | None = Field(default=None, ge=1, le=1000000)
     part: Label | None = None
     quantity: int | None = Field(default=None, ge=1, le=1000000)
@@ -172,8 +213,19 @@ class WorkOrderPublic(WorkOrderCreate):
     created_at: UtcDateTime
     number: str
     requested_by: uuid.UUID | None
+    requested_by_name: str | None = None
     assigned_to: uuid.UUID | None
+    assigned_to_name: str | None = None
     team: str | None
+    waiting_reason: str | None
+    waiting_until: date | None
+    completed_by: uuid.UUID | None
+    completed_by_name: str | None = None
+    completed_at: UtcDateTime | None
+    closed_by: uuid.UUID | None
+    closed_by_name: str | None = None
+    closed_at: UtcDateTime | None
+    cancel_reason: str | None
     status: WorkOrderStatus
     version: int
     source_kind: str | None
@@ -186,17 +238,38 @@ class WorkOrderCheckPublic(WorkOrderCheckCreate):
     id: str
     position: int
     done_by: uuid.UUID | None
+    done_by_name: str | None = None
+    done_at: UtcDateTime | None
 
 
 class WorkOrderLinePublic(BaseModel):
     id: str
     author_id: uuid.UUID
+    author_name: str | None = None
     created_at: UtcDateTime
     text: str | None
     minutes: int | None
     part: str | None
     quantity: int | None
     file_id: uuid.UUID | None
+    returned: bool = Field(description="The reason done work was sent back")
+    hidden_by: uuid.UUID | None
+    hidden_by_name: str | None = None
+    hidden_at: UtcDateTime | None = Field(
+        description="Set when a manager hid the line; its content is then empty"
+    )
+    hidden_reason: str | None
+
+
+class WorkOrderAssigneePublic(BaseModel):
+    user_id: uuid.UUID
+    name: str | None
+
+
+class WorkOrderCloseRefusal(ApiError):
+    """``code`` is set when the person who completed the work tries to confirm it."""
+
+    code: Literal["completed_by_you"] | None = None
 
 
 class WorkOrderDetail(WorkOrderPublic):

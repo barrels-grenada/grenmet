@@ -29,4 +29,12 @@ export const workOrderCheckPublicSchema = z.strictObject({
    * Done By
    */
   done_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Done By Name
+   */
+  done_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Done At
+   */
+  done_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

@@ -6,8 +6,9 @@ organisation-bound permission keys, which each product declares in its manifest
 bundles below are the product's to edit. A registry test requires every key to
 exist with ``binding="organisation"``.
 
-Owners and admins implicitly hold each entitled product's ordinary keys.
-Grant-only keys require a live bundle even for them (``grants.effective_keys``).
+``owner`` and ``admin`` need no grant: they hold every organisation key of every
+entitled product (``grants.effective_keys``). Add Bookings bundles in ADR-0044
+slice S4.
 """
 
 from types import MappingProxyType
@@ -170,6 +171,8 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         | frozenset(
             {
                 "workorders.orders.assign",
+                "workorders.orders.edit",
+                "workorders.lines.hide",
                 "workorders.orders.close",
                 "workorders.orders.reopen",
                 "workorders.orders.cancel",

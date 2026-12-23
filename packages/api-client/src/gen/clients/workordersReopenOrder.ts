@@ -27,7 +27,7 @@ type WorkordersReopenOrderResponses = {
 
 /**
  * `POST /api/v1/workorders/org/orders/{order_id}/reopen`
- * @description Change the status to `open` at the supplied order version.
+ * @description Change the status to `open`. The assignment and the checklist ticks are cleared.
  * @summary Return closed work to the board without an assignment
  */
 export function workordersReopenOrder<ThrowOnError extends boolean = true>(
@@ -40,6 +40,7 @@ export function workordersReopenOrder<ThrowOnError extends boolean = true>(
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

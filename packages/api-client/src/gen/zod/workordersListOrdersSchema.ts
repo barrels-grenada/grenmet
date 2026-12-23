@@ -13,13 +13,21 @@ import { workOrderStatusSchema } from "./workOrderStatusSchema.js";
  * Status
  */
 export const workordersListOrdersQueryStatusSchema = z
-  .union([workOrderStatusSchema, z.null().nullable()])
+  .union([z.array(workOrderStatusSchema).max(7), z.null().nullable()])
   .optional();
 
 /**
  * Mine
  */
 export const workordersListOrdersQueryMineSchema = z
+  .boolean()
+  .optional()
+  .default(false);
+
+/**
+ * Reported By Me
+ */
+export const workordersListOrdersQueryReportedByMeSchema = z
   .boolean()
   .optional()
   .default(false);
@@ -44,6 +52,48 @@ export const workordersListOrdersQueryAssetIdSchema = z
  */
 export const workordersListOrdersQueryNumberSchema = z
   .union([z.string().max(30), z.null().nullable()])
+  .optional();
+
+/**
+ * Team
+ */
+export const workordersListOrdersQueryTeamSchema = z
+  .union([z.string().max(100), z.null().nullable()])
+  .optional();
+
+/**
+ * Source Kind
+ */
+export const workordersListOrdersQuerySourceKindSchema = z
+  .union([z.string().max(60), z.null().nullable()])
+  .optional();
+
+/**
+ * Source Id
+ */
+export const workordersListOrdersQuerySourceIdSchema = z
+  .union([z.string().max(100), z.null().nullable()])
+  .optional();
+
+/**
+ * Place
+ */
+export const workordersListOrdersQueryPlaceSchema = z
+  .union([z.string().max(200), z.null().nullable()])
+  .optional();
+
+/**
+ * Place Kind
+ */
+export const workordersListOrdersQueryPlaceKindSchema = z
+  .union([z.string().max(60), z.null().nullable()])
+  .optional();
+
+/**
+ * Place Id
+ */
+export const workordersListOrdersQueryPlaceIdSchema = z
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 /**
@@ -134,9 +184,16 @@ export const workordersListOrdersErrorSchema = z.union([
 export const workordersListOrdersQuerySchema = z.object({
   status: workordersListOrdersQueryStatusSchema,
   mine: workordersListOrdersQueryMineSchema,
+  reported_by_me: workordersListOrdersQueryReportedByMeSchema,
   late: workordersListOrdersQueryLateSchema,
   asset_id: workordersListOrdersQueryAssetIdSchema,
   number: workordersListOrdersQueryNumberSchema,
+  team: workordersListOrdersQueryTeamSchema,
+  source_kind: workordersListOrdersQuerySourceKindSchema,
+  source_id: workordersListOrdersQuerySourceIdSchema,
+  place: workordersListOrdersQueryPlaceSchema,
+  place_kind: workordersListOrdersQueryPlaceKindSchema,
+  place_id: workordersListOrdersQueryPlaceIdSchema,
   q: workordersListOrdersQueryQSchema,
   page: workordersListOrdersQueryPageSchema,
   size: workordersListOrdersQuerySizeSchema,

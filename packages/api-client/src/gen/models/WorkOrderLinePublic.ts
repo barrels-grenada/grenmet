@@ -9,6 +9,7 @@ export type WorkOrderLinePublic = {
    * Format: `uuid`
    */
   author_id: string;
+  author_name?: string | null;
   /**
    * Format: `date-time`
    */
@@ -18,4 +19,15 @@ export type WorkOrderLinePublic = {
   part: string | null;
   quantity: number | null;
   file_id: string | null;
+  /**
+   * @description The reason done work was sent back
+   */
+  returned: boolean;
+  hidden_by: string | null;
+  hidden_by_name?: string | null;
+  /**
+   * @description Set when a manager hid the line; its content is then empty
+   */
+  hidden_at: string | null;
+  hidden_reason: string | null;
 };

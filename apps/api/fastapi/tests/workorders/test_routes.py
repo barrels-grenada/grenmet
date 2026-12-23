@@ -37,6 +37,14 @@ class World:
         return headers_for(user or self.manager, self.org)
 
 
+async def post(
+    client: httpx.AsyncClient, url: str, *, headers: dict[str, str], json: Any
+) -> httpx.Response:
+    """A press of a button: each one has its own key unless the caller names it."""
+    key = {"Idempotency-Key": uuid.uuid4().hex}
+    return await client.post(url, headers=key | headers, json=json)
+
+
 async def world(db: AsyncSession, client: httpx.AsyncClient) -> World:
     owner, manager, officer, reporter = [await make_user(db) for _ in range(4)]
     org = await make_org(
@@ -46,7 +54,7 @@ async def world(db: AsyncSession, client: httpx.AsyncClient) -> World:
             (owner, MembershipRole.OWNER),
             (manager, MembershipRole.MEMBER),
             (officer, MembershipRole.MEMBER),
-            (reporter, MembershipRole.ADMIN),
+            (reporter, MembershipRole.MEMBER),
         ),
         apps=("workorders",),
     )
@@ -73,7 +81,7 @@ async def world(db: AsyncSession, client: httpx.AsyncClient) -> World:
 async def create(
     client: httpx.AsyncClient, w: World, path: str, **body: Any
 ) -> dict[str, Any]:
-    res = await client.post(f"{API}/{path}", headers=w.headers(), json=body)
+    res = await post(client, f"{API}/{path}", headers=w.headers(), json=body)
     assert res.status_code == 201, res.text
     data: dict[str, Any] = res.json()
     return data
@@ -83,22 +91,22 @@ async def test_explicit_roles_and_entitlement(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     w = await world(db_async, async_client)
-    for user in (w.owner, w.reporter):
+    for user, status in ((w.owner, 200), (w.reporter, 403)):
         assert (
             await async_client.get(f"{API}/orders", headers=w.headers(user))
-        ).status_code == 403
+        ).status_code == status
     h = w.headers(w.reporter)
-    report = await async_client.post(f"{API}/orders", headers=h, json=ORDER)
+    report = await post(async_client, f"{API}/orders", headers=h, json=ORDER)
     assert report.status_code == 201
     assert report.json()["requested_by"] == str(w.reporter.id)
     for field in ("template_id", "asset_id"):
-        lookup = await async_client.post(
-            f"{API}/orders", headers=h, json={**ORDER, field: "unknown"}
+        lookup = await post(
+            async_client, f"{API}/orders", headers=h, json={**ORDER, field: "unknown"}
         )
         assert lookup.status_code == 403
     for field in ("assigned_to", "status", "source_id"):
-        forged = await async_client.post(
-            f"{API}/orders", headers=h, json={**ORDER, field: "closed"}
+        forged = await post(
+            async_client, f"{API}/orders", headers=h, json={**ORDER, field: "closed"}
         )
         assert forged.status_code == 422
     url = f"{API}/orders/{report.json()['id']}"
@@ -108,7 +116,7 @@ async def test_explicit_roles_and_entitlement(
         )
     ).status_code == 403
     assert (
-        await async_client.post(f"{url}/close", headers=h, json={"version": 1})
+        await post(async_client, f"{url}/close", headers=h, json={"version": 1})
     ).status_code == 403
     await organisations.set_app_enabled(
         db_async, organisation_id=w.org, app_key="workorders", enabled=False
@@ -140,7 +148,8 @@ async def test_asset_retirement_history_and_isolation(
         assert page["count"] == 0
         assert page["data"] == []
     assert (
-        await async_client.post(
+        await post(
+            async_client,
             f"{API}/orders",
             headers=b.headers(),
             json={**ORDER, "asset_id": asset["id"]},
@@ -154,7 +163,8 @@ async def test_asset_retirement_history_and_isolation(
     )
     assert retired.status_code == 200
     assert (
-        await async_client.post(
+        await post(
+            async_client,
             f"{API}/orders",
             headers=a.headers(),
             json={**ORDER, "asset_id": asset["id"]},
@@ -200,10 +210,12 @@ async def test_lifecycle_lock_audit_and_board(
         )
     ).json()["data"] == []
     assert (
-        await async_client.post(f"{url}/start", headers=officer, json={"version": 2})
+        await post(async_client, f"{url}/start", headers=officer, json={"version": 2})
     ).status_code == 200
     assert (
-        await async_client.post(f"{url}/complete", headers=officer, json={"version": 3})
+        await post(
+            async_client, f"{url}/complete", headers=officer, json={"version": 3}
+        )
     ).status_code == 409
     check = f"{url}/checks/{order['checks'][0]['id']}"
     assert (
@@ -211,41 +223,41 @@ async def test_lifecycle_lock_audit_and_board(
             check, headers=officer, json={"version": 3, "done": True}
         )
     ).status_code == 200
-    for version, path, payload in (
-        (4, "comments", {"text": "Private detail"}),
-        (5, "lines", {"minutes": 20}),
-        (6, "lines", {"part": "Lamp", "quantity": 2}),
+    for path, payload in (
+        ("comments", {"text": "Private detail"}),
+        ("lines", {"minutes": 20}),
+        ("lines", {"part": "Lamp", "quantity": 2}),
     ):
-        res = await async_client.post(
-            f"{url}/{path}", headers=officer, json={"version": version, **payload}
-        )
+        res = await post(async_client, f"{url}/{path}", headers=officer, json=payload)
         assert res.status_code == 200, res.text
     assert (
-        await async_client.post(f"{url}/complete", headers=officer, json={"version": 7})
+        await post(
+            async_client, f"{url}/complete", headers=officer, json={"version": 4}
+        )
     ).status_code == 200
     assert (
-        await async_client.post(f"{url}/close", headers=officer, json={"version": 8})
+        await post(async_client, f"{url}/close", headers=officer, json={"version": 5})
     ).status_code == 403
-    closed = await async_client.post(
-        f"{url}/close", headers=w.headers(), json={"version": 8}
+    closed = await post(
+        async_client, f"{url}/close", headers=w.headers(), json={"version": 5}
     )
     assert closed.json()["status"] == "closed"
     assert len(closed.json()["lines"]) == 3
     assert (
-        await async_client.post(
-            f"{url}/comments", headers=officer, json={"version": 9, "text": "Locked"}
+        await post(
+            async_client, f"{url}/comments", headers=officer, json={"text": "Locked"}
         )
     ).status_code == 409
     assert (
         await async_client.patch(
-            check, headers=officer, json={"version": 9, "done": False}
+            check, headers=officer, json={"version": 6, "done": False}
         )
     ).status_code == 409
     assert (
-        await async_client.post(f"{url}/reopen", headers=officer, json={"version": 9})
+        await post(async_client, f"{url}/reopen", headers=officer, json={"version": 6})
     ).status_code == 403
-    reopened = await async_client.post(
-        f"{url}/reopen", headers=w.headers(), json={"version": 9}
+    reopened = await post(
+        async_client, f"{url}/reopen", headers=w.headers(), json={"version": 6}
     )
     assert reopened.json()["status"] == "open"
     entries = (
@@ -274,27 +286,28 @@ async def test_lifecycle_lock_audit_and_board(
         assert value not in str([e.changes for e in entries])
 
 
-async def test_concurrent_writers_cannot_overwrite(
+async def test_two_comments_at_once_are_both_kept(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     w = await world(db_async, async_client)
     order = await create(async_client, w, "orders", **ORDER)
     results = await asyncio.gather(
         *(
-            async_client.post(
+            post(
+                async_client,
                 f"{API}/orders/{order['id']}/comments",
                 headers=w.headers(user),
-                json={"version": 1, "text": "Inspect"},
+                json={"text": "Inspect"},
             )
             for user in (w.manager, w.officer)
         )
     )
-    assert sorted(r.status_code for r in results) == [200, 409]
+    assert sorted(r.status_code for r in results) == [200, 200]
     saved = (
         await async_client.get(f"{API}/orders/{order['id']}", headers=w.headers())
     ).json()
-    assert saved["version"] == 2
-    assert len(saved["lines"]) == 1
+    assert saved["version"] == 1
+    assert len(saved["lines"]) == 2
 
 
 async def test_label_code_is_local_and_stable(
@@ -312,8 +325,8 @@ async def test_label_code_is_local_and_stable(
         found = await async_client.get(url, headers=tenant.headers(tenant.officer))
         assert found.json()["id"] == asset["id"]
         assert found.json()["code"] == "L7"
-    duplicate = await async_client.post(
-        f"{API}/assets", headers=a.headers(), json=ASSET
+    duplicate = await post(
+        async_client, f"{API}/assets", headers=a.headers(), json=ASSET
     )
     assert duplicate.status_code == 409
     page = await async_client.get(
@@ -327,7 +340,8 @@ async def test_foreign_assignee_template_and_invalid_lines_are_refused(
 ) -> None:
     a, b = await world(db_async, async_client), await world(db_async, async_client)
     template = await create(async_client, b, "templates", **TEMPLATE)
-    wrong = await async_client.post(
+    wrong = await post(
+        async_client,
         f"{API}/orders",
         headers=a.headers(),
         json={**ORDER, "template_id": template["id"]},
@@ -345,9 +359,7 @@ async def test_foreign_assignee_template_and_invalid_lines_are_refused(
         {"minutes": 5, "part": "Bulb", "quantity": 1},
         {"text": "Comment"},
     ):
-        res = await async_client.post(
-            f"{url}/lines", headers=a.headers(), json={"version": 1, **line}
-        )
+        res = await post(async_client, f"{url}/lines", headers=a.headers(), json=line)
         assert res.status_code == 422
     assert (await async_client.get(url, headers=a.headers())).json()["version"] == 1
 
@@ -379,38 +391,18 @@ async def test_only_completed_work_order_photos_from_this_organisation(
             purpose=purpose,
             complete=complete,
         )
-        res = await async_client.post(
-            url, headers=a.headers(), json={"version": 1, "file_id": str(file_id)}
+        res = await post(
+            async_client, url, headers=a.headers(), json={"file_id": str(file_id)}
         )
         assert res.status_code == expected
     assert res.json()["lines"][0]["file_id"] == str(file_id)
-    repeat = await async_client.post(
-        url, headers=a.headers(), json={"version": 2, "file_id": str(file_id)}
+    repeat = await post(
+        async_client, url, headers=a.headers(), json={"file_id": str(file_id)}
     )
     assert repeat.status_code == 409
     read = f"/api/v1/storage/files/{file_id}"
-    for headers in (b.headers(), a.headers(a.owner), a.headers(a.reporter)):
+    for headers in (b.headers(), a.headers(a.reporter)):
         assert (await async_client.get(read, headers=headers)).status_code == 404
     assert (
         await async_client.get(read, headers=a.headers(a.officer))
     ).status_code == 200
-
-
-async def test_administration_only_delegates_to_others(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
-) -> None:
-    w = await world(db_async, async_client)
-    owner_id = await db_async.scalar(
-        select(Membership.id).where(
-            Membership.organisation_id == w.org, Membership.user_id == w.owner.id
-        )
-    )
-    url = f"/api/v1/organisations/org/members/{owner_id}/grants"
-    for user in (w.owner, w.manager):
-        res = await async_client.post(
-            url, headers=w.headers(user), json={"role_key": "workorders-manager"}
-        )
-        assert res.status_code == 403
-    assert (
-        await async_client.post(f"{API}/orders", headers=w.headers(w.owner), json=ORDER)
-    ).status_code == 403

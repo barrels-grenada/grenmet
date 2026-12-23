@@ -84,21 +84,28 @@ async def test_open_delivery_and_status_feedback(
         json={"version": 1, "team": "Electrical"},
     )
     assert result.status_code == 200
-    [event] = (
+    opened, event = (
         await db_async.scalars(
-            select(outbox.Outbox).where(
+            select(outbox.Outbox)
+            .where(
                 outbox.Outbox.organisation_id == w.org,
                 outbox.Outbox.topic == "workorders.changed",
             )
+            .order_by(outbox.Outbox.payload["version"].as_integer())
         )
     ).all()
-    assert event.payload == {
+    shared = {
+        "organisation_id": w.org,
         "source_kind": payload["source_kind"],
         "source_id": payload["source_id"],
-        "work_order_id": order.id,
-        "number": order.number,
-        "status": "assigned",
+        "request_id": None,
+        "order_id": order.id,
+        "order_number": order.number,
+        "reason": None,
+        "repaired_by": None,
     }
+    assert opened.payload == {**shared, "status": "open", "version": 1}
+    assert event.payload == {**shared, "status": "assigned", "version": 2}
 
 
 async def test_wrong_tenant_or_disabled_module_creates_nothing(

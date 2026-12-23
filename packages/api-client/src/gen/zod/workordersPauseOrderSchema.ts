@@ -7,7 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { workOrderDetailSchema } from "./workOrderDetailSchema.js";
-import { workOrderVersionSchema } from "./workOrderVersionSchema.js";
+import { workOrderPauseSchema } from "./workOrderPauseSchema.js";
 
 /**
  * Order Id
@@ -20,6 +20,14 @@ export const workordersPauseOrderPathOrderIdSchema = z.string();
  */
 export const workordersPauseOrderHeaderXBarrelsOrganisationSchema = z
   .union([z.string(), z.null().nullable()])
+  .optional();
+
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
+export const workordersPauseOrderHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
   .optional();
 
 /**
@@ -77,9 +85,9 @@ export const workordersPauseOrderErrorSchema = z.union([
 ]);
 
 /**
- * WorkOrderVersion
+ * WorkOrderPause
  */
-export const workordersPauseOrderBodySchema = workOrderVersionSchema;
+export const workordersPauseOrderBodySchema = workOrderPauseSchema;
 
 export const workordersPauseOrderPathSchema = z.object({
   order_id: workordersPauseOrderPathOrderIdSchema,
@@ -88,4 +96,5 @@ export const workordersPauseOrderPathSchema = z.object({
 export const workordersPauseOrderHeadersSchema = z.object({
   "X-Barrels-Organisation":
     workordersPauseOrderHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": workordersPauseOrderHeaderIdempotencyKeySchema,
 });

@@ -1,13 +1,18 @@
 """Work order routes in the organisation zone (ADR-0025, ADR-0067)."""
 
+from collections.abc import Awaitable, Callable, Iterable
 from typing import Annotated, Any
+from uuid import UUID
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 
+from src import idempotency
+from src.auth import shown_names
 from src.dependencies import SessionDep
 from src.exceptions import AuthorizationError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations import grants
+from src.organisations.dependencies import OrgContext
 from src.pagination import PaginatedResponse, PaginationDep
 
 from . import dependencies as deps
@@ -15,6 +20,8 @@ from . import schedules, schemas, service
 from .models import (
     WorkOrder,
     WorkOrderAsset,
+    WorkOrderCheck,
+    WorkOrderLine,
     WorkOrderSchedule,
     WorkOrderStatus,
     WorkOrderTemplate,
@@ -25,19 +32,62 @@ READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**READ_ERRORS, **CONFLICT}
 
 
+type Names = dict[UUID, str | None]
+
+
+async def _names(session: SessionDep, ids: Iterable[UUID | None]) -> Names:
+    return await shown_names.names_of(session, {i for i in ids if i is not None})
+
+
+def _people(order: WorkOrder) -> tuple[UUID | None, ...]:
+    return (order.requested_by, order.assigned_to, order.completed_by, order.closed_by)
+
+
+def _name(names: Names, user_id: UUID | None) -> str | None:
+    return None if user_id is None else names.get(user_id)
+
+
+def _order(order: WorkOrder, names: Names) -> schemas.WorkOrderPublic:
+    view = schemas.WorkOrderPublic.model_validate(order, from_attributes=True)
+    view.requested_by_name = _name(names, order.requested_by)
+    view.assigned_to_name = _name(names, order.assigned_to)
+    view.completed_by_name = _name(names, order.completed_by)
+    view.closed_by_name = _name(names, order.closed_by)
+    return view
+
+
+def _check(check: WorkOrderCheck, names: Names) -> schemas.WorkOrderCheckPublic:
+    view = schemas.WorkOrderCheckPublic.model_validate(check, from_attributes=True)
+    view.done_by_name = _name(names, check.done_by)
+    return view
+
+
+def _line(line: WorkOrderLine, names: Names) -> schemas.WorkOrderLinePublic:
+    view = schemas.WorkOrderLinePublic.model_validate(line, from_attributes=True)
+    view.author_name = _name(names, line.author_id)
+    view.hidden_by_name = _name(names, line.hidden_by)
+    if line.hidden_at is not None:
+        view.text = view.part = None
+        view.minutes = view.quantity = None
+        view.file_id = None
+    return view
+
+
 async def _detail(session: SessionDep, order: WorkOrder) -> schemas.WorkOrderDetail:
     checks, lines = await service.details(session, order)
-    public = schemas.WorkOrderPublic.model_validate(order, from_attributes=True)
+    names = await _names(
+        session,
+        (
+            *_people(order),
+            *(c.done_by for c in checks),
+            *(line.author_id for line in lines),
+            *(line.hidden_by for line in lines),
+        ),
+    )
     return schemas.WorkOrderDetail(
-        **public.model_dump(),
-        checks=[
-            schemas.WorkOrderCheckPublic.model_validate(c, from_attributes=True)
-            for c in checks
-        ],
-        lines=[
-            schemas.WorkOrderLinePublic.model_validate(line, from_attributes=True)
-            for line in lines
-        ],
+        **_order(order, names).model_dump(),
+        checks=[_check(c, names) for c in checks],
+        lines=[_line(line, names) for line in lines],
     )
 
 
@@ -47,13 +97,50 @@ async def _saved(session: SessionDep, order: WorkOrder) -> schemas.WorkOrderDeta
     return view
 
 
+async def _once(
+    session: SessionDep,
+    response: Response,
+    org: OrgContext,
+    key: str,
+    order_id: str,
+    body: schemas.WorkOrderInput,
+    action: str,
+    work: Callable[[], Awaitable[WorkOrder]],
+) -> schemas.WorkOrderDetail:
+    """Do ``work`` once per person, order and key, then answer the order as it is now.
+
+    Only the order id is kept for a replay, so a line that is hidden later does not
+    live on in a stored answer. The replay is answered before the version is looked at.
+    """
+    await service.by_id(session, WorkOrder, org.organisation_id, order_id)
+
+    async def handler() -> idempotency.HandlerResult:
+        return status.HTTP_200_OK, {"order_id": (await work()).id}
+
+    result = await idempotency.run_idempotent(
+        session,
+        scope=f"workorders:{org.user.id}:{order_id}",
+        organisation_id=org.organisation_id,
+        key=key,
+        request_body={"action": action, **body.model_dump(mode="json")},
+        handler=handler,
+    )
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    order = await service.by_id(session, WorkOrder, org.organisation_id, order_id)
+    return await _saved(session, order)
+
+
 @router.get(
     "/org/orders",
     response_model=PaginatedResponse[schemas.WorkOrderPublic],
     status_code=status.HTTP_200_OK,
     summary="List work orders",
     operation_id="workordersListOrders",
-    description="Filter the board by status, personal assignment, lateness, asset, number or search text.",
+    description=(
+        "Filter by status (repeat it for several), own assignments, own reports, "
+        "lateness, asset, place, team, source, number or search text."
+    ),
     responses=READ_ERRORS,
 )
 async def list_orders(
@@ -61,29 +148,45 @@ async def list_orders(
     session: SessionDep,
     org: deps.OrderReader,
     pagination: PaginationDep,
-    status_filter: Annotated[WorkOrderStatus | None, Query(alias="status")] = None,
+    status_filter: Annotated[
+        list[WorkOrderStatus] | None, Query(alias="status", max_length=7)
+    ] = None,
     mine: bool = False,
+    reported_by_me: bool = False,
     late: bool = False,
     asset_id: Annotated[schemas.SearchText | None, Query(max_length=100)] = None,
     number: Annotated[schemas.SearchText | None, Query(max_length=30)] = None,
+    team: Annotated[schemas.SearchText | None, Query(max_length=100)] = None,
+    source_kind: Annotated[schemas.SearchText | None, Query(max_length=60)] = None,
+    source_id: Annotated[schemas.SearchText | None, Query(max_length=100)] = None,
+    place: Annotated[schemas.SearchText | None, Query(max_length=200)] = None,
+    place_kind: Annotated[schemas.SearchText | None, Query(max_length=60)] = None,
+    place_id: Annotated[schemas.SearchText | None, Query(max_length=100)] = None,
     q: Annotated[schemas.SearchText | None, Query(max_length=200)] = None,
 ) -> Any:
     rows, count = await service.list_orders(
         session,
         org.organisation_id,
         pagination,
-        status=status_filter,
+        status=status_filter or (),
         assignee=org.user.id if mine else None,
+        reporter=org.user.id if reported_by_me else None,
         late=late,
-        asset_id=asset_id,
-        number=number,
+        exact={
+            "asset_id": asset_id,
+            "number": number,
+            "team": team,
+            "source_kind": source_kind,
+            "source_id": source_id,
+            "place_kind": place_kind,
+            "place_id": place_id,
+        },
+        place=place,
         q=q,
     )
+    names = await _names(session, (i for row in rows for i in _people(row)))
     return PaginatedResponse(
-        data=[
-            schemas.WorkOrderPublic.model_validate(r, from_attributes=True)
-            for r in rows
-        ],
+        data=[_order(row, names) for row in rows],
         count=count,
         page=pagination.page,
         size=pagination.size,
@@ -100,7 +203,12 @@ async def list_orders(
     responses=WRITE_ERRORS,
 )
 async def report(
-    *, session: SessionDep, org: deps.Reporter, body: schemas.WorkOrderCreate
+    *,
+    session: SessionDep,
+    response: Response,
+    org: deps.Reporter,
+    key: idempotency.RequiredIdempotencyKey,
+    body: schemas.WorkOrderCreate,
 ) -> Any:
     # A report-only grant must not turn the response into a template or asset lookup.
     if body.template_id or body.asset_id:
@@ -109,8 +217,26 @@ async def report(
             body.asset_id and "workorders.assets.read" not in keys
         ):
             raise AuthorizationError()
-    order = await service.report(session, org.organisation_id, org.user.id, body)
-    return await _saved(session, order)
+
+    async def handler() -> idempotency.HandlerResult:
+        order = await service.report(session, org.organisation_id, org.user.id, body)
+        view = await _detail(session, order)
+        return status.HTTP_201_CREATED, view.model_dump(mode="json")
+
+    # The stored answer is replayed as it was: a reporter may not read what others
+    # added to the order since.
+    result = await idempotency.run_idempotent(
+        session,
+        scope=f"workorders:{org.user.id}:new",
+        organisation_id=org.organisation_id,
+        key=key,
+        request_body=body.model_dump(mode="json"),
+        handler=handler,
+    )
+    await session.commit()
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    return result.body
 
 
 @router.get(
@@ -135,7 +261,10 @@ async def get_order(
     response_model=schemas.WorkOrderDetail,
     status_code=status.HTTP_200_OK,
     summary="Assign a work order",
-    description="Assign open work to one active member or a team, or correct it before work starts.",
+    description=(
+        "Give open work to one active member or a team, or change who has it "
+        "until it is done. Work in progress or on hold keeps its status."
+    ),
     operation_id="workordersAssignOrder",
     responses=WRITE_ERRORS,
 )
@@ -146,15 +275,54 @@ async def assign(
     order_id: str,
     body: schemas.WorkOrderAssignment,
 ) -> Any:
-    order = await service.change_status(
-        session,
-        org.organisation_id,
-        order_id,
-        body.version,
-        WorkOrderStatus.ASSIGNED,
-        assignment=body,
+    order = await service.assign(
+        session, org.organisation_id, order_id, org.user.id, body
     )
     return await _saved(session, order)
+
+
+@router.patch(
+    "/org/orders/{order_id}/details",
+    response_model=schemas.WorkOrderDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Change the title, priority or due time",
+    description="A field left out stays as it is. A null `due_at` clears the due time.",
+    operation_id="workordersEditOrder",
+    responses=WRITE_ERRORS,
+)
+async def edit_order(
+    *,
+    session: SessionDep,
+    org: deps.Editor,
+    order_id: str,
+    body: schemas.WorkOrderEdit,
+) -> Any:
+    order = await service.edit(session, org.organisation_id, order_id, body)
+    return await _saved(session, order)
+
+
+@router.get(
+    "/org/assignees",
+    response_model=PaginatedResponse[schemas.WorkOrderAssigneePublic],
+    status_code=status.HTTP_200_OK,
+    summary="List people an order can be assigned to",
+    description="Active members of the organisation: account id and name only.",
+    operation_id="workordersListAssignees",
+    responses=READ_ERRORS,
+)
+async def list_assignees(
+    *, session: SessionDep, org: deps.Assigner, pagination: PaginationDep
+) -> Any:
+    people, count = await service.assignees(session, org.organisation_id, pagination)
+    return PaginatedResponse(
+        data=[
+            schemas.WorkOrderAssigneePublic(user_id=user_id, name=name)
+            for user_id, name in people
+        ],
+        count=count,
+        page=pagination.page,
+        size=pagination.size,
+    )
 
 
 @router.post(
@@ -169,18 +337,18 @@ async def assign(
 async def start(
     *,
     session: SessionDep,
+    response: Response,
     org: deps.Starter,
+    key: idempotency.RequiredIdempotencyKey,
     order_id: str,
     body: schemas.WorkOrderVersion,
 ) -> Any:
-    order = await service.change_status(
-        session,
-        org.organisation_id,
-        order_id,
-        body.version,
-        WorkOrderStatus.IN_PROGRESS,
-    )
-    return await _saved(session, order)
+    async def work() -> WorkOrder:
+        return await service.start(
+            session, org.organisation_id, order_id, body.version, org.user.id
+        )
+
+    return await _once(session, response, org, key, order_id, body, "start", work)
 
 
 @router.post(
@@ -188,21 +356,25 @@ async def start(
     response_model=schemas.WorkOrderDetail,
     status_code=status.HTTP_200_OK,
     summary="Put work in progress on hold",
-    description="Change the status to `waiting` at the supplied order version.",
+    description="Change the status to `waiting`, with the reason and the day it may go on.",
     operation_id="workordersPauseOrder",
     responses=WRITE_ERRORS,
 )
 async def pause(
     *,
     session: SessionDep,
+    response: Response,
     org: deps.Pauser,
+    key: idempotency.RequiredIdempotencyKey,
     order_id: str,
-    body: schemas.WorkOrderVersion,
+    body: schemas.WorkOrderPause,
 ) -> Any:
-    order = await service.change_status(
-        session, org.organisation_id, order_id, body.version, WorkOrderStatus.WAITING
-    )
-    return await _saved(session, order)
+    async def work() -> WorkOrder:
+        return await service.pause(
+            session, org.organisation_id, order_id, org.user.id, body
+        )
+
+    return await _once(session, response, org, key, order_id, body, "pause", work)
 
 
 @router.post(
@@ -217,14 +389,23 @@ async def pause(
 async def complete(
     *,
     session: SessionDep,
+    response: Response,
     org: deps.Finisher,
+    key: idempotency.RequiredIdempotencyKey,
     order_id: str,
     body: schemas.WorkOrderVersion,
 ) -> Any:
-    order = await service.change_status(
-        session, org.organisation_id, order_id, body.version, WorkOrderStatus.DONE
-    )
-    return await _saved(session, order)
+    async def work() -> WorkOrder:
+        return await service.change_status(
+            session,
+            org.organisation_id,
+            order_id,
+            body.version,
+            WorkOrderStatus.DONE,
+            actor_id=org.user.id,
+        )
+
+    return await _once(session, response, org, key, order_id, body, "complete", work)
 
 
 @router.post(
@@ -232,21 +413,65 @@ async def complete(
     response_model=schemas.WorkOrderDetail,
     status_code=status.HTTP_200_OK,
     summary="Lock a completed order",
-    description="Change the status to `closed` at the supplied order version.",
+    description=(
+        "Confirm done work and lock the order. The person who completed it is refused "
+        "(403 with `code` `completed_by_you`)."
+    ),
     operation_id="workordersCloseOrder",
-    responses=WRITE_ERRORS,
+    responses=WRITE_ERRORS
+    | {
+        403: {
+            "model": schemas.WorkOrderCloseRefusal,
+            "description": "Permission missing, or the caller completed this work",
+        }
+    },
 )
 async def close(
     *,
     session: SessionDep,
+    response: Response,
     org: deps.Closer,
+    key: idempotency.RequiredIdempotencyKey,
     order_id: str,
     body: schemas.WorkOrderVersion,
 ) -> Any:
-    order = await service.change_status(
-        session, org.organisation_id, order_id, body.version, WorkOrderStatus.CLOSED
-    )
-    return await _saved(session, order)
+    async def work() -> WorkOrder:
+        return await service.change_status(
+            session,
+            org.organisation_id,
+            order_id,
+            body.version,
+            WorkOrderStatus.CLOSED,
+            actor_id=org.user.id,
+        )
+
+    return await _once(session, response, org, key, order_id, body, "close", work)
+
+
+@router.post(
+    "/org/orders/{order_id}/resume",
+    response_model=schemas.WorkOrderDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Send done work back",
+    description="Done work that is not right goes back to `in_progress`. The reason joins the lines.",
+    operation_id="workordersSendBackOrder",
+    responses=WRITE_ERRORS,
+)
+async def send_back(
+    *,
+    session: SessionDep,
+    response: Response,
+    org: deps.Closer,
+    key: idempotency.RequiredIdempotencyKey,
+    order_id: str,
+    body: schemas.WorkOrderReason,
+) -> Any:
+    async def work() -> WorkOrder:
+        return await service.send_back(
+            session, org.organisation_id, order_id, org.user.id, body
+        )
+
+    return await _once(session, response, org, key, order_id, body, "send-back", work)
 
 
 @router.post(
@@ -254,21 +479,30 @@ async def close(
     response_model=schemas.WorkOrderDetail,
     status_code=status.HTTP_200_OK,
     summary="Return closed work to the board without an assignment",
-    description="Change the status to `open` at the supplied order version.",
+    description="Change the status to `open`. The assignment and the checklist ticks are cleared.",
     operation_id="workordersReopenOrder",
     responses=WRITE_ERRORS,
 )
 async def reopen(
     *,
     session: SessionDep,
+    response: Response,
     org: deps.Reopener,
+    key: idempotency.RequiredIdempotencyKey,
     order_id: str,
     body: schemas.WorkOrderVersion,
 ) -> Any:
-    order = await service.change_status(
-        session, org.organisation_id, order_id, body.version, WorkOrderStatus.OPEN
-    )
-    return await _saved(session, order)
+    async def work() -> WorkOrder:
+        return await service.change_status(
+            session,
+            org.organisation_id,
+            order_id,
+            body.version,
+            WorkOrderStatus.OPEN,
+            actor_id=org.user.id,
+        )
+
+    return await _once(session, response, org, key, order_id, body, "reopen", work)
 
 
 @router.post(
@@ -276,21 +510,31 @@ async def reopen(
     response_model=schemas.WorkOrderDetail,
     status_code=status.HTTP_200_OK,
     summary="Cancel outstanding work",
-    description="Change the status to `cancelled` at the supplied order version.",
+    description="Change the status to `cancelled`. The module that asked for the order hears the reason.",
     operation_id="workordersCancelOrder",
     responses=WRITE_ERRORS,
 )
 async def cancel(
     *,
     session: SessionDep,
+    response: Response,
     org: deps.Canceller,
+    key: idempotency.RequiredIdempotencyKey,
     order_id: str,
-    body: schemas.WorkOrderVersion,
+    body: schemas.WorkOrderReason,
 ) -> Any:
-    order = await service.change_status(
-        session, org.organisation_id, order_id, body.version, WorkOrderStatus.CANCELLED
-    )
-    return await _saved(session, order)
+    async def work() -> WorkOrder:
+        return await service.change_status(
+            session,
+            org.organisation_id,
+            order_id,
+            body.version,
+            WorkOrderStatus.CANCELLED,
+            actor_id=org.user.id,
+            reason=body.reason,
+        )
+
+    return await _once(session, response, org, key, order_id, body, "cancel", work)
 
 
 @router.patch(
@@ -321,21 +565,25 @@ async def tick(
     response_model=schemas.WorkOrderDetail,
     status_code=status.HTTP_200_OK,
     summary="Append a comment",
-    description="Append to the order history at the supplied version.",
+    description="Append to the order history. Needs no version and does not raise it.",
     operation_id="workordersCreateComment",
     responses=WRITE_ERRORS,
 )
 async def add_comment(
     *,
     session: SessionDep,
+    response: Response,
     org: deps.Commenter,
+    key: idempotency.RequiredIdempotencyKey,
     order_id: str,
     body: schemas.WorkOrderCommentCreate,
 ) -> Any:
-    order = await service.append_line(
-        session, org.organisation_id, order_id, org.user.id, body
-    )
-    return await _saved(session, order)
+    async def work() -> WorkOrder:
+        return await service.append_line(
+            session, org.organisation_id, order_id, org.user.id, body
+        )
+
+    return await _once(session, response, org, key, order_id, body, "comment", work)
 
 
 @router.post(
@@ -343,21 +591,62 @@ async def add_comment(
     response_model=schemas.WorkOrderDetail,
     status_code=status.HTTP_200_OK,
     summary="Record time spent or a part used",
-    description="Append to the order history at the supplied version.",
+    description="Append to the order history. Needs no version and does not raise it.",
     operation_id="workordersCreateLine",
     responses=WRITE_ERRORS,
 )
 async def add_line(
     *,
     session: SessionDep,
+    response: Response,
     org: deps.LineWriter,
+    key: idempotency.RequiredIdempotencyKey,
     order_id: str,
     body: schemas.WorkOrderLineCreate,
 ) -> Any:
-    order = await service.append_line(
-        session, org.organisation_id, order_id, org.user.id, body
+    async def work() -> WorkOrder:
+        return await service.append_line(
+            session, org.organisation_id, order_id, org.user.id, body
+        )
+
+    return await _once(session, response, org, key, order_id, body, "line", work)
+
+
+@router.post(
+    "/org/orders/{order_id}/lines/{line_id}/hide",
+    response_model=schemas.WorkOrderDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Hide a line and detach its photo",
+    description=(
+        "The line stays in place without its content, with who hid it and why. Works "
+        "on a locked order too, and cannot be undone."
+    ),
+    operation_id="workordersHideLine",
+    responses=WRITE_ERRORS,
+)
+async def hide_line(
+    *,
+    session: SessionDep,
+    response: Response,
+    org: deps.LineHider,
+    key: idempotency.RequiredIdempotencyKey,
+    order_id: str,
+    line_id: str,
+    body: schemas.WorkOrderLineHide,
+) -> Any:
+    async def work() -> WorkOrder:
+        return await service.hide_line(
+            session,
+            org.organisation_id,
+            order_id,
+            line_id,
+            org.user.id,
+            body.reason,
+        )
+
+    return await _once(
+        session, response, org, key, order_id, body, f"hide:{line_id}", work
     )
-    return await _saved(session, order)
 
 
 @router.post(
@@ -365,21 +654,25 @@ async def add_line(
     response_model=schemas.WorkOrderDetail,
     status_code=status.HTTP_200_OK,
     summary="Attach a completed workorder-photo upload",
-    description="Append to the order history at the supplied version.",
+    description="Append to the order history. Needs no version and does not raise it.",
     operation_id="workordersCreatePhoto",
     responses=WRITE_ERRORS,
 )
 async def add_photo(
     *,
     session: SessionDep,
+    response: Response,
     org: deps.PhotoWriter,
+    key: idempotency.RequiredIdempotencyKey,
     order_id: str,
     body: schemas.WorkOrderPhotoCreate,
 ) -> Any:
-    order = await service.append_line(
-        session, org.organisation_id, order_id, org.user.id, body
-    )
-    return await _saved(session, order)
+    async def work() -> WorkOrder:
+        return await service.append_line(
+            session, org.organisation_id, order_id, org.user.id, body
+        )
+
+    return await _once(session, response, org, key, order_id, body, "photo", work)
 
 
 @router.get(

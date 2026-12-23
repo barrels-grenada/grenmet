@@ -16,4 +16,6 @@ export type WorkOrderCheckPublic = {
   id: string;
   position: number;
   done_by: string | null;
+  done_by_name?: string | null;
+  done_at: string | null;
 };

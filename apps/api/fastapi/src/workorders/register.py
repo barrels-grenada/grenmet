@@ -9,7 +9,6 @@ def _key(action: str, description: str) -> PermissionDef:
         description,
         binding="organisation",
         entitlement="workorders",
-        grant_only=True,
     )
 
 
@@ -32,15 +31,17 @@ DOMAIN = Domain(
         _key("orders.report", "Report a maintenance need"),
         _key("orders.read", "Read work orders"),
         _key("orders.assign", "Assign a work order"),
+        _key("orders.edit", "Change the title, priority or due time"),
         _key("orders.start", "Start or resume work"),
         _key("orders.pause", "Put work on hold"),
         _key("orders.complete", "Mark work done"),
-        _key("orders.close", "Close completed work"),
+        _key("orders.close", "Close completed work or send it back"),
         _key("orders.reopen", "Reopen closed work"),
         _key("orders.cancel", "Cancel outstanding work"),
         _key("checks.tick", "Mark checklist items"),
         _key("comments.create", "Comment on work orders"),
         _key("lines.create", "Record time or parts"),
+        _key("lines.hide", "Hide a line and detach its photo"),
         _key("photos.attach", "Attach maintenance photos"),
         _key("assets.read", "Read the asset register"),
         _key("assets.create", "Register assets"),

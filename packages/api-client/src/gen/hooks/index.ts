@@ -5945,6 +5945,11 @@ export {
   workordersCreateTemplateMutationKey,
   workordersCreateTemplateMutationOptions,
 } from "./useWorkordersCreateTemplate.js";
+export {
+  useWorkordersEditOrder,
+  workordersEditOrderMutationKey,
+  workordersEditOrderMutationOptions,
+} from "./useWorkordersEditOrder.js";
 export type { WorkordersGetAssetQueryKey } from "./useWorkordersGetAsset.js";
 export {
   useWorkordersGetAsset,
@@ -5963,12 +5968,23 @@ export {
   workordersGetOrderQueryKey,
   workordersGetOrderQueryOptions,
 } from "./useWorkordersGetOrder.js";
+export {
+  useWorkordersHideLine,
+  workordersHideLineMutationKey,
+  workordersHideLineMutationOptions,
+} from "./useWorkordersHideLine.js";
 export type { WorkordersListAssetsQueryKey } from "./useWorkordersListAssets.js";
 export {
   useWorkordersListAssets,
   workordersListAssetsQueryKey,
   workordersListAssetsQueryOptions,
 } from "./useWorkordersListAssets.js";
+export type { WorkordersListAssigneesQueryKey } from "./useWorkordersListAssignees.js";
+export {
+  useWorkordersListAssignees,
+  workordersListAssigneesQueryKey,
+  workordersListAssigneesQueryOptions,
+} from "./useWorkordersListAssignees.js";
 export type { WorkordersListOrdersQueryKey } from "./useWorkordersListOrders.js";
 export {
   useWorkordersListOrders,
@@ -5997,6 +6013,11 @@ export {
   workordersReopenOrderMutationKey,
   workordersReopenOrderMutationOptions,
 } from "./useWorkordersReopenOrder.js";
+export {
+  useWorkordersSendBackOrder,
+  workordersSendBackOrderMutationKey,
+  workordersSendBackOrderMutationOptions,
+} from "./useWorkordersSendBackOrder.js";
 export {
   useWorkordersStartOrder,
   workordersStartOrderMutationKey,

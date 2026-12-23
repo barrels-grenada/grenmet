@@ -12,6 +12,7 @@ import {
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkOrderCloseRefusal } from "../models/WorkOrderCloseRefusal.js";
 import type { WorkOrderDetail } from "../models/WorkOrderDetail.js";
 import type { WorkOrderVersion } from "../models/WorkOrderVersion.js";
 
@@ -19,7 +20,7 @@ type WorkordersCloseOrderResponses = {
   "200": WorkOrderDetail;
   "400": ApiError;
   "401": ApiError;
-  "403": ApiError;
+  "403": WorkOrderCloseRefusal;
   "404": ApiError;
   "409": ApiError;
   "422": ValidationErrorResponse;
@@ -27,7 +28,7 @@ type WorkordersCloseOrderResponses = {
 
 /**
  * `POST /api/v1/workorders/org/orders/{order_id}/close`
- * @description Change the status to `closed` at the supplied order version.
+ * @description Confirm done work and lock the order. The person who completed it is refused (403 with `code` `completed_by_you`).
  * @summary Lock a completed order
  */
 export function workordersCloseOrder<ThrowOnError extends boolean = true>(
@@ -40,6 +41,7 @@ export function workordersCloseOrder<ThrowOnError extends boolean = true>(
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

@@ -13,7 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 import type { WorkOrderDetail } from "../models/WorkOrderDetail.js";
-import type { WorkOrderVersion } from "../models/WorkOrderVersion.js";
+import type { WorkOrderReason } from "../models/WorkOrderReason.js";
 
 type WorkordersCancelOrderResponses = {
   "200": WorkOrderDetail;
@@ -27,19 +27,20 @@ type WorkordersCancelOrderResponses = {
 
 /**
  * `POST /api/v1/workorders/org/orders/{order_id}/cancel`
- * @description Change the status to `cancelled` at the supplied order version.
+ * @description Change the status to `cancelled`. The module that asked for the order hears the reason.
  * @summary Cancel outstanding work
  */
 export function workordersCancelOrder<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: WorkOrderVersion;
+      body: WorkOrderReason;
       path: {
         order_id: string;
       };
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

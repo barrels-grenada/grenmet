@@ -1,6 +1,6 @@
 """Preventive work is due on the organisation's Grenada calendar."""
 
-from datetime import date, time
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,7 +11,6 @@ from src.organisations.models import (
     OrganisationStatus,
     PlatformOrganisation,
 )
-from src.utils.timezones import GRENADA, local_to_utc
 
 from . import dates, schemas, service
 from .models import WorkOrderAsset, WorkOrderSchedule, WorkOrderTemplate
@@ -105,7 +104,7 @@ async def generate_due(session: AsyncSession, *, today: date) -> int:
             asset_id=schedule.asset_id,
             schedule_id=schedule.id,
             scheduled_for=schedule.next_due,
-            due_at=local_to_utc(schedule.next_due, time(23, 59, 59), GRENADA),
+            due_at=dates.end_of_day(schedule.next_due),
         )
         schedule.next_due = dates.next_date(
             schedule.first_due,

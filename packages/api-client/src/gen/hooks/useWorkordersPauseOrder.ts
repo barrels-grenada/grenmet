@@ -14,16 +14,17 @@ import { workordersPauseOrder } from "../clients/workordersPauseOrder.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 import type { WorkOrderDetail } from "../models/WorkOrderDetail.js";
-import type { WorkOrderVersion } from "../models/WorkOrderVersion.js";
+import type { WorkOrderPause } from "../models/WorkOrderPause.js";
 
 type WorkordersPauseOrderOptions = {
-  body: WorkOrderVersion;
+  body: WorkOrderPause;
   path: {
     order_id: string;
   };
   query?: never;
   headers?: {
     "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
   };
 };
 
@@ -67,7 +68,7 @@ export function workordersPauseOrderMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/workorders/org/orders/{order_id}/pause`
- * @description Change the status to `waiting` at the supplied order version.
+ * @description Change the status to `waiting`, with the reason and the day it may go on.
  * @summary Put work in progress on hold
  */
 export function useWorkordersPauseOrder<TContext>(

@@ -5,7 +5,7 @@ resolved. The global checks (``has_permission`` and friends) deny those keys on
 purpose (``auth.policy.is_organisation_bound``); a member's keys come from:
 
 * the implicit bundle of their ``MembershipRole`` (owner and admin hold every
-  organisation key except grant-only keys; member holds none),
+  organisation key of every product; member holds none),
 * plus the bundles of their live ``org.membership_grant`` rows,
 * intersected with the products the organisation is entitled to.
 
@@ -28,11 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.models import User
-from src.auth.permissions import (
-    ALL_PERMISSION_KEYS,
-    DECLARED_PERMISSIONS,
-    ORGANISATION_BOUND_KEYS,
-)
+from src.auth.permissions import ALL_PERMISSION_KEYS, ORGANISATION_BOUND_KEYS
 from src.exceptions import AppException
 from src.organisations import api_key_scopes, product_hooks, role_bundles
 from src.organisations.exceptions import (
@@ -69,9 +65,6 @@ logger = logging.getLogger(__name__)
 _PRODUCT_KEYS: frozenset[str] = frozenset(
     ORGANISATION_BOUND_KEYS - set(api_key_scopes.declared_scopes())
 )
-
-
-_GRANT_ONLY = frozenset(p.key for p in DECLARED_PERMISSIONS if p.grant_only)
 
 
 def product_keys() -> frozenset[str]:
@@ -126,7 +119,7 @@ async def effective_keys(
         return frozenset()
     keys: set[str] = set()
     if membership.role in (MembershipRole.OWNER.value, MembershipRole.ADMIN.value):
-        keys |= product_keys() - _GRANT_ONLY
+        keys |= product_keys()
     role_keys = await session.scalars(
         select(MembershipGrant.role_key).where(
             MembershipGrant.membership_id == membership.id,
@@ -162,14 +155,7 @@ async def has_org_permission(
 
 
 def required_keys(bundle: frozenset[str]) -> set[str]:
-    # Work order team administration confers delegation only. A separate member
-    # grants the first data role, and the self-grant restriction still applies.
-    delegable = {
-        key
-        for key in bundle & _GRANT_ONLY
-        if role_bundles.product_of_key(key) == "workorders"
-    }
-    return set(bundle - delegable) | {
+    return set(bundle) | {
         f"{role_bundles.product_of_key(key)}.team.manage" for key in bundle
     }
 
@@ -177,7 +163,7 @@ def required_keys(bundle: frozenset[str]) -> set[str]:
 async def _require_may_change(
     session: AsyncSession, context: OrgContext, bundle: frozenset[str]
 ) -> None:
-    """The grantor holds the required keys, including each product's team-manage key."""
+    """The grantor holds every key in the bundle and each product's team-manage key."""
     required = required_keys(bundle)
     held = await effective_keys(session, membership=context.membership)
     if not required <= held:

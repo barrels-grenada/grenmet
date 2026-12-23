@@ -5,11 +5,6 @@
 
 export type WorkOrderPhotoCreate = {
   /**
-   * @minimum 1
-   * @maximum 2147483647
-   */
-  version: number;
-  /**
    * Format: `uuid`
    */
   file_id: string;

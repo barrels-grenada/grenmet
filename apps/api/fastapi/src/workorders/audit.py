@@ -19,6 +19,8 @@ def register() -> None:
                 "place_kind",
                 "place_id",
                 "source_kind",
+                "waiting_reason",
+                "cancel_reason",
             ),
         ),
         (
@@ -32,7 +34,7 @@ def register() -> None:
             ("title", "description", "category", "checks"),
         ),
         (models.WorkOrderSchedule, "work_order_schedule", ("place",)),
-        (models.WorkOrderLine, "work_order_line", ("text", "part")),
+        (models.WorkOrderLine, "work_order_line", ("text", "part", "hidden_reason")),
         (models.WorkOrderCheck, "work_order_check", ("label",)),
     ):
         registry.track(

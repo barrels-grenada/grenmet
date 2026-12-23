@@ -121,8 +121,16 @@ def upgrade() -> None:
         sa.Column("due_at", sa.DateTime(), nullable=True),
         sa.Column("status", sa.String(length=20), nullable=False),
         sa.Column("version", sa.Integer(), nullable=False),
+        sa.Column("waiting_reason", sa.String(length=500), nullable=True),
+        sa.Column("waiting_until", sa.Date(), nullable=True),
+        sa.Column("completed_by", sa.Uuid(), nullable=True),
+        sa.Column("completed_at", sa.DateTime(), nullable=True),
+        sa.Column("closed_by", sa.Uuid(), nullable=True),
+        sa.Column("closed_at", sa.DateTime(), nullable=True),
+        sa.Column("cancel_reason", sa.String(length=500), nullable=True),
         sa.Column("source_kind", sa.String(length=60), nullable=True),
         sa.Column("source_id", sa.String(length=100), nullable=True),
+        sa.Column("request_id", sa.String(length=100), nullable=True),
         sa.Column("schedule_id", sa.String(length=100), nullable=True),
         sa.Column("scheduled_for", sa.Date(), nullable=True),
         sa.Column("id", sa.String(length=100), nullable=False),
@@ -165,9 +173,6 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("work_order_pkey")),
         sa.UniqueConstraint("organisation_id", "number", name="wo_number_key"),
-        sa.UniqueConstraint(
-            "organisation_id", "source_kind", "source_id", name="wo_source_key"
-        ),
         sa.UniqueConstraint("schedule_id", "scheduled_for", name="wo_occurrence_key"),
         schema="workorders",
     )
@@ -178,6 +183,7 @@ def upgrade() -> None:
         sa.Column("label", sa.String(length=200), nullable=False),
         sa.Column("required", sa.Boolean(), nullable=False),
         sa.Column("done_by", sa.Uuid(), nullable=True),
+        sa.Column("done_at", sa.DateTime(), nullable=True),
         sa.Column("id", sa.String(length=100), nullable=False),
         sa.Column("organisation_id", sa.String(length=100), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
@@ -207,6 +213,10 @@ def upgrade() -> None:
         sa.Column("part", sa.String(length=200), nullable=True),
         sa.Column("quantity", sa.Integer(), nullable=True),
         sa.Column("file_id", sa.Uuid(), nullable=True),
+        sa.Column("returned", sa.Boolean(), nullable=False),
+        sa.Column("hidden_by", sa.Uuid(), nullable=True),
+        sa.Column("hidden_at", sa.DateTime(), nullable=True),
+        sa.Column("hidden_reason", sa.String(length=500), nullable=True),
         sa.Column("id", sa.String(length=100), nullable=False),
         sa.Column("organisation_id", sa.String(length=100), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
@@ -300,6 +310,58 @@ def upgrade() -> None:
         unique=False,
         schema="workorders",
     )
+    op.create_index(
+        "wo_source_idx",
+        "work_order",
+        ["organisation_id", "source_kind", "source_id"],
+        unique=False,
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_unfinished_source_key",
+        "work_order",
+        ["organisation_id", "source_kind", "source_id"],
+        unique=True,
+        schema="workorders",
+        postgresql_where=sa.text("status NOT IN ('closed','cancelled')"),
+    )
+    op.create_table(
+        "source_request",
+        sa.Column("source_kind", sa.String(length=60), nullable=False),
+        sa.Column("source_id", sa.String(length=100), nullable=False),
+        sa.Column("request_id", sa.String(length=100), nullable=False),
+        sa.Column("order_id", sa.String(length=100), nullable=True),
+        sa.Column("id", sa.String(length=100), nullable=False),
+        sa.Column("organisation_id", sa.String(length=100), nullable=False),
+        sa.Column("created_at", sa.DateTime(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["order_id"],
+            ["workorders.work_order.id"],
+            name=op.f("source_request_order_id_fkey"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["organisation_id"],
+            ["org.organisation.id"],
+            name=op.f("source_request_organisation_id_fkey"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("source_request_pkey")),
+        sa.UniqueConstraint(
+            "organisation_id",
+            "source_kind",
+            "source_id",
+            "request_id",
+            name="wo_request_key",
+        ),
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_request_order_idx",
+        "source_request",
+        ["order_id"],
+        unique=False,
+        schema="workorders",
+    )
 
 
 def downgrade() -> None:
@@ -316,6 +378,7 @@ def downgrade() -> None:
     op.drop_index("wo_asset_idx", table_name="work_order", schema="workorders")
     op.drop_index("wo_schedule_due_idx", table_name="schedule", schema="workorders")
     op.drop_index("wo_template_org_idx", table_name="template", schema="workorders")
+    op.drop_table("source_request", schema="workorders")
     op.drop_table("line", schema="workorders")
     op.drop_table("order_check", schema="workorders")
     op.drop_table("work_order", schema="workorders")

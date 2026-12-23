@@ -1,14 +1,21 @@
 """Calendar recurrence anchored to the first Grenada date."""
 
 from calendar import monthrange
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from enum import Enum
+
+from src.utils.timezones import GRENADA, local_to_utc
 
 
 class WorkOrderPeriod(str, Enum):
     DAYS = "days"
     WEEKS = "weeks"
     MONTHS = "months"
+
+
+def end_of_day(day: date) -> datetime:
+    """The last second of a Grenada day, in UTC."""
+    return local_to_utc(day, time(23, 59, 59), GRENADA)
 
 
 def next_date(first: date, today: date, every: int, unit: WorkOrderPeriod) -> date:

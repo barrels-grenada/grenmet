@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
+import { workOrderCloseRefusalSchema } from "./workOrderCloseRefusalSchema.js";
 import { workOrderDetailSchema } from "./workOrderDetailSchema.js";
 import { workOrderVersionSchema } from "./workOrderVersionSchema.js";
 
@@ -20,6 +21,14 @@ export const workordersCloseOrderPathOrderIdSchema = z.string();
  */
 export const workordersCloseOrderHeaderXBarrelsOrganisationSchema = z
   .union([z.string(), z.null().nullable()])
+  .optional();
+
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
+export const workordersCloseOrderHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
   .optional();
 
 /**
@@ -40,10 +49,10 @@ export const workordersCloseOrderStatus400Schema = apiErrorSchema;
 export const workordersCloseOrderStatus401Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * WorkOrderCloseRefusal
+ * ``code`` is set when the person who completed the work tries to confirm it.
  */
-export const workordersCloseOrderStatus403Schema = apiErrorSchema;
+export const workordersCloseOrderStatus403Schema = workOrderCloseRefusalSchema;
 
 /**
  * ApiError
@@ -88,4 +97,5 @@ export const workordersCloseOrderPathSchema = z.object({
 export const workordersCloseOrderHeadersSchema = z.object({
   "X-Barrels-Organisation":
     workordersCloseOrderHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": workordersCloseOrderHeaderIdempotencyKeySchema,
 });

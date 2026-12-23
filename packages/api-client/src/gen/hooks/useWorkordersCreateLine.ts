@@ -24,6 +24,7 @@ type WorkordersCreateLineOptions = {
   query?: never;
   headers?: {
     "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
   };
 };
 
@@ -67,7 +68,7 @@ export function workordersCreateLineMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/workorders/org/orders/{order_id}/lines`
- * @description Append to the order history at the supplied version.
+ * @description Append to the order history. Needs no version and does not raise it.
  * @summary Record time spent or a part used
  */
 export function useWorkordersCreateLine<TContext>(

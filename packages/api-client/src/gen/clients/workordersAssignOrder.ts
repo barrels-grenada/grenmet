@@ -27,7 +27,7 @@ type WorkordersAssignOrderResponses = {
 
 /**
  * `PATCH /api/v1/workorders/org/orders/{order_id}`
- * @description Assign open work to one active member or a team, or correct it before work starts.
+ * @description Give open work to one active member or a team, or change who has it until it is done. Work in progress or on hold keeps its status.
  * @summary Assign a work order
  */
 export function workordersAssignOrder<ThrowOnError extends boolean = true>(

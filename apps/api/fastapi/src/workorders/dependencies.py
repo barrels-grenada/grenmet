@@ -1,4 +1,4 @@
-"""Account sessions with explicit organisation grants."""
+"""Account sessions with one organisation key per action."""
 
 from typing import Annotated
 
@@ -14,6 +14,12 @@ Reporter = Annotated[
 ]
 Assigner = Annotated[
     OrgContext, Depends(require_org_permission("workorders.orders.assign"))
+]
+Editor = Annotated[
+    OrgContext, Depends(require_org_permission("workorders.orders.edit"))
+]
+LineHider = Annotated[
+    OrgContext, Depends(require_org_permission("workorders.lines.hide"))
 ]
 Starter = Annotated[
     OrgContext, Depends(require_org_permission("workorders.orders.start"))

@@ -18,6 +18,14 @@ export const workordersCreateOrderHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
+export const workordersCreateOrderHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * WorkOrderDetail
  */
 export const workordersCreateOrderStatus201Schema = workOrderDetailSchema;
@@ -79,4 +87,5 @@ export const workordersCreateOrderBodySchema = workOrderCreateSchema;
 export const workordersCreateOrderHeadersSchema = z.object({
   "X-Barrels-Organisation":
     workordersCreateOrderHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": workordersCreateOrderHeaderIdempotencyKeySchema,
 });

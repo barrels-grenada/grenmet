@@ -78,13 +78,57 @@ export const workOrderDetailSchema = z.strictObject({
    */
   requested_by: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Requested By Name
+   */
+  requested_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Assigned To
    */
   assigned_to: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Assigned To Name
+   */
+  assigned_to_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Team
    */
   team: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Waiting Reason
+   */
+  waiting_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Waiting Until
+   */
+  waiting_until: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Completed By
+   */
+  completed_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Completed By Name
+   */
+  completed_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Completed At
+   */
+  completed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Closed By
+   */
+  closed_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Closed By Name
+   */
+  closed_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Closed At
+   */
+  closed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Cancel Reason
+   */
+  cancel_reason: z.union([z.string(), z.null().nullable()]),
   /**
    * WorkOrderStatus
    */

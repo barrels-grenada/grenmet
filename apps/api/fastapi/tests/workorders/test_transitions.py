@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 
 from src.workorders.exceptions import WorkOrderConflictError
@@ -10,18 +12,18 @@ from src.workorders.transitions import move_order
 def test_every_move(start: WorkOrderStatus, target: WorkOrderStatus) -> None:
     allowed = {
         "open": {"assigned", "cancelled"},
-        "assigned": {"assigned", "in_progress", "cancelled"},
+        "assigned": {"in_progress", "cancelled"},
         "in_progress": {"waiting", "done", "cancelled"},
         "waiting": {"in_progress", "cancelled"},
-        "done": {"closed"},
+        "done": {"closed", "in_progress"},
         "closed": {"open"},
         "cancelled": set(),
     }
     order = WorkOrder(status=start.value)
     if target.value in allowed[start.value]:
-        move_order(order, target)
+        move_order(order, target, actor_id=uuid.uuid4())
         assert order.status == target.value
     else:
         with pytest.raises(WorkOrderConflictError):
-            move_order(order, target)
+            move_order(order, target, actor_id=uuid.uuid4())
         assert order.status == start.value

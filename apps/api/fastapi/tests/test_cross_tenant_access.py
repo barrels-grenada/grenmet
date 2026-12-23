@@ -931,7 +931,8 @@ async def _made(
     """POST as A's owner (or ``by``, a member of A) and return the record made."""
     response = await w.client.post(
         f"{API}{path}",
-        headers=headers_for(by or w.a.owner, w.a.org_id),
+        headers=headers_for(by or w.a.owner, w.a.org_id)
+        | {"Idempotency-Key": f"made-{uuid.uuid4().hex}"},
         json=body,
     )
     assert response.status_code in {200, 201}, response.text
@@ -1248,10 +1249,6 @@ async def taf_issued(w: World) -> Params:
 
 
 async def maintenance(w: World) -> Params:
-    from tests.incidents.test_attachments_and_links import _grant
-
-    for tenant in (w.a, w.b):
-        await _grant(w.db, tenant.org_id, tenant.owner, "workorders-manager")
     asset = await _made(
         w,
         "/workorders/org/assets",
@@ -1278,8 +1275,12 @@ async def maintenance(w: World) -> Params:
         "/workorders/org/orders",
         {"title": "Inspect light", "place": "Gate", "template_id": template["id"]},
     )
+    noted = await _made(
+        w, f"/workorders/org/orders/{order['id']}/comments", {"text": "Checked"}
+    )
     return {
         "order_id": order["id"],
+        "line_id": noted["lines"][0]["id"],
         "check_id": order["checks"][0]["id"],
         "code": asset["code"],
         "asset_id": asset["id"],
@@ -1298,8 +1299,11 @@ def work_at(*actions: str) -> Factory:
             json={"version": 1, "team": "Maintenance"},
         )
         assert response.status_code == 200, response.text
+        officer = await _member_with(w, w.a, "workorders-officer")
         for version, action in enumerate(actions, start=2):
-            await _made(w, f"{path}/{action}", {"version": version})
+            # Somebody else completes the work, so the owner may close it.
+            by = None if action == "close" else officer
+            await _made(w, f"{path}/{action}", {"version": version}, by=by)
         return params
 
     return make
@@ -1839,20 +1843,28 @@ CASES: list[Case] = [
     Case(
         "PATCH", f"{WO}/checks/{{check_id}}", maintenance, {"version": 1, "done": True}
     ),
-    Case("POST", f"{WO}/comments", maintenance, {"version": 1, "text": "Checked"}),
-    Case("POST", f"{WO}/lines", maintenance, {"version": 1, "minutes": 10}),
+    Case("POST", f"{WO}/comments", maintenance, {"text": "Checked"}),
+    Case("POST", f"{WO}/lines", maintenance, {"minutes": 10}),
+    Case("POST", f"{WO}/lines/{{line_id}}/hide", maintenance, {"reason": "A name"}),
+    Case("PATCH", f"{WO}/details", maintenance, {"version": 1, "title": "Lamp out"}),
     Case(
         "POST",
         f"{WO}/attachments",
         maintenance,
-        lambda p: {"version": 1, "file_id": p["file_id"]},
-        other_body=lambda p: {"version": 1, "file_id": p["b_file_id"]},
+        lambda p: {"file_id": p["file_id"]},
+        other_body=lambda p: {"file_id": p["b_file_id"]},
     ),
-    Case("POST", f"{WO}/cancel", maintenance, {"version": 1}),
+    Case("POST", f"{WO}/cancel", maintenance, {"version": 1, "reason": "Twice"}),
     Case("POST", f"{WO}/start", work_at(), {"version": 2}),
-    Case("POST", f"{WO}/pause", work_at("start"), {"version": 3}),
+    Case("POST", f"{WO}/pause", work_at("start"), {"version": 3, "reason": "Rain"}),
     Case("POST", f"{WO}/complete", work_at("start"), {"version": 3}),
     Case("POST", f"{WO}/close", work_at("start", "complete"), {"version": 4}),
+    Case(
+        "POST",
+        f"{WO}/resume",
+        work_at("start", "complete"),
+        {"version": 4, "reason": "Loose"},
+    ),
     Case("POST", f"{WO}/reopen", work_at("start", "complete", "close"), {"version": 5}),
     # incidents
     Case(

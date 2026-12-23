@@ -4060,6 +4060,9 @@ Another organisation's records are 404.
 [Work orders API](workorders-reference.md) covers the organisation routes under
 `/api/v1/workorders/org`, maintenance roles, private photos, asset labels, preventive
 schedules and the `workorders.open` and `workorders.changed` outbox messages.
+Every POST on an order needs an `Idempotency-Key`. Status moves also need the order
+`version`; comments, lines and photos do not. The person who completed the work cannot
+close it. Nothing of this product was released before these rules.
 
 ## Operations photos and record links (ADR-0067)
 

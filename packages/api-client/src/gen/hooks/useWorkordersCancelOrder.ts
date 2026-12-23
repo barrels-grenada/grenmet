@@ -14,16 +14,17 @@ import { workordersCancelOrder } from "../clients/workordersCancelOrder.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 import type { WorkOrderDetail } from "../models/WorkOrderDetail.js";
-import type { WorkOrderVersion } from "../models/WorkOrderVersion.js";
+import type { WorkOrderReason } from "../models/WorkOrderReason.js";
 
 type WorkordersCancelOrderOptions = {
-  body: WorkOrderVersion;
+  body: WorkOrderReason;
   path: {
     order_id: string;
   };
   query?: never;
   headers?: {
     "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
   };
 };
 
@@ -67,7 +68,7 @@ export function workordersCancelOrderMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/workorders/org/orders/{order_id}/cancel`
- * @description Change the status to `cancelled` at the supplied order version.
+ * @description Change the status to `cancelled`. The module that asked for the order hears the reason.
  * @summary Cancel outstanding work
  */
 export function useWorkordersCancelOrder<TContext>(

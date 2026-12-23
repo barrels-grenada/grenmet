@@ -5,11 +5,6 @@
 
 export type WorkOrderCommentCreate = {
   /**
-   * @minimum 1
-   * @maximum 2147483647
-   */
-  version: number;
-  /**
    * @minLength 1
    * @maxLength 5000
    */

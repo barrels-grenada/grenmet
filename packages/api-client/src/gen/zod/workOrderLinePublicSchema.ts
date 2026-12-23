@@ -18,6 +18,10 @@ export const workOrderLinePublicSchema = z.object({
    */
   author_id: z.uuid(),
   /**
+   * Author Name
+   */
+  author_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Created At
    */
   created_at: z.iso.datetime(),
@@ -41,4 +45,26 @@ export const workOrderLinePublicSchema = z.object({
    * File Id
    */
   file_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Returned
+   * The reason done work was sent back
+   */
+  returned: z.boolean(),
+  /**
+   * Hidden By
+   */
+  hidden_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Hidden By Name
+   */
+  hidden_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Hidden At
+   * Set when a manager hid the line; its content is then empty
+   */
+  hidden_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Hidden Reason
+   */
+  hidden_reason: z.union([z.string(), z.null().nullable()]),
 });

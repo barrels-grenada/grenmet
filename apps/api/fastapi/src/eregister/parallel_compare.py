@@ -224,8 +224,13 @@ def _unreadable(
     those cells are read here. It names that layer, and one with an empty height: both
     are incomplete records, not unreadable ones, and are compared as they are. Past
     weather is one cell for two fields, W1 and W2, and the importer names the first.
+    A warning is about a value that was read.
     """
-    fields = {i.field for i in issues if i.code != cl1_import.INCOMPLETE_LAYER}
+    fields = {
+        i.field
+        for i in issues
+        if i.severity == "error" and i.code != cl1_import.INCOMPLETE_LAYER
+    }
     if "past_wx_1" in fields:
         fields.add("past_wx_2")
     columns: dict[str, int] = {}
@@ -262,11 +267,6 @@ def old_hours(
     hours: dict[datetime, dict[str, str]] = {}
     unreadable: list[str] = []
     for number, cells in cl1_import.read_sheet(sheet):
-        if len(cells) < cl1_import.MIN_COLUMNS:
-            raise cl1_import.Cl1FormatError(
-                f"Sheet row {number} has {len(cells)} columns; "
-                f"expected {cl1_import.MIN_COLUMNS}."
-            )
         report = cl1_import.convert_row(number, cells, zone)
         if report.observed_at in hours and duplicates is not None:
             duplicates.append(report.observed_at)

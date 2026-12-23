@@ -26,14 +26,18 @@ What the sheet holds, and how it maps (verified against the October 2026 sheet):
   tendency and no barometer reading. Those stay empty (the rules advise about them);
   nothing is invented to make a row pass.
 * A row of zeros (no pressure, no dry bulb) is an hour that was not observed.
+* One sheet holds one month, so a row of another month has a mistyped date.
 """
 
+import calendar
 import csv
 import io
 import math
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -83,7 +87,8 @@ LAYER_HEIGHT_CODES = (*range(0, 51), *range(56, 90))
 MAX_REMARK_LENGTH = 4000
 # How far a cell may be from a whole number and still hold one: a formula leaves
 # 140.0000000001. A cell with 10.4 holds no code.
-WHOLE_NUMBER_SLACK = 0.001
+WHOLE_NUMBER_SLACK = Decimal("0.001")
+NAMED_ROWS = 5  # how many short rows a refused file names
 
 (
     YEAR,
@@ -150,8 +155,15 @@ class HourReport:
 
 def read_sheet(text: str) -> list[tuple[int, list[str]]]:
     """Data rows as (sheet row number, cells). Row 1 is the header and is checked."""
+    rows: list[list[str]] = []
     reader = csv.reader(io.StringIO(text.lstrip("﻿")))
-    rows = list(reader)
+    try:
+        while (cells := next(reader, None)) is not None:
+            rows.append(cells)
+    except csv.Error as exc:
+        raise Cl1FormatError(
+            f"Sheet row {len(rows) + 1} cannot be read: {exc}."
+        ) from exc
     if not rows:
         raise Cl1FormatError("The file is empty.")
     header = tuple(
@@ -162,11 +174,23 @@ def read_sheet(text: str) -> list[tuple[int, list[str]]]:
             "Not the hourly sheet: expected YEAR, MONTH, DAY, HOUR (LST) and "
             f"{MIN_COLUMNS} columns in the first row."
         )
-    return [
+    held = [
         (number, cells)
         for number, cells in enumerate(rows[1:], start=2)
         if any(cell.strip() for cell in cells)
     ]
+    short = [
+        f"row {number} has {len(cells)}"
+        for number, cells in held
+        if len(cells) < MIN_COLUMNS
+    ]
+    if short:
+        more = len(short) - NAMED_ROWS
+        raise Cl1FormatError(
+            f"Too few columns, {MIN_COLUMNS} expected: {', '.join(short[:NAMED_ROWS])}"
+            f"{f' and {more} more rows' if more > 0 else ''}."
+        )
+    return held
 
 
 def finite_number(cell: str) -> float | None:
@@ -186,12 +210,34 @@ def _rounded(cell: str) -> int | None:
     return None if value is None else round(value)
 
 
+def _read_by_older_versions(cell: str) -> int | None:
+    """A date cell as older versions took it: 11.6 for 12, and ``1_2`` too.
+
+    Only to find the hour that an earlier import may have stored, never to save one.
+    """
+    try:
+        return round(float(cell))
+    except ValueError, OverflowError:
+        return None
+
+
+def _is_whole(value: float, whole: int) -> bool:
+    """Within the slack, compared in decimals so that 7.001 and 8.001 read alike."""
+    return abs(Decimal(str(value)) - whole) <= WHOLE_NUMBER_SLACK
+
+
 def whole_number(cell: str) -> int | None:
     """The whole number a person typed, or none. A fraction is never rounded away."""
     value = finite_number(cell)
-    if value is None or abs(value - round(value)) > WHOLE_NUMBER_SLACK:
+    if value is None or not _is_whole(value, round(value)):
         return None
     return round(value)
+
+
+def _warning(name: str, code: str, message: str) -> SynopValidationIssue:
+    return SynopValidationIssue(
+        field=name, code=code, message=message, severity="warning"
+    )
 
 
 def _problem(issues: list[SynopValidationIssue], name: str, cell: str) -> None:
@@ -250,6 +296,31 @@ def _is_unobserved(cells: Sequence[str]) -> bool:
     return all(_empty_or_zero(cells[c]) for c in (SEA_LEVEL_PRESSURE, DRY_BULB))
 
 
+def _column_letters(column: int) -> str:
+    """The name of a column in Excel: A to Z, then AA to AK."""
+    first, last = divmod(column, 26)
+    return ("A" if first else "") + chr(ord("A") + last)
+
+
+def _values_not_saved(cells: Sequence[str]) -> list[SynopValidationIssue]:
+    """A warning when an hour that counts as not observed holds other values."""
+    held = [
+        _column_letters(column)
+        for column in range(TOTAL_CLOUD, MIN_COLUMNS)
+        if not _empty_or_zero(cells[column])
+    ]
+    if not held:
+        return []
+    return [
+        _warning(
+            "air_temp",
+            "values_not_saved",
+            "Without a pressure and a dry bulb nothing of this row is saved, but it "
+            f"holds values in column {', '.join(held)}.",
+        )
+    ]
+
+
 def _local_time(
     cells: Sequence[str],
     zone: timezone,
@@ -296,7 +367,18 @@ def _layers(cells: Sequence[str], issues: list[SynopValidationIssue]) -> dict[st
         if height is None or not 0 <= height <= MAX_SHEET_HEIGHT:
             _problem(issues, f"{name}_height", cells[height_col])
         else:
-            found[f"{name}_height"] = height_code(height)
+            code = height_code(height)
+            found[f"{name}_height"] = code
+            metres = round(layer_height_metres(int(code)) or 0)
+            if not _is_whole(height, metres // HEIGHT_UNIT_M):
+                issues.append(
+                    _warning(
+                        f"{name}_height",
+                        "height_between_codes",
+                        f"No code has the height {cells[height_col].strip()} of layer "
+                        f"{n}; it is stored as {metres} m.",
+                    )
+                )
     return found
 
 
@@ -377,6 +459,15 @@ def _workbook(
         "mid_cloud_type": digits(MID_CLOUD_TYPE, "mid_cloud_type", slash=True),
         "high_cloud_type": digits(HIGH_CLOUD_TYPE, "high_cloud_type", slash=True),
     }
+    if body["msl_pressure"] == "0000":
+        issues.append(
+            _warning(
+                "msl_pressure",
+                "pressure_of_zero",
+                "The sea level pressure is 0 in the sheet, which is stored as "
+                "1000.0 hPa. Check that it was read.",
+            )
+        )
     weather, weather_note = _weather(cells, issues)
     body.update(weather)
     body.update(_layers(cells, issues))
@@ -417,11 +508,11 @@ def convert_row(number: int, cells: Sequence[str], zone: timezone) -> HourReport
     """One sheet row as a coded workbook (not yet validated by the register's rules)."""
     local = _local_time(cells, zone)
     if local is None:
-        rounded = _local_time(cells, zone, _rounded)
+        earlier = _local_time(cells, zone, _read_by_older_versions)
         return HourReport(
             number,
             "unreadable",
-            earlier_hour=None if rounded is None else rounded.astimezone(UTC),
+            earlier_hour=None if earlier is None else earlier.astimezone(UTC),
             issues=[
                 SynopValidationIssue(
                     field="time_utc",
@@ -433,7 +524,13 @@ def convert_row(number: int, cells: Sequence[str], zone: timezone) -> HourReport
         )
     observed_at = local.astimezone(UTC)
     if _is_unobserved(cells):
-        return HourReport(number, "not_observed", local, observed_at)
+        return HourReport(
+            number,
+            "not_observed",
+            local,
+            observed_at,
+            issues=_values_not_saved(cells),
+        )
     workbook, issues = _workbook(number, cells, local, observed_at)
     status: HourStatus = "ready" if workbook is not None else "blocked"
     return HourReport(number, status, local, observed_at, workbook, issues)
@@ -495,6 +592,60 @@ def _cross_check(
     return issues
 
 
+def main_month(reports: Sequence[HourReport]) -> tuple[int, int] | None:
+    """The local year and month of most rows: one sheet holds one month."""
+    months = Counter((r.local.year, r.local.month) for r in reports if r.local)
+    return months.most_common(1)[0][0] if months else None
+
+
+def _mark_other_months(reports: Sequence[HourReport]) -> None:
+    """Block every row that is not of the sheet's month: its date is mistyped."""
+    main = main_month(reports)
+    for report in reports:
+        if (
+            main is None
+            or report.local is None
+            or (report.local.year, report.local.month) == main
+        ):
+            continue
+        report.status = "blocked"
+        report.issues.append(
+            SynopValidationIssue(
+                field="time_utc",
+                code="other_month",
+                message=(
+                    f"This row is of {report.local:%Y-%m-%d}, but the sheet is of "
+                    f"{main[0]}-{main[1]:02d}. Check the year and the month."
+                ),
+                severity="error",
+            )
+        )
+
+
+def hours_without_a_row(
+    reports: Sequence[HourReport],
+) -> list[tuple[datetime, datetime]]:
+    """The local hours of the sheet's month that no row has, as (first, last) pairs.
+
+    This is where a mistyped day shows: the hour that the row belongs to has none.
+    """
+    main = main_month(reports)
+    if main is None:
+        return []
+    present = {r.local for r in reports if r.local is not None}
+    start = datetime(*main, 1, tzinfo=next(iter(present)).tzinfo)
+    gaps: list[tuple[datetime, datetime]] = []
+    for number in range(24 * calendar.monthrange(*main)[1]):
+        hour = start + timedelta(hours=number)
+        if hour in present:
+            continue
+        if gaps and gaps[-1][1] == hour - timedelta(hours=1):
+            gaps[-1] = (gaps[-1][0], hour)
+        else:
+            gaps.append((hour, hour))
+    return gaps
+
+
 def _mark_duplicates(reports: Sequence[HourReport]) -> set[int]:
     """Block every row after the first for the same UTC hour; return their row numbers."""
     first: dict[datetime, int] = {}
@@ -542,6 +693,7 @@ def check_sheet(
     reports = [convert_row(number, cells, zone) for number, cells in rows]
     cells_by_row = dict(rows)
     history: dict[datetime, SynopWorkbook] = dict(saved or {})
+    _mark_other_months(reports)
     duplicates = _mark_duplicates(reports)
     timed = [r for r in reports if r.observed_at is not None]
     for report in sorted(

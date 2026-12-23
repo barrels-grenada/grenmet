@@ -92,9 +92,30 @@ def summary(reports: list[cl1_import.HourReport]) -> None:
             )
             print(f"\nNot saved: sheet row {report.row}, {when}: {what}")
         elif report.status == "not_observed":
+            others = "".join(f". {issue.message}" for issue in report.issues)
             print(
-                f"\nNot observed: sheet row {report.row}, {report.local:%Y-%m-%d %H:%M} local"
+                f"\nNot observed: sheet row {report.row}, {report.local:%Y-%m-%d %H:%M} local{others}"
             )
+    show_hours_without_a_row(reports)
+
+
+def show_hours_without_a_row(reports: list[cl1_import.HourReport]) -> None:
+    """List the hours of the sheet's month that it has no row for, gap by gap."""
+    month, gaps = (
+        cl1_import.main_month(reports),
+        cl1_import.hours_without_a_row(reports),
+    )
+    if month is None or not gaps:
+        return
+    counts = [int((last - first).total_seconds() // 3600) + 1 for first, last in gaps]
+    print(
+        f"\nHours of {month[0]}-{month[1]:02d} without a row: {sum(counts)}. A "
+        "mistyped day leaves such a gap and puts the row at another hour:"
+    )
+    for (first, last), count in zip(gaps, counts, strict=True):
+        until = f" to {last:%Y-%m-%d %H:%M}" if count > 1 else ""
+        size = f" ({count} hours)" if count > 1 else ""
+        print(f"  {first:%Y-%m-%d %H:%M}{until} local{size}")
 
 
 def unsaved_hours(reports: list[cl1_import.HourReport]) -> dict[datetime, str]:
@@ -231,6 +252,8 @@ async def save(args: argparse.Namespace, reports: list[cl1_import.HourReport]) -
     )
     for line in skipped:
         print(f"  left alone: {line}")
+    for line in outcome.cleared:
+        print(f"  removed, the sheet has no value there now: {line}")
     for line in failed:
         print(f"  refused: {line}")
     if failed:
@@ -298,6 +321,11 @@ def main() -> None:
     args = parser.parse_args()
     try:
         rows = cl1_import.read_sheet(Path(args.csv).read_text(encoding="utf-8-sig"))
+    except UnicodeDecodeError as exc:
+        raise SystemExit(
+            f"Cannot read {args.csv}: it is not UTF-8 text. In Excel, save the sheet as "
+            '"CSV UTF-8 (Comma delimited)".'
+        ) from exc
     except (OSError, cl1_import.Cl1FormatError) as exc:
         raise SystemExit(f"Cannot read {args.csv}: {exc}") from exc
     asyncio.run(run(args, rows))

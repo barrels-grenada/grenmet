@@ -6,11 +6,14 @@ repository.
 
 import csv
 import io
+import sys
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
 import pytest
 
+from scripts import import_cl1_synop
 from src.auth.models import User
 from src.eregister import cl1_import, derive
 from src.eregister.schemas import SynopValidationIssue
@@ -52,6 +55,16 @@ def check(
 
 def errors(report: cl1_import.HourReport) -> dict[str, str]:
     return {issue.field: issue.code for issue in report.errors}
+
+
+def warnings(report: cl1_import.HourReport) -> dict[str, str]:
+    return {i.code: i.message for i in report.issues if i.severity == "warning"}
+
+
+def as_csv(*rows: list[str]) -> str:
+    buffer = io.StringIO()
+    csv.writer(buffer).writerows([HEADER, *rows])
+    return buffer.getvalue()
 
 
 def test_a_clean_row_passes_and_is_coded_as_on_the_paper_register() -> None:
@@ -257,6 +270,7 @@ def test_the_highest_cloud_base_of_the_code_table_is_accepted() -> None:
     [
         ("12.4", datetime(2026, 10, 1, 16, tzinfo=UTC)),
         ("11.6", datetime(2026, 10, 1, 16, tzinfo=UTC)),
+        ("1_2", datetime(2026, 10, 1, 16, tzinfo=UTC)),
         ("x", None),
         ("nan", None),
     ],
@@ -289,6 +303,92 @@ def test_what_a_formula_leaves_behind_the_point_is_no_fraction() -> None:
     assert formula.errors == []
     for name in ("wind_speed", "msl_pressure", "relative_humidity", "dew_point"):
         assert getattr(formula.workbook, name) == getattr(plain.workbook, name)
+
+
+@pytest.mark.parametrize("whole", [7, 8, 9])
+def test_the_slack_of_a_whole_number_is_the_same_for_every_value(whole: int) -> None:
+    assert cl1_import.whole_number(f"{whole}.001") == whole
+    assert cl1_import.whole_number(f"{whole}.0011") is None
+
+
+@pytest.mark.parametrize("cell", ["0", "0.0", "0.00000001"])
+def test_a_pressure_of_zero_in_an_observed_hour_warns(cell: str) -> None:
+    """The coded pressure 0000 is 1000.0 hPa, which an empty reading must not become."""
+    (report, good) = check([cells(c12=cell), cells(c3=13)])
+    assert report.status == "ready"
+    assert "1000.0 hPa" in warnings(report)["pressure_of_zero"]
+    assert "pressure_of_zero" not in warnings(good)
+
+
+def test_a_layer_height_between_two_codes_warns() -> None:
+    (report, good) = check([cells(c24=46), cells(c3=13, c24="45.0000004")])
+    assert report.workbook is not None
+    assert report.workbook.s3_layer1_height == "15"
+    message = warnings(report)["height_between_codes"]
+    assert "46" in message
+    assert "450 m" in message
+    assert "height_between_codes" not in warnings(good)
+
+
+def test_an_hour_not_observed_names_its_other_values(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    zeros = [*cells()[:4], *["0"] * 33]
+    zeros[7], zeros[36] = "9", "30"
+    (report, empty) = check([zeros, [*cells(c3=13)[:4], *["0"] * 33]])
+    assert (report.status, empty.status) == ("not_observed", "not_observed")
+    assert "H, AK" in warnings(report)["values_not_saved"]
+    assert empty.issues == []
+    import_cl1_synop.summary([report])
+    assert "Not observed: sheet row 2, 2026-10-01 12:00 local. " in (
+        shown := capsys.readouterr().out
+    )
+    assert "H, AK" in shown.split("Not observed: ")[1]
+
+
+@pytest.mark.parametrize("changes", [{"c1": 11}, {"c0": 2025}, {"c1": 9, "c2": 30}])
+def test_a_row_outside_the_month_of_the_sheet_is_refused(
+    changes: dict[str, object],
+) -> None:
+    rows = [cells(c3=8), cells(c3=9, **changes), cells(c3=10)]
+    reports = check(rows)
+    assert [r.status for r in reports] == ["ready", "blocked", "ready"]
+    assert errors(reports[1])["time_utc"] == "other_month"
+    assert "2026-10" in reports[1].errors[0].message
+
+
+def test_an_hour_not_observed_outside_the_month_is_refused_too() -> None:
+    zeros = [2026, 11, 1, 6, *([0] * 33)]
+    reports = check([cells(c3=8), cells(c3=9), [str(v) for v in zeros]])
+    assert reports[2].status == "blocked"
+    assert errors(reports[2]) == {"time_utc": "other_month"}
+
+
+def test_the_hours_of_the_month_without_a_row_are_listed(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A mistyped day goes to another day, so the hour it belongs to has no row."""
+    rows = [
+        cells(c2=day, c3=hour)
+        for day in range(1, 32)
+        for hour in range(24)
+        if (day, hour) not in {(3, 5), (12, 7), (12, 8), (31, 23)}
+    ]
+    reports = check([*rows, cells(c1=11, c2=12, c3=7)])
+    gaps = [
+        (f"{first:%d %H}", f"{last:%d %H}")
+        for first, last in cl1_import.hours_without_a_row(reports)
+    ]
+    assert gaps == [("03 05", "03 05"), ("12 07", "12 08"), ("31 23", "31 23")]
+    import_cl1_synop.summary(reports)
+    shown = capsys.readouterr().out
+    assert "Hours of 2026-10 without a row: 4" in shown
+    assert "2026-10-12 07:00 to 2026-10-12 08:00 local (2 hours)" in shown
+    assert "2026-10-03 05:00 local" in shown
+
+
+def test_a_sheet_without_a_readable_date_has_no_month() -> None:
+    assert cl1_import.hours_without_a_row(check([cells(c2="x")])) == []
 
 
 def test_an_unreadable_date_is_reported_without_a_time() -> None:
@@ -425,6 +525,35 @@ def test_read_sheet_checks_the_header_and_skips_blank_lines() -> None:
         cl1_import.read_sheet("name,1,2,3\nA,L,L,L\n")
     with pytest.raises(cl1_import.Cl1FormatError):
         cl1_import.read_sheet("")
+
+
+@pytest.mark.parametrize("width", [2, 14, 36])
+def test_a_row_with_too_few_columns_is_named(width: int) -> None:
+    short = as_csv(cells(), cells(c12="x", c13="")[:width])
+    with pytest.raises(cl1_import.Cl1FormatError, match=f"row 3 has {width}"):
+        cl1_import.read_sheet(short)
+
+
+@pytest.mark.parametrize(
+    ("sheet", "why"),
+    [
+        (as_csv(cells(), cells()[:14]).encode(), "row 3 has 14"),
+        (as_csv(cells(c35="10 °C")).encode("cp1252"), "CSV UTF-8"),
+        (as_csv(cells(), cells(c35="x" * 200_000)).encode(), "Sheet row 3"),
+    ],
+)
+def test_a_file_that_cannot_be_read_says_why_and_saves_nothing(
+    sheet: bytes, why: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "sheet.csv"
+    path.write_bytes(sheet)
+    monkeypatch.setattr(sys, "argv", ["import", "--csv", str(path), "--apply"])
+    monkeypatch.setattr(
+        import_cl1_synop, "run", lambda *_: pytest.fail("the import went on")
+    )
+    with pytest.raises(SystemExit) as refused:
+        import_cl1_synop.main()
+    assert why in str(refused.value)
 
 
 async def test_converted_hours_save_through_the_api_as_drafts_and_repeat_safely(

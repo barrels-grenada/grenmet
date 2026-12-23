@@ -605,9 +605,19 @@ def test_an_export_of_another_station_is_refused() -> None:
         parallel_compare.new_hours([other])
 
 
-def test_short_sheet_row_exits_with_2(tmp_path: Path) -> None:
+def test_short_sheet_row_exits_with_2(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     args = _files(tmp_path, sheet(row()[:10]), [])
     assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
+    assert "row 2 has 10" in capsys.readouterr().out
+
+
+def test_a_cell_that_the_import_only_warns_about_can_be_read() -> None:
+    """A pressure of 0 and a height between two codes are values, not unreadable."""
+    [hour] = parallel_compare.old_hours(sheet(row(c12=0, c24=46)))[0].values()
+    assert hour["msl_pressure"] == "0000"
+    assert hour["s3_layer1_height"] == "15"
 
 
 @pytest.mark.parametrize("cell", ["inf", "nan", "1e999"])

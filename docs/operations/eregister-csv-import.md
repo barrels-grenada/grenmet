@@ -2,7 +2,7 @@
 
 **Status:** Active runbook
 **Owner:** GMS (operational content); maintained by Barrels Grenada
-**Last updated:** 2026-11-19
+**Last updated:** 2026-12-22
 
 Use this to load a past month of the paper register for station 78958 into the
 eRegister: first the hourly sheet (CL1 SYNOP), then the observers' daily values.
@@ -12,7 +12,10 @@ design notes are in `docs/api/eregister-reference.md` (Hourly sheet import).
 
 ## Before you start
 
-- Save each sheet as CSV (UTF-8 is fine; a byte-order mark is accepted). Keep the
+- Save each month as its own file, in Excel as "CSV UTF-8 (Comma delimited)". A file in
+  another encoding is refused, and so is one with a row of fewer than 37 columns: the
+  output names the row and nothing is saved. Excel can leave out empty cells at the end of
+  a row; type 0 in the last column (909) of that row and save again. Keep the
   files in the gitignored `temp-files/` folder or in `/private/`. Never commit a
   real sheet: the repository is public.
 - Run the importers on the host machine that holds the local database, with
@@ -35,6 +38,16 @@ issue: a row whose pressure and dry bulb are both empty or zero is an hour that
 was not observed; duplicate rows for one hour, values the register would refuse,
 a typed cell with a fraction or text (a wind speed of 10.4), and a cloud layer with
 a form or a height but no amount block that hour.
+
+- **Month.** The sheet's month is the one that most rows have. A row of another month or
+  year is refused (`other_month`): correct its date.
+- **Hours without a row.** The output lists the hours of that month that no row has. An
+  hour in this list beside an hour with two rows usually means a mistyped day. Correct it
+  before you save: the first of the two rows is saved, and that can be the wrong one.
+- **Warnings that a person must look at.** A sea level pressure of 0 in an observed hour is
+  stored as 1000.0 hPa. A layer height that no code has is stored as the nearest one. An
+  hour that counts as not observed but holds other values is not saved.
+
 Read the report before going further. Fix the sheet or the decision, then repeat
 the dry run until the report is acceptable.
 
@@ -83,6 +96,8 @@ own drafts can be updated.
 ## Re-running and idempotency
 
 - A re-run refreshes only a draft the importer made and nobody has reviewed.
+- A value that the draft had and the sheet no longer has is removed from it. The output
+  lists each one ("removed, the sheet has no value there now"). Daily values stay.
 - Every other entry for that hour (typed by an observer, reviewed, waiting for
   quality control, or accepted) is left alone and listed in the report.
 - A rejected or superseded hour is not live, so a re-run saves a fresh draft over it.

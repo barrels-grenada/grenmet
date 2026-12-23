@@ -183,6 +183,7 @@ _STILL_IMPORTED = public.public_query(
     FROM register_observations o
     WHERE o.station_id = :station AND o.kind = 'SYNOP'
       AND o.observed_at = ANY(CAST(:hours AS timestamptz[]))
+      AND o.supersedes_id IS NULL
       AND starts_with(coalesce(o.body->>'notes', ''), :import_mark)
       AND (o.state NOT IN ('rejected', 'superseded') OR %PUBLIC_ROW%)
     ORDER BY o.observed_at, o.created_at
@@ -219,6 +220,8 @@ class SaveOutcome:
     updated: int = 0
     skipped: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
+    #: Refreshed hours that lost a value, because the sheet has none there now.
+    cleared: list[str] = field(default_factory=list)
 
 
 async def save_hours(
@@ -255,17 +258,15 @@ async def save_hours(
         ):
             outcome.skipped.append(f"{when}: already there as {live['state']}")
             continue
+        before = (live["body"] or {}) if live is not None else {}
         data = RegisterObservationCreate(
             station_id=STATION_ID,
             kind="SYNOP",
             observed_at=observed_at,
-            body=carry_over(
-                workbook.model_dump(exclude_none=True),
-                (live["body"] or {}) if live is not None else {},
-            ),
+            body=carry_over(workbook.model_dump(exclude_none=True), before),
         )
         try:
-            _row, was_created = await entries.create(
+            saved, was_created = await entries.create(
                 register=register,
                 app_session=app_session,
                 data=data,
@@ -284,4 +285,11 @@ async def save_hours(
                 outcome.created += 1
             else:
                 outcome.updated += 1
+            empty = (None, "")
+            if gone := sorted(
+                name
+                for name, value in before.items()
+                if value not in empty and saved["body"].get(name) in empty
+            ):
+                outcome.cleared.append(f"{when}: {', '.join(gone)}")
     return outcome

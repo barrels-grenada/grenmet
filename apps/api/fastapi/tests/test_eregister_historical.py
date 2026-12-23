@@ -7,6 +7,7 @@ converter and the public status.
 """
 
 import argparse
+import json
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -424,6 +425,21 @@ async def test_importer_saves_historical_with_provenance_and_repeats_safely(
     assert set((await states()).values()) == {"historical"}
 
 
+async def test_a_refresh_names_the_values_it_removed(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    _, importer = send_client
+    first = await import_hours(
+        db_async, importer, cl1_tests.cells(c3=8, c36=30), cl1_tests.cells(c3=9)
+    )
+    assert first.cleared == []
+    again = await import_hours(
+        db_async, importer, cl1_tests.cells(c3=8, c36=0), cl1_tests.cells(c3=9)
+    )
+    assert again.updated == 2
+    assert again.cleared == ["2026-10-01 12:00 UTC (sheet row 2): s3_group_909"]
+
+
 async def test_historical_run_turns_the_importers_draft_into_historical(
     send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
 ) -> None:
@@ -505,6 +521,16 @@ async def test_an_imported_hour_that_waits_for_its_correction_is_still_named(
         qc_url(str(original["id"]), "correct"), json={"body": body, "reason": "typo"}
     )
     assert corrected.status_code == 201, corrected.text
+    async with register_session() as register:
+        assert await historical.still_imported(register, [hour]) == {
+            hour: historical.WAITS_FOR_CORRECTION
+        }
+    # A correction is a person's work, also when its notes still hold the mark.
+    await register_exec(
+        "UPDATE register_observations SET body = jsonb_set(body, '{notes}', :notes)"
+        " WHERE supersedes_id IS NOT NULL",
+        notes=json.dumps(original["body"]["notes"]),
+    )
     async with register_session() as register:
         assert await historical.still_imported(register, [hour]) == {
             hour: historical.WAITS_FOR_CORRECTION

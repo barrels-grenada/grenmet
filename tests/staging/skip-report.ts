@@ -1,19 +1,15 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import type {
+  FullConfig,
   FullResult,
   Reporter,
+  Suite,
   TestCase,
-  TestResult,
 } from "@playwright/test/reporter";
 
 /**
- * Names the journeys that skipped for a missing secret, and why (#4343).
- *
- * The specs already throw when `STAGING_REQUIRE_ACCOUNT=1` (or
- * `STAGING_REQUIRE_ADMIN_ACCOUNT=1`) and the account is missing. This reporter
- * is the second line: a skip whose reason names a required secret fails the run
- * even if a spec forgot to throw, and every run prints which journeys skipped
- * for secrets so a quiet green run cannot hide them.
+ * Check every skip in the release gate (#4343). Annotations help explain a
+ * skip locally but can contain private text, so never print them.
  */
 
 export type SecretKind = "account" | "admin";
@@ -26,7 +22,7 @@ export interface SkippedJourney {
 
 const NOT_SET = /\bnot set\b|\bare required\b|\bis required\b/iu;
 const ADMIN_SECRET = /STAGING_ADMIN_(?:EMAIL|PASSWORD|TOTP_SECRET)/u;
-const ACCOUNT_SECRET = /STAGING_E2E_(?:EMAIL|PASSWORD)/u;
+const ACCOUNT_SECRET = /STAGING_E2E_(?:EMAIL|PASSWORD|TOTP_SECRET)/u;
 
 /** Which secret a skip reason says is missing, or undefined for any other skip. */
 export function missingSecretKind(reason: string): SecretKind | undefined {
@@ -90,8 +86,42 @@ export function formatSummary(counts: RunCounts, report: string): string {
 }
 
 export interface GateFlags {
+  missing?: readonly string[];
+  releaseGate?: boolean;
   requireAccount: boolean;
   requireAdminAccount: boolean;
+}
+
+/** The PR stack also sets STAGING_REQUIRE_ACCOUNT but uses a seeded account. */
+export function stagingRequirements(env: NodeJS.ProcessEnv): GateFlags {
+  const requireAccount = env.STAGING_REQUIRE_ACCOUNT === "1";
+  const releaseGate =
+    requireAccount &&
+    env.STAGING_TARGET !== "local" &&
+    env.SITE_SMOKE !== "production";
+  const adminSet = Boolean(
+    env.STAGING_ADMIN_EMAIL || env.STAGING_ADMIN_PASSWORD
+  );
+  const requireAdminAccount =
+    env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1" || (releaseGate && adminSet);
+  const required = [
+    "STAGING_E2E_EMAIL",
+    "STAGING_E2E_PASSWORD",
+    "STAGING_E2E_TOTP_SECRET",
+  ];
+  if (requireAdminAccount) {
+    required.push(
+      "STAGING_ADMIN_EMAIL",
+      "STAGING_ADMIN_PASSWORD",
+      "STAGING_ADMIN_TOTP_SECRET"
+    );
+  }
+  return {
+    requireAccount,
+    requireAdminAccount,
+    releaseGate,
+    missing: releaseGate ? required.filter((key) => !env[key]?.trim()) : [],
+  };
 }
 
 /** The skips the run must not have: those whose secret the run says is required. */
@@ -111,24 +141,18 @@ export interface AcceptedSkip {
   issue: number;
   journey: string;
   reviewBy: string;
+  why: string;
 }
 
-/**
- * The written list release readiness enforces. Unreadable reads as empty: this
- * report only labels the skips, so it must never fail the journeys run.
- */
-function readAccepted(file: string | undefined): AcceptedSkip[] {
+function readAccepted(file: string | undefined): AcceptedSkip[] | undefined {
   if (!file) {
     return [];
   }
   try {
     const list: unknown = JSON.parse(readFileSync(file, "utf8"));
-    return Array.isArray(list) ? (list as AcceptedSkip[]) : [];
+    return Array.isArray(list) ? (list as AcceptedSkip[]) : undefined;
   } catch {
-    process.stdout.write(
-      "::warning::The accepted journey skips list could not be read.\n"
-    );
-    return [];
+    return undefined;
   }
 }
 
@@ -143,41 +167,123 @@ function grenadaDate(now = new Date()): string {
   }).format(now);
 }
 
-function isRealDate(text: string | undefined): boolean {
-  if (!DATE.test(text ?? "")) {
+function isRealDate(text: string): boolean {
+  if (typeof text !== "string" || !DATE.test(text)) {
     return false;
   }
   const at = Date.parse(`${text}T00:00:00Z`);
-  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(`${text}`);
+  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(text);
 }
 
-/** The same rules as release-readiness.mjs, so the two never disagree. */
+const SHAPE_PROBLEM = "expected a journey, reason, issue and valid review date";
+
+/** An entry that is not written properly, whatever the date. */
+function isWellFormed(entry: AcceptedSkip): boolean {
+  return (
+    typeof entry?.journey === "string" &&
+    entry.journey.trim() !== "" &&
+    typeof entry.why === "string" &&
+    entry.why.trim() !== "" &&
+    Number.isInteger(entry.issue) &&
+    isRealDate(entry.reviewBy)
+  );
+}
+
+function reviewProblem(entry: AcceptedSkip, today: string): string | undefined {
+  if (!(isWellFormed(entry) && isRealDate(today))) {
+    return SHAPE_PROBLEM;
+  }
+  const ahead = (Date.parse(entry.reviewBy) - Date.parse(today)) / DAY_MS;
+  if (ahead < 0) return `review date ${entry.reviewBy} passed, #${entry.issue}`;
+  if (ahead > MAX_REVIEW_DAYS) {
+    return `review date ${entry.reviewBy} is more than ${MAX_REVIEW_DAYS} days ahead, #${entry.issue}`;
+  }
+}
+
 function acceptedLabel(
   title: string,
   accepted: readonly AcceptedSkip[],
   today: string
 ): string {
-  const valid = accepted.every(
-    (item) =>
-      typeof item?.journey === "string" &&
-      Number.isInteger(item.issue) &&
-      isRealDate(item.reviewBy)
-  );
-  // An unreadable date compares as neither past nor far, so it would accept all.
-  const entry =
-    valid && isRealDate(today)
-      ? accepted.find((item) => item.journey === title)
-      : undefined;
+  const entry = accepted.find((item) => item?.journey === title);
   if (!entry) {
     return "[NOT an accepted skip: release readiness will say NOT READY]";
   }
-  const ahead = (Date.parse(entry.reviewBy) - Date.parse(today)) / DAY_MS;
-  if (ahead < 0) {
-    return `[NOT an accepted skip: review date ${entry.reviewBy} passed, #${entry.issue}]`;
-  }
-  return ahead > MAX_REVIEW_DAYS
-    ? `[NOT an accepted skip: review date ${entry.reviewBy} is more than ${MAX_REVIEW_DAYS} days ahead, #${entry.issue}]`
+  const problem = reviewProblem(entry, today);
+  return problem
+    ? `[NOT an accepted skip: ${problem}]`
     : `[accepted skip: #${entry.issue}, review by ${entry.reviewBy}]`;
+}
+
+const REHEARSAL_HINT = "set PRINTIX_REHEARSAL=1 and PRINTIX_TOTP_FILE";
+
+/**
+ * Sorts the list's entries: those that may skip today, those whose review date
+ * no longer holds, and those that are broken whether or not anything skips.
+ */
+function readEntries(
+  entries: readonly AcceptedSkip[],
+  planned: ReadonlySet<string>,
+  today: string
+) {
+  const allowed = new Set<string>();
+  const lapsed = new Map<string, string>();
+  const broken: string[] = [];
+  for (const entry of entries) {
+    if (!isWellFormed(entry)) {
+      const name =
+        typeof entry?.journey === "string" ? entry.journey : "unknown";
+      broken.push(`Invalid skip for ${name} (${SHAPE_PROBLEM})`);
+    } else if (planned.has(entry.journey)) {
+      const problem = reviewProblem(entry, today);
+      if (problem) {
+        lapsed.set(entry.journey, problem);
+      } else {
+        allowed.add(entry.journey);
+      }
+    } else {
+      broken.push(`No matching journey for accepted skip: ${entry.journey}`);
+    }
+  }
+  return { allowed, lapsed, broken };
+}
+
+/**
+ * Match against collection, including journeys that ran and passed today. A
+ * review date counts only when its journey skips, so an entry left behind
+ * after the journey started running cannot stop a release on its own.
+ */
+export function checkReleaseGate(input: {
+  accepted: readonly AcceptedSkip[] | undefined;
+  flags: GateFlags;
+  planned: ReadonlySet<string>;
+  skips: readonly { reason: string; title: string }[];
+  today: string;
+}): string[] {
+  const { accepted, flags, planned, skips, today } = input;
+  if (!flags.releaseGate) return [];
+  const problems = (flags.missing ?? []).map((key) => `Missing ${key}`);
+  if (!accepted) problems.push("Cannot read accepted-journey-skips.json");
+  const { allowed, lapsed, broken } = readEntries(
+    accepted ?? [],
+    planned,
+    today
+  );
+  problems.push(...broken);
+  for (const { title, reason } of skips) {
+    const kind = missingSecretKind(reason);
+    const requiredAdmin =
+      flags.requireAdminAccount &&
+      (kind === "admin" || title.startsWith("signed-in > admin-"));
+    if (!allowed.has(title) || kind === "account" || requiredAdmin) {
+      const problem = lapsed.get(title);
+      const note =
+        problem ?? (reason.includes("PRINTIX_REHEARSAL") && REHEARSAL_HINT);
+      const hint = note ? ` (${note})` : "";
+      problems.push(`Required journey skipped: ${title}${hint}`);
+    }
+  }
+  return problems;
 }
 
 /** The report text: skips grouped by secret, then the verdict. Empty when none skipped. */
@@ -202,9 +308,10 @@ export function formatSkipReport(
       `  ${kind === "account" ? "STAGING_E2E_EMAIL / STAGING_E2E_PASSWORD" : "STAGING_ADMIN_EMAIL / STAGING_ADMIN_PASSWORD"} (${group.length}, ${required ? "REQUIRED in this run: the run fails" : "not required in this run"}):`
     );
     for (const skip of group) {
-      const label = accepted
-        ? ` ${acceptedLabel(skip.title, accepted, today)}`
-        : "";
+      const label =
+        accepted && !required
+          ? ` ${acceptedLabel(skip.title, accepted, today)}`
+          : "";
       lines.push(`    - ${skip.title}${label}`);
     }
   }
@@ -223,60 +330,96 @@ export function skipReason(test: TestCase): string {
   return note?.description ?? "";
 }
 
+export interface SkipReportOptions extends Partial<GateFlags> {
+  acceptedFile?: string;
+  summaryFile?: string;
+}
+
 export default class SkipReport implements Reporter {
   private readonly flags: GateFlags;
   private readonly summaryFile: string | undefined;
   private readonly acceptedFile: string | undefined;
-  private readonly skips: { reason: string; title: string }[] = [];
-  private passed = 0;
-  private skipped = 0;
-  private total = 0;
+  private tests: readonly TestCase[] = [];
+  private quarantined: readonly string[] = [];
+  private parked: ReadonlySet<string> = new Set();
 
-  constructor(
-    options: Partial<GateFlags> & {
-      acceptedFile?: string;
-      summaryFile?: string;
-    } = {}
-  ) {
-    const flags = options;
+  constructor(options: SkipReportOptions = {}) {
     this.acceptedFile = options.acceptedFile;
     this.summaryFile = options.summaryFile || undefined;
     this.flags = {
-      requireAccount: flags.requireAccount ?? false,
-      requireAdminAccount: flags.requireAdminAccount ?? false,
+      requireAccount: options.requireAccount ?? false,
+      requireAdminAccount: options.requireAdminAccount ?? false,
+      releaseGate: options.releaseGate,
+      missing: options.missing,
     };
   }
 
-  onTestEnd(test: TestCase, result: TestResult): void {
-    this.total += 1;
-    if (result.status === "passed") {
-      this.passed += 1;
+  onBegin(config: FullConfig, suite: Suite): void {
+    this.tests = suite.allTests();
+    this.quarantined = config.metadata?.quarantinedJourneys ?? [];
+  }
+
+  /**
+   * Names the specs of parked products (#1634): their journeys warn and do not
+   * stop a release, so a skip or a journey not run there is no problem. A
+   * missing credential still is.
+   */
+  park(specs: ReadonlySet<string>): void {
+    this.parked = specs;
+  }
+
+  onEnd(): { status: FullResult["status"] } | undefined {
+    const { flags, parked } = this;
+    const accepted = readAccepted(this.acceptedFile);
+    const today = grenadaDate();
+    const results = this.tests.map((test) => ({
+      parked: parked.has(test.titlePath()[2] ?? ""),
+      title: test.titlePath().slice(1).join(" > "),
+      reason: skipReason(test),
+      status: test.results.at(-1)?.status,
+    }));
+    const skipped = results.filter((test) => test.status === "skipped");
+    const skips = secretSkips(skipped);
+    const problems = checkReleaseGate({
+      accepted,
+      flags,
+      planned: new Set(results.map((test) => test.title)),
+      skips: skipped.filter((test) => !test.parked),
+      today,
+    });
+    const lines = [formatSkipReport(skips, flags, accepted, today)];
+    if (flags.releaseGate) {
+      for (const file of this.quarantined) {
+        problems.push(`Quarantined: ${file}`);
+      }
     }
-    if (result.status === "skipped") {
-      this.skipped += 1;
-      this.skips.push({
-        reason: skipReason(test),
-        title: test.titlePath().slice(1).join(" > "),
-      });
+    for (const { title, status, reason, parked: isParked } of results) {
+      if (status === "skipped" && reason.includes("PRINTIX_REHEARSAL")) {
+        lines.push(`Manual rehearsal skipped (${REHEARSAL_HINT}): ${title}`);
+      } else if (flags.releaseGate && !status && !isParked) {
+        problems.push(`Did not run: ${title}`);
+      } else if (flags.missing?.length && status === "failed") {
+        // The account fixtures throw before the journey can start.
+        problems.push(`Failed journey: ${title}`);
+      }
+    }
+    const text = [...lines, ...problems.map((p) => `FAILED: ${p}`)]
+      .filter(Boolean)
+      .join("\n");
+    this.writeReport(text, {
+      passed: results.filter((test) => test.status === "passed").length,
+      skipped: skipped.length,
+      total: results.length,
+    });
+    if (problems.length || gateViolations(skips, flags).length) {
+      return { status: "failed" };
     }
   }
 
-  onEnd(): Promise<{ status: FullResult["status"] } | undefined> {
-    const { flags } = this;
-    const skips = secretSkips(this.skips);
-    const text = formatSkipReport(
-      skips,
-      flags,
-      readAccepted(this.acceptedFile)
-    );
+  private writeReport(text: string, counts: RunCounts): void {
     if (text) {
       process.stdout.write(`\n${text}\n\n`);
     }
-    const counts = {
-      passed: this.passed,
-      skipped: this.skipped,
-      total: this.total,
-    };
     if (allSkipped(counts)) {
       process.stdout.write(
         "::warning::Every staging journey skipped; this run verified nothing.\n"
@@ -286,8 +429,5 @@ export default class SkipReport implements Reporter {
     if (summaryFile && (text || allSkipped(counts))) {
       appendFileSync(summaryFile, formatSummary(counts, text));
     }
-    return Promise.resolve(
-      gateViolations(skips, flags).length > 0 ? { status: "failed" } : undefined
-    );
   }
 }

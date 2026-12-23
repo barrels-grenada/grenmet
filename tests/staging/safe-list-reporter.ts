@@ -14,6 +14,8 @@ import {
   PARKED_WARNING,
   parkedSpecs,
 } from "../../scripts/ops/parked-journeys.mjs";
+import type { SkipReportOptions } from "./skip-report.ts";
+import SkipReport from "./skip-report.ts";
 
 /**
  * The line reporter of the staging journeys: Playwright's `list` with the
@@ -153,10 +155,18 @@ export default class SafeListReporter implements Reporter {
   private runError = false;
   private readonly parkedFile: string | undefined;
   private readonly summaryFile: string | undefined;
+  private readonly skipReport?: SkipReport;
 
-  constructor(options: { parkedFile?: string; summaryFile?: string } = {}) {
+  constructor(
+    options: {
+      parkedFile?: string;
+      skips?: SkipReportOptions;
+      summaryFile?: string;
+    } = {}
+  ) {
     this.parkedFile = options.parkedFile;
     this.summaryFile = options.summaryFile || undefined;
+    if (options.skips) this.skipReport = new SkipReport(options.skips);
   }
 
   printsToStdio(): boolean {
@@ -164,6 +174,7 @@ export default class SafeListReporter implements Reporter {
   }
 
   onBegin(config: FullConfig, suite: Suite): void {
+    this.skipReport?.onBegin(config, suite);
     const tests = suite.allTests();
     this.planned = tests.length;
     this.tests = tests;
@@ -232,7 +243,6 @@ export default class SafeListReporter implements Reporter {
       this.parked.size === 0
         ? { status: result.status, warned: [] }
         : this.judge(result.status);
-    const status = verdict.status as FullResult["status"];
     this.warned = verdict.warned;
     if (this.ended === 0 && this.listed) {
       this.out.write(`${this.listed}\n`);
@@ -248,6 +258,11 @@ export default class SafeListReporter implements Reporter {
       this.writeCounts();
     }
     this.writeParked();
+    // Check skips after parking so the printed verdict and the exit code agree.
+    this.skipReport?.park(this.parked);
+    const status =
+      this.skipReport?.onEnd()?.status ??
+      (verdict.status as FullResult["status"]);
     this.out.write(`\nrun ${status}\n`);
     return { status };
   }

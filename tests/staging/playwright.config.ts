@@ -9,6 +9,7 @@ import {
   signedInSpecMatchers,
 } from "./journey-policy";
 import { parseNetworkProfile } from "./network-profile";
+import { stagingRequirements } from "./skip-report";
 import type { StagingOptions } from "./staging";
 import { LOCAL_DOMAIN } from "./staging";
 
@@ -194,13 +195,21 @@ function projects(): NonNullable<
       ];
 }
 
-// Parked-product journeys warn and do not stop a release (#1634). Staging runs
-// only: the local target gates pull requests and every journey blocks there.
+const requirements = stagingRequirements(process.env);
 const LIST_OPTIONS = {
+  // The local target and production sites park nothing (#1634).
   parkedFile:
     localTarget || productionOnly
       ? undefined
       : join(process.cwd(), "scripts/ops/parked-journeys.json"),
+  skips: {
+    ...requirements,
+    acceptedFile: join(
+      process.cwd(),
+      "scripts/ops/accepted-journey-skips.json"
+    ),
+    summaryFile: process.env.GITHUB_STEP_SUMMARY,
+  },
   summaryFile: process.env.GITHUB_STEP_SUMMARY,
 };
 
@@ -211,15 +220,6 @@ const LIST_OPTIONS = {
  * journey issues, sends or deletes anything.
  */
 const SIGNED_IN_OUTPUT_DIR = "test-results-signed-in";
-
-const REQUIRE_FLAGS = {
-  requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
-  requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
-  // The GitHub job summary; the skip report writes there (#3535).
-  summaryFile: process.env.GITHUB_STEP_SUMMARY,
-  // The skips release readiness accepts, so the report can label each one.
-  acceptedFile: join(process.cwd(), "scripts/ops/accepted-journey-skips.json"),
-};
 
 export default defineConfig<StagingOptions>({
   testDir: ".",
@@ -256,21 +256,15 @@ export default defineConfig<StagingOptions>({
         // signed-in journey can hold staff names (#3535). See the file.
         ["./safe-list-reporter.ts", LIST_OPTIONS],
         ["html", { open: "never", outputFolder: "playwright-report" }],
-        // Names the journeys skipped for a missing secret; fails the run when
-        // that secret is required (#4343).
-        ["./skip-report.ts", REQUIRE_FLAGS],
       ]
-    : [
-        ["./safe-list-reporter.ts", LIST_OPTIONS],
-        ["./skip-report.ts", REQUIRE_FLAGS],
-      ],
+    : [["./safe-list-reporter.ts", LIST_OPTIONS]],
   // A committed .only must fail the CI run, not skip the other tests.
   forbidOnly: Boolean(process.env.CI),
   use: {
     account: account(),
     adminAccount: adminAccount(),
     requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
-    requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
+    requireAdminAccount: requirements.requireAdminAccount,
     stagingDomain,
     cloudflareAccess: cloudflareAccess(),
     printixRehearsal: printixRehearsal(),

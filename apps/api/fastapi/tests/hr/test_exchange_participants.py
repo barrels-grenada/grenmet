@@ -9,11 +9,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
-from src.auth.models import User
+from src.auth.models import RoleAssignmentScope, User
 from src.exceptions import AppException, AuthorizationError
+from src.hr.exceptions import HRPermissionDeniedError
 from src.hr.exchange import service
 from src.hr.exchange.models import ShiftSwapRequest
 from src.hr.exchange.schemas import ShiftSwapRequestCreate, ShiftSwapSubmit
+from src.hr.exchange.swap_rules import check_swap_rules
 from src.hr.models import RequestStatus
 from src.hr.roster.models import RosterAssignment
 from src.hr.signatures import service as signatures
@@ -143,6 +145,68 @@ async def test_a_returned_form_is_the_authors_until_it_is_sent_again(
     await _submit(db_async, requester, request_id)
 
     assert await _listed(db_async, colleague) == [request_id]
+
+
+async def _department_reader(db: AsyncSession, department_id: str) -> User:
+    """Decides the department's exchanges and reads its roster."""
+    user = await make_user(db)
+    await make_ready_staff(db, user, department_id)
+    role, _ = await make_role_with_permission(
+        db, "shift_swap.request.action", "roster.view"
+    )
+    await assign_role(
+        db,
+        user=user,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=department_id,
+    )
+    return user
+
+
+async def _may_check_rules(
+    db: AsyncSession, user: User, request: ShiftSwapRequest
+) -> bool:
+    try:
+        await check_swap_rules(session=db, current_user=user, swap=request)
+    except HRPermissionDeniedError:
+        return False
+    return True
+
+
+async def test_a_form_being_written_is_its_authors_whoever_decides_exchanges(
+    db_async: AsyncSession,
+) -> None:
+    requester, colleague, _, dept, _ = await setup_exchange(db_async)
+    decides = await _department_reader(db_async, dept.id)
+    request = await _draft(db_async, requester, _payload(colleague.id, dept.id))
+
+    async def readers() -> dict[str, list[bool]]:
+        await db_async.refresh(request)
+        people = (requester, colleague, decides)
+        return {
+            "history": [
+                await _may_read_history(db_async, person, request.id)
+                for person in people
+            ],
+            "rule check": [
+                await _may_check_rules(db_async, person, request) for person in people
+            ],
+        }
+
+    only_the_author = {
+        "history": [True, False, False],
+        "rule check": [True, False, False],
+    }
+    everyone = {"history": [True, True, True], "rule check": [True, True, True]}
+    assert await readers() == only_the_author
+
+    await _submit(db_async, requester, request.id)
+    assert await readers() == everyone
+
+    await db_async.refresh(request)
+    await action(db_async, colleague, request, WorkflowAction.RETURN)
+    assert await readers() == only_the_author
 
 
 @pytest.mark.parametrize("final", [WorkflowAction.REJECT, WorkflowAction.CANCEL])

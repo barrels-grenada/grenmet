@@ -8,11 +8,13 @@ from src.auth.models import RoleAssignmentScope, User
 from src.config import settings
 from src.hr.attendance import service as attendance_service
 from src.hr.attendance.schemas import AttendanceSave
+from src.hr.workflow.models import WorkflowType
 from tests.factories import (
     assign_role,
     make_department,
     make_employee,
     make_role_with_permission,
+    make_submission_setup,
     make_user,
 )
 from tests.hr.test_roster_availability import rostered_employee
@@ -72,6 +74,17 @@ async def test_recorded_times_need_the_departments_attendance_right(
             departed_at="2026-09-27T06:07:00-04:00" if submitted else None,
         ),
     )
+    if submitted:
+        # Sent for review, so all four fields hold a value to keep from others.
+        await make_submission_setup(
+            db_async, employee, department.id, WorkflowType.TIMESHEET
+        )
+        await attendance_service.submit_attendance(
+            session=db_async,
+            current_user=employee,
+            attendance_id=record.id,
+            expected_revision=record.revision,
+        )
     record_id = str(record.id)
     scoped = RoleAssignmentScope.DEPARTMENT
     read = "timesheet.read.department"
@@ -89,6 +102,8 @@ async def test_recorded_times_need_the_departments_attendance_right(
     entry = await _entry(async_client, supervisor, department.id)
     assert entry["attendance_id"] == record_id
     assert str(entry["arrived_at"]).startswith("2026-09-27T02:41:00")
+    assert (entry["departed_at"] is not None) is submitted
+    assert entry["attendance_review_status"] == ("PENDING" if submitted else None)
 
 
 async def test_a_reporter_still_sees_their_own_recorded_times(

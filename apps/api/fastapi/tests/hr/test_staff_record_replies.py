@@ -6,12 +6,14 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User
+from src.baseline.console_guard import TRUSTED
 from src.config import settings
-from src.hr.models import UserAddress, UserProfile
+from src.database import async_session_factory
+from src.hr.models import EmploymentRecord, UserAddress, UserProfile
 from src.hr.roster.models import RosterRevision, ShiftCatalog, ShiftCategory
 from src.hr.roster.schemas import (
     RosterAssignmentBulkCreate,
@@ -23,7 +25,8 @@ from src.hr.roster.service import (
     create_roster_period,
     publish_roster_period,
 )
-from src.hr.schemas import EmploymentRecordPublic
+from src.hr.schemas import EmploymentRecordPublic, EmploymentUpdate
+from src.hr.service import update_employment_for_user
 from src.utils.timezones import local_today
 from tests.factories import (
     assign_role,
@@ -95,6 +98,42 @@ async def test_an_employment_change_answers_with_the_employment_record(
     assert changed.json() == read.json()
     expected = body.get("employment", {}).get("position", "Officer")
     assert changed.json()["position"] == expected
+
+
+async def test_an_employment_change_answers_with_what_it_saved(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Someone else moves the person right after this change is saved: the answer
+    stays with the department this manager may read."""
+    first, second = await make_department(db_async), await make_department(db_async)
+    first_id, second_id = first.id, second.id
+    manager = await _colleague(db_async, first_id, "hr.employment.manage")
+    person = await make_user(db_async)
+    await make_employee(db_async, user=person, department_id=first_id)
+    person_id = person.id
+    save = db_async.commit
+
+    async def save_then_someone_moves_the_person() -> None:
+        await save()
+        async with async_session_factory() as other:
+            await other.execute(
+                update(EmploymentRecord)
+                .where(EmploymentRecord.user_id == person_id)
+                .values(department_id=second_id, position="Moved")
+            )
+            await other.commit()
+
+    monkeypatch.setattr(db_async, "commit", save_then_someone_moves_the_person)
+
+    answer = await update_employment_for_user(
+        session=db_async,
+        current_user=manager,
+        target_user_id=person_id,
+        employment_update=EmploymentUpdate(position="Senior Officer"),
+        console_guard=TRUSTED,
+    )
+
+    assert (answer.department_id, answer.position) == (first_id, "Senior Officer")
 
 
 async def test_roster_history_leaves_the_override_reason_to_the_override_log(

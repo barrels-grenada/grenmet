@@ -87,22 +87,53 @@ async def _scoped_to_any(
     return False
 
 
-async def _on_approval_chain(
-    session: AsyncSession, actor: User, entity_id: uuid.UUID
-) -> bool:
-    """On the record's approval chain and still working in its organisation: a name on it
-    is not a grant (``workflow/service.py``)."""
-    from .workflow.service import _named_actor_in_organisation
+#: The forms an approval decides, by the name their approval carries. Their own routes
+#: create it (``workflow.service.FORM_BACKED_ENTITY_TYPES``), never the general one.
+APPROVAL_ENTITY_TYPES: dict[type[Base], str] = {
+    AbsenteeReport: "absentee_report",
+    AttendanceRecord: "attendance",
+    LeaveRequest: "leave_request",
+    ParkingPermit: "parking_permit",
+    ShiftSwapRequest: "shift_swap",
+    StatusReport: "status_report",
+    Timesheet: "timesheet",
+}
 
-    organisation_ids = await session.scalars(
-        select(Department.organisation_id)
-        .join(WorkflowInstance, WorkflowInstance.department_id == Department.id)
+
+async def _approvals_open_to(
+    session: AsyncSession, actor: User, record: Base
+) -> set[uuid.UUID]:
+    """The form's own approvals that name the actor and that they may open today.
+
+    A name on a step is not a grant: the actor still works in the organisation the
+    form was filed in, and passes the check of the approval's detail page."""
+    from .workflow.service import (
+        _named_actor_in_organisation,
+        read_workflow_instance_details,
+    )
+
+    entity_type = APPROVAL_ENTITY_TYPES.get(type(record))
+    if entity_type is None:
+        return set()
+    record_id, department_id = (
+        getattr(record, attr) for attr in ("id", "department_id")
+    )
+    department = await session.get(Department, department_id)
+    if department is None or not await _named_actor_in_organisation(
+        session, actor.id, department.organisation_id
+    ):
+        return set()
+    named = await session.scalars(
+        select(WorkflowInstance.id)
+        .join(Department, Department.id == WorkflowInstance.department_id)
         .join(
             WorkflowStepInstance,
-            WorkflowInstance.id == WorkflowStepInstance.workflow_instance_id,
+            WorkflowStepInstance.workflow_instance_id == WorkflowInstance.id,
         )
         .where(
-            WorkflowInstance.entity_id == entity_id,
+            WorkflowInstance.entity_type == entity_type,
+            WorkflowInstance.entity_id == record_id,
+            Department.organisation_id == department.organisation_id,
             or_(
                 WorkflowStepInstance.approver_user_id == actor.id,
                 WorkflowStepInstance.required_user_id == actor.id,
@@ -110,10 +141,16 @@ async def _on_approval_chain(
         )
         .distinct()
     )
-    for organisation_id in organisation_ids.all():
-        if await _named_actor_in_organisation(session, actor.id, organisation_id):
-            return True
-    return False
+    opened: set[uuid.UUID] = set()
+    for approval_id in named.all():
+        try:
+            await read_workflow_instance_details(
+                session=session, workflow_instance_id=approval_id, current_user=actor
+            )
+        except AppException:
+            continue
+        opened.add(approval_id)
+    return opened
 
 
 def _owned(
@@ -133,7 +170,7 @@ def _owned(
         ]
         if await _scoped_to_any(session, actor, owners, keys):
             return True
-        return await _on_approval_chain(session, actor, record_id)
+        return bool(await _approvals_open_to(session, actor, record))
 
     return check
 
@@ -273,7 +310,7 @@ def _filed(
                     session, actor, department.organisation_id, key
                 ):
                     return True
-        return await _on_approval_chain(session, actor, record_id)
+        return bool(await _approvals_open_to(session, actor, record))
 
     return check
 
@@ -281,39 +318,25 @@ def _filed(
 async def _may_read_exchange(
     session: AsyncSession, actor: User, entity_id: str
 ) -> bool:
-    """As the exchange itself is read: its author, those who decide exchanges, the
-    colleague it names, and the approval chain of the version in progress. While it
-    is being written (a draft, or returned for changes) only the first two."""
+    """While it is being written (a draft, or returned for changes) an exchange is its
+    author's alone. Once sent it is also read by those who decide exchanges, by the
+    colleague it names, and by whoever is on the approval of the version in progress."""
     record_id = parse_uuid(entity_id)
     exchange = await session.get(ShiftSwapRequest, record_id) if record_id else None
     if exchange is None:
         return False
-    if await _scoped_to_any(
-        session,
-        actor,
-        [exchange.requesting_user_id],
-        ("shift_swap.request.action",),
-    ):
+    if exchange.requesting_user_id == actor.id:
         return True
     if exchange.status in EDITABLE_STATUSES:
         return False
     if exchange.counterpart_user_id == actor.id:
         return True
-    if exchange.workflow_instance_id is None:
-        return False
-    on_this_version = await session.scalar(
-        select(WorkflowStepInstance.id)
-        .where(
-            WorkflowStepInstance.workflow_instance_id == exchange.workflow_instance_id,
-            or_(
-                WorkflowStepInstance.approver_user_id == actor.id,
-                WorkflowStepInstance.required_user_id == actor.id,
-            ),
-        )
-        .limit(1)
-    )
-    return on_this_version is not None and await _on_approval_chain(
-        session, actor, exchange.id
+    if await _scoped_to_any(
+        session, actor, [exchange.requesting_user_id], ("shift_swap.request.action",)
+    ):
+        return True
+    return exchange.workflow_instance_id in await _approvals_open_to(
+        session, actor, exchange
     )
 
 

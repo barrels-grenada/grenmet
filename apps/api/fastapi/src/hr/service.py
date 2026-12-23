@@ -1141,6 +1141,9 @@ async def update_employment_for_user(
                 organisation_wide=organisation_wide,
             )
 
-    await session.commit()
+    # Read back while the row is still locked: after the commit someone else may have
+    # moved the person to a department this caller does not read.
+    await session.flush()
     await session.refresh(employment)
+    await session.commit()
     return employment

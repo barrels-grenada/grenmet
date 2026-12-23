@@ -1,9 +1,10 @@
 """The history of a form is read like the form itself: by the department it was filed in,
-and by the people on its approval chain while they work there."""
+and by the people on its own approval while they may open that approval."""
 
 import uuid
 from datetime import date, timedelta
 
+import httpx
 import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,16 +12,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit_service
 from src.audit.schemas import AuditChangePublic
 from src.auth.models import RoleAssignmentScope, User
+from src.config import settings
 from src.exceptions import AppException, AuthorizationError
 from src.hr.attendance import service as attendance
 from src.hr.attendance.models import AttendanceRecord
 from src.hr.dailystatus.models import StatusReport
-from src.hr.models import EmploymentRecord, EmploymentStatus
+from src.hr.models import EmploymentRecord, EmploymentStatus, Organisation
 from src.hr.roster.models import WorkerType
 from src.hr.roster.rule_service import update_rule_profile
 from src.hr.roster.schemas import RosterRuleProfileUpdate
 from src.hr.timesheet.models import Timesheet
-from src.hr.workflow.models import WorkflowStepInstance
+from src.hr.workflow.models import (
+    WorkflowInstance,
+    WorkflowStatus,
+    WorkflowStepInstance,
+)
+from src.hr.workflow.service import (
+    FORM_BACKED_ENTITY_TYPES,
+    read_workflow_instance_details,
+)
 from src.utils.timezones import local_today
 from tests.factories import (
     assign_role,
@@ -30,6 +40,7 @@ from tests.factories import (
     make_user,
 )
 from tests.hr.test_attendance import payload, setup_shift
+from tests.utils.user import user_authentication_headers_async
 
 
 async def _history(
@@ -48,7 +59,7 @@ async def _history(
 
 async def _reader(db: AsyncSession, department_id: str, *keys: str) -> User:
     user = await make_user(db)
-    await make_employee(db, user=user, department_id=department_id)
+    employment = await make_employee(db, user=user, department_id=department_id)
     role, _ = await make_role_with_permission(db, *keys)
     await assign_role(
         db,
@@ -56,6 +67,7 @@ async def _reader(db: AsyncSession, department_id: str, *keys: str) -> User:
         role=role,
         scope=RoleAssignmentScope.DEPARTMENT,
         department_id=department_id,
+        organisation_id=employment.organisation_id,
     )
     return user
 
@@ -215,8 +227,118 @@ async def test_whoever_approved_a_step_reads_its_history_only_while_they_work_th
     assert await _history(db_async, approver, "attendance", record_id) is None
 
 
+async def _in_approval(
+    db: AsyncSession,
+) -> tuple[AttendanceRecord, WorkflowInstance, WorkflowStepInstance]:
+    employee, record = await _attendance(db)
+    await attendance.submit_attendance(
+        session=db,
+        current_user=employee,
+        attendance_id=record.id,
+        expected_revision=1,
+    )
+    approval = await db.get(WorkflowInstance, record.workflow_instance_id)
+    step = await db.scalar(
+        select(WorkflowStepInstance).where(
+            WorkflowStepInstance.workflow_instance_id == record.workflow_instance_id
+        )
+    )
+    assert approval is not None
+    assert step is not None
+    return record, approval, step
+
+
+async def _may_open(db: AsyncSession, actor: User, approval_id: uuid.UUID) -> bool:
+    try:
+        await read_workflow_instance_details(
+            session=db, workflow_instance_id=approval_id, current_user=actor
+        )
+    except AppException as exc:
+        if exc.status_code != 403:
+            raise
+        return False
+    return True
+
+
+@pytest.mark.parametrize("on_the_step", ["required_user_id", "approver_user_id"])
+async def test_an_approver_reads_the_history_only_while_the_approval_opens(
+    db_async: AsyncSession, on_the_step: str
+) -> None:
+    """Still employed, but no longer allowed to look at approvals."""
+    record, approval, step = await _in_approval(db_async)
+    record_id, approval_id = record.id, approval.id
+    department_id = record.department_id
+    view = "workflow.instance.view"
+    approver = await _reader(db_async, department_id, view, "roster.view")
+    if on_the_step == "required_user_id":
+        step.required_role_id = None
+    setattr(step, on_the_step, approver.id)
+    await db_async.commit()
+    assert await _may_open(db_async, approver, approval_id)
+    assert await _history(db_async, approver, "attendance", record_id) is not None
+
+    [role] = approver.roles
+    role.permissions = [held for held in role.permissions if held.key != view]
+    await db_async.commit()
+
+    assert not await _may_open(db_async, approver, approval_id)
+    assert await _history(db_async, approver, "attendance", record_id) is None
+
+
+@pytest.mark.parametrize("other", ["kind of record", "organisation"])
+async def test_only_the_forms_own_approval_opens_its_history(
+    db_async: AsyncSession, other: str
+) -> None:
+    """An approval that carries the same id, but was not made for this form."""
+    record, approval, step = await _in_approval(db_async)
+    record_id = record.id
+    department_id, entity_type = record.department_id, "note"
+    if other == "organisation":
+        organisation = Organisation(
+            id="org_other_forms", name="Other organisation", code="OTHERFORMS"
+        )
+        db_async.add(organisation)
+        await db_async.commit()
+        elsewhere = await make_department(db_async, organisation_id=organisation.id)
+        department_id, entity_type = elsewhere.id, "attendance"
+    reader = await _reader(db_async, department_id, "workflow.instance.view")
+    lookalike = WorkflowInstance(
+        workflow_template_id=approval.workflow_template_id,
+        department_id=department_id,
+        workflow_type=approval.workflow_type,
+        entity_type=entity_type,
+        entity_id=record_id,
+        requested_by_user_id=reader.id,
+        status=WorkflowStatus.PENDING,
+        current_step_order=1,
+    )
+    db_async.add(lookalike)
+    await db_async.flush()
+    db_async.add(
+        WorkflowStepInstance(
+            workflow_instance_id=lookalike.id,
+            step_order=1,
+            required_user_id=reader.id,
+            required_scope=step.required_scope,
+            is_required=True,
+        )
+    )
+    await db_async.commit()
+    assert await _may_open(db_async, reader, lookalike.id)
+
+    assert await _history(db_async, reader, "attendance", record_id) is None
+
+
+def test_every_form_with_an_approval_is_created_by_its_own_route() -> None:
+    """The general workflow route refuses these kinds, so nobody can add an approval
+    to someone else's form and read its history through it."""
+    from src.hr import audit
+
+    assert set(audit.APPROVAL_ENTITY_TYPES.values()) <= FORM_BACKED_ENTITY_TYPES
+
+
 async def test_union_coverage_is_masked_in_a_persons_history(
-    db_async: AsyncSession,
+    db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
     department = await make_department(db_async)
     person = await make_user(db_async)
@@ -230,21 +352,39 @@ async def test_union_coverage_is_masked_in_a_persons_history(
         ),
     )
     employment_manager = await _reader(db_async, department.id, "hr.employment.manage")
-    trusted = await _reader(
+    # The key to see masked values counts for the whole organisation only (#4255).
+    in_department = await _reader(
         db_async, department.id, "hr.employment.manage", "audit.view_sensitive"
     )
+    trusted = await _reader(db_async, department.id, "hr.employment.manage")
+    role, _ = await make_role_with_permission(db_async, "audit.view_sensitive")
+    await assign_role(db_async, user=trusted, role=role, scope=RoleAssignmentScope.ALL)
     coverage = ("union_covered", "rule_worker_type")
 
-    seen = await _history(db_async, employment_manager, "employee", person.id)
-    assert seen is not None
-    masked = [change for change in seen if change.field in coverage]
-    assert {change.field for change in masked} == set(coverage)
-    assert {(change.masked, change.old, change.new) for change in masked} == {
-        (True, None, None)
-    }
-    # The rest of the employment history is as readable as before.
-    assert any(change.field == "department_id" and change.new for change in seen)
+    async def changes(reader: User) -> list[AuditChangePublic]:
+        headers = await user_authentication_headers_async(
+            client=async_client, email=reader.email, password="password123"
+        )
+        answer = await async_client.get(
+            f"{settings.API_V1_STR}/audit/employee/{person.id}", headers=headers
+        )
+        assert answer.status_code == 200, answer.text
+        return [
+            AuditChangePublic.model_validate(change)
+            for entry in answer.json()["data"]
+            for change in entry["changes"]
+        ]
 
-    full = await _history(db_async, trusted, "employee", person.id)
-    assert full is not None
-    assert not any(change.masked for change in full if change.field in coverage)
+    for reader in (employment_manager, in_department):
+        seen = await changes(reader)
+        masked = [change for change in seen if change.field in coverage]
+        assert {change.field for change in masked} == set(coverage)
+        assert {(change.masked, change.old, change.new) for change in masked} == {
+            (True, None, None)
+        }
+        # The rest of the employment history is as readable as before.
+        assert any(change.field == "department_id" and change.new for change in seen)
+
+    full = [change for change in await changes(trusted) if change.field in coverage]
+    assert {change.field for change in full} == set(coverage)
+    assert not any(change.masked for change in full)

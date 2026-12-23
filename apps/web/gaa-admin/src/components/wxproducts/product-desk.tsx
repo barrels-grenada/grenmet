@@ -1465,9 +1465,9 @@ export function ProductDesk({
           setProducts(result.products);
           if (archivePage === 0) setNewest(result.products);
         } else if (result.refused) {
-          // Access has ended: nothing that was read stays on the screen. Only what
-          // somebody typed and did not save does, so that no forecast is lost when
-          // a sign-in ends; the API refuses to save it until they may again.
+          // Access has ended: what was read leaves the screen. Only a product that
+          // somebody changed and did not save stays open, so that no forecast is
+          // lost when a sign-in ends; the API refuses to save it until they may again.
           setProducts([]);
           setNewest(null);
           if (!unsaved.current) {

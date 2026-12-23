@@ -123,6 +123,7 @@ function StaffEditor({
             email={staff.email}
             expectedUserId={staff.user_id}
             grades={grades}
+            key={staff.grade_id}
             onDone={(result) => {
               toast.success(`${staff.name}: ${result.message}`);
               void readPerson();
@@ -138,7 +139,8 @@ function StaffEditor({
       )}
       {/* React gives a field its first value only. The stored value is therefore the key of its
           field: when an approval or a colleague changes it, that field starts anew, and what is
-          typed in the others stays. An old grade on the screen would undo the move. */}
+          typed in the others stays. An old grade on the screen would undo the move. The form for
+          approval above has the stored grade as its key for the same reason. */}
       <form
         className="grid gap-4 md:grid-cols-2"
         key={revision}
@@ -715,10 +717,11 @@ export function StaffSetupManager({
   );
   const readAgain = async () => {
     await invalidateKeys(queryClient, [SETUP_KEY]);
+    // A read that the next one cut short keeps the success of the one before, but is out of date.
     return queryClient
       .getQueryCache()
       .findAll({ queryKey: SETUP_KEY, type: "active" })
-      .every((query) => query.state.status === "success");
+      .every(({ state }) => state.status === "success" && !state.isInvalidated);
   };
   return (
     <div className="space-y-6">

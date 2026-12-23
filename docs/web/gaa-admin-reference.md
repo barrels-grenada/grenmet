@@ -85,8 +85,9 @@ same. The text then says that this is not known (`notKnownMessage`), and what is
 read again. For CMS access the text also names the value that is stored now. HR Setup is
 read again in the background (`hr/setup/staff-setup.tsx`): the form of a grade or a policy
 starts anew only when what it shows has changed, and in the form of a person each field
-does so by itself. So what is typed stays, and an old grade on the screen never undoes a
-move. The private links only say that it failed: a new one can be made. A sign-in setup link counts towards 20 per
+does so by itself; the form for approval starts anew when another grade is stored. So what
+is typed stays, and once the page was read again an old grade on it cannot undo a move.
+The private links only say that it failed: a new one can be made. A sign-in setup link counts towards 20 per
 administrator and 5 per person in an hour, an activation link towards 5 requests in a
 minute.
 The stored CMS access is read again in the same way. If it is not what the screen

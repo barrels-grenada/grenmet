@@ -239,9 +239,13 @@ names, whether a name and contact are required, whether a photo is taken, and
 `contact_kept_months` (how long a name, contact and photo are kept after the report is
 sorted; the report stores it when it is saved).
 `POST /api/v1/cases/public/report-places/{code}/reports` (`casesPublicReportSend`) takes a
-multipart form (`words`, `where`, `when`, `anonymous`, `name`, `contact`, `photo`,
-`turnstile_token`, and an optional `submission_id`: a repeat of the same id at the same place
-is answered the same and saved once) and answers 202 `{received: true}` and nothing else. The
+multipart form (`words`, `where`, `when`, `anonymous`, `name`, `contact`, `photo` (a file,
+`Blob` in the client), `turnstile_token`, a **required** `submission_id`, and an optional
+`contact_kept_months`, 1 to 60: the number the form showed; the report keeps the smaller of it
+and the setting). A repeat of the same id with the same content at the same place is answered
+the same and saved once; the same id with another content passes the bot check and the limits
+and is then a 409. It answers 202 `{received: true}` and nothing else. A code no place can
+have is the same 404 as an unknown one and counts for the limit. The
 length of the request is required (411) and bounded (413). Each address may try 20 a minute
 before the bot check, and 60 an hour counting only what passed it (429). The number of reports
 a place has saved never refuses one: the 61st in a clock hour rings one bell for the people
@@ -253,7 +257,11 @@ controls, hazard classes, `report-places`, `report-settings` and `reports` (list
 `.reports.read|sort|delete|contact` (`.contact` is grant-only: owners and admins hold it
 only by a grant). `POST .../reports/{id}/erase` (`casesEraseReport`, key `.reports.delete`)
 removes the words, name, contact and photo at once with a reason, closes a waiting report, and
-names a case already made from it; a second removal is a 409 and a storage failure a 503.
+clears the copy in a case already made from it while that text is still what sorting wrote;
+the answer holds only `id`, `words_removed_at`, `status`, `case_id`, `case_reference` and
+`case_text_removed` (null without a case, false when staff changed the case text, which
+stays). Breaking, on the branch's own new contract: the answer no longer holds the report and
+`submission_id` is required. A second removal is a 409 and a storage failure a 503.
 
 Anonymous, rate-limited (per IP) endpoints back public site forms. They
 never read existing data and return a fixed acknowledgement. Since PF1

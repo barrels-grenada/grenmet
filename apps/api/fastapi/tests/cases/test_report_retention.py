@@ -55,13 +55,14 @@ async def report_sorted(
     *,
     months_ago: float | None,
     photo: bool = True,
+    where: str | None = None,
 ) -> str:
     """One report through the public form, then marked sorted ``months_ago`` ago
     (never sorted when None)."""
     sent = await send(
         client,
         code,
-        good(words="Strange noise from the tug"),
+        good(words="Strange noise from the tug", **({"where": where} if where else {})),
         photo=jpeg_with_camera_data() if photo else None,
     )
     assert sent.status_code == 202, sent.text

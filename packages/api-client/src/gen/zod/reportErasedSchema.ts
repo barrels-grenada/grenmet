@@ -4,20 +4,27 @@
  */
 
 import * as z from "zod";
-import { publicReportEntrySchema } from "./publicReportEntrySchema.js";
 
 /**
  * ReportErased
- * The report after removal; ``case_id`` names a case already made from it, whose
- * own text is not touched.
+ * What removal did, and nothing of the report: the key to delete is not the key to
+ * read. ``case_text_removed`` is null without a case, true when nothing of the report
+ * is left in the case, false when the case holds a text of its own that staff changed
+ * (look at it).
  */
 export const reportErasedSchema = z.object({
   /**
-   * PublicReportEntry
-   * A report as staff read it. The name and contact are never part of it: see
-   * ``ReportContact``.
+   * Id
    */
-  report: publicReportEntrySchema,
+  id: z.string(),
+  /**
+   * Words Removed At
+   */
+  words_removed_at: z.iso.datetime(),
+  /**
+   * Status
+   */
+  status: z.string(),
   /**
    * Case Id
    */
@@ -26,4 +33,8 @@ export const reportErasedSchema = z.object({
    * Case Reference
    */
   case_reference: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Case Text Removed
+   */
+  case_text_removed: z.union([z.boolean(), z.null().nullable()]),
 });

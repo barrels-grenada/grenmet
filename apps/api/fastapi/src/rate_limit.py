@@ -31,6 +31,9 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from src.config import settings
 from src.redis_config import redis_config
+from src.utils import signed_token
+from src.utils.datetime import utc_now
+from src.utils.email_hash import get_pepper
 
 VISITOR_IP_HEADER = "X-Visitor-IP"
 VISITOR_SECRET_HEADER = "X-Visitor-Secret"
@@ -177,6 +180,28 @@ def visitor_address(request: Request) -> str:
     if ip is None:
         return connecting_address(request)
     return _bucket(str(ip))
+
+
+_OPAQUE_INFO = b"rate-limit-opaque-visitor-v1"
+_OPAQUE_LENGTH = 24
+
+
+def opaque_visitor(request: Request) -> str:
+    """A rate-limit key that is not an address: a keyed hash of ``visitor_address``, the
+    application's hashing secret (``EMAIL_HASH_PEPPER``, as for other keyed hashes) and the current UTC day, shortened.
+
+    For routes whose visitors are strangers (the report form): the limiter writes its key
+    to its store and, when a limit is passed, to a warning, so a key that held the address
+    would keep it there. The day is part of the key: the same visitor cannot be followed
+    from one day to the next, and a limit window that crosses midnight starts again."""
+    key = signed_token.derive_key(get_pepper(), info=_OPAQUE_INFO)
+    day = utc_now().date().isoformat()
+    return "visitor:" + signed_token.tag(
+        key,
+        f"{day}:{visitor_address(request)}".encode(),
+        length=_OPAQUE_LENGTH,
+        encoding="hex",
+    )
 
 
 # --- Rate-limit store alert (#2342) ------------------------------------------

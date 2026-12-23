@@ -18,6 +18,7 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi.concurrency import run_in_threadpool
@@ -38,7 +39,7 @@ from src.storage import service as storage
 from src.storage.models import OrgUpload, UploadStatus
 from src.utils.datetime import utc_now
 
-from . import report_alerts
+from . import photo_discard, report_alerts
 from .exceptions import PublicNotAvailableError, PublicPhotoUnavailableError
 from .hazard_models import PublicReport, ReportPlace, ReportSettings
 from .report_places import DEFAULT_KEPT_MONTHS
@@ -67,7 +68,19 @@ EARLIEST_WHEN = datetime(2000, 1, 1, tzinfo=UTC).replace(tzinfo=None)
 _TAG_START = re.compile(r"<[/\s]*[A-Za-z!?]")
 _EMAIL = re.compile(r"^[^@\s<>]{1,64}@[^@\s<>]{1,190}\.[^@\s<>.]{2,}$")
 _PHONE = re.compile(r"^\+?[0-9][0-9 ()\-.]{5,29}$")
-_FIELDS = ("words", "where", "when", "anonymous", "name", "contact", "submission_id")
+_FIELDS = (
+    "words",
+    "where",
+    "when",
+    "anonymous",
+    "name",
+    "contact",
+    "submission_id",
+    "contact_kept_months",
+)
+#: What a code looks like when a place can have it (``report_places``). Anything else
+#: cannot belong to a place and is looked up as nothing, so it costs the same work.
+_CODE = re.compile(r"[A-Za-z0-9_-]{8,128}")
 
 
 @dataclass(frozen=True)
@@ -78,7 +91,9 @@ class Submission:
     anonymous: bool
     name: str | None
     contact: str | None
-    submission_id: uuid.UUID | None = None
+    submission_id: uuid.UUID
+    #: The number the form showed, when it sent it back.
+    kept_months: int | None = None
 
 
 @dataclass(frozen=True)
@@ -158,6 +173,7 @@ def parse(fields: Mapping[str, str]) -> Submission:
         name=_optional(raw.name, "name", limit=120),
         contact=contact,
         submission_id=raw.submission_id,
+        kept_months=raw.contact_kept_months,
     )
 
 
@@ -208,7 +224,7 @@ async def find_place(session: AsyncSession, code: str) -> PlaceView:
                 (OrganisationApp.organisation_id == ReportPlace.organisation_id)
                 & (OrganisationApp.app_key == ReportPlace.programme),
             )
-            .where(ReportPlace.code == code)
+            .where(ReportPlace.code == (code if _CODE.fullmatch(code) else ""))
         )
     ).first()
     usable = (
@@ -278,14 +294,51 @@ async def store_photo(organisation_id: str, raw: bytes) -> StoredPhoto:
     return StoredPhoto(upload_id, key, content_type, len(clean))
 
 
-async def discard_photo(photo: StoredPhoto) -> None:
-    """Best effort: a report that was not saved leaves no file behind."""
+async def discard_photo(
+    session: AsyncSession, photo: StoredPhoto, *, organisation_id: str
+) -> None:
+    """A report that was not saved leaves no file behind. When the storage does not
+    answer, one outbox message (the object key only) deletes it later; the session holds
+    nothing else."""
     try:
         await run_in_threadpool(storage.storage_service.delete_object, photo.key)
-    except BotoCoreError, ClientError:
-        logger.warning(
-            "Could not delete a photo of an unsaved report", extra={"area": "cases"}
+    except BotoCoreError, ClientError, storage.StorageNotConfiguredError:
+        await photo_discard.enqueue(
+            session, organisation_id=organisation_id, key=photo.key
         )
+
+
+class Saved(StrEnum):
+    #: Written.
+    NEW = "new"
+    #: The same form was saved before (same content): nothing is written.
+    SAME = "same"
+    #: The id was used by another content: nothing is written.
+    OTHER = "other"
+
+
+def same_content(
+    report: PublicReport,
+    submission: Submission,
+    *,
+    name: str | None,
+    contact: str | None,
+) -> bool:
+    """Is a saved report what this form says? Words, where, when, name and contact as
+    they are kept (an anonymous form keeps none). A report whose words were removed
+    counts as the same, and so does one whose name and contact were removed after the
+    period: nothing is left to compare."""
+    if report.words_removed_at is not None:
+        return True
+    if (
+        report.words != submission.words
+        or report.where_detail != submission.where
+        or report.occurred_at != submission.when
+    ):
+        return False
+    if report.contact_removed_at is not None:
+        return True
+    return report.reporter_name == name and report.reporter_contact == contact
 
 
 async def save_report(
@@ -296,16 +349,20 @@ async def save_report(
     name: str | None,
     contact: str | None,
     photo: StoredPhoto | None,
-) -> bool:
-    """Write the report (and the photo's row) in the caller's short transaction. False
-    when the same ``submission_id`` was already saved for this place: nothing is written
-    and the caller treats it as done. The number saved never stops anybody; the 61st in a
-    clock hour only tells the people who sort, once for the place and the hour."""
+) -> Saved:
+    """Write the report (and the photo's row) in the caller's short transaction. When the
+    same ``submission_id`` was already saved for this place nothing is written: ``SAME``
+    when the content is the same (the caller treats it as done), ``OTHER`` when it is not.
+    The number saved never stops anybody; the 61st in a clock hour only tells the people
+    who sort, once for the place and the hour."""
     now = utc_now()
-    if submission.submission_id is not None and await submission_known(
-        session, place.place_id, submission.submission_id
-    ):
-        return False
+    earlier = await find_submission(session, place.place_id, submission.submission_id)
+    if earlier is not None:
+        return (
+            Saved.SAME
+            if same_content(earlier, submission, name=name, contact=contact)
+            else Saved.OTHER
+        )
     if photo is not None:
         session.add(
             OrgUpload(
@@ -334,7 +391,11 @@ async def save_report(
         reporter_name=name,
         reporter_contact=contact,
         photo_file_id=photo.upload_id if photo else None,
-        contact_kept_months=place.kept_months,
+        contact_kept_months=(
+            min(submission.kept_months, place.kept_months)
+            if submission.kept_months
+            else place.kept_months
+        ),
         submission_id=submission.submission_id,
     )
     try:
@@ -344,11 +405,16 @@ async def save_report(
             session.add(report)
             await session.flush()
     except IntegrityError:
-        if submission.submission_id is not None and await submission_known(
+        earlier = await find_submission(
             session, place.place_id, submission.submission_id
-        ):
-            return False
-        raise
+        )
+        if earlier is None:
+            raise
+        return (
+            Saved.SAME
+            if same_content(earlier, submission, name=name, contact=contact)
+            else Saved.OTHER
+        )
     # The bells are the worker's work: messages written with the report.
     await report_alerts.enqueue_arrival(session, report)
     hour = naive_utc(now).replace(minute=0, second=0, microsecond=0)
@@ -359,17 +425,19 @@ async def save_report(
     )
     if int(in_hour or 0) > PLACE_BUSY_AFTER:
         await report_alerts.enqueue_place_busy(session, report, hour)
-    return True
+    return Saved.NEW
 
 
-async def submission_known(
+async def find_submission(
     session: AsyncSession, place_id: str, submission_id: uuid.UUID
-) -> bool:
-    """Was a report with this id already saved for this place?"""
-    found = await session.scalar(
-        select(PublicReport.id).where(
+) -> PublicReport | None:
+    """The report already saved for this place with this form id, if any."""
+    found = await session.execute(
+        select(PublicReport)
+        .where(
             PublicReport.place_id == place_id,
             PublicReport.submission_id == submission_id,
         )
+        .execution_options(populate_existing=True)
     )
-    return found is not None
+    return found.scalar_one_or_none()

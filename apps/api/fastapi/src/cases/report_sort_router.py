@@ -196,9 +196,12 @@ async def sort_report(
     description=(
         "Removes the words, place detail, name, contact and photo at once; the reason "
         "is written to the audit trail, the removed text is not. A report still waiting "
-        "is closed in the same step. A case already made from the report keeps its own "
-        "text, and the answer names it. Removing twice is a 409; a picture that cannot "
-        "be removed from storage is a 503 and nothing changes."
+        "is closed in the same step. In a case already made from the report, the copy "
+        "of the words and place is replaced while it is still what sorting wrote; text "
+        "staff changed stays, and `case_text_removed` says whether anything of the "
+        "report is left there (null without a case). The answer holds nothing of the "
+        "report. Removing twice is a 409; a picture that cannot be removed from "
+        "storage is a 503 and nothing changes."
     ),
     operation_id="casesEraseReport",
     responses={**WRITE_ERRORS, 503: {"model": ApiError, "description": "Storage"}},
@@ -215,7 +218,7 @@ async def erase_report(
     )
     if not reason:
         raise AppValidationError("A reason is needed")
-    await report_retention.erase(
+    erased = await report_retention.erase(
         session,
         organisation_id=context.organisation_id,
         programme=context.programme,
@@ -229,9 +232,14 @@ async def erase_report(
         programme=context.programme,
         report_id=report_id,
     )
-    await session.commit()
-    return ReportErased(
-        report=_report(row),
-        case_id=row.report.case_id,
+    report = erased.report
+    answer = ReportErased(
+        id=report.id,
+        words_removed_at=erased.removed_at,
+        status=report.status,
+        case_id=report.case_id,
         case_reference=row.case_reference,
+        case_text_removed=erased.case_text_removed,
     )
+    await session.commit()
+    return answer

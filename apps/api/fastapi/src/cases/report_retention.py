@@ -20,7 +20,7 @@ import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, NamedTuple
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi.concurrency import run_in_threadpool
@@ -33,17 +33,20 @@ from src.storage.models import OrgUpload
 from src.storage.sweep import reference_columns
 from src.utils.datetime import utc_now
 
-from . import transitions
+from . import report_sorting, transitions
 from .exceptions import (
     CaseConflictError,
     CaseNotFoundError,
     PublicPhotoUnavailableError,
 )
-from .hazard_models import PublicReport, ReportSettings, ReportStatus
-from .models import Programme
+from .hazard_models import PublicReport, ReportPlace, ReportSettings, ReportStatus
+from .models import Case, Programme
 from .report_places import DEFAULT_KEPT_MONTHS
 
 logger = logging.getLogger(__name__)
+
+#: What an erased report leaves in the case made from it.
+CASE_TEXT_REMOVED = "The content of the report was removed."
 
 BATCH_SIZE = 100
 #: At most this many batches a run; a backlog is finished by the next runs.
@@ -122,7 +125,8 @@ async def clear_content(
 ) -> None:
     """The one place that clears a report's content, in the caller's transaction on a
     row it has locked: name, contact and the photo (its upload row goes unless something
-    else points at it); with ``with_words`` also the words, who did it and why."""
+    else points at it); with ``with_words`` also the words and the place detail, who did
+    it and why."""
     photo_id = report.photo_file_id
     report.reporter_name = None
     report.reporter_contact = None
@@ -130,6 +134,7 @@ async def clear_content(
     report.contact_removed_at = now
     if with_words:
         report.words = None
+        report.where_detail = None
         report.words_removed_at = now
         report.erased_by = actor_id
         report.erase_reason = reason
@@ -212,6 +217,46 @@ async def _clear_batch(session: AsyncSession, ids: list[str], now: datetime) -> 
     return count
 
 
+class Erased(NamedTuple):
+    report: PublicReport
+    removed_at: datetime
+    #: Null without a case; true when nothing of the report is left in the case; false
+    #: when staff changed the case's text, which stays because it is theirs.
+    case_text_removed: bool | None
+
+
+async def _clear_case_text(session: AsyncSession, report: PublicReport) -> bool | None:
+    """The case made from the report holds a copy of the words and the place detail. Each
+    is replaced only while it is still exactly what sorting wrote. The report is locked
+    already; the case is locked after it (always in that order)."""
+    if report.case_id is None:
+        return None
+    case = (
+        await session.execute(
+            select(Case)
+            .where(Case.id == report.case_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if case is None:
+        return None
+    place_name = await session.scalar(
+        select(ReportPlace.name).where(ReportPlace.id == report.place_id)
+    )
+    place_name = place_name or ""
+    own_words = case.description != report.words
+    own_place = case.location != report_sorting.case_location(
+        place_name, report.where_detail
+    )
+    if not own_words:
+        case.description = CASE_TEXT_REMOVED
+    if not own_place:
+        case.location = place_name[:200]
+    await session.flush()
+    return not (own_words or own_place)
+
+
 async def erase(
     session: AsyncSession,
     *,
@@ -220,10 +265,11 @@ async def erase(
     report_id: str,
     actor_id: uuid.UUID,
     reason: str,
-) -> PublicReport:
-    """Staff remove name, contact, photo and words of one report at once. The picture goes
-    first with no transaction open; if the storage does not answer nothing changes (503).
-    Removing again is a conflict."""
+) -> Erased:
+    """Staff remove name, contact, photo, words and place detail of one report at once,
+    and the copy of the words and place in the case made from it, unless staff changed
+    that text. The picture goes first with no transaction open; if the storage does not
+    answer nothing changes (503). Removing again is a conflict."""
     found = (
         await session.execute(
             select(PublicReport.photo_file_id, OrgUpload.object_key)
@@ -255,10 +301,12 @@ async def erase(
         raise CaseConflictError(
             "The content of this report is already removed. Nothing more to do."
         )
+    case_text_removed = await _clear_case_text(session, report)
+    removed_at = utc_now()
     await clear_content(
         session,
         report,
-        now=utc_now(),
+        now=removed_at,
         with_words=True,
         actor_id=actor_id,
         reason=reason,
@@ -272,4 +320,4 @@ async def erase(
             reason="The content of this report was removed",
         )
     await session.flush()
-    return report
+    return Erased(report, removed_at, case_text_removed)

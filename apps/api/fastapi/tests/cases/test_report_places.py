@@ -145,6 +145,10 @@ async def test_a_programme_holds_a_bounded_number_of_places(
         PLACES, headers=crew.h(crew.placer), json={"name": "One too many"}
     )
     assert refused.status_code == 409
+    assert refused.json()["detail"] == (
+        "A programme holds at most 200 places, switched-off ones included. "
+        "Rename one that is not used any more."
+    )
 
 
 async def test_a_place_code_never_enters_the_history(

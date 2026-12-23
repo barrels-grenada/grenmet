@@ -2,6 +2,7 @@
 
 import uuid
 from enum import StrEnum
+from typing import Any
 
 from pydantic import Field, field_validator
 
@@ -68,11 +69,21 @@ class PublicReportInput(BaseModel):
     anonymous: bool = False
     name: str | None = Field(default=None, max_length=2000)
     contact: str | None = Field(default=None, max_length=2000)
-    submission_id: uuid.UUID | None = None
+    #: Required: one per opening of the form (a repeat of it saves once).
+    submission_id: uuid.UUID
+    #: The number the form showed; the report keeps the smaller of it and the setting.
+    contact_kept_months: int | None = Field(default=None, ge=1, le=60)
 
-    @field_validator("where", "when", "name", "contact", "submission_id", mode="before")
+    @field_validator("where", "when", "name", "contact", mode="before")
     @classmethod
     def _empty_is_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("contact_kept_months", mode="before")
+    @classmethod
+    def _empty_months_is_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
             return None
         return value
@@ -83,6 +94,21 @@ class PublicReportInput(BaseModel):
         if isinstance(value, str) and not value.strip():
             return False
         return value
+
+
+def _photo_schema(schema: dict[str, Any]) -> None:
+    """The file part as FastAPI shows an ``UploadFile``: an octet-stream string, here
+    bounded and optional. The bound is the photo limit (about 8 MB)."""
+    schema.pop("type", None)
+    schema.pop("maxLength", None)
+    schema["anyOf"] = [
+        {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "maxLength": 8_000_000,
+        },
+        {"type": "null"},
+    ]
 
 
 class PublicReportForm(BaseModel):
@@ -96,19 +122,19 @@ class PublicReportForm(BaseModel):
     anonymous: bool = False
     name: str | None = Field(default=None, max_length=120)
     contact: str | None = Field(default=None, max_length=200)
-    #: One picture, sent as a file part. Shown as a bounded media-typed string (OpenAPI
-    #: 3.1) and not as ``format: binary``, which cannot carry a size: the bound is the
-    #: photo limit, ``report_public.MAX_PHOTO_BYTES``; a longer body is refused (413)
-    #: before it is read. Nothing validates the form through this model.
-    photo: str | None = Field(
-        default=None,
-        max_length=8_000_000,
-        json_schema_extra={"contentMediaType": "image/*"},
-    )
+    #: One picture, sent as a file part. Shown as a bounded octet-stream string (OpenAPI
+    #: 3.1), as FastAPI shows an ``UploadFile``, so the generated client takes a ``Blob``;
+    #: ``format: binary`` could not carry a size. The bound is the photo limit,
+    #: ``report_public.MAX_PHOTO_BYTES``; a longer body is refused (413) before it is
+    #: read. Nothing validates the form through this model.
+    photo: str | None = Field(default=None, json_schema_extra=_photo_schema)
     turnstile_token: str | None = Field(default=None, max_length=4096)
-    #: One per opening of the form: a repeat of the same value is answered the same and
-    #: saved once.
-    submission_id: uuid.UUID | None = None
+    #: One per opening of the form: a repeat of the same form is answered the same and
+    #: saved once; the same id with another content is a 409.
+    submission_id: uuid.UUID
+    #: The number the form showed (``contact_kept_months`` of the form page). The report
+    #: keeps the smaller of it and the organisation's setting; without it, the setting.
+    contact_kept_months: int | None = Field(default=None, ge=1, le=60)
 
 
 class PublicReportPlaceInfo(BaseModel):
@@ -191,12 +217,17 @@ class ReportErase(BaseModel):
 
 
 class ReportErased(BaseModel):
-    """The report after removal; ``case_id`` names a case already made from it, whose
-    own text is not touched."""
+    """What removal did, and nothing of the report: the key to delete is not the key to
+    read. ``case_text_removed`` is null without a case, true when nothing of the report
+    is left in the case, false when the case holds a text of its own that staff changed
+    (look at it)."""
 
-    report: PublicReportEntry
+    id: str
+    words_removed_at: UtcDateTime
+    status: str
     case_id: str | None
     case_reference: str | None
+    case_text_removed: bool | None
 
 
 class ReportContact(BaseModel):

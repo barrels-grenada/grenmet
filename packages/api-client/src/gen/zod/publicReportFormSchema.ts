@@ -39,7 +39,7 @@ export const publicReportFormSchema = z.object({
   /**
    * Photo
    */
-  photo: z.union([z.string().max(8000000), z.null().nullable()]).optional(),
+  photo: z.union([z.instanceof(Blob), z.null().nullable()]).optional(),
   /**
    * Turnstile Token
    */
@@ -49,5 +49,11 @@ export const publicReportFormSchema = z.object({
   /**
    * Submission Id
    */
-  submission_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  submission_id: z.uuid(),
+  /**
+   * Contact Kept Months
+   */
+  contact_kept_months: z
+    .union([z.int().min(1).max(60), z.null().nullable()])
+    .optional(),
 });

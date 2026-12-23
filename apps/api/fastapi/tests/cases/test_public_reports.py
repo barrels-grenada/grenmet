@@ -4,6 +4,7 @@
 import hashlib
 import io
 import logging
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -103,6 +104,7 @@ def good(**extra: str) -> dict[str, str]:
         "words": "Loose cable across the walkway",
         "name": "Test Person",
         "contact": "person@example.com",
+        "submission_id": str(uuid.uuid4()),
         **extra,
     }
 

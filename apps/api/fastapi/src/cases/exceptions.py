@@ -51,6 +51,17 @@ class PublicLimitError(AppException):
         )
 
 
+class PublicFormUsedError(AppException):
+    """The same form id arrived with another content (409). Nothing says what was sent
+    before."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This form was sent already. Open the form again to send another report.",
+            status.HTTP_409_CONFLICT,
+        )
+
+
 class PublicPhotoUnavailableError(AppException):
     """The photo could not be stored (or removed); nothing was saved (or changed) (503)."""
 

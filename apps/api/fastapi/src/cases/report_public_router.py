@@ -21,24 +21,24 @@ from starlette.requests import ClientDisconnect
 
 from src.db_io import end_transaction
 from src.dependencies import SessionDep
-from src.exceptions import AppValidationError
+from src.exceptions import AppException, AppValidationError
 from src.models import ApiError
 from src.openapi_responses import BAD_REQUEST, NOT_FOUND, RateLimitedBody
-from src.rate_limit import hit_within, limiter, visitor_address
+from src.rate_limit import hit_within, limiter, opaque_visitor
 from src.storage import service as storage
 from src.turnstile import require_turnstile
 
 from . import report_public
-from .exceptions import PublicBodyError, PublicLimitError
+from .exceptions import PublicBodyError, PublicFormUsedError, PublicLimitError
 from .report_schemas import PublicReportAccepted, PublicReportPlaceInfo
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/cases/public/report-places", tags=["cases"])
 
-CodePath = Annotated[
-    str, Path(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
-]
+#: Only an upper bound: a code no place can have (wrong characters, too short) is the
+#: same 404 as an unknown one and counts for the limit, not a 422 that tells the shape.
+CodePath = Annotated[str, Path(max_length=128)]
 
 #: Hidden form field: a person never fills it, a simple bot does.
 HONEYPOT = "website"
@@ -80,6 +80,7 @@ _RESPONSES: dict[int | str, dict[str, Any]] = {
     **NOT_FOUND,
     411: {"model": ApiError, "description": "The length of the request is required"},
     413: {"model": ApiError, "description": "The request is too large"},
+    409: {"model": ApiError, "description": "This form was sent already"},
     429: {"model": RateLimitedBody, "description": "Too many reports"},
     503: {"model": ApiError, "description": "The photo could not be saved"},
 }
@@ -112,7 +113,7 @@ _FORM_BODY: dict[str, Any] = {
     ),
     responses={**NOT_FOUND, 429: _RESPONSES[429]},
 )
-@limiter.limit(READ_LIMIT, scope="cases-public-report-read")
+@limiter.limit(READ_LIMIT, scope="cases-public-report-read", key_func=opaque_visitor)
 async def place_info(
     *, request: Request, session: SessionDep, code: CodePath
 ) -> PublicReportPlaceInfo:
@@ -139,8 +140,10 @@ async def place_info(
         "turnstile_token. The words are a stranger's text: HTML is refused. A person "
         "who chose anonymous keeps no name or contact. The answer is only "
         "{received: true}. Turnstile is checked; each address may try 20 a minute, and "
-        "60 an hour of those that passed the check (429). An optional submission_id "
-        "makes a repeat of the same form answer the same and save once. A photo that "
+        "60 an hour of those that passed the check (429). submission_id (required) "
+        "makes a repeat of the same form answer the same and save once; the same id "
+        "with another content is a 409. contact_kept_months (optional, 1 to 60) is the "
+        "number the form showed. A photo that "
         "cannot be stored gives 503; send the report without it. "
         "The same 404 as the form's page for every unavailable place."
     ),
@@ -148,7 +151,9 @@ async def place_info(
     responses=_RESPONSES,
     dependencies=[Depends(bounded_body)],
 )
-@limiter.limit(MINUTE_LIMIT, scope="cases-public-report-minute")
+@limiter.limit(
+    MINUTE_LIMIT, scope="cases-public-report-minute", key_func=opaque_visitor
+)
 async def send_report(*, request: Request, session: SessionDep, code: CodePath) -> Any:
     try:
         form = await request.form(
@@ -188,25 +193,42 @@ async def send_report(*, request: Request, session: SessionDep, code: CodePath) 
             raw = raw or None
         # Decide everything from one place row, then check what the visitor claims.
         place = await report_public.find_place(session, code)
-        report_public.identity(submission, name_required=place.name_required)
+        name, contact = report_public.identity(
+            submission, name_required=place.name_required
+        )
         # A form sent twice (a second tap, a retry) gets the same answer and is saved
-        # once; no bot check and no limit is spent on it.
-        if (
-            submission.submission_id is not None
-            and await report_public.submission_known(
-                session, place.place_id, submission.submission_id
-            )
+        # once; no bot check and no limit is spent on it. The same id with another
+        # content goes the normal way and is refused after it.
+        earlier = await report_public.find_submission(
+            session, place.place_id, submission.submission_id
+        )
+        if earlier is not None and report_public.same_content(
+            earlier, submission, name=name, contact=contact
         ):
             return PublicReportAccepted(received=True)
         # No transaction is open while Cloudflare is asked.
         await end_transaction(session)
-        await require_turnstile(request, token, session=session)
-        # The hour counts only what passed the bot check, so a flood of refused
-        # attempts cannot use up a visitor's hour.
-        if not await hit_within(
-            HOUR_LIMIT, "cases-public-report-hour", visitor_address(request)
-        ):
-            raise PublicLimitError
+        try:
+            await require_turnstile(request, token, session=session)
+            # The hour counts only what passed the bot check, so a flood of refused
+            # attempts cannot use up a visitor's hour.
+            if not await hit_within(
+                HOUR_LIMIT, "cases-public-report-hour", opaque_visitor(request)
+            ):
+                raise PublicLimitError
+        except AppException:
+            # Two taps at the same moment: the first used the token, so the second is
+            # refused. If the same form was saved meanwhile, it is answered as saved.
+            meanwhile = await report_public.find_submission(
+                session, place.place_id, submission.submission_id
+            )
+            if meanwhile is not None and report_public.same_content(
+                meanwhile, submission, name=name, contact=contact
+            ):
+                return PublicReportAccepted(received=True)
+            raise
+        if earlier is not None:
+            raise PublicFormUsedError
         stored = None
         if raw is not None:
             stored = await report_public.store_photo(place.organisation_id, raw)
@@ -225,18 +247,24 @@ async def send_report(*, request: Request, session: SessionDep, code: CodePath) 
                 contact=contact,
                 photo=stored,
             )
-            if saved:
+            if saved is report_public.Saved.NEW:
                 await session.commit()
             else:
                 # The same form arrived at once from two sides: one is kept.
                 await session.rollback()
                 if stored is not None:
-                    await report_public.discard_photo(stored)
+                    await report_public.discard_photo(
+                        session, stored, organisation_id=fresh.organisation_id
+                    )
         except BaseException:
             await session.rollback()
             if stored is not None:
-                await report_public.discard_photo(stored)
+                await report_public.discard_photo(
+                    session, stored, organisation_id=place.organisation_id
+                )
             raise
+        if saved is report_public.Saved.OTHER:
+            raise PublicFormUsedError
     finally:
         await form.close()
     return PublicReportAccepted(received=True)

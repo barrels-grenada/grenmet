@@ -122,7 +122,8 @@ async def create_place(
     )
     if int(held or 0) >= MAX_PLACES:
         raise CaseConflictError(
-            f"A programme holds at most {MAX_PLACES} places. Switch one off before adding another."
+            f"A programme holds at most {MAX_PLACES} places, switched-off ones included. "
+            "Rename one that is not used any more."
         )
     place = ReportPlace(
         organisation_id=organisation_id,

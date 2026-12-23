@@ -69,7 +69,7 @@ export function casesEraseReportMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/cases/org/{programme}/reports/{report_id}/erase`
- * @description Removes the words, place detail, name, contact and photo at once; the reason is written to the audit trail, the removed text is not. A report still waiting is closed in the same step. A case already made from the report keeps its own text, and the answer names it. Removing twice is a 409; a picture that cannot be removed from storage is a 503 and nothing changes.
+ * @description Removes the words, place detail, name, contact and photo at once; the reason is written to the audit trail, the removed text is not. A report still waiting is closed in the same step. In a case already made from the report, the copy of the words and place is replaced while it is still what sorting wrote; text staff changed stays, and `case_text_removed` says whether anything of the report is left there (null without a case). The answer holds nothing of the report. Removing twice is a 409; a picture that cannot be removed from storage is a 503 and nothing changes.
  * @summary Remove the whole content of a report
  */
 export function useCasesEraseReport<TContext>(

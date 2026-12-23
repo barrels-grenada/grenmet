@@ -13,11 +13,7 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 /**
  * Code
  */
-export const casesPublicReportSendPathCodeSchema = z
-  .string()
-  .min(8)
-  .max(128)
-  .regex(/^[A-Za-z0-9_-]+$/);
+export const casesPublicReportSendPathCodeSchema = z.string().max(128);
 
 /**
  * PublicReportAccepted
@@ -36,6 +32,12 @@ export const casesPublicReportSendStatus400Schema = apiErrorSchema;
  * Stable error envelope for documented API failures.
  */
 export const casesPublicReportSendStatus404Schema = apiErrorSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesPublicReportSendStatus409Schema = apiErrorSchema;
 
 /**
  * ApiError
@@ -76,6 +78,7 @@ export const casesPublicReportSendResponseSchema =
 export const casesPublicReportSendErrorSchema = z.union([
   casesPublicReportSendStatus400Schema,
   casesPublicReportSendStatus404Schema,
+  casesPublicReportSendStatus409Schema,
   casesPublicReportSendStatus411Schema,
   casesPublicReportSendStatus413Schema,
   casesPublicReportSendStatus422Schema,

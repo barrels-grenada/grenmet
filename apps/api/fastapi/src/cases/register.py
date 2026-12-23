@@ -14,7 +14,7 @@ DOMAIN = Domain(
     schemas=("cases",),
     model_modules=("src.cases.models", "src.cases.hazard_models"),
     upload_references=("src.cases.hazard_models:PublicReport.photo_file_id",),
-    worker_modules=("src.cases.report_alerts",),
+    worker_modules=("src.cases.report_alerts", "src.cases.photo_discard"),
     registrations=(
         "src.cases.audit",
         "src.cases.record_links",

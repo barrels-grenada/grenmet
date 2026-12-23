@@ -36,13 +36,17 @@ export type PublicReportForm = {
   /**
    * @default null
    */
-  photo?: string | null;
+  photo?: Blob | null;
   /**
    * @default null
    */
   turnstile_token?: string | null;
   /**
+   * Format: `uuid`
+   */
+  submission_id: string;
+  /**
    * @default null
    */
-  submission_id?: string | null;
+  contact_kept_months?: number | null;
 };

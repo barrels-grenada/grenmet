@@ -159,6 +159,7 @@ async def report_arrived(session: AsyncSession, message: outbox.OutboxMessage) -
         entity_type="public_report",
         entity_id=report.id,
         dedupe_key=dedupe,
+        recipients_only=True,
     )
 
 
@@ -186,4 +187,5 @@ async def place_busy(session: AsyncSession, message: outbox.OutboxMessage) -> No
         entity_type="report_place",
         entity_id=place.id,
         dedupe_key=f"cases:place-busy:{place.id}:{payload.hour}",
+        recipients_only=True,
     )

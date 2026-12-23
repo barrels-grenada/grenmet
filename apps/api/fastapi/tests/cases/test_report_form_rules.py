@@ -21,7 +21,7 @@ from src.cases.hazard_models import PublicReport
 from src.notifications.models import Notification
 from src.outbox import Outbox
 from src.storage import service as storage
-from tests.cases.hazard_support import make_crew
+from tests.cases.hazard_support import Crew, make_crew
 from tests.cases.test_cases_safety import API
 from tests.cases.test_public_reports import (
     PLACES,
@@ -159,15 +159,15 @@ async def test_two_at_the_same_moment_meet_at_the_unique_rule_and_one_is_kept(
     code = await open_place(async_client, crew)
     one = str(uuid.uuid4())
     assert (await send(async_client, code, good(submission_id=one))).status_code == 202
-    real = report_public.submission_known
+    real = report_public.find_submission
     calls = {"n": 0}
 
-    async def late(*args: Any, **kwargs: Any) -> bool:
+    async def late(*args: Any, **kwargs: Any) -> Any:
         # The two checks before the write see nothing; the write then collides.
         calls["n"] += 1
-        return False if calls["n"] <= 2 else await real(*args, **kwargs)
+        return None if calls["n"] <= 2 else await real(*args, **kwargs)
 
-    monkeypatch.setattr(report_public, "submission_known", late)
+    monkeypatch.setattr(report_public, "find_submission", late)
     second = await send(
         async_client, code, good(submission_id=one), photo=jpeg_with_camera_data()
     )
@@ -306,7 +306,9 @@ async def test_removal_clears_everything_closes_a_waiting_report_and_keeps_no_te
 ) -> None:
     crew = await make_crew(db_async)
     code = await open_place(async_client, crew)
-    report = await report_sorted(async_client, db_async, crew, code, months_ago=None)
+    report = await report_sorted(
+        async_client, db_async, crew, code, months_ago=None, where="Behind the tug"
+    )
     assert len(shelf.objects) == 1
     done = await async_client.post(
         f"{REPORTS}/{report}/erase",
@@ -314,11 +316,11 @@ async def test_removal_clears_everything_closes_a_waiting_report_and_keeps_no_te
         json={"reason": "The person asked us to"},
     )
     assert done.status_code == 200, done.text
-    body = done.json()["report"]
-    assert body["words"] is None
+    body = done.json()
     assert body["words_removed_at"] is not None
     assert body["status"] == "closed"
-    assert done.json()["case_id"] is None
+    assert body["case_id"] is None
+    assert body["case_text_removed"] is None
     row = await fresh(db_async, report)
     assert (
         row.words,
@@ -339,7 +341,12 @@ async def test_removal_clears_everything_closes_a_waiting_report_and_keeps_no_te
             ).all()
         ]
     )
-    for word in ("Strange noise", "Test Person", "person@example.com"):
+    for word in (
+        "Strange noise",
+        "Test Person",
+        "person@example.com",
+        "Behind the tug",
+    ):
         assert word not in trail
     assert "The person asked us to" in trail
     # A second removal, and sorting what is gone, are conflicts.
@@ -382,31 +389,99 @@ async def test_a_storage_failure_changes_nothing_and_gives_503(
     assert row.status == "to_sort"
 
 
-async def test_removal_names_the_case_and_leaves_the_case_text(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
-) -> None:
-    crew = await make_crew(db_async)
-    code = await open_place(async_client, crew)
-    report = await report_sorted(async_client, db_async, crew, code, months_ago=None)
-    made = await async_client.post(
+async def sorted_into_case(
+    client: httpx.AsyncClient, db: AsyncSession
+) -> tuple[Crew, str, dict[str, Any]]:
+    crew = await make_crew(db)
+    code = await open_place(client, crew)
+    report = await report_sorted(
+        client, db, crew, code, months_ago=None, where="Behind the tug"
+    )
+    made = await client.post(
         f"{REPORTS}/{report}/sort",
         headers=crew.h(crew.owner),
         json={"outcome": "case", "title": "Tug noise"},
     )
     assert made.status_code == 200, made.text
+    return crew, report, made.json()
+
+
+async def case_text(
+    client: httpx.AsyncClient, crew: Crew, case_id: str
+) -> tuple[str | None, str | None]:
+    case = (
+        await client.get(f"{API}/cases/{case_id}", headers=crew.h(crew.owner))
+    ).json()
+    return case["description"], case["location"]
+
+
+async def test_removal_clears_the_copy_in_the_case_when_it_is_still_what_sorting_wrote(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    crew, report, made = await sorted_into_case(async_client, db_async)
+    assert await case_text(async_client, crew, made["case_id"]) == (
+        "Strange noise from the tug",
+        "Gate 1, Behind the tug",
+    )
     done = await async_client.post(
         f"{REPORTS}/{report}/erase",
         headers=crew.h(crew.owner),
         json={"reason": "asked"},
     )
     assert done.status_code == 200, done.text
-    assert done.json()["case_id"] == made.json()["case_id"]
-    assert done.json()["case_reference"] == made.json()["case_reference"]
-    assert done.json()["report"]["status"] == "made_case"
-    case = await async_client.get(
-        f"{API}/cases/{made.json()['case_id']}", headers=crew.h(crew.owner)
+    assert done.json()["case_id"] == made["case_id"]
+    assert done.json()["case_reference"] == made["case_reference"]
+    assert done.json()["status"] == "made_case"
+    assert done.json()["case_text_removed"] is True
+    assert await case_text(async_client, crew, made["case_id"]) == (
+        "The content of the report was removed.",
+        "Gate 1",
     )
-    assert case.json()["description"] == "Strange noise from the tug"
+
+
+async def test_removal_keeps_text_staff_changed_and_says_so(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    crew, report, made = await sorted_into_case(async_client, db_async)
+    await db_async.execute(
+        text(
+            "UPDATE cases.case SET description = 'Staff found a worn tyre' "
+            "WHERE id = :c"
+        ),
+        {"c": made["case_id"]},
+    )
+    await db_async.commit()
+    done = await async_client.post(
+        f"{REPORTS}/{report}/erase",
+        headers=crew.h(crew.owner),
+        json={"reason": "asked"},
+    )
+    assert done.status_code == 200, done.text
+    assert done.json()["case_text_removed"] is False
+    # Their text stays; the place copy was still the report's and goes.
+    assert await case_text(async_client, crew, made["case_id"]) == (
+        "Staff found a worn tyre",
+        "Gate 1",
+    )
+
+
+async def test_removal_answers_with_nothing_of_the_report(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    crew, report, _made = await sorted_into_case(async_client, db_async)
+    done = await async_client.post(
+        f"{REPORTS}/{report}/erase",
+        headers=crew.h(crew.owner),
+        json={"reason": "asked"},
+    )
+    assert set(done.json()) == {
+        "id",
+        "words_removed_at",
+        "status",
+        "case_id",
+        "case_reference",
+        "case_text_removed",
+    }
 
 
 # --- small rules ------------------------------------------------------------------

@@ -12,11 +12,7 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 /**
  * Code
  */
-export const casesPublicReportPlaceInfoPathCodeSchema = z
-  .string()
-  .min(8)
-  .max(128)
-  .regex(/^[A-Za-z0-9_-]+$/);
+export const casesPublicReportPlaceInfoPathCodeSchema = z.string().max(128);
 
 /**
  * PublicReportPlaceInfo

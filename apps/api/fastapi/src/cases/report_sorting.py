@@ -32,6 +32,12 @@ from .schemas import CaseCreate
 INCIDENT_KIND = "incidents.incident"
 
 
+def case_location(place_name: str, where_detail: str | None) -> str:
+    """The location sorting writes on a case: the place of the label first, then what the
+    person added to it."""
+    return ", ".join(filter(None, [place_name, where_detail]))[:200]
+
+
 class Row(NamedTuple):
     report: PublicReport
     place_name: str
@@ -171,9 +177,7 @@ async def sort_report(
                 title=title,
                 description=report.words,
                 # The place of the label first, then what the person added to it.
-                location=", ".join(filter(None, [row.place_name, report.where_detail]))[
-                    :200
-                ],
+                location=case_location(row.place_name, report.where_detail),
                 occurred_at=(
                     report.occurred_at.replace(tzinfo=UTC)
                     if report.occurred_at

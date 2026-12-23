@@ -47,6 +47,7 @@ export function casesPublicReportSendMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
+      | ApiError
       | ValidationErrorResponse
       | CasesPublicReportSendStatus429
       | ApiError
@@ -68,7 +69,7 @@ export function casesPublicReportSendMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/cases/public/report-places/{code}/reports`
- * @description Public, no sign-in, multipart form: words (required, up to 5000 characters, plain text), where, when, anonymous, name, contact, photo (one picture) and turnstile_token. The words are a stranger's text: HTML is refused. A person who chose anonymous keeps no name or contact. The answer is only {received: true}. Turnstile is checked; each address may try 20 a minute, and 60 an hour of those that passed the check (429). An optional submission_id makes a repeat of the same form answer the same and save once. A photo that cannot be stored gives 503; send the report without it. The same 404 as the form's page for every unavailable place.
+ * @description Public, no sign-in, multipart form: words (required, up to 5000 characters, plain text), where, when, anonymous, name, contact, photo (one picture) and turnstile_token. The words are a stranger's text: HTML is refused. A person who chose anonymous keeps no name or contact. The answer is only {received: true}. Turnstile is checked; each address may try 20 a minute, and 60 an hour of those that passed the check (429). submission_id (required) makes a repeat of the same form answer the same and save once; the same id with another content is a 409. contact_kept_months (optional, 1 to 60) is the number the form showed. A photo that cannot be stored gives 503; send the report without it. The same 404 as the form's page for every unavailable place.
  * @summary Send a report without signing in
  */
 export function useCasesPublicReportSend<TContext>(
@@ -76,6 +77,7 @@ export function useCasesPublicReportSend<TContext>(
     mutation?: UseMutationOptions<
       PublicReportAccepted,
       ResponseErrorConfig<
+        | ApiError
         | ApiError
         | ApiError
         | ApiError
@@ -115,6 +117,7 @@ export function useCasesPublicReportSend<TContext>(
       | ApiError
       | ApiError
       | ApiError
+      | ApiError
       | ValidationErrorResponse
       | CasesPublicReportSendStatus429
       | ApiError
@@ -126,6 +129,7 @@ export function useCasesPublicReportSend<TContext>(
   return useMutation<
     PublicReportAccepted,
     ResponseErrorConfig<
+      | ApiError
       | ApiError
       | ApiError
       | ApiError
@@ -146,6 +150,7 @@ export function useCasesPublicReportSend<TContext>(
   ) as UseMutationResult<
     PublicReportAccepted,
     ResponseErrorConfig<
+      | ApiError
       | ApiError
       | ApiError
       | ApiError

@@ -26,6 +26,12 @@ Note 23 December 2026 (first slice of #1878, API only, decisions 3, 7 and 9 buil
   off until the organisation turns it on. Every reason it is not available is one 404.
   Nothing asks who is signed in. An anonymous report keeps no name or contact. The
   words are a stranger's text: bounded, HTML refused, never put in a title or mail.
+  Each opening of the form sends a required `submission_id`: a repeat of the same form is
+  answered as saved and saved once; the same id with another content goes through the
+  bot check and the limits and is then a 409. The form sends back the months it showed
+  and the report keeps the smaller of that and the setting. A code no place can have is
+  the same 404 and counts for the limit. The limiter keys these routes on a keyed hash
+  of the address and the UTC day, so no address reaches its store or its log.
   Reports wait as `to_sort`; a person with the sort key makes a case, links an incident
   they may see, or closes the report with a reason.
 - **Keys.** `safety.hazards.read|write|retire`, `safety.report_places.manage`,
@@ -39,14 +45,22 @@ Note 23 December 2026 (first slice of #1878, API only, decisions 3, 7 and 9 buil
   uses the smaller of that promise and the present setting, so a longer setting later
   never lengthens what somebody was told. A report nobody sorted keeps everything. The
   words, place, time and state stay. A daily job does it; `safety.reports.delete` lets
-  staff remove the whole content of one report at once (the reason is kept, the text is
-  not), and a report still waiting is closed in the same step. Both use one function.
+  staff remove the whole content of one report at once (words and place detail too; the
+  reason is kept, the text is not), and a report still waiting is closed in the same
+  step. Both use one function. Removal also clears the copy in the case made from the
+  report, but only what is still exactly what sorting wrote (locked report first, then
+  case); text staff changed stays, and the answer says so (`case_text_removed`). The
+  answer holds nothing of the report. The daily job never touches the case. A photo of a
+  report that was not saved and could not be deleted is queued (`cases.photo_discard`)
+  and deleted later.
 - **Bells.** Those who may sort get one bell when a report arrives (ten an hour, then one
   "more are waiting"), and one bell when a place passes 60 saved reports in a clock hour.
+  Only people who may sort are told: extra roles in the notification settings add nobody.
   The number saved never closes a form: the limits are per address (20 a minute before
   the bot check; 60 an hour counting only what passed it).
-- **Trail.** A case made from a report carries the stranger's words and place detail;
-  the case trail records that `description` and `location` changed, never their values.
+- **Trail.** A case made from a report carries the stranger's words and place detail
+  until the report is removed; the case trail records that `description` and `location`
+  changed, never their values. Incidents linked from a report keep their own text.
 - **Open.** An unlink route for hazard links; a tolerable hazard does not yet need a
   recorded acceptance.
 

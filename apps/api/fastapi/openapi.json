@@ -106904,7 +106904,7 @@
           "cases"
         ],
         "summary": "Remove the whole content of a report",
-        "description": "Removes the words, place detail, name, contact and photo at once; the reason is written to the audit trail, the removed text is not. A report still waiting is closed in the same step. A case already made from the report keeps its own text, and the answer names it. Removing twice is a 409; a picture that cannot be removed from storage is a 503 and nothing changes.",
+        "description": "Removes the words, place detail, name, contact and photo at once; the reason is written to the audit trail, the removed text is not. A report still waiting is closed in the same step. In a case already made from the report, the copy of the words and place is replaced while it is still what sorting wrote; text staff changed stays, and `case_text_removed` says whether anything of the report is left there (null without a case). The answer holds nothing of the report. Removing twice is a 409; a picture that cannot be removed from storage is a 503 and nothing changes.",
         "operationId": "casesEraseReport",
         "security": [
           {
@@ -107066,9 +107066,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 8,
               "maxLength": 128,
-              "pattern": "^[A-Za-z0-9_-]+$",
               "title": "Code"
             }
           }
@@ -107131,7 +107129,7 @@
           "cases"
         ],
         "summary": "Send a report without signing in",
-        "description": "Public, no sign-in, multipart form: words (required, up to 5000 characters, plain text), where, when, anonymous, name, contact, photo (one picture) and turnstile_token. The words are a stranger's text: HTML is refused. A person who chose anonymous keeps no name or contact. The answer is only {received: true}. Turnstile is checked; each address may try 20 a minute, and 60 an hour of those that passed the check (429). An optional submission_id makes a repeat of the same form answer the same and save once. A photo that cannot be stored gives 503; send the report without it. The same 404 as the form's page for every unavailable place.",
+        "description": "Public, no sign-in, multipart form: words (required, up to 5000 characters, plain text), where, when, anonymous, name, contact, photo (one picture) and turnstile_token. The words are a stranger's text: HTML is refused. A person who chose anonymous keeps no name or contact. The answer is only {received: true}. Turnstile is checked; each address may try 20 a minute, and 60 an hour of those that passed the check (429). submission_id (required) makes a repeat of the same form answer the same and save once; the same id with another content is a 409. contact_kept_months (optional, 1 to 60) is the number the form showed. A photo that cannot be stored gives 503; send the report without it. The same 404 as the form's page for every unavailable place.",
         "operationId": "casesPublicReportSend",
         "parameters": [
           {
@@ -107140,9 +107138,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 8,
               "maxLength": 128,
-              "pattern": "^[A-Za-z0-9_-]+$",
               "title": "Code"
             }
           }
@@ -107200,6 +107196,16 @@
           },
           "413": {
             "description": "The request is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This form was sent already",
             "content": {
               "application/json": {
                 "schema": {
@@ -169861,8 +169867,18 @@
       },
       "ReportErased": {
         "properties": {
-          "report": {
-            "$ref": "#/components/schemas/PublicReportEntry"
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "words_removed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Words Removed At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
           },
           "case_id": {
             "anyOf": [
@@ -169885,16 +169901,30 @@
               }
             ],
             "title": "Case Reference"
+          },
+          "case_text_removed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Text Removed"
           }
         },
         "type": "object",
         "required": [
-          "report",
+          "id",
+          "words_removed_at",
+          "status",
           "case_id",
-          "case_reference"
+          "case_reference",
+          "case_text_removed"
         ],
         "title": "ReportErased",
-        "description": "The report after removal; ``case_id`` names a case already made from it, whose\nown text is not touched."
+        "description": "What removal did, and nothing of the report: the key to delete is not the key to\nread. ``case_text_removed`` is null without a case, true when nothing of the report\nis left in the case, false when the case holds a text of its own that staff changed\n(look at it)."
       },
       "ReportOutcome": {
         "type": "string",
@@ -197549,6 +197579,7 @@
           "photo": {
             "anyOf": [
               {
+                "contentMediaType": "application/octet-stream",
                 "maxLength": 8000000,
                 "type": "string"
               },
@@ -197556,7 +197587,6 @@
                 "type": "null"
               }
             ],
-            "contentMediaType": "image/*",
             "default": null,
             "title": "Photo"
           },
@@ -197574,21 +197604,28 @@
             "title": "Turnstile Token"
           },
           "submission_id": {
+            "format": "uuid",
+            "title": "Submission Id",
+            "type": "string"
+          },
+          "contact_kept_months": {
             "anyOf": [
               {
-                "format": "uuid",
-                "type": "string"
+                "maximum": 60,
+                "minimum": 1,
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
-            "title": "Submission Id"
+            "title": "Contact Kept Months"
           }
         },
         "required": [
-          "words"
+          "words",
+          "submission_id"
         ],
         "title": "PublicReportForm",
         "type": "object"

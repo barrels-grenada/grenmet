@@ -648,39 +648,93 @@ def test_a_wrong_clock_at_a_failure_does_not_stall_later_runs(
     assert len(station.saved) == 1
 
 
+def refuse_bad_tags(station: Station, allowance: int = 0) -> Callable[[], None]:
+    """422 for any batch with a BAD tag, and 429 past ``allowance`` calls a run."""
+    calls = 0
+
+    def answer(rows: list[Body]) -> None:
+        nonlocal calls
+        calls += 1
+        if allowance and calls > allowance:
+            station.status = 429
+        else:
+            bad = any(row["tag"].startswith("BAD") for row in rows)
+            station.status = 422 if bad else 200
+
+    def next_run() -> None:
+        nonlocal calls
+        calls = 0
+
+    station.on_upload = answer
+    return next_run
+
+
+def test_many_refused_readings_in_front_do_not_stop_the_good_ones(
+    station: Station, capsys: pytest.CaptureFixture[str]
+) -> None:
+    station.poll(0, "\n".join(f"BAD{i} 1 G" for i in range(40)))
+    station.poll(10, "GOOD1 1 G\nGOOD2 1 G")
+    assert station.pair() == 0
+    next_run = refuse_bad_tags(station, allowance=30)
+    for _ in range(8):
+        station.push()
+        next_run()
+        station.now += timedelta(hours=1)
+    assert len(station.saved) == 2
+    assert station.beats[-1]["pending_count"] == 0
+    reported = capsys.readouterr().err
+    assert all(reported.count(f"set aside BAD{i} ") == 1 for i in range(40))
+
+
 @pytest.mark.parametrize("status", [400, 422])
-def test_a_server_that_refuses_everything_sets_nothing_aside(
+def test_a_wholly_refused_batch_is_kept_with_reasons_and_newer_ones_go_on(
     station: Station, status: int, capsys: pytest.CaptureFixture[str]
 ) -> None:
     station.poll(0, "\n".join(f"T{i} 1 G" for i in range(500)))
     assert station.pair() == 0
     station.status = status
-    assert station.push() == 1
-    assert len(station.uploads) < 250
-    assert station.beats[-1]["pending_count"] == 500
-    assert "set aside" not in capsys.readouterr().err
-    station.status = 200
-    station.now += timedelta(hours=1)
-    assert station.push() == 0
-    assert len(station.saved) == 500
-
-
-def test_a_lone_bad_reading_is_set_aside_once_another_is_accepted(
-    station: Station,
-) -> None:
-    def reject_bad(rows: list[Body]) -> None:
-        station.status = 422 if any(r["tag"] == "BAD" for r in rows) else 200
-
-    station.poll(0, "BAD 1 G")
-    assert station.pair() == 0
-    station.on_upload = reject_bad
-    assert station.push() == 1
-    assert station.beats[-1]["pending_count"] == 1
-    station.poll(10)
-    station.now += timedelta(hours=1)
     assert station.push() == 0
     assert station.beats[-1]["pending_count"] == 0
+    assert capsys.readouterr().err.count("set aside") == 500
+    with closing(sqlite3.connect(station.archive)) as db:
+        kept = db.execute("SELECT result, count(*) FROM push_delivery").fetchone()
+        assert kept == (f"HTTP {status}", 500)
+    calls = len(station.uploads)
+    assert station.push() == 0
+    assert len(station.uploads) == calls
+    assert "set aside" not in capsys.readouterr().err
+    station.status = 200
+    station.poll(10)
+    assert station.push() == 0
     assert len(station.saved) == 1
+
+
+def test_refusals_mixed_with_good_readings_are_all_settled_in_one_run(
+    station: Station, capsys: pytest.CaptureFixture[str]
+) -> None:
+    station.poll(0, "\n".join(f"BAD{i} 1 G\nGOOD{i} 1 G" for i in range(12)))
+    assert station.pair() == 0
+    refuse_bad_tags(station)
+    assert station.push() == 0
+    assert len(station.saved) == 12
+    assert station.beats[-1]["pending_count"] == 0
+    output = capsys.readouterr()
+    assert output.err.count("set aside") == 12
+    assert "refused=12" in output.out
+
+
+@pytest.mark.parametrize("status", [500, 503])
+def test_a_server_that_is_down_keeps_every_reading(
+    station: Station, status: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    station.poll(0, "\n".join(f"BAD{i} 1 G" for i in range(20)))
+    assert station.pair() == 0
+    station.status = status
+    for _ in range(3):
+        assert station.push() == 1
+        station.now += timedelta(hours=1)
+    assert station.beats[-1]["pending_count"] == 20
+    assert "set aside" not in capsys.readouterr().err
 
 
 def test_a_reading_too_large_to_send_is_set_aside_without_a_call(
@@ -756,6 +810,13 @@ def test_readings_past_the_upload_age_do_not_hold_back_newer_ones(
     assert len(station.uploads) == len(station.saved) == 1
     assert "not sent: 3" in capsys.readouterr().err
     assert station.beats[-1]["pending_count"] == 3
+    assert station.push() == 0
+    assert "not sent" not in capsys.readouterr().err
+    assert station.beats[-1]["pending_count"] == 3
+    # The clock was wrong and is put right: they are young again and go.
+    station.now -= timedelta(days=91)
+    assert station.push() == 0
+    assert len(station.saved) == 4
 
 
 def test_a_station_id_with_a_dot_pairs(station: Station) -> None:

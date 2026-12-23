@@ -9,9 +9,6 @@ from sutron_collector.push_client import Client, Device, Refusal, encode
 
 LIMIT = 256 * 1024
 MAX_AGE = timedelta(days=90)
-# This many refusals with nothing accepted point at the server or the contract,
-# not at the readings.
-MAX_UNPROVEN = 100
 PREFIX = b'{"readings":['
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS push_delivery (
@@ -24,7 +21,8 @@ CREATE TABLE IF NOT EXISTS push_delivery (
 WAITING = """
 FROM observations AS o LEFT JOIN push_delivery AS d
 USING (station_id, observed_at, tag)
-WHERE (d.result IS NULL OR d.result IN ('retry', 'waiting') OR d.raw_line != o.raw_line)
+WHERE (d.result IS NULL OR d.result IN ('retry', 'waiting', 'old')
+       OR d.raw_line != o.raw_line)
 """
 
 
@@ -59,7 +57,7 @@ class Queue:
         db.row_factory = sqlite3.Row
         db.execute(SCHEMA)
         self.accepted = 0
-        self.refused: list[tuple[Reading, int]] = []
+        self.refused = 0
         self.where = WAITING
         self.params: tuple[str, ...] = ()
         if since:
@@ -104,6 +102,7 @@ class Queue:
     def set_aside(self, item: Reading, status: int) -> None:
         reason = f"HTTP {status}"
         self.record([item], reason)
+        self.refused += 1
         print(f"set aside {item.tag} {item.at} ({reason})", file=sys.stderr)
 
     def send(self, client: Client, device: Device, rows: list[Reading]) -> None:
@@ -141,11 +140,9 @@ class Queue:
                 self.send(client, device, rows[:middle])
                 self.send(client, device, rows[middle:])
                 return
-            # Decided once the server has accepted something in this run.
-            self.record(rows, "waiting")
-            self.refused.append((rows[0], error.status))
-            if not self.accepted and len(self.refused) >= MAX_UNPROVEN:
-                raise
+            # Recorded at once, so a stop by the upload allowance keeps the
+            # progress and the next run starts behind this reading.
+            self.set_aside(rows[0], error.status)
             return
         self.record(rows, "sent")
         self.accepted += len(rows)
@@ -155,32 +152,28 @@ class Queue:
             print("conflict candidates", *(f"{r.tag}@{r.at}" for r in rows))
 
     def drain(self, client: Client, device: Device, now: datetime) -> None:
-        """Send what waits. A refused reading is set aside only if others pass."""
-        try:
-            self._send_backlog(client, device, now)
-        finally:
-            if self.accepted:
-                for item, status in self.refused:
-                    self.set_aside(item, status)
-        if self.refused and not self.accepted:
-            print("Every reading sent was refused; all are kept.", file=sys.stderr)
-            raise Refusal(self.refused[-1][1])
-
-    def _send_backlog(self, client: Client, device: Device, now: datetime) -> None:
+        """Send what waits, oldest first. A refused reading is kept and passed."""
         # Page a stable list of keys. Avoid rescanning the whole archive for every
         # batch or keeping a read cursor open across network calls.
         # The API takes nothing older than 90 days. Sending it anyway would spend
         # the upload allowance on refusals and never reach the newer readings.
-        # They stay waiting, so a clock corrected later still sends them.
+        # They stay waiting, so a clock corrected later still sends them, and
+        # are marked so that they are reported once.
         floor = (now - MAX_AGE).isoformat()
-        too_old = self.db.execute(
-            "SELECT count(*) "
-            + self.where
-            + " AND julianday(o.observed_at) < julianday(?)",
-            (*self.params, floor),
-        ).fetchone()[0]
-        if too_old:
-            print(f"older than 90 days, kept and not sent: {too_old}", file=sys.stderr)
+        with self.db:
+            newly_old = self.db.execute(
+                """INSERT OR REPLACE INTO push_delivery
+                   SELECT o.station_id, o.observed_at, o.tag, o.raw_line, 'old', NULL
+                   """
+                + self.where
+                + " AND julianday(o.observed_at) < julianday(?)"
+                + " AND d.result IS NOT 'old'",
+                (*self.params, floor),
+            ).rowcount
+        if newly_old:
+            print(
+                f"older than 90 days, kept and not sent: {newly_old}", file=sys.stderr
+            )
         self.db.execute(
             "CREATE TEMP TABLE backlog AS SELECT o.station_id, o.observed_at, o.tag "
             + self.where

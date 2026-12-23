@@ -167,14 +167,15 @@ The excluded count applies to that run only.
   same organisation and station and repeat `pair` with `--replace`. A failed
   replacement leaves the old file intact. After confirming delivery, revoke
   the old device if still active.
-- **Set aside** means a single reading failed validation or exceeded the size
-  limit. A refused reading is set aside only in a run where the server accepted
-  others; if every reading is refused, all are kept and the run fails. Check the
-  tag, time and HTTP reason in the journal or the `push_delivery.result` column.
-  A corrected logger line becomes eligible again. To send set-aside readings
-  again, delete their `push_delivery` rows.
+- **Set aside** means the API refused a single reading (400, 413 or 422) or it
+  exceeds the size limit. It stays in the archive with the reason in
+  `push_delivery.result`, is named once in the journal, and the following
+  readings go on. The run also prints `refused=N`. Set-aside readings are not
+  counted as waiting. A corrected logger line becomes eligible again. If the
+  cause was on the server, send them again with
+  `sqlite3 archive/observations.db "DELETE FROM push_delivery WHERE result LIKE 'HTTP %'"`.
 - **Older than 90 days**: the API does not take them. They are kept, counted as
-  waiting and reported on each run, and never hold back newer readings.
+  waiting and reported once, and never hold back newer readings.
 - **Clock ahead** readings (more than ten minutes past this computer's time)
   wait until that time has passed and are then sent with the time they hold.
   Correct the clock and check these readings.

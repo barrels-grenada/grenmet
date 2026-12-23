@@ -246,6 +246,8 @@ def _push(
                 queue.drain(client, device, clock())
             except Refusal as error:
                 failures.append(error)
+            if queue.refused:
+                print(f"refused={queue.refused}, kept with the reason for each")
             if not failures or failures[0].status != 401:
                 try:
                     client.heartbeat(device, *queue.pending())
@@ -258,7 +260,7 @@ def _push(
         return 3
     if failures:
         now = clock()
-        if queue.accepted:
+        if queue.accepted or queue.refused:
             # The line works: a long backlog must not wait longer each time.
             device.failures = 0
         backoff = 30 * 2 ** min(device.failures, 7) * (1 + jitter() / 4)

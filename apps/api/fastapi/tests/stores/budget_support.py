@@ -209,6 +209,19 @@ async def act(
     verb: str,
     **body: Any,
 ) -> httpx.Response:
+    """Post a verb. A decision names the step and round the caller is looking at: unless
+    the test names them, they are read from the request first, like a screen does."""
+    if verb in ("approve", "reject", "return") and "step" not in body:
+        seen = await read(client, user, request_id)
+        if seen.status_code == 200:
+            detail = seen.json()
+            waiting = next(
+                (s["step"] for s in detail["steps"] if s["state"] == "waiting"),
+                "manager",
+            )
+            body = {"step": waiting, "round": detail["round"], **body}
+        else:
+            body = {"step": "manager", "round": 1, **body}
     return await client.post(
         f"{API}/budget-requests/{request_id}/{verb}", headers=auth(user), json=body
     )

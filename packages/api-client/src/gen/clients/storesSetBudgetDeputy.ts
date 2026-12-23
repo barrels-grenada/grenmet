@@ -22,7 +22,7 @@ type StoresSetBudgetDeputyResponses = {
   "403": ApiError;
   "404": ApiError;
   "409": ApiError;
-  "422": ValidationErrorResponse;
+  "422": ApiError | ValidationErrorResponse;
 };
 
 /**

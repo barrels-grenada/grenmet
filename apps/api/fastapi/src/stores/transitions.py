@@ -111,14 +111,6 @@ BUDGET_EDITABLE: frozenset[BudgetRequestStatus] = frozenset({_BD})
 #: The three waiting states, in the order of the steps.
 BUDGET_WAITING: tuple[BudgetRequestStatus, ...] = (_BM, _BR, _BG)
 
-#: Where a move may go instead of its default target when the next steps are not
-#: needed (the person who asked holds them). Only ever further along, never back.
-BUDGET_SKIP_TARGETS: dict[BudgetMove, frozenset[BudgetRequestStatus]] = {
-    "submit": frozenset({_BR, _BG}),
-    "approve_manager": frozenset({_BG, _BA}),
-    "approve_director": frozenset({_BA}),
-}
-
 
 class StepRule(NamedTuple):
     """One approval step: who decides it and what happens when the asker holds it."""
@@ -183,6 +175,27 @@ def next_state_after(
     return _BA
 
 
+def budget_targets(move: BudgetMove) -> frozenset[BudgetRequestStatus]:
+    """Where ``move`` may end: its default target, and further along only when every
+    step in between is one the table lets pass (``skip``). Worked out from
+    ``BUDGET_STEPS`` alone, so there is no second table to keep in step with it. A step
+    that must be signed (``deputy``) stops the walk: nothing passes the last step."""
+    default = BUDGET_TRANSITIONS[move].target
+    if move == "submit":
+        later = BUDGET_STEPS
+    else:
+        own = [rule for rule in BUDGET_STEPS if rule.move == move]
+        if not own:
+            return frozenset({default})
+        later = BUDGET_STEPS[BUDGET_STEPS.index(own[0]) + 1 :]
+    targets = {default}
+    for index, rule in enumerate(later):
+        if rule.when_asker_holds != "skip":
+            break
+        targets.add(later[index + 1].waiting if index + 1 < len(later) else _BA)
+    return frozenset(targets)
+
+
 def can_move_budget(state: BudgetRequestStatus, move: BudgetMove) -> bool:
     return state in BUDGET_TRANSITIONS[move].allowed_from
 
@@ -197,18 +210,18 @@ def move_budget_request(
     """Set ``request.status`` to the move's target; 409 when the table forbids it.
 
     ``target`` is for a move that passes over steps that are not needed; it must be
-    the default target or one the table lists in ``BUDGET_SKIP_TARGETS``."""
+    one of ``budget_targets(move)``, which follows from ``BUDGET_STEPS``."""
     state = BudgetRequestStatus(request.status)
     if not can_move_budget(state, move):
         raise StoresStateError(
             refusal or f"A budget request cannot {move} from status {state.value}"
         )
-    default = BUDGET_TRANSITIONS[move].target
-    if target is not None and target != default:
-        if target not in BUDGET_SKIP_TARGETS.get(move, frozenset()):
+    chosen = BUDGET_TRANSITIONS[move].target
+    if target is not None and target != chosen:
+        if target not in budget_targets(move):
             raise StoresStateError(f"A budget request cannot {move} to {target.value}")
-        default = target
-    request.status = default
+        chosen = target
+    request.status = chosen
 
 
 def can_move(state: RequisitionStatus, move: RequisitionMove) -> bool:

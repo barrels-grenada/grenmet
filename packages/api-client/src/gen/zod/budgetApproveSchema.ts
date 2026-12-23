@@ -4,11 +4,20 @@
  */
 
 import * as z from "zod";
+import { budgetStepSchema } from "./budgetStepSchema.js";
 
 /**
  * BudgetApprove
  */
 export const budgetApproveSchema = z.object({
+  /**
+   * BudgetStep
+   */
+  step: budgetStepSchema,
+  /**
+   * Round
+   */
+  round: z.int().min(1),
   /**
    * Note
    */

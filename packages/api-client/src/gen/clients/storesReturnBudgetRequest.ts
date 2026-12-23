@@ -27,7 +27,7 @@ type StoresReturnBudgetRequestResponses = {
 
 /**
  * `POST /api/v1/stores/budget-requests/{request_id}/return`
- * @description Same authority as approving; a reason is required. The request goes back to a draft and the steps begin again after the next submit.
+ * @description Same authority and the same step and round in the body as approving; a reason is required. The request goes back to a draft and the steps begin again after the next submit. If nobody else can sign the step, the organisation gives the role to one more person, and the request goes on.
  * @summary Return a budget request for changes
  */
 export function storesReturnBudgetRequest<ThrowOnError extends boolean = true>(

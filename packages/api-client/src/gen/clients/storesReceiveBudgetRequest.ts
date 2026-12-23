@@ -27,7 +27,7 @@ type StoresReceiveBudgetRequestResponses = {
 
 /**
  * `POST /api/v1/stores/budget-requests/{request_id}/receive`
- * @description Needs stores.budget_request.receive for the whole organisation. An optional note or the accounts office's own reference, up to 100 characters. Nobody receives their own request.
+ * @description Needs stores.budget_request.receive for the whole organisation. An optional note or the accounts office's own reference, up to 100 characters. Nobody receives their own request: when the only holder asked for it, the organisation gives the role to one more person, and the request goes on.
  * @summary Take over an approved budget request (accounts office)
  */
 export function storesReceiveBudgetRequest<ThrowOnError extends boolean = true>(

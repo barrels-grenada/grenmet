@@ -27,7 +27,7 @@ type StoresApproveBudgetRequestResponses = {
 
 /**
  * `POST /api/v1/stores/budget-requests/{request_id}/approve`
- * @description Needs the key of that step (department manager and director: for the request's department; general manager: for the whole organisation), or the named deputy when the person asking holds the last step. Nobody decides about their own request or twice in one round. A request that has just moved on answers 409.
+ * @description Needs the key of that step (department manager and director: for the request's department; general manager: for the whole organisation), or the named deputy when the person asking holds the last step. The body names the step and round the caller was looking at: a request that has moved on answers 409. Nobody decides about their own request or twice in one round; when nobody else is left to sign (one person holds two steps, or the accounts office is one person who asks), the organisation gives the role to one more person, and the request goes on.
  * @summary Approve a budget request at the step it waits at
  */
 export function storesApproveBudgetRequest<ThrowOnError extends boolean = true>(

@@ -4,7 +4,14 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, status
 
 from src.dependencies import CurrentUser, SessionDep
-from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.models import ApiError, ValidationErrorResponse
+from src.openapi_responses import (
+    AUTHENTICATED,
+    BAD_REQUEST,
+    CONFLICT,
+    NOT_FOUND,
+    ResponseMap,
+)
 from src.pagination import PaginationDep
 
 from . import access, budget, service
@@ -46,6 +53,16 @@ from .schemas import (
 router = APIRouter(prefix="/stores", tags=["stores"])
 
 ERRORS = {**AUTHENTICATED, **NOT_FOUND, **CONFLICT, **BAD_REQUEST}
+
+#: A refusal the service words itself (a deputy who cannot open requests) answers
+#: ``{"detail": "<string>"}`` (ApiError), beside the request validation 422.
+DEPUTY_REFUSED: ResponseMap = {
+    422: {
+        "model": ApiError | ValidationErrorResponse,
+        "description": "The person cannot be the deputy (not employed, or without "
+        "the deputy role), or the request is malformed",
+    },
+}
 
 
 async def _public(
@@ -675,7 +692,7 @@ async def cancel_budget_request(
     operation_id="storesApproveBudgetRequest",
     response_model=BudgetRequestPublic,
     summary="Approve a budget request at the step it waits at",
-    description="Needs the key of that step (department manager and director: for the request's department; general manager: for the whole organisation), or the named deputy when the person asking holds the last step. Nobody decides about their own request or twice in one round. A request that has just moved on answers 409.",
+    description="Needs the key of that step (department manager and director: for the request's department; general manager: for the whole organisation), or the named deputy when the person asking holds the last step. The body names the step and round the caller was looking at: a request that has moved on answers 409. Nobody decides about their own request or twice in one round; when nobody else is left to sign (one person holds two steps, or the accounts office is one person who asks), the organisation gives the role to one more person, and the request goes on.",
     responses=ERRORS,
 )
 async def approve_budget_request(
@@ -688,7 +705,9 @@ async def approve_budget_request(
     return await _budget_saved(
         session,
         ctx,
-        await budget.approve_request(session, ctx, request_id, payload.note),
+        await budget.approve_request(
+            session, ctx, request_id, payload.step, payload.round, payload.note
+        ),
     )
 
 
@@ -697,7 +716,7 @@ async def approve_budget_request(
     operation_id="storesRejectBudgetRequest",
     response_model=BudgetRequestPublic,
     summary="Reject a budget request (final)",
-    description="Same authority as approving; a reason is required.",
+    description="Same authority and the same step and round in the body as approving; a reason is required.",
     responses=ERRORS,
 )
 async def reject_budget_request(
@@ -710,7 +729,9 @@ async def reject_budget_request(
     return await _budget_saved(
         session,
         ctx,
-        await budget.reject_request(session, ctx, request_id, payload.note),
+        await budget.reject_request(
+            session, ctx, request_id, payload.step, payload.round, payload.note
+        ),
     )
 
 
@@ -719,7 +740,7 @@ async def reject_budget_request(
     operation_id="storesReturnBudgetRequest",
     response_model=BudgetRequestPublic,
     summary="Return a budget request for changes",
-    description="Same authority as approving; a reason is required. The request goes back to a draft and the steps begin again after the next submit.",
+    description="Same authority and the same step and round in the body as approving; a reason is required. The request goes back to a draft and the steps begin again after the next submit. If nobody else can sign the step, the organisation gives the role to one more person, and the request goes on.",
     responses=ERRORS,
 )
 async def return_budget_request(
@@ -732,7 +753,9 @@ async def return_budget_request(
     return await _budget_saved(
         session,
         ctx,
-        await budget.return_request(session, ctx, request_id, payload.note),
+        await budget.return_request(
+            session, ctx, request_id, payload.step, payload.round, payload.note
+        ),
     )
 
 
@@ -741,7 +764,7 @@ async def return_budget_request(
     operation_id="storesReceiveBudgetRequest",
     response_model=BudgetRequestPublic,
     summary="Take over an approved budget request (accounts office)",
-    description="Needs stores.budget_request.receive for the whole organisation. An optional note or the accounts office's own reference, up to 100 characters. Nobody receives their own request.",
+    description="Needs stores.budget_request.receive for the whole organisation. An optional note or the accounts office's own reference, up to 100 characters. Nobody receives their own request: when the only holder asked for it, the organisation gives the role to one more person, and the request goes on.",
     responses=ERRORS,
 )
 async def receive_budget_request(
@@ -776,7 +799,7 @@ async def get_budget_deputy(*, session: SessionDep, ctx: StoresContext) -> Any:
     response_model=BudgetDeputyPublic,
     summary="Name the organisation's budget deputy",
     description="The deputy must be an active employee of the organisation. A change counts for requests that still wait at the last step.",
-    responses={**ERRORS},
+    responses={**ERRORS, **DEPUTY_REFUSED},
 )
 async def set_budget_deputy(
     *, session: SessionDep, ctx: StoresContext, payload: BudgetDeputySet

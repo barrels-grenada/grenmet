@@ -13,8 +13,9 @@ from src.stores import transitions as bt
 from src.stores.exceptions import StoresStateError
 from src.stores.models import BudgetRequestStatus as S
 from src.stores.models import BudgetStep
+from src.stores.transitions import BudgetMove
 
-EXPECTED_MOVES: dict[str, tuple[frozenset[S], S]] = {
+EXPECTED_MOVES: dict[BudgetMove, tuple[frozenset[S], S]] = {
     "submit": (frozenset({S.DRAFT}), S.WAITING_MANAGER),
     "cancel": (
         frozenset({S.DRAFT, S.WAITING_MANAGER, S.WAITING_DIRECTOR, S.WAITING_GENERAL}),
@@ -53,24 +54,24 @@ def test_named_groups_match_the_table() -> None:
 
 @pytest.mark.parametrize("move", sorted(EXPECTED_MOVES))
 @pytest.mark.parametrize("state", list(S))
-def test_move_from_every_state(move: str, state: S) -> None:
+def test_move_from_every_state(move: BudgetMove, state: S) -> None:
     allowed_from, target = EXPECTED_MOVES[move]
     request: Any = SimpleNamespace(status=state)
 
-    assert bt.can_move_budget(state, move) is (state in allowed_from)  # type: ignore[arg-type]
+    assert bt.can_move_budget(state, move) is (state in allowed_from)
     if state in allowed_from:
-        bt.move_budget_request(request, move)  # type: ignore[arg-type]
+        bt.move_budget_request(request, move)
         assert request.status is target
     else:
         with pytest.raises(StoresStateError) as raised:
-            bt.move_budget_request(request, move)  # type: ignore[arg-type]
+            bt.move_budget_request(request, move)
         assert raised.value.status_code == 409
         assert request.status is state
 
 
 def test_a_finished_request_has_no_way_out() -> None:
     for state in (S.RECEIVED, S.REJECTED, S.CANCELLED):
-        assert not any(bt.can_move_budget(state, move) for move in EXPECTED_MOVES)  # type: ignore[arg-type]
+        assert not any(bt.can_move_budget(state, move) for move in EXPECTED_MOVES)
 
 
 def test_the_step_table_says_who_signs_and_what_a_holder_who_asks_means() -> None:
@@ -145,12 +146,69 @@ def test_a_move_may_pass_over_a_step_only_where_the_table_lists_it() -> None:
         bt.move_budget_request(request, "approve_director", target=S.RECEIVED)
 
 
+def test_what_a_move_may_pass_over_follows_from_the_step_table_alone() -> None:
+    """The allowed targets are worked out from ``BUDGET_STEPS``: a step may be passed
+    over only when the table says ``skip``, and never the last one."""
+    assert bt.budget_targets("submit") == {
+        S.WAITING_MANAGER,
+        S.WAITING_DIRECTOR,
+        S.WAITING_GENERAL,
+    }
+    assert bt.budget_targets("approve_manager") == {
+        S.WAITING_DIRECTOR,
+        S.WAITING_GENERAL,
+    }
+    assert bt.budget_targets("approve_director") == {S.WAITING_GENERAL}
+    assert bt.budget_targets("approve_general") == {S.APPROVED}
+    plain: tuple[BudgetMove, ...] = (
+        "cancel",
+        "reject",
+        "return_for_changes",
+        "receive",
+    )
+    for move in plain:
+        assert bt.budget_targets(move) == {bt.BUDGET_TRANSITIONS[move].target}
+
+
+@pytest.mark.parametrize(
+    ("state", "move"),
+    [
+        (S.WAITING_MANAGER, "approve_manager"),
+        (S.WAITING_DIRECTOR, "approve_director"),
+    ],
+)
+def test_no_step_before_the_last_one_may_end_in_approved(
+    state: S, move: BudgetMove
+) -> None:
+    request: Any = SimpleNamespace(status=state)
+    with pytest.raises(StoresStateError):
+        bt.move_budget_request(request, move, target=S.APPROVED)
+    assert request.status is state
+
+
+def test_a_step_that_must_be_signed_is_never_passed_over(monkeypatch: Any) -> None:
+    """Change the table so the director must always sign: the manager may no longer
+    jump to the last step, with no second table to edit."""
+    rows = tuple(
+        rule._replace(when_asker_holds="deputy")
+        if rule.step is BudgetStep.DIRECTOR
+        else rule
+        for rule in bt.BUDGET_STEPS
+    )
+    monkeypatch.setattr(bt, "BUDGET_STEPS", rows)
+    assert bt.budget_targets("approve_manager") == {S.WAITING_DIRECTOR}
+
+
 def test_the_steps_run_in_one_order_with_no_skipping() -> None:
-    order = ("approve_manager", "approve_director", "approve_general")
+    order: tuple[BudgetMove, ...] = (
+        "approve_manager",
+        "approve_director",
+        "approve_general",
+    )
     state = S.WAITING_MANAGER
     request: Any = SimpleNamespace(status=state)
     for move in order:
         for other in order:
-            assert bt.can_move_budget(request.status, other) is (other == move)  # type: ignore[arg-type]
-        bt.move_budget_request(request, move)  # type: ignore[arg-type]
+            assert bt.can_move_budget(request.status, other) is (other == move)
+        bt.move_budget_request(request, move)
     assert request.status is S.APPROVED

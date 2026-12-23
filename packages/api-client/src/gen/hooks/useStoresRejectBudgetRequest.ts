@@ -64,7 +64,7 @@ export function storesRejectBudgetRequestMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/stores/budget-requests/{request_id}/reject`
- * @description Same authority as approving; a reason is required.
+ * @description Same authority and the same step and round in the body as approving; a reason is required.
  * @summary Reject a budget request (final)
  */
 export function useStoresRejectBudgetRequest<TContext>(

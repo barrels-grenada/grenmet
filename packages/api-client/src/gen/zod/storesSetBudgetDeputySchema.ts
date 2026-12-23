@@ -45,11 +45,12 @@ export const storesSetBudgetDeputyStatus404Schema = apiErrorSchema;
 export const storesSetBudgetDeputyStatus409Schema = apiErrorSchema;
 
 /**
- * ValidationErrorResponse
- * Validation error envelope returned for malformed requests.
+ * Response 422 Storessetbudgetdeputy
  */
-export const storesSetBudgetDeputyStatus422Schema =
-  validationErrorResponseSchema;
+export const storesSetBudgetDeputyStatus422Schema = z.union([
+  apiErrorSchema,
+  validationErrorResponseSchema,
+]);
 
 export const storesSetBudgetDeputyResponseSchema =
   storesSetBudgetDeputyStatus200Schema;

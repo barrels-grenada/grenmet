@@ -16,6 +16,8 @@ import type { BudgetDeputyPublic } from "../models/BudgetDeputyPublic.js";
 import type { BudgetDeputySet } from "../models/BudgetDeputySet.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
+type StoresSetBudgetDeputyStatus422 = ApiError | ValidationErrorResponse;
+
 type StoresSetBudgetDeputyOptions = {
   body: BudgetDeputySet;
   path?: never;
@@ -43,7 +45,7 @@ export function storesSetBudgetDeputyMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ValidationErrorResponse
+      | StoresSetBudgetDeputyStatus422
     >,
     StoresSetBudgetDeputyOptions,
     TContext
@@ -74,7 +76,7 @@ export function useStoresSetBudgetDeputy<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ValidationErrorResponse
+        | StoresSetBudgetDeputyStatus422
       >,
       StoresSetBudgetDeputyOptions,
       TContext
@@ -108,7 +110,7 @@ export function useStoresSetBudgetDeputy<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ValidationErrorResponse
+      | StoresSetBudgetDeputyStatus422
     >,
     StoresSetBudgetDeputyOptions,
     TContext
@@ -122,7 +124,7 @@ export function useStoresSetBudgetDeputy<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ValidationErrorResponse
+      | StoresSetBudgetDeputyStatus422
     >,
     StoresSetBudgetDeputyOptions,
     TContext
@@ -141,7 +143,7 @@ export function useStoresSetBudgetDeputy<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ValidationErrorResponse
+      | StoresSetBudgetDeputyStatus422
     >,
     StoresSetBudgetDeputyOptions,
     TContext

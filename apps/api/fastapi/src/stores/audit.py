@@ -17,7 +17,6 @@ from .models import (
     BudgetDeputy,
     BudgetRequest,
     BudgetRequestDecision,
-    BudgetRequestStatus,
     Requisition,
     RequisitionLine,
     StockLevel,
@@ -89,33 +88,15 @@ async def _may_read_budget_deputy(
 
 
 async def _budget_request(session: AsyncSession, actor: User, entity_id: str) -> bool:
-    """History of a budget request: the person who asks, and whoever may read it."""
+    """History of a budget request: the reading rule of the request itself (active
+    employment, the read key and what is visible), so the history never shows more
+    than the request does."""
+    from . import budget  # budget imports this module's neighbours; keep it lazy
+
     record_id: uuid.UUID | None = parse_uuid(entity_id)
-    record = await session.get(BudgetRequest, record_id) if record_id else None
-    if record is None:
+    if record_id is None:
         return False
-    if record.requester_user_id == actor.id:
-        return True
-    if record.status == BudgetRequestStatus.DRAFT:
-        return False
-    for key in (
-        access.BUDGET_READ,
-        access.BUDGET_APPROVE_MANAGER,
-        access.BUDGET_APPROVE_DIRECTOR,
-    ):
-        if has_permission(current_user=actor, permission_key=key) and (
-            record.department_id
-            in await permitted_departments(session, actor, record.organisation_id, key)
-        ):
-            return True
-    for key in (access.BUDGET_APPROVE_GENERAL, access.BUDGET_RECEIVE):
-        if has_permission(
-            current_user=actor, permission_key=key
-        ) and await holds_organisation_wide(
-            session, actor, record.organisation_id, key
-        ):
-            return True
-    return False
+    return await budget.read_visibility(session, actor, record_id)
 
 
 def register() -> None:
@@ -124,6 +105,16 @@ def register() -> None:
         BudgetRequest,
         record_type="stores_budget_request",
         label="Budget request",
+        sensitive=(
+            "item",
+            "details",
+            "budget_line",
+            "replaces_item",
+            "substitute_reason",
+            "budgeted_amount_minor",
+            "requested_amount_minor",
+            "receipt_note",
+        ),
     )
     registry.track(
         BudgetRequestDecision,
@@ -131,6 +122,7 @@ def register() -> None:
         entity_type="stores_budget_request",
         entity_id_attr="request_id",
         label="Budget request decision",
+        sensitive=("note",),
     )
     registry.track(
         BudgetDeputy,

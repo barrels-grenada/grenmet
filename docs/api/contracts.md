@@ -3421,7 +3421,13 @@ accounts office receives it. All under `/stores`.
   waits at: `approve_manager` and `approve_director` for the request's department,
   `approve_general` for the whole organisation, or the named deputy): never the
   asker's own request (403), never twice in one round (409), a caller who holds
-  another step of the request or arrives after it moved on gets 409. Reject and
+  another step of the request or arrives after it moved on gets 409. The body names
+  the `step` and `round` the caller was looking at (required); checked under the row
+  lock, a request that moved on since answers 409. When nobody else is left to sign,
+  the organisation gives the role to one more person, and the request goes on. A
+  deputy reads a request only while it waits for them or after deciding on it.
+  Submit and change need the asker's present department to equal the request's (409
+  otherwise; cancel stays possible), and submit checks the deputy again. Reject and
   return need a note; a return makes the request a draft again and starts a new round.
   Every decision is an inserted row, listed in `decisions` with names, every round.
 - `POST …/{id}/receive` (`stores.budget_request.receive`, whole organisation): the

@@ -3,6 +3,13 @@
  * Do not edit manually.
  */
 
+import type { BudgetStep } from "./BudgetStep.js";
+
 export type BudgetApprove = {
+  step: BudgetStep;
+  /**
+   * @minimum 1
+   */
+  round: number;
   note?: string | null;
 };

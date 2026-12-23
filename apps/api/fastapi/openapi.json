@@ -43029,7 +43029,7 @@
           "stores"
         ],
         "summary": "Approve a budget request at the step it waits at",
-        "description": "Needs the key of that step (department manager and director: for the request's department; general manager: for the whole organisation), or the named deputy when the person asking holds the last step. Nobody decides about their own request or twice in one round. A request that has just moved on answers 409.",
+        "description": "Needs the key of that step (department manager and director: for the request's department; general manager: for the whole organisation), or the named deputy when the person asking holds the last step. The body names the step and round the caller was looking at: a request that has moved on answers 409. Nobody decides about their own request or twice in one round; when nobody else is left to sign (one person holds two steps, or the accounts office is one person who asks), the organisation gives the role to one more person, and the request goes on.",
         "operationId": "storesApproveBudgetRequest",
         "security": [
           {
@@ -43138,7 +43138,7 @@
           "stores"
         ],
         "summary": "Reject a budget request (final)",
-        "description": "Same authority as approving; a reason is required.",
+        "description": "Same authority and the same step and round in the body as approving; a reason is required.",
         "operationId": "storesRejectBudgetRequest",
         "security": [
           {
@@ -43247,7 +43247,7 @@
           "stores"
         ],
         "summary": "Return a budget request for changes",
-        "description": "Same authority as approving; a reason is required. The request goes back to a draft and the steps begin again after the next submit.",
+        "description": "Same authority and the same step and round in the body as approving; a reason is required. The request goes back to a draft and the steps begin again after the next submit. If nobody else can sign the step, the organisation gives the role to one more person, and the request goes on.",
         "operationId": "storesReturnBudgetRequest",
         "security": [
           {
@@ -43356,7 +43356,7 @@
           "stores"
         ],
         "summary": "Take over an approved budget request (accounts office)",
-        "description": "Needs stores.budget_request.receive for the whole organisation. An optional note or the accounts office's own reference, up to 100 characters. Nobody receives their own request.",
+        "description": "Needs stores.budget_request.receive for the whole organisation. An optional note or the accounts office's own reference, up to 100 characters. Nobody receives their own request: when the only holder asked for it, the organisation gives the role to one more person, and the request goes on.",
         "operationId": "storesReceiveBudgetRequest",
         "security": [
           {
@@ -43544,11 +43544,19 @@
             }
           },
           "422": {
-            "description": "Unprocessable Content",
+            "description": "The person cannot be the deputy (not employed, or without the deputy role), or the request is malformed",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    }
+                  ],
+                  "title": "Response 422 Storessetbudgetdeputy"
                 }
               }
             }
@@ -124812,6 +124820,14 @@
       },
       "BudgetApprove": {
         "properties": {
+          "step": {
+            "$ref": "#/components/schemas/BudgetStep"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Round"
+          },
           "note": {
             "anyOf": [
               {
@@ -124826,6 +124842,10 @@
           }
         },
         "type": "object",
+        "required": [
+          "step",
+          "round"
+        ],
         "title": "BudgetApprove"
       },
       "BudgetBasis": {
@@ -124991,6 +125011,14 @@
       },
       "BudgetNote": {
         "properties": {
+          "step": {
+            "$ref": "#/components/schemas/BudgetStep"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Round"
+          },
           "note": {
             "type": "string",
             "maxLength": 500,
@@ -124999,6 +125027,8 @@
         },
         "type": "object",
         "required": [
+          "step",
+          "round",
           "note"
         ],
         "title": "BudgetNote"

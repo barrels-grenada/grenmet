@@ -3,7 +3,14 @@
  * Do not edit manually.
  */
 
+import type { BudgetStep } from "./BudgetStep.js";
+
 export type BudgetNote = {
+  step: BudgetStep;
+  /**
+   * @minimum 1
+   */
+  round: number;
   /**
    * @maxLength 500
    */

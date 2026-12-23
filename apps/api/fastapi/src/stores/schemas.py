@@ -336,12 +336,18 @@ class BudgetRequestUpdate(BudgetRequestFields):
 
 
 class BudgetNote(BaseModel):
+    #: The step and round the caller was looking at. A decision is taken on what the
+    #: caller saw: if the request has moved on, the answer is 409.
+    step: BudgetStep
+    round: int = Field(ge=1)
     note: str = Field(max_length=500)
 
     _strip = field_validator("note")(_clean)
 
 
 class BudgetApprove(BaseModel):
+    step: BudgetStep
+    round: int = Field(ge=1)
     note: str | None = Field(default=None, max_length=500)
 
     @field_validator("note")

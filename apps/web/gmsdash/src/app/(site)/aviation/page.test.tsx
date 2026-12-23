@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GuidanceApiError,
@@ -34,6 +34,7 @@ const ORG = {
   request_status: null,
   role: "admin",
 };
+const READ_AT = /^This page was read at /u;
 const NONE_ISSUED = /No TAF has been issued yet/u;
 const COULD_NOT_LOAD = /could not be loaded/u;
 const NOT_ENABLED = "Access is not enabled yet";
@@ -48,12 +49,10 @@ describe("aviation page", () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
   });
 
-  it("refreshes issued TAFs and drops a cancelled product", async () => {
+  it("says when an open TAF was read, and drops it once it is cancelled", async () => {
     vi.useFakeTimers();
-    vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
     vi.mocked(getLatestTafs).mockResolvedValue({
       data: [
         {
@@ -73,16 +72,17 @@ describe("aviation page", () => {
     expect(
       screen.getByText("Grenada Meteorological Service")
     ).toBeInTheDocument();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(60_000);
+    expect(screen.queryByText(READ_AT)).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(6 * 60_000);
     });
-    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(READ_AT)).toBeInTheDocument();
+    expect(router.refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(router.refresh).toHaveBeenCalledOnce();
     vi.mocked(getLatestTafs).mockResolvedValue({ data: [] });
     rerender(await AviationPage(props));
-    act(() => {
-      vi.advanceTimersByTime(15_000);
-    });
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(READ_AT)).toBeNull();
     expect(screen.queryByText("TAF TGPY")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(NONE_ISSUED);
   });

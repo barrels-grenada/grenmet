@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listMyOrganisations } from "@/lib/api";
 import { loadOverview } from "@/lib/load-overview";
@@ -52,9 +52,9 @@ const OVERVIEW = {
   tafs: [],
   warnings: [],
 };
-const check = vi.fn<typeof fetch>();
+const READ_AT = /^This page was read at 8:00 am\./u;
+const ask = vi.fn<typeof fetch>();
 
-/** Moves the clock and lets the answer to the refresh check arrive. */
 async function advance(ms: number) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
@@ -70,9 +70,8 @@ describe("home page metadata", () => {
 describe("home page states", () => {
   beforeEach(() => {
     router.refresh.mockClear();
-    check.mockReset();
-    check.mockImplementation(async () => new Response(null, { status: 204 }));
-    vi.stubGlobal("fetch", check);
+    ask.mockClear();
+    vi.stubGlobal("fetch", ask);
     vi.mocked(getSession).mockReset();
     vi.mocked(listMyOrganisations).mockReset();
     vi.mocked(loadOverview).mockClear();
@@ -89,7 +88,7 @@ describe("home page states", () => {
     vi.mocked(getSession).mockResolvedValue(null);
     render(await Home());
     await advance(60_000);
-    expect(check).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
     expect(router.refresh).not.toHaveBeenCalled();
     expect(loadOverview).not.toHaveBeenCalled();
     expect(
@@ -98,81 +97,31 @@ describe("home page states", () => {
     expect(screen.queryByRole("heading", { name: NO_ACCESS })).toBeNull();
   });
 
-  it("refreshes while visible and on return, until unmount", async () => {
+  it("asks nothing by itself and says when the open page was read", async () => {
     vi.useFakeTimers();
-    const visibility = vi
-      .spyOn(document, "visibilityState", "get")
-      .mockReturnValue("visible");
-    vi.mocked(getSession).mockResolvedValue(SIGNED_IN);
-    vi.mocked(listMyOrganisations).mockResolvedValue([ENTITLED]);
-    const { unmount } = render(await Home());
-    expect(router.refresh).not.toHaveBeenCalled();
-    await advance(59_999);
-    expect(router.refresh).not.toHaveBeenCalled();
-    await advance(1);
-    expect(router.refresh).toHaveBeenCalledTimes(1);
-    visibility.mockReturnValue("hidden");
-    document.dispatchEvent(new Event("visibilitychange"));
-    await advance(180_000);
-    // A hidden tab asks nothing at all, not even whether it could refresh.
-    expect(check).toHaveBeenCalledTimes(1);
-    expect(router.refresh).toHaveBeenCalledTimes(1);
-    visibility.mockReturnValue("visible");
-    document.dispatchEvent(new Event("visibilitychange"));
-    await advance(0);
-    expect(router.refresh).toHaveBeenCalledTimes(2);
-    unmount();
-    document.dispatchEvent(new Event("visibilitychange"));
-    await advance(60_000);
-    expect(check).toHaveBeenCalledTimes(2);
-    expect(router.refresh).toHaveBeenCalledTimes(2);
-  });
-
-  it.each([
-    [
-      "the network is gone",
-      () => Promise.reject(new TypeError("Failed to fetch")),
-    ],
-    [
-      "the API is down",
-      () => Promise.resolve(new Response(null, { status: 503 })),
-    ],
-  ])("keeps the old page, says so and tries again when %s", async (_, fail) => {
-    vi.useFakeTimers();
-    vi.mocked(getSession).mockResolvedValue(SIGNED_IN);
-    vi.mocked(listMyOrganisations).mockResolvedValue([ENTITLED]);
-    vi.mocked(loadOverview).mockResolvedValueOnce(OVERVIEW);
-    check.mockImplementationOnce(fail);
-    render(await Home());
-    await advance(60_000);
-    // router.refresh() here would make Next.js leave the page.
-    expect(router.refresh).not.toHaveBeenCalled();
-    expect(screen.getByText("METAR TGPY")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Could not refresh");
-    await advance(60_000);
-    expect(router.refresh).toHaveBeenCalledTimes(1);
-  });
-
-  it("warns on a missed refresh until a new overview arrives", async () => {
-    vi.useFakeTimers();
+    vi.setSystemTime(OVERVIEW.now);
     vi.mocked(getSession).mockResolvedValue(SIGNED_IN);
     vi.mocked(listMyOrganisations).mockResolvedValue([ENTITLED]);
     vi.mocked(loadOverview).mockResolvedValueOnce(OVERVIEW);
     const { rerender } = render(await Home());
     expect(screen.getByText("Observed 6 min ago.")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).toBeNull();
-    // The check passed, but no new server tree came.
-    await advance(75_000);
-    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(READ_AT)).toBeNull();
+    await advance(10 * 60_000);
+    expect(screen.getByText("Observed 16 min ago.")).toBeInTheDocument();
     expect(screen.getByText("METAR TGPY")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Could not refresh");
+    expect(screen.getByText(READ_AT)).toBeInTheDocument();
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(ask).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(router.refresh).toHaveBeenCalledOnce();
     vi.mocked(loadOverview).mockResolvedValueOnce({
       ...OVERVIEW,
-      now: OVERVIEW.now + 75_000,
+      now: OVERVIEW.now + 10 * 60_000,
     });
     rerender(await Home());
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByText("Observed 7 min ago.")).toBeInTheDocument();
+    expect(screen.queryByText(READ_AT)).toBeNull();
+    expect(screen.getByText("Observed 16 min ago.")).toBeInTheDocument();
   });
 
   it("signed in with no organisation: the no-organisation notice under Your organisations", async () => {

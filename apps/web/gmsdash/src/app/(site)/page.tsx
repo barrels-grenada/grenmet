@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NoOrganisationNotice } from "@/components/no-access-notice";
 import { Overview } from "@/components/overview";
-import { WeatherRefresh } from "@/components/weather-refresh";
+import { PageAge } from "@/components/page-age";
 import { listMyOrganisations } from "@/lib/api";
 import { loadOverview } from "@/lib/load-overview";
 import { chooseOrganisation } from "@/lib/organisations";
@@ -37,9 +37,9 @@ export default async function Home() {
           description={`${organisation?.name} · ${overview.run?.pointName ?? "GMS Pro"}`}
           title="Overview"
         />
-        <WeatherRefresh key={overview.now} />
         <Overview {...overview} />
         <OrganisationList organisations={organisations} />
+        <PageAge readAt={overview.now} />
       </>
     );
   }

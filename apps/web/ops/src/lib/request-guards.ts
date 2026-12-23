@@ -1,4 +1,10 @@
 import { getRequestOrigin } from "@barrelsgd/auth/server";
+import { NextResponse } from "next/server";
+import { env } from "@/lib/env";
+import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
+
+/** Match the sign-in state lifetime so a slow sign-in still shows the notice. */
+const SIGN_IN_MAX_AGE = 10 * 60;
 
 /**
  * Cookies are SameSite=Lax and host-only, but other *.barrels.gd hosts are the
@@ -8,4 +14,54 @@ import { getRequestOrigin } from "@barrelsgd/auth/server";
 export function isSameOrigin(headers: Headers): boolean {
   const origin = headers.get("origin");
   return origin !== null && origin === getRequestOrigin(headers);
+}
+
+export function wantsJson(request: Request): boolean {
+  return (request.headers.get("content-type") ?? "").includes(
+    "application/json"
+  );
+}
+
+const ORG_POST = /^\/api\/org\/([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)\/(.+)$/u;
+const INCIDENT_POST =
+  /^incidents\/([A-Za-z0-9_-]{1,100})\/(?:action|check|close|note|reopen)$/u;
+const ENTRY_POST =
+  /^log\/entries\/([A-Za-z0-9_-]{1,100})\/(?:comment|follow-up)$/u;
+const HANDOVER_POST =
+  /^handovers\/([A-Za-z0-9_-]{1,100})\/(?:acknowledge|take-back)$/u;
+const NEW_HANDOVER_POST = /^log\/[A-Za-z0-9_-]{1,100}\/handovers$/u;
+
+/** Both session checks use the path because the proxy has no route params. */
+function formPage(pathname: string): string {
+  const [, org, route] = ORG_POST.exec(pathname) ?? [];
+  if (!(org && route) || org.length > 100) return "/";
+  if (route === "incident" || route === "log-entry") return `/${org}`;
+  const incident = INCIDENT_POST.exec(route);
+  if (incident) return `/${org}/incidents/${incident[1]}`;
+  const entry = ENTRY_POST.exec(route);
+  if (entry) return `/${org}/log/entries/${entry[1]}`;
+  const handover = HANDOVER_POST.exec(route);
+  if (handover) return `/${org}/log/handovers/${handover[1]}`;
+  if (NEW_HANDOVER_POST.test(route)) return `/${org}/log/handovers`;
+  return "/";
+}
+
+export function signInAfterPost(request: Request) {
+  const page = formPage(new URL(request.url).pathname);
+  const url = new URL("/signin", getRequestOrigin(request.headers));
+  url.searchParams.set("returnTo", page);
+  const response = NextResponse.redirect(url, {
+    headers: { "Cache-Control": "no-store" },
+    status: 303,
+  });
+  if (page !== "/") {
+    response.cookies.set(lostCookie(page), SIGNED_OUT_FLASH, {
+      httpOnly: true,
+      maxAge: SIGN_IN_MAX_AGE,
+      path: "/",
+      sameSite: "lax",
+      secure: env.NODE_ENV === "production",
+    });
+  }
+  return response;
 }

@@ -12,7 +12,8 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { env } from "@/lib/env";
-import { FLASH_COOKIE, HANDOVER_LIST_PATH } from "@/lib/notice";
+import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
+import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 
 const PUBLIC_PATHS = [
   "/signin",
@@ -86,6 +87,9 @@ export function proxy(request: NextRequest) {
   return route(request, next, withCsp);
 }
 
+const FORM_PAGE =
+  /^\/[A-Za-z0-9-]{1,100}(?:\/(?:incidents|log\/entries|log\/handovers)\/[A-Za-z0-9_-]{1,100})?$/u;
+
 /**
  * A notice shows once: this request still carries the flash cookie, the next
  * one will not. A raw header, because `response.cookies.set` would also hide
@@ -93,15 +97,31 @@ export function proxy(request: NextRequest) {
  */
 function spendFlash(request: NextRequest, response: NextResponse) {
   const { pathname } = request.nextUrl;
-  if (
-    !(HANDOVER_LIST_PATH.test(pathname) && request.cookies.has(FLASH_COOKIE))
-  ) {
+  if (!(HANDOVER_LIST_PATH.test(pathname) || FORM_PAGE.test(pathname))) {
     return;
   }
-  response.headers.append(
-    "set-cookie",
-    `${FLASH_COOKIE}=; Path=${pathname}; Max-Age=0; HttpOnly; SameSite=Lax`
-  );
+  // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
+  const secure = env.NODE_ENV === "production" ? "; Secure" : "";
+  for (const [name, path, flag] of [
+    [FLASH_COOKIE, pathname, ""],
+    [lostCookie(pathname), "/", secure],
+  ] as const) {
+    if (!request.cookies.has(name)) continue;
+    response.headers.append(
+      "set-cookie",
+      `${name}=; Path=${path}; Max-Age=0; HttpOnly; SameSite=Lax${flag}`
+    );
+  }
+}
+
+function signedOutApi(request: NextRequest) {
+  if (request.method !== "POST" || wantsJson(request)) {
+    return NextResponse.json({ error: "signed-out" }, { status: 401 });
+  }
+  if (!isSameOrigin(request.headers)) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+  return signInAfterPost(request);
 }
 
 function route(
@@ -134,9 +154,7 @@ function route(
   }
   if (!request.cookies.get(env.OPS_SESSION_COOKIE_NAME)?.value) {
     if (pathname.startsWith("/api/")) {
-      return withCsp(
-        NextResponse.json({ error: "signed-out" }, { status: 401 })
-      );
+      return withCsp(signedOutApi(request));
     }
     const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);

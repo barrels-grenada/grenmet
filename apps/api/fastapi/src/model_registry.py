@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from src.domains import import_models, tracked_schemas
+from src.domains import import_models, installed, tracked_schemas
 
 # Modules that put tables on ``src.orm.Base.metadata`` and have no manifest yet.
 # ``tests/test_alembic_drift.py`` fails when the app maps a table that is not here.
@@ -111,7 +111,8 @@ _EXTENSION_TABLES = text(
 def import_all_models() -> None:
     """Put every main-database table on ``Base.metadata``."""
     for module in LEGACY_MODEL_MODULES:
-        import_module(module)
+        if installed(module.split(".")[1]):
+            import_module(module)
     import_models()
 
 

@@ -3094,7 +3094,7 @@ GMS Admin offers separate saved and published revision downloads. Unsaved edits 
 
 ### Forecast and bulletin PDF sheets and draft preview (2026-09-24)
 
-Forecast (morning, midday, evening), Marine Forecast, hazard bulletin, tropical weather outlook and Climate Bulletin revisions render as GMS sheets with WeasyPrint: Jinja2 templates in `src/wxproducts/templates/` (`base`, `_hazards`, `_macros`, one per layout, `sheet.css`), prepared by `src/wxproducts/forecast_pdf.py`. Colours are `--gm-*` custom properties generated from a token mirror (a test fails on drift). WeasyPrint needs Pango/HarfBuzz/fontconfig system libraries (installed in both API images and in CI).
+Forecast (morning, midday, evening), Marine Forecast, hazard bulletin, tropical weather outlook and Climate Bulletin revisions render as GMS sheets with WeasyPrint: Jinja2 templates in `src/wxproducts/templates/` (`base`, `_hazards`, `_macros`, one per layout), prepared by `src/wxproducts/forecast_pdf.py`; the page template, `sheet.css`, fonts, logo, icons and matrix drawing are in `src/utils/sheet_frame/`, shared with the published CAP warning PDF. Colours are `--gm-*` custom properties generated from a token mirror (a test fails on drift). WeasyPrint needs Pango/HarfBuzz/fontconfig system libraries (installed in both API images and in CI).
 
 - **One frame:** navy band with logo and title, one Issued / Valid / Next line, footer with the desk, revision and contacts and "Page N of M". Times are Grenada time on the 12-hour clock.
 - **Forecasts:** sentence, large figures, impact-based forecast, (evening) the next four days as one table, then Sea / Tides / Sun lists and the word of the day. The Marine Forecast follows the same order with marine figures.

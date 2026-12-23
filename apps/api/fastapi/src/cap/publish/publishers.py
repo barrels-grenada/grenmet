@@ -43,6 +43,7 @@ from src.cap.models import (
     CapJobEvent,
     CapJobStatus,
     CapMessageType,
+    CapReference,
     CapWebhook,
 )
 from src.cap.pdf import render_alert_pdf
@@ -436,18 +437,15 @@ def map_blocks(infos: list[CapInfo], areas: list[CapArea]) -> list[InfoBlock]:
     ]
 
 
-async def publish_pdf(
-    *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
-) -> dict[str, Any]:
-    """Render the alert to a PDF and store it in object storage."""
-    _ = http_client
-    alert = await _resolve_alert(session=session, job=job)
-    alert_id = alert.id
-
-    info_result = await session.execute(
+async def _pdf_blocks(
+    *, session: AsyncSession, alert_id: uuid.UUID
+) -> list[dict[str, Any]]:
+    """Every info block with its own areas, as the warning sheet prints them."""
+    infos = await session.execute(
         select(CapInfo).where(CapInfo.alert_id == alert_id).order_by(CapInfo.sequence)
     )
-    info_blocks = [
+    areas = await _alert_areas(session=session, alert_id=alert_id)
+    return [
         {
             "headline": info.headline,
             "event": info.event,
@@ -456,15 +454,52 @@ async def publish_pdf(
             "certainty": info.certainty.value,
             "description": info.description,
             "instruction": info.instruction,
+            "onset": info.onset,
+            "effective": info.effective,
+            "expires": info.expires,
+            "response_types": info.response_types,
+            "parameters": info.parameters,
+            "sender_name": info.sender_name,
+            "contact": info.contact,
+            "areas": [area.area_desc for area in areas if area.info_id == info.id],
         }
-        for info in info_result.scalars().all()
+        for info in infos.scalars().all()
     ]
+
+
+async def publish_pdf(
+    *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
+) -> dict[str, Any]:
+    """Render the alert to a PDF and store it in object storage."""
+    _ = http_client
+    alert = await _resolve_alert(session=session, job=job)
+    alert_id = alert.id
+
+    info_blocks = await _pdf_blocks(session=session, alert_id=alert_id)
+    if not info_blocks:
+        # A Cancel usually has no text of its own: it names the hazard, areas and
+        # times of the warning it ends, never its advice (as in `content.py`).
+        warning = await cancelled_warning(session, alert)
+        if warning is not None:
+            info_blocks = [
+                block | {"description": None, "instruction": None}
+                for block in await _pdf_blocks(session=session, alert_id=warning.id)
+            ]
+    referenced = await session.execute(
+        select(CapReference.identifier, CapReference.sent)
+        .where(CapReference.alert_id == alert_id)
+        .order_by(CapReference.sequence)
+    )
 
     pdf_bytes = await run_in_threadpool(
         render_alert_pdf,
         identifier=alert.identifier,
         sent=alert.sent,
+        status=alert.status.value,
+        msg_type=alert.msg_type.value,
         info_blocks=info_blocks,
+        references=[(identifier, sent) for identifier, sent in referenced.all()],
+        reason=alert.note if alert.msg_type == CapMessageType.CANCEL else None,
     )
 
     key = f"cap/{alert.identifier}.pdf"

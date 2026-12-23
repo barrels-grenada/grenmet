@@ -1,0 +1,46 @@
+{% extends "base.html.j2" %}
+{% from "_macros.html.j2" import matrix_grid %}
+{% block mark %}{% if practice %}{{ practice }} · {% endif %}{% endblock %}
+{% block alarm %}{% if practice %}<p class="practice">{{ practice }}</p>{% endif %}{% endblock %}
+{% block facts %}
+  <p class="facts">
+    <span><b>Issued</b> {{ issued }}</span>
+    {% if period %}<span><b>{{ period_label }}</b> {{ period }}</span>{% endif %}
+    <span><b>Reference</b> {{ reference }}</span>
+  </p>
+{% endblock %}
+{% block desk %}{% if sender_name %}Issued by {{ sender_name }} · {% endif %}{% endblock %}
+{% block note %}The newest warning is always at weather.gd. {% endblock %}
+{% block content %}
+<div class="typed">
+    {% if over %}<div class="warn risk-grey"><div><p class="warn-title">{{ over }}</p></div></div>{% endif %}
+    {% if replaces %}<p class="replaces"><b>{{ replaces_label }}</b> {{ replaces | join("; ") }}</p>{% endif %}
+    {% if reason %}<p class="replaces"><b>Why</b> {{ reason }}</p>{% endif %}
+    {% for part in parts %}
+    <article class="part">
+      <div class="warn risk-{{ part.colour or 'grey' }}">
+        {{ icon("triangle-alert", "warn-icon", tone_for(part.colour)) }}
+        <div>
+          <p class="warn-title">{{ part.title }}</p>
+          {% if part.say %}<p>{{ part.say }}</p>{% endif %}
+          {% if practice %}<p><b>{{ practice }}</b></p>{% endif %}
+        </div>
+      </div>
+      {% if part.ended %}<p class="ended">{{ part.ended }}</p>{% endif %}
+      {% if part.period %}<p class="period"><b>{{ part.period_label }}</b> {{ part.period }}{% if part.starts_later %} · Starts later{% endif %}</p>{% endif %}
+      {% if part.areas %}<p class="areas"><b>Areas</b> {{ part.areas }}</p>{% endif %}
+      {% if part.headline %}<p class="big">{{ part.headline }}</p>{% endif %}
+      <div class="{{ 'ibf' if part.matrix else '' }}">
+        {% if part.matrix %}{{ matrix_grid(part.matrix) }}{% endif %}
+        <div>
+          {% if part.matrix %}<p class="ratings">How likely: {{ part.likelihood | lower }}. How strong the impact: {{ part.impact | lower }}.</p>{% endif %}
+          {% if part.meta %}<p class="ratings">{{ part.meta }}</p>{% endif %}
+          {% if part.description %}<h2>{{ part.expect_label }}</h2><p class="cap-text">{{ part.description }}</p>{% endif %}
+          {% if part.instruction %}<h2>What to do</h2><p class="cap-text">{{ part.instruction }}</p>{% endif %}
+          {% if part.contact %}<p class="ratings">Contact: {{ part.contact }}</p>{% endif %}
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import advisory_sources, published_products
 from src.advisory_snapshot import ITEM_LIMIT, is_all_clear
 from src.sectors import SECTORS_PARAMETER, parse_sectors
+from src.utils.risk_matrix import IMPACT_FROM_SEVERITY, LIKELIHOOD_FROM_CERTAINTY
 from src.utils.timezones import GRENADA
 
 from .schemas import BulletinNoticeType, SectorOutlook, SectorOutlookItem
@@ -41,20 +42,6 @@ BULLETIN_TITLES = {
 COLOURS = {"green", "yellow", "orange", "red"}
 COLOUR_RANK = {"red": 0, "orange": 1, "yellow": 2, "green": 3, "": 4}
 NOTICE_TYPES: tuple[str, ...] = get_args(BulletinNoticeType)
-# CAP certainty/severity mapped onto the IBF matrix axes. The colour a source
-# declares is authoritative; the mapping only positions the matrix mark.
-LIKELIHOOD_FROM_CERTAINTY = {
-    "Observed": "High",
-    "Likely": "Medium",
-    "Possible": "Low",
-    "Unlikely": "Very low",
-}
-IMPACT_FROM_SEVERITY = {
-    "Minor": "Minor",
-    "Moderate": "Significant",
-    "Severe": "Severe",
-    "Extreme": "Severe",
-}
 TEXT_LIMIT = 400
 
 

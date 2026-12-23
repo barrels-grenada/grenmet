@@ -178,6 +178,18 @@ html.compact { font-size: 7.6pt; line-height: 1.24; }
 .chance .window { display: block; font-size: 7.5pt; font-weight: 600; text-transform: uppercase; }
 .chance strong { font-size: 11pt; font-weight: 700; }
 
+/* The published warning (cap). */
+.practice { padding: 4mm 12mm; border-top: 2mm dashed var(--gm-text-primary); border-bottom: 2mm dashed var(--gm-text-primary); font-size: 22pt; font-weight: 700; text-align: center; line-height: 1.15; }
+.part { margin-bottom: 4mm; }
+.part .warn { margin: 0 -12mm 2.5mm; }
+.typed > .warn { margin: 0 -12mm 4mm; }
+.part .ratings { font-size: 7.5pt; margin-bottom: 1.5mm; }
+.ended { font-weight: 700; font-size: 1.2em; }
+.replaces { margin-bottom: 3mm; }
+.replaces b, .areas b { color: var(--gm-navy); margin-right: 1.5mm; }
+.cap-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 2mm; }
+.part .big { overflow-wrap: anywhere; }
+
 /* Cards: the Climate Bulletin's blocks. */
 .card { border: 0.3mm solid var(--gm-border); border-radius: 2.5mm; background: var(--gm-surface-page); padding: 4.5mm 5.5mm; }
 .eyebrow { font-weight: 600; font-size: 7.5pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gm-navy); }

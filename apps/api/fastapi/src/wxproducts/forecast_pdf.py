@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from jinja2 import BaseLoader, Environment, FileSystemLoader, select_autoescape
-from markupsafe import Markup
 
 from src import advisory_snapshot, sheet_renderers
 from src import weather_units as units
@@ -28,7 +27,19 @@ from src.sheet_format import clock, moment
 from src.sheet_format import local as _local
 from src.sheet_format import span_text as _span_text
 from src.sheet_format import when as _when
-from src.utils.risk_matrix import IMPACTS, LIKELIHOODS, WMO_MATRIX
+from src.utils.sheet_frame import (
+    CONTACT,
+    DENSITIES,
+    LEVELS,
+    MATRIX,
+    PALETTE,
+    fit,
+    icon,
+    matrix_cells,
+    token_css,
+    tone_for,
+)
+from src.utils.sheet_frame import TEMPLATES as FRAME_TEMPLATES
 
 from .exceptions import UnsupportedSheetKind
 from .validation import (
@@ -40,49 +51,11 @@ from .validation import (
 )
 
 if TYPE_CHECKING:
-    # WeasyPrint loads Pango/Cairo (seconds); import it only when rendering, so
-    # the API starts fast enough for its deploy healthcheck.
-    from weasyprint import CSS, Document
-    from weasyprint.text.fonts import FontConfiguration
+    from weasyprint import Document
 
 logger = logging.getLogger(__name__)
 
-BASE = Path(__file__).parent
-ASSETS = BASE / "assets"
-TEMPLATES = BASE / "templates"
-
-# Mirrors of the `--gm-*` tokens in packages/gms/src/styles/foundation.css
-# (tests/wxproducts/test_forecast_pdf.py fails if they drift).
-PALETTE = {
-    "navy": "#150578",
-    "sky-ink": "#0b6bbd",
-    "blue-ink": "#1565e6",
-    "cloud": "#a2d6f9",
-    "pale": "#f5fafe",
-    "border": "#cfe0f3",
-    "text-primary": "#111827",
-    "text-secondary": "#4b5563",
-    "text-muted": "#5d6472",
-    "risk-green": "#00843d",
-    "risk-yellow": "#ffe923",
-    "risk-amber": "#ff9900",
-    "risk-red": "#cc0033",
-    "risk-grey": "#dcdcdc",
-}
-
-# Warning fills and their contrast-safe ink (`--gm-warning-*-bg/-fg`).
-WARNING_TOKENS = {
-    "green": ("risk-green", "#ffffff"),
-    "yellow": ("risk-yellow", PALETTE["text-primary"]),
-    "amber": ("risk-amber", PALETTE["text-primary"]),
-    "red": ("risk-red", "#ffffff"),
-    "grey": ("risk-grey", PALETTE["text-primary"]),
-}
-COLOUR_NAMES = {"green": "Green", "yellow": "Yellow", "orange": "Amber", "red": "Red"}
-
-# The standard IBF risk matrix, defined once in src/utils/risk_matrix.py. Rows run from
-# "Very low" to "High" likelihood.
-MATRIX = [list(row) for row in WMO_MATRIX]
+TEMPLATES = Path(__file__).parent / "templates"
 
 TITLES = {
     "morning": "Morning Forecast",
@@ -121,18 +94,6 @@ CONDITION_ICONS = {
     "Showers": "cloud-rain",
 }
 
-# Contact block from the GMS forecast sheet design (GrenMet v1).
-CONTACT = {
-    "Phone": "1 473 444 4142",
-    "Email": "contact@weather.gd",
-    "Website": "weather.gd",
-}
-
-
-@cache
-def _icon_svg(name: str) -> str:
-    return (ASSETS / "icons" / f"{name}.svg").read_text()
-
 
 def _grenada(value: str) -> datetime | None:
     """A stored time as Grenada time; bulletin times are already local."""
@@ -160,40 +121,6 @@ def _day_label(value: str) -> str:
         return value or "—"
 
 
-# Type sizes a sheet steps through (`sheet.css`), and the length of stored values
-# from which the roomy step is not tried.
-DENSITIES: tuple[str, ...] = ("roomy", "normal", "compact")
-DENSE_AT = 6000
-
-
-def token_css() -> str:
-    """`--gm-*` custom properties for the sheet, from the mirrored tokens."""
-    props = {f"--gm-{name}": value for name, value in PALETTE.items()}
-    props["--gm-surface-page"] = "#ffffff"
-    props["--gm-text-inverse"] = "#ffffff"
-    for level, (fill, ink) in WARNING_TOKENS.items():
-        props[f"--gm-warning-{level}-bg"] = PALETTE[fill]
-        props[f"--gm-warning-{level}-fg"] = ink
-    return ":root {" + "".join(f"{k}: {v};" for k, v in props.items()) + "}"
-
-
-# WeasyPrint does not resolve an SVG's `currentColor` from CSS, so icons get
-# their stroke colour here: a mirrored token name, or a warning colour's ink.
-def icon(name: str, css_class: str, tone: str = "navy") -> Markup:
-    if tone in WARNING_TOKENS:
-        colour = WARNING_TOKENS[tone][1]
-    else:
-        colour = PALETTE.get(tone, PALETTE["navy"])
-    svg = _icon_svg(name).replace("currentColor", colour)
-    svg = svg.replace("<svg ", f'<svg class="{css_class}" ', 1)
-    return Markup(svg)  # noqa: S704 - vendored lucide SVG files, not user input
-
-
-def tone_for(colour: str | None) -> str:
-    """Warning-token key for a risk colour (`orange` is the amber token)."""
-    return {"orange": "amber"}.get(colour or "", colour or "grey")
-
-
 class _SheetLoader(BaseLoader):
     """wxproducts' templates, then those of every module that registered a sheet."""
 
@@ -201,7 +128,7 @@ class _SheetLoader(BaseLoader):
         self, environment: Environment, template: str
     ) -> tuple[str, str | None, Callable[[], bool] | None]:
         return FileSystemLoader(
-            [TEMPLATES, *sheet_renderers.template_dirs()]
+            [TEMPLATES, FRAME_TEMPLATES, *sheet_renderers.template_dirs()]
         ).get_source(environment, template)
 
 
@@ -216,40 +143,6 @@ def _environment() -> Environment:
     env.globals["icon"] = icon
     env.globals["tone_for"] = tone_for
     return env
-
-
-@cache
-def _fonts() -> FontConfiguration:
-    from weasyprint.text.fonts import FontConfiguration
-
-    return FontConfiguration()
-
-
-@cache
-def _stylesheet() -> CSS:
-    from weasyprint import CSS
-
-    return CSS(
-        string=token_css() + (TEMPLATES / "sheet.css").read_text(),
-        base_url=str(BASE) + "/",
-        font_config=_fonts(),
-    )
-
-
-def _matrix(items: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
-    rows = []
-    for likelihood_index in reversed(range(4)):
-        row = []
-        for impact_index, colour in enumerate(MATRIX[likelihood_index]):
-            marks = [
-                number
-                for number, item in enumerate(items, start=1)
-                if item.get("likelihood") == LIKELIHOODS[likelihood_index]
-                and item.get("impact") == IMPACTS[impact_index]
-            ]
-            row.append({"colour": colour, "marks": marks})
-        rows.append(row)
-    return rows
 
 
 # Day cards keep to the essentials; each GMS outlook day shows its own sun
@@ -308,12 +201,6 @@ def _outlook(values: dict[str, str]) -> list[dict[str, Any]]:
     return days
 
 
-LEVELS = {
-    "green": "Green",
-    "yellow": "Yellow: be aware",
-    "orange": "Amber: be prepared",
-    "red": "Red: take action",
-}
 # The land and sea rows of the impact-based forecast, matched on the hazard title.
 # Anything else in force gets a row of its own. Sea is read first: a coastal
 # flood belongs to the sea.
@@ -395,7 +282,7 @@ def _advisory_context(
         "advisories": numbered,
         "all_clear": all_clear[: advisory_snapshot.ITEM_LIMIT],
         "hazards": rows,
-        "matrix": _matrix(numbered),
+        "matrix": matrix_cells(numbered),
     }
 
 
@@ -809,7 +696,9 @@ def bulletin_context(
         "synopsis": values.get("synopsis", ""),
         "tiles": tiles,
         "details": _bulletin_details(kind, values),
-        "matrix": _matrix([{k: v or "" for k, v in item.items()} for item in items]),
+        "matrix": matrix_cells(
+            [{k: v or "" for k, v in item.items()} for item in items]
+        ),
         "likelihood": values.get("likelihood", ""),
         "impact": values.get("impact", ""),
         "impacts": values.get("impacts", ""),
@@ -919,20 +808,10 @@ def render_document(
     if guidance and guidance.systems:
         context["chances"] = []
     page = _environment().get_template(template)
-    from weasyprint import HTML
-
-    # The largest type that keeps the sheet on one page. The last step is kept
-    # when none does: text is never cut or hidden, it runs on.
     steps = DENSITIES[-1:] if kind == "climate-bulletin" else DENSITIES
     if len(str(values)) > DENSE_AT:
         steps = steps[-2:]
-    for density in steps:
-        document = HTML(
-            string=page.render(**context, density=density), base_url=str(BASE) + "/"
-        ).render(stylesheets=[_stylesheet()], font_config=_fonts())
-        if len(document.pages) == 1:
-            break
-    return document
+    return fit(lambda density: page.render(**context, density=density), steps)
 
 
 class RenderedSheet(NamedTuple):
@@ -1008,6 +887,11 @@ SHEET_KINDS = (
     | {"outlook", "marine-forecast", "climate-bulletin"}
 )
 
+# Stored values longer than this do not try the roomy step.
+DENSE_AT = 6000
+
 # Sheets designed to fit a fixed number of pages. A longer one still renders,
 # but the author is told (preview header) and the render is logged.
 EXPECTED_PAGES = dict.fromkeys(SHEET_KINDS, 1) | {"climate-bulletin": 2}
+
+__all__ = ["CONTACT", "MATRIX", "PALETTE", "icon", "token_css", "tone_for"]

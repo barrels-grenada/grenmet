@@ -20,6 +20,21 @@ COLOURS = ("green", "yellow", "orange", "red")
 # for forecasters, not a rule the software enforces.
 LIKELIHOOD_PERCENT = {"Very low": 10, "Low": 30, "Medium": 60, "High": 80}
 
+# CAP certainty and severity on the two matrix axes. The colour a source declares
+# is authoritative; the mapping only places the matrix mark.
+LIKELIHOOD_FROM_CERTAINTY = {
+    "Observed": "High",
+    "Likely": "Medium",
+    "Possible": "Low",
+    "Unlikely": "Very low",
+}
+IMPACT_FROM_SEVERITY = {
+    "Minor": "Minor",
+    "Moderate": "Significant",
+    "Severe": "Severe",
+    "Extreme": "Severe",
+}
+
 # What each colour asks of the public (WMO-No. 1150).
 COLOUR_MEANING = {
     "green": "Business as usual",

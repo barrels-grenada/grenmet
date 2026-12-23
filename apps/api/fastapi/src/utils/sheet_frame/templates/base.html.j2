@@ -6,11 +6,11 @@
   <meta name="author" content="Grenada Meteorological Service">
 </head>
 <body>
-  <div class="runhead">{{ title }}{% if subtitle %} · {{ subtitle }}{% endif %} · Issued {{ issued }}</div>
+  <div class="runhead">{% block mark %}{% endblock %}{{ title }}{% if subtitle %} · {{ subtitle }}{% endif %} · Issued {{ issued }}</div>
 
   <footer class="footer">
     <p class="src">{% block note %}{% endblock %}
-      Forecast desk · {{ forecaster or "—" }} · {{ revision }} · © Grenada Meteorological Service</p>
+      {% block desk %}Forecast desk · {{ forecaster or "—" }} · {{ revision }} · {% endblock %}© Grenada Meteorological Service</p>
     <p class="bar">
       <span>{{ contact.Website }}</span>
       <span>{{ contact.Phone }}</span>
@@ -20,6 +20,7 @@
     </p>
   </footer>
 
+  {% block alarm %}{% endblock %}
   <header class="band">
     <img class="logo" src="assets/logo-primary-white.png" alt="Grenada Meteorological Service">
     <div class="band-text">
@@ -29,11 +30,13 @@
     </div>
   </header>
   {% block banner %}{% endblock %}
+  {% block facts %}
   <p class="facts">
     <span><b>Issued</b> {{ issued }}</span>
     <span><b>Valid</b> {{ valid_short | default(valid) }}</span>
     <span><b>Next</b> {{ next_update or "As required" }}</span>
   </p>
+  {% endblock %}
 
   <main>
     {% block content %}{% endblock %}

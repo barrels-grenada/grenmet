@@ -243,6 +243,10 @@ def measure(
                     total.slots += 1
                     total.right += main
                 continue
+            if element is AccuracyElement.PRECIPITATION and (
+                changes[index].group.weather_unknown
+            ):
+                continue
             time = times.setdefault(index, _GroupTime())
             time.period += 1
             called = check(seen, changes[index].group)
@@ -271,5 +275,5 @@ def states(element: AccuracyElement, group: Group) -> bool:
     if element is AccuracyElement.VISIBILITY:
         return exact.visibility_m is not None
     if element is AccuracyElement.PRECIPITATION:
-        return exact.precipitation is not None
+        return exact.precipitation is not None or group.weather_unknown
     return exact.layers is not None

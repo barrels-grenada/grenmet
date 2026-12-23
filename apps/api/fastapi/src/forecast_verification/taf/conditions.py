@@ -11,6 +11,7 @@ from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
 from enum import Enum
 
+from src.iwxxm import aviation_rules
 from src.iwxxm import taf as taf_reader
 
 METRES_PER_STATUTE_MILE = 1609.344
@@ -109,6 +110,8 @@ class Group:
     ceiling: int | None = None
     #: Empty for NSW or CAVOK: the group says there is no weather.
     weather: frozenset[TafPhenomenon] | None = None
+    #: It names weather that the coding rules forbid (MIRA): what it means is unknown.
+    weather_unknown: bool = False
     exact: Exact = field(default=Exact(), compare=False)
 
 
@@ -206,6 +209,7 @@ def _gust(value: int | None) -> int | None:
 # --- METAR and SPECI ----------------------------------------------------------------
 
 _TREND = ("NOSIG", "BECMG", "TEMPO", "RMK")
+_TIME = re.compile(r"^\d{6}Z$")
 _WIND = re.compile(r"^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT$")
 _VISIBILITY = re.compile(r"^(\d{4})(?:NDV)?$")
 _CLOUD = re.compile(r"^(FEW|SCT|BKN|OVC)(\d{3})(?:CB|TCU|///)?$")
@@ -226,7 +230,8 @@ def read_report(text: str, *, light_rain: bool = True) -> Conditions | None:
 
     Weather stands before the cloud in a report, so its absence means fair weather
     only when the report goes on to the cloud. A text cut short says nothing, and nor
-    does a station that measured neither the visibility nor the cloud.
+    does a station that measured neither the visibility nor the cloud. Weather that
+    the coding rules forbid is unknown weather.
     ``light_rain`` off reads light rain as no rain."""
     tokens = [t for t in re.split(r"[\s=]+", text.strip().upper()) if t]
     end = next((i for i, t in enumerate(tokens) if t in _TREND), len(tokens))
@@ -240,7 +245,9 @@ def read_report(text: str, *, light_rain: bool = True) -> Conditions | None:
     sky_stated = ceiling_unknown = weather_stated = False
     weather_unknown = "//" in body
     weather: frozenset[TafPhenomenon] = NO_WEATHER
-    for token in body:
+    # A station can be called like a weather group: SASA is an aerodrome.
+    begin = next((i + 1 for i, t in enumerate(body) if _TIME.match(t)), 0)
+    for token in body[begin:]:
         if match := _WIND.match(token):
             direction, speed, gust = match.groups()
             wind = Wind(
@@ -263,6 +270,10 @@ def read_report(text: str, *, light_rain: bool = True) -> Conditions | None:
             sky_stated = True
         elif _UNKNOWN_CEILING.match(token):
             ceiling_unknown = True
+        elif (
+            _WEATHER.match(token) or aviation_rules.WEATHER.match(token)
+        ) and not aviation_rules.is_allowed_weather(token):
+            weather_unknown = True
         elif _WEATHER.match(token):
             weather_stated = True
             weather |= _phenomena(token, light_rain=light_rain)
@@ -314,7 +325,8 @@ def taf_group(
     A ``temporary`` group (TEMPO, PROB) that names only weather that is not scored says
     nothing about the weather: showers near by, drizzle, a squall or a funnel cloud do
     not stop the prevailing rain. Drizzle is precipitation to ICAO, so it is stated in
-    ``exact``."""
+    ``exact``. Weather that the coding rules forbid makes the weather of the group
+    unknown."""
     if forecast.cavok:
         return Group(
             wind=_taf_wind(forecast),
@@ -337,14 +349,15 @@ def taf_group(
     weather: frozenset[TafPhenomenon] | None = None
     precipitation: bool | None = None
     tokens = forecast.weather
+    unknown = not all(map(aviation_rules.is_allowed_weather, tokens))
     # Light rain counts here also when it is read as no rain: it says the rain is light.
     scored = any(_phenomena(token) for token in tokens)
     all_of_it = forecast.no_significant_weather or (bool(tokens) and not temporary)
-    if all_of_it or scored:
+    if not unknown and (all_of_it or scored):
         weather = NO_WEATHER.union(
             *(_phenomena(token, light_rain=light_rain) for token in tokens)
         )
-    if all_of_it or scored or any(_precipitates(token) for token in tokens):
+    if not unknown and (all_of_it or scored or any(map(_precipitates, tokens))):
         precipitation = any(_matters(token) for token in tokens)
     return Group(
         wind=_taf_wind(forecast),
@@ -355,6 +368,7 @@ def taf_group(
         ),
         ceiling=ceiling,
         weather=weather,
+        weather_unknown=unknown,
         exact=Exact(
             None
             if forecast.visibility_m is None
@@ -367,14 +381,15 @@ def taf_group(
 
 def stated_in_full(group: Group) -> Conditions:
     """The base forecast or an FM group: silence on cloud or weather means none."""
+    unknown = group.weather_unknown
     return Conditions(
         wind=group.wind,
         visibility=group.visibility,
         ceiling=NO_CEILING if group.ceiling is None else group.ceiling,
-        weather=NO_WEATHER if group.weather is None else group.weather,
+        weather=None if unknown else group.weather or NO_WEATHER,
         exact=Exact(
             group.exact.visibility_m,
-            bool(group.exact.precipitation),
+            None if unknown else bool(group.exact.precipitation),
             group.exact.layers or (),
         ),
     )
@@ -382,18 +397,18 @@ def stated_in_full(group: Group) -> Conditions:
 
 def changed_by(before: Conditions, group: Group) -> Conditions:
     """A BECMG group: only the elements it states change."""
+    old, new = before.exact, group.exact
+    weather, precipitation = group.weather, new.precipitation
+    if weather is None and not group.weather_unknown:
+        weather, precipitation = before.weather, old.precipitation
     return Conditions(
         wind=before.wind if group.wind is None else group.wind,
         visibility=before.visibility if group.visibility is None else group.visibility,
         ceiling=before.ceiling if group.ceiling is None else group.ceiling,
-        weather=before.weather if group.weather is None else group.weather,
-        exact=_changed_exact(before.exact, group.exact),
-    )
-
-
-def _changed_exact(before: Exact, new: Exact) -> Exact:
-    return Exact(
-        before.visibility_m if new.visibility_m is None else new.visibility_m,
-        before.precipitation if new.precipitation is None else new.precipitation,
-        before.layers if new.layers is None else new.layers,
+        weather=weather,
+        exact=Exact(
+            old.visibility_m if new.visibility_m is None else new.visibility_m,
+            precipitation,
+            old.layers if new.layers is None else new.layers,
+        ),
     )

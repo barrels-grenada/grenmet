@@ -603,6 +603,30 @@ export function amendRule(taf: TafPublic, places: TafPlaces): boolean {
   return places?.get(taf.id) === "cancelled";
 }
 
+/** Why a TAF that could be amended or cancelled no longer can. */
+export function notStandingReason(taf: TafPublic, places: TafPlaces): string {
+  if (places === null) return "We cannot tell which TAF is in force.";
+  const place = places.get(taf.id);
+  if (taf.status === "cancelled" || place === "cancelled") {
+    return "This TAF was cancelled.";
+  }
+  if (taf.status === "superseded" || place === "replaced") {
+    return "A later TAF replaced this one.";
+  }
+  return "This TAF is no longer in force.";
+}
+
+/** Whether the lists say something else about a TAF than the page that shows it. */
+export function hasMoved(
+  shown: TafPublic,
+  listed: TafPublic | undefined
+): boolean {
+  const place = shown.place ?? null;
+  // Only a TAF that counts is always listed; an old one leaves the newest fifty.
+  if (!listed) return place !== null && place !== "replaced";
+  return listed.status !== shown.status || (listed.place ?? null) !== place;
+}
+
 export function canEditDraft(taf: TafPublic, me: string | null): boolean {
   return taf.status === "draft" && me !== null && taf.drafted_by === me;
 }

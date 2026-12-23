@@ -15,6 +15,8 @@ from src.aviation_reports import dependencies
 from src.aviation_reports.dependencies import require_aviation_author
 from src.dependencies import get_db
 from src.exceptions import AuthorizationError
+from src.iwxxm import aviation_rules
+from src.iwxxm import taf as taf_reader
 from src.iwxxm.aviation_rules import Kind, validate_aviation
 from src.main import app
 
@@ -171,6 +173,19 @@ def test_present_weather(weather: str, vis: str, code: str | None) -> None:
     message = METAR.replace("9999", f"{vis} {weather}")
     found = errors(message) - {"cloud_progression"}
     assert found == ({code} if code else set())
+    # The scores ask the same rule; whether the visibility fits is another question.
+    allowed = aviation_rules.is_allowed_weather(weather)
+    assert allowed == (code != "weather_combination")
+
+
+@pytest.mark.parametrize("token", ["SH", "VC", "-", "RAIN", "RABR", "NSW", ""])
+def test_what_is_no_weather_group_is_not_allowed_weather(token: str) -> None:
+    assert not aviation_rules.is_allowed_weather(token)
+
+
+def test_every_weather_group_of_the_encoder_is_allowed() -> None:
+    known = taf_reader.WEATHER_TOKENS | taf_reader._EXTRA_WEATHER
+    assert {t for t in known if not aviation_rules.is_allowed_weather(t)} == set()
 
 
 @pytest.mark.parametrize(

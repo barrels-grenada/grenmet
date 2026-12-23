@@ -516,11 +516,12 @@ def _spoken_for(
     *,
     first: int,
     last: int,
-    known: Conditions | None,
+    skill: bool,
 ) -> set[tuple[object, ...]]:
     """The counts of ``Result.counted`` in which a TEMPO or PROB group of the TAF has a
     part: it states the element, and a report of its period can be compared with it or
-    with the prevailing forecast beside it. A report without the element does not count."""
+    with the prevailing forecast beside it. A report without the element does not count.
+    ``skill``: there was a last report to compare the TAF with."""
     found: set[tuple[object, ...]] = set()
     for overlay in plan.overlays:
         if overlay.becoming:
@@ -533,11 +534,13 @@ def _spoken_for(
             if seen is None:
                 continue
             beside, span = plan.at(slot), _projection(slot - plan.start)
-            if looked_at == (seen, beside, span):
-                continue  # A report holds for many slots.
-            looked_at = (seen, beside, span)
+            # A report holds for many slots. Two that are equal in the categories can
+            # differ in the exact values.
+            if looked_at == (id(seen), id(beside), span):
+                continue
+            looked_at = (id(seen), id(beside), span)
             for forecast in (beside, conditions.changed_by(beside, overlay.group)):
-                found |= _part_in(overlay.group, span, seen, forecast, known)
+                found |= _part_in(overlay.group, span, seen, forecast, skill=skill)
     return found
 
 
@@ -546,19 +549,19 @@ def _part_in(
     span: tuple[int, int] | None,
     seen: Conditions,
     forecast: Conditions,
-    known: Conditions | None,
+    *,
+    skill: bool,
 ) -> set[tuple[object, ...]]:
     """What is compared in one slot, of all that the group states."""
     measures, tally = _measures_of(group), Tally()
     _compare(tally, seen, forecast)
     compared = {name for name, slots in tally.compared().items() if slots} & measures
     found: set[tuple[object, ...]] = {("projection", span, name) for name in compared}
-    if known is not None:
-        # Compared with the TAF, and with the report known at its issue.
-        _compare(ours := Tally(), seen, known)
-        both = {name for name, slots in ours.compared().items() if slots} & compared
+    if skill:
+        # The last report is complete, so it is compared with all that the TAF is.
         found |= {
-            ("skill", "flight_category" if name == "flight" else name) for name in both
+            ("skill", "flight_category" if name == "flight" else name)
+            for name in compared
         }
     return found | {
         ("accuracy", element)
@@ -575,7 +578,7 @@ def _measures_of(group: conditions.Group) -> set[str]:
     if group.visibility is not None:
         # Fog and mist count as weather by the visibility.
         measures |= {"visibility", "flight", "weather"}
-    if group.weather is not None:
+    if group.weather is not None or group.weather_unknown:
         measures.add("weather")
     if group.wind is not None:
         measures |= {"direction", "speed", "wind", "gust_speed"}
@@ -670,7 +673,9 @@ def score(
         result.groups_left_out[begins].update(
             ()
             if use_groups
-            else _spoken_for(plan, timeline, first=first, last=last, known=known)
+            else _spoken_for(
+                plan, timeline, first=first, last=last, skill=known is not None
+            )
         )
     return result
 

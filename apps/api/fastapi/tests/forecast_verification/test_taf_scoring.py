@@ -171,6 +171,21 @@ def test_vicinity_and_recent_weather_are_not_weather_at_the_aerodrome() -> None:
     assert read.weather == frozenset()
 
 
+@pytest.mark.parametrize("weather", ["MIRA", "VCRA", "FZSN", "RA BRRA"])
+def test_weather_the_coding_rules_forbid_is_unknown_in_a_report(weather: str) -> None:
+    read = read_report(f"METAR TGPY 191800Z 09010KT 4000 {weather} BKN018 28/24 Q1012")
+    assert read is not None
+    assert (read.weather, read.exact.precipitation) == (None, None)
+    assert (read.visibility, read.ceiling) == (4, 4)
+    assert read.wind == conditions.Wind(90, 10, None)
+
+
+def test_a_station_called_like_a_weather_group_is_no_weather() -> None:
+    read = read_report("METAR SASA 191800Z 09010KT 9999 FEW018 28/24 Q1012")
+    assert read is not None
+    assert read.weather == frozenset()
+
+
 def test_cavok_variable_wind_and_a_small_gust() -> None:
     read = read_report("METAR TGPY 191800Z VRB03G15KT CAVOK 28/24 Q1012")
     assert read == conditions.Conditions(
@@ -568,6 +583,49 @@ def test_two_vfr_ceilings_are_not_a_tempo_result() -> None:
     )
     assert result.groups.tempo[TafGroupElement.CEILING].slots == 0
     assert result.overall().ceiling[7, 7] == 6 * HOUR
+
+
+# --- weather that the coding rules forbid -----------------------------------
+
+
+@pytest.mark.parametrize("weather", ["MIRA", "VCRA", "SHRA FZSN"])
+@pytest.mark.parametrize("seen", [FAIR, "09010KT 9999 SHRA FEW018"])
+@pytest.mark.parametrize(
+    ("taf", "judged"),
+    [
+        ("09010KT 9999 {} FEW018", 0),
+        ("09010KT 9999 {} FEW018 FM100600 09010KT 9999 FEW018", 18),
+        ("09010KT 9999 FEW018 FM100600 09010KT 9999 {} FEW018", 6),
+        # A change is part of the forecast once its period has ended.
+        ("09010KT 9999 FEW018 BECMG 1004/1006 {}", 6),
+        ("09010KT 9999 {} FEW018 BECMG 1004/1006 NSW", 18),
+        ("09010KT 9999 {} FEW018 BECMG 1004/1006 BKN018", 0),
+        ("09010KT 9999 FEW018 TEMPO 1005/1011 {}", 18),
+        ("09010KT 9999 FEW018 PROB30 1005/1011 {}", 18),
+    ],
+)
+def test_weather_the_coding_rules_forbid_is_never_scored(
+    taf: str, judged: int, seen: str, weather: str
+) -> None:
+    """MIRA is no rain and VCRA is no dry weather: what was meant nobody can tell."""
+    result = _run(taf.format(weather), [(-1, seen)])
+    assert (result.tafs_scored, result.tafs_unreadable) == (1, 0)
+    overall = result.overall()
+    assert overall.weather_slots == judged * HOUR
+    assert overall.ceiling.total() == overall.visibility.total() == 24 * HOUR
+    assert overall.wind.total == 24 * HOUR
+    assert _tempo(result, TafGroupElement.WEATHER).slots == 0
+    assert all(w.slots == 0 for w in result.groups.prob_weather.values())
+    # In the ICAO score a BECMG counts from the start of its period.
+    if "BECMG" not in taf:
+        rain = result.accuracy.elements[AccuracyElement.PRECIPITATION]
+        assert rain.slots == judged * HOUR
+
+
+def test_a_change_to_forbidden_weather_is_unknown_from_its_start() -> None:
+    result = _run("09010KT 9999 FEW018 BECMG 1004/1006 MIRA", [])
+    rain = result.accuracy.elements[AccuracyElement.PRECIPITATION]
+    assert rain.slots == rain.right == 4 * HOUR
 
 
 # --- the prevailing forecast ------------------------------------------------

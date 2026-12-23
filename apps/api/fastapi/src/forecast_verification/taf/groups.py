@@ -317,6 +317,8 @@ class _Slot:
         return chosen
 
     def weather(self) -> frozenset[TafPhenomenon] | None:
+        if self.group.weather_unknown:
+            return None
         offered, current, seen_raw = (
             self.group.weather,
             self.current.weather,

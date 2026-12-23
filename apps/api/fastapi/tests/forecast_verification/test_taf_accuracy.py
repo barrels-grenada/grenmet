@@ -604,6 +604,8 @@ def test_the_least_number_holds_for_each_element_and_start_hour() -> None:
         # Mist is scored as weather or not by the visibility beside it.
         ("TEMPO {day}12/{day}14 4000", 1, {"visibility", "flight", "weather"}),
         ("TEMPO {day}12/{day}14 BKN008", 1, {"ceiling", "flight"}),
+        # Weather that the coding rules forbid takes its hours out of the score.
+        ("TEMPO {day}12/{day}14 MIRA", 1, {"weather"}),
         (
             "TEMPO {day}12/{day}14 12025G40KT",
             1,
@@ -639,7 +641,7 @@ def test_a_score_without_groups_holds_back_what_few_groups_changed(
     }
     accuracy = {e for e, within in plain.accuracy.elements.items() if not within.slots}
     assert (AccuracyElement.VISIBILITY in accuracy) == ("visibility" in held)
-    rain = "weather" in held and "SHRA" in group
+    rain = "weather" in held and "RA" in group
     assert (AccuracyElement.PRECIPITATION in accuracy) == rain
     assert (AccuracyElement.WIND_SPEED in accuracy) == ("wind" in held)
     if "weather" in held:
@@ -688,6 +690,16 @@ def test_a_group_without_a_report_of_its_element_does_not_count(
         AccuracyElement.VISIBILITY not in held
     )
     assert bool(found.skill["wind"].slots) == (AccuracyElement.WIND_SPEED not in held)
+
+
+def test_reports_of_one_category_are_each_looked_at() -> None:
+    """A cloud height is verified below 5000 ft only: of these two ceilings of one
+    category, the second."""
+    ceilings = {(0, 12): "09010KT 9999 BKN060", (0, 13): "09010KT 9999 BKN040"}
+    group = "TEMPO {day}12/{day}14 BKN060"
+    found = _month([f"{FAIR} {group}"], hours=ceilings, use_groups=False)
+    height = ("accuracy", AccuracyElement.CLOUD_HEIGHT)
+    assert found.groups_left_out[0][height] == 1
 
 
 def test_a_group_without_a_last_report_does_not_count_for_the_skill() -> None:

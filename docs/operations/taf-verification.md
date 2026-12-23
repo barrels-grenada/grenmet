@@ -95,6 +95,8 @@ BECMG that is not complete by then never is, and a TEMPO or PROB group ends ther
 - **Gusts** count from 16 kt; the speed is right when less than 10 kt out.
 - **Weather:** rain or showers, thunderstorms, and fog, mist or haze. The last counts only
   below 3 miles, or from 3 to 5 miles without rain. Weather in the vicinity does not count.
+  Weather that the coding rules forbid (MIRA, VCRA) is unknown weather, in a TAF and in a
+  report: while it holds, everything but the weather is scored.
 - **Weather that is not scored in a TEMPO or PROB group (provisional until GMS agrees):** a
   group that names only such weather, for example VCSH, VCTS, DZ, SQ or FC, says nothing
   about the weather. The prevailing rain goes on. Named beside rain (`VCSH -SHRA`), the

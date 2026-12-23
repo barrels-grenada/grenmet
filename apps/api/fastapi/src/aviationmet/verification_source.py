@@ -12,8 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import verification_sources
-from src.exceptions import AppValidationError
-from src.verification_sources import IssuedTaf
+from src.verification_sources import IssuedTaf, PeriodRefused
 
 from .models import Taf, TafMessageType
 
@@ -50,7 +49,7 @@ async def issued_tafs(
     )
     rows = found.all()
     if len(rows) > MAX_TAFS:
-        raise AppValidationError("Too many TAFs in the period; ask for a shorter one")
+        raise PeriodRefused("The period has too many TAFs to score")
     return [
         IssuedTaf(issued_at.replace(tzinfo=UTC), text)
         for issued_at, text in rows

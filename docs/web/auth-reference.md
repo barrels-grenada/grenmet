@@ -36,6 +36,8 @@ src/app/
   api/health/route.ts
 ```
 
+If `/step-up` cannot load the request, it asks the person to start again from the admin console.
+
 ## Email render endpoint
 
 `POST /api/email/render` is called **only by FastAPI** (not by browsers) to render React Email templates to HTML. Protected by `EMAIL_RENDER_SECRET` header. Uses `@barrelsgd/email-templates` package.

@@ -1,6 +1,9 @@
 import { PRODUCT_KINDS } from "@barrelsgd/gms/products";
 import { PageHeader } from "@/components/page-header";
-import { PublishedProducts } from "@/components/pages/published-products";
+import {
+  PublishedProducts,
+  WARNINGS_ELSEWHERE,
+} from "@/components/pages/published-products";
 export const metadata = {
   title: "Issued forecasts",
   alternates: {
@@ -16,6 +19,8 @@ export default function ForecastProductsPage() {
         title="Issued forecasts"
       />
       <PublishedProducts
+        emptyHeading="No current issue"
+        emptyNote={WARNINGS_ELSEWHERE}
         kinds={Object.keys(PRODUCT_KINDS) as (keyof typeof PRODUCT_KINDS)[]}
       />
       <p className="text-body-sm leading-body-sm">

@@ -33,7 +33,12 @@ from src.cap.publish import (
     push_channel,
     wis2_channel,
 )
-from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
+from src.cap.publish.publishers import (
+    PublishDeferred,
+    PublishError,
+    _prior_delivered,
+    _prior_next_hook,
+)
 from src.cap.tasks import PICTURE_KINDS
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds
@@ -46,6 +51,8 @@ Handler = Callable[..., Awaitable[dict[str, Any]]]
 #: Client-level timeout for the shared job client (httpx's implicit default was 5 s).
 JOB_CLIENT_TIMEOUT = httpx.Timeout(connect=5.0, read=5.0, write=5.0, pool=5.0)
 _RETRY_BASE_SECONDS = 10
+# A job that waits for another one looks again after this long.
+_DEFERRED_SECONDS = 60
 _RETRY_MAX_SECONDS = 3600
 DEFAULT_MAX_ATTEMPTS = 5
 
@@ -246,6 +253,11 @@ async def dispatch_job(
             # and the exhausted-job check reports it. Every other error retries.
             job.attempts = max(job.attempts, max_attempts)
             job.next_retry_at = None
+        elif isinstance(exc, PublishDeferred):
+            # It waits for another job, which ends or counts as dead after
+            # _STALE_RUNNING: the attempts are for sending (#913).
+            job.attempts -= 1
+            job.next_retry_at = utc_now() + timedelta(seconds=_DEFERRED_SECONDS)
         elif _webhooks_moved_on(job, previous_result) and rounds < (
             WEBHOOK_PROGRESS_ROUNDS_MAX
         ):

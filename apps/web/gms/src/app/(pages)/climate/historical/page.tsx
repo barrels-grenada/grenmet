@@ -32,7 +32,7 @@ export default async function HistoricalPage({
         description="Past observations back through the record."
         title="Historical weather data"
       />
-      <PlaceholderNotice product="The record summary on this page" />
+      <PlaceholderNotice product="The record summary" />
       <ClimateIndicesSection
         currentYear={currentYear}
         result={result}

@@ -2,21 +2,24 @@ import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
 import { Prose } from "@/components/pages/prose";
+import { SunTimesTable } from "@/components/pages/sun-times-table";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Sun and moon",
   description:
-    "Sunrise, sunset, moon phase and twilight times for Grenada, Carriacou and Petite Martinique.",
+    "Sunrise, sunset and day length for the next seven days in Grenada.",
 };
 
 export default function AlmanacPage() {
   return (
     <>
-      <PageHeader
-        description="Sunrise, sunset, twilight and moon phase for the tri-island state."
-        title="Sun and moon"
-      />
-      <PlaceholderNotice product="The astronomical times on this page" />
+      <PageHeader description={metadata.description} title="Sun and moon" />
+      <PageSection>
+        <SunTimesTable now={new Date()} />
+      </PageSection>
+      <PlaceholderNotice compact product="Moon phases" />
       <PageSection heading="Why these times barely move here">
         <Prose
           paragraphs={[

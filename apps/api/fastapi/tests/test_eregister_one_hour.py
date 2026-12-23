@@ -231,6 +231,19 @@ async def approve(client: httpx.AsyncClient, observation: str) -> dict[str, Any]
     return response.json()
 
 
+async def correct(client: httpx.AsyncClient, first: str) -> str:
+    saved = await client.post(
+        send_tests.qc_url(first, "correct"),
+        json={
+            "body": {**CORRECTED, "source": "eregister-workbook"},
+            "reason": "air temperature misread",
+        },
+    )
+    assert saved.status_code == 201, saved.text
+    assert saved.json()["supersedes_id"] == first
+    return saved.json()["id"]
+
+
 async def listed(client: httpx.AsyncClient, observation: str) -> dict[str, Any]:
     response = await client.get(
         OBSERVATIONS,
@@ -350,16 +363,7 @@ async def test_one_hour_from_the_form_to_the_public_page_and_its_correction(
         ("pressure_tendency", "missing_pressure_change", "warning")
     ]
     assert checked["expected_metar"] == CORRECTED_METAR
-    saved = await client.post(
-        send_tests.qc_url(first, "correct"),
-        json={
-            "body": {**CORRECTED, "source": "eregister-workbook"},
-            "reason": "air temperature misread",
-        },
-    )
-    assert saved.status_code == 201, saved.text
-    second = saved.json()["id"]
-    assert saved.json()["supersedes_id"] == first
+    second = await correct(client, first)
 
     # 5. Not approved yet: the first report is struck out, but still the public one.
     assert (await listed(client, first))["state"] == "superseded"
@@ -382,3 +386,79 @@ async def test_one_hour_from_the_form_to_the_public_page_and_its_correction(
     on = await client.put(SENDING, json={"enabled": True})
     assert on.json()["sends_enabled"] is True
     assert (await db_async.scalars(select(ERegisterSend))).all() == []
+
+
+# What the hour should give and does not give yet, each with the expected result. They are
+# strict: the repair of one makes its test pass, which fails the run until its mark goes.
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="the public page works the humidity out again from the rounded dew point",
+)
+async def test_the_public_humidity_is_the_one_of_the_register(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    await approve(client, await send_tests.save(client, TYPED))
+    seen = await public_page()
+    assert seen is not None
+    assert seen.relative_humidity == 84
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="the proposed METAR leaves the present weather out",
+)
+async def test_the_proposed_metar_has_the_weather_of_the_reading(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    checked = await check(client, TYPED)
+    assert checked["expected_metar"] == METAR.replace("9999 ", "9999 -SHRA ")
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="a correction with the old temperature in its METAR gets only a warning",
+)
+async def test_a_correction_is_refused_while_its_metar_has_the_old_temperature(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    forgotten = await check(
+        client, {**CORRECTED, "metar_text": TYPED["metar_text"]}, correction=True
+    )
+    assert "metar_text" in {
+        field for field, _, severity in notes(forgotten) if severity == "error"
+    }
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="the BUFR kept with a correction has the sequence number of a first report",
+)
+async def test_the_bufr_kept_with_a_correction_has_its_correction_number(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    first = await send_tests.save(client, TYPED)
+    await approve(client, first)
+    approved = await approve(client, await correct(client, first))
+    assert read_back(approved["bufr"], CORRECTED_BUFR)["update_sequence"] == 1
+
+
+async def test_a_wind_speed_that_could_not_be_read_is_two_slashes(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    """The direction is still reported: overcast, 080 degrees, speed not available."""
+    client, _ = send_client
+    row = {**TYPED, "wind_speed": "///", "wind_gust": "", "metar_text": ""}
+    saved = await listed(client, await send_tests.save(client, row))
+    assert saved["coded"] == SYNOP.replace("80812", "808//").replace(" 91026", "")

@@ -60,7 +60,6 @@ import {
 import { onceMoreUnlessRefused, rememberUser } from "./use-all-pages";
 import { useDateField } from "./use-date-field";
 import { useStepUpRetry } from "./use-step-up-retry";
-import { roleNameOf } from "./users-row";
 
 /** Shown while the person has no department record: roles cannot be assigned yet. */
 export const NO_EMPLOYMENT_NOTICE =
@@ -847,10 +846,10 @@ function ManageUser({
             ) : null}
             <div className="flex flex-wrap gap-2">
               {assignments.map((assignment) => {
-                const name = roleNameOf(
-                  assignment.role_id,
-                  rolesById.get(assignment.role_id)?.name
-                );
+                // With the id, so that nobody revokes one unknown role for another.
+                const name =
+                  rolesById.get(assignment.role_id)?.name ??
+                  `Unknown role ${assignment.role_id}`;
                 return (
                   <Badge
                     className="h-auto max-w-full min-w-0 text-left break-words whitespace-normal"

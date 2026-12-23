@@ -1,7 +1,11 @@
 "use client";
 "use no memo";
 
-import type { RolePublic, UserPublic } from "@barrelsgd/api-client";
+import type {
+  ResponseError,
+  RolePublic,
+  UserPublic,
+} from "@barrelsgd/api-client";
 import { useAuthGetRoleAssignments } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import {
@@ -91,6 +95,22 @@ const notAllLoaded = (
 function countLabel(loaded: number, total: number): string {
   if (loaded < total) return `${loaded} of ${total} people loaded`;
   return `${total} ${total === 1 ? "person" : "people"}`;
+}
+
+/**
+ * True from a 403 until the list is read again. The query keeps only its last error, so a
+ * later failure would hide the refusal and show the old rows to somebody without the right.
+ */
+function useRefused(query: {
+  dataUpdatedAt: number;
+  error: ResponseError | null;
+  errorUpdatedAt: number;
+}): boolean {
+  const [refusedAt, setRefusedAt] = useState(0);
+  if (query.error?.status === 403 && query.errorUpdatedAt !== refusedAt) {
+    setRefusedAt(query.errorUpdatedAt);
+  }
+  return refusedAt > 0 && refusedAt >= query.dataUpdatedAt;
 }
 
 /** Step back to the last page when the one being shown no longer exists. */
@@ -255,6 +275,13 @@ export function UsersManager() {
     { query: { retry: onceMoreUnlessRefused } }
   );
 
+  const refusals = [
+    useRefused(usersQuery),
+    useRefused(rolesQuery),
+    useRefused(assignmentsQuery),
+  ];
+  const accessDenied = refusals.includes(true);
+
   const roles = useMemo(() => rolesQuery.data?.items ?? [], [rolesQuery.data]);
   const rolesGap = rolesQuery.data?.gap ?? null;
   const rolesIncomplete = Boolean(rolesGap);
@@ -369,7 +396,6 @@ export function UsersManager() {
   }
 
   const queries = [usersQuery, rolesQuery, assignmentsQuery];
-  const accessDenied = queries.some((query) => query.error?.status === 403);
   // Only a list that was never read closes the page. A list that could not be read
   // again keeps its rows, and with them an open Manage and what it says.
   const loadFailed = queries.some(

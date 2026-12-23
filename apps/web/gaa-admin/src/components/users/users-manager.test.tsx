@@ -1,6 +1,8 @@
+import type { UserPublic } from "@barrelsgd/api-client";
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -21,6 +23,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { rememberUser } from "./use-all-pages";
 import { UsersManager } from "./users-manager";
 import {
   roleFilterOptions,
@@ -917,6 +920,46 @@ it("asks once for the roles that people have when that is refused", async () => 
   );
   await new Promise((resolve) => setTimeout(resolve, 60));
   expect(asked).toHaveBeenCalledOnce();
+});
+
+it("stays closed after a refusal until the list is read again, also when a later try fails", async () => {
+  let status = 200;
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, () =>
+      status === 200
+        ? HttpResponse.json(USERS)
+        : HttpResponse.json({ detail: "No" }, { status })
+    )
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <UsersManager />
+    </QueryClientProvider>
+  );
+  await screen.findAllByText("Grove Example07");
+  for (const next of [403, 503]) {
+    status = next;
+    await act(async () => {
+      await client.invalidateQueries();
+      // The library tells the page a moment after the answer.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "You do not have permission to manage users."
+    );
+    expect(screen.queryByText("Grove Example07")).toBeNull();
+  }
+  // A change that ends only now is no reading of the list either.
+  act(() => rememberUser(client, USERS.data[0] as unknown as UserPublic));
+  expect(screen.queryByText("Grove Example07")).toBeNull();
+  status = 200;
+  await act(() => client.invalidateQueries());
+  expect(
+    (await screen.findAllByText("Grove Example07")).at(0)
+  ).toBeInTheDocument();
 });
 
 it("gives the keyboard back to the row when Manage closes", async () => {

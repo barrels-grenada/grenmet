@@ -59,7 +59,7 @@ function joinedParts(timestamp: string | null | undefined): {
   return { joinedDate: format(parsed, JOINED_DATE_FORMAT), joinedAt: at };
 }
 
-/** Two roles whose names were not loaded can stand side by side: the id tells them apart. */
+/** The table has room for the start of the id only. Manage shows all of it. */
 export function roleNameOf(roleId: string, name: string | undefined): string {
   return name ?? `Unknown role ${roleId.slice(0, 8)}`;
 }

@@ -57,6 +57,13 @@ describe("rememberUser", () => {
     });
   });
 
+  it("keeps the time of the last reading", () => {
+    const client = listOf(person("u-1"));
+    client.setQueryData(KEY, (list: unknown) => list, { updatedAt: 1000 });
+    rememberUser(client, person("u-1", false));
+    expect(client.getQueryState(KEY)?.dataUpdatedAt).toBe(1000);
+  });
+
   it("makes no list of one person when none was read", () => {
     const client = new QueryClient();
     rememberUser(client, person("u-1"));

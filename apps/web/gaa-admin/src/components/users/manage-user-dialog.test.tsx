@@ -2396,6 +2396,10 @@ describe("ManageUserDialog — changes waiting for a code", () => {
   });
 
   it("keeps the keyboard on Try again, and tells two unknown roles apart", async () => {
+    // Two ids with one start.
+    const unknown = ["1", "2"].map(
+      (end) => `3f2b9c1a-0000-4000-8000-00000000000${end}`
+    );
     let broken = true;
     const { held, answer } = holdResponse();
     const revoked = vi.fn();
@@ -2404,9 +2408,9 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       http.get(ASSIGN_URL, async () => {
         if (broken) return new HttpResponse(null, { status: 500 });
         await held;
-        const data = ["3f2b9c1a", "7d41e0aa"].map((start, index) => ({
+        const data = unknown.map((role_id, index) => ({
           id: `a-${index + 1}`,
-          role_id: `${start}-0000-4000-8000-000000000000`,
+          role_id,
           scope: "SELF",
         }));
         return HttpResponse.json({ data, count: data.length });
@@ -2425,9 +2429,11 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       await screen.findByRole("button", { name: "Loading…" })
     ).toHaveFocus();
     answer();
-    await screen.findByRole("button", { name: "Revoke Unknown role 3f2b9c1a" });
+    await screen.findByRole("button", {
+      name: `Revoke Unknown role ${unknown[0]}`,
+    });
     fireEvent.click(
-      screen.getByRole("button", { name: "Revoke Unknown role 7d41e0aa" })
+      screen.getByRole("button", { name: `Revoke Unknown role ${unknown[1]}` })
     );
     await waitFor(() => expect(revoked).toHaveBeenCalledExactlyOnceWith("a-2"));
   });

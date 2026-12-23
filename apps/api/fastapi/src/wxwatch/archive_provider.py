@@ -1,7 +1,7 @@
 """The wxwatch archive, registered for the modules that use it (ADR-0077)."""
 
 from pathlib import Path
-from typing import BinaryIO
+from tempfile import SpooledTemporaryFile
 from uuid import UUID
 
 from sqlalchemy import text
@@ -29,7 +29,7 @@ def _nhc_root() -> Path | None:
 
 async def open_graphic(
     session: AsyncSession, edition_id: UUID, asset_id: UUID
-) -> tuple[BinaryIO, str] | None:
+) -> tuple[SpooledTemporaryFile[bytes], str] | None:
     rows = (
         await session.execute(
             text("""SELECT r.backend_key,r.object_key,a.sha256,a.byte_size
@@ -43,9 +43,10 @@ async def open_graphic(
         root = wxwatch_settings.LOCAL_ASSET_ROOTS.get(row["backend_key"])
         if root is None:
             continue
-        return await run_in_threadpool(
+        stream, media = await run_in_threadpool(
             snapshot, root, row["object_key"], row["sha256"], row["byte_size"]
         )
+        return stream, media
     return None
 
 

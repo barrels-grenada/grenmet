@@ -74,7 +74,17 @@ _STATUS_WORDS: dict[CapJobStatus, CapDeliveryStatus] = {
 #: A job retried by hand cannot be retried again inside this window.
 RETRY_COOLDOWN = timedelta(seconds=60)
 _CLASS_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,79}$")
-EMAIL_PREFIX = "cap-alert:"
+#: How the mail log names a warning's mails (``publish/email_channel.py``): this,
+#: the alert id, the reader.
+EMAIL_PREFIX = "cap-mail:"
+#: The name before #4836, with the CAP identifier instead of the alert id. The log
+#: keeps such mails for 90 days.
+OLD_EMAIL_PREFIX = "cap-alert:"
+
+
+def mail_prefixes(alert_id: uuid.UUID, identifier: str) -> tuple[str, str]:
+    """What the keys of one warning's mails start with."""
+    return f"{EMAIL_PREFIX}{alert_id}:", f"{OLD_EMAIL_PREFIX}{identifier}:"
 
 
 def checked_class(value: object) -> str:
@@ -109,12 +119,14 @@ def _email_status(counts: mail_counts.MailCounts) -> CapDeliveryStatus:
 
 async def _email_outcomes(
     session: AsyncSession,
-    identifier: str,
+    alert: CapAlert,
     job: CapJobEvent,
     row: CapDeliveryChannelPublic,
 ) -> CapDeliveryChannelPublic:
     """The email row as its mails stand now, once the job has queued them."""
-    counts = await mail_counts.count_mail(session, f"{EMAIL_PREFIX}{identifier}:")
+    counts = await mail_counts.count_mail(
+        session, *mail_prefixes(alert.id, alert.identifier)
+    )
     result = job.result or {}
     if not counts.total and (result.get("queued") or result.get("already_queued")):
         return row
@@ -192,7 +204,7 @@ async def get_delivery(
         current = latest.get(kind)
         row = _from_job(key=key, label=label, job=current)
         if key == "email" and current and current.status == CapJobStatus.SUCCEEDED:
-            row = await _email_outcomes(session, alert.identifier, current, row)
+            row = await _email_outcomes(session, alert, current, row)
         channels.append(row)
     if wis2box_enabled():
         key, label, kind = WIS2_CHANNEL

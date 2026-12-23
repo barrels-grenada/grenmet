@@ -1,4 +1,4 @@
-"""Outcomes of mail queued under one key prefix."""
+"""Outcomes of mail queued under one or more key prefixes."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -28,15 +28,24 @@ class MailCounts:
         return self.waiting + self.accepted + self.failed + self.skipped
 
 
+def _under(prefix: str, *, include_nested: bool) -> sa.ColumnElement[bool]:
+    key = OutboundEmail.dedupe_key
+    clause = sa.func.starts_with(key, prefix)
+    if include_nested:
+        return clause
+    # Only the subscriber key follows the prefix. A longer identifier
+    # can start with this whole prefix and contain another colon.
+    return clause & (sa.func.strpos(sa.func.substr(key, len(prefix) + 1), ":") == 0)
+
+
 async def count_mail(
-    session: AsyncSession, prefix: str, *, include_nested: bool = False
+    session: AsyncSession, *prefixes: str, include_nested: bool = False
 ) -> MailCounts:
-    """Count one batch, or all batches under a prefix with include_nested.
+    """Count one batch, or all batches under the prefixes with include_nested.
 
     Only the outbox records the final failure time. When it has gone, use
     queue order to choose the error but leave the failure time unknown.
     """
-    key = OutboundEmail.dedupe_key
     status = OutboundEmail.status
     sent = status == OutboundEmailStatus.SENT.value
     failed = status == OutboundEmailStatus.FAILED.value
@@ -75,14 +84,11 @@ async def count_mail(
                 Outbox.status.in_((OutboxStatus.DONE.value, OutboxStatus.DEAD.value)),
             ),
         )
-        .where(key.is_not(None), sa.func.starts_with(key, prefix))
-    )
-    if not include_nested:
-        # Only the subscriber key follows the prefix. A longer identifier
-        # can start with this whole prefix and contain another colon.
-        query = query.where(
-            sa.func.strpos(sa.func.substr(key, len(prefix) + 1), ":") == 0
+        .where(
+            OutboundEmail.dedupe_key.is_not(None),
+            sa.or_(*(_under(p, include_nested=include_nested) for p in prefixes)),
         )
+    )
     pending, accepted, failures, skipped, sent_at, failed_at, error = (
         await session.execute(query)
     ).one()

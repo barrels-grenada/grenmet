@@ -16,7 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.auth.policy import require_permission
-from src.cap.delivery import EMAIL_PREFIX, JOB_CHANNELS, checked_class
+from src.cap.delivery import (
+    EMAIL_PREFIX,
+    JOB_CHANNELS,
+    OLD_EMAIL_PREFIX,
+    checked_class,
+)
 from src.cap.models import (
     CapAlert,
     CapJobEvent,
@@ -107,7 +112,9 @@ async def get_channel_status(
         )
     ).all()
     times = {kind: (ok, bad, cls) for kind, ok, bad, cls in rows}
-    mail = await mail_counts.count_mail(session, EMAIL_PREFIX, include_nested=True)
+    mail = await mail_counts.count_mail(
+        session, EMAIL_PREFIX, OLD_EMAIL_PREFIX, include_nested=True
+    )
     times["publish.email"] = (
         mail.last_sent_at,
         mail.last_failure_at,

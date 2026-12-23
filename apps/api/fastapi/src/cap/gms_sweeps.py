@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import String, cast, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap.delivery import EMAIL_PREFIX
+from src.cap.delivery import mail_prefixes
 from src.cap.models import (
     CapAlert,
     CapInfo,
@@ -144,7 +144,9 @@ async def email_failed(session: AsyncSession, now: datetime | None = None) -> in
     recipients = None
     told = 0
     for job_id, queued_at, alert_id, identifier in jobs:
-        counts = await mail_counts.count_mail(session, f"{EMAIL_PREFIX}{identifier}:")
+        counts = await mail_counts.count_mail(
+            session, *mail_prefixes(alert_id, identifier)
+        )
         if not counts.failed or (counts.waiting and queued_at + MAIL_WAIT > end):
             continue
         if recipients is None:

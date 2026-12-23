@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope
@@ -16,6 +16,7 @@ from src.notifications import gms
 from src.notifications.models import Notification, OutboundEmail
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
+from tests.cap.test_cap_channels import _run, _subscriber
 from tests.cap.test_dispatch import _add_published_alert
 from tests.factories import assign_role, make_role_with_permission, make_user
 
@@ -31,18 +32,28 @@ def _job(alert: CapAlert, queued: int, now: datetime) -> CapJobEvent:
     )
 
 
-def _mail(identifier: str, outcome: str, now: datetime) -> OutboundEmail:
+def _mail(named: str, outcome: str, now: datetime) -> OutboundEmail:
     return OutboundEmail(
         id=uuid.uuid4(),
         to_email="subscriber@example.test",
         subject="Private subject",
-        dedupe_key=f"cap-alert:{identifier}:{uuid.uuid4()}",
+        dedupe_key=f"{named}:{uuid.uuid4()}",
         status="failed" if outcome == "retry" else outcome,
         created_at=now,
         sent_at=now if outcome == "sent" else None,
         next_retry_at=now + timedelta(minutes=5) if outcome == "retry" else None,
         last_error="Delivery failed: MailError" if outcome == "failed" else None,
     )
+
+
+def _named(alert: CapAlert) -> str:
+    """What ``publish/email_channel.py`` puts before the reader."""
+    return f"cap-mail:{alert.id}"
+
+
+def _named_before(identifier: str) -> str:
+    """The same before #4836; such mails stay in the log for 90 days."""
+    return f"cap-alert:{identifier}"
 
 
 async def _email(db: AsyncSession, alert: CapAlert) -> CapDeliveryChannelPublic:
@@ -74,7 +85,7 @@ async def test_email_outcomes(
     alert = await _add_published_alert(db_async)
     now = utc_now()
     db_async.add(_job(alert, len(outcomes), now))
-    db_async.add_all(_mail(alert.identifier, outcome, now) for outcome in outcomes)
+    db_async.add_all(_mail(_named(alert), outcome, now) for outcome in outcomes)
     await db_async.commit()
 
     row = await _email(db_async, alert)
@@ -84,6 +95,55 @@ async def test_email_outcomes(
     result = row.recipients
     assert result is not None
     assert (result.waiting, result.accepted, result.failed, result.skipped) == counts
+
+
+async def test_the_mails_the_email_job_queued_are_the_ones_counted(
+    db_async: AsyncSession,
+) -> None:
+    """Through the real job: whoever renames the mails has to change the count too."""
+    readers = [await _subscriber(db_async) for _ in range(2)]
+    alert = await _add_published_alert(db_async)
+    job = await _run(db_async, alert, "publish.email")
+    assert job.status == CapJobStatus.SUCCEEDED
+    queued = (await _email(db_async, alert)).recipients
+    assert queued is not None
+    assert queued.waiting >= len(readers)
+
+    now = utc_now()
+    await db_async.execute(
+        update(OutboundEmail)
+        .where(OutboundEmail.dedupe_key.startswith(f"{_named(alert)}:"))
+        .values(status="sent", sent_at=now)
+    )
+    await db_async.commit()
+    row = await _email(db_async, alert)
+    assert row.status == "succeeded"
+    assert row.recipients is not None
+    assert (row.recipients.waiting, row.recipients.accepted) == (0, queued.waiting)
+
+
+async def test_mails_named_the_way_before_are_still_counted(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _add_published_alert(db_async)
+    now = utc_now()
+    db_async.add_all(
+        [
+            _job(alert, 2, now),
+            _mail(_named_before(alert.identifier), "sent", now),
+            _mail(_named_before(alert.identifier), "failed", now),
+        ]
+    )
+    await db_async.commit()
+
+    counted = (await _email(db_async, alert)).recipients
+    assert counted is not None
+    assert (counted.accepted, counted.failed) == (1, 1)
+    view = await channel_status.get_channel_status(
+        session=db_async, current_user=await make_user(db_async, superuser=True)
+    )
+    email = next(channel for channel in view.channels if channel.key == "email")
+    assert email.last_success_at == now
 
 
 async def test_literal_identifier_and_retention(db_async: AsyncSession) -> None:
@@ -96,8 +156,8 @@ async def test_literal_identifier_and_retention(db_async: AsyncSession) -> None:
         [
             _job(alert, 2, now - timedelta(days=91)),
             _job(other, 1, now),
-            _mail("urn:stormXY1", "failed", now),
-            _mail(other.identifier, "sent", now),
+            _mail(_named_before("urn:stormXY1"), "failed", now),
+            _mail(_named_before(other.identifier), "sent", now),
         ]
     )
     await db_async.commit()
@@ -115,8 +175,8 @@ async def test_latest_mail_times_and_safe_error_class(db_async: AsyncSession) ->
     alert = await _add_published_alert(db_async)
     now = utc_now()
     earlier = now - timedelta(minutes=5)
-    first = _mail(alert.identifier, "failed", earlier)
-    second = _mail(alert.identifier, "failed", earlier + timedelta(seconds=1))
+    first = _mail(_named(alert), "failed", earlier)
+    second = _mail(_named(alert), "failed", earlier + timedelta(seconds=1))
     first.last_error = "Delivery failed: TimeoutError"
     # The first mail finished last.
     db_async.add_all(
@@ -136,8 +196,8 @@ async def test_latest_mail_times_and_safe_error_class(db_async: AsyncSession) ->
                 status="done",
                 updated_at=now - timedelta(minutes=1),
             ),
-            _mail(alert.identifier, "sent", now),
-            _mail(alert.identifier, "retry", now),
+            _mail(_named(alert), "sent", now),
+            _mail(_named(alert), "retry", now),
         ]
     )
     await db_async.commit()
@@ -165,7 +225,7 @@ async def test_latest_mail_times_and_safe_error_class(db_async: AsyncSession) ->
 async def test_final_mail_failure_cannot_retry_the_job(db_async: AsyncSession) -> None:
     alert = await _add_published_alert(db_async)
     now = utc_now()
-    db_async.add_all([_job(alert, 1, now), _mail(alert.identifier, "failed", now)])
+    db_async.add_all([_job(alert, 1, now), _mail(_named(alert), "failed", now)])
     await db_async.commit()
     assert (await _email(db_async, alert)).status == "failed"
     user = await make_user(db_async, superuser=True)
@@ -213,7 +273,7 @@ async def test_duty_notice_once(
     queued = now - timedelta(minutes=minutes)
     job = _job(alert, len(outcomes), queued)
     db_async.add(job)
-    db_async.add_all(_mail(alert.identifier, outcome, queued) for outcome in outcomes)
+    db_async.add_all(_mail(_named(alert), outcome, queued) for outcome in outcomes)
     await db_async.commit()
 
     moment = now.replace(tzinfo=UTC)

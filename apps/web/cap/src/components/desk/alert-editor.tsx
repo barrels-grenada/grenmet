@@ -76,6 +76,8 @@ export type AlertEditorProps = {
   defaultStatus?: CapStatus;
   /** OASIS event terms and icons (#1308); null while the flag is off. */
   eventTerms?: CapEventIconsPublic | null;
+  /** Host of the public weather site, for the head of the preview. */
+  publicHost?: string;
   settings?: CapSettingsPublic | null;
 } & ({ mode: "create" } | { alert: CapAlertPublic; mode: "edit" });
 
@@ -757,6 +759,7 @@ export function AlertEditor(props: AlertEditorProps) {
                 : undefined
             }
             outlook={form.product === "Outlook"}
+            publicHost={props.publicHost}
             senderName={fields.senderName}
             severity={fields.severity}
             urgency={fields.urgency}

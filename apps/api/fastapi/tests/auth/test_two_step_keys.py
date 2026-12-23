@@ -154,12 +154,15 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
     }
 
 
-def test_only_pass_operations_are_grant_only_and_staff_reads_audited() -> None:
-    assert {p.key for p in DECLARED_PERMISSIONS if p.grant_only} == {
+def test_grant_only_keys_are_organisation_keys_and_staff_reads_audited() -> None:
+    """Only the organisation resolver reads ``grant_only``, and an owner needs the
+    team key implicitly to give the first role."""
+    assert not [
         p.key
         for p in DECLARED_PERMISSIONS
-        if p.entitlement_key == "passes" and p.key != "passes.team.manage"
-    }
+        if p.grant_only
+        and (p.binding != "organisation" or p.key.endswith(".team.manage"))
+    ]
     assert [p.key for p in DECLARED_PERMISSIONS if p.audit_reads] == ["hr.staff.read"]
 
 

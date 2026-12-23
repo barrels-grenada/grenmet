@@ -48,8 +48,13 @@ export function notMadeMessage(username: string): string {
 }
 
 /** Said when the answer is missing: the change can have been stored all the same. */
-export function notKnownMessage(what: string, look: string): string {
-  return `It is not known whether ${what}: something went wrong. Check ${look} before you try again.`;
+export function notKnownMessage(
+  what: string,
+  look: string,
+  storedNow?: string
+): string {
+  const now = storedNow ? ` What is stored now: ${storedNow}.` : "";
+  return `It is not known whether ${what}: something went wrong.${now} Check ${look} before you try again.`;
 }
 
 /** Said when a CMS change ends and its field is not there to say it. */

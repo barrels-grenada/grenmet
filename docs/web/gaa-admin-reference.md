@@ -80,9 +80,12 @@ or failure that arrives after that: the code prompt says it by itself (`notMade`
 answer to a change of roles, of the employment or of CMS access, to deactivating or
 reactivating the account, or to Add staff never comes, it can have been stored all the
 same. The text then says that this is not known (`notKnownMessage`), and what is stored is
-read again. HR Setup does not read by itself, because that ends what is typed for others:
-its text names the button. The private links only say that it failed: a new one can be
-made, within the hourly limit.
+read again. For CMS access the text also names the value that is stored now. HR Setup is
+read again in the background (`hr/setup/staff-setup.tsx`): a form starts anew only when
+what it shows has changed, so what is typed for others stays. The private links only say
+that it failed: a new one can be made. A sign-in setup link counts towards 20 per
+administrator and 5 per person in an hour, an activation link towards 5 requests in a
+minute.
 The stored CMS access is read again in the same way. If it is not what the screen
 showed, nothing is sent, the field shows the new value and an alert says that the
 change was cancelled.

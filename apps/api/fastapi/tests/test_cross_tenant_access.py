@@ -98,6 +98,7 @@ from tests.factories import make_user as make_db_user
 from tests.hr import payroll_setup
 from tests.organisations.support import headers_for, make_org
 from tests.profile_images.test_profile_images import FakeStore, _jpeg
+from tests.tenancies import support as property_support
 from tests.ticketing import org_support as ticketing_support
 from tests.ticketing.support import make_event, make_pairing, make_ticket
 from tests.ticketing.test_scan_exports import FakeStore as ExportStore
@@ -118,6 +119,7 @@ APPS = (
     "ticketing",
     "opslog",
     "incidents",
+    "tenancies",
     "safety",
     "aviationmet",
 )
@@ -138,6 +140,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "auth": (Base.metadata.tables[LoginSession.__tablename__],),
     "cases": _tables("cases"),
     "incidents": _tables("incidents"),
+    "tenancies": _tables("tenancies"),
     "aviationmet": _tables("aviationmet"),
     "opslog": _tables("opslog"),
     "ticketing": _tables("printix"),
@@ -1245,6 +1248,92 @@ async def taf_issued(w: World) -> Params:
     return params
 
 
+PROPERTY = "/tenancies/org"
+LEASE = PROPERTY + "/leases/{tenancy_id}"
+CHECK = PROPERTY + "/handovers/{check_id}"
+READINGS = {"lines": [{"area": "Hall", "item": "Door", "condition": "Good"}]}
+
+
+async def property_unit(w: World) -> Params:
+    for tenant in (w.a, w.b):
+        await property_support.grant(w.db, tenant.org_id, tenant.owner, "manager")
+    unit = await _made(w, PROPERTY + "/units", property_support.UNIT)
+    return {"unit_id": unit["id"]}
+
+
+async def property_draft(w: World) -> Params:
+    params = await property_unit(w)
+    tenant = await _made(w, PROPERTY + "/tenants", property_support.TENANT)
+    lease = await _made(
+        w,
+        PROPERTY + "/leases",
+        {
+            **params,
+            "tenant_id": tenant["id"],
+            "start_date": "2026-01-01",
+            "end_date": "2036-01-01",
+        },
+    )
+    return {**params, "tenant_id": tenant["id"], "tenancy_id": lease["id"]}
+
+
+async def property_active(w: World) -> Params:
+    params = await property_draft(w)
+    await _made(w, LEASE.format(**params) + "/activate")
+    return params
+
+
+async def property_ending(w: World) -> Params:
+    params = await property_active(w)
+    await _made(w, LEASE.format(**params) + "/notice")
+    return params
+
+
+async def property_files(w: World) -> Params:
+    return {
+        **await property_draft(w),
+        **await _photos(w, "tenancies", "tenancy-document"),
+    }
+
+
+async def property_item(w: World) -> Params:
+    params = await property_active(w)
+    item = await _made(
+        w,
+        PROPERTY + "/items",
+        {
+            **property_support.KEY,
+            "tenancy_id": params["tenancy_id"],
+        },
+    )
+    return {**params, "item_id": item["id"]}
+
+
+async def property_check(w: World) -> Params:
+    params = await property_active(w)
+    template = await _made(
+        w,
+        PROPERTY + "/templates",
+        {"name": "Office", "lines": [{"area": "Hall", "item": "Door"}]},
+    )
+    check = await _made(
+        w,
+        PROPERTY + "/handovers",
+        {
+            "tenancy_id": params["tenancy_id"],
+            "kind": "move-in",
+            "template_id": template["id"],
+        },
+    )
+    saved = await w.client.put(
+        API + CHECK.format(check_id=check["id"]),
+        json=READINGS,
+        headers=headers_for(w.a.owner, w.a.org_id),
+    )
+    assert saved.status_code == 200, saved.text
+    return {**params, "check_id": check["id"]}
+
+
 async def incidents_draft(w: World) -> Params:
     """A category of A with one checklist item, and a draft incident in it."""
     category_id = (
@@ -1760,6 +1849,42 @@ CASES: list[Case] = [
         "GET",
         "/aviationmet/org/sigmet-coordination/{coordination_id}",
         aviationmet_coordination,
+    ),
+    # tenancies
+    Case(
+        "PUT",
+        PROPERTY + "/units/{unit_id}",
+        property_unit,
+        {**property_support.UNIT, "code": "K2"},
+    ),
+    Case("DELETE", PROPERTY + "/units/{unit_id}", property_unit),
+    Case(
+        "PUT",
+        PROPERTY + "/tenants/{tenant_id}",
+        property_draft,
+        {**property_support.TENANT, "active": False},
+    ),
+    Case("GET", LEASE, property_draft),
+    Case("POST", LEASE + "/activate", property_draft),
+    Case("POST", LEASE + "/notice", property_active),
+    Case("POST", LEASE + "/end", property_ending),
+    Case("GET", LEASE + "/attachments", property_draft),
+    Case(
+        "POST",
+        LEASE + "/attachments",
+        property_files,
+        lambda p: {"kind": "agreement", "file_id": p["file_id"]},
+        other_body=lambda p: {"kind": "agreement", "file_id": p["b_file_id"]},
+    ),
+    Case("GET", LEASE + "/items", property_item),
+    Case("POST", PROPERTY + "/items/{item_id}/return", property_item),
+    Case("GET", LEASE + "/handovers", property_check),
+    Case("PUT", CHECK, property_check, READINGS),
+    Case(
+        "POST",
+        CHECK + "/confirm",
+        property_check,
+        {"officer": "Officer", "representative": "Holder"},
     ),
     # incidents
     Case(

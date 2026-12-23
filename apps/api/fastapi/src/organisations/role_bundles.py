@@ -6,14 +6,50 @@ organisation-bound permission keys, which each product declares in its manifest
 bundles below are the product's to edit. A registry test requires every key to
 exist with ``binding="organisation"``.
 
-``owner`` and ``admin`` need no grant: they hold every organisation key of every
-entitled product (``grants.effective_keys``). Add Bookings bundles in ADR-0044
-slice S4.
+Owners and admins hold entitled organisation keys except grant-only keys.
 """
 
 from types import MappingProxyType
 
 from src.auth.permissions import ENTITLEMENT_OF_KEY
+
+_TENANCIES_READER = frozenset(
+    {
+        "tenancies.units.read",
+        "tenancies.tenants.read",
+        "tenancies.leases.read",
+        "tenancies.documents.read",
+        "tenancies.templates.read",
+        "tenancies.handovers.read",
+        "tenancies.items.read",
+    }
+)
+_TENANCIES_OFFICER = _TENANCIES_READER | frozenset(
+    {
+        "tenancies.units.create",
+        "tenancies.units.update",
+        "tenancies.tenants.create",
+        "tenancies.tenants.update",
+        "tenancies.leases.create",
+        "tenancies.documents.attach",
+        "tenancies.handovers.create",
+        "tenancies.handovers.update",
+        "tenancies.handovers.sign",
+        "tenancies.items.issue",
+        "tenancies.items.return",
+        "tenancies.reminders.receive",
+    }
+)
+_TENANCIES_MANAGER = _TENANCIES_OFFICER | frozenset(
+    {
+        "tenancies.units.delete",
+        "tenancies.leases.activate",
+        "tenancies.leases.notice",
+        "tenancies.leases.end",
+        "tenancies.templates.create",
+        "tenancies.people.export",
+    }
+)
 
 ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     {
@@ -148,6 +184,10 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "opslog.settings.manage",
             }
         ),
+        # Tenancies (ADR-0067, #1898): grant-only, also for owners and admins.
+        "tenancies-reader": _TENANCIES_READER,
+        "tenancies-officer": _TENANCIES_OFFICER,
+        "tenancies-manager": _TENANCIES_MANAGER,
         # Incidents (ADR-0067). Responders report and work an incident; managers
         # also close, reopen, read private notes and set up categories.
         "incidents-responder": frozenset(
@@ -486,6 +526,18 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "opslog-supervisor": (
             "Log supervisor",
             "Keep the logs, see private entries and set up logs and categories.",
+        ),
+        "tenancies-reader": (
+            "Property reader",
+            "View units, tenants and tenancy records.",
+        ),
+        "tenancies-officer": (
+            "Property officer",
+            "Record drafts, documents, handovers and items.",
+        ),
+        "tenancies-manager": (
+            "Property manager",
+            "Decide on tenancies, set up templates and export a person's data.",
         ),
         "incidents-responder": (
             "Responder",

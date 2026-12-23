@@ -126,6 +126,7 @@ POST_VERBS: dict[str, str] = {
     "close": "close",
     "reopen": "close",
     "end": "close",
+    "notice": "close",  # give notice on an active tenancy
     "pause": "close",
     "resume": "close",
     "refunds": "refund",

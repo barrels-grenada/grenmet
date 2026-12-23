@@ -5533,6 +5533,139 @@ export {
   useSubscriptionsUnsubscribeOneList,
 } from "./useSubscriptionsUnsubscribeOneList.js";
 export {
+  tenanciesActivateLeaseMutationKey,
+  tenanciesActivateLeaseMutationOptions,
+  useTenanciesActivateLease,
+} from "./useTenanciesActivateLease.js";
+export {
+  tenanciesAttachDocumentMutationKey,
+  tenanciesAttachDocumentMutationOptions,
+  useTenanciesAttachDocument,
+} from "./useTenanciesAttachDocument.js";
+export {
+  tenanciesCreateLeaseMutationKey,
+  tenanciesCreateLeaseMutationOptions,
+  useTenanciesCreateLease,
+} from "./useTenanciesCreateLease.js";
+export {
+  tenanciesCreateTemplateMutationKey,
+  tenanciesCreateTemplateMutationOptions,
+  useTenanciesCreateTemplate,
+} from "./useTenanciesCreateTemplate.js";
+export {
+  tenanciesCreateTenantMutationKey,
+  tenanciesCreateTenantMutationOptions,
+  useTenanciesCreateTenant,
+} from "./useTenanciesCreateTenant.js";
+export {
+  tenanciesCreateUnitMutationKey,
+  tenanciesCreateUnitMutationOptions,
+  useTenanciesCreateUnit,
+} from "./useTenanciesCreateUnit.js";
+export {
+  tenanciesDeleteUnitMutationKey,
+  tenanciesDeleteUnitMutationOptions,
+  useTenanciesDeleteUnit,
+} from "./useTenanciesDeleteUnit.js";
+export {
+  tenanciesEndLeaseMutationKey,
+  tenanciesEndLeaseMutationOptions,
+  useTenanciesEndLease,
+} from "./useTenanciesEndLease.js";
+export {
+  tenanciesExportPersonMutationKey,
+  tenanciesExportPersonMutationOptions,
+  useTenanciesExportPerson,
+} from "./useTenanciesExportPerson.js";
+export type { TenanciesGetLeaseQueryKey } from "./useTenanciesGetLease.js";
+export {
+  tenanciesGetLeaseQueryKey,
+  tenanciesGetLeaseQueryOptions,
+  useTenanciesGetLease,
+} from "./useTenanciesGetLease.js";
+export {
+  tenanciesGiveNoticeLeaseMutationKey,
+  tenanciesGiveNoticeLeaseMutationOptions,
+  useTenanciesGiveNoticeLease,
+} from "./useTenanciesGiveNoticeLease.js";
+export {
+  tenanciesIssueItemMutationKey,
+  tenanciesIssueItemMutationOptions,
+  useTenanciesIssueItem,
+} from "./useTenanciesIssueItem.js";
+export type { TenanciesListDocumentsQueryKey } from "./useTenanciesListDocuments.js";
+export {
+  tenanciesListDocumentsQueryKey,
+  tenanciesListDocumentsQueryOptions,
+  useTenanciesListDocuments,
+} from "./useTenanciesListDocuments.js";
+export type { TenanciesListHandoversQueryKey } from "./useTenanciesListHandovers.js";
+export {
+  tenanciesListHandoversQueryKey,
+  tenanciesListHandoversQueryOptions,
+  useTenanciesListHandovers,
+} from "./useTenanciesListHandovers.js";
+export type { TenanciesListItemsQueryKey } from "./useTenanciesListItems.js";
+export {
+  tenanciesListItemsQueryKey,
+  tenanciesListItemsQueryOptions,
+  useTenanciesListItems,
+} from "./useTenanciesListItems.js";
+export type { TenanciesListLeasesQueryKey } from "./useTenanciesListLeases.js";
+export {
+  tenanciesListLeasesQueryKey,
+  tenanciesListLeasesQueryOptions,
+  useTenanciesListLeases,
+} from "./useTenanciesListLeases.js";
+export type { TenanciesListTemplatesQueryKey } from "./useTenanciesListTemplates.js";
+export {
+  tenanciesListTemplatesQueryKey,
+  tenanciesListTemplatesQueryOptions,
+  useTenanciesListTemplates,
+} from "./useTenanciesListTemplates.js";
+export type { TenanciesListTenantsQueryKey } from "./useTenanciesListTenants.js";
+export {
+  tenanciesListTenantsQueryKey,
+  tenanciesListTenantsQueryOptions,
+  useTenanciesListTenants,
+} from "./useTenanciesListTenants.js";
+export type { TenanciesListUnitsQueryKey } from "./useTenanciesListUnits.js";
+export {
+  tenanciesListUnitsQueryKey,
+  tenanciesListUnitsQueryOptions,
+  useTenanciesListUnits,
+} from "./useTenanciesListUnits.js";
+export {
+  tenanciesReturnItemMutationKey,
+  tenanciesReturnItemMutationOptions,
+  useTenanciesReturnItem,
+} from "./useTenanciesReturnItem.js";
+export {
+  tenanciesSignHandoverMutationKey,
+  tenanciesSignHandoverMutationOptions,
+  useTenanciesSignHandover,
+} from "./useTenanciesSignHandover.js";
+export {
+  tenanciesStartHandoverMutationKey,
+  tenanciesStartHandoverMutationOptions,
+  useTenanciesStartHandover,
+} from "./useTenanciesStartHandover.js";
+export {
+  tenanciesUpdateHandoverMutationKey,
+  tenanciesUpdateHandoverMutationOptions,
+  useTenanciesUpdateHandover,
+} from "./useTenanciesUpdateHandover.js";
+export {
+  tenanciesUpdateTenantMutationKey,
+  tenanciesUpdateTenantMutationOptions,
+  useTenanciesUpdateTenant,
+} from "./useTenanciesUpdateTenant.js";
+export {
+  tenanciesUpdateUnitMutationKey,
+  tenanciesUpdateUnitMutationOptions,
+  useTenanciesUpdateUnit,
+} from "./useTenanciesUpdateUnit.js";
+export {
   ticketingAddMemberMutationKey,
   ticketingAddMemberMutationOptions,
   useTicketingAddMember,

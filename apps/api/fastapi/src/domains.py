@@ -80,6 +80,7 @@ from src.salesbus.register import DOMAIN as SALESBUS
 from src.storage.register import DOMAIN as STORAGE
 from src.stores.register import DOMAIN as STORES
 from src.subscriptions.register import DOMAIN as SUBSCRIPTIONS
+from src.tenancies.register import DOMAIN as TENANCIES
 from src.ticketing.register import DOMAIN as TICKETING
 from src.transport.register import DOMAIN as TRANSPORT
 from src.tropical_systems.register import DOMAIN as TROPICAL_SYSTEMS
@@ -101,6 +102,7 @@ DOMAINS: tuple[Domain, ...] = (
     OPSLOG,
     ANALYTICS,
     INCIDENTS,
+    TENANCIES,
     AVIATIONMET,
     AVIATION_REPORTS,
     CLIMATE_BULLETINS,
@@ -261,6 +263,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "opslog.org",
     "analytics.org",
     "incidents.org",
+    "tenancies.org",
     "cases.org",
     "commerce.org",
     "commerce.me",

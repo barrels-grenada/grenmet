@@ -9,7 +9,7 @@ feature still points at is never taken. The fake store only records deletions.
 import re
 import uuid
 from collections.abc import Callable, Iterator
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 import httpx
@@ -30,6 +30,7 @@ from src.storage import sweep, uploads
 from src.storage.config import StorageConfig
 from src.storage.models import OrgUpload
 from src.storage.service import StorageService
+from src.tenancies.models import Tenancy, TenancyDocument, Tenant, Unit
 from src.utils.datetime import utc_now
 from tests.bookings.test_business_cover import _body
 from tests.bookings.test_public_bookings import API, _studio
@@ -225,6 +226,7 @@ async def test_an_old_upload_completed_just_now_is_not_swept(
         ("listing-image", "events"),
         ("incident-photo", "incidents"),
         ("opslog-photo", "opslog"),
+        ("tenancy-document", "tenancies"),
     ],
 )
 async def test_an_upload_of_another_purpose_is_not_touched(
@@ -301,6 +303,43 @@ async def _incident_attachment(db: AsyncSession, org_id: str, file_id: uuid.UUID
     return attachment
 
 
+async def _tenancy_document(db: AsyncSession, org_id: str, file_id: uuid.UUID):
+    unit = Unit(
+        organisation_id=org_id,
+        code="K1",
+        name="Kiosk",
+        kind="shop",
+        site="Main",
+        place="Hall",
+        in_use=True,
+    )
+    tenant = Tenant(
+        organisation_id=org_id,
+        company_name="Company",
+        activity="Retail",
+        contacts=[],
+        active=True,
+    )
+    db.add_all((unit, tenant))
+    await db.flush()
+    lease = Tenancy(
+        organisation_id=org_id,
+        unit_id=unit.id,
+        tenant_id=tenant.id,
+        start_date=date(2026, 1, 1),
+        end_date=date(2027, 1, 1),
+        notice_days=0,
+    )
+    db.add(lease)
+    await db.flush()
+    document = TenancyDocument(
+        organisation_id=org_id, tenancy_id=lease.id, file_id=file_id, kind="agreement"
+    )
+    db.add(document)
+    await db.commit()
+    return document
+
+
 async def _opslog_attachment(db: AsyncSession, org_id: str, file_id: uuid.UUID):
     user = await make_user(db)
     log = OpsLog(organisation_id=org_id, name=f"Log {uuid.uuid4().hex[:6]}")
@@ -332,6 +371,7 @@ async def _opslog_attachment(db: AsyncSession, org_id: str, file_id: uuid.UUID):
         "events.listings.image_file_id",
         "incidents.attachment.file_id",
         "opslog.entry_attachment.file_id",
+        "tenancies.document.file_id",
     ],
 )
 async def test_a_file_referenced_by_each_column_is_kept_until_that_reference_goes(
@@ -374,6 +414,10 @@ async def test_a_file_referenced_by_each_column_is_kept_until_that_reference_goe
         elif column == "incidents.attachment.file_id":
             detach = _delete_row(
                 db_async, await _incident_attachment(db_async, org.id, row.id)
+            )
+        elif column == "tenancies.document.file_id":
+            detach = _delete_row(
+                db_async, await _tenancy_document(db_async, org.id, row.id)
             )
         else:
             detach = _delete_row(

@@ -2824,6 +2824,214 @@
       "audit_reads": false,
       "description": "See who signed up to each mailing list and Notify me list in the admin console (email, status and times; every read is logged)"
     },
+    "tenancies.documents.attach": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Attach a tenancy document"
+    },
+    "tenancies.documents.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Read tenancy documents"
+    },
+    "tenancies.handovers.create": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Start a handover check"
+    },
+    "tenancies.handovers.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Read handover checks"
+    },
+    "tenancies.handovers.sign": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Record both handover signatures"
+    },
+    "tenancies.handovers.update": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Record handover conditions"
+    },
+    "tenancies.items.issue": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Issue keys or equipment"
+    },
+    "tenancies.items.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Read issued items"
+    },
+    "tenancies.items.return": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Record an item return"
+    },
+    "tenancies.leases.activate": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Activate a tenancy"
+    },
+    "tenancies.leases.create": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Draft a tenancy"
+    },
+    "tenancies.leases.end": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "End a tenancy"
+    },
+    "tenancies.leases.notice": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Record notice of termination"
+    },
+    "tenancies.leases.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Read tenancies"
+    },
+    "tenancies.people.export": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Export what is held about a contact"
+    },
+    "tenancies.reminders.receive": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Receive tenancy and insurance expiry reminders"
+    },
+    "tenancies.team.manage": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Manage tenancy roles"
+    },
+    "tenancies.templates.create": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Create a handover template"
+    },
+    "tenancies.templates.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Read handover templates"
+    },
+    "tenancies.tenants.create": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Register a tenant"
+    },
+    "tenancies.tenants.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Read tenants and their contacts"
+    },
+    "tenancies.tenants.update": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Change a tenant and its contacts"
+    },
+    "tenancies.units.create": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Register a unit"
+    },
+    "tenancies.units.delete": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Remove an unused unit"
+    },
+    "tenancies.units.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Read units and their present tenants"
+    },
+    "tenancies.units.update": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Change a unit"
+    },
     "ticketing.events.manage": {
       "binding": "organisation",
       "entitlement": "ticketing",

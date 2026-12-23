@@ -1033,6 +1033,31 @@ export { subscriptionsSubscribeToSite } from "./clients/subscriptionsSubscribeTo
 export { subscriptionsUnsubscribe } from "./clients/subscriptionsUnsubscribe.js";
 export { subscriptionsUnsubscribeConfirmPage } from "./clients/subscriptionsUnsubscribeConfirmPage.js";
 export { subscriptionsUnsubscribeOneList } from "./clients/subscriptionsUnsubscribeOneList.js";
+export { tenanciesActivateLease } from "./clients/tenanciesActivateLease.js";
+export { tenanciesAttachDocument } from "./clients/tenanciesAttachDocument.js";
+export { tenanciesCreateLease } from "./clients/tenanciesCreateLease.js";
+export { tenanciesCreateTemplate } from "./clients/tenanciesCreateTemplate.js";
+export { tenanciesCreateTenant } from "./clients/tenanciesCreateTenant.js";
+export { tenanciesCreateUnit } from "./clients/tenanciesCreateUnit.js";
+export { tenanciesDeleteUnit } from "./clients/tenanciesDeleteUnit.js";
+export { tenanciesEndLease } from "./clients/tenanciesEndLease.js";
+export { tenanciesExportPerson } from "./clients/tenanciesExportPerson.js";
+export { tenanciesGetLease } from "./clients/tenanciesGetLease.js";
+export { tenanciesGiveNoticeLease } from "./clients/tenanciesGiveNoticeLease.js";
+export { tenanciesIssueItem } from "./clients/tenanciesIssueItem.js";
+export { tenanciesListDocuments } from "./clients/tenanciesListDocuments.js";
+export { tenanciesListHandovers } from "./clients/tenanciesListHandovers.js";
+export { tenanciesListItems } from "./clients/tenanciesListItems.js";
+export { tenanciesListLeases } from "./clients/tenanciesListLeases.js";
+export { tenanciesListTemplates } from "./clients/tenanciesListTemplates.js";
+export { tenanciesListTenants } from "./clients/tenanciesListTenants.js";
+export { tenanciesListUnits } from "./clients/tenanciesListUnits.js";
+export { tenanciesReturnItem } from "./clients/tenanciesReturnItem.js";
+export { tenanciesSignHandover } from "./clients/tenanciesSignHandover.js";
+export { tenanciesStartHandover } from "./clients/tenanciesStartHandover.js";
+export { tenanciesUpdateHandover } from "./clients/tenanciesUpdateHandover.js";
+export { tenanciesUpdateTenant } from "./clients/tenanciesUpdateTenant.js";
+export { tenanciesUpdateUnit } from "./clients/tenanciesUpdateUnit.js";
 export { ticketingAddMember } from "./clients/ticketingAddMember.js";
 export { ticketingAdmitTicket } from "./clients/ticketingAdmitTicket.js";
 export { ticketingCloseEvent } from "./clients/ticketingCloseEvent.js";
@@ -6681,6 +6706,139 @@ export {
   useSubscriptionsUnsubscribeOneList,
 } from "./hooks/useSubscriptionsUnsubscribeOneList.js";
 export {
+  tenanciesActivateLeaseMutationKey,
+  tenanciesActivateLeaseMutationOptions,
+  useTenanciesActivateLease,
+} from "./hooks/useTenanciesActivateLease.js";
+export {
+  tenanciesAttachDocumentMutationKey,
+  tenanciesAttachDocumentMutationOptions,
+  useTenanciesAttachDocument,
+} from "./hooks/useTenanciesAttachDocument.js";
+export {
+  tenanciesCreateLeaseMutationKey,
+  tenanciesCreateLeaseMutationOptions,
+  useTenanciesCreateLease,
+} from "./hooks/useTenanciesCreateLease.js";
+export {
+  tenanciesCreateTemplateMutationKey,
+  tenanciesCreateTemplateMutationOptions,
+  useTenanciesCreateTemplate,
+} from "./hooks/useTenanciesCreateTemplate.js";
+export {
+  tenanciesCreateTenantMutationKey,
+  tenanciesCreateTenantMutationOptions,
+  useTenanciesCreateTenant,
+} from "./hooks/useTenanciesCreateTenant.js";
+export {
+  tenanciesCreateUnitMutationKey,
+  tenanciesCreateUnitMutationOptions,
+  useTenanciesCreateUnit,
+} from "./hooks/useTenanciesCreateUnit.js";
+export {
+  tenanciesDeleteUnitMutationKey,
+  tenanciesDeleteUnitMutationOptions,
+  useTenanciesDeleteUnit,
+} from "./hooks/useTenanciesDeleteUnit.js";
+export {
+  tenanciesEndLeaseMutationKey,
+  tenanciesEndLeaseMutationOptions,
+  useTenanciesEndLease,
+} from "./hooks/useTenanciesEndLease.js";
+export {
+  tenanciesExportPersonMutationKey,
+  tenanciesExportPersonMutationOptions,
+  useTenanciesExportPerson,
+} from "./hooks/useTenanciesExportPerson.js";
+export type { TenanciesGetLeaseQueryKey } from "./hooks/useTenanciesGetLease.js";
+export {
+  tenanciesGetLeaseQueryKey,
+  tenanciesGetLeaseQueryOptions,
+  useTenanciesGetLease,
+} from "./hooks/useTenanciesGetLease.js";
+export {
+  tenanciesGiveNoticeLeaseMutationKey,
+  tenanciesGiveNoticeLeaseMutationOptions,
+  useTenanciesGiveNoticeLease,
+} from "./hooks/useTenanciesGiveNoticeLease.js";
+export {
+  tenanciesIssueItemMutationKey,
+  tenanciesIssueItemMutationOptions,
+  useTenanciesIssueItem,
+} from "./hooks/useTenanciesIssueItem.js";
+export type { TenanciesListDocumentsQueryKey } from "./hooks/useTenanciesListDocuments.js";
+export {
+  tenanciesListDocumentsQueryKey,
+  tenanciesListDocumentsQueryOptions,
+  useTenanciesListDocuments,
+} from "./hooks/useTenanciesListDocuments.js";
+export type { TenanciesListHandoversQueryKey } from "./hooks/useTenanciesListHandovers.js";
+export {
+  tenanciesListHandoversQueryKey,
+  tenanciesListHandoversQueryOptions,
+  useTenanciesListHandovers,
+} from "./hooks/useTenanciesListHandovers.js";
+export type { TenanciesListItemsQueryKey } from "./hooks/useTenanciesListItems.js";
+export {
+  tenanciesListItemsQueryKey,
+  tenanciesListItemsQueryOptions,
+  useTenanciesListItems,
+} from "./hooks/useTenanciesListItems.js";
+export type { TenanciesListLeasesQueryKey } from "./hooks/useTenanciesListLeases.js";
+export {
+  tenanciesListLeasesQueryKey,
+  tenanciesListLeasesQueryOptions,
+  useTenanciesListLeases,
+} from "./hooks/useTenanciesListLeases.js";
+export type { TenanciesListTemplatesQueryKey } from "./hooks/useTenanciesListTemplates.js";
+export {
+  tenanciesListTemplatesQueryKey,
+  tenanciesListTemplatesQueryOptions,
+  useTenanciesListTemplates,
+} from "./hooks/useTenanciesListTemplates.js";
+export type { TenanciesListTenantsQueryKey } from "./hooks/useTenanciesListTenants.js";
+export {
+  tenanciesListTenantsQueryKey,
+  tenanciesListTenantsQueryOptions,
+  useTenanciesListTenants,
+} from "./hooks/useTenanciesListTenants.js";
+export type { TenanciesListUnitsQueryKey } from "./hooks/useTenanciesListUnits.js";
+export {
+  tenanciesListUnitsQueryKey,
+  tenanciesListUnitsQueryOptions,
+  useTenanciesListUnits,
+} from "./hooks/useTenanciesListUnits.js";
+export {
+  tenanciesReturnItemMutationKey,
+  tenanciesReturnItemMutationOptions,
+  useTenanciesReturnItem,
+} from "./hooks/useTenanciesReturnItem.js";
+export {
+  tenanciesSignHandoverMutationKey,
+  tenanciesSignHandoverMutationOptions,
+  useTenanciesSignHandover,
+} from "./hooks/useTenanciesSignHandover.js";
+export {
+  tenanciesStartHandoverMutationKey,
+  tenanciesStartHandoverMutationOptions,
+  useTenanciesStartHandover,
+} from "./hooks/useTenanciesStartHandover.js";
+export {
+  tenanciesUpdateHandoverMutationKey,
+  tenanciesUpdateHandoverMutationOptions,
+  useTenanciesUpdateHandover,
+} from "./hooks/useTenanciesUpdateHandover.js";
+export {
+  tenanciesUpdateTenantMutationKey,
+  tenanciesUpdateTenantMutationOptions,
+  useTenanciesUpdateTenant,
+} from "./hooks/useTenanciesUpdateTenant.js";
+export {
+  tenanciesUpdateUnitMutationKey,
+  tenanciesUpdateUnitMutationOptions,
+  useTenanciesUpdateUnit,
+} from "./hooks/useTenanciesUpdateUnit.js";
+export {
   ticketingAddMemberMutationKey,
   ticketingAddMemberMutationOptions,
   useTicketingAddMember,
@@ -8498,6 +8656,12 @@ export type { PaginatedResponseSalesbusRunPublic } from "./models/PaginatedRespo
 export type { PaginatedResponseScanLogEntry } from "./models/PaginatedResponseScanLogEntry.js";
 export type { PaginatedResponseStaffEventRow } from "./models/PaginatedResponseStaffEventRow.js";
 export type { PaginatedResponseStaffOrganiserRow } from "./models/PaginatedResponseStaffOrganiserRow.js";
+export type { PaginatedResponseTenancyDocumentPublic } from "./models/PaginatedResponseTenancyDocumentPublic.js";
+export type { PaginatedResponseTenancyItemPublic } from "./models/PaginatedResponseTenancyItemPublic.js";
+export type { PaginatedResponseTenancyListing } from "./models/PaginatedResponseTenancyListing.js";
+export type { PaginatedResponseTenancyTemplatePublic } from "./models/PaginatedResponseTenancyTemplatePublic.js";
+export type { PaginatedResponseTenancyTenantPublic } from "./models/PaginatedResponseTenancyTenantPublic.js";
+export type { PaginatedResponseTenancyUnitListing } from "./models/PaginatedResponseTenancyUnitListing.js";
 export type { PaginatedResponseUserPublic } from "./models/PaginatedResponseUserPublic.js";
 export type { Parish } from "./models/Parish.js";
 export { parish } from "./models/Parish.js";
@@ -9127,6 +9291,42 @@ export type { TeamCapabilitiesPublic } from "./models/TeamCapabilitiesPublic.js"
 export type { TeamMemberGrantPublic } from "./models/TeamMemberGrantPublic.js";
 export type { TeamMemberListPublic } from "./models/TeamMemberListPublic.js";
 export type { TeamMemberPublic } from "./models/TeamMemberPublic.js";
+export type { TenancyContact } from "./models/TenancyContact.js";
+export type { TenancyCreate } from "./models/TenancyCreate.js";
+export type { TenancyDocumentCreate } from "./models/TenancyDocumentCreate.js";
+export type { TenancyDocumentKind } from "./models/TenancyDocumentKind.js";
+export { tenancyDocumentKind } from "./models/TenancyDocumentKind.js";
+export type { TenancyDocumentPublic } from "./models/TenancyDocumentPublic.js";
+export type { TenancyEnd } from "./models/TenancyEnd.js";
+export type { TenancyHandoverCreate } from "./models/TenancyHandoverCreate.js";
+export type { TenancyHandoverKind } from "./models/TenancyHandoverKind.js";
+export { tenancyHandoverKind } from "./models/TenancyHandoverKind.js";
+export type { TenancyHandoverLinePublic } from "./models/TenancyHandoverLinePublic.js";
+export type { TenancyHandoverPublic } from "./models/TenancyHandoverPublic.js";
+export type { TenancyHandoverUpdate } from "./models/TenancyHandoverUpdate.js";
+export type { TenancyItemCreate } from "./models/TenancyItemCreate.js";
+export type { TenancyItemKind } from "./models/TenancyItemKind.js";
+export { tenancyItemKind } from "./models/TenancyItemKind.js";
+export type { TenancyItemPublic } from "./models/TenancyItemPublic.js";
+export type { TenancyListing } from "./models/TenancyListing.js";
+export type { TenancyObservation } from "./models/TenancyObservation.js";
+export type { TenancyPersonExport } from "./models/TenancyPersonExport.js";
+export type { TenancyPersonLookup } from "./models/TenancyPersonLookup.js";
+export type { TenancyPersonRecord } from "./models/TenancyPersonRecord.js";
+export type { TenancyPublic } from "./models/TenancyPublic.js";
+export type { TenancySignatures } from "./models/TenancySignatures.js";
+export type { TenancyStatus } from "./models/TenancyStatus.js";
+export { tenancyStatus } from "./models/TenancyStatus.js";
+export type { TenancyTemplateCreate } from "./models/TenancyTemplateCreate.js";
+export type { TenancyTemplateLine } from "./models/TenancyTemplateLine.js";
+export type { TenancyTemplatePublic } from "./models/TenancyTemplatePublic.js";
+export type { TenancyTenantInput } from "./models/TenancyTenantInput.js";
+export type { TenancyTenantPublic } from "./models/TenancyTenantPublic.js";
+export type { TenancyUnitInput } from "./models/TenancyUnitInput.js";
+export type { TenancyUnitKind } from "./models/TenancyUnitKind.js";
+export { tenancyUnitKind } from "./models/TenancyUnitKind.js";
+export type { TenancyUnitListing } from "./models/TenancyUnitListing.js";
+export type { TenancyUnitPublic } from "./models/TenancyUnitPublic.js";
 export type { TerminalAttentionOutcome } from "./models/TerminalAttentionOutcome.js";
 export { terminalAttentionOutcome } from "./models/TerminalAttentionOutcome.js";
 export type { TerminalImportErrorPublic } from "./models/TerminalImportErrorPublic.js";
@@ -21706,6 +21906,12 @@ export { paginatedResponseSalesbusRunPublicSchema } from "./zod/paginatedRespons
 export { paginatedResponseScanLogEntrySchema } from "./zod/paginatedResponseScanLogEntrySchema.js";
 export { paginatedResponseStaffEventRowSchema } from "./zod/paginatedResponseStaffEventRowSchema.js";
 export { paginatedResponseStaffOrganiserRowSchema } from "./zod/paginatedResponseStaffOrganiserRowSchema.js";
+export { paginatedResponseTenancyDocumentPublicSchema } from "./zod/paginatedResponseTenancyDocumentPublicSchema.js";
+export { paginatedResponseTenancyItemPublicSchema } from "./zod/paginatedResponseTenancyItemPublicSchema.js";
+export { paginatedResponseTenancyListingSchema } from "./zod/paginatedResponseTenancyListingSchema.js";
+export { paginatedResponseTenancyTemplatePublicSchema } from "./zod/paginatedResponseTenancyTemplatePublicSchema.js";
+export { paginatedResponseTenancyTenantPublicSchema } from "./zod/paginatedResponseTenancyTenantPublicSchema.js";
+export { paginatedResponseTenancyUnitListingSchema } from "./zod/paginatedResponseTenancyUnitListingSchema.js";
 export { paginatedResponseUserPublicSchema } from "./zod/paginatedResponseUserPublicSchema.js";
 export { parishSchema } from "./zod/parishSchema.js";
 export { parkingActionSchema } from "./zod/parkingActionSchema.js";
@@ -23650,6 +23856,419 @@ export { teamCapabilitiesPublicSchema } from "./zod/teamCapabilitiesPublicSchema
 export { teamMemberGrantPublicSchema } from "./zod/teamMemberGrantPublicSchema.js";
 export { teamMemberListPublicSchema } from "./zod/teamMemberListPublicSchema.js";
 export { teamMemberPublicSchema } from "./zod/teamMemberPublicSchema.js";
+export {
+  tenanciesActivateLeaseErrorSchema,
+  tenanciesActivateLeaseHeadersSchema,
+  tenanciesActivateLeaseHeaderXBarrelsOrganisationSchema,
+  tenanciesActivateLeasePathSchema,
+  tenanciesActivateLeasePathTenancyIdSchema,
+  tenanciesActivateLeaseResponseSchema,
+  tenanciesActivateLeaseStatus200Schema,
+  tenanciesActivateLeaseStatus400Schema,
+  tenanciesActivateLeaseStatus401Schema,
+  tenanciesActivateLeaseStatus403Schema,
+  tenanciesActivateLeaseStatus404Schema,
+  tenanciesActivateLeaseStatus409Schema,
+  tenanciesActivateLeaseStatus422Schema,
+} from "./zod/tenanciesActivateLeaseSchema.js";
+export {
+  tenanciesAttachDocumentBodySchema,
+  tenanciesAttachDocumentErrorSchema,
+  tenanciesAttachDocumentHeadersSchema,
+  tenanciesAttachDocumentHeaderXBarrelsOrganisationSchema,
+  tenanciesAttachDocumentPathSchema,
+  tenanciesAttachDocumentPathTenancyIdSchema,
+  tenanciesAttachDocumentResponseSchema,
+  tenanciesAttachDocumentStatus201Schema,
+  tenanciesAttachDocumentStatus400Schema,
+  tenanciesAttachDocumentStatus401Schema,
+  tenanciesAttachDocumentStatus403Schema,
+  tenanciesAttachDocumentStatus404Schema,
+  tenanciesAttachDocumentStatus409Schema,
+  tenanciesAttachDocumentStatus422Schema,
+} from "./zod/tenanciesAttachDocumentSchema.js";
+export {
+  tenanciesCreateLeaseBodySchema,
+  tenanciesCreateLeaseErrorSchema,
+  tenanciesCreateLeaseHeadersSchema,
+  tenanciesCreateLeaseHeaderXBarrelsOrganisationSchema,
+  tenanciesCreateLeaseResponseSchema,
+  tenanciesCreateLeaseStatus201Schema,
+  tenanciesCreateLeaseStatus400Schema,
+  tenanciesCreateLeaseStatus401Schema,
+  tenanciesCreateLeaseStatus403Schema,
+  tenanciesCreateLeaseStatus404Schema,
+  tenanciesCreateLeaseStatus409Schema,
+  tenanciesCreateLeaseStatus422Schema,
+} from "./zod/tenanciesCreateLeaseSchema.js";
+export {
+  tenanciesCreateTemplateBodySchema,
+  tenanciesCreateTemplateErrorSchema,
+  tenanciesCreateTemplateHeadersSchema,
+  tenanciesCreateTemplateHeaderXBarrelsOrganisationSchema,
+  tenanciesCreateTemplateResponseSchema,
+  tenanciesCreateTemplateStatus201Schema,
+  tenanciesCreateTemplateStatus400Schema,
+  tenanciesCreateTemplateStatus401Schema,
+  tenanciesCreateTemplateStatus403Schema,
+  tenanciesCreateTemplateStatus404Schema,
+  tenanciesCreateTemplateStatus409Schema,
+  tenanciesCreateTemplateStatus422Schema,
+} from "./zod/tenanciesCreateTemplateSchema.js";
+export {
+  tenanciesCreateTenantBodySchema,
+  tenanciesCreateTenantErrorSchema,
+  tenanciesCreateTenantHeadersSchema,
+  tenanciesCreateTenantHeaderXBarrelsOrganisationSchema,
+  tenanciesCreateTenantResponseSchema,
+  tenanciesCreateTenantStatus201Schema,
+  tenanciesCreateTenantStatus400Schema,
+  tenanciesCreateTenantStatus401Schema,
+  tenanciesCreateTenantStatus403Schema,
+  tenanciesCreateTenantStatus404Schema,
+  tenanciesCreateTenantStatus409Schema,
+  tenanciesCreateTenantStatus422Schema,
+} from "./zod/tenanciesCreateTenantSchema.js";
+export {
+  tenanciesCreateUnitBodySchema,
+  tenanciesCreateUnitErrorSchema,
+  tenanciesCreateUnitHeadersSchema,
+  tenanciesCreateUnitHeaderXBarrelsOrganisationSchema,
+  tenanciesCreateUnitResponseSchema,
+  tenanciesCreateUnitStatus201Schema,
+  tenanciesCreateUnitStatus400Schema,
+  tenanciesCreateUnitStatus401Schema,
+  tenanciesCreateUnitStatus403Schema,
+  tenanciesCreateUnitStatus404Schema,
+  tenanciesCreateUnitStatus409Schema,
+  tenanciesCreateUnitStatus422Schema,
+} from "./zod/tenanciesCreateUnitSchema.js";
+export {
+  tenanciesDeleteUnitErrorSchema,
+  tenanciesDeleteUnitHeadersSchema,
+  tenanciesDeleteUnitHeaderXBarrelsOrganisationSchema,
+  tenanciesDeleteUnitPathSchema,
+  tenanciesDeleteUnitPathUnitIdSchema,
+  tenanciesDeleteUnitResponseSchema,
+  tenanciesDeleteUnitStatus204Schema,
+  tenanciesDeleteUnitStatus400Schema,
+  tenanciesDeleteUnitStatus401Schema,
+  tenanciesDeleteUnitStatus403Schema,
+  tenanciesDeleteUnitStatus404Schema,
+  tenanciesDeleteUnitStatus409Schema,
+  tenanciesDeleteUnitStatus422Schema,
+} from "./zod/tenanciesDeleteUnitSchema.js";
+export {
+  tenanciesEndLeaseBodySchema,
+  tenanciesEndLeaseErrorSchema,
+  tenanciesEndLeaseHeadersSchema,
+  tenanciesEndLeaseHeaderXBarrelsOrganisationSchema,
+  tenanciesEndLeasePathSchema,
+  tenanciesEndLeasePathTenancyIdSchema,
+  tenanciesEndLeaseResponseSchema,
+  tenanciesEndLeaseStatus200Schema,
+  tenanciesEndLeaseStatus400Schema,
+  tenanciesEndLeaseStatus401Schema,
+  tenanciesEndLeaseStatus403Schema,
+  tenanciesEndLeaseStatus404Schema,
+  tenanciesEndLeaseStatus409Schema,
+  tenanciesEndLeaseStatus422Schema,
+} from "./zod/tenanciesEndLeaseSchema.js";
+export {
+  tenanciesExportPersonBodySchema,
+  tenanciesExportPersonErrorSchema,
+  tenanciesExportPersonHeadersSchema,
+  tenanciesExportPersonHeaderXBarrelsOrganisationSchema,
+  tenanciesExportPersonResponseSchema,
+  tenanciesExportPersonStatus200Schema,
+  tenanciesExportPersonStatus400Schema,
+  tenanciesExportPersonStatus401Schema,
+  tenanciesExportPersonStatus403Schema,
+  tenanciesExportPersonStatus404Schema,
+  tenanciesExportPersonStatus422Schema,
+} from "./zod/tenanciesExportPersonSchema.js";
+export {
+  tenanciesGetLeaseErrorSchema,
+  tenanciesGetLeaseHeadersSchema,
+  tenanciesGetLeaseHeaderXBarrelsOrganisationSchema,
+  tenanciesGetLeasePathSchema,
+  tenanciesGetLeasePathTenancyIdSchema,
+  tenanciesGetLeaseResponseSchema,
+  tenanciesGetLeaseStatus200Schema,
+  tenanciesGetLeaseStatus400Schema,
+  tenanciesGetLeaseStatus401Schema,
+  tenanciesGetLeaseStatus403Schema,
+  tenanciesGetLeaseStatus404Schema,
+  tenanciesGetLeaseStatus422Schema,
+} from "./zod/tenanciesGetLeaseSchema.js";
+export {
+  tenanciesGiveNoticeLeaseErrorSchema,
+  tenanciesGiveNoticeLeaseHeadersSchema,
+  tenanciesGiveNoticeLeaseHeaderXBarrelsOrganisationSchema,
+  tenanciesGiveNoticeLeasePathSchema,
+  tenanciesGiveNoticeLeasePathTenancyIdSchema,
+  tenanciesGiveNoticeLeaseResponseSchema,
+  tenanciesGiveNoticeLeaseStatus200Schema,
+  tenanciesGiveNoticeLeaseStatus400Schema,
+  tenanciesGiveNoticeLeaseStatus401Schema,
+  tenanciesGiveNoticeLeaseStatus403Schema,
+  tenanciesGiveNoticeLeaseStatus404Schema,
+  tenanciesGiveNoticeLeaseStatus409Schema,
+  tenanciesGiveNoticeLeaseStatus422Schema,
+} from "./zod/tenanciesGiveNoticeLeaseSchema.js";
+export {
+  tenanciesIssueItemBodySchema,
+  tenanciesIssueItemErrorSchema,
+  tenanciesIssueItemHeadersSchema,
+  tenanciesIssueItemHeaderXBarrelsOrganisationSchema,
+  tenanciesIssueItemResponseSchema,
+  tenanciesIssueItemStatus201Schema,
+  tenanciesIssueItemStatus400Schema,
+  tenanciesIssueItemStatus401Schema,
+  tenanciesIssueItemStatus403Schema,
+  tenanciesIssueItemStatus404Schema,
+  tenanciesIssueItemStatus409Schema,
+  tenanciesIssueItemStatus422Schema,
+} from "./zod/tenanciesIssueItemSchema.js";
+export {
+  tenanciesListDocumentsErrorSchema,
+  tenanciesListDocumentsHeadersSchema,
+  tenanciesListDocumentsHeaderXBarrelsOrganisationSchema,
+  tenanciesListDocumentsPathSchema,
+  tenanciesListDocumentsPathTenancyIdSchema,
+  tenanciesListDocumentsQueryPageSchema,
+  tenanciesListDocumentsQuerySchema,
+  tenanciesListDocumentsQuerySizeSchema,
+  tenanciesListDocumentsResponseSchema,
+  tenanciesListDocumentsStatus200Schema,
+  tenanciesListDocumentsStatus400Schema,
+  tenanciesListDocumentsStatus401Schema,
+  tenanciesListDocumentsStatus403Schema,
+  tenanciesListDocumentsStatus404Schema,
+  tenanciesListDocumentsStatus422Schema,
+} from "./zod/tenanciesListDocumentsSchema.js";
+export {
+  tenanciesListHandoversErrorSchema,
+  tenanciesListHandoversHeadersSchema,
+  tenanciesListHandoversHeaderXBarrelsOrganisationSchema,
+  tenanciesListHandoversPathSchema,
+  tenanciesListHandoversPathTenancyIdSchema,
+  tenanciesListHandoversResponseSchema,
+  tenanciesListHandoversStatus200Schema,
+  tenanciesListHandoversStatus400Schema,
+  tenanciesListHandoversStatus401Schema,
+  tenanciesListHandoversStatus403Schema,
+  tenanciesListHandoversStatus404Schema,
+  tenanciesListHandoversStatus422Schema,
+} from "./zod/tenanciesListHandoversSchema.js";
+export {
+  tenanciesListItemsErrorSchema,
+  tenanciesListItemsHeadersSchema,
+  tenanciesListItemsHeaderXBarrelsOrganisationSchema,
+  tenanciesListItemsPathSchema,
+  tenanciesListItemsPathTenancyIdSchema,
+  tenanciesListItemsQueryOutstandingSchema,
+  tenanciesListItemsQueryPageSchema,
+  tenanciesListItemsQuerySchema,
+  tenanciesListItemsQuerySizeSchema,
+  tenanciesListItemsResponseSchema,
+  tenanciesListItemsStatus200Schema,
+  tenanciesListItemsStatus400Schema,
+  tenanciesListItemsStatus401Schema,
+  tenanciesListItemsStatus403Schema,
+  tenanciesListItemsStatus404Schema,
+  tenanciesListItemsStatus422Schema,
+} from "./zod/tenanciesListItemsSchema.js";
+export {
+  tenanciesListLeasesErrorSchema,
+  tenanciesListLeasesHeadersSchema,
+  tenanciesListLeasesHeaderXBarrelsOrganisationSchema,
+  tenanciesListLeasesQueryEndingInDaysSchema,
+  tenanciesListLeasesQueryPageSchema,
+  tenanciesListLeasesQueryQSchema,
+  tenanciesListLeasesQuerySchema,
+  tenanciesListLeasesQuerySizeSchema,
+  tenanciesListLeasesQueryStateSchema,
+  tenanciesListLeasesQueryUninsuredSchema,
+  tenanciesListLeasesResponseSchema,
+  tenanciesListLeasesStatus200Schema,
+  tenanciesListLeasesStatus400Schema,
+  tenanciesListLeasesStatus401Schema,
+  tenanciesListLeasesStatus403Schema,
+  tenanciesListLeasesStatus404Schema,
+  tenanciesListLeasesStatus422Schema,
+} from "./zod/tenanciesListLeasesSchema.js";
+export {
+  tenanciesListTemplatesErrorSchema,
+  tenanciesListTemplatesHeadersSchema,
+  tenanciesListTemplatesHeaderXBarrelsOrganisationSchema,
+  tenanciesListTemplatesQueryPageSchema,
+  tenanciesListTemplatesQuerySchema,
+  tenanciesListTemplatesQuerySizeSchema,
+  tenanciesListTemplatesResponseSchema,
+  tenanciesListTemplatesStatus200Schema,
+  tenanciesListTemplatesStatus400Schema,
+  tenanciesListTemplatesStatus401Schema,
+  tenanciesListTemplatesStatus403Schema,
+  tenanciesListTemplatesStatus404Schema,
+  tenanciesListTemplatesStatus422Schema,
+} from "./zod/tenanciesListTemplatesSchema.js";
+export {
+  tenanciesListTenantsErrorSchema,
+  tenanciesListTenantsHeadersSchema,
+  tenanciesListTenantsHeaderXBarrelsOrganisationSchema,
+  tenanciesListTenantsQueryPageSchema,
+  tenanciesListTenantsQueryQSchema,
+  tenanciesListTenantsQuerySchema,
+  tenanciesListTenantsQuerySizeSchema,
+  tenanciesListTenantsResponseSchema,
+  tenanciesListTenantsStatus200Schema,
+  tenanciesListTenantsStatus400Schema,
+  tenanciesListTenantsStatus401Schema,
+  tenanciesListTenantsStatus403Schema,
+  tenanciesListTenantsStatus404Schema,
+  tenanciesListTenantsStatus422Schema,
+} from "./zod/tenanciesListTenantsSchema.js";
+export {
+  tenanciesListUnitsErrorSchema,
+  tenanciesListUnitsHeadersSchema,
+  tenanciesListUnitsHeaderXBarrelsOrganisationSchema,
+  tenanciesListUnitsQueryPageSchema,
+  tenanciesListUnitsQueryQSchema,
+  tenanciesListUnitsQuerySchema,
+  tenanciesListUnitsQuerySizeSchema,
+  tenanciesListUnitsResponseSchema,
+  tenanciesListUnitsStatus200Schema,
+  tenanciesListUnitsStatus400Schema,
+  tenanciesListUnitsStatus401Schema,
+  tenanciesListUnitsStatus403Schema,
+  tenanciesListUnitsStatus404Schema,
+  tenanciesListUnitsStatus422Schema,
+} from "./zod/tenanciesListUnitsSchema.js";
+export {
+  tenanciesReturnItemErrorSchema,
+  tenanciesReturnItemHeadersSchema,
+  tenanciesReturnItemHeaderXBarrelsOrganisationSchema,
+  tenanciesReturnItemPathItemIdSchema,
+  tenanciesReturnItemPathSchema,
+  tenanciesReturnItemResponseSchema,
+  tenanciesReturnItemStatus200Schema,
+  tenanciesReturnItemStatus400Schema,
+  tenanciesReturnItemStatus401Schema,
+  tenanciesReturnItemStatus403Schema,
+  tenanciesReturnItemStatus404Schema,
+  tenanciesReturnItemStatus409Schema,
+  tenanciesReturnItemStatus422Schema,
+} from "./zod/tenanciesReturnItemSchema.js";
+export {
+  tenanciesSignHandoverBodySchema,
+  tenanciesSignHandoverErrorSchema,
+  tenanciesSignHandoverHeadersSchema,
+  tenanciesSignHandoverHeaderXBarrelsOrganisationSchema,
+  tenanciesSignHandoverPathCheckIdSchema,
+  tenanciesSignHandoverPathSchema,
+  tenanciesSignHandoverResponseSchema,
+  tenanciesSignHandoverStatus200Schema,
+  tenanciesSignHandoverStatus400Schema,
+  tenanciesSignHandoverStatus401Schema,
+  tenanciesSignHandoverStatus403Schema,
+  tenanciesSignHandoverStatus404Schema,
+  tenanciesSignHandoverStatus409Schema,
+  tenanciesSignHandoverStatus422Schema,
+} from "./zod/tenanciesSignHandoverSchema.js";
+export {
+  tenanciesStartHandoverBodySchema,
+  tenanciesStartHandoverErrorSchema,
+  tenanciesStartHandoverHeadersSchema,
+  tenanciesStartHandoverHeaderXBarrelsOrganisationSchema,
+  tenanciesStartHandoverResponseSchema,
+  tenanciesStartHandoverStatus201Schema,
+  tenanciesStartHandoverStatus400Schema,
+  tenanciesStartHandoverStatus401Schema,
+  tenanciesStartHandoverStatus403Schema,
+  tenanciesStartHandoverStatus404Schema,
+  tenanciesStartHandoverStatus409Schema,
+  tenanciesStartHandoverStatus422Schema,
+} from "./zod/tenanciesStartHandoverSchema.js";
+export {
+  tenanciesUpdateHandoverBodySchema,
+  tenanciesUpdateHandoverErrorSchema,
+  tenanciesUpdateHandoverHeadersSchema,
+  tenanciesUpdateHandoverHeaderXBarrelsOrganisationSchema,
+  tenanciesUpdateHandoverPathCheckIdSchema,
+  tenanciesUpdateHandoverPathSchema,
+  tenanciesUpdateHandoverResponseSchema,
+  tenanciesUpdateHandoverStatus200Schema,
+  tenanciesUpdateHandoverStatus400Schema,
+  tenanciesUpdateHandoverStatus401Schema,
+  tenanciesUpdateHandoverStatus403Schema,
+  tenanciesUpdateHandoverStatus404Schema,
+  tenanciesUpdateHandoverStatus409Schema,
+  tenanciesUpdateHandoverStatus422Schema,
+} from "./zod/tenanciesUpdateHandoverSchema.js";
+export {
+  tenanciesUpdateTenantBodySchema,
+  tenanciesUpdateTenantErrorSchema,
+  tenanciesUpdateTenantHeadersSchema,
+  tenanciesUpdateTenantHeaderXBarrelsOrganisationSchema,
+  tenanciesUpdateTenantPathSchema,
+  tenanciesUpdateTenantPathTenantIdSchema,
+  tenanciesUpdateTenantResponseSchema,
+  tenanciesUpdateTenantStatus200Schema,
+  tenanciesUpdateTenantStatus400Schema,
+  tenanciesUpdateTenantStatus401Schema,
+  tenanciesUpdateTenantStatus403Schema,
+  tenanciesUpdateTenantStatus404Schema,
+  tenanciesUpdateTenantStatus409Schema,
+  tenanciesUpdateTenantStatus422Schema,
+} from "./zod/tenanciesUpdateTenantSchema.js";
+export {
+  tenanciesUpdateUnitBodySchema,
+  tenanciesUpdateUnitErrorSchema,
+  tenanciesUpdateUnitHeadersSchema,
+  tenanciesUpdateUnitHeaderXBarrelsOrganisationSchema,
+  tenanciesUpdateUnitPathSchema,
+  tenanciesUpdateUnitPathUnitIdSchema,
+  tenanciesUpdateUnitResponseSchema,
+  tenanciesUpdateUnitStatus200Schema,
+  tenanciesUpdateUnitStatus400Schema,
+  tenanciesUpdateUnitStatus401Schema,
+  tenanciesUpdateUnitStatus403Schema,
+  tenanciesUpdateUnitStatus404Schema,
+  tenanciesUpdateUnitStatus409Schema,
+  tenanciesUpdateUnitStatus422Schema,
+} from "./zod/tenanciesUpdateUnitSchema.js";
+export { tenancyContactSchema } from "./zod/tenancyContactSchema.js";
+export { tenancyCreateSchema } from "./zod/tenancyCreateSchema.js";
+export { tenancyDocumentCreateSchema } from "./zod/tenancyDocumentCreateSchema.js";
+export { tenancyDocumentKindSchema } from "./zod/tenancyDocumentKindSchema.js";
+export { tenancyDocumentPublicSchema } from "./zod/tenancyDocumentPublicSchema.js";
+export { tenancyEndSchema } from "./zod/tenancyEndSchema.js";
+export { tenancyHandoverCreateSchema } from "./zod/tenancyHandoverCreateSchema.js";
+export { tenancyHandoverKindSchema } from "./zod/tenancyHandoverKindSchema.js";
+export { tenancyHandoverLinePublicSchema } from "./zod/tenancyHandoverLinePublicSchema.js";
+export { tenancyHandoverPublicSchema } from "./zod/tenancyHandoverPublicSchema.js";
+export { tenancyHandoverUpdateSchema } from "./zod/tenancyHandoverUpdateSchema.js";
+export { tenancyItemCreateSchema } from "./zod/tenancyItemCreateSchema.js";
+export { tenancyItemKindSchema } from "./zod/tenancyItemKindSchema.js";
+export { tenancyItemPublicSchema } from "./zod/tenancyItemPublicSchema.js";
+export { tenancyListingSchema } from "./zod/tenancyListingSchema.js";
+export { tenancyObservationSchema } from "./zod/tenancyObservationSchema.js";
+export { tenancyPersonExportSchema } from "./zod/tenancyPersonExportSchema.js";
+export { tenancyPersonLookupSchema } from "./zod/tenancyPersonLookupSchema.js";
+export { tenancyPersonRecordSchema } from "./zod/tenancyPersonRecordSchema.js";
+export { tenancyPublicSchema } from "./zod/tenancyPublicSchema.js";
+export { tenancySignaturesSchema } from "./zod/tenancySignaturesSchema.js";
+export { tenancyStatusSchema } from "./zod/tenancyStatusSchema.js";
+export { tenancyTemplateCreateSchema } from "./zod/tenancyTemplateCreateSchema.js";
+export { tenancyTemplateLineSchema } from "./zod/tenancyTemplateLineSchema.js";
+export { tenancyTemplatePublicSchema } from "./zod/tenancyTemplatePublicSchema.js";
+export { tenancyTenantInputSchema } from "./zod/tenancyTenantInputSchema.js";
+export { tenancyTenantPublicSchema } from "./zod/tenancyTenantPublicSchema.js";
+export { tenancyUnitInputSchema } from "./zod/tenancyUnitInputSchema.js";
+export { tenancyUnitKindSchema } from "./zod/tenancyUnitKindSchema.js";
+export { tenancyUnitListingSchema } from "./zod/tenancyUnitListingSchema.js";
+export { tenancyUnitPublicSchema } from "./zod/tenancyUnitPublicSchema.js";
 export { terminalAttentionOutcomeSchema } from "./zod/terminalAttentionOutcomeSchema.js";
 export { terminalImportErrorPublicSchema } from "./zod/terminalImportErrorPublicSchema.js";
 export { terminalImportPublicSchema } from "./zod/terminalImportPublicSchema.js";

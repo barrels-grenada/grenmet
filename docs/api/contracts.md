@@ -4005,6 +4005,13 @@ Four route zones, all under `/api/v1/ticketing/`.
 
 Adding an outcome code or an optional field is additive; removing one is breaking.
 
+## Airport tenancies (ADR-0067, issue #1898)
+
+See the [tenancies reference](tenancies-reference.md) for `/api/v1/tenancies/org`,
+explicit membership grants (given by an owner with a two-step session) and private `tenancy-document` uploads. Storage requires
+`tenancies.documents.attach` to start and complete one and `tenancies.documents.read`
+to fetch its link.
+
 ## Operations log (ADR-0067, issue #1874)
 
 Organisation zone only, under `/api/v1/opslog/org/`, acting for `X-Barrels-Organisation`.

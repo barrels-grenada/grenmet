@@ -205,6 +205,34 @@ describe("a Cancel message with a text of its own", () => {
   });
 });
 
+describe("a warning with several text blocks", () => {
+  const now = new Date("2026-09-24T23:00:00Z");
+  const weaker = info({
+    expires: "2026-09-25T00:00:00Z",
+    severity: "Moderate",
+  });
+  const stronger = info({
+    expires: "2026-09-25T10:00:00Z",
+    headline: "Red warning",
+    sequence: 1,
+    severity: "Extreme",
+  });
+
+  it("opens with the most severe one in effect", () => {
+    const shown = toWarningDetail(alert({ info: [weaker, stronger] }), now);
+    expect(shown).toMatchObject({
+      headline: "Red warning",
+      severity: "Extreme",
+    });
+  });
+
+  it("does not open with one that has ended", () => {
+    const over = { ...stronger, expires: "2026-09-24T22:30:00Z" };
+    const shown = toWarningDetail(alert({ info: [over, weaker] }), now);
+    expect(shown?.severity).toBe("Moderate");
+  });
+});
+
 describe("hasWarningPage", () => {
   it("only Actual warnings have a page; drills do not", () => {
     expect(hasWarningPage("Actual")).toBe(true);

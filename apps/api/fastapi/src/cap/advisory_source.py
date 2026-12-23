@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import advisory_sources
 from src.advisory_sources import ActiveWarning
+from src.cap.leading import leading_info
+from src.utils.datetime import utc_now
 
 
 async def active_warnings(session: AsyncSession) -> list[ActiveWarning]:
@@ -16,10 +18,7 @@ async def active_warnings(session: AsyncSession) -> list[ActiveWarning]:
     alerts = await public_queries.public_latest_active(session=session)
     warnings = []
     for alert in alerts.data:
-        info = next(
-            (i for i in alert.info if i.language.lower().startswith("en")),
-            alert.info[0] if alert.info else None,
-        )
+        info = leading_info(alert.info, utc_now())
         if info is None:
             continue
         parameters: dict[str, str] = {}

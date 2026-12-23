@@ -123,6 +123,35 @@ describe("alert page", () => {
     expect(screen.getByText(NO_LONGER)).toBeVisible();
   });
 
+  it("never gives the instructions of an ended warning as advice for now", async () => {
+    const words = { instruction: "Leave the beach now." };
+    vi.mocked(fetchAlert).mockResolvedValue(
+      ok(alert({ lifecycle_state: "CANCELLED" }, words))
+    );
+    await renderPage();
+    expect(
+      screen.getByRole("heading", { name: "What the warning said to do" })
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "What was expected" })
+    ).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "What to do" })).toBeNull();
+  });
+
+  it.each([
+    ["a warning in effect", {}],
+    ["the own text of a Cancel message", { msg_type: "Cancel" }],
+  ])("gives %s as advice for now", async (_name, top) => {
+    vi.mocked(fetchAlert).mockResolvedValue(
+      ok(alert(top, { instruction: "Keep away from the river bank." }))
+    );
+    await renderPage();
+    expect(screen.getByRole("heading", { name: "What to do" })).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "What is happening" })
+    ).toBeVisible();
+  });
+
   it("treats a replaced warning as ended even before it expires", async () => {
     vi.mocked(fetchAlert).mockImplementation((identifier) =>
       Promise.resolve(

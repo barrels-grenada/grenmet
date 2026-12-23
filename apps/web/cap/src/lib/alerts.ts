@@ -1,6 +1,7 @@
 import type { CapAlertPublicView } from "@barrelsgd/api-client";
 import type { WarningLevel } from "@barrelsgd/gms/warning-levels";
 import {
+  leadingInfo,
   severityLevel,
   WARNING_LEVEL_LABEL,
   WARNING_SEVERITY_RANK,
@@ -77,15 +78,15 @@ function endedAtOf(
 }
 
 /**
- * Flattens a CAP alert to what a card shows. The English block wins when the
- * alert carries several languages; otherwise the first block is used. Returns
- * null for an alert with no info block, which has nothing to display.
+ * Flattens a CAP alert to what a card shows: the block that `leadingInfo`
+ * takes at `now`. Returns null for an alert with no info block, which has
+ * nothing to display.
  */
-export function toAlertView(alert: CapAlertPublicView): AlertView | null {
-  const infos = alert.info ?? [];
-  const info =
-    infos.find((candidate) => (candidate.language ?? "en").startsWith("en")) ??
-    infos[0];
+export function toAlertView(
+  alert: CapAlertPublicView,
+  now = new Date()
+): AlertView | null {
+  const info = leadingInfo(alert.info, now, alert.expired_at);
   if (!info) {
     return null;
   }
@@ -171,7 +172,7 @@ export function splitActive(
   now: Date
 ): ActiveSplit {
   const views = alerts
-    .map(toAlertView)
+    .map((alert) => toAlertView(alert, now))
     .filter((view): view is AlertView => view !== null)
     .filter((view) => view.status === "Actual" && isInForce(view, now));
   return { actual: sortBySeverity(views) };

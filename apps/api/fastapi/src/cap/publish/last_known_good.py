@@ -17,6 +17,7 @@ import httpx
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.cap.leading import leading_info
 from src.cap.models import CapJobEvent, CapStatus
 from src.cap.public_queries import public_latest_active
 from src.cap.schemas import CapAlertPublic
@@ -28,7 +29,7 @@ HTML_KEY = "alerts/last-known-good.html"
 
 
 def _alert_entry(alert: CapAlertPublic) -> dict[str, Any]:
-    info = alert.info[0] if alert.info else None
+    info = leading_info(alert.info, utc_now())
     return {
         "identifier": alert.identifier,
         "sent": alert.sent.isoformat(),

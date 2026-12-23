@@ -64,7 +64,7 @@ export default async function AlertPage({
   }
 
   const alert = result.data;
-  const baseView = toAlertView(alert);
+  const baseView = toAlertView(alert, now);
   if (!baseView) {
     notFound();
   }
@@ -129,30 +129,11 @@ export default async function AlertPage({
             <span className="text-gm-text-muted">Areas: </span>
             {view.areas.length > 0 ? view.areas.join("; ") : "Not specified"}
           </p>
-          <section aria-labelledby="what">
-            <h2
-              className="text-gm-heading text-heading-sm font-semibold"
-              id="what"
-            >
-              What is happening
-            </h2>
-            <p className="text-body mt-1 whitespace-pre-line">
-              {view.description}
-            </p>
-          </section>
-          {view.instruction ? (
-            <section aria-labelledby="do">
-              <h2
-                className="text-gm-heading text-heading-sm font-semibold"
-                id="do"
-              >
-                What to do
-              </h2>
-              <p className="text-body mt-1 whitespace-pre-line">
-                {view.instruction}
-              </p>
-            </section>
-          ) : null}
+          <AlertText
+            description={view.description}
+            forNow={!ended || view.msgType === "Cancel"}
+            instruction={view.instruction}
+          />
           <p className="text-body-sm text-gm-text-secondary">
             Issued by the Grenada Meteorological Service,{" "}
             {formatWhen(view.sent)} (Grenada time). Reference {view.identifier}.
@@ -180,6 +161,39 @@ export default async function AlertPage({
         className="text-body-sm text-gm-text-secondary"
       />
     </article>
+  );
+}
+
+/**
+ * What the alert says. The text of an ended warning is told as past, so nobody
+ * follows old instructions; a Cancel message's own text is for now.
+ */
+function AlertText({
+  description,
+  forNow,
+  instruction,
+}: {
+  description: string;
+  forNow: boolean;
+  instruction: string | null;
+}) {
+  return (
+    <>
+      <section aria-labelledby="what">
+        <h2 className="text-gm-heading text-heading-sm font-semibold" id="what">
+          {forNow ? "What is happening" : "What was expected"}
+        </h2>
+        <p className="text-body mt-1 whitespace-pre-line">{description}</p>
+      </section>
+      {instruction ? (
+        <section aria-labelledby="do">
+          <h2 className="text-gm-heading text-heading-sm font-semibold" id="do">
+            {forNow ? "What to do" : "What the warning said to do"}
+          </h2>
+          <p className="text-body mt-1 whitespace-pre-line">{instruction}</p>
+        </section>
+      ) : null}
+    </>
   );
 }
 

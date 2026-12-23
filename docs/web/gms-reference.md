@@ -144,7 +144,8 @@ src/app/
   text of its own has a page: grey, "Cancelled", its own instructions, the reason and
   a link to the warning; without a text its address opens the warning it cancels
   (`cancelledWarnings`). The text of a warning is chosen as the feed chooses it
-  (`primaryInfo`): a part that is over never stands for one still to come. A page that leaves the
+  (`leadingInfo` of `packages/gms`): the most severe part in effect, and a part that is
+  over never stands for one still to come. A page that leaves the
   menu but still redirects goes into `RETIRED_MENU_PAGES` in
   `packages/gms/src/link-recognition.ts`, so a stored CMS link stays a page and
   not a warning identifier.

@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.cap.leading import leading_info
 from src.cap.models import (
     CapAlert,
     CapArea,
@@ -21,6 +22,7 @@ from src.cap.models import (
 from src.config import settings
 from src.subscriptions.constants import CAP_ALERTS_LIST_KEY
 from src.subscriptions.service import site_url
+from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
 
 _GRENADA = GRENADA
@@ -70,13 +72,8 @@ def cap_link(identifier: str) -> str:
 
 
 async def _info_for(session: AsyncSession, alert_id: uuid.UUID) -> CapInfo | None:
-    return (
-        await session.scalars(
-            select(CapInfo)
-            .where(CapInfo.alert_id == alert_id)
-            .order_by(CapInfo.sequence)
-        )
-    ).first()
+    infos = await session.scalars(select(CapInfo).where(CapInfo.alert_id == alert_id))
+    return leading_info(infos.all(), utc_now())
 
 
 async def referenced_alert(session: AsyncSession, alert: CapAlert) -> CapAlert | None:

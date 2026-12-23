@@ -1,6 +1,9 @@
+from datetime import datetime
 from typing import Any
 
-from src.cap.schemas import CapAlertPublic, CapAreaPublic
+from src.cap.leading import has_ended
+from src.cap.schemas import CapAlertPublic, CapAreaPublic, CapInfoPublic
+from src.utils.datetime import utc_now
 
 
 def circle_values(
@@ -18,24 +21,32 @@ def circle_values(
     return lat, lon, radius
 
 
-def alerts_to_feature_collection(alerts: list[CapAlertPublic]) -> dict[str, Any]:
+def alerts_to_feature_collection(
+    alerts: list[CapAlertPublic], *, now: datetime | None = None
+) -> dict[str, Any]:
+    """Every area with the text and level of its own block; ended blocks are left out."""
+    instant = now or utc_now()
     features: list[dict[str, Any]] = []
     for alert in alerts:
         for info in alert.info:
+            if has_ended(info, instant):
+                continue
             for area in info.areas:
-                features.extend(_area_features(alert, area))
+                features.extend(_area_features(alert, info, area))
     return {"type": "FeatureCollection", "features": features}
 
 
-def _area_features(alert: CapAlertPublic, area: CapAreaPublic) -> list[dict[str, Any]]:
+def _area_features(
+    alert: CapAlertPublic, info: CapInfoPublic, area: CapAreaPublic
+) -> list[dict[str, Any]]:
     properties = {
         "id": str(alert.id),
         "identifier": alert.identifier,
-        "headline": alert.info[0].headline if alert.info else alert.identifier,
-        "event": alert.info[0].event if alert.info else None,
-        "severity": alert.info[0].severity.value if alert.info else None,
-        "urgency": alert.info[0].urgency.value if alert.info else None,
-        "certainty": alert.info[0].certainty.value if alert.info else None,
+        "headline": info.headline,
+        "event": info.event,
+        "severity": info.severity.value,
+        "urgency": info.urgency.value,
+        "certainty": info.certainty.value,
         "areaDesc": area.area_desc,
         "xmlUrl": alert.xml_url,
     }

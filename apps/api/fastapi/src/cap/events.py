@@ -13,7 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events
 from src.models import BaseModel, UtcDateTime
+from src.utils.datetime import utc_now
 
+from .leading import leading_info
 from .models import CapMessageType, CapScope, CapStatus
 from .schemas import CapAlertPublic
 
@@ -60,11 +62,7 @@ async def publish_alert_step(
     ):
         return False
     name, key = step
-    source = (
-        alert.info[0]
-        if alert.info
-        else (about.info[0] if about and about.info else None)
-    )
+    source = leading_info(alert.info or (about.info if about else []), utc_now())
     area = source.areas[0].area_desc if source and source.areas else None
     reference = (
         alert.references[0].identifier

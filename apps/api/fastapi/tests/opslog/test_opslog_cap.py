@@ -190,6 +190,30 @@ async def test_publishing_and_cancelling_an_actual_alert_publishes_cap_events(
     assert data["note"] == "Issued in error"
 
 
+async def test_a_cap_event_tells_the_most_severe_block(db_async: AsyncSession) -> None:
+    user = await make_user(db_async, superuser=True)
+    weaker = {**_VALID_PAYLOAD_DICT["info"][0], "severity": "Moderate"}
+    stronger = {
+        **_VALID_PAYLOAD_DICT["info"][0],
+        "severity": "Extreme",
+        "headline": "Red heavy rain warning",
+    }
+    alert_id = await _publish(db_async, user, info=[weaker, stronger])
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert_id,
+        payload=CapAlertAction(note="Issued in error"),
+    )
+    for name in ("cap.alert_issued", "cap.alert_cancelled"):
+        (row,) = await _event_rows(db_async, name)
+        data = row.payload["data"]
+        assert (data["severity"], data["headline"]) == (
+            "Extreme",
+            "Red heavy rain warning",
+        )
+
+
 async def test_a_test_alert_publishes_no_cap_event(db_async: AsyncSession) -> None:
     user = await make_user(db_async, superuser=True)
     await _publish(db_async, user, status="Test")

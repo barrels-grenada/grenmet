@@ -9,9 +9,11 @@ from urllib.parse import quote
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.cap.leading import leading_info
 from src.subscriptions import newsletter
 from src.subscriptions import service as subscriptions_service
 from src.subscriptions.constants import CAP_ALERTS_LIST_KEY
+from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
 
 
@@ -22,9 +24,9 @@ async def public_alerts(session: AsyncSession) -> list[newsletter.DigestAlert]:
     listing = await public_queries.public_latest_active(session=session)
     alerts: list[newsletter.DigestAlert] = []
     for alert in listing.data:
-        if not alert.info:
+        info = leading_info(alert.info, utc_now())
+        if info is None:
             continue
-        info = alert.info[0]
         encoded = quote(alert.identifier, safe="")
         alerts.append(
             newsletter.DigestAlert(

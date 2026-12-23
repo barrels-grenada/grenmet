@@ -55,6 +55,34 @@ describe("toAlertView", () => {
   });
 });
 
+describe("a warning with two areas that end at different times", () => {
+  const ends = (hour: number) => `2026-10-18T${hour}:00:00Z`;
+  const both = () => {
+    const [weaker] = alert("a", { expires: ends(16), severity: "Moderate" })
+      .info as object[];
+    const [stronger] = alert("a", {
+      areas: [{ area_desc: "Carriacou" }],
+      expires: ends(18),
+      sequence: 1,
+      severity: "Extreme",
+    }).info as object[];
+    return alert("a", {}, { info: [weaker, stronger] });
+  };
+
+  it("shows the stronger one while both run, and after the weaker one has ended", () => {
+    for (const hour of [14, 17]) {
+      const { actual } = splitActive([both()], new Date(ends(hour)));
+      expect(actual.map((view) => [view.severity, view.areas])).toEqual([
+        ["Extreme", ["Carriacou"]],
+      ]);
+    }
+  });
+
+  it("is over when the last one has ended", () => {
+    expect(splitActive([both()], new Date(ends(18))).actual).toEqual([]);
+  });
+});
+
 describe("severity ordering", () => {
   it("puts the most severe, then most urgent, then newest first", () => {
     const views = [

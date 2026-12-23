@@ -22,7 +22,7 @@ function views(result: Feed | null): AlertView[] | null {
     return null;
   }
   return result.data
-    .map(toAlertView)
+    .map((alert) => toAlertView(alert))
     .filter((view): view is AlertView => view !== null);
 }
 

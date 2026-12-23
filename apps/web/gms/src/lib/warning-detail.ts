@@ -3,6 +3,7 @@ import type {
   CapCertainty,
   CapInfoPublic,
 } from "@barrelsgd/api-client";
+import { leadingInfo } from "@barrelsgd/gms/warning-levels";
 
 const GRENADA_TIME = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -61,40 +62,6 @@ export function warningHref(identifier: string): string {
  */
 export function hasWarningPage(status: string): boolean {
   return status === "Actual";
-}
-
-const isPast = (iso: string | null | undefined, at: number) =>
-  Boolean(iso) && new Date(iso ?? "").getTime() <= at;
-
-/**
- * The info block the public reads, chosen as the warnings feed chooses it
- * (`select_public_warnings`): not over, then already started, then English, then
- * authored order. A page must never give the instructions of a block that is over while
- * another one still counts. A warning that was withdrawn is read as at that moment.
- */
-export function primaryInfo(
-  alert: CapAlertPublicView,
-  now: Date
-): CapInfoPublic | null {
-  const withdrawn = alert.expired_at
-    ? new Date(alert.expired_at).getTime()
-    : Number.POSITIVE_INFINITY;
-  const at = Math.min(withdrawn, now.getTime());
-  const rank = (info: CapInfoPublic) => [
-    Number(isPast(info.expires, at)),
-    Number(Boolean(info.effective) && !isPast(info.effective, at)),
-    Number(!(info.language ?? "en").toLowerCase().startsWith("en")),
-    info.sequence,
-  ];
-  const [first] = [...(alert.info ?? [])].sort((a, b) => {
-    const other = rank(b);
-    return (
-      rank(a)
-        .map((value, index) => value - (other[index] ?? 0))
-        .find((difference) => difference !== 0) ?? 0
-    );
-  });
-  return first ?? null;
 }
 
 /**
@@ -181,7 +148,7 @@ export function toWarningDetail(
   alert: CapAlertPublicView,
   now = new Date()
 ): WarningDetail | null {
-  const info = primaryInfo(alert, now);
+  const info = leadingInfo(alert.info, now, alert.expired_at);
   if (!info) {
     return null;
   }
@@ -234,7 +201,7 @@ export function recentlyEnded(
       if (alert.replaced_by_identifier || alert.msg_type === "Cancel") {
         return [];
       }
-      const info = primaryInfo(alert, now);
+      const info = leadingInfo(alert.info, now, alert.expired_at);
       const end =
         alert.expired_at ??
         naturalEndAt(alert, now) ??

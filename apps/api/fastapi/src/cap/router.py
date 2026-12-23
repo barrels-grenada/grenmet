@@ -21,6 +21,7 @@ from src.cap import (
 )
 from src.cap.geo import alerts_to_feature_collection
 from src.cap.gmspro_router import router as gmspro_router
+from src.cap.leading import leading_info
 from src.cap.models import CapLifecycleState, CapMessageType, CapStatus
 from src.cap.profile_draft_router import router as profile_draft_router
 from src.cap.schemas import (
@@ -76,6 +77,7 @@ from src.models import ApiError, ValidationErrorResponse
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 from src.rate_limit import limiter
+from src.utils.datetime import utc_now
 
 router = APIRouter(prefix="/cap", tags=["cap"])
 router.include_router(profile_draft_router)
@@ -1348,7 +1350,7 @@ def _rss_xml(alerts: list[CapAlertPublic]) -> str:
     ).text = "Active CAP alerts and recent cancellation messages"
 
     for alert in alerts:
-        first_info = alert.info[0] if alert.info else None
+        first_info = leading_info(alert.info, utc_now())
         item = ET.SubElement(channel, "item")
         if alert.msg_type == CapMessageType.CANCEL:
             referenced = (

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { WarningLevel, WarningSeverity } from "./warning-levels";
 import {
+  leadingInfo,
   severityLevel,
   WARNING_LEVEL_COLOUR_NAME,
   WARNING_LEVEL_GUIDANCE,
@@ -128,5 +129,67 @@ describe("warningLevelHeading", () => {
     expect(warningLevelHeading("none")).toBe("No active alerts");
     expect(warningLevelHeading("not-stated")).toBe("Severity not stated");
     expect(warningLevelHeading("unknown")).toBe("Status unavailable");
+  });
+});
+
+describe("leadingInfo (the block people read first)", () => {
+  const NOW = new Date("2026-10-18T14:00:00Z");
+  const block = (name: string, changes: Record<string, unknown> = {}) => ({
+    expires: "2026-10-18T16:00:00Z",
+    language: "en",
+    name,
+    sequence: 0,
+    severity: "Moderate" as WarningSeverity,
+    ...changes,
+  });
+  const first = (...blocks: ReturnType<typeof block>[]) =>
+    leadingInfo(blocks, NOW)?.name;
+
+  it("takes the most severe block that still runs", () => {
+    const red = block("red", { sequence: 1, severity: "Extreme" });
+    const over = block("over", {
+      expires: "2026-10-18T14:00:00Z",
+      severity: "Extreme",
+    });
+    expect(first(block("yellow"), over, red)).toBe("red");
+    expect(first(over, block("yellow"))).toBe("yellow");
+  });
+
+  it("keeps English before a stronger translation, and a started block before a later one", () => {
+    const french = block("fr", { language: "fr", severity: "Extreme" });
+    const later = block("later", {
+      effective: "2026-10-18T15:00:00Z",
+      severity: "Extreme",
+    });
+    expect(first(french, later, block("en"))).toBe("en");
+  });
+
+  it("puts an All Clear for one area after a block that still warns", () => {
+    const clear = block("clear", {
+      response_types: ["AllClear"],
+      severity: "Severe",
+    });
+    expect(first(clear, block("yellow", { sequence: 1 }))).toBe("yellow");
+    expect(first(clear)).toBe("clear");
+  });
+
+  it("reads a warning that was withdrawn as at that moment", () => {
+    const evening = block("evening", {
+      effective: "2026-10-18T13:00:00Z",
+      severity: "Extreme",
+    });
+    const blocks = [
+      evening,
+      block("noon", { expires: "2026-10-18T13:30:00Z" }),
+    ];
+    expect(leadingInfo(blocks, NOW)?.name).toBe("evening");
+    expect(leadingInfo(blocks, NOW, "2026-10-18T12:30:00Z")?.name).toBe("noon");
+    expect(leadingInfo(blocks, NOW, null)?.name).toBe("evening");
+  });
+
+  it("reads equal blocks in the written order and answers nothing for none", () => {
+    expect(first(block("b", { sequence: 1 }), block("a"))).toBe("a");
+    expect(leadingInfo([], NOW)).toBeNull();
+    expect(leadingInfo(undefined, NOW)).toBeNull();
   });
 });

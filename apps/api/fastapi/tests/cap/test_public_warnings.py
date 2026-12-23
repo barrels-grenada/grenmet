@@ -284,6 +284,23 @@ def test_active_language_selection_does_not_use_expired_first_info():
     )
 
 
+def test_the_most_severe_block_in_effect_is_the_one_shown():
+    weaker = info(sequence=0, severity="Moderate", expires=NOW + timedelta(hours=1))
+    stronger = info(sequence=1, severity="Extreme", expires=NOW + timedelta(hours=2))
+    ended = info(sequence=2, severity="Extreme", headline="Over", expires=NOW)
+    french = info(sequence=3, language="fr", severity="Extreme", headline="Vent")
+    clear = info(severity="Extreme", headline="Over here", response_types=["AllClear"])
+
+    def shown(*blocks):
+        result = service.select_public_warnings([alert(info=list(blocks))], NOW)
+        ((shown_alert,),) = [group.alerts for group in result.groups if group.alerts]
+        return shown_alert.severity, shown_alert.headline
+
+    assert shown(weaker, stronger, ended, french) == ("Extreme", "Gale winds")
+    assert shown(weaker, ended, french) == ("Moderate", "Gale winds")
+    assert shown(clear, weaker) == ("Moderate", "Gale winds")
+
+
 def test_an_update_shows_the_block_that_has_started_before_a_later_one():
     later = info(
         sequence=0,

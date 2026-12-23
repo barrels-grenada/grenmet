@@ -16,15 +16,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.cap.models import (
     CapAlert,
     CapArea,
+    CapCertainty,
     CapInfo,
     CapJobEvent,
     CapJobStatus,
     CapMessageType,
     CapReference,
+    CapUrgency,
 )
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS, PUBLISH_JOB_KINDS
 from src.email_config import email_settings
+from src.hazard_library.cap_codes import CapSeverity
 from src.notifications import service as notification_service
 from src.notifications.dispatch import _render_outbound
 from src.notifications.models import OutboundEmail, SuppressionReason
@@ -134,6 +137,31 @@ async def test_email_fans_out_to_confirmed_subscribers_only(
     assert mail.props["alertLink"].endswith(f"/alerts/{quote(ident, safe='')}")
     assert mail.props["capLink"].endswith(f"/api/cap/{quote(ident, safe='')}.xml")
     assert "/subscriptions/unsubscribe?token=" in mail.props["unsubscribeLink"]
+
+
+async def test_email_carries_the_most_severe_block(db_async: AsyncSession) -> None:
+    alert = await _add_published_alert(db_async)
+    ident = alert.identifier
+    db_async.add(
+        CapInfo(
+            alert_id=alert.id,
+            sequence=1,
+            event="Heavy rain",
+            urgency=CapUrgency.EXPECTED,
+            severity=CapSeverity.EXTREME,
+            certainty=CapCertainty.LIKELY,
+            headline="Red heavy rain warning",
+            description="Dangerous flooding expected.",
+        )
+    )
+    await db_async.commit()
+    await _subscriber(db_async)
+
+    await _run(db_async, alert, "publish.email")
+
+    (mail,) = await _mails(db_async, ident)
+    assert mail.subject == "Weather alert: Red heavy rain warning"
+    assert mail.props["severity"] == "Extreme"
 
 
 async def test_email_is_idempotent_per_alert_and_subscriber(

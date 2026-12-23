@@ -12,17 +12,20 @@ SENT = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)
 SESSION = cast("AsyncSession", SimpleNamespace())
 
 
-def _info(language, event, parameters=()):
+def _info(language, event, parameters=(), *, sequence=0, severity="Severe"):
     return SimpleNamespace(
+        id=event,
+        sequence=sequence,
         language=language,
         event=event,
         certainty="Likely",
-        severity="Severe",
+        severity=severity,
         description="d",
         instruction="i",
         onset=None,
         effective=None,
         expires=None,
+        response_types=[],
         parameters=[
             SimpleNamespace(value_name=name, value=value) for name, value in parameters
         ],
@@ -47,6 +50,22 @@ async def test_prefers_the_english_info_and_keeps_the_first_parameter(monkeypatc
     assert warning.event == "Heavy rain"
     assert warning.identifier == "gms-1"
     assert warning.parameters == {"a": "1", "b": "3"}
+
+
+async def test_gives_the_most_severe_block_of_a_warning(monkeypatch):
+    blocks = [
+        _info("en", "Yellow part", severity="Moderate"),
+        _info("en", "Red part", sequence=1, severity="Extreme"),
+    ]
+
+    async def latest(**_):
+        return SimpleNamespace(
+            data=[SimpleNamespace(identifier="gms-1", sent=SENT, info=blocks)]
+        )
+
+    monkeypatch.setattr(public_queries, "public_latest_active", latest)
+    [warning] = await advisory_source.active_warnings(SESSION)
+    assert (warning.event, warning.severity) == ("Red part", "Extreme")
 
 
 def test_register_installs_the_source(monkeypatch):

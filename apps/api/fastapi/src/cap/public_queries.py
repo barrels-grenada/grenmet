@@ -14,6 +14,7 @@ from src.cap.exceptions import (
     CapAlertNotFoundError,
     CapSnapshotNotFoundError,
 )
+from src.cap.leading import SEVERITY_ORDER, has_ended, has_started, leading_info
 from src.cap.levels import read_level
 from src.cap.mapping import (
     _alert_selectinload_options,
@@ -33,7 +34,6 @@ from src.cap.models import (
 from src.cap.schemas import (
     CapAlertListPublic,
     CapAlertPublic,
-    CapInfoPublic,
     PublicWarnings,
 )
 from src.cap.transitions import ENDED_STATES, EVER_PUBLISHED_STATES
@@ -273,14 +273,6 @@ WARNINGS_FEED_STATUSES = frozenset(
 )
 
 
-def _has_started(info: CapInfo | CapInfoPublic, instant: datetime) -> bool:
-    return info.effective is None or _as_naive(info.effective) <= instant
-
-
-def _has_ended(info: CapInfo | CapInfoPublic, instant: datetime) -> bool:
-    return info.expires is not None and _as_naive(info.expires) <= instant
-
-
 async def _updates_taking_over(
     *, session: AsyncSession, update_ids: Collection[UUID]
 ) -> frozenset[UUID]:
@@ -318,8 +310,8 @@ async def _updates_taking_over(
                 if earlier.expired_at is None:
                     continue
                 at = _as_naive(earlier.expired_at)
-                blocks = [b for b in earlier.info_blocks if not _has_ended(b, at)]
-                if any(_has_started(block, at) for block in blocks):
+                blocks = [b for b in earlier.info_blocks if not has_ended(b, at)]
+                if any(has_started(block, at) for block in blocks):
                     taking_over.add(update_id)
                 elif blocks and earlier.msg_type == CapMessageType.UPDATE:
                     further.add((update_id, earlier.id))
@@ -350,7 +342,6 @@ def select_public_warnings(
         PublicWarningGroup(name=name, alerts=[]) for name, _ in PUBLIC_HAZARD_GROUPS
     ]
     other = PublicWarningGroup(name="Other warnings", alerts=[])
-    order = {"Extreme": 0, "Severe": 1, "Moderate": 2, "Minor": 3, "Unknown": 4}
     for alert in alerts:
         if (
             alert.scope != CapScope.PUBLIC
@@ -363,20 +354,12 @@ def select_public_warnings(
         candidates = [
             info
             for info in alert.info
-            if (alert.id in taking_over or _has_started(info, instant))
-            and not _has_ended(info, instant)
+            if (alert.id in taking_over or has_started(info, instant))
+            and not has_ended(info, instant)
         ]
-        if not candidates:
+        info = leading_info(candidates, instant)
+        if info is None:
             continue
-        info = min(
-            candidates,
-            key=lambda item: (
-                not _has_started(item, instant),
-                not item.language.lower().startswith("en"),
-                item.sequence,
-                str(item.id),
-            ),
-        )
         product, colour = read_level(info.parameters)
         warning = PublicWarning(
             identifier=alert.identifier,
@@ -403,7 +386,7 @@ def select_public_warnings(
         groups.append(other)
     for group in groups:
         group.alerts.sort(
-            key=lambda item: (order[item.severity.value], item.identifier)
+            key=lambda item: (SEVERITY_ORDER[item.severity], item.identifier)
         )
     return PublicWarnings(
         as_of=now,
@@ -457,7 +440,7 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
         for alert in alerts
         if alert.msg_type == CapMessageType.UPDATE
         and not any(
-            _has_started(info, now) and not _has_ended(info, now) for info in alert.info
+            has_started(info, now) and not has_ended(info, now) for info in alert.info
         )
     ]
     return select_public_warnings(

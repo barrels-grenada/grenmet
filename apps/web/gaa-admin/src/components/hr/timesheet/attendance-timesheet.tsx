@@ -378,7 +378,7 @@ export function AttendanceTimesheet() {
             rel="noopener noreferrer"
             target="_blank"
           >
-            View weekly Python PDF
+            View weekly time sheet (PDF)
           </a>
           <p className="text-sm">
             Sunday {week.data.period_start} to Saturday {week.data.period_end} ·

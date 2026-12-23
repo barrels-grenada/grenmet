@@ -27,6 +27,7 @@ import {
   SECTORS_PARAMETER,
   sectorParameters,
 } from "./cap/cap-levels";
+import { grenadaInputNow, grenadaInputToIso } from "./dissemination";
 
 /**
  * The desk editor's form, and the conversions between it and the API. Pure:
@@ -155,23 +156,14 @@ export function emptyForm(
   };
 }
 
-function pad(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-/** A saved UTC instant as a datetime-local value in the browser's time zone. */
-export function toLocalInput(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-/** datetime-local (browser local time) to the UTC ISO string the API expects. */
-export function toIsoOrNull(local: string): string | null {
-  if (!local) return null;
-  const date = new Date(local);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+/**
+ * A saved instant as the value of a time field. The fields hold Grenada time on
+ * every computer: a warning must not end at another hour because the computer
+ * is set to another zone.
+ */
+function grenadaInput(iso: string | null | undefined): string {
+  const date = new Date(iso ?? Number.NaN);
+  return Number.isNaN(date.getTime()) ? "" : grenadaInputNow(date);
 }
 
 function parameterValue(
@@ -303,14 +295,14 @@ export function formFromAlert(
         certainty: first?.certainty ?? "Unknown",
         contact: first?.contact ?? "",
         description: first?.description ?? "",
-        effective: toLocalInput(first?.effective),
+        effective: grenadaInput(first?.effective),
         event: first?.event ?? "",
-        expires: toLocalInput(first?.expires),
+        expires: grenadaInput(first?.expires),
         headline: first?.headline ?? "",
         instruction: first?.instruction ?? "",
         language: first?.language ?? "en",
         note: alert.note ?? "",
-        onset: toLocalInput(first?.onset),
+        onset: grenadaInput(first?.onset),
         scope: alert.scope,
         senderName: first?.sender_name ?? "",
         severity: first?.severity ?? "Unknown",
@@ -395,13 +387,13 @@ function buildInfo(
     certainty: fields.certainty,
     contact: fields.contact.trim() || null,
     description: fields.description.trim(),
-    effective: toIsoOrNull(fields.effective),
+    effective: grenadaInputToIso(fields.effective),
     event: fields.event.trim(),
-    expires: toIsoOrNull(fields.expires),
+    expires: grenadaInputToIso(fields.expires),
     headline: fields.headline.trim(),
     instruction: fields.instruction.trim() || null,
     language: fields.language.trim() || "en",
-    onset: toIsoOrNull(fields.onset),
+    onset: grenadaInputToIso(fields.onset),
     parameters: [
       ...(form.product
         ? levelParameters(catalogue, form.product, form.colour)

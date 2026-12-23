@@ -7,12 +7,14 @@ import {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { notSentMessage } from "@barrelsgd/ui/lib/not-sent";
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { useId, useState } from "react";
 import { SignInAgainForm } from "@/components/sign-in-again-form";
 import { ensureSameOriginApiClient } from "@/lib/api-client-setup";
 import { needsFreshSignIn, passkeyDate, passkeyKind } from "@/lib/passkeys";
+import { createPanelQueryClient } from "@/lib/query-client";
 
 // The browser calls /api/v1/* on this host; the proxy adds the session token.
 ensureSameOriginApiClient();
@@ -62,10 +64,12 @@ function PasskeyRow({
       onChanged(saved);
       setMode("view");
       onNotice({ tone: "success", text: `Renamed to "${saved.nickname}".` });
-    } catch {
+    } catch (error) {
       onNotice({
         tone: "error",
-        text: "The passkey could not be renamed. Try again.",
+        text:
+          notSentMessage(error) ??
+          "The passkey could not be renamed. Try again.",
       });
     }
   }
@@ -88,7 +92,9 @@ function PasskeyRow({
       setMode("view");
       onNotice({
         tone: "error",
-        text: "The passkey could not be removed. Try again.",
+        text:
+          notSentMessage(error) ??
+          "The passkey could not be removed. Try again.",
       });
     }
   }
@@ -285,7 +291,7 @@ export function PasskeysSection(props: {
   readonly addUrl: string;
   readonly initial: PasskeyPublic[];
 }) {
-  const [client] = useState(() => new QueryClient());
+  const [client] = useState(createPanelQueryClient);
   return (
     <QueryClientProvider client={client}>
       <PasskeysList {...props} />

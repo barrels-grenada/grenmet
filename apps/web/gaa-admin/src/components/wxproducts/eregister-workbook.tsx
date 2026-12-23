@@ -7,6 +7,7 @@ import type {
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import {
   CircleAlert,
@@ -33,7 +34,17 @@ interface Station {
 type ValidationIssue = SynopValidationIssue;
 type Status = "idle" | "checking" | "valid" | "invalid" | "error";
 /** "unchanged": the hour is already approved with these values; nothing was saved. */
-type SaveStatus = "idle" | "saving" | "saved" | "unchanged" | "error";
+export type SaveStatus =
+  | "idle"
+  | "saving"
+  | "saved"
+  | "unchanged"
+  | "rejected"
+  /** The check before saving gave no answer. */
+  | "unchecked"
+  /** Pressed without signal: nothing left this page. */
+  | "offline"
+  | "error";
 
 /** Save and approve in one step; notes (warnings) ask for a confirmation first. */
 export interface ApprovalController {
@@ -676,6 +687,32 @@ export function ERegisterWorkbook({
             <p className="text-muted-foreground text-xs" role="status">
               This hour is already approved with these values. Nothing was
               changed.
+            </p>
+          )}
+          {saveStatus === "rejected" && (
+            <p className="text-destructive text-xs" role="alert">
+              The entry for this hour was rejected in the meantime, so nothing
+              was saved. Ask why first. If your values are right, save again:
+              that makes a new entry.
+            </p>
+          )}
+          {saveStatus === "unchecked" && (
+            <p className="text-destructive text-xs" role="alert">
+              Not saved: the checks could not run. What you typed is still here.
+              Try again.
+            </p>
+          )}
+          {/* A check that was only asked for; an approval says it in its own words. */}
+          {validationStatus === "error" &&
+            saveStatus === "idle" &&
+            approval?.status !== "error" && (
+              <p className="text-destructive text-xs" role="alert">
+                The checks could not run. Try again.
+              </p>
+            )}
+          {saveStatus === "offline" && (
+            <p className="text-destructive text-xs" role="alert">
+              {NOT_SENT}
             </p>
           )}
           {saveStatus === "error" && (

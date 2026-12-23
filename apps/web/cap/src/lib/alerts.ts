@@ -219,6 +219,24 @@ export interface ActiveSplit {
 }
 
 /**
+ * Of the parts still to come the first to start, the most severe only between equal
+ * starts, as `select_public_warnings` picks it. An All Clear only when none warns.
+ */
+function nextPart(info: readonly Info[], now: Date): Info | null {
+  const toCome = info.filter(
+    (part) => !(hasStarted(part, now) || hasEnded(part, now))
+  );
+  const warns = toCome.filter((part) => partLevel(part) !== "all-clear");
+  const parts = warns.length > 0 ? warns : toCome;
+  const start = (part: Info) => Date.parse(part.effective ?? "");
+  const first = Math.min(...parts.map(start));
+  return partToTell(
+    parts.filter((part) => start(part) === first),
+    now
+  );
+}
+
+/**
  * The public API serves only Actual alerts on its alert feeds (#4299), so the
  * hub never shows drills; any other status that slips through is dropped here
  * rather than presented as a live warning. The feed also holds warnings that start
@@ -239,12 +257,7 @@ export function splitActive(
   };
   for (const alert of alerts.filter(({ status }) => status === "Actual")) {
     const current = partInEffect(alert.info, now);
-    const coming = partToTell(
-      alert.info?.filter(
-        (part) => !(hasStarted(part, now) || hasEnded(part, now))
-      ),
-      now
-    );
+    const coming = nextPart(alert.info ?? [], now);
     if (current) {
       add(actual, alert, current);
     }

@@ -8,6 +8,12 @@ centre, holds the report. Messages of small reports carry the report itself.
 Everything read here is untrusted. Only the one fixed address is asked: links inside a
 message are never followed. A source that cannot be read, is behind, or answers only in
 part raises ``ReplayError``: "could not look" is never "not there".
+
+The source names the usage policy of the Meteorological Service of Canada as its terms:
+https://eccc-msc.github.io/open-data/usage-policy/readme_en (the text is also at
+https://github.com/ECCC-MSC/open-data, ``docs/usage-policy``). It asks for a meaningful
+User-Agent, for no "no-cache" header, and to be told of 86,400 requests a day or more. One
+look is two requests.
 """
 
 import asyncio
@@ -61,8 +67,8 @@ def make_client() -> httpx.AsyncClient:
     )
 
 
-#: Uncompressed, so ``MAX_BYTES`` counts what arrives; and never an older answer.
-_AS_IS: Final = {"Accept-Encoding": "identity", "Cache-Control": "no-cache"}
+#: Uncompressed, so ``MAX_BYTES`` counts what arrives.
+_AS_IS: Final = {"Accept-Encoding": "identity"}
 
 
 def _stamp(moment: datetime) -> str:
@@ -153,6 +159,9 @@ async def cached_reports(
 
     ``topic`` is the ``cache/`` topic. Several caches announce one report, so equal
     reports count once. Raises ``ReplayError`` when the answer proves nothing.
+
+    Both periods end now. So each address is a new one, and no cache on the way can hand
+    over an older answer.
     """
     try:
         async with asyncio.timeout(LOOK_SECONDS):
@@ -179,7 +188,7 @@ async def cached_reports(
                     "limit": str(MAX_MESSAGES),
                     "wigos_station_identifier": wigos_id,
                     "topic": topic,
-                    "datetime": f"{_stamp(since)}/..",
+                    "datetime": f"{_stamp(since)}/{_stamp(now)}",
                 },
             )
     except TimeoutError as exc:

@@ -56,6 +56,17 @@ WEATHER = re.compile(
     rf"^(?P<int>[-+]|VC)?(?P<desc>MI|BC|PR|DR|BL|SH|TS|FZ)?"
     rf"(?P<ph>(?:{PRECIP})+|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)?$"
 )
+
+
+def is_weather(token: str) -> bool:
+    """A present weather group. Without a phenomenon only TS, VCTS and VCSH say
+    anything (``_check_weather``): a bare SH or VC does not."""
+    match = WEATHER.match(token)
+    if match is None:
+        return False
+    return bool(match["ph"]) or match["desc"] == "TS" or token == "VCSH"
+
+
 RECENT = re.compile(
     r"^RE(?:FZ(?:DZ|RA)|SH(?:RA|SN|GR|GS|PL|SG)|TS(?:RA|SN|GR|GS|PL|SG)?|"
     r"DZ|RA|SN|SG|PL|GR|GS|UP|BLSN|BLDU|BLSA|SS|DS|FC|VA)$"
@@ -315,30 +326,25 @@ def _check_rvr(r: _Report, token: str, match: re.Match[str]) -> int:
     return min(int(v) for _, v in values)
 
 
-def _check_weather(
-    r: _Report, token: str, match: re.Match[str], visibility: int | None
-) -> bool:
-    """Check one w'w' group; return True if it names a reduction (BR/FG/...)."""
+def _weather_fault(match: re.Match[str]) -> str | None:
+    """Why the parts of a w'w' group do not go together; ``None`` when they do."""
     intensity, desc, ph = match.group("int"), match.group("desc"), match.group("ph")
-    if not desc and not ph:
-        return False
     precip = re.findall(PRECIP, ph) if ph and re.fullmatch(f"(?:{PRECIP})+", ph) else []
-    bad: str | None = None
     if desc in ("MI", "BC", "PR") and ph != "FG":
-        bad = f"{desc} is used with FG only."
-    elif desc in ("DR", "BL") and ph not in ("DU", "SA", "SN", None):
-        bad = f"{desc} is used with DU, SA or SN."
-    elif desc in ("DR", "BL", "MI", "BC", "PR") and ph is None:
-        bad = f"{desc} needs a phenomenon after it."
-    elif desc == "SH" and not (
+        return f"{desc} is used with FG only."
+    if desc in ("DR", "BL") and ph not in ("DU", "SA", "SN", None):
+        return f"{desc} is used with DU, SA or SN."
+    if desc in ("DR", "BL", "MI", "BC", "PR") and ph is None:
+        return f"{desc} needs a phenomenon after it."
+    if desc == "SH" and not (
         (ph is None and intensity == "VC")
         or (
             precip
             and all(p in ("RA", "SN", "GR", "GS", "PL", "SG", "UP") for p in precip)
         )
     ):
-        bad = "SH goes with RA, SN, GR, GS, PL or SG (not DZ), or VCSH."
-    elif (
+        return "SH goes with RA, SN, GR, GS, PL or SG (not DZ), or VCSH."
+    if (
         desc == "TS"
         and ph is not None
         and not (
@@ -346,23 +352,43 @@ def _check_weather(
             and all(p in ("RA", "SN", "GR", "GS", "PL", "SG", "UP") for p in precip)
         )
     ):
-        bad = "TS is alone or with RA, SN, GR, GS, PL, SG."
-    elif desc == "FZ" and ph not in ("DZ", "RA", "FG", "UP"):
-        bad = "FZ goes with DZ, RA or FG."
-    elif intensity == "VC" and (
+        return "TS is alone or with RA, SN, GR, GS, PL, SG."
+    if desc == "FZ" and ph not in ("DZ", "RA", "FG", "UP"):
+        return "FZ goes with DZ, RA or FG."
+    if intensity == "VC" and (
         precip
         or ph in ("BR", "HZ", "FU", "DU", "SA", "SQ")
         or (ph is None and desc not in ("TS", "SH"))
     ):
-        bad = "VC goes with TS, SH, FG, FC, PO, VA, DS, SS, BLDU, BLSA or BLSN."
-    elif intensity == "VC" and desc in ("DR", "MI", "BC", "PR", "FZ"):
-        bad = "VC is not combined with this descriptor."
-    elif intensity in ("+", "-") and (
+        return "VC goes with TS, SH, FG, FC, PO, VA, DS, SS, BLDU, BLSA or BLSN."
+    if intensity == "VC" and desc in ("DR", "MI", "BC", "PR", "FZ"):
+        return "VC is not combined with this descriptor."
+    if intensity in ("+", "-") and (
         ph in ("BR", "FG", "FU", "VA", "DU", "SA", "HZ", "PO", "SQ")
         or (ph == "FC" and intensity == "-")
         or (ph is None and desc not in ("TS", "SH"))
     ):
-        bad = "Intensity (+ or -) applies to precipitation, TS, SH, FC, DS and SS."
+        return "Intensity (+ or -) applies to precipitation, TS, SH, FC, DS and SS."
+    return None
+
+
+def is_allowed_weather(token: str) -> bool:
+    """A present weather group that the coding rules allow.
+
+    ``is_weather`` also reads MIRA or VCRA, so that the check can say what is wrong
+    with it. What such a group means nobody can tell, so no score may use it."""
+    match = WEATHER.match(token)
+    return match is not None and is_weather(token) and _weather_fault(match) is None
+
+
+def _check_weather(
+    r: _Report, token: str, match: re.Match[str], visibility: int | None
+) -> bool:
+    """Check one w'w' group; return True if it names a reduction (BR/FG/...)."""
+    intensity, desc, ph = match.group("int"), match.group("desc"), match.group("ph")
+    if not desc and not ph:
+        return False
+    bad = _weather_fault(match)
     if bad:
         r.error("weather_combination", bad, token)
     if visibility is not None and not bad:
@@ -1068,6 +1094,13 @@ def _cross_checks(r: _Report, section: _Section) -> None:
 def _check_min_visibility(
     r: _Report, token: str, match: re.Match[str], prevailing: int
 ) -> None:
+    if not match.group(1).isdigit():
+        r.error(
+            "minvis_missing",
+            "Leave out a minimum visibility that was not measured.",
+            token,
+        )
+        return
     metres = int(match.group(1))
     if match.group(2) in (None, "NDV"):
         r.error(
@@ -1406,10 +1439,11 @@ class _Span:
 
 def _check_overlap(r: _Report, spans: list[_Span], new: _Span) -> None:
     """Two groups of one kind that state the same element at the same time leave the
-    reader to guess which applies. Each group is named once, with the first it overlaps:
-    a finding for every pair would let one long message fill the answer."""
+    reader to guess which applies. Each element is named once, with the first group it
+    overlaps: a finding for every pair would let one long message fill the answer."""
+    left = set(new.stated)
     for other in spans:
-        both = sorted(new.stated & other.stated)
+        both = sorted(left & other.stated)
         if (
             other.kind == new.kind
             and new.start < other.end
@@ -1422,7 +1456,9 @@ def _check_overlap(r: _Report, spans: list[_Span], new: _Span) -> None:
                 "a reader cannot tell which applies.",
                 new.name,
             )
-            break
+            left.difference_update(both)
+            if not left:
+                break
     spans.append(new)
 
 
@@ -1475,6 +1511,21 @@ def _validate_taf(
     groups = 0
     spans: list[_Span] = []
     prevailing = _change_state(base, NO_WEATHER)
+    latest = 0  # start of the latest group so far, in minutes
+
+    def check_order(name: str, start: int) -> None:
+        """TEMPO, BECMG and PROB groups alone say the same in any order."""
+        nonlocal latest
+        if start < latest and last_fm is not None:
+            r.warn(
+                "group_order",
+                "This group begins before one that is written before it. An FM group "
+                "ends every group written before it: enter the groups in order of time.",
+                name,
+            )
+        # Not one outside the validity: a day before it reads as a day of the next month.
+        if window and start < window[1] * 60:
+            latest = max(latest, start)
 
     def check_change(group: str, section: _Section, *, replaces: bool) -> None:
         nonlocal prevailing
@@ -1512,9 +1563,12 @@ def _validate_taf(
                         "FM time lies outside the TAF validity.",
                         token,
                     )
-                if last_fm is not None and start * 60 + minute <= last_fm:
+                begins = start * 60 + minute
+                before, last_fm = last_fm, begins
+                if before is not None and begins <= before:
                     r.error("fm_order", "FM groups follow in time order.", token)
-                last_fm = start * 60 + minute
+                else:
+                    check_order(token, begins)
             i = _taf_elements(r, tokens, i, section, base=False)
             _taf_complete(r, section, token)
             name = token
@@ -1539,6 +1593,8 @@ def _validate_taf(
             name = f"{group} {tokens[i]}" if TAF_PERIOD.match(tokens[i]) else group
             i += 1
             i = _taf_elements(r, tokens, i, section, base=False)
+            if start_hour is not None:
+                check_order(name, start_hour * 60)
             if start_hour is not None and end_hour is not None:
                 _check_overlap(
                     r,

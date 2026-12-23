@@ -8,10 +8,9 @@ export type SatelliteResult =
   | { status: "ok"; images: PublicSatelliteImage[] }
   | { status: "unavailable"; images: [] };
 
-/** Images shown on the page; the API already returns the newest per product. */
-export const MAX_SATELLITE_IMAGES = 6;
+const MODEL_SOURCE = "ECMWF";
 
-/** Latest GOES images from FastAPI. "unavailable" is never presented as "none". */
+/** Latest GOES images and ECMWF maps from FastAPI. "unavailable" is never presented as "none". */
 export async function fetchSatelliteLatest(): Promise<SatelliteResult> {
   try {
     const response = await fetch(endpoint("latest", "wxwatch"), {
@@ -28,7 +27,7 @@ export async function fetchSatelliteLatest(): Promise<SatelliteResult> {
     }
     return {
       status: "ok",
-      images: parsed.data.images.slice(0, MAX_SATELLITE_IMAGES),
+      images: parsed.data.images,
     };
   } catch (error) {
     reportError(error, "gms-satellite");
@@ -39,4 +38,86 @@ export async function fetchSatelliteLatest(): Promise<SatelliteResult> {
 /** The site's own URL for an image, so the browser never needs the API host. */
 export function satelliteImageSrc(image: Pick<PublicSatelliteImage, "id">) {
   return `/api/satellite/${image.id}`;
+}
+
+/** Wider than this is a full-size original of 10 to 30 MB: linked, never drawn in a page. */
+const MAX_WEB_WIDTH = 2000;
+
+export function isWebSize(image: Pick<PublicSatelliteImage, "width">) {
+  return typeof image.width === "number" && image.width <= MAX_WEB_WIDTH;
+}
+
+/** NOAA names a picture by its channel; readers get what it shows, clouds first. */
+const VIEWS: readonly [RegExp, string][] = [
+  [/GEOCOLOR/iu, "Clouds in true colour"],
+  [/taw[- ]13/iu, "Cloud tops in infrared"],
+  [/Dust/iu, "Saharan dust"],
+  [/GLM|EXTENT/iu, "Lightning"],
+  [/AirMass/iu, "Air mass"],
+  [/taw[- ]02/iu, "Visible clouds"],
+  [/taw[- ]08/iu, "Water vapour, high up"],
+  [/taw[- ]09/iu, "Water vapour, middle levels"],
+  [/taw[- ]10/iu, "Water vapour, lower levels"],
+];
+
+const viewIndex = (title: string) => {
+  const index = VIEWS.findIndex(([pattern]) => pattern.test(title));
+  return index === -1 ? VIEWS.length : index;
+};
+
+export function satelliteTitle(title: string): string {
+  return VIEWS[viewIndex(title)]?.[1] ?? title;
+}
+
+/** What to look for in a view, in one or two sentences; null when we have none. */
+const READINGS: readonly [RegExp, string][] = [
+  [
+    /GEOCOLOR/iu,
+    "By day, about what you would see from space. At night low cloud is tinted blue, and the city lights are drawn in.",
+  ],
+  [
+    /taw[- ]13/iu,
+    "Works day and night. The coloured patches are the highest, coldest cloud tops: the strongest showers and thunderstorms.",
+  ],
+  [
+    /Dust/iu,
+    "Saharan dust shows in pink and magenta. Thick, high cloud is dark red.",
+  ],
+  [
+    /GLM|EXTENT/iu,
+    "Flashes seen from above, in the clouds and to the ground. Brighter means more of them.",
+  ],
+];
+
+export function satelliteReading(title: string): string | null {
+  return READINGS.find(([pattern]) => pattern.test(title))?.[1] ?? null;
+}
+
+/** The satellite pictures only, clouds first. */
+export function satelliteViews(
+  images: PublicSatelliteImage[]
+): PublicSatelliteImage[] {
+  return images
+    .filter(({ source }) => source !== MODEL_SOURCE)
+    .sort((a, b) => viewIndex(a.title) - viewIndex(b.title));
+}
+
+/** A model map older than this no longer shows the present: nothing is drawn. */
+const MODEL_MAP_MAX_AGE_MS = 9 * 3_600_000;
+
+/** The ECMWF map of the wind or the waves for the present hours, if it is fresh. */
+export function modelMap(
+  images: PublicSatelliteImage[],
+  kind: "waves" | "wind",
+  now: Date = new Date()
+): PublicSatelliteImage | null {
+  const product = kind === "wind" ? "medium-wind-10m" : "medium-swh-mwd";
+  return (
+    images.find(
+      (image) =>
+        image.source === MODEL_SOURCE &&
+        image.product.startsWith(product) &&
+        now.getTime() - Date.parse(image.observed_at) <= MODEL_MAP_MAX_AGE_MS
+    ) ?? null
+  );
 }

@@ -3,6 +3,7 @@ import {
   allSidebarItems,
   HIDDEN_SIDEBAR_ITEM_IDS,
   NO_MENU_RIGHTS,
+  offNavSearchEntries,
   sidebarFor,
   sidebarItems,
   visibleSidebarGroups,
@@ -15,7 +16,6 @@ describe("sidebar visibility", () => {
   it("hides the non-GMS items from the sidebar", () => {
     const shown = ids(sidebarItems);
     for (const id of [
-      "calendar",
       "hr",
       "bus",
       "janitor",
@@ -82,14 +82,49 @@ describe("sidebar visibility", () => {
     }
   });
 
-  it("links Organisation settings to /roles (#4203)", () => {
-    const entry = sidebarItems
-      .flatMap((group) => group.items)
-      .find((item) => item.id === "organisation-settings");
-    expect(entry).toMatchObject({
-      title: "Organisation settings",
-      url: "/roles",
+  it("starts with the daily three, and reaches staff accounts by search", () => {
+    expect(sidebarItems[0]?.items.map((item) => item.title)).toEqual([
+      "Home",
+      "Human Resources",
+      "Calendar",
+    ]);
+    expect(offNavSearchEntries).toContainEqual(
+      expect.objectContaining({ label: "Staff accounts", url: "/users" })
+    );
+  });
+
+  it("lists the products in order, with one TAF entry", () => {
+    const products = sidebarItems.find((group) => group.label === "Products");
+    expect(products?.items.map((item) => item.title)).toEqual([
+      "wxRegister",
+      "WxWatch",
+      "Forecasts",
+      "TAF",
+      "Aviation warnings",
+      "Alerts",
+      "NHC Products",
+      "Climate & Data",
+    ]);
+    expect(products?.items.find((item) => item.id === "taf")).toMatchObject({
+      url: "/wxproducts/taf",
+      activePrefixes: ["/wxproducts/aviation"],
     });
+  });
+
+  it("keeps the pages that left the menu findable in search", () => {
+    expect(offNavSearchEntries.map((entry) => entry.url)).toEqual(
+      expect.arrayContaining(["/wxproducts/climate", "/wxproducts/aviation"])
+    );
+  });
+
+  it("keeps Organisation settings out of the menu and findable in search", () => {
+    expect(ids(allSidebarItems)).not.toContain("organisation-settings");
+    expect(offNavSearchEntries).toContainEqual(
+      expect.objectContaining({
+        label: "Organisation settings",
+        url: "/roles",
+      })
+    );
   });
 
   it("has no CAP entries: warnings are issued in the CAP desk (#2277)", () => {

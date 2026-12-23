@@ -8,7 +8,7 @@ import { hrAppHref } from "@/lib/hr-app-link";
 export const metadata: Metadata = {
   title: "Human Resources",
   description:
-    "Consolidated HR dashboard for the Grenada Meteorological Service — requests, roster and people in one place.",
+    "Approvals, requests, your next shift, leave and the team today.",
 };
 
 export default async function HrPage() {
@@ -17,6 +17,7 @@ export default async function HrPage() {
   const hrApp = hrAppHref(env.HR_APP_URL);
   return (
     <div className="space-y-4">
+      <HrDashboard data={data} />
       {hrApp ? (
         <p className="text-sm">
           HR is moving to its own site.{" "}
@@ -25,7 +26,6 @@ export default async function HrPage() {
           </a>
         </p>
       ) : null}
-      <HrDashboard data={data} />
     </div>
   );
 }

@@ -19,6 +19,7 @@ vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`redirect:${to}`);
   },
+  usePathname: () => "/alerts/one",
 }));
 
 const ORANGE_ACTIVE = /Orange · Be prepared/u;
@@ -320,6 +321,17 @@ describe("weather site warning page", () => {
     expect(document.querySelector("#other-areas")).toHaveTextContent(
       SOUTH_TIMES
     );
+  });
+
+  it("never says In effect now beside the time from which it is expected", async () => {
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert({}, { effective: null, onset: "2099-10-18T18:00:00Z" }),
+      status: "ok",
+    });
+    await renderPage();
+    expect(fact("Expected from")).toMatch(TWO);
+    expect(screen.queryByText("Starts")).toBeNull();
+    expect(screen.queryByText("In effect now")).toBeNull();
   });
 
   it("gives no second time when the hazard is expected from the start", async () => {

@@ -7,7 +7,7 @@ import { NOTE_KIND } from "./duty-note";
 import type { EditorialLink } from "./editorial-links";
 import { editorialLinksSchema } from "./editorial-links";
 import { grenadaToday } from "./grenada-day";
-import { bodyToText } from "./lexical";
+import { bodyToMarkdown, bodyToText } from "./lexical";
 import { isOnSite, publicWhere } from "./publication-window";
 import { feedRead } from "./reader-fields";
 
@@ -105,7 +105,9 @@ export function toArticle(collection: ArticleCollection, doc: Doc) {
     authorRole: (doc.authorRole as string | undefined) ?? null,
     format: (doc.format as string | undefined) ?? null,
     mediaUrl: (doc.mediaUrl as string | undefined) ?? null,
+    // Plain words for cards; the article page reads the marked-up copy.
     body: bodyToText(doc.body),
+    bodyMarkdown: bodyToMarkdown(doc.body),
     imageUrl: (image?.url as string | undefined) ?? null,
     imageAlt: (image?.alt as string | undefined) ?? null,
     imageCredit: (image?.credit as string | undefined) ?? null,

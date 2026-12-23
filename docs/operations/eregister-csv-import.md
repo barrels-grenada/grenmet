@@ -18,7 +18,11 @@ design notes are in `docs/api/eregister-reference.md` (Hourly sheet import).
 - Save each month as its own file, in Excel as "CSV UTF-8 (Comma delimited)". A file in
   another encoding is refused, and so is one with a row of fewer than 37 columns: the
   output names the row and nothing is saved. Excel can leave out empty cells at the end of
-  a row; type 0 in the last column (909) of that row and save again. Keep the
+  a row; type 0 in the last column (909) of that row and save again. Nothing may stand
+  to the right of that column (AK): the file is refused and the output names the row and
+  the column. Either the values of that row moved to the right, or somebody typed beside
+  the table. A file that was cut off ("unexpected end of data") is refused too: save it
+  again. Keep the
   files in the gitignored `temp-files/` folder or in `/private/`. Never commit a
   real sheet: the repository is public.
 - Run the importers on the host machine that holds the local database, with
@@ -40,7 +44,8 @@ uv run --frozen --package fast-back python scripts/import_cl1_synop.py \
 
 Without `--apply` nothing is saved. The output and the `--report` file list every
 issue: a row whose pressure and dry bulb are both empty or zero is an hour that
-was not observed; duplicate rows for one hour, values the register would refuse,
+was not observed; two or more rows for one hour (a row that holds nothing at all
+does not count), values the register would refuse,
 a typed cell with a fraction or text (a wind speed of 10.4), and a cloud layer with
 a form or a height but no amount block that hour.
 
@@ -49,10 +54,14 @@ a form or a height but no amount block that hour.
   (`other_month`): correct its date. If two months have the same number of rows, the whole
   file is refused and nothing is saved.
 - **Hours without a row.** The output lists the hours of that month that no row has. An
-  hour in this list beside an hour with two rows usually means a mistyped day. Correct it
-  before you save: the first of the two rows is saved, and that can be the wrong one.
+  hour in this list beside an hour with two rows usually means a mistyped day.
+- **Two rows for one hour.** None of them is saved, because nobody can say which one is
+  right. The output names the rows. Correct the day or the hour, or delete the wrong row,
+  and run again. A row counts also when it has no pressure and no dry bulb but holds
+  something else, such as a wind. Only a row that holds nothing at all does not.
 - **Warnings that a person must look at.** A sea level pressure of 0 in an observed hour is
-  stored as 1000.0 hPa. A layer height that no code has is stored as the nearest one. An
+  stored as 1000.0 hPa, and a dry bulb of 0 as 0.0 °C. A remark of more than 4000
+  characters is cut there. A layer height that no code has is stored as the nearest one. An
   hour that counts as not observed but holds other values is not saved.
 
 Read the report before going further. Fix the sheet or the decision, then repeat
@@ -63,8 +72,13 @@ that was not observed, a row whose time cannot be read, and an hour that no row 
 more). If an earlier import saved
 it, the output lists it under "Hours still in the register from an earlier import": those
 values stay, and a draft can still be approved. Correct the sheet and run again, or
-correct the hour in the register. If the register does not answer, the output says that
-this is not known; run it again before you save.
+correct the hour in the register. An hour in that list with "dated in another month" can be
+right: the sheet of that month may have saved it. If the register does not answer, the
+output says that this is not known; run it again before you save.
+
+An importer from before 23 December 2026 saved a row with a mistyped month under that month.
+Once its date is corrected in the sheet, the list no longer shows that wrong hour. Look in
+the register at the month that was typed by mistake, and reject that hour if it is a draft.
 
 When the dry run is clean, save the passing hours as drafts:
 
@@ -103,7 +117,8 @@ own drafts can be updated.
 
 ## Re-running and idempotency
 
-- A re-run refreshes only a draft the importer made and nobody has reviewed.
+- A re-run refreshes only a draft the importer made and nobody has reviewed. A
+  correction is never refreshed, also when its notes still name the import.
 - A value that the draft had and the sheet no longer has is removed from it. The output
   lists each one ("removed, the sheet has no value there now"), right after it saved the
   hour. Daily values stay, except the gust when the sheet has another wind indicator than

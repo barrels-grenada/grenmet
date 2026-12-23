@@ -109,19 +109,42 @@ describe("NAV_SECTIONS", () => {
     }
   });
 
-  it("lists the Tropical Weather Outlook with the Weather forecasts", () => {
-    const weather = NAV_SECTIONS.find((section) => section.href === "/weather");
-    const group = (heading: string) =>
-      weather?.groups
-        .find((entry) => entry.heading === heading)
-        ?.links.map((link) => link.href) ?? [];
-    expect(group("Forecasts")).toContain("/weather/tropics");
-    expect(group("Tropical weather")).not.toContain("/weather/tropics");
-    expect(group("Tropical weather")).toEqual([
-      "/weather/tropics/waves",
-      "/weather/tropics/season",
+  it("shows the public menu in the approved short groups", () => {
+    const headings = Object.fromEntries(
+      PUBLIC_NAV_SECTIONS.map((section) => [
+        section.label,
+        section.groups.map((group) => group.heading),
+      ])
+    );
+    expect(headings.Weather).toEqual([
+      "Forecasts",
+      "Right now",
+      "Tropical weather",
+      "Sun & sky",
     ]);
+    expect(headings.Marine).toEqual(["Forecasts", "Safety"]);
+    expect(headings.Climate).toEqual([
+      "Climate now",
+      "Grenada's climate",
+      "Data",
+    ]);
+    expect(headings["Learn & Explore"]).toEqual([
+      "News from the desk",
+      "Understand the weather",
+      "Weather history",
+      "Schools & kids",
+    ]);
+    expect(headings.About).toEqual(["About GMS", "Who we work with", "Help"]);
   });
+
+  it.each(["/services/aviation/metar-taf", "/climate/newsletter"])(
+    "keeps %s in the public menu",
+    (href) => {
+      expect(
+        PUBLIC_NAV_SECTIONS.flatMap(sectionLinks).map((link) => link.href)
+      ).toContain(href);
+    }
+  );
 
   it("gives every link a name and a description", () => {
     for (const section of NAV_SECTIONS) {
@@ -177,7 +200,6 @@ describe("NAV_SECTIONS", () => {
     expect(alerts?.groups.map((group) => group.heading)).toEqual([
       "In effect",
       "By hazard",
-      "GMS alerts",
       "How alerts work",
       "Prepare",
       "Get alerts",
@@ -186,6 +208,7 @@ describe("NAV_SECTIONS", () => {
       "/alerts",
       "/plan-your-week",
       "/alerts/past",
+      "/alerts/bulletins",
     ]);
   });
 
@@ -235,7 +258,10 @@ describe("NAV_SECTIONS", () => {
   // A page whose whole body is the not-yet-available notice (not a compact
   // notice inside an otherwise live page) must carry the Coming label.
   it("labels every placeholder-only page Coming", () => {
-    const placeholderOnly = placeholderOnlyRoutes(APP_DIR);
+    // METAR and TAF shows the notice only while no report is current.
+    const placeholderOnly = placeholderOnlyRoutes(APP_DIR).filter(
+      (route) => route !== "/services/aviation/metar-taf"
+    );
     const unlabelled = NAV_SECTIONS.flatMap((section) =>
       sectionLinks(section).filter(
         (link) =>
@@ -262,6 +288,7 @@ describe("visibleNavSections", () => {
   it("drops every Coming and planned link, and groups and sections left empty", () => {
     const sections: NavSection[] = [
       {
+        brief: "Test",
         blurb: "",
         featured: { kind: "alerts" },
         href: "/a",
@@ -283,6 +310,7 @@ describe("visibleNavSections", () => {
         ],
       },
       {
+        brief: "Test",
         blurb: "",
         featured: { kind: "alerts" },
         href: "/b",

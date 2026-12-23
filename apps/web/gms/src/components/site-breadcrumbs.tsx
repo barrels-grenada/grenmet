@@ -5,7 +5,6 @@ import {
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
-  BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@barrelsgd/ui/components/ui/breadcrumb";
 import type { Route } from "next";
@@ -15,37 +14,46 @@ import { Fragment } from "react";
 import { breadcrumbTrail } from "@/lib/breadcrumbs";
 
 /**
- * Section › Group › Page trail above every standing content page, derived from
- * NAV_SECTIONS (see `breadcrumbTrail`), so it always follows the navigation.
- * The wrapper keeps its top spacing when a page has no trail.
+ * Where a page belongs, on the navy band above its title: the section, large
+ * enough to tap, then the group. The page itself is not repeated, its title
+ * stands right below. Derived from NAV_SECTIONS (see `breadcrumbTrail`), so it
+ * always follows the navigation.
  */
 export function SiteBreadcrumbs() {
-  const trail = breadcrumbTrail(usePathname());
+  const above = breadcrumbTrail(usePathname()).filter(
+    ({ current }) => !current
+  );
+  // Two steps fit a phone's width: the section, and what this page sits in.
+  const trail = above.length > 2 ? [above[0], above.at(-1)] : above;
 
   return (
-    <div className="pt-4 lg:pt-6">
+    <div
+      className={`gm-band text-gm-text-inverse ${trail.length > 0 ? "pt-2 lg:pt-5" : "pt-4 sm:pt-6 lg:pt-10"}`}
+    >
       {trail.length > 0 && (
         <Breadcrumb>
-          <BreadcrumbList className="text-body-sm text-gm-text-secondary leading-body-sm">
-            {trail.map((crumb, index) => (
-              <Fragment key={`${crumb.href}-${crumb.label}`}>
-                {index > 0 && <BreadcrumbSeparator />}
-                <BreadcrumbItem>
-                  {crumb.current ? (
-                    <BreadcrumbPage className="text-gm-heading font-semibold">
-                      {crumb.label}
-                    </BreadcrumbPage>
-                  ) : (
+          <BreadcrumbList className="text-body leading-body text-gm-text-inverse">
+            {trail
+              .flatMap((crumb) => crumb ?? [])
+              .map((crumb, index) => (
+                <Fragment key={`${crumb.href}-${crumb.label}`}>
+                  {index > 0 && (
+                    <BreadcrumbSeparator className="text-gm-accent" />
+                  )}
+                  <BreadcrumbItem>
                     <BreadcrumbLink
-                      className="hover:text-gm-blue-ink inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+                      className={`hover:text-gm-accent focus-visible:ring-gm-accent inline-flex min-h-11 items-center rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 ${
+                        index === 0
+                          ? "text-body-base leading-body-base text-gm-accent font-bold"
+                          : "text-gm-text-inverse font-medium"
+                      }`}
                       render={<Link href={crumb.href as Route} />}
                     >
                       {crumb.label}
                     </BreadcrumbLink>
-                  )}
-                </BreadcrumbItem>
-              </Fragment>
-            ))}
+                  </BreadcrumbItem>
+                </Fragment>
+              ))}
           </BreadcrumbList>
         </Breadcrumb>
       )}

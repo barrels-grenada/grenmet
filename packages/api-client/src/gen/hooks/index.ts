@@ -3263,6 +3263,12 @@ export {
   hrGetAttendanceWeekPdfQueryOptions,
   useHrGetAttendanceWeekPdf,
 } from "./useHrGetAttendanceWeekPdf.js";
+export type { HrGetBlankFormPdfQueryKey } from "./useHrGetBlankFormPdf.js";
+export {
+  hrGetBlankFormPdfQueryKey,
+  hrGetBlankFormPdfQueryOptions,
+  useHrGetBlankFormPdf,
+} from "./useHrGetBlankFormPdf.js";
 export type { HrGetDepartmentRuleSetQueryKey } from "./useHrGetDepartmentRuleSet.js";
 export {
   hrGetDepartmentRuleSetQueryKey,

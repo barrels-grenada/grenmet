@@ -618,6 +618,7 @@ export { hrGetAbsenteeReports } from "./clients/hrGetAbsenteeReports.js";
 export { hrGetAttendanceReview } from "./clients/hrGetAttendanceReview.js";
 export { hrGetAttendanceWeek } from "./clients/hrGetAttendanceWeek.js";
 export { hrGetAttendanceWeekPdf } from "./clients/hrGetAttendanceWeekPdf.js";
+export { hrGetBlankFormPdf } from "./clients/hrGetBlankFormPdf.js";
 export { hrGetDepartmentRuleSet } from "./clients/hrGetDepartmentRuleSet.js";
 export { hrGetDepartmentRules } from "./clients/hrGetDepartmentRules.js";
 export { hrGetDepartmentTimesheets } from "./clients/hrGetDepartmentTimesheets.js";
@@ -4413,6 +4414,12 @@ export {
   hrGetAttendanceWeekPdfQueryOptions,
   useHrGetAttendanceWeekPdf,
 } from "./hooks/useHrGetAttendanceWeekPdf.js";
+export type { HrGetBlankFormPdfQueryKey } from "./hooks/useHrGetBlankFormPdf.js";
+export {
+  hrGetBlankFormPdfQueryKey,
+  hrGetBlankFormPdfQueryOptions,
+  useHrGetBlankFormPdf,
+} from "./hooks/useHrGetBlankFormPdf.js";
 export type { HrGetDepartmentRuleSetQueryKey } from "./hooks/useHrGetDepartmentRuleSet.js";
 export {
   hrGetDepartmentRuleSetQueryKey,
@@ -7502,6 +7509,8 @@ export type { BaseUnit } from "./models/BaseUnit.js";
 export { baseUnit } from "./models/BaseUnit.js";
 export type { BillingPortalSessionPublic } from "./models/BillingPortalSessionPublic.js";
 export type { BinaryFile } from "./models/BinaryFile.js";
+export type { BlankFormType } from "./models/BlankFormType.js";
+export { blankFormType } from "./models/BlankFormType.js";
 export type { BodyAuthLoginAccessToken } from "./models/BodyAuthLoginAccessToken.js";
 export type { BodyHrImportTerminalPunches } from "./models/BodyHrImportTerminalPunches.js";
 export type { BodyHrUploadDocument } from "./models/BodyHrUploadDocument.js";
@@ -7705,6 +7714,7 @@ export type { CapColourRulePublic } from "./models/CapColourRulePublic.js";
 export type { CapDeliveryChannelPublic } from "./models/CapDeliveryChannelPublic.js";
 export type { CapDeliveryChannelPublicPropertiesStatusEnum } from "./models/CapDeliveryChannelPublicPropertiesStatusEnum.js";
 export { capDeliveryChannelPublicPropertiesStatusEnum } from "./models/CapDeliveryChannelPublicPropertiesStatusEnum.js";
+export type { CapDeliveryRecipientsPublic } from "./models/CapDeliveryRecipientsPublic.js";
 export type { CapDeliveryViewPublic } from "./models/CapDeliveryViewPublic.js";
 export type { CapDisseminationCreate } from "./models/CapDisseminationCreate.js";
 export type { CapDisseminationCreatePropertiesChannelEnum } from "./models/CapDisseminationCreatePropertiesChannelEnum.js";
@@ -11896,6 +11906,7 @@ export {
   billingVoidInvoiceStatus422Schema,
 } from "./zod/billingVoidInvoiceSchema.js";
 export { binaryFileSchema } from "./zod/binaryFileSchema.js";
+export { blankFormTypeSchema } from "./zod/blankFormTypeSchema.js";
 export { bodyAuthLoginAccessTokenSchema } from "./zod/bodyAuthLoginAccessTokenSchema.js";
 export { bodyHrImportTerminalPunchesSchema } from "./zod/bodyHrImportTerminalPunchesSchema.js";
 export { bodyHrUploadDocumentSchema } from "./zod/bodyHrUploadDocumentSchema.js";
@@ -13333,6 +13344,7 @@ export {
 } from "./zod/capDeletePredefinedAreaSchema.js";
 export { capDeliveryChannelPublicPropertiesStatusEnumSchema } from "./zod/capDeliveryChannelPublicPropertiesStatusEnumSchema.js";
 export { capDeliveryChannelPublicSchema } from "./zod/capDeliveryChannelPublicSchema.js";
+export { capDeliveryRecipientsPublicSchema } from "./zod/capDeliveryRecipientsPublicSchema.js";
 export { capDeliveryViewPublicSchema } from "./zod/capDeliveryViewPublicSchema.js";
 export { capDisseminationCreatePropertiesChannelEnumSchema } from "./zod/capDisseminationCreatePropertiesChannelEnumSchema.js";
 export { capDisseminationCreateSchema } from "./zod/capDisseminationCreateSchema.js";
@@ -17592,6 +17604,20 @@ export {
   hrGetAttendanceWeekStatus409Schema,
   hrGetAttendanceWeekStatus422Schema,
 } from "./zod/hrGetAttendanceWeekSchema.js";
+export {
+  hrGetBlankFormPdfErrorSchema,
+  hrGetBlankFormPdfPathFormTypeSchema,
+  hrGetBlankFormPdfPathSchema,
+  hrGetBlankFormPdfQueryDepartmentIdSchema,
+  hrGetBlankFormPdfQuerySchema,
+  hrGetBlankFormPdfResponseSchema,
+  hrGetBlankFormPdfStatus200HeadersSchema,
+  hrGetBlankFormPdfStatus200Schema,
+  hrGetBlankFormPdfStatus401Schema,
+  hrGetBlankFormPdfStatus403Schema,
+  hrGetBlankFormPdfStatus404Schema,
+  hrGetBlankFormPdfStatus422Schema,
+} from "./zod/hrGetBlankFormPdfSchema.js";
 export {
   hrGetDepartmentRuleSetErrorSchema,
   hrGetDepartmentRuleSetPathDepartmentIdSchema,
@@ -25005,6 +25031,7 @@ export {
   wxproductsPreviewProductStatus401Schema,
   wxproductsPreviewProductStatus403Schema,
   wxproductsPreviewProductStatus422Schema,
+  wxproductsPreviewProductStatus503Schema,
 } from "./zod/wxproductsPreviewProductSchema.js";
 export {
   wxproductsProductRevisionPdfErrorSchema,

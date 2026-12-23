@@ -67,6 +67,10 @@ function ActivationDetails({
   const [error, setError] = useState<string | null>(null);
   // Locked while a link is made or waits for its code: what is shown is what is sent.
   const { locked, start } = useOneChange();
+  function sayFailed(message: string) {
+    if (stepUp.isGone()) toast.error(`${user.email}: ${message}`);
+    else setError(message);
+  }
   async function generate(afterStepUp = false) {
     setError(null);
     try {
@@ -79,13 +83,14 @@ function ActivationDetails({
     } catch (caught) {
       // Issuing a link needs a fresh two-step check (superuser-only action).
       if (isStepUpRequired(caught)) {
-        if (stepUp.isGone()) toast.info(notMadeMessage(user.email));
+        const notMade = notMadeMessage(user.email);
+        if (stepUp.isGone()) toast.info(notMade);
         else if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
-        else stepUp.ask(() => generate(true));
+        else stepUp.ask(() => generate(true), { notMade });
         return;
       }
       reportError(caught, "account-activation");
-      setError("Unable to issue a link. Refresh the account and try again.");
+      sayFailed("Unable to issue a link. Refresh the account and try again.");
     }
   }
   async function cancel() {
@@ -96,7 +101,7 @@ function ActivationDetails({
       await status.refetch();
     } catch (caught) {
       reportError(caught, "account-activation");
-      setError("Unable to revoke the link. Try again.");
+      sayFailed("Unable to revoke the link. Try again.");
     }
   }
   return (

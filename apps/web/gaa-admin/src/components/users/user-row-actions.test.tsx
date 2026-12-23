@@ -1,4 +1,4 @@
-import type { RolePublic, UserPublic } from "@barrelsgd/api-client";
+import type { UserPublic } from "@barrelsgd/api-client";
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -16,7 +16,10 @@ import {
   vi,
 } from "vitest";
 import { reportError } from "@/lib/report-error";
-import { REACTIVATE_STEP_UP_MESSAGE } from "./superuser-action-error";
+import {
+  REACTIVATE_STEP_UP_MESSAGE,
+  STEP_UP_CANCELLED_MESSAGE,
+} from "./superuser-action-error";
 import { UserRowActions } from "./user-row-actions";
 
 vi.mock("@barrelsgd/auth", () => ({
@@ -25,13 +28,13 @@ vi.mock("@barrelsgd/auth", () => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
-vi.mock("./manage-user-dialog", () => ({ ManageUserDialog: () => null }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("sonner", () => ({
+  toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
+}));
 
 const BASE = "http://localhost";
 const OPEN_ACTIONS = /open actions/iu;
-const ROLES: RolePublic[] = [];
 const INACTIVE: UserPublic = {
   id: "u-9",
   email: "holder@example.com",
@@ -60,17 +63,46 @@ async function reactivate() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
-      <UserRowActions roles={ROLES} row={{ name: "Hol Der", user: INACTIVE }} />
+      <UserRowActions row={{ name: "Hol Der", user: INACTIVE }} />
     </QueryClientProvider>
   );
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: OPEN_ACTIONS }));
   fireEvent.click(await screen.findByText("Reactivate account"));
+  return view;
 }
 
 describe("UserRowActions reactivation", () => {
+  it.each([
+    [
+      "its prompt is closed",
+      () => fireEvent.click(screen.getByRole("button", { name: "Close" })),
+      STEP_UP_CANCELLED_MESSAGE,
+    ],
+    [
+      "its row leaves the table",
+      (leave: () => void) => leave(),
+      "A change for holder was not made: it needs a fresh two-step check. Open the person again to make it.",
+    ],
+  ])("says once that nothing was changed when %s", async (_, end, words) => {
+    server.use(
+      http.patch(`${BASE}/api/v1/auth/users/u-9`, () =>
+        HttpResponse.json(
+          { detail: "Step-up required", code: "step_up_required" },
+          { status: 403 }
+        )
+      )
+    );
+    const { unmount } = await reactivate();
+    await screen.findByLabelText("Authenticator code");
+    end(unmount);
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledExactlyOnceWith(words)
+    );
+  });
+
   it("asks for the authenticator code on step_up_required and retries once", async () => {
     let patches = 0;
     server.use(
@@ -134,7 +166,7 @@ describe("UserRowActions reactivation", () => {
     await reactivate();
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        "Something went wrong. Try again."
+        "It is not known whether holder was reactivated: something went wrong. Check the account before you try again."
       )
     );
     expect(reportError).toHaveBeenCalled();

@@ -1,6 +1,6 @@
 ---
 name: teach
-description: Teach a concept in small paced lessons with hands-on commands. Use when the user wants to learn or understand a topic, says "explain", "teach me", "I don't understand", or "I am overwhelmed" — or to resume a previous learning topic.
+description: Use when the user wants to learn or understand a topic, says "explain", "teach me", "I don't understand", or "I am overwhelmed" — or to resume a previous learning topic. Teach a concept in small paced lessons with hands-on commands.
 argument-hint: "What do you want to learn?"
 ---
 

@@ -13,6 +13,7 @@ import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { invalidateKeys } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
 import {
@@ -22,6 +23,7 @@ import {
   notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
+import { rememberUser } from "./use-all-pages";
 import { useStepUpRetry } from "./use-step-up-retry";
 
 type CmsAccess = NonNullable<UserPublic["cms_access"]>;
@@ -68,9 +70,8 @@ export function CmsAccessControl({
     session.current = { open, stored };
     stepUp.cancel();
     if (!stored) {
-      if (open && stepUp.waiting) {
-        toast.info(cmsNotChangedMessage(user.username));
-      }
+      const say = open ? cmsNotChangedMessage : notMadeMessage;
+      if (stepUp.waiting) toast.info(say(user.username));
       return;
     }
     setCmsAccess(stored);
@@ -142,28 +143,32 @@ export function CmsAccessControl({
     const started = session.current;
     setCmsError(null);
     if (!(await isStillStored(started))) return;
+    const remember = rememberUser(queryClient);
     try {
-      await updateUserMutation.mutateAsync({
+      const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
         body: { cms_access: cmsAccess },
       });
       if (session.current === started) {
         session.current = { open, stored: cmsAccess };
       }
-      await queryClient.invalidateQueries({
-        queryKey: authGetUsersQueryKey({}),
-      });
-      await queryClient.invalidateQueries({
-        queryKey: authGetOnboardingStatusQueryKey({
-          path: { user_id: user.id },
-        }),
-      });
-      toast.success("CMS access updated. The user must sign in to CMS again.");
+      remember(changed, "cms_access");
+      await invalidateKeys(queryClient, [
+        authGetUsersQueryKey({}),
+        authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
+      ]);
+      toast.success(
+        `CMS access of ${user.username} updated. They must sign in to the CMS again.`
+      );
     } catch (error) {
       if (isStepUpRequired(error)) {
         if (isClosed() || session.current !== started) sayEnded();
         else if (afterStepUp) setCmsError(STEP_UP_AGAIN_MESSAGE);
-        else stepUp.ask(() => saveCmsAccess(true));
+        else {
+          stepUp.ask(() => saveCmsAccess(true), {
+            notMade: notMadeMessage(user.username),
+          });
+        }
         return;
       }
       reportError(error, "cms-access");

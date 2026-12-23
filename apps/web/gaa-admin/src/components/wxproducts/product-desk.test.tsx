@@ -21,6 +21,7 @@ vi.mock("./eregister-access", () => ({
 const PUBLICATION_CONFIRMATION = /checked the content/u;
 
 const OPEN_MARINE = /^Open Marine/u;
+const OPEN_MORNING = /^Open Morning Forecast/u;
 const ISSUE_DATE_LABEL = /Issue date and time/u;
 const FORECASTER_LABEL = /Forecaster on duty/u;
 const AREA_LABEL = /Area covered/u;
@@ -979,6 +980,49 @@ it("requires a revision note before withdrawing a published product", async () =
   });
   fireEvent.click(screen.getByRole("button", { name: "Withdraw publication" }));
   expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+});
+
+it("offers no copy of a withdrawn forecast when the list cannot be reloaded", async () => {
+  const published: StoredProduct = {
+    id: "9a517fe0-a25b-4f12-a2b4-eaaed8116014",
+    kind: "morning",
+    values: {
+      ...emptyProduct("morning", "2026-01-01"),
+      summary: "Withdrawn wording",
+    },
+    revision: 2,
+    publishedRevision: 2,
+    updatedAt: "2026-01-01T11:00:00Z",
+  };
+  actions.loadProductsAction
+    .mockResolvedValueOnce({ ok: true, products: [published] })
+    .mockResolvedValue({ ok: false, error: "Could not load saved products." });
+  actions.saveProductAction.mockResolvedValue({
+    ok: true,
+    product: { ...published, revision: 3, publishedRevision: null },
+  });
+  render(
+    <ProductDesk
+      description="Test desk."
+      kinds={["morning"]}
+      title="Forecasts"
+    />
+  );
+  await screen.findByRole("button", { name: START_FROM });
+  fireEvent.click(screen.getByRole("button", { name: OPEN_MORNING }));
+  fireEvent.change(screen.getByLabelText("Issue / revision note"), {
+    target: { value: "Issued in error" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Withdraw publication" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Confirm withdrawal" })
+  );
+  await screen.findByText("Could not load saved products.");
+
+  fireEvent.click(screen.getByRole("button", { name: "New Morning Forecast" }));
+
+  expect(screen.getByText("New draft")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: START_FROM })).toBeNull();
 });
 
 it("loads the revision history on request, lists each revision and reports a failed load", async () => {

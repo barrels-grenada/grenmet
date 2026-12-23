@@ -993,3 +993,33 @@ it("ignores a fill that answers after the copy", async () => {
     tide1Height: "",
   });
 });
+
+it("dates a copy by the day of the click on a desk left open past midnight", async () => {
+  // 28 December, 23:50 in Grenada.
+  vi.setSystemTime(new Date("2026-12-29T03:50:00Z"));
+  const source = emptyProduct("evening", "2026-12-28");
+  source.day2Weather = "Wording for 30 December.";
+  stored = [
+    {
+      id: "9a517fe0-a25b-4f12-a2b4-eaaed8116023",
+      kind: "evening",
+      values: source,
+      revision: 2,
+      publishedRevision: 2,
+      updatedAt: "2026-12-28T22:00:00Z",
+    },
+  ];
+  await open("evening");
+  const start = await screen.findByRole("button", { name: START_FROM });
+
+  vi.setSystemTime(new Date("2026-12-29T04:10:00Z"));
+  fireEvent.click(start);
+
+  expect(screen.getByText(EARLIER_NIGHT)).toBeInTheDocument();
+  expect((await saveDraft()).values).toMatchObject({
+    issuedAt: "2026-12-29T18:00",
+    day1Date: "2026-12-30",
+    day1Weather: "Wording for 30 December.",
+    day4Date: "2027-01-02",
+  });
+});

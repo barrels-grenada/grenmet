@@ -166,7 +166,7 @@ function startLabel(source: StoredProduct) {
     ? `Start from issue of ${issued}`
     : "Start from an earlier issue";
 }
-/** What a copied forecast left empty and how to fill it: two sentences at most. */
+/** What a copied forecast left empty and how to fill it: three sentences at most. */
 function copyNote(
   kind: ProductKind,
   fresh: ProductValues,
@@ -496,9 +496,10 @@ function ProductEditor({
    * be assessed afresh.
    */
   function startFromLastIssued(last: StoredProduct) {
+    // The date at the click: the desk may have stayed open past midnight.
     const fresh = withIssuer(
       kind,
-      emptyProduct(kind, issueDate),
+      emptyProduct(kind, grenadaDate()),
       sessionUser.full_name ?? sessionUser.email
     );
     // Only what the form shows: a hidden value would still be printed.
@@ -851,6 +852,8 @@ function ProductEditor({
                         <CapForecastPicker
                           disabled={pending || disabled}
                           onInsert={(target, text) => {
+                            // Asked for before a copy: the values have gone.
+                            if (copies !== latestCopy.current) return;
                             const appended = [values[target], text]
                               .filter(Boolean)
                               .join("\n\n");
@@ -1559,6 +1562,8 @@ export function ProductDesk({
         onBusy={setSaving}
         onDirty={setDirty}
         onSaved={() => {
+          // Out of date until the reload answers, and unknown if it fails.
+          setNewest(null);
           setArchivePage(0);
           setReload((value) => value + 1);
         }}

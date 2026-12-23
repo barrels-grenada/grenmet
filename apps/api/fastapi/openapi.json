@@ -36079,6 +36079,109 @@
         }
       }
     },
+    "/api/v1/hr/forms/{form_type}/blank-pdf": {
+      "get": {
+        "tags": [
+          "hr-signatures"
+        ],
+        "summary": "Download a blank form for printing",
+        "description": "The empty GAA sheet for a form, to fill in by hand. Requires the permission that files that form, and department_id must be the department you work in. Stores nothing.",
+        "operationId": "hrGetBlankFormPdf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "form_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BlankFormType"
+            }
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Department Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Blank PDF form",
+            "content": {
+              "application/pdf": {}
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `private, no-store`.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "RFC 6266 `filename` and `filename*` for download and print.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always `nosniff`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or department mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Department not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/leave-requests/preview-pdf": {
       "post": {
         "tags": [
@@ -116706,6 +116809,18 @@
         ],
         "title": "BillingPortalSessionPublic",
         "description": "A Stripe Customer Portal session URL. The studio only redirects to it after\nchecking the host is billing.stripe.com. A plain string: the URL is Stripe's own,\nso it is returned exactly as Stripe sent it."
+      },
+      "BlankFormType": {
+        "type": "string",
+        "enum": [
+          "leave_request",
+          "shift_swap",
+          "absentee_report",
+          "status_report",
+          "parking_permit",
+          "timesheet"
+        ],
+        "title": "BlankFormType"
       },
       "Body_authLoginAccessToken": {
         "properties": {

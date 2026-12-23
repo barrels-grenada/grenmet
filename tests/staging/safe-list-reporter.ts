@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
   FullConfig,
@@ -15,7 +15,10 @@ import {
   parkedSpecs,
 } from "../../scripts/ops/parked-journeys.mjs";
 import type { SkipReportOptions } from "./skip-report.ts";
-import SkipReport from "./skip-report.ts";
+import SkipReport, {
+  appendSummary,
+  parkedReviewWarnings,
+} from "./skip-report.ts";
 
 /**
  * The line reporter of the staging journeys: Playwright's `list` with the
@@ -114,13 +117,18 @@ function readParked(
     return new Set();
   }
   try {
-    const parked = parkedSpecs(readFileSync(file, "utf8"), (spec: string) =>
+    const text = readFileSync(file, "utf8");
+    const parked = parkedSpecs(text, (spec: string) =>
       existsSync(join(specDir, spec))
     );
     if (parked.size === 0) {
       process.stdout.write(
         "::warning::The parked journeys list is not valid: every journey blocks.\n"
       );
+    } else {
+      for (const warning of parkedReviewWarnings(text)) {
+        process.stdout.write(`::warning::${warning}\n`);
+      }
     }
     return parked;
   } catch {
@@ -300,7 +308,7 @@ export default class SafeListReporter implements Reporter {
       const final = this.finals.get(test.id) ?? "did not run";
       return `- ${final}, parked product: ${title}`;
     });
-    appendFileSync(
+    appendSummary(
       this.summaryFile,
       `### Parked-product journeys (report only)\n\n${lines.join("\n")}\n`
     );

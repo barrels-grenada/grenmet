@@ -236,8 +236,9 @@ trees, so a later verified tree includes the earlier commits).
 
 ## Consequences
 
-- A flaky journey now blocks a night's release until fixed or quarantined, so
-  the flake policy ships with the gate, not after it.
+- A flaky journey now blocks a night's release until fixed, so the flake policy
+  ships with the gate, not after it. Quarantine does not unblock a release: the
+  gate and release readiness both refuse a quarantined staging journey (#4343).
 - Staging needs seeded accounts (one per worker) and a two-step secret held as
   a repository secret; no test back doors.
 - Journeys cost minutes per pull request; the `@smoke` tag and running only the

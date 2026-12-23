@@ -189,14 +189,52 @@ function isWellFormed(entry: AcceptedSkip): boolean {
   );
 }
 
+/** Why a review date no longer holds on `today`, or undefined while it does. */
+function dateProblem(
+  reviewBy: string,
+  issue: number,
+  today: string
+): string | undefined {
+  if (!(isRealDate(reviewBy) && isRealDate(today))) {
+    return `no real review date, #${issue}`;
+  }
+  const ahead = (Date.parse(reviewBy) - Date.parse(today)) / DAY_MS;
+  if (ahead < 0) return `review date ${reviewBy} passed, #${issue}`;
+  if (ahead > MAX_REVIEW_DAYS) {
+    return `review date ${reviewBy} is more than ${MAX_REVIEW_DAYS} days ahead, #${issue}`;
+  }
+}
+
 function reviewProblem(entry: AcceptedSkip, today: string): string | undefined {
   if (!(isWellFormed(entry) && isRealDate(today))) {
     return SHAPE_PROBLEM;
   }
-  const ahead = (Date.parse(entry.reviewBy) - Date.parse(today)) / DAY_MS;
-  if (ahead < 0) return `review date ${entry.reviewBy} passed, #${entry.issue}`;
-  if (ahead > MAX_REVIEW_DAYS) {
-    return `review date ${entry.reviewBy} is more than ${MAX_REVIEW_DAYS} days ahead, #${entry.issue}`;
+  return dateProblem(entry.reviewBy, entry.issue, today);
+}
+
+/**
+ * One warning per parked product (parked-journeys.json) whose review date no
+ * longer holds, judged like an accepted skip's. It warns only: the product
+ * stays parked until the list is changed.
+ */
+export function parkedReviewWarnings(
+  text: string,
+  today: string = grenadaDate()
+): string[] {
+  const entries: { issue: number; reviewBy: string; spec: string }[] =
+    JSON.parse(text);
+  return entries.flatMap(({ issue, reviewBy, spec }) => {
+    const problem = dateProblem(reviewBy, issue, today);
+    return problem ? [`Parked product review: ${spec}: ${problem}`] : [];
+  });
+}
+
+/** Writes to the job summary. A summary that cannot be written is one line, never a lost verdict. */
+export function appendSummary(file: string, text: string): void {
+  try {
+    appendFileSync(file, text);
+  } catch {
+    process.stdout.write("::warning::Could not write the job summary.\n");
   }
 }
 
@@ -229,12 +267,16 @@ function readEntries(
   const allowed = new Set<string>();
   const lapsed = new Map<string, string>();
   const broken: string[] = [];
+  const listed = new Set<string>();
   for (const entry of entries) {
     if (!isWellFormed(entry)) {
       const name =
         typeof entry?.journey === "string" ? entry.journey : "unknown";
       broken.push(`Invalid skip for ${name} (${SHAPE_PROBLEM})`);
+    } else if (listed.has(entry.journey)) {
+      broken.push(`Listed twice in accepted skips: ${entry.journey}`);
     } else if (planned.has(entry.journey)) {
+      listed.add(entry.journey);
       const problem = reviewProblem(entry, today);
       if (problem) {
         lapsed.set(entry.journey, problem);
@@ -324,6 +366,35 @@ export function formatSkipReport(
   return lines.join("\n");
 }
 
+interface JourneyResult {
+  parked: boolean;
+  reason: string;
+  status: string | undefined;
+  title: string;
+}
+
+/** What went wrong with single journeys, beyond the skips. */
+function journeyProblems(
+  results: readonly JourneyResult[],
+  flags: GateFlags
+): string[] {
+  // A run that stopped before any journey says so once, not once per journey.
+  const started = results.some((result) => result.status);
+  const problems =
+    flags.releaseGate && !started && results.length > 0
+      ? [`No journey started: ${results.length} planned journeys did not run`]
+      : [];
+  for (const { title, status, parked } of results) {
+    if (flags.releaseGate && started && !(status || parked)) {
+      problems.push(`Did not run: ${title}`);
+    } else if (flags.missing?.length && status === "failed") {
+      // The account fixtures throw before the journey can start.
+      problems.push(`Failed journey: ${title}`);
+    }
+  }
+  return problems;
+}
+
 /** Reads the skip annotations Playwright records for `test.skip(true, reason)`. */
 export function skipReason(test: TestCase): string {
   const note = test.annotations.find((a) => a.type === "skip");
@@ -393,27 +464,23 @@ export default class SkipReport implements Reporter {
         problems.push(`Quarantined: ${file}`);
       }
     }
-    for (const { title, status, reason, parked: isParked } of results) {
+    for (const { title, status, reason } of results) {
       if (status === "skipped" && reason.includes("PRINTIX_REHEARSAL")) {
         lines.push(`Manual rehearsal skipped (${REHEARSAL_HINT}): ${title}`);
-      } else if (flags.releaseGate && !status && !isParked) {
-        problems.push(`Did not run: ${title}`);
-      } else if (flags.missing?.length && status === "failed") {
-        // The account fixtures throw before the journey can start.
-        problems.push(`Failed journey: ${title}`);
       }
     }
+    problems.push(...journeyProblems(results, flags));
     const text = [...lines, ...problems.map((p) => `FAILED: ${p}`)]
       .filter(Boolean)
       .join("\n");
+    const failed =
+      problems.length > 0 || gateViolations(skips, flags).length > 0;
     this.writeReport(text, {
       passed: results.filter((test) => test.status === "passed").length,
       skipped: skipped.length,
       total: results.length,
     });
-    if (problems.length || gateViolations(skips, flags).length) {
-      return { status: "failed" };
-    }
+    return failed ? { status: "failed" } : undefined;
   }
 
   private writeReport(text: string, counts: RunCounts): void {
@@ -427,7 +494,7 @@ export default class SkipReport implements Reporter {
     }
     const { summaryFile } = this;
     if (summaryFile && (text || allSkipped(counts))) {
-      appendFileSync(summaryFile, formatSummary(counts, text));
+      appendSummary(summaryFile, formatSummary(counts, text));
     }
   }
 }

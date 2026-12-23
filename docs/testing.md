@@ -416,8 +416,9 @@ Journeys of parked products (below) are the exception: the gate does not stop
 for them. A missing account is never covered by the list, and once an admin
 account is set neither is an admin journey.
 Each entry needs the exact collected title, a nonblank `why`, an issue number
-and a `reviewBy` date. An incomplete entry, or one left with the old title of a
-renamed or removed journey, fails the gate even when nothing skips. A
+and a `reviewBy` date. An incomplete entry, a title listed twice, or one left
+with the old title of a renamed or removed journey fails the gate even when
+nothing skips. A
 `reviewBy` date that has passed counts only when its journey skips. A listed
 journey may run and pass.
 
@@ -439,9 +440,13 @@ each one "warning, parked product" in the log and the job summary, and
 `release-readiness.mjs` lists them as `WARN`. Only the parked products listed
 here may be parked: Bookings, Events, Events Scanner (`printix`), Games,
 Salesbus and Shop Keeper. A list with a parse error, no reason, an unknown spec
-or any other name parks nothing. Each entry names an issue and a review date.
-Any run-level error still fails the run, and skips are judged as above. The
-local target parks nothing. Adding an entry is owner-merge.
+or any other name parks nothing. Each entry names an issue and a review date; a
+date that has passed, or is more than 120 days ahead, is a warning in the run
+and the product stays parked. Any run-level error still fails the run. The two
+checks differ on skips: a parked journey that is skipped or does not run passes
+the staging run, but `release-readiness.mjs` still reads NOT READY for a skipped
+one that is not on the accepted list. The local target parks nothing. Adding an
+entry is owner-merge.
 
 ## Current gaps and follow-up
 

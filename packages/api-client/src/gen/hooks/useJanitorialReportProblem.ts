@@ -53,7 +53,7 @@ export function janitorialReportProblemMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/janitorial/me/problems`
- * @description Reports a problem as the signed-in cleaner. The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.
+ * @description Reports a problem as the signed-in cleaner; the text may be left out. The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.
  * @summary Report a problem at an area
  */
 export function useJanitorialReportProblem<TContext>(

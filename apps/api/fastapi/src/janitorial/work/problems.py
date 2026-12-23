@@ -9,6 +9,7 @@ them. Times are written by the database clock.
 """
 
 import logging
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -16,13 +17,21 @@ from pydantic import TypeAdapter
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import service as auth_service
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
 from src.janitorial import access, history
 from src.janitorial.exceptions import JanitorialConflict, TooManyReports
-from src.janitorial.models import Area, Building, Problem, ProofPhoto, Visit
+from src.janitorial.models import (
+    Area,
+    Building,
+    ChangeEvent,
+    Problem,
+    ProofPhoto,
+    Visit,
+)
 from src.storage import uploads
 from src.utils import signed_token
 
@@ -40,6 +49,11 @@ PUBLIC_PER_AREA_PER_HOUR = 10
 PUBLIC_PER_ADDRESS_PER_AREA_PER_HOUR = 2
 _LOCK_CLASS = 2892
 MAX_LIST = 200
+#: Stored when a cleaner sends no text: the column takes 1 to 1000 characters, and
+#: a sent text is stripped, so a lone space is never somebody's words.
+NO_TEXT = " "
+
+Handler = tuple[str | None, datetime]
 
 
 def _photo(photo: ProofPhoto) -> schemas.ProofPhoto:
@@ -67,42 +81,84 @@ async def _photos(
     return found
 
 
+async def _handlers(
+    session: AsyncSession, main: AsyncSession, problem_ids: list[UUID]
+) -> dict[str, Handler]:
+    """Who last took each report on, and when (from its history)."""
+    if not problem_ids:
+        return {}
+    taken = (
+        await session.execute(
+            select(ChangeEvent.entity_id, ChangeEvent.actor_id, ChangeEvent.recorded_at)
+            .where(
+                ChangeEvent.entity == "problem",
+                ChangeEvent.action == "taken",
+                ChangeEvent.entity_id.in_([str(i) for i in problem_ids]),
+            )
+            .order_by(ChangeEvent.revision)
+        )
+    ).all()
+    users = await auth_service.get_users_by_ids(
+        session=main, user_ids=[actor for _, actor, _ in taken]
+    )
+    found: dict[str, Handler] = {}
+    for problem_id, actor, at in taken:
+        user = users.get(actor)
+        name = (
+            " ".join(part for part in (user.first_name, user.last_name) if part)
+            if user
+            else None
+        )
+        found[problem_id] = (name, at)
+    return found
+
+
 _CATEGORY = TypeAdapter(schemas.ProblemCategory)
 _STATUS = TypeAdapter(schemas.ProblemStatus)
 _SOURCE = TypeAdapter(Literal["cleaner", "public"])
 
 
 def _cleaner_view(
-    problem: Problem, area: Area, photos: list[schemas.ProofPhoto]
+    problem: Problem,
+    area: Area,
+    photos: list[schemas.ProofPhoto],
+    handler: Handler | None = None,
 ) -> schemas.CleanerProblem:
+    name, since = handler or (None, None)
     return schemas.CleanerProblem(
         id=problem.id,
         areaId=area.id,
         areaCode=area.code,
         areaName=area.name,
         category=_CATEGORY.validate_python(problem.category),
-        description=problem.description,
+        description=problem.description.strip(),
         status=_STATUS.validate_python(problem.status),
         reportedAt=problem.created_at,
         resolvedAt=problem.resolved_at,
+        resolutionNote=problem.resolution_note,
+        handledBy=name,
+        handledSince=since,
         photos=photos,
     )
 
 
 def _supervisor_view(
-    problem: Problem, area: Area, photos: list[schemas.ProofPhoto]
+    problem: Problem,
+    area: Area,
+    photos: list[schemas.ProofPhoto],
+    handler: Handler | None = None,
 ) -> schemas.SupervisorProblem:
     return schemas.SupervisorProblem(
-        **_cleaner_view(problem, area, photos).model_dump(),
+        **_cleaner_view(problem, area, photos, handler).model_dump(),
         buildingId=area.building_id,
         source=_SOURCE.validate_python(problem.source),
         reporterStaffId=problem.reported_by_staff_id,
-        resolutionNote=problem.resolution_note,
     )
 
 
 async def _replay(
     session: AsyncSession,
+    main: AsyncSession,
     staff_id: UUID,
     key: str,
     payload: schemas.ProblemCreate,
@@ -119,24 +175,30 @@ async def _replay(
     if (
         earlier.area_id != payload.areaId
         or earlier.category != payload.category
-        or earlier.description != payload.description.strip()
+        or earlier.description.strip() != payload.description
     ):
         raise JanitorialConflict("This key was used for another report")
     area = await session.get(Area, earlier.area_id)
     if area is None:
         return None
     shown = await _photos(session, [earlier.id])
-    return _cleaner_view(earlier, area, shown.get(earlier.id, []))
+    handlers = await _handlers(session, main, [earlier.id])
+    return _cleaner_view(
+        earlier, area, shown.get(earlier.id, []), handlers.get(str(earlier.id))
+    )
 
 
 async def report_as_cleaner(
-    session: AsyncSession, user: User, payload: schemas.ProblemCreate
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    payload: schemas.ProblemCreate,
 ) -> schemas.CleanerProblem:
     staff = await service.cleaner(session, user)
     staff_id = staff.id
     key = payload.idempotencyKey
     if key is not None:
-        replay = await _replay(session, staff_id, key, payload)
+        replay = await _replay(session, main, staff_id, key, payload)
         if replay is not None:
             return replay
     area = await session.scalar(
@@ -154,7 +216,7 @@ async def report_as_cleaner(
     problem = Problem(
         area_id=area.id,
         category=payload.category,
-        description=payload.description.strip(),
+        description=payload.description or NO_TEXT,
         source="cleaner",
         reported_by_staff_id=staff.id,
         shift_assignment_id=assignment.id,
@@ -168,7 +230,7 @@ async def report_as_cleaner(
         # answer with its report instead of a refusal (the phone would show a
         # filed report as refused).
         if key is not None:
-            replay = await _replay(session, staff_id, key, payload)
+            replay = await _replay(session, main, staff_id, key, payload)
             if replay is not None:
                 return replay
         raise
@@ -261,7 +323,7 @@ async def report_public(
 
 
 async def my_problems(
-    session: AsyncSession, user: User
+    session: AsyncSession, main: AsyncSession, user: User
 ) -> list[schemas.CleanerProblem]:
     """The cleaner's own reports, newest first (the latest 50)."""
     staff = await service.cleaner(session, user)
@@ -275,11 +337,16 @@ async def my_problems(
         )
     ).all()
     photos = await _photos(session, [problem.id for problem, _ in rows])
-    return [_cleaner_view(p, a, photos.get(p.id, [])) for p, a in rows]
+    handlers = await _handlers(session, main, [problem.id for problem, _ in rows])
+    return [
+        _cleaner_view(p, a, photos.get(p.id, []), handlers.get(str(p.id)))
+        for p, a in rows
+    ]
 
 
 async def list_problems(
     session: AsyncSession,
+    main: AsyncSession,
     user: User,
     status: schemas.ProblemStatus | None,
     building_id: int | None,
@@ -304,16 +371,17 @@ async def list_problems(
         statement = statement.where(Area.building_id == building_id)
     rows = (await session.execute(statement)).all()
     photos = await _photos(session, [problem.id for problem, _ in rows])
-    return [_supervisor_view(p, a, photos.get(p.id, [])) for p, a in rows]
+    handlers = await _handlers(session, main, [problem.id for problem, _ in rows])
+    return [
+        _supervisor_view(p, a, photos.get(p.id, []), handlers.get(str(p.id)))
+        for p, a in rows
+    ]
 
 
-async def resolve(
-    session: AsyncSession,
-    user: User,
-    problem_id: UUID,
-    payload: schemas.ProblemResolve,
-) -> schemas.SupervisorProblem:
-    access.require_shifts(user)
+async def _open_in_scope(
+    session: AsyncSession, user: User, problem_id: UUID
+) -> tuple[Problem, Area]:
+    """An open problem of the caller's buildings, locked until commit."""
     found = (
         await session.execute(
             select(Problem, Area)
@@ -331,6 +399,63 @@ async def resolve(
         raise NotFoundError("Problem not found")
     if problem.status == "resolved":
         raise JanitorialConflict("This problem is already resolved")
+    return problem, area
+
+
+async def _next_revision(session: AsyncSession, problem_id: UUID) -> int:
+    latest = await session.scalar(
+        select(func.max(ChangeEvent.revision)).where(
+            ChangeEvent.entity == "problem",
+            ChangeEvent.entity_id == str(problem_id),
+        )
+    )
+    return (latest or 0) + 1
+
+
+async def set_handler(
+    session: AsyncSession, main: AsyncSession, user: User, problem_id: UUID
+) -> schemas.SupervisorProblem:
+    """Say that the caller is handling an open problem; repeating it changes nothing."""
+    access.require_shifts(user)
+    problem, area = await _open_in_scope(session, user, problem_id)
+    holder = await session.scalar(
+        select(ChangeEvent.actor_id)
+        .where(
+            ChangeEvent.entity == "problem",
+            ChangeEvent.entity_id == str(problem.id),
+            ChangeEvent.action == "taken",
+        )
+        .order_by(ChangeEvent.revision.desc())
+        .limit(1)
+    )
+    if holder != user.id:
+        history.record(
+            session,
+            entity="problem",
+            entity_id=problem.id,
+            revision=await _next_revision(session, problem.id),
+            action="taken",
+            actor_id=user.id,
+        )
+        # commit: the route's whole write is this one history row, as in resolve
+        await history.commit(session, "Someone else just took this problem")
+        await session.refresh(problem)
+    photos = await _photos(session, [problem.id])
+    handlers = await _handlers(session, main, [problem.id])
+    return _supervisor_view(
+        problem, area, photos.get(problem.id, []), handlers.get(str(problem.id))
+    )
+
+
+async def resolve(
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    problem_id: UUID,
+    payload: schemas.ProblemResolve,
+) -> schemas.SupervisorProblem:
+    access.require_shifts(user)
+    problem, area = await _open_in_scope(session, user, problem_id)
     problem.status = "resolved"
     problem.resolved_at = func.now()
     problem.resolved_by = user.id
@@ -339,14 +464,17 @@ async def resolve(
         session,
         entity="problem",
         entity_id=problem.id,
-        revision=2,
+        revision=await _next_revision(session, problem.id),
         action="resolved",
         actor_id=user.id,
     )
     await history.commit(session, "This problem is already resolved")
     await session.refresh(problem)
     photos = await _photos(session, [problem.id])
-    return _supervisor_view(problem, area, photos.get(problem.id, []))
+    handlers = await _handlers(session, main, [problem.id])
+    return _supervisor_view(
+        problem, area, photos.get(problem.id, []), handlers.get(str(problem.id))
+    )
 
 
 async def photo_link(

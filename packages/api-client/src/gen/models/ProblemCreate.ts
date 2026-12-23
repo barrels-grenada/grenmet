@@ -13,9 +13,9 @@ export type ProblemCreate = {
   areaId: number;
   category: CleanerProblemPropertiesCategoryEnum;
   /**
-   * @minLength 1
    * @maxLength 1000
+   * @default ''
    */
-  description: string;
+  description?: string;
   idempotencyKey?: string | null;
 };

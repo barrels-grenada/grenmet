@@ -13,6 +13,8 @@ class CleanerArea(BaseModel):
     code: str
     name: str
     buildingId: int
+    # When this shift's next round is due, from the area's plan; null without one.
+    dueAt: UtcDateTime | None = None
 
 
 class CleanerShift(BaseModel):
@@ -40,6 +42,16 @@ class VisitStart(BaseModel):
             default=None, min_length=8, max_length=100, pattern=r"^[A-Za-z0-9._:-]+$"
         ),
     ]
+    # Send only for a scan that waited for signal: when the label was read. It
+    # chooses the shift; the visit's times are still the server's.
+    scannedAt: UtcDateTime | None = None
+
+    @field_validator("scannedAt")
+    @classmethod
+    def _scanned_at_has_zone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("scannedAt needs a time zone offset")
+        return value
 
 
 class ProofPhoto(BaseModel):
@@ -128,6 +140,12 @@ Description = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=1000),
     AfterValidator(_no_nul),
 ]
+# May be left out: the category already says what is wrong.
+OptionalDescription = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=1000),
+    AfterValidator(_no_nul),
+]
 Note = Annotated[
     str,
     StringConstraints(strip_whitespace=True, max_length=500),
@@ -138,7 +156,7 @@ Note = Annotated[
 class ProblemCreate(BaseModel):
     areaId: RowId
     category: ProblemCategory
-    description: Description
+    description: OptionalDescription = ""
     # A retry with the same key answers with the original report (the phone's
     # outbox sends a report once, even when the reply is lost).
     idempotencyKey: Annotated[
@@ -191,6 +209,11 @@ class CleanerProblem(BaseModel):
     status: ProblemStatus
     reportedAt: UtcDateTime
     resolvedAt: UtcDateTime | None
+    # The supervisor's answer, set when resolved.
+    resolutionNote: str | None
+    # The supervisor who took the report on, and since when; both null until one does.
+    handledBy: str | None = None
+    handledSince: UtcDateTime | None = None
     photos: list[ProofPhoto]
 
 
@@ -198,4 +221,3 @@ class SupervisorProblem(CleanerProblem):
     buildingId: int
     source: Literal["cleaner", "public"]
     reporterStaffId: UUID | None
-    resolutionNote: str | None

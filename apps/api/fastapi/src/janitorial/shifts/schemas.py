@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import Field
 
 from src.janitorial.ids import INT_MAX, RowId
-from src.models import BaseModel
+from src.models import BaseModel, UtcDateTime
 
 Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 Name = Annotated[str, Field(min_length=1, max_length=100)]
@@ -95,3 +95,71 @@ class JanitorialShiftBoard(BaseModel):
     patterns: list[JanitorialShiftPattern]
     zones: list[JanitorialZone]
     assignments: list[JanitorialShiftAssignment]
+
+
+AreaStatus = Literal[
+    "done",
+    "under_way",
+    "unfinished",
+    "due",
+    "late",
+    "missed",
+    "not_planned",
+    "unknown",
+]
+
+
+class JanitorialOverviewPerson(BaseModel):
+    staffId: UUID
+    # From Barrels Login; null if the account no longer exists.
+    name: str | None
+    # The latest scan on this shift, in the buildings the caller may see.
+    lastScanArea: str | None
+    lastScanAt: UtcDateTime | None
+
+
+class JanitorialOverviewArea(BaseModel):
+    areaId: int
+    areaCode: str
+    areaName: str
+    status: AreaStatus
+    # The most frequent task of the area's plan; null when it has none.
+    rhythmMinutes: int | None
+    # When the area is next due on this shift; null once nothing more is due.
+    dueAt: UtcDateTime | None
+    # Only when status is late.
+    minutesLate: int | None
+    assigned: list[JanitorialOverviewPerson]
+    visitedBy: list[JanitorialOverviewPerson]
+    # Server times of the latest visit of this shift.
+    lastStartedAt: UtcDateTime | None
+    lastCompletedAt: UtcDateTime | None
+    # A scan reached the server after it was made (no signal); claimed by the phone.
+    sentLater: bool
+    # Open reports at the area, from any shift.
+    openProblems: int
+
+
+class JanitorialOverviewCounts(BaseModel):
+    done: int
+    underWay: int
+    unfinished: int
+    due: int
+    late: int
+    missed: int
+    notPlanned: int
+    unknown: int
+    openProblems: int
+
+
+class JanitorialShiftOverview(BaseModel):
+    buildingId: int
+    workDate: date
+    shiftPatternId: int
+    shiftName: str
+    startsAt: UtcDateTime
+    endsAt: UtcDateTime
+    # 0 means nobody is on this shift in this building.
+    cleanersRostered: int
+    counts: JanitorialOverviewCounts
+    areas: list[JanitorialOverviewArea]

@@ -46,7 +46,7 @@ RateLimitedBrowserUser = Annotated[User, Depends(remember_browser_account)]
     response_model=schemas.CleanerProblem,
     status_code=status.HTTP_201_CREATED,
     summary="Report a problem at an area",
-    description="Reports a problem as the signed-in cleaner; the text may be left out. The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.",
+    description="Reports a problem as the signed-in cleaner; the text may be left out. A report that waited for signal sends scannedAt (with its offset): it must fall on the cleaner's own shift for that area and be at most 12 hours old (older is 422). The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.",
     responses={**FORBIDDEN, **INVALID, **UNAVAILABLE},
 )
 async def report_problem(

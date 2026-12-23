@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import Engine, text
 
 from src.janitorial.shifts import overview
-from src.janitorial.work import qr
+from src.janitorial.work import problems, qr
 
 from .test_cleaner_api import TODAY, WORK, _at, _roster
 from .test_portal_api import BASE, MANAGER, SUPERVISOR, Accounts
@@ -25,6 +25,7 @@ TOMORROW = TODAY + timedelta(days=1)
 @pytest.fixture(autouse=True)
 def names(monkeypatch: pytest.MonkeyPatch, accounts: Accounts) -> None:
     monkeypatch.setattr(overview, "auth_service", accounts)
+    monkeypatch.setattr(problems, "auth_service", accounts)
 
 
 async def _pattern_id(api: Api, name: str = "Day") -> int:
@@ -415,3 +416,19 @@ async def test_a_cleaner_reads_when_each_planned_area_is_due(
     assert after[11] is None
     assert datetime.fromisoformat(before[10] or "") == _at(TODAY, time(8, 0))
     assert datetime.fromisoformat(after[10] or "") == _at(TODAY, time(11, 0))
+
+
+async def test_each_area_lists_the_shifts_visits_with_photo_counts(
+    api: Api, accounts: Accounts, clock: Clock
+) -> None:
+    clock(_at(TODAY, time(9, 0)))
+    ids = await _roster(api, accounts)
+    day = await _pattern_id(api)
+    visit = (await _scan(api, ids["maria"])).json()["id"]
+    (made,) = (await _area(api, day, 10))["visits"]
+    assert made["visitId"] == visit
+    assert made["name"] == "Maria Joseph"
+    assert made["photos"] == 0
+    assert made["completedAt"] is None
+    assert made["scannedAt"] is None
+    assert (await _area(api, day, 11))["visits"] == []

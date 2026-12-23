@@ -10613,6 +10613,7 @@ export { janitorialOverviewAreaPropertiesStatusEnumSchema } from "./janitorialOv
 export { janitorialOverviewAreaSchema } from "./janitorialOverviewAreaSchema.js";
 export { janitorialOverviewCountsSchema } from "./janitorialOverviewCountsSchema.js";
 export { janitorialOverviewPersonSchema } from "./janitorialOverviewPersonSchema.js";
+export { janitorialOverviewVisitSchema } from "./janitorialOverviewVisitSchema.js";
 export {
   janitorialPhotoUploadSetupErrorSchema,
   janitorialPhotoUploadSetupResponseSchema,

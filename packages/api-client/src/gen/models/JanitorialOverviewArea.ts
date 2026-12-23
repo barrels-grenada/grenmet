@@ -5,6 +5,7 @@
 
 import type { JanitorialOverviewAreaPropertiesStatusEnum } from "./JanitorialOverviewAreaPropertiesStatusEnum.js";
 import type { JanitorialOverviewPerson } from "./JanitorialOverviewPerson.js";
+import type { JanitorialOverviewVisit } from "./JanitorialOverviewVisit.js";
 
 export type JanitorialOverviewArea = {
   areaId: number;
@@ -19,5 +20,6 @@ export type JanitorialOverviewArea = {
   lastStartedAt: string | null;
   lastCompletedAt: string | null;
   sentLater: boolean;
+  visits: JanitorialOverviewVisit[];
   openProblems: number;
 };

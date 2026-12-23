@@ -20,6 +20,10 @@ export const problemCreateSchema = z.object({
    */
   description: z.string().max(1000).optional().default(""),
   /**
+   * Scannedat
+   */
+  scannedAt: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * Idempotencykey
    */
   idempotencyKey: z

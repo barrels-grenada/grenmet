@@ -1,0 +1,656 @@
+"""Staff bus runs: the day's runs, the driver's marks, riders and the office.
+
+A run is one trip of the published timetable on one service date. Its row is
+made when a driver is assigned or a rider checks in; until then the run exists
+only in the timetable. Times may pass 24:00, so yesterday's run can still be
+open today. Functions flush; the router commits.
+"""
+
+import logging
+import uuid
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import public_holidays
+from src.auth.eligibility import has_effective_permission
+from src.auth.models import User
+from src.auth.policy import require_permission
+from src.exceptions import NotFoundError
+from src.transport.config import transport_settings
+from src.transport.exceptions import TransportConflict
+from src.transport.models import (
+    CheckIn,
+    Route,
+    Run,
+    RunStatus,
+    RunStep,
+    RunStepKind,
+    RunStopArrival,
+    ServiceCalendar,
+    Shift,
+    Stop,
+    TimetableStopTime,
+    TimetableTrip,
+)
+from src.transport.timetable import schemas as timetable_schemas
+from src.transport.timetable import service as timetable
+from src.utils.timezones import GRENADA
+
+from . import schemas, transitions
+
+logger = logging.getLogger(__name__)
+
+#: Riders may check in this long before departure.
+CHECK_IN_BEFORE = timedelta(minutes=30)
+#: A run's marks and check-ins stay plausible this long after its last time.
+OPEN_AFTER = timedelta(hours=2)
+#: How far ahead the office assigns drivers.
+ASSIGN_AHEAD = timedelta(days=14)
+
+
+def now() -> datetime:
+    return datetime.now(GRENADA)
+
+
+def _today() -> date:
+    return now().astimezone(GRENADA).date()
+
+
+def _late_after() -> timedelta:
+    return timedelta(minutes=transport_settings.LATE_START_MINUTES)
+
+
+def _minutes(length: timedelta) -> int:
+    return int(length.total_seconds() // 60)
+
+
+def _at(day: date, seconds: int) -> datetime:
+    return datetime.combine(day, time(), tzinfo=GRENADA) + timedelta(seconds=seconds)
+
+
+# --- The day ----------------------------------------------------------------
+
+
+@dataclass
+class DayRun:
+    day: date
+    trip: TimetableTrip
+    route: Route
+    shift_name: str
+    run: Run | None
+    stops: list[tuple[TimetableStopTime, str]]
+    reached: dict[int, datetime]
+
+    @property
+    def departs(self) -> datetime:
+        return _at(self.day, self.trip.depart_seconds)
+
+    @property
+    def last_time(self) -> datetime:
+        """When the timetable expects the run to be over."""
+        times = [
+            stop.departure_seconds
+            for stop, _ in self.stops
+            if stop.departure_seconds is not None
+        ]
+        seconds = max(
+            [*times, self.trip.arrive_seconds or self.trip.depart_seconds + 3600]
+        )
+        return _at(self.day, seconds)
+
+    @property
+    def status(self) -> RunStatus:
+        return RunStatus(self.run.status) if self.run else RunStatus.SCHEDULED
+
+    @property
+    def open_past_midnight(self) -> bool:
+        """Yesterday's run that still belongs to today's screens."""
+        if self.status is RunStatus.ENDED:
+            return False
+        if self.status is RunStatus.UNDER_WAY:
+            return True
+        midnight = _at(self.day, 24 * 3600)
+        return self.last_time >= midnight and self.last_time + OPEN_AFTER >= now()
+
+
+def _slot(trip: TimetableTrip) -> tuple[object, ...]:
+    """What makes two versions' trips the same bus."""
+    return (
+        trip.route_id,
+        trip.shift_id,
+        trip.direction,
+        trip.service_calendar_id,
+        trip.depart_seconds,
+    )
+
+
+async def _day_runs(
+    session: AsyncSession, main: AsyncSession, day: date
+) -> list[DayRun]:
+    """The runs of ``day``: the published timetable's trips on that day's
+    calendars, with any run rows. A run that has started stays when a newer
+    publication replaces or drops its trip."""
+    version_id = await timetable.version_id_on(session, day)
+    trips: list[TimetableTrip] = []
+    if version_id is not None:
+        if await public_holidays.is_holiday(main, day):
+            runs_today = ServiceCalendar.runs_on_public_holidays
+        else:
+            weekday = list(timetable_schemas.TransportWeekday)[day.weekday()]
+            runs_today = getattr(ServiceCalendar, weekday.value)
+        trips = list(
+            await session.scalars(
+                select(TimetableTrip)
+                .join(
+                    ServiceCalendar,
+                    ServiceCalendar.id == TimetableTrip.service_calendar_id,
+                )
+                .where(TimetableTrip.version_id == version_id, runs_today)
+            )
+        )
+    existing = await session.execute(
+        select(Run, TimetableTrip)
+        .join(TimetableTrip, TimetableTrip.id == Run.trip_id)
+        .where(Run.service_date == day)
+    )
+    chosen: dict[int, tuple[TimetableTrip, Run | None]] = {
+        trip.id: (trip, None) for trip in trips
+    }
+    rows = sorted(existing.tuples().all(), key=lambda row: row[1].id not in chosen)
+    for run, trip in rows:
+        if trip.id not in chosen:
+            # A row of an earlier publication stands in for the same bus now.
+            replaced = next(
+                (
+                    other_id
+                    for other_id, (other, taken) in chosen.items()
+                    if taken is None and _slot(other) == _slot(trip)
+                ),
+                None,
+            )
+            if replaced is not None:
+                del chosen[replaced]
+            elif run.status == RunStatus.SCHEDULED:
+                continue
+        chosen[trip.id] = (trip, run)
+
+    trip_ids = list(chosen)
+    stops: dict[int, list[tuple[TimetableStopTime, str]]] = defaultdict(list)
+    for stop_time, name in (
+        await session.execute(
+            select(TimetableStopTime, Stop.name)
+            .join(Stop, Stop.id == TimetableStopTime.stop_id)
+            .where(TimetableStopTime.trip_id.in_(trip_ids))
+            .order_by(TimetableStopTime.stop_sequence)
+        )
+    ).tuples():
+        stops[stop_time.trip_id].append((stop_time, name))
+    reached: dict[int, dict[int, datetime]] = defaultdict(dict)
+    for arrival in await session.scalars(
+        select(RunStopArrival).where(
+            RunStopArrival.run_id.in_([run.id for _, run in chosen.values() if run])
+        )
+    ):
+        reached[arrival.run_id][arrival.stop_sequence] = arrival.reached_at
+    routes = {route.id: route for route in await session.scalars(select(Route))}
+    shifts = {shift.id: shift.name for shift in await session.scalars(select(Shift))}
+    return sorted(
+        (
+            DayRun(
+                day=day,
+                trip=trip,
+                route=routes[trip.route_id],
+                shift_name=shifts[trip.shift_id],
+                run=run,
+                stops=stops[trip.id],
+                reached=reached[run.id] if run else {},
+            )
+            for trip, run in chosen.values()
+        ),
+        key=lambda item: (item.departs, item.route.number, item.trip.id),
+    )
+
+
+async def _current_runs(session: AsyncSession, main: AsyncSession) -> list[DayRun]:
+    """Today's runs, and yesterday's that are still open."""
+    today = _today()
+    yesterday = await _day_runs(session, main, today - timedelta(days=1))
+    return [
+        *(item for item in yesterday if item.open_past_midnight),
+        *await _day_runs(session, main, today),
+    ]
+
+
+async def _day_run(
+    session: AsyncSession, main: AsyncSession, day: date, trip_id: int
+) -> DayRun:
+    for item in await _day_runs(session, main, day):
+        if item.trip.id == trip_id:
+            return item
+    raise NotFoundError("No such run on that day")
+
+
+def _view(item: DayRun) -> schemas.RunView:
+    run = item.run
+    arrive = item.trip.arrive_seconds
+    return schemas.RunView(
+        runId=run.id if run else None,
+        tripId=item.trip.id,
+        serviceDate=item.day,
+        routeId=item.route.id,
+        routeNumber=item.route.number,
+        routeName=item.route.name,
+        direction=item.trip.direction,
+        shiftName=item.shift_name,
+        busLabel=run.bus_label if run else None,
+        departsAt=item.departs,
+        arrivesAt=None if arrive is None else _at(item.day, arrive),
+        timetableStatus=item.trip.status,
+        status=item.status,
+        startedAt=run.started_at if run else None,
+        endedAt=run.ended_at if run else None,
+        stops=[
+            schemas.RunStopView(
+                sequence=stop.stop_sequence,
+                stopId=stop.stop_id,
+                stopName=name,
+                scheduledAt=None
+                if stop.departure_seconds is None
+                else _at(item.day, stop.departure_seconds),
+                timepoint=stop.timepoint,
+                reachedAt=item.reached.get(stop.stop_sequence),
+            )
+            for stop, name in item.stops
+        ],
+    )
+
+
+async def _locked_run(session: AsyncSession, trip_id: int, day: date) -> Run:
+    """The run's row, made if it is not there, locked until the commit."""
+    await session.execute(
+        insert(Run)
+        .values(trip_id=trip_id, service_date=day, status=RunStatus.SCHEDULED)
+        .on_conflict_do_nothing(index_elements=["trip_id", "service_date"])
+    )
+    run = await session.scalar(
+        select(Run)
+        .where(Run.trip_id == trip_id, Run.service_date == day)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    assert run is not None
+    return run
+
+
+# --- Driver -----------------------------------------------------------------
+
+
+async def list_my_runs(
+    session: AsyncSession, main: AsyncSession, user: User
+) -> schemas.DriverRuns:
+    require_permission(current_user=user, permission_key="transport.drive")
+    return schemas.DriverRuns(
+        day=_today(),
+        officePhone=transport_settings.OFFICE_PHONE,
+        runs=[
+            _view(item)
+            for item in await _current_runs(session, main)
+            if item.run is not None and item.run.driver_user_id == user.id
+        ],
+    )
+
+
+@dataclass
+class StepOutcome:
+    result: schemas.RunStepResult
+    replayed: bool
+    #: The stop this mark names, for the event.
+    stop_id: int | None
+
+
+async def add_run_step(
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    key: str,
+    payload: schemas.RunStepInput,
+) -> StepOutcome:
+    require_permission(current_user=user, permission_key="transport.drive")
+    run = await session.scalar(
+        select(Run)
+        .where(Run.id == payload.runId, Run.driver_user_id == user.id)
+        .with_for_update()
+    )
+    # One answer for a run that is not there, is someone else's or is too old.
+    if run is None or not (
+        _today() - timedelta(days=1) <= run.service_date <= _today()
+    ):
+        raise NotFoundError("Run not found")
+    item = await _day_run(session, main, run.service_date, run.trip_id)
+    stop_id = None
+    if payload.stopSequence is not None:
+        stop_id = next(
+            (
+                stop.stop_id
+                for stop, _ in item.stops
+                if stop.stop_sequence == payload.stopSequence
+            ),
+            None,
+        )
+        if stop_id is None:
+            raise NotFoundError("That stop is not on this run")
+
+    earlier = await session.scalar(
+        select(RunStep).where(
+            RunStep.actor_user_id == user.id, RunStep.idempotency_key == key
+        )
+    )
+    if earlier is not None:
+        if (earlier.run_id, earlier.step, earlier.stop_sequence) != (
+            run.id,
+            payload.step,
+            payload.stopSequence,
+        ):
+            raise TransportConflict("This key was already used for another mark")
+        return StepOutcome(
+            schemas.RunStepResult(applied=earlier.applied, run=_view(item)),
+            True,
+            stop_id,
+        )
+
+    moment = now()
+    applied = await _apply(session, run, item, payload, stop_id, moment)
+    session.add(
+        RunStep(
+            run_id=run.id,
+            actor_user_id=user.id,
+            idempotency_key=key,
+            step=payload.step,
+            stop_sequence=payload.stopSequence,
+            device_time=payload.deviceTime,
+            received_at=moment,
+            applied=applied,
+        )
+    )
+    await session.flush()
+    logger.info(
+        "Bus run mark received",
+        extra={"run_id": run.id, "step": payload.step.value, "applied": applied},
+    )
+    item = await _day_run(session, main, run.service_date, run.trip_id)
+    return StepOutcome(
+        schemas.RunStepResult(applied=applied, run=_view(item)), False, stop_id
+    )
+
+
+async def _apply(
+    session: AsyncSession,
+    run: Run,
+    item: DayRun,
+    payload: schemas.RunStepInput,
+    stop_id: int | None,
+    moment: datetime,
+) -> bool:
+    before = RunStatus(run.status)
+    if payload.step is RunStepKind.STOP:
+        if payload.stopSequence in item.reached:
+            return False
+        move: transitions.RunMove = (
+            "record_late_stop" if before is RunStatus.ENDED else "mark_stop"
+        )
+    else:
+        move = "start" if payload.step is RunStepKind.START else "end"
+    if not transitions.move_run(run, move):
+        return False
+    if before is RunStatus.SCHEDULED and move != "end":
+        run.started_at = moment
+    if move == "end":
+        run.ended_at = moment
+    if payload.stopSequence is not None:
+        session.add(
+            RunStopArrival(
+                run_id=run.id,
+                stop_sequence=payload.stopSequence,
+                stop_id=stop_id,
+                reached_at=moment,
+            )
+        )
+    return True
+
+
+# --- Office -----------------------------------------------------------------
+
+
+async def assign_run_driver(
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    payload: schemas.RunDriverInput,
+) -> schemas.OfficeRunView:
+    """The router has checked ``transport.dispatch.manage``."""
+    today = _today()
+    day = payload.serviceDate
+    if not today - timedelta(days=1) <= day <= today + ASSIGN_AHEAD:
+        raise TransportConflict("Drivers are assigned for today and the next 14 days")
+    await _day_run(session, main, day, payload.tripId)
+    driver = await main.get(User, payload.driverUserId)
+    if (
+        driver is None
+        or not driver.is_active
+        or not await has_effective_permission(
+            session=main, user=driver, permission_key="transport.drive"
+        )
+    ):
+        raise NotFoundError("Driver not found")
+    run = await _locked_run(session, payload.tripId, day)
+    if run.status not in transitions.ASSIGNABLE:
+        raise TransportConflict("This run has ended")
+    run.driver_user_id = driver.id
+    run.bus_label = payload.busLabel
+    run.assigned_by = user.id
+    run.assigned_at = now()
+    await session.flush()
+    logger.info("Bus run driver assigned", extra={"run_id": run.id})
+    item = await _day_run(session, main, day, payload.tripId)
+    return (await _office_views(session, main, [item]))[0]
+
+
+def _standing(item: DayRun) -> schemas.RunStanding:
+    if item.status is not RunStatus.SCHEDULED:
+        return schemas.RunStanding(item.status.value)
+    if now() > item.last_time:
+        return schemas.RunStanding.MISSED
+    if now() >= item.departs + _late_after():
+        return schemas.RunStanding.LATE
+    return schemas.RunStanding.SCHEDULED
+
+
+async def _office_views(
+    session: AsyncSession, main: AsyncSession, items: list[DayRun]
+) -> list[schemas.OfficeRunView]:
+    run_ids = [item.run.id for item in items if item.run]
+    counts = dict(
+        (
+            await session.execute(
+                select(CheckIn.run_id, func.count())
+                .where(CheckIn.run_id.in_(run_ids))
+                .group_by(CheckIn.run_id)
+            )
+        )
+        .tuples()
+        .all()
+    )
+    driver_ids: set[uuid.UUID] = {
+        item.run.driver_user_id
+        for item in items
+        if item.run and item.run.driver_user_id
+    }
+    names = {
+        driver.id: driver.full_name or None
+        for driver in await main.scalars(select(User).where(User.id.in_(driver_ids)))
+    }
+    views = []
+    for item in items:
+        run = item.run
+        driver_id = run.driver_user_id if run else None
+        views.append(
+            schemas.OfficeRunView(
+                **_view(item).model_dump(exclude={"stops"}),
+                stops=_view(item).stops,
+                standing=_standing(item),
+                startedLate=bool(
+                    run
+                    and run.started_at
+                    and run.started_at >= item.departs + _late_after()
+                ),
+                driverUserId=driver_id,
+                driverName=names.get(driver_id) if driver_id else None,
+                checkIns=counts.get(run.id, 0) if run else 0,
+            )
+        )
+    return views
+
+
+async def list_run_board(
+    session: AsyncSession, main: AsyncSession, day: date | None
+) -> schemas.RunBoard:
+    """The router has checked ``transport.view``."""
+    today = _today()
+    items = (
+        await _current_runs(session, main)
+        if day in (None, today)
+        else await _day_runs(session, main, day)
+    )
+    return schemas.RunBoard(
+        day=day or today, runs=await _office_views(session, main, items)
+    )
+
+
+# --- Rider ------------------------------------------------------------------
+
+
+def _next_call(item: DayRun, stop_id: int) -> schemas.NextBus | None:
+    """This run's next call at the stop, if it may still come. Only planned
+    times and marked ones: no arrival is estimated."""
+    if item.status is RunStatus.ENDED:
+        return None
+    under_way = item.status is RunStatus.UNDER_WAY
+    if now() > item.last_time + (OPEN_AFTER if under_way else timedelta()):
+        return None
+    last = max(item.reached, default=0)
+    known = item.trip.depart_seconds
+    last_name = None
+    minutes_late = None
+    before = 0
+    for stop, name in item.stops:
+        approximate = stop.departure_seconds is None or not stop.timepoint
+        if stop.departure_seconds is not None:
+            known = stop.departure_seconds
+        scheduled = _at(item.day, known)
+        if stop.stop_sequence == last:
+            last_name = name
+            minutes_late = _minutes(item.reached[last] - scheduled)
+        if stop.stop_sequence <= last:
+            continue
+        if stop.stop_id != stop_id:
+            before += 1
+            continue
+        overdue = now() - item.departs
+        return schemas.NextBus(
+            tripId=item.trip.id,
+            serviceDate=item.day,
+            routeNumber=item.route.number,
+            routeName=item.route.name,
+            direction=item.trip.direction,
+            shiftName=item.shift_name,
+            busLabel=item.run.bus_label if item.run else None,
+            basis=schemas.NextBusBasis.LAST_MARKED_STOP
+            if last
+            else schemas.NextBusBasis.TIMETABLE,
+            scheduledAt=scheduled,
+            timeApproximate=approximate,
+            departsAt=item.departs,
+            timetableStatus=item.trip.status,
+            underWay=under_way,
+            minutesLateToStart=_minutes(overdue)
+            if not under_way and overdue >= timedelta(minutes=1)
+            else None,
+            lastStopName=last_name,
+            lastStopReachedAt=item.reached.get(last),
+            minutesLateAtLastStop=minutes_late,
+            stopsBefore=before,
+        )
+    return None
+
+
+def _calls(items: list[DayRun], stop_id: int) -> list[schemas.NextBus]:
+    found = (_next_call(item, stop_id) for item in items)
+    return sorted((bus for bus in found if bus), key=lambda bus: bus.scheduledAt)
+
+
+async def list_next_buses(
+    session: AsyncSession, main: AsyncSession, user: User, stop_id: int
+) -> schemas.NextBusBoard:
+    require_permission(current_user=user, permission_key="transport.ride")
+    stop = await session.get(Stop, stop_id)
+    if stop is None:
+        raise NotFoundError("Stop not found")
+    buses = _calls(await _current_runs(session, main), stop_id)[:3]
+    tomorrow = None
+    if not buses:
+        later = await _day_runs(session, main, _today() + timedelta(days=1))
+        tomorrow = next(iter(_calls(later, stop_id)), None)
+    return schemas.NextBusBoard(
+        stopId=stop.id,
+        stopName=stop.name,
+        checkedAt=now(),
+        publicHoliday=await public_holidays.is_holiday(main, _today()),
+        officePhone=transport_settings.OFFICE_PHONE,
+        buses=buses,
+        firstBusTomorrow=tomorrow,
+        message=None
+        if buses
+        else "No bus is known for this stop for the rest of today.",
+    )
+
+
+async def add_check_in(
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    payload: schemas.CheckInInput,
+) -> schemas.CheckInView:
+    """Record that the rider boarded. Repeating it answers the first check-in."""
+    require_permission(current_user=user, permission_key="transport.ride")
+    item = await _day_run(session, main, payload.serviceDate, payload.tripId)
+    if payload.stopId not in {stop.stop_id for stop, _ in item.stops}:
+        raise NotFoundError("That stop is not on this run")
+    boarding = item.departs - CHECK_IN_BEFORE <= now() <= item.last_time + OPEN_AFTER
+    if not boarding and not (
+        item.status is RunStatus.UNDER_WAY and payload.serviceDate == _today()
+    ):
+        raise TransportConflict("This bus is not boarding now")
+    run = await _locked_run(session, payload.tripId, payload.serviceDate)
+    await session.execute(
+        insert(CheckIn)
+        .values(
+            run_id=run.id,
+            rider_user_id=user.id,
+            stop_id=payload.stopId,
+            checked_in_at=now(),
+        )
+        .on_conflict_do_nothing(index_elements=["run_id", "rider_user_id"])
+    )
+    row = await session.get(CheckIn, (run.id, user.id))
+    assert row is not None
+    return schemas.CheckInView(
+        tripId=payload.tripId,
+        serviceDate=payload.serviceDate,
+        stopId=row.stop_id,
+        checkedInAt=row.checked_in_at,
+    )

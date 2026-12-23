@@ -10,7 +10,18 @@ from decimal import Decimal
 from enum import Enum
 from uuid import UUID
 
-from sqlalchemy import Date, DateTime, ForeignKey, MetaData, Numeric, Text, Time, func
+from sqlalchemy import (
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    MetaData,
+    Numeric,
+    Text,
+    Time,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import ENUM
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -37,6 +48,18 @@ class TransportTripStatus(str, Enum):
 class TransportDirection(str, Enum):
     INBOUND = "inbound"
     OUTBOUND = "outbound"
+
+
+class RunStatus(str, Enum):
+    SCHEDULED = "scheduled"
+    UNDER_WAY = "under_way"
+    ENDED = "ended"
+
+
+class RunStepKind(str, Enum):
+    START = "start"
+    STOP = "stop"
+    END = "end"
 
 
 def _pg_enum(enum: type[Enum], name: str) -> ENUM:
@@ -152,3 +175,64 @@ class TimetableStopTime(TransportModel):
     stop_sequence: Mapped[int]
     departure_seconds: Mapped[int | None]
     timepoint: Mapped[bool] = mapped_column(default=False)
+
+
+class Run(TransportModel):
+    """One timetable trip on one service date, once anything happens to it."""
+
+    __tablename__ = "runs"
+    __table_args__ = (
+        UniqueConstraint("trip_id", "service_date", name="runs_trip_date_key"),
+        Index("runs_service_date_idx", "service_date"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int] = mapped_column(ForeignKey("timetable_trips.id"))
+    service_date: Mapped[date] = mapped_column(Date)
+    status: Mapped[RunStatus] = mapped_column(
+        _pg_enum(RunStatus, "run_status"), default=RunStatus.SCHEDULED
+    )
+    driver_user_id: Mapped[UUID | None]
+    bus_label: Mapped[str | None] = mapped_column(Text)
+    assigned_by: Mapped[UUID | None]
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RunStep(TransportModel):
+    """A driver's mark, once per idempotency key. ``device_time`` is evidence only."""
+
+    __tablename__ = "run_steps"
+    __table_args__ = (
+        UniqueConstraint(
+            "actor_user_id", "idempotency_key", name="run_steps_actor_key_key"
+        ),
+        Index("run_steps_run_idx", "run_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"))
+    actor_user_id: Mapped[UUID]
+    idempotency_key: Mapped[str] = mapped_column(Text)
+    step: Mapped[RunStepKind] = mapped_column(_pg_enum(RunStepKind, "run_step_kind"))
+    stop_sequence: Mapped[int | None]
+    device_time: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    applied: Mapped[bool]
+
+
+class RunStopArrival(TransportModel):
+    __tablename__ = "run_stop_arrivals"
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"), primary_key=True)
+    stop_sequence: Mapped[int] = mapped_column(primary_key=True)
+    stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
+    reached_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class CheckIn(TransportModel):
+    """Personal data: who boarded which run. No seat is reserved."""
+
+    __tablename__ = "check_ins"
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"), primary_key=True)
+    rider_user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
+    checked_in_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

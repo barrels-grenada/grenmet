@@ -429,6 +429,14 @@
     },
     "skip": [
       {
+        "path": "/api/v1/transport/admin/runs",
+        "reason": "needs transport.view; lists driver names, so no monitoring account reads it"
+      },
+      {
+        "path": "/api/v1/transport/me/runs",
+        "reason": "needs transport.drive, which no monitoring account holds"
+      },
+      {
         "path": "/api/v1/notifications/notices/options",
         "reason": "needs notifications.notice.send, which no default role or monitoring account holds; counts the recipients of every department and role"
       },

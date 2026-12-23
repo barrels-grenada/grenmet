@@ -1,0 +1,204 @@
+"""Staff bus runs (#2894): ``me`` for drivers and riders, ``admin`` for the office.
+
+The commit is here. Events go to the main database after the run is saved; they
+are keyed by what happened, so a replayed mark sends a lost one again.
+"""
+
+from datetime import date
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Path, Response, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import idempotency, integration_events
+from src.auth.browser import BrowserUser
+from src.auth.models import User
+from src.auth.policy import require_permission
+from src.dependencies import SessionDep
+from src.models import ApiError
+from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.transport.dependencies import TransportSession
+
+from . import events, schemas, service
+
+router = APIRouter(tags=["transport"])
+
+UNAVAILABLE: dict[int | str, dict[str, Any]] = {
+    status.HTTP_503_SERVICE_UNAVAILABLE: {
+        "model": ApiError,
+        "description": "Transport database unavailable",
+    }
+}
+READ: dict[int | str, dict[str, Any]] = {**AUTHENTICATED, **UNAVAILABLE}
+WRITE: dict[int | str, dict[str, Any]] = {**READ, **NOT_FOUND, **CONFLICT}
+
+
+# The office checks sit in dependencies, so a caller without the key is refused
+# before the request is validated.
+def require_board_reader(user: BrowserUser) -> User:
+    require_permission(current_user=user, permission_key="transport.view")
+    return user
+
+
+def set_driver_dispatcher(user: BrowserUser) -> User:
+    require_permission(current_user=user, permission_key="transport.dispatch.manage")
+    return user
+
+
+BoardReader = Annotated[User, Depends(require_board_reader)]
+DriverDispatcher = Annotated[User, Depends(set_driver_dispatcher)]
+
+
+@router.get(
+    "/me/runs",
+    response_model=schemas.DriverRuns,
+    summary="List my bus runs today",
+    description=(
+        "The runs assigned to the signed-in driver today (Grenada), in order, "
+        "with yesterday's runs that are still open past midnight."
+    ),
+    responses=READ,
+)
+async def list_my_runs(
+    *, user: BrowserUser, session: TransportSession, main: SessionDep
+) -> Any:
+    return await service.list_my_runs(session, main, user)
+
+
+async def _publish(
+    main: AsyncSession, outcome: service.StepOutcome, step: schemas.RunStepInput
+) -> None:
+    run = outcome.result.run
+    assert run.runId is not None
+    ids = {"run_id": run.runId, "trip_id": run.tripId, "route_id": run.routeId}
+    happened: list[tuple[str, str, int | None]] = []
+    if run.startedAt is not None:
+        happened.append(("started", f"{run.runId}", None))
+    if outcome.stop_id is not None:
+        happened.append(
+            ("stop.reached", f"{run.runId}:{step.stopSequence}", outcome.stop_id)
+        )
+    if run.endedAt is not None:
+        happened.append(("ended", f"{run.runId}", None))
+    for what, key, stop_id in happened:
+        await integration_events.publish(
+            main,
+            publisher="transport",
+            event=f"transport.run.{what}",
+            data=events.RunEvent(**ids, stop_id=stop_id),
+            key=key,
+        )
+    await main.commit()
+
+
+@router.post(
+    "/me/run-steps",
+    response_model=schemas.RunStepResult,
+    summary="Start a run, mark a stop or end a run",
+    description=(
+        "For the assigned driver. The server's time is the record. A mark made "
+        "offline is applied once per Idempotency-Key; marks may arrive in any "
+        "order, and one the run has passed answers 200 with applied false."
+    ),
+    responses={**WRITE, **BAD_REQUEST},
+)
+async def add_run_step(
+    *,
+    user: BrowserUser,
+    session: TransportSession,
+    main: SessionDep,
+    response: Response,
+    idempotency_key: idempotency.RequiredIdempotencyKey,
+    payload: schemas.RunStepInput,
+) -> Any:
+    outcome = await service.add_run_step(session, main, user, idempotency_key, payload)
+    await session.commit()
+    await _publish(main, outcome, payload)
+    if outcome.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    return outcome.result
+
+
+@router.get(
+    "/me/stops/{stop_id}/next-bus",
+    response_model=schemas.NextBusBoard,
+    summary="Next bus at a stop",
+    description=(
+        "Up to three buses still to call today, with planned times. basis says "
+        "whether the driver has marked a stop; no arrival time is estimated. With "
+        "none left, the first bus of tomorrow."
+    ),
+    responses={**READ, **NOT_FOUND},
+)
+async def list_next_buses(
+    *,
+    user: BrowserUser,
+    session: TransportSession,
+    main: SessionDep,
+    stop_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
+) -> Any:
+    return await service.list_next_buses(session, main, user, stop_id)
+
+
+@router.post(
+    "/me/check-ins",
+    response_model=schemas.CheckInView,
+    summary="Check in on boarding",
+    description=(
+        "Records that the signed-in rider boarded. It reserves no seat. Sending "
+        "it again returns the first check-in."
+    ),
+    responses=WRITE,
+)
+async def add_check_in(
+    *,
+    user: BrowserUser,
+    session: TransportSession,
+    main: SessionDep,
+    payload: schemas.CheckInInput,
+) -> Any:
+    view = await service.add_check_in(session, main, user, payload)
+    await session.commit()
+    return view
+
+
+@router.get(
+    "/admin/runs",
+    response_model=schemas.RunBoard,
+    summary="Bus runs of a day",
+    description=(
+        "Every run of the day with its standing: scheduled, late, under way, "
+        "ended or missed. Without day, today with open runs from yesterday."
+    ),
+    responses=READ,
+)
+async def list_run_board(
+    *,
+    _user: BoardReader,
+    session: TransportSession,
+    main: SessionDep,
+    day: date | None = None,
+) -> Any:
+    return await service.list_run_board(session, main, day)
+
+
+@router.put(
+    "/admin/run-drivers",
+    response_model=schemas.OfficeRunView,
+    summary="Assign a driver to a run",
+    description=(
+        "Gives one run of the published timetable to a driver, replacing any "
+        "other. The replaced driver loses the run at once."
+    ),
+    responses=WRITE,
+)
+async def assign_run_driver(
+    *,
+    user: DriverDispatcher,
+    session: TransportSession,
+    main: SessionDep,
+    payload: schemas.RunDriverInput,
+) -> Any:
+    view = await service.assign_run_driver(session, main, user, payload)
+    await session.commit()
+    return view

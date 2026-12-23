@@ -13,7 +13,12 @@ DOMAIN = Domain(
     # The GMS duty roster that staff notifications ask (notifications.gms hook).
     # The bootstrap defaults baseline seeds (src.baseline.setup_hooks): GAA pay
     # items and each department's default approval workflows.
-    registrations=("src.hr.roster.duty", "src.hr.baseline_setup"),
+    registrations=(
+        "src.hr.roster.duty",
+        "src.hr.baseline_setup",
+        # Public holidays for the bus calendar (src.public_holidays hook).
+        "src.hr.roster.public_holiday_source",
+    ),
     # Account deletion step (src/auth/account_deletion.py): HR personal details are cleared (ADR-0058 section 7).
     account_deletion=("src.hr.account_deletion:on_account_deleted",),
     mounts=(

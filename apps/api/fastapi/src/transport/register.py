@@ -6,11 +6,15 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="transport",
     mounts=(Mount("transport.transport", "src.transport.router:router"),),
+    events=tuple(
+        EventDef(f"transport.run.{what}", "src.transport.runs.events:RunEvent")
+        for what in ("started", "stop.reached", "ended")
+    ),
     permissions=(
         # Transport — staff bus service (admin portal, driver app, staff app)
         PermissionDef("transport.view", "View the bus admin portal"),

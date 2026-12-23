@@ -1069,7 +1069,10 @@ export { ticketingUnvoidOrgTicket } from "./clients/ticketingUnvoidOrgTicket.js"
 export { ticketingUnvoidTicket } from "./clients/ticketingUnvoidTicket.js";
 export { ticketingVoidOrgTicket } from "./clients/ticketingVoidOrgTicket.js";
 export { ticketingVoidTicket } from "./clients/ticketingVoidTicket.js";
+export { transportAddCheckIn } from "./clients/transportAddCheckIn.js";
+export { transportAddRunStep } from "./clients/transportAddRunStep.js";
 export { transportAddTimetableTrip } from "./clients/transportAddTimetableTrip.js";
+export { transportAssignRunDriver } from "./clients/transportAssignRunDriver.js";
 export { transportCreateRouteEntry } from "./clients/transportCreateRouteEntry.js";
 export { transportCreateStop } from "./clients/transportCreateStop.js";
 export { transportCreateTimetableDraft } from "./clients/transportCreateTimetableDraft.js";
@@ -1079,6 +1082,9 @@ export { transportGetAccess } from "./clients/transportGetAccess.js";
 export { transportGetCatalogue } from "./clients/transportGetCatalogue.js";
 export { transportGetCurrentTimetable } from "./clients/transportGetCurrentTimetable.js";
 export { transportGetTimetableVersion } from "./clients/transportGetTimetableVersion.js";
+export { transportListMyRuns } from "./clients/transportListMyRuns.js";
+export { transportListNextBuses } from "./clients/transportListNextBuses.js";
+export { transportListRunBoard } from "./clients/transportListRunBoard.js";
 export { transportListTimetableVersions } from "./clients/transportListTimetableVersions.js";
 export { transportPublishTimetableDraft } from "./clients/transportPublishTimetableDraft.js";
 export { transportReplaceTimetableTrip } from "./clients/transportReplaceTimetableTrip.js";
@@ -6877,10 +6883,25 @@ export {
   useTicketingVoidTicket,
 } from "./hooks/useTicketingVoidTicket.js";
 export {
+  transportAddCheckInMutationKey,
+  transportAddCheckInMutationOptions,
+  useTransportAddCheckIn,
+} from "./hooks/useTransportAddCheckIn.js";
+export {
+  transportAddRunStepMutationKey,
+  transportAddRunStepMutationOptions,
+  useTransportAddRunStep,
+} from "./hooks/useTransportAddRunStep.js";
+export {
   transportAddTimetableTripMutationKey,
   transportAddTimetableTripMutationOptions,
   useTransportAddTimetableTrip,
 } from "./hooks/useTransportAddTimetableTrip.js";
+export {
+  transportAssignRunDriverMutationKey,
+  transportAssignRunDriverMutationOptions,
+  useTransportAssignRunDriver,
+} from "./hooks/useTransportAssignRunDriver.js";
 export {
   transportCreateRouteEntryMutationKey,
   transportCreateRouteEntryMutationOptions,
@@ -6930,6 +6951,24 @@ export {
   transportGetTimetableVersionQueryOptions,
   useTransportGetTimetableVersion,
 } from "./hooks/useTransportGetTimetableVersion.js";
+export type { TransportListMyRunsQueryKey } from "./hooks/useTransportListMyRuns.js";
+export {
+  transportListMyRunsQueryKey,
+  transportListMyRunsQueryOptions,
+  useTransportListMyRuns,
+} from "./hooks/useTransportListMyRuns.js";
+export type { TransportListNextBusesQueryKey } from "./hooks/useTransportListNextBuses.js";
+export {
+  transportListNextBusesQueryKey,
+  transportListNextBusesQueryOptions,
+  useTransportListNextBuses,
+} from "./hooks/useTransportListNextBuses.js";
+export type { TransportListRunBoardQueryKey } from "./hooks/useTransportListRunBoard.js";
+export {
+  transportListRunBoardQueryKey,
+  transportListRunBoardQueryOptions,
+  useTransportListRunBoard,
+} from "./hooks/useTransportListRunBoard.js";
 export type { TransportListTimetableVersionsQueryKey } from "./hooks/useTransportListTimetableVersions.js";
 export {
   transportListTimetableVersionsQueryKey,
@@ -7820,7 +7859,9 @@ export { challengeStatus } from "./models/ChallengeStatus.js";
 export type { ChangeIndicator } from "./models/ChangeIndicator.js";
 export { changeIndicator } from "./models/ChangeIndicator.js";
 export type { CheckInCreate } from "./models/CheckInCreate.js";
+export type { CheckInInput } from "./models/CheckInInput.js";
 export type { CheckInPublic } from "./models/CheckInPublic.js";
+export type { CheckInView } from "./models/CheckInView.js";
 export type { CheckoutSessionPublic } from "./models/CheckoutSessionPublic.js";
 export type { CleanerArea } from "./models/CleanerArea.js";
 export type { CleanerClockIn } from "./models/CleanerClockIn.js";
@@ -7961,6 +8002,7 @@ export type { DocumentEmployeeListPublic } from "./models/DocumentEmployeeListPu
 export type { DocumentEmployeePublic } from "./models/DocumentEmployeePublic.js";
 export type { DocumentSensitivity } from "./models/DocumentSensitivity.js";
 export { documentSensitivity } from "./models/DocumentSensitivity.js";
+export type { DriverRuns } from "./models/DriverRuns.js";
 export type { EarthquakeEvent } from "./models/EarthquakeEvent.js";
 export type { EarthquakesResponse } from "./models/EarthquakesResponse.js";
 export type { EditionAsset } from "./models/EditionAsset.js";
@@ -8330,6 +8372,10 @@ export { newsletterStatusPropertiesStatusEnum } from "./models/NewsletterStatusP
 export type { NewsletterSubscribe } from "./models/NewsletterSubscribe.js";
 export type { NewsletterTestAccepted } from "./models/NewsletterTestAccepted.js";
 export type { NewsletterTestRequest } from "./models/NewsletterTestRequest.js";
+export type { NextBus } from "./models/NextBus.js";
+export type { NextBusBasis } from "./models/NextBusBasis.js";
+export { nextBusBasis } from "./models/NextBusBasis.js";
+export type { NextBusBoard } from "./models/NextBusBoard.js";
 export type { NhcAsset } from "./models/NhcAsset.js";
 export type { NhcContent } from "./models/NhcContent.js";
 export type { NhcEdition } from "./models/NhcEdition.js";
@@ -8384,6 +8430,7 @@ export type { ObservationSendPropertiesStatusEnum } from "./models/ObservationSe
 export { observationSendPropertiesStatusEnum } from "./models/ObservationSendPropertiesStatusEnum.js";
 export type { ObservationSendPropertiesTargetEnum } from "./models/ObservationSendPropertiesTargetEnum.js";
 export { observationSendPropertiesTargetEnum } from "./models/ObservationSendPropertiesTargetEnum.js";
+export type { OfficeRunView } from "./models/OfficeRunView.js";
 export type { OnboardingStatus } from "./models/OnboardingStatus.js";
 export type { OpsLogAttachmentCreate } from "./models/OpsLogAttachmentCreate.js";
 export type { OpsLogAttachmentPublic } from "./models/OpsLogAttachmentPublic.js";
@@ -8865,6 +8912,8 @@ export { ruleSetSource } from "./models/RuleSetSource.js";
 export type { RuleState } from "./models/RuleState.js";
 export { ruleState } from "./models/RuleState.js";
 export type { RuleViolationPublic } from "./models/RuleViolationPublic.js";
+export type { RunBoard } from "./models/RunBoard.js";
+export type { RunDriverInput } from "./models/RunDriverInput.js";
 export type { RunFinish } from "./models/RunFinish.js";
 export type { RunFinishPropertiesStatusEnum } from "./models/RunFinishPropertiesStatusEnum.js";
 export { runFinishPropertiesStatusEnum } from "./models/RunFinishPropertiesStatusEnum.js";
@@ -8872,6 +8921,16 @@ export type { RunInput } from "./models/RunInput.js";
 export type { RunInputPropertiesSourceEnum } from "./models/RunInputPropertiesSourceEnum.js";
 export { runInputPropertiesSourceEnum } from "./models/RunInputPropertiesSourceEnum.js";
 export type { RunResult } from "./models/RunResult.js";
+export type { RunStanding } from "./models/RunStanding.js";
+export { runStanding } from "./models/RunStanding.js";
+export type { RunStatus } from "./models/RunStatus.js";
+export { runStatus } from "./models/RunStatus.js";
+export type { RunStepInput } from "./models/RunStepInput.js";
+export type { RunStepKind } from "./models/RunStepKind.js";
+export { runStepKind } from "./models/RunStepKind.js";
+export type { RunStepResult } from "./models/RunStepResult.js";
+export type { RunStopView } from "./models/RunStopView.js";
+export type { RunView } from "./models/RunView.js";
 export type { SaleCreate } from "./models/SaleCreate.js";
 export type { SaleDayPublic } from "./models/SaleDayPublic.js";
 export type { SaleKind } from "./models/SaleKind.js";
@@ -14277,7 +14336,9 @@ export { challengeMetricSchema } from "./zod/challengeMetricSchema.js";
 export { challengeStatusSchema } from "./zod/challengeStatusSchema.js";
 export { changeIndicatorSchema } from "./zod/changeIndicatorSchema.js";
 export { checkInCreateSchema } from "./zod/checkInCreateSchema.js";
+export { checkInInputSchema } from "./zod/checkInInputSchema.js";
 export { checkInPublicSchema } from "./zod/checkInPublicSchema.js";
+export { checkInViewSchema } from "./zod/checkInViewSchema.js";
 export { checkoutSessionPublicSchema } from "./zod/checkoutSessionPublicSchema.js";
 export { cleanerAreaSchema } from "./zod/cleanerAreaSchema.js";
 export { cleanerClockInSchema } from "./zod/cleanerClockInSchema.js";
@@ -14991,6 +15052,7 @@ export { documentCategorySchema } from "./zod/documentCategorySchema.js";
 export { documentEmployeeListPublicSchema } from "./zod/documentEmployeeListPublicSchema.js";
 export { documentEmployeePublicSchema } from "./zod/documentEmployeePublicSchema.js";
 export { documentSensitivitySchema } from "./zod/documentSensitivitySchema.js";
+export { driverRunsSchema } from "./zod/driverRunsSchema.js";
 export { earthquakeEventSchema } from "./zod/earthquakeEventSchema.js";
 export { earthquakesResponseSchema } from "./zod/earthquakesResponseSchema.js";
 export { editionAssetSchema } from "./zod/editionAssetSchema.js";
@@ -20484,6 +20546,9 @@ export { newsletterStatusSchema } from "./zod/newsletterStatusSchema.js";
 export { newsletterSubscribeSchema } from "./zod/newsletterSubscribeSchema.js";
 export { newsletterTestAcceptedSchema } from "./zod/newsletterTestAcceptedSchema.js";
 export { newsletterTestRequestSchema } from "./zod/newsletterTestRequestSchema.js";
+export { nextBusBasisSchema } from "./zod/nextBusBasisSchema.js";
+export { nextBusBoardSchema } from "./zod/nextBusBoardSchema.js";
+export { nextBusSchema } from "./zod/nextBusSchema.js";
 export { nhcAssetSchema } from "./zod/nhcAssetSchema.js";
 export { nhcContentSchema } from "./zod/nhcContentSchema.js";
 export { nhcEditionPropertiesFamilyEnumSchema } from "./zod/nhcEditionPropertiesFamilyEnumSchema.js";
@@ -20673,6 +20738,7 @@ export { observationSendListSchema } from "./zod/observationSendListSchema.js";
 export { observationSendPropertiesStatusEnumSchema } from "./zod/observationSendPropertiesStatusEnumSchema.js";
 export { observationSendPropertiesTargetEnumSchema } from "./zod/observationSendPropertiesTargetEnumSchema.js";
 export { observationSendSchema } from "./zod/observationSendSchema.js";
+export { officeRunViewSchema } from "./zod/officeRunViewSchema.js";
 export { onboardingStatusSchema } from "./zod/onboardingStatusSchema.js";
 export { opsLogAttachmentCreateSchema } from "./zod/opsLogAttachmentCreateSchema.js";
 export { opsLogAttachmentPublicSchema } from "./zod/opsLogAttachmentPublicSchema.js";
@@ -22986,11 +23052,20 @@ export { ruleOverrideContextSchema } from "./zod/ruleOverrideContextSchema.js";
 export { ruleSetSourceSchema } from "./zod/ruleSetSourceSchema.js";
 export { ruleStateSchema } from "./zod/ruleStateSchema.js";
 export { ruleViolationPublicSchema } from "./zod/ruleViolationPublicSchema.js";
+export { runBoardSchema } from "./zod/runBoardSchema.js";
+export { runDriverInputSchema } from "./zod/runDriverInputSchema.js";
 export { runFinishPropertiesStatusEnumSchema } from "./zod/runFinishPropertiesStatusEnumSchema.js";
 export { runFinishSchema } from "./zod/runFinishSchema.js";
 export { runInputPropertiesSourceEnumSchema } from "./zod/runInputPropertiesSourceEnumSchema.js";
 export { runInputSchema } from "./zod/runInputSchema.js";
 export { runResultSchema } from "./zod/runResultSchema.js";
+export { runStandingSchema } from "./zod/runStandingSchema.js";
+export { runStatusSchema } from "./zod/runStatusSchema.js";
+export { runStepInputSchema } from "./zod/runStepInputSchema.js";
+export { runStepKindSchema } from "./zod/runStepKindSchema.js";
+export { runStepResultSchema } from "./zod/runStepResultSchema.js";
+export { runStopViewSchema } from "./zod/runStopViewSchema.js";
+export { runViewSchema } from "./zod/runViewSchema.js";
 export { saleCreateSchema } from "./zod/saleCreateSchema.js";
 export { saleDayPublicSchema } from "./zod/saleDayPublicSchema.js";
 export { saleKindSchema } from "./zod/saleKindSchema.js";
@@ -24250,6 +24325,33 @@ export { transmissionPublicSchema } from "./zod/transmissionPublicSchema.js";
 export { transmissionResultSchema } from "./zod/transmissionResultSchema.js";
 export { transportAccessSchema } from "./zod/transportAccessSchema.js";
 export {
+  transportAddCheckInBodySchema,
+  transportAddCheckInErrorSchema,
+  transportAddCheckInResponseSchema,
+  transportAddCheckInStatus200Schema,
+  transportAddCheckInStatus401Schema,
+  transportAddCheckInStatus403Schema,
+  transportAddCheckInStatus404Schema,
+  transportAddCheckInStatus409Schema,
+  transportAddCheckInStatus422Schema,
+  transportAddCheckInStatus503Schema,
+} from "./zod/transportAddCheckInSchema.js";
+export {
+  transportAddRunStepBodySchema,
+  transportAddRunStepErrorSchema,
+  transportAddRunStepHeaderIdempotencyKeySchema,
+  transportAddRunStepHeadersSchema,
+  transportAddRunStepResponseSchema,
+  transportAddRunStepStatus200Schema,
+  transportAddRunStepStatus400Schema,
+  transportAddRunStepStatus401Schema,
+  transportAddRunStepStatus403Schema,
+  transportAddRunStepStatus404Schema,
+  transportAddRunStepStatus409Schema,
+  transportAddRunStepStatus422Schema,
+  transportAddRunStepStatus503Schema,
+} from "./zod/transportAddRunStepSchema.js";
+export {
   transportAddTimetableTripBodySchema,
   transportAddTimetableTripErrorSchema,
   transportAddTimetableTripPathSchema,
@@ -24263,6 +24365,18 @@ export {
   transportAddTimetableTripStatus422Schema,
   transportAddTimetableTripStatus503Schema,
 } from "./zod/transportAddTimetableTripSchema.js";
+export {
+  transportAssignRunDriverBodySchema,
+  transportAssignRunDriverErrorSchema,
+  transportAssignRunDriverResponseSchema,
+  transportAssignRunDriverStatus200Schema,
+  transportAssignRunDriverStatus401Schema,
+  transportAssignRunDriverStatus403Schema,
+  transportAssignRunDriverStatus404Schema,
+  transportAssignRunDriverStatus409Schema,
+  transportAssignRunDriverStatus422Schema,
+  transportAssignRunDriverStatus503Schema,
+} from "./zod/transportAssignRunDriverSchema.js";
 export { transportCatalogueSchema } from "./zod/transportCatalogueSchema.js";
 export {
   transportCreateRouteEntryBodySchema,
@@ -24364,6 +24478,38 @@ export {
   transportGetTimetableVersionStatus422Schema,
   transportGetTimetableVersionStatus503Schema,
 } from "./zod/transportGetTimetableVersionSchema.js";
+export {
+  transportListMyRunsErrorSchema,
+  transportListMyRunsResponseSchema,
+  transportListMyRunsStatus200Schema,
+  transportListMyRunsStatus401Schema,
+  transportListMyRunsStatus403Schema,
+  transportListMyRunsStatus422Schema,
+  transportListMyRunsStatus503Schema,
+} from "./zod/transportListMyRunsSchema.js";
+export {
+  transportListNextBusesErrorSchema,
+  transportListNextBusesPathSchema,
+  transportListNextBusesPathStopIdSchema,
+  transportListNextBusesResponseSchema,
+  transportListNextBusesStatus200Schema,
+  transportListNextBusesStatus401Schema,
+  transportListNextBusesStatus403Schema,
+  transportListNextBusesStatus404Schema,
+  transportListNextBusesStatus422Schema,
+  transportListNextBusesStatus503Schema,
+} from "./zod/transportListNextBusesSchema.js";
+export {
+  transportListRunBoardErrorSchema,
+  transportListRunBoardQueryDaySchema,
+  transportListRunBoardQuerySchema,
+  transportListRunBoardResponseSchema,
+  transportListRunBoardStatus200Schema,
+  transportListRunBoardStatus401Schema,
+  transportListRunBoardStatus403Schema,
+  transportListRunBoardStatus422Schema,
+  transportListRunBoardStatus503Schema,
+} from "./zod/transportListRunBoardSchema.js";
 export {
   transportListTimetableVersionsErrorSchema,
   transportListTimetableVersionsResponseSchema,

@@ -1,0 +1,600 @@
+"""Staff bus runs through the routes (#2894): driver, rider and office."""
+
+import uuid
+from collections.abc import AsyncGenerator, Callable
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from alembic.config import Config
+from pydantic import BaseModel
+from sqlalchemy import Engine, select, text
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from alembic import command
+from src import integration_events
+from src.auth.models import Role, User
+from src.auth.permissions import seed_permissions_and_roles_async
+from src.hr.roster.models import PublicHoliday
+from src.main import app
+from src.transport.config import transport_settings
+from src.transport.dependencies import get_session
+from src.transport.runs import service, transitions
+from tests.factories import make_user
+from tests.organisations.support import headers_for
+
+ROOT = Path(__file__).resolve().parents[2]
+ME = "/api/v1/transport/me"
+ADMIN = "/api/v1/transport/admin"
+
+# 2026-03-10 is a Tuesday, 03-12 a Thursday (made a holiday), 03-15 a Sunday.
+TUESDAY = "2026-03-10"
+HOLIDAY = "2026-03-12"
+SUNDAY = "2026-03-15"
+
+
+def at(moment: str) -> datetime:
+    """A Grenada (UTC-4) wall-clock time."""
+    return datetime.fromisoformat(f"{moment}:00-04:00")
+
+
+def instant(value: str) -> datetime:
+    return datetime.fromisoformat(value)
+
+
+# Trips: 1 daily 11:00, 2 Monday to Saturday 16:00, 3 Sundays and holidays 08:00
+# (unconfirmed), 4 daily night run past midnight, 9 in an unpublished draft.
+SEED = """
+INSERT INTO routes (id, number, name, sort_order) VALUES (1, 1, 'North', 1);
+INSERT INTO shifts (id, slug, name, start_time, end_time, sort_order) VALUES
+  (1, 'day', 'Day', '05:30', '14:00', 1);
+INSERT INTO stops (id, slug, code, name, sort_order) VALUES
+  (1, 'gate', 'GATE', 'Gate', 1), (2, 'market', 'MARKET', 'Market', 2),
+  (3, 'school', 'SCHOOL', 'School', 3), (4, 'lonely', 'LONELY', 'Lonely', 4);
+INSERT INTO timetable_versions (id, label, status, effective_date, published_at)
+  VALUES (50, 'March', 'published', '2026-01-01', '2026-01-01T12:00:00Z');
+INSERT INTO timetable_versions (id, label, status) VALUES (51, 'Next', 'draft');
+INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+  service_calendar_id, direction, depart_seconds, arrive_seconds, status) VALUES
+  (1, 50, 1, 1, 1, 'inbound', 39600, 42000, 'confirmed'),
+  (2, 50, 1, 1, 2, 'outbound', 57600, NULL, 'confirmed'),
+  (3, 50, 1, 1, 3, 'inbound', 28800, NULL, 'awaiting_confirmation'),
+  (4, 50, 1, 1, 1, 'outbound', 84600, 88800, 'confirmed'),
+  (9, 51, 1, 1, 1, 'inbound', 43200, NULL, 'confirmed');
+INSERT INTO timetable_stop_times
+  (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
+  (1, 1, 1, 39600), (1, 2, 2, 40800), (1, 3, 3, NULL),
+  (2, 1, 1, 57600), (2, 2, 2, 58800),
+  (3, 1, 1, 28800), (3, 2, 2, 30000),
+  (4, 1, 1, 84600), (4, 2, 2, 87300), (4, 3, 3, 88800),
+  (9, 1, 1, 43200);
+"""
+
+
+@pytest.fixture
+async def transport_db(
+    fresh_weather_engine: Engine,
+) -> AsyncGenerator[Callable[[], AsyncSession]]:
+    with fresh_weather_engine.begin() as connection:
+        config = Config(str(ROOT / "src/transport/alembic.ini"))
+        config.attributes["expected_database"] = fresh_weather_engine.url.database
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+        connection.execute(text(SEED))
+    engine = create_async_engine(
+        fresh_weather_engine.url.set(drivername="postgresql+asyncpg"),
+        poolclass=NullPool,
+    )
+
+    def open_session() -> AsyncSession:
+        return AsyncSession(engine, expire_on_commit=False)
+
+    async def session() -> AsyncGenerator[AsyncSession]:
+        async with open_session() as value:
+            yield value
+
+    app.dependency_overrides[get_session] = session
+    try:
+        yield open_session
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+        await engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch: pytest.MonkeyPatch) -> dict[str, datetime]:
+    state = {"now": at(f"{TUESDAY}T10:00")}
+    monkeypatch.setattr(service, "now", lambda: state["now"])
+    return state
+
+
+@pytest.fixture
+def published(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
+    seen: list[tuple[str, dict[str, Any]]] = []
+    real = integration_events.publish
+
+    async def spy(session: AsyncSession, **kwargs: Any) -> uuid.UUID:
+        data: BaseModel = kwargs["data"]
+        seen.append((kwargs["event"], data.model_dump(exclude_none=True)))
+        return await real(session, **kwargs)
+
+    monkeypatch.setattr(integration_events, "publish", spy)
+    return seen
+
+
+@dataclass
+class World:
+    client: httpx.AsyncClient
+    office: User
+    viewer: User
+    driver: User
+    other_driver: User
+    rider: User
+    plain: User
+    transport: Callable[[], AsyncSession]
+
+    async def assign(
+        self,
+        trip: int,
+        day: str = TUESDAY,
+        driver: User | None = None,
+        by: User | None = None,
+    ) -> httpx.Response:
+        return await self.client.put(
+            f"{ADMIN}/run-drivers",
+            json={
+                "tripId": trip,
+                "serviceDate": day,
+                "driverUserId": str((driver or self.driver).id),
+            },
+            headers=headers_for(by or self.office),
+        )
+
+    async def run(self, trip: int, day: str = TUESDAY) -> int:
+        response = await self.assign(trip, day)
+        assert response.status_code == 200, response.text
+        return response.json()["runId"]
+
+    async def step(
+        self,
+        run: int,
+        step: str,
+        sequence: int | None = None,
+        *,
+        key: str | None = None,
+        user: User | None = None,
+    ) -> httpx.Response:
+        return await self.client.post(
+            f"{ME}/run-steps",
+            json={
+                "runId": run,
+                "step": step,
+                "stopSequence": sequence,
+                "deviceTime": "2026-03-10T09:00:00-04:00",
+            },
+            headers=headers_for(user or self.driver)
+            | {"Idempotency-Key": key or uuid.uuid4().hex},
+        )
+
+    async def mine(self, user: User | None = None) -> list[dict[str, Any]]:
+        response = await self.client.get(
+            f"{ME}/runs", headers=headers_for(user or self.driver)
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["runs"]
+
+    async def board(self, day: str | None = None) -> dict[int, dict[str, Any]]:
+        response = await self.client.get(
+            f"{ADMIN}/runs",
+            params={"day": day} if day else {},
+            headers=headers_for(self.viewer),
+        )
+        assert response.status_code == 200, response.text
+        return {run["tripId"]: run for run in response.json()["runs"]}
+
+    async def next_bus(self, stop: int) -> dict[str, Any]:
+        response = await self.client.get(
+            f"{ME}/stops/{stop}/next-bus", headers=headers_for(self.rider)
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    async def check_in(
+        self, trip: int, stop: int = 1, day: str = TUESDAY, user: User | None = None
+    ) -> httpx.Response:
+        return await self.client.post(
+            f"{ME}/check-ins",
+            json={"tripId": trip, "serviceDate": day, "stopId": stop},
+            headers=headers_for(user or self.rider),
+        )
+
+
+async def _person(db: AsyncSession, role_name: str | None) -> User:
+    user = await make_user(db)
+    if role_name:
+        role = await db.scalar(select(Role).where(Role.name == role_name))
+        assert role is not None
+        user.roles.append(role)
+        await db.commit()
+    return user
+
+
+@pytest.fixture
+async def world(
+    transport_db: Callable[[], AsyncSession],
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> World:
+    await seed_permissions_and_roles_async(db_async)
+    people = [
+        await _person(db_async, role)
+        for role in (
+            "transport-duty-manager",
+            "transport-viewer",
+            "transport-driver",
+            "transport-driver",
+            "transport-rider",
+            None,
+        )
+    ]
+    db_async.add(
+        PublicHoliday(
+            name="Invented Day",
+            holiday_date=date.fromisoformat(HOLIDAY),
+            created_by_user_id=people[0].id,
+        )
+    )
+    await db_async.commit()
+    return World(async_client, *people, transport=transport_db)
+
+
+def test_the_state_table() -> None:
+    table = {
+        move: (sorted(s.value for s in row.allowed_from), row.target.value)
+        for move, row in transitions.TRANSITIONS.items()
+    }
+    assert table == {
+        "start": (["scheduled"], "under_way"),
+        "mark_stop": (["scheduled", "under_way"], "under_way"),
+        "record_late_stop": (["ended"], "ended"),
+        "end": (["scheduled", "under_way"], "ended"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("day", "trips"),
+    [
+        (TUESDAY, {1, 2, 4}),
+        (HOLIDAY, {1, 3, 4}),
+        (SUNDAY, {1, 3, 4}),
+    ],
+)
+async def test_the_day_follows_the_published_calendars(
+    world: World, day: str, trips: set[int]
+) -> None:
+    board = await world.board(day)
+    assert set(board) == trips
+    if 3 in trips:
+        assert board[3]["timetableStatus"] == "awaiting_confirmation"
+
+
+async def test_no_run_on_a_timetable_that_is_not_published(world: World) -> None:
+    assert (await world.assign(9)).status_code == 404
+    assert (await world.check_in(9)).status_code == 404
+    # A calendar that does not run that day has no run either.
+    assert (await world.assign(3)).status_code == 404
+
+
+async def test_each_route_needs_its_own_key(world: World) -> None:
+    run = await world.run(1)
+    client = world.client
+    assignment = {
+        "tripId": 1,
+        "serviceDate": TUESDAY,
+        "driverUserId": str(world.driver.id),
+    }
+    for user in (world.plain, world.rider):
+        headers = headers_for(user)
+        assert (await client.get(f"{ME}/runs", headers=headers)).status_code == 403
+        assert (await world.step(run, "start", user=user)).status_code == 403
+        assert (await client.get(f"{ADMIN}/runs", headers=headers)).status_code == 403
+    for user in (world.plain, world.driver, world.viewer):
+        response = await client.put(
+            f"{ADMIN}/run-drivers", json=assignment, headers=headers_for(user)
+        )
+        assert response.status_code == 403
+    for user in (world.plain, world.driver):
+        headers = headers_for(user)
+        response = await client.get(f"{ME}/stops/1/next-bus", headers=headers)
+        assert response.status_code == 403
+        assert (await world.check_in(1, user=user)).status_code == 403
+    access = await client.get(
+        "/api/v1/transport/access", headers=headers_for(world.plain)
+    )
+    assert not any(access.json().values())
+    assert (await client.get(f"{ME}/runs")).status_code == 401
+
+
+async def test_invalid_input_is_refused(world: World) -> None:
+    run = await world.run(1)
+    assert (await world.step(run, "pause")).status_code == 422
+    assert (await world.step(run, "stop")).status_code == 422
+    assert (await world.step(run, "stop", 9)).status_code == 404
+    assert (await world.assign(1, driver=world.rider)).status_code == 404
+    assert (await world.assign(1, "2026-06-09")).status_code == 409
+    assert (await world.check_in(1, stop=4)).status_code == 404
+    response = await world.client.get(
+        f"{ME}/stops/99/next-bus", headers=headers_for(world.rider)
+    )
+    assert response.status_code == 404
+    keyless = await world.client.post(
+        f"{ME}/run-steps",
+        json={"runId": run, "step": "start", "deviceTime": "2026-03-10T09:00:00Z"},
+        headers=headers_for(world.driver),
+    )
+    assert keyless.status_code == 400
+
+
+async def test_a_driver_sees_and_moves_only_their_assigned_runs(
+    world: World, clock: dict[str, datetime], published: list[Any]
+) -> None:
+    run = await world.run(2)
+    early = await world.run(1)
+    theirs = (await world.assign(4, driver=world.other_driver)).json()["runId"]
+
+    assert [r["runId"] for r in await world.mine()] == [early, run]
+    assert (await world.step(theirs, "start")).status_code == 404
+    assert (await world.step(9999, "start")).status_code == 404
+
+    clock["now"] = at(f"{TUESDAY}T11:02")
+    started = await world.step(early, "start")
+    assert started.json()["applied"] is True
+    assert started.json()["run"]["status"] == "under_way"
+    assert instant(started.json()["run"]["startedAt"]) == clock["now"]
+    marked = await world.step(early, "stop", 2)
+    stop = marked.json()["run"]["stops"][1]
+    assert instant(stop["reachedAt"]) == clock["now"]
+    ended = await world.step(early, "end")
+    assert ended.json()["run"]["status"] == "ended"
+    assert published == [
+        ("transport.run.started", {"run_id": early, "trip_id": 1, "route_id": 1}),
+        ("transport.run.started", {"run_id": early, "trip_id": 1, "route_id": 1}),
+        (
+            "transport.run.stop.reached",
+            {"run_id": early, "trip_id": 1, "route_id": 1, "stop_id": 2},
+        ),
+        ("transport.run.started", {"run_id": early, "trip_id": 1, "route_id": 1}),
+        ("transport.run.ended", {"run_id": early, "trip_id": 1, "route_id": 1}),
+    ]
+
+
+async def test_a_replaced_driver_loses_access_at_once(world: World) -> None:
+    run = await world.run(1)
+    key = uuid.uuid4().hex
+    assert (await world.step(run, "start", key=key)).status_code == 200
+    replaced = await world.assign(1, driver=world.other_driver)
+    assert replaced.json()["status"] == "under_way"
+    assert await world.mine() == []
+    for again in (key, uuid.uuid4().hex):
+        assert (await world.step(run, "start", key=again)).status_code == 404
+    assert [r["runId"] for r in await world.mine(world.other_driver)] == [run]
+
+
+async def test_marks_in_the_wrong_order(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+    clock["now"] = at(f"{TUESDAY}T11:30")
+    third = await world.step(run, "stop", 3)
+    assert third.json()["run"]["status"] == "under_way"
+    second = await world.step(run, "stop", 2)
+    assert second.json()["applied"] is True
+    # The earlier stop does not move the bus back for riders.
+    assert (await world.next_bus(2))["buses"][0]["tripId"] != 1
+
+    late_start = await world.step(run, "start")
+    assert late_start.json()["applied"] is False
+
+    assert (await world.step(run, "end")).json()["run"]["status"] == "ended"
+    ended_at = (await world.board())[1]["endedAt"]
+    clock["now"] = at(f"{TUESDAY}T11:45")
+    for step, sequence, applied in (
+        ("start", None, False),
+        ("end", None, False),
+        ("stop", 3, False),
+        ("stop", 1, True),
+    ):
+        late = await world.step(run, step, sequence)
+        assert late.status_code == 200, late.text
+        assert late.json()["applied"] is applied
+        assert late.json()["run"]["status"] == "ended"
+        assert late.json()["run"]["endedAt"] == ended_at
+    assert (await world.assign(1, driver=world.other_driver)).status_code == 409
+
+
+async def test_the_same_key_applies_once(world: World) -> None:
+    run = await world.run(1)
+    other = await world.run(2)
+    key = uuid.uuid4().hex
+    first = await world.step(run, "start", key=key)
+    again = await world.step(run, "start", key=key)
+    assert again.headers["Idempotency-Replayed"] == "true"
+    assert again.json() == first.json()
+    assert (await world.step(run, "end", key=key)).status_code == 409
+    assert (await world.step(other, "start", key=key)).status_code == 409
+
+
+async def test_a_night_run_past_midnight_in_grenada_time(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(4)
+    night = (await world.mine())[0]
+    assert instant(night["departsAt"]) == at(f"{TUESDAY}T23:30")
+    assert instant(night["stops"][1]["scheduledAt"]) == at("2026-03-11T00:15")
+
+    # 23:45 in Grenada is already the next day in UTC: still Tuesday's run.
+    clock["now"] = at(f"{TUESDAY}T23:45")
+    assert (await world.step(run, "start")).status_code == 200
+    clock["now"] = at("2026-03-11T00:20")
+    assert [r["runId"] for r in await world.mine()] == [run]
+    bus = (await world.next_bus(3))["buses"][0]
+    assert (bus["tripId"], bus["serviceDate"]) == (4, TUESDAY)
+    assert (await world.check_in(4, stop=2)).status_code == 200
+    open_runs = (
+        await world.client.get(f"{ADMIN}/runs", headers=headers_for(world.viewer))
+    ).json()["runs"]
+    assert (run, TUESDAY) in [(r["runId"], r["serviceDate"]) for r in open_runs]
+    assert (await world.step(run, "end")).json()["run"]["status"] == "ended"
+    assert await world.mine() == []
+
+    # Two days on, the run can no longer be marked.
+    clock["now"] = at(f"{HOLIDAY}T09:00")
+    assert (await world.step(run, "stop", 1)).status_code == 404
+
+
+async def test_next_bus_says_what_it_is_based_on(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    assigned = await world.assign(1)
+    run = assigned.json()["runId"]
+    board = await world.next_bus(2)
+    bus = board["buses"][0]
+    assert (bus["tripId"], bus["basis"], bus["underWay"]) == (1, "timetable", False)
+    assert instant(bus["scheduledAt"]) == at(f"{TUESDAY}T11:20")
+    assert (bus["minutesLateToStart"], bus["stopsBefore"]) == (None, 1)
+    assert board["publicHoliday"] is False
+
+    # Its time at the stop has passed and it has not started: still shown, as late.
+    clock["now"] = at(f"{TUESDAY}T11:25")
+    bus = (await world.next_bus(2))["buses"][0]
+    assert (bus["tripId"], bus["minutesLateToStart"]) == (1, 25)
+
+    await world.step(run, "start")
+    assert (await world.next_bus(2))["buses"][0]["basis"] == "timetable"
+    clock["now"] = at(f"{TUESDAY}T11:27")
+    await world.step(run, "stop", 1)
+    bus = (await world.next_bus(2))["buses"][0]
+    assert (bus["basis"], bus["lastStopName"]) == ("last_marked_stop", "Gate")
+    assert bus["minutesLateAtLastStop"] == 27
+    assert instant(bus["lastStopReachedAt"]) == at(f"{TUESDAY}T11:27")
+    # The planned time stays the planned time.
+    assert instant(bus["scheduledAt"]) == at(f"{TUESDAY}T11:20")
+    assert "expectedAt" not in bus
+
+    nothing = await world.next_bus(4)
+    assert nothing["buses"] == []
+    assert nothing["firstBusTomorrow"] is None
+    assert nothing["message"] == "No bus is known for this stop for the rest of today."
+
+
+async def test_after_the_last_bus_the_first_of_tomorrow(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    clock["now"] = at(f"{TUESDAY}T23:00")
+    board = await world.next_bus(1)
+    assert [bus["tripId"] for bus in board["buses"]] == [4]
+    clock["now"] = at(f"{TUESDAY}T23:50")
+    await world.step(await world.run(4), "stop", 1)
+    board = await world.next_bus(1)
+    assert board["buses"] == []
+    first = board["firstBusTomorrow"]
+    assert (first["serviceDate"], first["tripId"]) == ("2026-03-11", 1)
+
+
+async def test_the_driver_sees_the_bus_and_the_number_to_call(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(transport_settings, "OFFICE_PHONE", "+1 473 555 0199")
+    await world.client.put(
+        f"{ADMIN}/run-drivers",
+        json={
+            "tripId": 1,
+            "serviceDate": TUESDAY,
+            "driverUserId": str(world.driver.id),
+            "busLabel": "Bus 4",
+        },
+        headers=headers_for(world.office),
+    )
+    response = await world.client.get(f"{ME}/runs", headers=headers_for(world.driver))
+    body = response.json()
+    assert body["officePhone"] == "+1 473 555 0199"
+    [run] = body["runs"]
+    assert (run["busLabel"], run["shiftName"]) == ("Bus 4", "Day")
+
+
+async def test_boarding_check_in(world: World, clock: dict[str, datetime]) -> None:
+    assert (await world.check_in(1)).status_code == 409  # an hour early
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    first = await world.check_in(1)
+    again = await world.check_in(1)
+    assert first.status_code == again.status_code == 200
+    assert again.json() == first.json()
+    run = (await world.board())[1]
+    assert run["checkIns"] == 1
+    assert str(world.rider.id) not in str(run)
+
+
+async def test_the_office_sees_the_day_at_a_glance(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    clock["now"] = at(f"{TUESDAY}T11:09")
+    assert (await world.board())[1]["standing"] == "scheduled"
+    clock["now"] = at(f"{TUESDAY}T11:10")
+    board = await world.board()
+    assert {trip: run["standing"] for trip, run in board.items()} == {
+        1: "late",
+        2: "scheduled",
+        4: "scheduled",
+    }
+    run = await world.run(1)
+    await world.step(run, "start")
+    under_way = (await world.board())[1]
+    assert (under_way["standing"], under_way["startedLate"]) == ("under_way", True)
+    assert under_way["driverName"] == "Test User"
+    await world.step(run, "end")
+
+    clock["now"] = at(f"{TUESDAY}T17:30")
+    board = await world.board()
+    assert {trip: run["standing"] for trip, run in board.items()} == {
+        1: "ended",
+        2: "missed",
+        4: "scheduled",
+    }
+
+
+async def test_a_new_publication_keeps_the_run_under_way(world: World) -> None:
+    run = await world.run(1)
+    await world.step(run, "start")
+    async with world.transport() as session:
+        await session.execute(
+            text(
+                "INSERT INTO timetable_versions "
+                "(id, label, status, effective_date, published_at) "
+                "VALUES (52, 'Fix', 'published', '2026-03-10', now())"
+            )
+        )
+        await session.execute(
+            text(
+                "INSERT INTO timetable_trips (id, version_id, route_id, shift_id, "
+                "service_calendar_id, direction, depart_seconds) "
+                "VALUES (21, 52, 1, 1, 1, 'inbound', 39600)"
+            )
+        )
+        await session.commit()
+    board = await world.board()
+    assert set(board) == {1}
+    assert board[1]["runId"] == run
+    assert [r["runId"] for r in await world.mine()] == [run]
+
+
+async def test_an_unavailable_transport_database_is_503(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delitem(app.dependency_overrides, get_session)
+    monkeypatch.setattr("src.transport.database.create_session", lambda: None)
+    response = await world.client.get(f"{ME}/runs", headers=headers_for(world.driver))
+    assert response.status_code == 503

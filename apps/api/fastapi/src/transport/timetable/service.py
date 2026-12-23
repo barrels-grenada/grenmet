@@ -89,11 +89,16 @@ def _require_manage(user: User) -> None:
 
 
 async def current_version_id(session: AsyncSession) -> int | None:
+    return await version_id_on(session, today())
+
+
+async def version_id_on(session: AsyncSession, day: date) -> int | None:
+    """The published version in force on ``day``, or ``None``."""
     version_id: int | None = await session.scalar(
         select(TimetableVersion.id)
         .where(
             TimetableVersion.status == TimetableVersionStatus.PUBLISHED,
-            TimetableVersion.effective_date <= today(),
+            TimetableVersion.effective_date <= day,
         )
         .order_by(
             TimetableVersion.effective_date.desc(),

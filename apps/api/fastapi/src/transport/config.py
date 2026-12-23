@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,6 +11,10 @@ class TransportConfig(BaseSettings):
     )
 
     DATABASE_URL: str | None = None
+    #: A run not started this long after its departure needs a call.
+    LATE_START_MINUTES: int = Field(default=10, ge=1, le=120)
+    #: The number the phone apps offer to call; unset shows none.
+    OFFICE_PHONE: str | None = None
 
 
 transport_settings = TransportConfig()

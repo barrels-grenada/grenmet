@@ -1084,6 +1084,7 @@ export { transportGetCurrentTimetable } from "./clients/transportGetCurrentTimet
 export { transportGetSavedStop } from "./clients/transportGetSavedStop.js";
 export { transportGetStopTimetable } from "./clients/transportGetStopTimetable.js";
 export { transportGetTimetableVersion } from "./clients/transportGetTimetableVersion.js";
+export { transportListDrivers } from "./clients/transportListDrivers.js";
 export { transportListMyRuns } from "./clients/transportListMyRuns.js";
 export { transportListNextBuses } from "./clients/transportListNextBuses.js";
 export { transportListRunBoard } from "./clients/transportListRunBoard.js";
@@ -1093,6 +1094,8 @@ export { transportPublishTimetableDraft } from "./clients/transportPublishTimeta
 export { transportReplaceTimetableTrip } from "./clients/transportReplaceTimetableTrip.js";
 export { transportSetCancellation } from "./clients/transportSetCancellation.js";
 export { transportSetCheckInOff } from "./clients/transportSetCheckInOff.js";
+export { transportSetDriverSeries } from "./clients/transportSetDriverSeries.js";
+export { transportSetHandler } from "./clients/transportSetHandler.js";
 export { transportSetSavedStop } from "./clients/transportSetSavedStop.js";
 export { transportSpec } from "./clients/transportSpec.js";
 export { transportUpdateRouteEntry } from "./clients/transportUpdateRouteEntry.js";
@@ -6969,6 +6972,12 @@ export {
   transportGetTimetableVersionQueryOptions,
   useTransportGetTimetableVersion,
 } from "./hooks/useTransportGetTimetableVersion.js";
+export type { TransportListDriversQueryKey } from "./hooks/useTransportListDrivers.js";
+export {
+  transportListDriversQueryKey,
+  transportListDriversQueryOptions,
+  useTransportListDrivers,
+} from "./hooks/useTransportListDrivers.js";
 export type { TransportListMyRunsQueryKey } from "./hooks/useTransportListMyRuns.js";
 export {
   transportListMyRunsQueryKey,
@@ -7019,6 +7028,16 @@ export {
   transportSetCheckInOffMutationOptions,
   useTransportSetCheckInOff,
 } from "./hooks/useTransportSetCheckInOff.js";
+export {
+  transportSetDriverSeriesMutationKey,
+  transportSetDriverSeriesMutationOptions,
+  useTransportSetDriverSeries,
+} from "./hooks/useTransportSetDriverSeries.js";
+export {
+  transportSetHandlerMutationKey,
+  transportSetHandlerMutationOptions,
+  useTransportSetHandler,
+} from "./hooks/useTransportSetHandler.js";
 export {
   transportSetSavedStopMutationKey,
   transportSetSavedStopMutationOptions,
@@ -8044,6 +8063,8 @@ export type { DocumentEmployeeListPublic } from "./models/DocumentEmployeeListPu
 export type { DocumentEmployeePublic } from "./models/DocumentEmployeePublic.js";
 export type { DocumentSensitivity } from "./models/DocumentSensitivity.js";
 export { documentSensitivity } from "./models/DocumentSensitivity.js";
+export type { DriverList } from "./models/DriverList.js";
+export type { DriverOption } from "./models/DriverOption.js";
 export type { DriverRuns } from "./models/DriverRuns.js";
 export type { EarthquakeEvent } from "./models/EarthquakeEvent.js";
 export type { EarthquakesResponse } from "./models/EarthquakesResponse.js";
@@ -8959,9 +8980,12 @@ export type { RuleViolationPublic } from "./models/RuleViolationPublic.js";
 export type { RunBoard } from "./models/RunBoard.js";
 export type { RunCancellationInput } from "./models/RunCancellationInput.js";
 export type { RunDriverInput } from "./models/RunDriverInput.js";
+export type { RunDriverSeries } from "./models/RunDriverSeries.js";
+export type { RunDriverSeriesInput } from "./models/RunDriverSeriesInput.js";
 export type { RunFinish } from "./models/RunFinish.js";
 export type { RunFinishPropertiesStatusEnum } from "./models/RunFinishPropertiesStatusEnum.js";
 export { runFinishPropertiesStatusEnum } from "./models/RunFinishPropertiesStatusEnum.js";
+export type { RunHandlerInput } from "./models/RunHandlerInput.js";
 export type { RunInput } from "./models/RunInput.js";
 export type { RunInputPropertiesSourceEnum } from "./models/RunInputPropertiesSourceEnum.js";
 export { runInputPropertiesSourceEnum } from "./models/RunInputPropertiesSourceEnum.js";
@@ -9082,6 +9106,7 @@ export type { SignInSetupIssue } from "./models/SignInSetupIssue.js";
 export type { SiteClientSet } from "./models/SiteClientSet.js";
 export type { SiteContractorSet } from "./models/SiteContractorSet.js";
 export type { SiteSubscribeRequest } from "./models/SiteSubscribeRequest.js";
+export type { SkippedDay } from "./models/SkippedDay.js";
 export type { SnoozeRefusalBody } from "./models/SnoozeRefusalBody.js";
 export type { SocialInsuranceSchemeCreate } from "./models/SocialInsuranceSchemeCreate.js";
 export type { SocialInsuranceSchemePublic } from "./models/SocialInsuranceSchemePublic.js";
@@ -15105,6 +15130,8 @@ export { documentCategorySchema } from "./zod/documentCategorySchema.js";
 export { documentEmployeeListPublicSchema } from "./zod/documentEmployeeListPublicSchema.js";
 export { documentEmployeePublicSchema } from "./zod/documentEmployeePublicSchema.js";
 export { documentSensitivitySchema } from "./zod/documentSensitivitySchema.js";
+export { driverListSchema } from "./zod/driverListSchema.js";
+export { driverOptionSchema } from "./zod/driverOptionSchema.js";
 export { driverRunsSchema } from "./zod/driverRunsSchema.js";
 export { earthquakeEventSchema } from "./zod/earthquakeEventSchema.js";
 export { earthquakesResponseSchema } from "./zod/earthquakesResponseSchema.js";
@@ -23110,8 +23137,11 @@ export { ruleViolationPublicSchema } from "./zod/ruleViolationPublicSchema.js";
 export { runBoardSchema } from "./zod/runBoardSchema.js";
 export { runCancellationInputSchema } from "./zod/runCancellationInputSchema.js";
 export { runDriverInputSchema } from "./zod/runDriverInputSchema.js";
+export { runDriverSeriesInputSchema } from "./zod/runDriverSeriesInputSchema.js";
+export { runDriverSeriesSchema } from "./zod/runDriverSeriesSchema.js";
 export { runFinishPropertiesStatusEnumSchema } from "./zod/runFinishPropertiesStatusEnumSchema.js";
 export { runFinishSchema } from "./zod/runFinishSchema.js";
+export { runHandlerInputSchema } from "./zod/runHandlerInputSchema.js";
 export { runInputPropertiesSourceEnumSchema } from "./zod/runInputPropertiesSourceEnumSchema.js";
 export { runInputSchema } from "./zod/runInputSchema.js";
 export { runResultSchema } from "./zod/runResultSchema.js";
@@ -23216,6 +23246,7 @@ export { signInSetupIssueSchema } from "./zod/signInSetupIssueSchema.js";
 export { siteClientSetSchema } from "./zod/siteClientSetSchema.js";
 export { siteContractorSetSchema } from "./zod/siteContractorSetSchema.js";
 export { siteSubscribeRequestSchema } from "./zod/siteSubscribeRequestSchema.js";
+export { skippedDaySchema } from "./zod/skippedDaySchema.js";
 export { snoozeRefusalBodySchema } from "./zod/snoozeRefusalBodySchema.js";
 export { socialInsuranceSchemeCreateSchema } from "./zod/socialInsuranceSchemeCreateSchema.js";
 export { socialInsuranceSchemePublicSchema } from "./zod/socialInsuranceSchemePublicSchema.js";
@@ -24563,6 +24594,15 @@ export {
   transportGetTimetableVersionStatus503Schema,
 } from "./zod/transportGetTimetableVersionSchema.js";
 export {
+  transportListDriversErrorSchema,
+  transportListDriversResponseSchema,
+  transportListDriversStatus200Schema,
+  transportListDriversStatus401Schema,
+  transportListDriversStatus403Schema,
+  transportListDriversStatus422Schema,
+  transportListDriversStatus503Schema,
+} from "./zod/transportListDriversSchema.js";
+export {
   transportListMyRunsErrorSchema,
   transportListMyRunsResponseSchema,
   transportListMyRunsStatus200Schema,
@@ -24669,6 +24709,30 @@ export {
   transportSetCheckInOffStatus422Schema,
   transportSetCheckInOffStatus503Schema,
 } from "./zod/transportSetCheckInOffSchema.js";
+export {
+  transportSetDriverSeriesBodySchema,
+  transportSetDriverSeriesErrorSchema,
+  transportSetDriverSeriesResponseSchema,
+  transportSetDriverSeriesStatus200Schema,
+  transportSetDriverSeriesStatus401Schema,
+  transportSetDriverSeriesStatus403Schema,
+  transportSetDriverSeriesStatus404Schema,
+  transportSetDriverSeriesStatus409Schema,
+  transportSetDriverSeriesStatus422Schema,
+  transportSetDriverSeriesStatus503Schema,
+} from "./zod/transportSetDriverSeriesSchema.js";
+export {
+  transportSetHandlerBodySchema,
+  transportSetHandlerErrorSchema,
+  transportSetHandlerResponseSchema,
+  transportSetHandlerStatus200Schema,
+  transportSetHandlerStatus401Schema,
+  transportSetHandlerStatus403Schema,
+  transportSetHandlerStatus404Schema,
+  transportSetHandlerStatus409Schema,
+  transportSetHandlerStatus422Schema,
+  transportSetHandlerStatus503Schema,
+} from "./zod/transportSetHandlerSchema.js";
 export {
   transportSetSavedStopBodySchema,
   transportSetSavedStopErrorSchema,

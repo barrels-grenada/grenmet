@@ -5809,6 +5809,12 @@ export {
   transportGetTimetableVersionQueryOptions,
   useTransportGetTimetableVersion,
 } from "./useTransportGetTimetableVersion.js";
+export type { TransportListDriversQueryKey } from "./useTransportListDrivers.js";
+export {
+  transportListDriversQueryKey,
+  transportListDriversQueryOptions,
+  useTransportListDrivers,
+} from "./useTransportListDrivers.js";
 export type { TransportListMyRunsQueryKey } from "./useTransportListMyRuns.js";
 export {
   transportListMyRunsQueryKey,
@@ -5859,6 +5865,16 @@ export {
   transportSetCheckInOffMutationOptions,
   useTransportSetCheckInOff,
 } from "./useTransportSetCheckInOff.js";
+export {
+  transportSetDriverSeriesMutationKey,
+  transportSetDriverSeriesMutationOptions,
+  useTransportSetDriverSeries,
+} from "./useTransportSetDriverSeries.js";
+export {
+  transportSetHandlerMutationKey,
+  transportSetHandlerMutationOptions,
+  useTransportSetHandler,
+} from "./useTransportSetHandler.js";
 export {
   transportSetSavedStopMutationKey,
   transportSetSavedStopMutationOptions,

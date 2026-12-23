@@ -299,3 +299,55 @@ async def set_cancellation(
     view = await service.set_cancellation(session, main, user, payload)
     await session.commit()
     return view
+
+
+@router.get(
+    "/admin/drivers",
+    response_model=schemas.DriverList,
+    summary="Drivers to choose from",
+    description="Active people with the transport-driver role.",
+    responses=READ,
+)
+async def list_drivers(*, _user: BoardReader, main: SessionDep) -> Any:
+    return await service.list_drivers(main)
+
+
+@router.put(
+    "/admin/run-driver-series",
+    response_model=schemas.RunDriverSeries,
+    summary="Assign a driver to a run on several days",
+    description=(
+        "The same trip from fromDate to toDate, optionally on some weekdays, "
+        "within today and the next 14 days. Days that cannot be given are listed."
+    ),
+    responses=WRITE,
+)
+async def set_driver_series(
+    *,
+    user: DriverDispatcher,
+    session: TransportSession,
+    main: SessionDep,
+    payload: schemas.RunDriverSeriesInput,
+) -> Any:
+    result = await service.set_driver_series(session, main, user, payload)
+    await session.commit()
+    return result
+
+
+@router.put(
+    "/admin/run-handlers",
+    response_model=schemas.OfficeRunView,
+    summary="Say who is dealing with a run",
+    description="The signed-in person takes the run on, or takes their name off.",
+    responses=WRITE,
+)
+async def set_handler(
+    *,
+    user: DriverDispatcher,
+    session: TransportSession,
+    main: SessionDep,
+    payload: schemas.RunHandlerInput,
+) -> Any:
+    view = await service.set_handler(session, main, user, payload)
+    await session.commit()
+    return view

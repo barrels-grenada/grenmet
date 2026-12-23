@@ -74,6 +74,11 @@ class OfficeRunView(RunView):
     driverUserId: UUID | None
     driverName: str | None
     checkIns: int
+    handlerUserId: UUID | None = Field(
+        description="Who in the office is dealing with the run."
+    )
+    handlerName: str | None
+    handledAt: UtcDateTime | None
 
 
 class DriverRuns(BaseModel):
@@ -262,3 +267,50 @@ class StopTimetable(BaseModel):
     stopId: int
     stopName: str
     dayTypes: list[StopDayType]
+
+
+class RunHandlerInput(BaseModel):
+    tripId: int = Field(ge=1, le=2_147_483_647)
+    serviceDate: date
+    handling: bool = Field(description="True: I am dealing with it. False: I am not.")
+
+
+class DriverOption(BaseModel):
+    userId: UUID
+    name: str | None
+
+
+class DriverList(BaseModel):
+    drivers: list[DriverOption]
+
+
+class RunDriverSeriesInput(BaseModel):
+    """One driver for the same trip on several days."""
+
+    tripId: int = Field(ge=1, le=2_147_483_647)
+    fromDate: date
+    toDate: date
+    weekdays: list[TransportWeekday] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=7,
+        description="Only these days of the week; every day without it.",
+    )
+    driverUserId: UUID
+    busLabel: str | None = Field(default=None, max_length=40)
+
+    @model_validator(mode="after")
+    def _in_order(self) -> RunDriverSeriesInput:
+        if self.toDate < self.fromDate:
+            raise ValueError("toDate is before fromDate")
+        return self
+
+
+class SkippedDay(BaseModel):
+    serviceDate: date
+    reason: str
+
+
+class RunDriverSeries(BaseModel):
+    assigned: list[date]
+    skipped: list[SkippedDay]

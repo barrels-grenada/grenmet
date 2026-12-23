@@ -117,4 +117,17 @@ export const officeRunViewSchema = z.object({
    * Checkins
    */
   checkIns: z.int(),
+  /**
+   * Handleruserid
+   * Who in the office is dealing with the run.
+   */
+  handlerUserId: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Handlername
+   */
+  handlerName: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Handledat
+   */
+  handledAt: z.union([z.iso.datetime(), z.null().nullable()]),
 });

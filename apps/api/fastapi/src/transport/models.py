@@ -203,6 +203,8 @@ class Run(TransportModel):
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_by: Mapped[UUID | None]
     cancel_reason: Mapped[str | None] = mapped_column(Text)
+    handled_by: Mapped[UUID | None]
+    handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RunStep(TransportModel):

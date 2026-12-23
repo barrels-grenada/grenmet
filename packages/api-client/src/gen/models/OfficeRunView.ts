@@ -50,4 +50,10 @@ export type OfficeRunView = {
   driverUserId: string | null;
   driverName: string | null;
   checkIns: number;
+  /**
+   * @description Who in the office is dealing with the run.
+   */
+  handlerUserId: string | null;
+  handlerName: string | null;
+  handledAt: string | null;
 };

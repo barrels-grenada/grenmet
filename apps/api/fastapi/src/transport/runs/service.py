@@ -10,7 +10,7 @@ import logging
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -18,8 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import public_holidays
 from src.auth.eligibility import has_effective_permission
-from src.auth.models import User
-from src.auth.policy import require_permission
+from src.auth.models import Role, User, UserRoleAssignment, UserRoleLink
+from src.auth.policy import assignment_in_effect_clause, require_permission
 from src.exceptions import NotFoundError
 from src.transport.config import transport_settings
 from src.transport.exceptions import TransportConflict
@@ -46,6 +46,7 @@ from . import schemas, transitions
 
 logger = logging.getLogger(__name__)
 
+DRIVER_ROLE = "transport-driver"
 #: Riders may check in this long before departure.
 CHECK_IN_BEFORE = timedelta(minutes=30)
 #: A run's marks and check-ins stay plausible this long after its last time.
@@ -545,6 +546,38 @@ async def set_cancellation(
     return (await _office_views(session, main, [item]))[0]
 
 
+async def get_driver(main: AsyncSession, driver_id: uuid.UUID) -> User:
+    driver = await main.get(User, driver_id)
+    if (
+        driver is None
+        or not driver.is_active
+        or not await has_effective_permission(
+            session=main, user=driver, permission_key="transport.drive"
+        )
+    ):
+        raise NotFoundError("Driver not found")
+    return driver
+
+
+async def _give_run(
+    session: AsyncSession,
+    user: User,
+    driver: User,
+    trip_id: int,
+    day: date,
+    bus_label: str | None,
+) -> None:
+    run = await _locked_run(session, trip_id, day)
+    if run.status not in transitions.ASSIGNABLE:
+        raise TransportConflict("This run has ended or is cancelled")
+    run.driver_user_id = driver.id
+    run.bus_label = bus_label
+    run.assigned_by = user.id
+    run.assigned_at = now()
+    await session.flush()
+    logger.info("Bus run driver assigned", extra={"run_id": run.id})
+
+
 async def assign_run_driver(
     session: AsyncSession,
     main: AsyncSession,
@@ -555,26 +588,105 @@ async def assign_run_driver(
     day = payload.serviceDate
     _office_window(day)
     await _day_run(session, main, day, payload.tripId)
-    driver = await main.get(User, payload.driverUserId)
-    if (
-        driver is None
-        or not driver.is_active
-        or not await has_effective_permission(
-            session=main, user=driver, permission_key="transport.drive"
-        )
-    ):
-        raise NotFoundError("Driver not found")
-    run = await _locked_run(session, payload.tripId, day)
-    if run.status not in transitions.ASSIGNABLE:
-        raise TransportConflict("This run has ended or is cancelled")
-    run.driver_user_id = driver.id
-    run.bus_label = payload.busLabel
-    run.assigned_by = user.id
-    run.assigned_at = now()
-    await session.flush()
-    logger.info("Bus run driver assigned", extra={"run_id": run.id})
+    driver = await get_driver(main, payload.driverUserId)
+    await _give_run(session, user, driver, payload.tripId, day, payload.busLabel)
     item = await _day_run(session, main, day, payload.tripId)
     return (await _office_views(session, main, [item]))[0]
+
+
+async def set_driver_series(
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    payload: schemas.RunDriverSeriesInput,
+) -> schemas.RunDriverSeries:
+    """The router has checked ``transport.dispatch.manage``. A day the trip does
+    not run, or whose run is over, is skipped and named."""
+    _office_window(payload.fromDate)
+    _office_window(payload.toDate)
+    driver = await get_driver(main, payload.driverUserId)
+    result = schemas.RunDriverSeries(assigned=[], skipped=[])
+    names = list(timetable_schemas.TransportWeekday)
+    for offset in range((payload.toDate - payload.fromDate).days + 1):
+        day = payload.fromDate + timedelta(days=offset)
+        if payload.weekdays and names[day.weekday()] not in payload.weekdays:
+            continue
+        runs = await _day_runs(session, main, day)
+        item = next((i for i in runs if i.trip.id == payload.tripId), None)
+        if item is None:
+            reason = "The trip does not run that day"
+        elif item.status not in transitions.ASSIGNABLE:
+            reason = "This run has ended or is cancelled"
+        else:
+            await _give_run(
+                session, user, driver, payload.tripId, day, payload.busLabel
+            )
+            result.assigned.append(day)
+            continue
+        result.skipped.append(schemas.SkippedDay(serviceDate=day, reason=reason))
+    return result
+
+
+async def set_handler(
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    payload: schemas.RunHandlerInput,
+) -> schemas.OfficeRunView:
+    """The router has checked ``transport.dispatch.manage``. Taking a run over
+    from someone else is allowed; only your own name can be taken off."""
+    day = payload.serviceDate
+    _office_window(day)
+    await _day_run(session, main, day, payload.tripId)
+    run = await _locked_run(session, payload.tripId, day)
+    if payload.handling:
+        if run.handled_by != user.id:
+            run.handled_by = user.id
+            run.handled_at = now()
+    elif run.handled_by == user.id:
+        run.handled_by = None
+        run.handled_at = None
+    await session.flush()
+    item = await _day_run(session, main, day, payload.tripId)
+    return (await _office_views(session, main, [item]))[0]
+
+
+async def list_drivers(main: AsyncSession) -> schemas.DriverList:
+    """The router has checked ``transport.view``. Holders of the driver role;
+    the staff bus has no organisation of its own."""
+    moment = datetime.now(UTC)
+    linked = (
+        select(UserRoleLink.user_id)
+        .join(Role, Role.id == UserRoleLink.role_id)
+        .where(Role.name == DRIVER_ROLE)
+    )
+    assigned = (
+        select(UserRoleAssignment.user_id)
+        .join(Role, Role.id == UserRoleAssignment.role_id)
+        .where(
+            Role.name == DRIVER_ROLE,
+            UserRoleAssignment.effective_from <= moment,
+            UserRoleAssignment.effective_to.is_(None)
+            | (UserRoleAssignment.effective_to > moment),
+            assignment_in_effect_clause(),
+        )
+    )
+    people = await main.scalars(
+        select(User)
+        .where(User.is_active, User.id.in_(linked) | User.id.in_(assigned))
+        .order_by(User.first_name, User.last_name, User.id)
+        .limit(500)
+    )
+    drivers = []
+    for person in people.all():
+        # The same test as an assignment, so the list never offers a refusal.
+        if await has_effective_permission(
+            session=main, user=person, permission_key="transport.drive"
+        ):
+            drivers.append(
+                schemas.DriverOption(userId=person.id, name=person.full_name or None)
+            )
+    return schemas.DriverList(drivers=drivers)
 
 
 def _standing(item: DayRun) -> schemas.RunStanding:
@@ -602,19 +714,22 @@ async def _office_views(
         .tuples()
         .all()
     )
-    driver_ids: set[uuid.UUID] = {
-        item.run.driver_user_id
+    person_ids: set[uuid.UUID] = {
+        person
         for item in items
-        if item.run and item.run.driver_user_id
+        if item.run
+        for person in (item.run.driver_user_id, item.run.handled_by)
+        if person
     }
     names = {
-        driver.id: driver.full_name or None
-        for driver in await main.scalars(select(User).where(User.id.in_(driver_ids)))
+        person.id: person.full_name or None
+        for person in await main.scalars(select(User).where(User.id.in_(person_ids)))
     }
     views = []
     for item in items:
         run = item.run
         driver_id = run.driver_user_id if run else None
+        handler_id = run.handled_by if run else None
         views.append(
             schemas.OfficeRunView(
                 **_view(item).model_dump(exclude={"stops"}),
@@ -628,6 +743,9 @@ async def _office_views(
                 driverUserId=driver_id,
                 driverName=names.get(driver_id) if driver_id else None,
                 checkIns=counts.get(run.id, 0) if run else 0,
+                handlerUserId=handler_id,
+                handlerName=names.get(handler_id) if handler_id else None,
+                handledAt=run.handled_at if run else None,
             )
         )
     return views

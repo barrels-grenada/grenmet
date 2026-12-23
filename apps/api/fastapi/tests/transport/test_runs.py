@@ -907,3 +907,78 @@ async def test_next_bus_in_one_direction(world: World) -> None:
         headers=headers_for(world.rider),
     )
     assert [bus["tripId"] for bus in response.json()["buses"]] == [2, 4]
+
+
+async def test_the_office_says_who_deals_with_a_late_run(
+    world: World, clock: dict[str, datetime], db_async: AsyncSession
+) -> None:
+    second = await _person(db_async, "transport-duty-manager")
+
+    async def handle(user: User, handling: bool = True) -> httpx.Response:
+        return await world.client.put(
+            f"{ADMIN}/run-handlers",
+            json={"tripId": 1, "serviceDate": TUESDAY, "handling": handling},
+            headers=headers_for(user),
+        )
+
+    clock["now"] = at(f"{TUESDAY}T11:15")
+    for user in (world.viewer, world.driver, world.plain):
+        assert (await handle(user)).status_code == 403
+    taken = (await handle(world.office)).json()
+    assert (taken["standing"], taken["handlerUserId"]) == ("late", str(world.office.id))
+    assert instant(taken["handledAt"]) == at(f"{TUESDAY}T11:15")
+    # Someone else cannot take another's name off, but can take the run over.
+    kept = (await handle(second, False)).json()
+    assert kept["handlerUserId"] == str(world.office.id)
+    assert (await handle(second)).json()["handlerUserId"] == str(second.id)
+    assert (await handle(second, False)).json()["handlerUserId"] is None
+    assert (await world.board())[1]["handlerName"] is None
+
+
+async def test_the_drivers_to_choose_from(world: World, db_async: AsyncSession) -> None:
+    gone = await _person(db_async, "transport-driver")
+    gone.is_active = False
+    db_async.add(gone)
+    await db_async.commit()
+    response = await world.client.get(
+        f"{ADMIN}/drivers", headers=headers_for(world.viewer)
+    )
+    assert response.status_code == 200, response.text
+    listed = {d["userId"] for d in response.json()["drivers"]}
+    assert listed == {str(world.driver.id), str(world.other_driver.id)}
+    for user in (world.driver, world.rider, world.plain):
+        refused = await world.client.get(f"{ADMIN}/drivers", headers=headers_for(user))
+        assert refused.status_code == 403
+
+
+async def test_one_driver_for_several_days(world: World) -> None:
+    async def series(user: User | None = None, **body: Any) -> httpx.Response:
+        return await world.client.put(
+            f"{ADMIN}/run-driver-series",
+            json={
+                "tripId": 2,
+                "fromDate": TUESDAY,
+                "toDate": "2026-03-16",
+                "driverUserId": str(world.driver.id),
+                **body,
+            },
+            headers=headers_for(user or world.office),
+        )
+
+    assert (await series(user=world.viewer)).status_code == 403
+    assert (await series(toDate="2026-03-09")).status_code == 422
+    assert (await series(toDate="2026-06-09")).status_code == 409
+    assert (await series(driverUserId=str(world.rider.id))).status_code == 404
+
+    every = (await series()).json()
+    # Trip 2 runs Monday to Saturday, and not on the holiday.
+    assert every["assigned"] == [
+        "2026-03-10",
+        "2026-03-11",
+        "2026-03-13",
+        "2026-03-14",
+        "2026-03-16",
+    ]
+    assert [d["serviceDate"] for d in every["skipped"]] == [HOLIDAY, SUNDAY]
+    some = (await series(weekdays=["monday"])).json()
+    assert (some["assigned"], some["skipped"]) == (["2026-03-16"], [])

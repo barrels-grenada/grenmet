@@ -74120,6 +74120,279 @@
         ]
       }
     },
+    "/api/v1/transport/admin/drivers": {
+      "get": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "Drivers to choose from",
+        "description": "Active people with the transport-driver role.",
+        "operationId": "transportListDrivers",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/transport/admin/run-driver-series": {
+      "put": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "Assign a driver to a run on several days",
+        "description": "The same trip from fromDate to toDate, optionally on some weekdays, within today and the next 14 days. Days that cannot be given are listed.",
+        "operationId": "transportSetDriverSeries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunDriverSeriesInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDriverSeries"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/transport/admin/run-handlers": {
+      "put": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "Say who is dealing with a run",
+        "description": "The signed-in person takes the run on, or takes their name off.",
+        "operationId": "transportSetHandler",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunHandlerInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeRunView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/transport/spec": {
       "get": {
         "tags": [
@@ -135360,6 +135633,48 @@
         ],
         "title": "DocumentSensitivity"
       },
+      "DriverList": {
+        "properties": {
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/DriverOption"
+            },
+            "type": "array",
+            "title": "Drivers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "drivers"
+        ],
+        "title": "DriverList"
+      },
+      "DriverOption": {
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Userid"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "userId",
+          "name"
+        ],
+        "title": "DriverOption"
+      },
       "DriverRuns": {
         "properties": {
           "day": {
@@ -150646,6 +150961,42 @@
           "checkIns": {
             "type": "integer",
             "title": "Checkins"
+          },
+          "handlerUserId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handleruserid",
+            "description": "Who in the office is dealing with the run."
+          },
+          "handlerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handlername"
+          },
+          "handledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handledat"
           }
         },
         "type": "object",
@@ -150674,7 +151025,10 @@
           "startedLate",
           "driverUserId",
           "driverName",
-          "checkIns"
+          "checkIns",
+          "handlerUserId",
+          "handlerName",
+          "handledAt"
         ],
         "title": "OfficeRunView"
       },
@@ -169319,6 +169673,94 @@
         ],
         "title": "RunDriverInput"
       },
+      "RunDriverSeries": {
+        "properties": {
+          "assigned": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Assigned"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedDay"
+            },
+            "type": "array",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assigned",
+          "skipped"
+        ],
+        "title": "RunDriverSeries"
+      },
+      "RunDriverSeriesInput": {
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Tripid"
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Fromdate"
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Todate"
+          },
+          "weekdays": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TransportWeekday"
+                },
+                "type": "array",
+                "maxItems": 7,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekdays",
+            "description": "Only these days of the week; every day without it."
+          },
+          "driverUserId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Driveruserid"
+          },
+          "busLabel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buslabel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tripId",
+          "fromDate",
+          "toDate",
+          "driverUserId"
+        ],
+        "title": "RunDriverSeriesInput",
+        "description": "One driver for the same trip on several days."
+      },
       "RunFinish": {
         "properties": {
           "status": {
@@ -169330,6 +169772,33 @@
           "status"
         ],
         "title": "RunFinish"
+      },
+      "RunHandlerInput": {
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Tripid"
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          },
+          "handling": {
+            "type": "boolean",
+            "title": "Handling",
+            "description": "True: I am dealing with it. False: I am not."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tripId",
+          "serviceDate",
+          "handling"
+        ],
+        "title": "RunHandlerInput"
       },
       "RunInput": {
         "properties": {
@@ -173610,6 +174079,25 @@
         ],
         "title": "SiteSubscribeRequest",
         "description": "Subscribe to the list of the public site named in the path."
+      },
+      "SkippedDay": {
+        "properties": {
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "serviceDate",
+          "reason"
+        ],
+        "title": "SkippedDay"
       },
       "SnoozeRefusalBody": {
         "properties": {

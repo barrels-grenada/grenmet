@@ -1071,6 +1071,7 @@ export { transportGetCurrentTimetable } from "./transportGetCurrentTimetable.js"
 export { transportGetSavedStop } from "./transportGetSavedStop.js";
 export { transportGetStopTimetable } from "./transportGetStopTimetable.js";
 export { transportGetTimetableVersion } from "./transportGetTimetableVersion.js";
+export { transportListDrivers } from "./transportListDrivers.js";
 export { transportListMyRuns } from "./transportListMyRuns.js";
 export { transportListNextBuses } from "./transportListNextBuses.js";
 export { transportListRunBoard } from "./transportListRunBoard.js";
@@ -1080,6 +1081,8 @@ export { transportPublishTimetableDraft } from "./transportPublishTimetableDraft
 export { transportReplaceTimetableTrip } from "./transportReplaceTimetableTrip.js";
 export { transportSetCancellation } from "./transportSetCancellation.js";
 export { transportSetCheckInOff } from "./transportSetCheckInOff.js";
+export { transportSetDriverSeries } from "./transportSetDriverSeries.js";
+export { transportSetHandler } from "./transportSetHandler.js";
 export { transportSetSavedStop } from "./transportSetSavedStop.js";
 export { transportSpec } from "./transportSpec.js";
 export { transportUpdateRouteEntry } from "./transportUpdateRouteEntry.js";

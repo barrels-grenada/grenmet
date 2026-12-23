@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { join, sep } from "node:path";
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Page, Request } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { accountPool, processEnv } from "../../../../tests/kit";
 import { ORIGIN, REGISTER_ACCOUNT_INDEX } from "./eregister-accounts";
@@ -11,9 +11,15 @@ import { isJourneyStack } from "./journey-stack";
 // browser on the built app. Read-only: the seeded first superuser opens each
 // page and nothing is created or changed. A page fails on an uncaught error, on
 // a file that does not arrive or that the content security policy refuses, and
-// on the portal's own "could not be loaded" and "not found" screens.
+// a screen or an alert that says something could not be loaded.
 
 interface StaffPage {
+  /**
+   * The database this page reads, when the journeys stack does not have it
+   * (scripts/verification/e2e-api.sh). The page must then say that it could not
+   * load; the day the stack has the database the page fails here until this goes.
+   */
+  lacks?: string;
   /** Where the page sends the visitor, when it is only a forwarding address. */
   lands?: RegExp;
   path: string;
@@ -21,9 +27,9 @@ interface StaffPage {
 
 const PAGES: readonly StaffPage[] = [
   { path: "/" },
-  { path: "/bus" },
-  { path: "/bus/stops" },
-  { path: "/bus/timetable" },
+  { path: "/bus", lacks: "transport" },
+  { path: "/bus/stops", lacks: "transport" },
+  { path: "/bus/timetable", lacks: "transport" },
   { path: "/calendar" },
   { path: "/climate" },
   { path: "/coming-soon", lands: /^\/resources$/u },
@@ -83,18 +89,27 @@ const PAGES: readonly StaffPage[] = [
   { path: "/wxproducts/hourly/deliveries" },
   { path: "/wxproducts/hourly/missing" },
   { path: "/wxproducts/hourly/month" },
-  { path: "/wxproducts/nhc" },
+  { path: "/wxproducts/nhc", lacks: "wxwatch" },
   { path: "/wxproducts/taf" },
   { path: "/wxproducts/warnings" },
-  { path: "/wxwatch", lands: /^\/wxwatch\/\d{4}\/\d{2}\/\d{2}$/u },
-  { path: "/wxwatch/archive" },
+  {
+    path: "/wxwatch",
+    lands: /^\/wxwatch\/\d{4}\/\d{2}\/\d{2}$/u,
+    lacks: "wxwatch",
+  },
+  { path: "/wxwatch/archive", lacks: "wxwatch" },
 ];
 
 const PAGE_FILE = "page.tsx";
 const ROUTE_GROUP = /^\(.+\)$/u;
 const OPTIONAL_REST = /^\[\[\.\.\..+\]\]$/u;
 const FILE_KINDS = new Set(["font", "image", "script", "stylesheet"]);
-const FAILURE_SCREEN = /could not be loaded|page not found/iu;
+const FAILURE_WORDS =
+  /could not (?:be )?(?:load|read)|unable to (?:load|read)|unavailable|page not found|something went wrong/iu;
+const LOADING_WORDS = /^loading/iu;
+const REGISTER_READS = /\/api\/v1\/eregister\//u;
+// The production build sends the content security policy; `next dev` does not.
+const PRODUCTION = processEnv.E2E_WEB_SERVER === "start";
 const CANCELLED = "net::ERR_ABORTED";
 
 /** The fixed addresses of the page files under `folder`; `[id]` pages need a record. */
@@ -112,13 +127,37 @@ function staticPages(folder: string): string[] {
     .sort();
 }
 
-/** Everything that goes wrong on `page` from now on, one line for each fault. */
-async function watch(page: Page): Promise<string[]> {
+interface Watch {
+  /** What went wrong so far, one line for each fault. */
+  faults: string[];
+  /** The requests without an answer yet, or that the page was busy just now. */
+  waitingFor: () => string[];
+}
+
+// Quiet for this long means that a page has asked for everything. After a failed
+// read it is longer: the page asks once more after a second, then shows its notice.
+const QUIET_MS = 500;
+const QUIET_AFTER_A_FAILED_READ_MS = 2000;
+
+async function watch(page: Page): Promise<Watch> {
   const faults: string[] = [];
+  const open = new Set<Request>();
+  let lastMove = Date.now();
+  let quiet = QUIET_MS;
   page.on("pageerror", (error) =>
     faults.push(`page error: ${error.name}: ${error.message}`)
   );
+  page.on("request", (request) => {
+    open.add(request);
+    lastMove = Date.now();
+  });
+  page.on("requestfinished", (request) => {
+    open.delete(request);
+    lastMove = Date.now();
+  });
   page.on("requestfailed", (request) => {
+    open.delete(request);
+    lastMove = Date.now();
     const reason = request.failure()?.errorText ?? "";
     // The browser drops a file it no longer needs when the page forwards.
     if (FILE_KINDS.has(request.resourceType()) && reason !== CANCELLED) {
@@ -126,9 +165,11 @@ async function watch(page: Page): Promise<string[]> {
     }
   });
   page.on("response", (response) => {
-    const kind = response.request().resourceType();
-    if (FILE_KINDS.has(kind) && response.status() >= 400) {
+    if (response.status() < 400) return;
+    if (FILE_KINDS.has(response.request().resourceType())) {
       faults.push(`file failed: ${response.url()} (${response.status()})`);
+    } else {
+      quiet = QUIET_AFTER_A_FAILED_READ_MS;
     }
   });
   // The policy is Report-Only in this app: a refused file still loads today and
@@ -143,7 +184,30 @@ async function watch(page: Page): Promise<string[]> {
       ).reportRefusedFile(`${event.violatedDirective} ${event.blockedURI}`);
     });
   });
-  return faults;
+  return {
+    faults,
+    waitingFor: () => {
+      if (open.size > 0) {
+        return [...open].map(
+          (request) => `${request.method()} ${request.url()}`
+        );
+      }
+      return Date.now() - lastMove < quiet
+        ? ["the page was busy just now"]
+        : [];
+    },
+  };
+}
+
+/** Each heading or alert on the page that says something did not load. */
+async function failureNotices(page: Page): Promise<string[]> {
+  const texts = [
+    ...(await page.getByRole("heading").allInnerTexts()),
+    ...(await page.getByRole("alert").allInnerTexts()),
+  ];
+  return texts
+    .filter((text) => FAILURE_WORDS.test(text))
+    .map((text) => `the page says: ${text.replace(/\s+/gu, " ").trim()}`);
 }
 
 test(
@@ -161,6 +225,10 @@ test(
 test.describe("every staff page opens", {
   tag: ["@journey-gaa-admin-page-walk", "@smoke"],
 }, () => {
+  // A fault here is a fault of the page, so a second try only costs time: a retry
+  // that passes fails the run anyway (failOnFlakyTests).
+  test.describe.configure({ retries: 0 });
+
   // One session for the whole walk: a sign-in for each page would pass the API's
   // limit of ten a minute.
   let context: BrowserContext | null = null;
@@ -178,51 +246,60 @@ test.describe("every staff page opens", {
     await context?.close();
   });
 
-  async function onPage(
-    visit: (page: Page, faults: string[]) => Promise<void>
-  ) {
+  /** Opens the page, waits until it has asked for everything, and lists its faults. */
+  async function open(page: Page, { path, lands }: StaffPage) {
+    const { faults, waitingFor } = await watch(page);
+    const response = await page.goto(path, { waitUntil: "domcontentloaded" });
+    const status = response?.status();
+    // Soft: one visit reports everything that is wrong with the page.
+    const note = expect.configure({ soft: true });
+    note(status, "status of the page").toBe(200);
+    await note(page.getByRole("main")).toBeVisible();
+    await note.poll(waitingFor, "requests without an answer").toEqual([]);
+    // The grey shapes and the "Loading" lines shown while the server answers.
+    await note(
+      page.getByRole("status").filter({ hasText: LOADING_WORDS })
+    ).toHaveCount(0);
+    await note(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
+    await note(page).toHaveURL(({ pathname }) =>
+      lands ? lands.test(pathname) : pathname === path
+    );
+    return { faults, notices: await failureNotices(page) };
+  }
+
+  async function onPage(visit: (page: Page) => Promise<void>) {
     test.skip(!context, "Not the browser-journeys API (fails in CI, #4342).");
     if (!context) return;
     const page = await context.newPage();
     try {
-      await visit(page, await watch(page));
+      await visit(page);
     } finally {
       await page.close();
     }
   }
 
-  async function open(page: Page, { path, lands }: StaffPage) {
-    const response = await page.goto(path);
-    expect.soft(response?.status(), "status of the page").toBe(200);
-    await expect(page.getByRole("main")).toBeVisible();
-    // The grey shapes shown while the server still answers.
-    await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
-    // Files that a part of the page asks for after the first ones.
-    await page.waitForLoadState("networkidle");
-    const { pathname } = new URL(page.url());
-    if (lands) {
-      expect.soft(pathname).toMatch(lands);
-    } else {
-      expect.soft(pathname).toBe(path);
-    }
-    await expect
-      .soft(page.getByRole("heading", { name: FAILURE_SCREEN }))
-      .toHaveCount(0);
-  }
-
   for (const staffPage of PAGES) {
     test(`${staffPage.path} opens without a page error or a blocked file`, () =>
-      onPage(async (page, faults) => {
-        await open(page, staffPage);
-        expect(faults).toEqual([]);
+      onPage(async (page) => {
+        const { faults, notices } = await open(page, staffPage);
+        if (staffPage.lacks) {
+          expect(faults).toEqual([]);
+          expect(notices, `no ${staffPage.lacks} database here`).not.toEqual(
+            []
+          );
+        } else {
+          expect([...faults, ...notices]).toEqual([]);
+        }
       }));
   }
 
   test("a page with planted faults does not pass", () =>
-    onPage(async (page, faults) => {
-      await open(page, { path: "/resources" });
+    onPage(async (page) => {
+      const planted = "https://planted.example.test/picture.png";
+      await page.route(planted, (route) => route.fulfill({ status: 404 }));
+      const { faults } = await open(page, { path: "/calendar" });
       expect(faults).toEqual([]);
-      await page.evaluate(() => {
+      await page.evaluate((source) => {
         setTimeout(() => {
           throw new Error("planted");
         }, 0);
@@ -230,16 +307,31 @@ test.describe("every staff page opens", {
         sheet.rel = "stylesheet";
         sheet.href = "/_next/static/planted.css";
         const picture = document.createElement("img");
-        picture.src = "https://planted.example.test/picture.png";
+        picture.src = source;
         document.body.append(sheet, picture);
-      });
+      }, planted);
       await expect
         .poll(() => [...new Set(faults)].sort())
         .toEqual([
-          "file failed: http://localhost:3001/_next/static/planted.css (404)",
-          "file failed: https://planted.example.test/picture.png (net::ERR_NAME_NOT_RESOLVED)",
-          "file refused by the policy: img-src https://planted.example.test/picture.png",
+          `file failed: ${ORIGIN}/_next/static/planted.css (404)`,
+          `file failed: ${planted} (404)`,
+          ...(PRODUCTION
+            ? [`file refused by the policy: img-src ${planted}`]
+            : []),
           "page error: Error: planted",
         ]);
+    }));
+
+  test("a page whose read fails does not pass", () =>
+    onPage(async (page) => {
+      await page.route(REGISTER_READS, (route) =>
+        route.fulfill({ status: 500, json: { detail: "planted" } })
+      );
+      const { notices } = await open(page, {
+        path: "/wxproducts/hourly/month",
+      });
+      expect(notices).toContain(
+        "the page says: The register could not be loaded. Try again shortly."
+      );
     }));
 });

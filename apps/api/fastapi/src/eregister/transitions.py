@@ -19,6 +19,7 @@ This module is a leaf: ``qc``, ``entries`` and ``sends`` import it, and it impor
 none of them, so the table can be read without importing any database code.
 """
 
+from datetime import datetime
 from typing import Literal, NamedTuple
 
 from src.exceptions import AppException
@@ -140,6 +141,23 @@ def guard(
     """Raise ``refusal`` as a 409 unless the state and the sends allow ``action``."""
     if not can_transition(state, action, wis2_sent=wis2_sent, any_sent=any_sent):
         raise AppException(refusal, 409)
+
+
+def whole_seconds(moment: datetime) -> datetime:
+    """The API shows ``updated_at`` to the second, so compare at that precision."""
+    return moment.replace(microsecond=0)
+
+
+def check_version(updated_at: datetime, seen: datetime | None) -> None:
+    """Refuse with 409 when the row changed after ``seen``, the version on the screen.
+
+    Call it with the row locked. ``None`` is a caller that does not say what it saw.
+    """
+    if seen is not None and whole_seconds(updated_at) != whole_seconds(seen):
+        raise AppException(
+            "The observation was saved or decided since you opened it; open it again",
+            409,
+        )
 
 
 def allowed_actions(

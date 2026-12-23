@@ -861,7 +861,7 @@ it("saves one correction as a draft only after confirmation", async () => {
   expect(mocks.correct).toHaveBeenCalledTimes(1);
   expect(mocks.correct.mock.calls[0]?.[0]).toMatchObject({
     path: { observation_id: SAVED.id },
-    body: { body: checkedValues() },
+    body: { body: checkedValues(), updated_at: SAVED.updated_at },
   });
   expect(mocks.create).not.toHaveBeenCalled();
   expect(mocks.accept).not.toHaveBeenCalled();
@@ -929,6 +929,27 @@ it("asks again if a correction takes the hour after the last lookup", async () =
   );
   expect(mocks.correct).toHaveBeenCalledTimes(1);
   expect(mocks.accept).not.toHaveBeenCalled();
+});
+
+it("asks again when the entry was saved again after the question", async () => {
+  await openHeldHour({ ...SAVED, actor_name: "Duty observer" });
+  clickButton("Save draft");
+  await screen.findByRole("alertdialog");
+  const edited = { ...SAVED, updated_at: "2026-11-08T12:09:00Z" };
+  mocks.correct.mockImplementationOnce(() => {
+    registerHolds(edited);
+    return Promise.resolve(CONFLICT);
+  });
+  clickButton(REPLACE);
+  await waitFor(() => expect(mocks.correct).toHaveBeenCalledTimes(1));
+  await screen.findByRole("alertdialog");
+  expect(screen.queryByText(DRAFT_SAVED)).toBeNull();
+  // The next yes counts for the version that is shown now.
+  clickButton(REPLACE);
+  await screen.findByText(DRAFT_SAVED);
+  expect(
+    mocks.correct.mock.calls.map(([call]) => call.body.updated_at)
+  ).toEqual([SAVED.updated_at, edited.updated_at]);
 });
 
 it("closes the replacement question on Escape or an edit", async () => {

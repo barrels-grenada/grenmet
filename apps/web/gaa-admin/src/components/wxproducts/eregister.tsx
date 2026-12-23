@@ -641,12 +641,13 @@ export function ERegister() {
     body: Record<string, string>
   ): Promise<SaveOutcome> {
     const corrected = await eregisterCorrectRegisterObservation({
-      body: { body },
+      // The version that was shown: a later one is refused, and the form asks again.
+      body: { body, updated_at: holder.updated_at },
       path: { observation_id: holder.id },
       throwOnError: false,
     });
     if (corrected.response?.status === 409) {
-      // A correction may have won the race since the lookup.
+      // A correction or another save may have won the race since the lookup.
       const next = await hourHolder(holder.observed_at);
       if (next && !sameEntry(holder, next)) {
         return { kind: "confirm", holder: next };

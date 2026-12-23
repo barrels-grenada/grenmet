@@ -218,21 +218,6 @@ async def _store_encodings(
     return dict(result.mappings().one())
 
 
-def _whole_seconds(moment: datetime) -> datetime:
-    """The API shows ``updated_at`` to the second, so compare at that precision."""
-    return moment.replace(microsecond=0)
-
-
-def _check_version(updated_at: datetime, seen_updated_at: datetime | None) -> None:
-    if seen_updated_at is None:
-        return
-    if _whole_seconds(updated_at) != _whole_seconds(seen_updated_at):
-        raise AppException(
-            "The observation was saved or decided since you opened it; open it again",
-            409,
-        )
-
-
 async def transition(
     *,
     register: AsyncSession,
@@ -252,7 +237,7 @@ async def transition(
     target = transitions.fixed_target(action)
     previous: RegisterState = row["state"]
     try:
-        _check_version(row["updated_at"], seen_updated_at)
+        transitions.check_version(row["updated_at"], seen_updated_at)
         transitions.guard(
             previous,
             action,
@@ -519,7 +504,7 @@ async def review(
             raise AuthorizationError(
                 "A different person from the observer records the review"
             )
-        _check_version(row["updated_at"], seen_updated_at)
+        transitions.check_version(row["updated_at"], seen_updated_at)
         if row["state"] not in transitions.REVIEWABLE_STATES:
             raise AppException(
                 f"Cannot review an observation that is {row['state']}", 409
@@ -639,8 +624,8 @@ async def review_day(
             row
             for row in fresh
             if str(row["id"]) in seen
-            and _whole_seconds(row["updated_at"])
-            == _whole_seconds(seen[str(row["id"])])
+            and transitions.whole_seconds(row["updated_at"])
+            == transitions.whole_seconds(seen[str(row["id"])])
         ]
     if todo:
         await register.execute(

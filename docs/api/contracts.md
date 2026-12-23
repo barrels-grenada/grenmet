@@ -3289,7 +3289,9 @@ updates it in place (`200`, same `id`); otherwise `409`.
 `POST .../{id}/correct` (body `{"body": {...}, "reason": "..."}`, `201`) saves a
 replacement that supersedes the observation (`supersedes_id`); the old row
 becomes `superseded` and stays listed (the UI shows it struck through). `409` when
-it is rejected or already superseded. Accepting a replacement of an hour already
+it is rejected or already superseded, or when the optional `updated_at` you send (the
+entry the observer chose to replace) falls in another second than the stored one:
+then nothing changes. Accepting a replacement of an hour already
 sent to WIS2 sends a correction (`ObservationSend.is_correction`; the email
 subject starts `COR` and the text carries the BBB indicator, `CCA` for the first
 correction, `CCB` for the next, as `ObservationSend.correction_indicator`). Each

@@ -1163,6 +1163,37 @@ async def test_decision_checks_the_version_before_changing_the_observation(
     assert fresh.json()["state"] == after
 
 
+async def test_correction_checks_the_version_before_it_replaces_the_entry(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    observation, seen = await _edit_after_opening(client)
+    current = await updated_at_of(client, observation)
+    url = qc_url(observation, "correct")
+    body = {**FULL_ROW, "air_temp": "0291", "source": "eregister-workbook"}
+    stale = await client.post(url, json={"body": body, "updated_at": seen})
+    assert stale.status_code == 409, stale.text
+    assert "open it again" in stale.json()["detail"]
+    [held] = (await client.get(OBS_URL)).json()["observations"]
+    assert (held["id"], held["state"]) == (observation, "draft")
+    assert held["body"]["air_temp"] == "0290"
+    assert held["updated_at"] == current
+
+    fresh = await client.post(url, json={"body": body, "updated_at": current})
+    assert fresh.status_code == 201, fresh.text
+    assert fresh.json()["supersedes_id"] == observation
+
+
+async def test_correction_without_a_version_works_as_before(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    observation, _ = await _edit_after_opening(client)
+    body = {**FULL_ROW, "air_temp": "0291", "source": "eregister-workbook"}
+    saved = await client.post(qc_url(observation, "correct"), json={"body": body})
+    assert saved.status_code == 201, saved.text
+
+
 async def test_review_of_a_reading_changed_after_it_was_opened_is_a_conflict(
     send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
 ) -> None:

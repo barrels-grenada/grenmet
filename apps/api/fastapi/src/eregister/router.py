@@ -378,7 +378,8 @@ async def create_register_observation(
         "Saves a replacement that supersedes the observation (`supersedes_id`); "
         "the old one becomes `superseded` and stays listed. Station, kind and "
         "time are kept. `409` when the observation is rejected or already "
-        "superseded; `422` when the replacement SYNOP has errors. The "
+        "superseded, or changed since the `updated_at` you send; `422` when the "
+        "replacement SYNOP has errors. The "
         "replacement starts as a draft; saving it holds any queued WIS2 file of the "
         "replaced observation until the correction is accepted (the old file is "
         "dropped) or rejected (the old file is released and the old observation "
@@ -395,7 +396,7 @@ async def create_register_observation(
         404: {"model": ApiError, "description": "Observation not found"},
         409: {
             "model": ApiError,
-            "description": "The observation is rejected or already superseded",
+            "description": "The observation is rejected, already superseded or changed since it was opened",
         },
         **SYNOP_REFUSED,
     },

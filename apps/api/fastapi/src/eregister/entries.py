@@ -401,13 +401,14 @@ async def correct(
         raise ObservationNotFoundError()
     old = dict(found)
     try:
+        transitions.check_version(old["updated_at"], data.updated_at)
         transitions.guard(
             old["state"],
             "correct",
             refusal=f"A {old['state']} observation cannot be corrected",
         )
     except AppException:
-        # Release the row lock before the refusal, as before the guard existed.
+        # Release the row lock before the refusal.
         await register.rollback()
         raise
     # The replacement keeps the old date, so an impossible one would be saved again.
@@ -428,7 +429,7 @@ async def correct(
         history = await history_for(register, old["station_id"], old["observed_at"])
         require_valid_synop(data.body, old["observed_at"], station, history)
     values: dict[str, Any] = {
-        **data.model_dump(exclude={"reason"}),
+        **data.model_dump(exclude={"reason", "updated_at"}),
         **_server_records(notes),
         "id": str(uuid4()),
         "station_id": old["station_id"],

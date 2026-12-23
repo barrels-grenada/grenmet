@@ -46,4 +46,9 @@ export const registerObservationCorrectionSchema = z.strictObject({
    * Reason
    */
   reason: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Updated At
+   * `updated_at` of the record the observer chose to replace. When sent and the record changed since, the correction is refused with 409.
+   */
+  updated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

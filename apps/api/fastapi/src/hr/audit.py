@@ -88,18 +88,15 @@ async def _scoped_to_any(
 
 
 async def _on_approval_chain(
-    session: AsyncSession,
-    actor: User,
-    entity_id: uuid.UUID,
-    *,
-    instance_id: uuid.UUID | None = None,
+    session: AsyncSession, actor: User, entity_id: uuid.UUID
 ) -> bool:
-    """On the record's approval chain (or only that of ``instance_id``) and still able
-    to open that approval: a name on it is not a grant (``workflow/service.py``)."""
-    from .workflow.service import read_workflow_instance_details
+    """On the record's approval chain and still working in its organisation: a name on it
+    is not a grant (``workflow/service.py``)."""
+    from .workflow.service import _named_actor_in_organisation
 
-    named = (
-        select(WorkflowInstance.id)
+    organisation_ids = await session.scalars(
+        select(Department.organisation_id)
+        .join(WorkflowInstance, WorkflowInstance.department_id == Department.id)
         .join(
             WorkflowStepInstance,
             WorkflowInstance.id == WorkflowStepInstance.workflow_instance_id,
@@ -113,18 +110,9 @@ async def _on_approval_chain(
         )
         .distinct()
     )
-    if instance_id is not None:
-        named = named.where(WorkflowInstance.id == instance_id)
-    for workflow_instance_id in (await session.scalars(named)).all():
-        try:
-            await read_workflow_instance_details(
-                session=session,
-                workflow_instance_id=workflow_instance_id,
-                current_user=actor,
-            )
-        except AppException:
-            continue
-        return True
+    for organisation_id in organisation_ids.all():
+        if await _named_actor_in_organisation(session, actor.id, organisation_id):
+            return True
     return False
 
 
@@ -313,8 +301,19 @@ async def _may_read_exchange(
         return True
     if exchange.workflow_instance_id is None:
         return False
-    return await _on_approval_chain(
-        session, actor, exchange.id, instance_id=exchange.workflow_instance_id
+    on_this_version = await session.scalar(
+        select(WorkflowStepInstance.id)
+        .where(
+            WorkflowStepInstance.workflow_instance_id == exchange.workflow_instance_id,
+            or_(
+                WorkflowStepInstance.approver_user_id == actor.id,
+                WorkflowStepInstance.required_user_id == actor.id,
+            ),
+        )
+        .limit(1)
+    )
+    return on_this_version is not None and await _on_approval_chain(
+        session, actor, exchange.id
     )
 
 

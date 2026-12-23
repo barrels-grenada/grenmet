@@ -36609,6 +36609,16 @@
             },
             "description": "Unprocessable Content"
           },
+          "400": {
+            "description": "Not a decision, or the request is not open for one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Not allowed to action this leave request",
             "content": {

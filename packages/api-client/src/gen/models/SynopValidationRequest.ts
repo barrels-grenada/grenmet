@@ -15,7 +15,7 @@ export type SynopValidationRequest = {
    */
   observed_at?: string | null;
   /**
-   * @description True when the entry corrects an earlier one: `expected_metar` then carries the `COR` modifier.
+   * @description True when the entry corrects an earlier one: `expected_metar` then carries the `COR` modifier, and `observed_at` may be as old as an archive record's.
    * @default false
    */
   is_correction?: boolean;

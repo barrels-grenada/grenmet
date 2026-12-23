@@ -7,6 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { observationSendSchema } from "./observationSendSchema.js";
 import { sendObservationBodySchema } from "./sendObservationBodySchema.js";
+import { sendRefusedBodySchema } from "./sendRefusedBodySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -44,11 +45,11 @@ export const eregisterPublishRegisterObservationStatus404Schema =
   apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * SendRefusedBody
+ * Why a hand send was refused.
  */
 export const eregisterPublishRegisterObservationStatus409Schema =
-  apiErrorSchema;
+  sendRefusedBodySchema;
 
 /**
  * Response 422 Eregisterpublishregisterobservation

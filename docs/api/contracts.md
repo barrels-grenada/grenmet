@@ -3212,7 +3212,13 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   `eregister.stations.sending`, audited as `eregister_station_settings`; `404` unknown
   station) turns the WIS2 and email sends queued by `.../accept` off or on. Off, accepting
   only records the hour, and a hand send (`.../publish`, `.../email`) is refused with `409` and
-  an audit entry (`eregister_send_refused`).
+  an audit entry (`eregister_send_refused`). After it is on again, every
+  hour from before that moment stays unsent (#3041): accepting it or its correction, and
+  `missing-hours/recover`, are refused a send. A hand send answers `409` with
+  `before_sending_on: true` until the body carries `old_system_did_not_send: true`, the
+  person's own statement; it is audited (`eregister_send_confirmed`: who, station, hour,
+  target). An hour that was sent from here before is not affected, except a correction
+  accepted while the switch was off.
 - _Station registry._ `GET /api/v1/eregister/stations` (list; `include_inactive=false`
   hides retired ones), `POST` (add, `201`), `GET /stations/{station_id}` and
   `PATCH /stations/{station_id}` (edit the keys sent; `station_id` is fixed). A
@@ -3258,14 +3264,15 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
 #### eRegister send actions
 
 `POST /api/v1/eregister/observations/{id}/email` and `.../publish` (permission
-`eregister.send`, body `{"resend": false}` optional, `202` with an
-`ObservationSend`) queue a saved SYNOP: the first emails the FM 12 text and a
+`eregister.send`, body `{"resend": false, "old_system_did_not_send": false}` optional,
+`202` with an `ObservationSend`) queue a saved SYNOP: the first emails the FM 12 text and a
 decoded summary to `EREGISTER_OBS_RECIPIENTS` through the notifications outbox,
 the second writes a csv2bufr CSV for wis2box through an ARQ job with retries.
 `GET /api/v1/eregister/observations/{id}/sends` lists the history (`target`
 `email` or `wis2`, `status` `queued`, `sent` or `failed`). Errors: `404` unknown
 observation, `409` no recipients or WIS2 not configured, rejected or superseded
-or non-SYNOP observation, or already sent without `resend`, `422` the stored
+or non-SYNOP observation, already sent without `resend`, or from before sending was
+switched on (`before_sending_on: true`, see the send switch above), `422` the stored
 workbook fails validation. Details: `docs/operations/eregister-wmo-conformance.md`.
 
 #### eRegister QC, review and corrections

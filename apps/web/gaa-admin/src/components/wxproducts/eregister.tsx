@@ -171,8 +171,8 @@ type Settled =
   | { kind: "changed"; approved: boolean }
   | { kind: "unknown" };
 
-const EMAIL_NEEDS_APPROVAL =
-  "Email needs an accepted observation. Save and approve it first.";
+const SEND_NEEDS_APPROVAL =
+  "Sending needs an approved observation: these values are not approved for this hour.";
 const EARLIER_APPROVED_MESSAGE =
   "The earlier values were approved. Your changes are not saved: save and approve again to approve them.";
 
@@ -427,19 +427,6 @@ export function ERegister() {
     return result.response?.status === 403 ? "forbidden" : "error";
   }
 
-  async function readSendingAgain() {
-    setSendingState("loading");
-    try {
-      const result = await eregisterGetStationSettings({
-        path: { station_id: STATION.number },
-        throwOnError: false,
-      });
-      setSendingState(toSendingState(result.data?.sends_enabled));
-    } catch {
-      setSendingState("unknown");
-    }
-  }
-
   async function setSending(enabled: boolean): Promise<SendingResult> {
     try {
       const result = await eregisterPutStationSending({
@@ -455,8 +442,9 @@ export function ERegister() {
     } catch {
       // Offline or cut off: handled like any other failure below.
     }
-    // The switch can have changed although the answer failed or never came.
-    await readSendingAgain();
+    // The server can still be saving it, and a saved "off" can have left mail waiting:
+    // "not known" keeps "turn off" on offer, which is safe to repeat.
+    setSendingState("unknown");
     return "error";
   }
 
@@ -520,13 +508,9 @@ export function ERegister() {
     await checkObservation(false);
   }
 
-  // The last saved copy of the workbook, so sending an unchanged reading
-  // reuses its record instead of saving a duplicate, and the entry that this form
-  // may save again without a question.
-  const savedRef = useRef<{
-    key: string;
-    record: RegisterObservationRead;
-  } | null>(null);
+  // The entry that this form saved, as it saved it: it may be saved again without
+  // a question.
+  const savedRef = useRef<RegisterObservationRead | null>(null);
 
   // Approved observations by the values and the date keyed for them, an approval still
   // waiting to be confirmed, and a guard against two approvals running at once.
@@ -724,10 +708,10 @@ export function ERegister() {
     // the observer's own with the same values: a save can arrive and its answer not.
     // An approved hour never is, also one approved in this visit: a page left open
     // still shows the hour that is already recorded.
-    const saved = savedRef.current?.record;
+    const saved = savedRef.current;
     const ownDraft =
       holder.state !== "accepted" &&
-      ((saved !== undefined && sameEntry(holder, saved)) ||
+      ((saved !== null && sameEntry(holder, saved)) ||
         (unchanged && holder.actor_id === sessionUser.id));
     const canReplace = confirmed ? sameEntry(holder, confirmed) : ownDraft;
     return canReplace
@@ -784,7 +768,7 @@ export function ERegister() {
     const saved = result.data;
     setSaveState("saved");
     markKept();
-    savedRef.current = { key: formKey, record: saved };
+    savedRef.current = saved;
     // An in-place update of the observer's own draft keeps its id.
     setLiveObservations((current) => {
       const others = current.filter((item) => item.id !== saved.id);
@@ -852,15 +836,9 @@ export function ERegister() {
     await persistDraft("draft");
   }
 
-  const sends = useObservationSends(async () => {
-    if (replacement) return;
-    const saved = savedRef.current;
-    if (saved?.key === formKey) return saved.record.id;
-    const result = await persistDraft("draft");
-    if (!result || result.kind === "rejected") return null;
-    if (result.kind === "confirm") return;
-    return result.kind === "saved" ? result.record.id : result.id;
-  });
+  // A send never saves: saving over an hour that is already approved would replace
+  // it with a correction, which is not approved and so not sent either.
+  const sends = useObservationSends(approvedAsKeyed, observedAt);
 
   // Save and approve on the entry screen: the observer decides their own
   // observation (another person may still review it afterwards).
@@ -1181,8 +1159,7 @@ export function ERegister() {
       withDerived(structuredValues, stationSettings),
       correctsApproved()
     );
-    // The register sends only accepted observations by email (the default).
-    const emailBlocked = approvedAsKeyed() ? null : EMAIL_NEEDS_APPROVAL;
+    const sendBlocked = approvedAsKeyed() ? null : SEND_NEEDS_APPROVAL;
 
     return (
       <ERegisterWorkbook
@@ -1190,7 +1167,6 @@ export function ERegister() {
         canEmail={can("eregister.observations.email")}
         canPublish={can("eregister.observations.publish")}
         earlierHour={earlierHour}
-        emailBlocked={emailBlocked}
         expectedMetar={expectedMetar}
         issues={validationIssues}
         metarPreview={metarPreview}
@@ -1238,6 +1214,7 @@ export function ERegister() {
         }
         saveStatus={saveState}
         send={sends}
+        sendBlocked={sendBlocked}
         station={station}
         stationSettings={stationSettings}
         validationStatus={validationState}

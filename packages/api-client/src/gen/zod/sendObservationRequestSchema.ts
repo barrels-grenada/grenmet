@@ -14,4 +14,9 @@ export const sendObservationRequestSchema = z.object({
    * Send again although this observation already went to the same target.
    */
   resend: z.boolean().optional().default(false),
+  /**
+   * Old System Did Not Send
+   * The person states that the old system did not send this hour. Needed to send an hour from before the station's sending was last switched on; who stated it is audited. Ignored for any other hour.
+   */
+  old_system_did_not_send: z.boolean().optional().default(false),
 });

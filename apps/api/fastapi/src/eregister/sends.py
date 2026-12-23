@@ -35,6 +35,7 @@ from . import (
     entries,
     gate,
     missing_hours,
+    recorded_only,
     rules,
     stations,
     transitions,
@@ -309,6 +310,7 @@ async def queue_email(
     observation_id: UUID,
     user: User,
     resend: bool,
+    old_system_did_not_send: bool = False,
 ) -> ObservationSend:
     await lock_station_sends(session, item.station_id)
     if not await stations.sends_enabled(register, item.station_id, lock=True):
@@ -317,6 +319,16 @@ async def queue_email(
     recipients = eregister_settings.recipients
     if not recipients:
         raise AppException(NO_RECIPIENTS_MESSAGE, 409)
+    await recorded_only.require_statement(
+        session,
+        observation_id=observation_id,
+        station_id=item.station_id,
+        observed_at=item.observed_at,
+        approved_at=item.row["qc_at"],
+        target=TARGET_EMAIL,
+        actor_id=user.id,
+        old_system_did_not_send=old_system_did_not_send,
+    )
     await _claim(session, observation_id, TARGET_EMAIL, resend=resend)
     subject, body = email_content(item, encode.synop_tac(item.workbook))
     outbox: list[OutboundEmail] = [
@@ -765,6 +777,7 @@ async def queue_wis2(
     observation_id: UUID,
     user: User,
     resend: bool,
+    old_system_did_not_send: bool = False,
 ) -> ObservationSend:
     del resend  # WIS2 files are never repeated (ADR-0032)
     await lock_station_sends(session, item.station_id)
@@ -793,6 +806,17 @@ async def queue_wis2(
         raise SendRefusedByPolicyError(
             "The observation changed while it was being queued"
         )
+    # Under the hour lock, so a file of this hour being queued elsewhere is seen.
+    await recorded_only.require_statement(
+        session,
+        observation_id=observation_id,
+        station_id=item.station_id,
+        observed_at=item.observed_at,
+        approved_at=item.row["qc_at"],
+        target=TARGET_WIS2,
+        actor_id=user.id,
+        old_system_did_not_send=old_system_did_not_send,
+    )
     # The gate comes first: an hour owned by the automatic source is never
     # queued, and a station-hour is claimed by one observation only. A WIS2
     # file is never queued twice, so `resend` does not apply here.

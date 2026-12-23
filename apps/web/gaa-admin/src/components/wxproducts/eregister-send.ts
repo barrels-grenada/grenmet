@@ -15,10 +15,18 @@ export interface SendController {
   confirming: SendTarget | null;
   error: string | null;
   history: ObservationSend[];
+  /**
+   * The hour is from before sending was switched on: it goes only after the person
+   * states that the old system did not send it.
+   */
+  needsStatement: boolean;
   pending: SendTarget | null;
   /** The target was already sent; confirming again resends. */
   repeat: boolean;
   request: (target: SendTarget) => void;
+  setStated: (stated: boolean) => void;
+  /** The person ticked the statement for the hour now on the form. */
+  stated: boolean;
 }
 
 const POLL_MS = 10_000;
@@ -84,6 +92,15 @@ export function failedReason(sends: ObservationSend[]): string | null {
   return null;
 }
 
+function isBeforeSendingOn(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === "object" &&
+      "before_sending_on" in error &&
+      error.before_sending_on === true
+  );
+}
+
 function errorDetail(error: unknown, status: number | undefined): string {
   if (error && typeof error === "object" && "detail" in error) {
     const { detail } = error as { detail: unknown };
@@ -94,13 +111,14 @@ function errorDetail(error: unknown, status: number | undefined): string {
 }
 
 /**
- * Email and WIS2 actions for the observation being keyed. `ensureSaved`
- * validates and saves the workbook (when it changed) and resolves its id, or
- * null when saving failed, or undefined while the observer decides whether
- * to replace an entry. A replacement needs a new send request.
+ * Email and WIS2 actions for the observation on the form. `approvedId` gives the
+ * id of the approved observation that holds exactly these values, or null; a send
+ * never saves anything. `hour` is the hour on the form: a statement made for one
+ * hour never counts for another.
  */
 export function useObservationSends(
-  ensureSaved: () => Promise<string | null | undefined>
+  approvedId: () => string | null,
+  hour: string
 ): SendController & {
   observationId: string | null;
   /** Forget the observation followed so far: a new one is being keyed. */
@@ -117,6 +135,12 @@ export function useObservationSends(
   const history = found && found.id === observationId ? found.sends : [];
   const [confirming, setConfirming] = useState<SendTarget | null>(null);
   const [repeat, setRepeat] = useState(false);
+  const [statement, setStatement] = useState<{
+    hour: string;
+    stated: boolean;
+  } | null>(null);
+  const needsStatement = statement !== null && statement.hour === hour;
+  const stated = needsStatement && statement.stated;
   const [pending, setPending] = useState<SendTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -162,12 +186,14 @@ export function useObservationSends(
   const request = (target: SendTarget) => {
     setError(null);
     setRepeat(false);
+    setStatement(null);
     setConfirming(target);
   };
 
   const cancel = () => {
     setConfirming(null);
     setRepeat(false);
+    setStatement(null);
   };
 
   const reset = () => {
@@ -177,18 +203,17 @@ export function useObservationSends(
   };
 
   const confirm = () => {
-    if (!confirming || pending) return;
+    if (!confirming || pending || (needsStatement && !stated)) return;
     const target = confirming;
     const run = async () => {
       setPending(target);
       setError(null);
       try {
-        const id = await ensureSaved();
+        const id = approvedId();
         if (!id) {
           setConfirming(null);
-          if (id === undefined) return;
           setError(
-            "Fix the errors above, or check the approval above, then try again. Nothing was sent: the observation is not saved."
+            "Nothing was sent: these values are not approved for this hour. Save and approve them first."
           );
           return;
         }
@@ -198,11 +223,15 @@ export function useObservationSends(
             ? eregisterEmailRegisterObservation
             : eregisterPublishRegisterObservation;
         const result = await send({
-          body: { resend: repeat },
+          body: { old_system_did_not_send: stated, resend: repeat },
           path: { observation_id: id },
           throwOnError: false,
         });
         if (result.error || !result.data) {
+          if (isBeforeSendingOn(result.error)) {
+            setStatement({ hour, stated: false });
+            return;
+          }
           const message = errorDetail(result.error, result.response?.status);
           if (message.includes(RESEND_HINT)) {
             setRepeat(true);
@@ -214,6 +243,7 @@ export function useObservationSends(
         }
         setConfirming(null);
         setRepeat(false);
+        setStatement(null);
         await refresh(id);
       } catch {
         setConfirming(null);
@@ -231,10 +261,13 @@ export function useObservationSends(
     confirming,
     error,
     history,
+    needsStatement,
     observationId,
     pending,
     repeat,
     request,
+    setStated: (next) => setStatement({ hour, stated: next }),
+    stated,
     reset,
     track,
   };

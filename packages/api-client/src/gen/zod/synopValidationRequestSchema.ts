@@ -22,7 +22,7 @@ export const synopValidationRequestSchema = z.object({
   observed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   /**
    * Is Correction
-   * True when the entry corrects an earlier one: `expected_metar` then carries the `COR` modifier.
+   * True when the entry corrects an earlier one: `expected_metar` then carries the `COR` modifier, and `observed_at` may be as old as an archive record's.
    */
   is_correction: z.boolean().optional().default(false),
 });

@@ -423,9 +423,11 @@ precipitation, total cloud and present weather. Tolerances are the element resol
 
 ## Send actions (email and WIS2), `src/eregister/encoders/encode.py`
 
-"Email observation" acts on a saved SYNOP that re-validates without errors
-(rejected and superseded are refused); "Send last obs" (WIS2) additionally needs
-QC acceptance, so it answers 409 for a fresh draft. The sends are logged in
+The email endpoint acts on a saved SYNOP that re-validates without errors
+(rejected and superseded are refused); the WIS2 endpoint additionally needs
+QC acceptance, so it answers 409 for a fresh draft. On the page, "Email observation"
+and "Send last obs" are both blocked until the values on the form are approved for that
+hour, and neither saves anything. The sends are logged in
 `eregister_send`; see `docs/api/eregister-reference.md` (Send actions) and `docs/env.md`.
 
 **TAC (FM 12).** The workbook already holds the coded groups, so the message is

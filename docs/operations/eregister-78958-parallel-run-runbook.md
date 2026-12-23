@@ -346,42 +346,50 @@ daily checks 1 to 3 and check 7 go on.
    `eregister-sends` and `wis2-sends` monitors configured. Do not switch on without them:
    every approval would then store refused sends and alert duty, and no report would go out.
 3. **Close the earlier hours first.** Every hour before the agreed one is approved, from the
-   run and from the days after it: check 2 shows no missing, draft or waiting hour. **After
-   the flip, approving any earlier hour sends it**, also a leftover draft or an hour keyed
-   late from paper.
+   run and from the days after it: check 2 shows no missing, draft or waiting hour. After the
+   flip eRegister keeps every earlier hour unsent, also a leftover draft or an hour keyed late
+   from paper (step 5).
 4. **Flip**, after the hour before the agreed one is approved and before the agreed hour
    itself:
    - Just before it, the GMS lead tells the observer on duty, the reviewer and **every switch
      holder** that sending is about to go on. The observer does not approve the agreed hour
-     until told that it is on. From now on, everyone asks the GMS lead before they enter,
-     change or approve an earlier hour (step 5).
+     until told that it is on. From now on, everyone asks the GMS lead before they correct
+     an earlier hour or send one by hand (step 5).
    - A switch holder, on the GMS lead's word: **Turn sending on** on the Sending card in GMS
      Admin. Then read `sends_enabled: true` in
      `GET /api/v1/eregister/stations/78958/settings`. The setting is the proof, not the card.
    - The GMS lead tells the same people at once that sending is on and stays on. Daily check 1
      ends here: a switch holder who has not heard would see no banner and turn sending off.
+   - **If it fails, or `true` is not read before the agreed hour,** the flip is off. The switch
+     holder turns sending off and reads `sends_enabled: false`. The observer approves nothing
+     until then. The GMS lead has the old route go on, with the agreed hour and those after it,
+     tells the same people, and starts again at step 1 with a new hour.
 5. **Do not send any hour before the agreed one.** The old route already reported it, and
-   WMO would get a duplicate (section 9, item 6). So after
-   the flip, for any earlier hour: never press publish, email or Recover, and do not key,
-   approve, correct or reopen one before the GMS lead has settled it with the platform runtime.
+   WMO would get a duplicate. eRegister keeps every hour from before the switch went on unsent:
+   approving it, correcting it and Recover do not send it. Only a hand send can, after the person
+   ticks "The old system did not send this hour". That name and time are recorded. Nobody ticks it
+   before the GMS lead has settled with the platform runtime that neither route sent the hour. A
+   correction of an earlier hour is recorded only: the GMS lead has the old route send it. The one
+   exception is an hour that eRegister has sent by hand: approving its correction sends that too.
 6. **Watch the first three hours.** For each: accepted, then
    `GET /observations/{id}/sends` shows WIS2 `sent` within 30 minutes and email `sent`, and
    `wmo-deliveries` counts the hour on time (this is where on time is first measurable).
    Platform runtime confirms the file is on wis2box and the old route sent nothing for these
    hours.
-   **If the agreed hour was approved before the flip,** eRegister did not send it. Do not send it
-   by hand or with Recover: the send buttons on the hourly register save what the form holds
-   first, and that can replace the approved hour with a correction. The platform runtime has the
-   old route send that hour too, and the next hour that is not approved yet becomes the agreed
-   one. Write it in the issue, and the GMS lead tells everyone from step 4.
+   **If the agreed hour was approved before the flip,** eRegister keeps it unsent. Do not send it
+   by hand. Before the next hour is approved, the GMS lead has the old route send that one hour
+   and nothing after it. The next hour becomes the agreed one. Write it in the issue, and the GMS
+   lead tells everyone from step 4.
 7. **Declare** the cutover in the issue once three hours are clean. The old method stays
    as fallback for one more week (paper record only, not sent), then the owner and GMS lead
    decide what happens to it.
 8. **Look for an earlier hour that went out twice**, on the day after the flip and then every day
    for a week. The reviewer opens GMS Admin, WMO deliveries (`/wxproducts/hourly/deliveries`),
    which shows 30 days. Before the flip day no day has a report on time or late, and the flip day
-   has none more than its hours from the agreed one on. If one is there, tell the platform
-   runtime and the GMS lead, and do not correct or resend that hour before they answer.
+   has none more than its hours from the agreed one on. That page counts a day, not an hour, so
+   once, for each hour of the flip day before the agreed one, look at
+   `GET /observations/{id}/sends` too: no WIS2 row may say `sent`. If one is there, tell the
+   platform runtime and the GMS lead, and do not correct or resend that hour before they answer.
 
 ## 6. Who flips `sends_enabled`, and how
 
@@ -398,9 +406,14 @@ The card calls `PUT /api/v1/eregister/stations/78958/sending` with `{"enabled": 
 
 **If turning off ends in an error,** sending can be off while an email or a file still waits to go
 out. Look at `GET /observations/{id}/sends` for the latest hours. If a row says `queued`,
-or you cannot tell, a switch holder makes the "off" call above once more, with the
-platform runtime's help: repeating it is safe, and it cancels what is still waiting. The card may
-offer only **Turn sending on** by then. Do not press it.
+or you cannot tell, a switch holder turns sending off once more: repeating it is safe, and it
+cancels what is still waiting. The card shows then that the switch is not known and offers
+**Turn sending off** again. If it offers only **Turn sending on**, do not press it: make the
+"off" call above, with the platform runtime's help.
+
+**Until `sends_enabled: false` is read,** sending can still be on. Nobody approves or corrects an
+hour, because that would send it, and after the cutover the old route does not resume yet. The GMS
+lead tells everyone, and the switch holder repeats the "off" call until `false` is read.
 
 Every change records the person, the time and the before and after values in the audit
 trail, and each refused WIS2 send is audited (entity `eregister_send_refused`).
@@ -445,7 +458,8 @@ before the plan for the change replaces them.*
    platform runtime checks wis2box for each. A correction has the same file name as the
    original, so a file there does not prove that the correction arrived. Take an hour off the
    list only when the platform runtime confirms that its latest approved values went out, from
-   eRegister or by the old route. The old route then sends **one** report for each hour left:
+   eRegister or by the old route, or, for an hour that eRegister has no record of, that the old
+   route already sent it from paper. The old route then sends **one** report for each hour left:
    - nothing went out: the latest approved values, or the paper record when eRegister has none;
    - earlier values went out, by either route: the latest approved values, marked as a
      correction.
@@ -552,8 +566,8 @@ Checked against `dev` on 22 December 2026.
 | 3 | Plan wording on hand sends | Closed: the plan says they are refused |
 | 4 | Monitors with sending off | Closed (#4319): sends cancelled by the switch are not counted as failures, and the deliveries page shows "Sending off". Checked in the code, not on a running stack: confirm at the staging rehearsal |
 | 5 | The comparison is manual, and passed an hour that neither record held | The false pass is fixed (#4667). Saving the sheet and the export by hand stays, acceptable for 14 days |
-| 6 | An hour from before the cutover can be sent once sending is on again: by publish, email or Recover, by a correction, or because it is approved only then (a leftover draft, or an hour keyed late) | Settled before sending goes on (#3041): the plan for the change names the guard. Section 5 is an earlier draft and guards nothing |
-| 7 | The hourly register says "sending is on" when it could not read the switch | Closed in the code (#3041): the page and the card say that the switch could not be read, and it can then be turned off but not on. Check 1 and the flip still read the setting itself |
+| 6 | An hour from before the cutover can be sent once sending is on again: by publish, email or Recover, by a correction, or because it is approved only then (a leftover draft, or an hour keyed late) | Closed in the code (#3041): every hour from before the last switch-on that eRegister did not send itself stays unsent, and only a hand send with the person's statement goes out. Confirm at the staging rehearsal |
+| 7 | The hourly register says "sending is on" when it could not read the switch | Closed in the code (#3041): the page says that the switch could not be read and the card that it is not known, also after a change that could not be confirmed; it can then be turned off but not on. Check 1 and the flip still read the setting itself |
 | 8 | An hour that has only a draft | Check 2 finds it: a draft fails the check. The missing-hour alert never replaces check 2 (#3041) |
 
 ## 10. Items outside the code

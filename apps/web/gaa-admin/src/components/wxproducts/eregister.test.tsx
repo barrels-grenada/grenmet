@@ -237,7 +237,7 @@ it.each([
     const banner = await screen.findByTestId("sends-unknown-banner");
     expect(banner.getAttribute("role")).toBe("alert");
     expect(screen.getByTestId("sending-state").textContent).toContain(
-      "could not be read"
+      "is not known"
     );
     expect(screen.queryByTestId("sends-off-banner")).toBeNull();
   }
@@ -249,6 +249,15 @@ it("says the switch is not known when the saved observations fail too (#3041)", 
   render(<ERegister />);
 
   expect(await screen.findByTestId("sends-unknown-banner")).toBeTruthy();
+});
+
+it("says nothing about the switch to an account without register access", async () => {
+  mocks.list.mockResolvedValue({ error: {}, response: { status: 403 } });
+  mocks.settings.mockResolvedValue({ error: {}, response: { status: 403 } });
+  render(<ERegister />);
+
+  await waitFor(() => expect(screen.getByText(NO_ACCESS_NOTE)).toBeTruthy());
+  expect(screen.queryByTestId("sends-unknown-banner")).toBeNull();
 });
 
 const SWITCH_SETTINGS = {
@@ -264,7 +273,7 @@ it.each([
   ["refused", () => mocks.putSending.mockResolvedValue({ error: {} })],
   ["cut off", () => mocks.putSending.mockRejectedValue(new Error("offline"))],
 ])(
-  "reads the switch again when a change is %s, because it can have been saved (#3041)",
+  "says the switch is not known when a change is %s, and lets sending be turned off again (#3041)",
   async (_, setUp) => {
     mocks.list.mockResolvedValue({
       data: { observations: [] },
@@ -276,13 +285,9 @@ it.each([
         permission_keys: ["eregister.observe", "eregister.stations.sending"],
       },
     });
-    mocks.settings
-      .mockResolvedValueOnce({
-        data: { ...SWITCH_SETTINGS, sends_enabled: true },
-      })
-      .mockResolvedValueOnce({
-        data: { ...SWITCH_SETTINGS, sends_enabled: false },
-      });
+    mocks.settings.mockResolvedValue({
+      data: { ...SWITCH_SETTINGS, sends_enabled: true },
+    });
     setUp();
     render(<ERegister />);
 
@@ -291,11 +296,16 @@ it.each([
     );
     fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
 
-    expect(await screen.findByTestId("sends-off-banner")).toBeTruthy();
-    expect(screen.getByTestId("sending-state").textContent).toContain("off");
-    expect((await screen.findByTestId("sending-result")).textContent).toContain(
-      "Check the state above"
+    expect(await screen.findByTestId("sends-unknown-banner")).toBeTruthy();
+    expect(screen.getByTestId("sending-state").textContent).toContain(
+      "is not known"
     );
+    expect((await screen.findByTestId("sending-result")).textContent).toContain(
+      "Turn it off again"
+    );
+    expect(
+      await screen.findByRole("button", { name: "Turn sending off" })
+    ).toBeTruthy();
   }
 );
 
@@ -1062,16 +1072,19 @@ it("says approved without approving again when the approved entry already has th
   expect(mocks.accept).not.toHaveBeenCalled();
 });
 
-it("stops a hand send when saving needs a replacement decision", async () => {
+it("keeps the hand sends closed until the values of a held hour are approved", async () => {
   await openHeldHour(ACCEPTED);
-  clickButton("Send last obs");
-  clickButton("Confirm");
+  const closed = () => {
+    expect(isEnabled("Send last obs")).toBe(false);
+    expect(isEnabled("Email observation")).toBe(false);
+  };
+  closed();
+  clickButton("Save draft");
   await screen.findByRole("alertdialog");
-  expect(isEnabled("Send last obs")).toBe(false);
-  expect(isEnabled("Email observation")).toBe(false);
-  expect(mocks.correct).not.toHaveBeenCalled();
+  closed();
   clickButton(REPLACE);
   await screen.findByText(DRAFT_SAVED);
+  closed();
   expect(mocks.publish).not.toHaveBeenCalled();
   expect(mocks.email).not.toHaveBeenCalled();
 });
@@ -1230,7 +1243,7 @@ const EARLIER_APPROVED =
   /The earlier values were approved\. Your changes are not saved/u;
 const SEND_HISTORY_UNREADABLE =
   /Approved\. Check the send history for WIS2 and email\./u;
-const EMAIL_REASON = /Email needs an accepted observation/u;
+const SEND_REASON = /Sending needs an approved observation/u;
 
 function editAirTemperature() {
   fireEvent.change(screen.getByLabelText("Air Temperature (TTT)"), {
@@ -1425,22 +1438,45 @@ it("still says approved when the send history call returns no data", async () =>
   );
 });
 
-it("Email waits for an accepted observation and is disabled with the reason until then", async () => {
+it("both sends wait for an approved observation and say so until then", async () => {
   checked([]);
   mocks.create.mockResolvedValue({ data: SAVED });
   mocks.accept.mockResolvedValue({ data: ACCEPTED });
   await openEntryForm();
 
   expect(isEnabled("Email observation")).toBe(false);
-  expect(screen.getByText(EMAIL_REASON)).toBeTruthy();
+  expect(isEnabled("Send last obs")).toBe(false);
+  expect(screen.getByText(SEND_REASON)).toBeTruthy();
 
   approve();
   await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
   expect(isEnabled("Email observation")).toBe(true);
-  expect(screen.queryByText(EMAIL_REASON)).toBeNull();
+  expect(isEnabled("Send last obs")).toBe(true);
+  expect(screen.queryByText(SEND_REASON)).toBeNull();
 
   editAirTemperature();
   expect(isEnabled("Email observation")).toBe(false);
+  expect(isEnabled("Send last obs")).toBe(false);
+});
+
+it("a send of an approved hour saves and corrects nothing", async () => {
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  mocks.publish.mockResolvedValue({ data: QUEUED });
+  await openEntryForm();
+  approve();
+  await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
+  const saves = mocks.create.mock.calls.length;
+
+  fireEvent.click(screen.getByRole("button", { name: "Send last obs" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  await waitFor(() => expect(mocks.publish).toHaveBeenCalledTimes(1));
+  expect(mocks.publish.mock.calls[0]?.[0]).toMatchObject({
+    path: { observation_id: ACCEPTED.id },
+  });
+  expect(mocks.create).toHaveBeenCalledTimes(saves);
+  expect(mocks.correct).not.toHaveBeenCalled();
 });
 
 it("emails an approved hour that is older than the newest 24", async () => {
@@ -1499,7 +1535,7 @@ it("hides approve and the hand sends from an observer without their keys (#3424)
     screen.queryByRole("button", { name: "Email observation" })
   ).toBeNull();
   expect(screen.queryByRole("button", { name: "Send last obs" })).toBeNull();
-  expect(screen.queryByText(EMAIL_REASON)).toBeNull();
+  expect(screen.queryByText(SEND_REASON)).toBeNull();
   expect(screen.getByRole("button", { name: "Save draft" })).toBeTruthy();
 });
 
@@ -1533,6 +1569,7 @@ const REJECTED_SINCE =
   /The entry for this hour was rejected in the meantime, so nothing was saved/u;
 const ANY_OTHER_HOUR = /These readings are from/u;
 const TOO_EARLY = /is in the future/u;
+const NOTHING_SENT = /Nothing was sent: these values are not approved/u;
 const CHECKS_PASSED = /WMO checks passed for the current workbook/u;
 const FIRST_OF_DECEMBER_HELD = /The entry for 2026-12-01 00:00 UTC/u;
 
@@ -2019,10 +2056,7 @@ describe("a new observation", () => {
     await screen.findByRole("alertdialog");
     press("Go back");
     expect(isDisabled("Email observation")).toBe(true);
-    // The other send saves first, so it asks about the other values once more.
-    press("Send last obs");
-    press("Confirm");
-    await screen.findByRole("alertdialog");
+    expect(isDisabled("Send last obs")).toBe(true);
     expect(mocks.publish).not.toHaveBeenCalled();
     expect(mocks.email).not.toHaveBeenCalled();
   });
@@ -2486,29 +2520,22 @@ describe("a new observation", () => {
     it.each([
       ["Validate observation", () => screen.findByText(CHECKS_PASSED)],
       ["Save and approve", () => screen.findByText(APPROVED_TEXT)],
-      [
-        "Send last obs",
-        () => waitFor(() => expect(mocks.publish).toHaveBeenCalledTimes(1)),
-      ],
     ])(
       "%s too early changes nothing, and works later without typing again",
       async (button, done) => {
-        const pressIt = () => {
-          press(button);
-          if (button === "Send last obs") press("Confirm");
-        };
         clock("2026-12-31T22:55:00Z");
         await keyAir();
         typeHour("0100");
-        pressIt();
+        press(button);
         await screen.findByText(TOO_EARLY);
-        await waitFor(() => expect(isDisabled("Send last obs")).toBe(false));
+        await waitFor(() => expect(isDisabled("Save draft")).toBe(false));
+        expect(isDisabled("Send last obs")).toBe(true);
         expect(mocks.create).not.toHaveBeenCalled();
         expect(mocks.accept).not.toHaveBeenCalled();
         expect(mocks.publish).not.toHaveBeenCalled();
 
         clock("2026-12-31T23:00:00Z");
-        pressIt();
+        press(button);
         await done();
         expect(screen.queryByText(TOO_EARLY)).toBeNull();
         expect(boxValue(AIR)).toBe("284");
@@ -2612,34 +2639,30 @@ describe("a new observation", () => {
         approve();
         await screen.findByText(APPROVED_TEXT);
         expect(isDisabled("Email observation")).toBe(false);
+        expect(isDisabled("Send last obs")).toBe(false);
         lastEvening();
         typeAgain();
         expect(isDisabled("Email observation")).toBe(true);
-        // The other send saves the hour of January first, and sends that one.
-        press("Send last obs");
-        press("Confirm");
-        await waitFor(() => expect(mocks.publish).toHaveBeenCalledTimes(1));
-        expect(mocks.publish.mock.calls[0]?.[0].path).toEqual({
-          observation_id: idOf(LATER),
-        });
+        expect(isDisabled("Send last obs")).toBe(true);
       });
 
-      it("never sends the approved record from an email question of another date", async () => {
-        const detail = "Only an accepted observation can be sent.";
-        mocks.email.mockResolvedValue({ error: { detail } });
-        await keyFirstOfDecember();
-        approve();
-        await screen.findByText(APPROVED_TEXT);
-        press("Email observation");
-        lastEvening();
-        typeAgain();
-        press("Confirm");
-        await screen.findByText(detail);
-        const sent = mocks.email.mock.calls.map(
-          ([call]) => call.path.observation_id
-        );
-        expect(sent).toEqual([idOf(LATER)]);
-      });
+      it.each(["Email observation", "Send last obs"])(
+        "sends and saves nothing from a question of %s for another date",
+        async (button) => {
+          await keyFirstOfDecember();
+          approve();
+          await screen.findByText(APPROVED_TEXT);
+          const saves = mocks.create.mock.calls.length;
+          press(button);
+          lastEvening();
+          typeAgain();
+          press("Confirm");
+          await screen.findByText(NOTHING_SENT);
+          expect(mocks.email).not.toHaveBeenCalled();
+          expect(mocks.publish).not.toHaveBeenCalled();
+          expect(mocks.create).toHaveBeenCalledTimes(saves);
+        }
+      );
 
       async function askToReplaceTheFirstOfDecember() {
         await keyFirstOfDecember();

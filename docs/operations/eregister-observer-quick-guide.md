@@ -86,9 +86,8 @@ This guide names no person and no contact: your GMS lead gives you those.
   run, sending is switched off for station 78958, so approving records the hour and
   nothing is sent to WMO.** The page says so in a yellow banner (#4263), and any send that is
   refused is logged.
-- **Never press the send buttons,** also not once sending is on: approving is enough. A send
-  button first saves what the form holds, and that can replace the approved hour with a
-  correction.
+- **Never press the send buttons,** also not once sending is on: approving is enough, and a send
+  button can only send the same hour a second time.
 - **Before you start each hour, look for the yellow banner that says "Sending is switched off".** It
   is on the first screen only, not in the form: look before you press **New observation**. Until
   your GMS lead says that sending is on, it has to be there. An open page does not notice a change,
@@ -98,8 +97,8 @@ This guide names no person and no contact: your GMS lead gives you those.
   same if you see that eRegister has sent something. Approve the draft only after you have called your
   GMS lead on the number you already have and they say so.
 - The **Send last obs** and **Email observation** buttons are hidden if your role
-  does not allow them. Only the email button explains why it is blocked, and only
-  before the hour is approved.
+  does not allow them. Until the values on the form are approved for that hour, both
+  are blocked and the page says why. They never save anything.
 
 ## Correcting a wrong entry
 
@@ -150,7 +149,8 @@ This guide names no person and no contact: your GMS lead gives you those.
   observation hour, then Save and approve each. Tell your GMS lead which hours were entered late so
   the daily check can explain them.
 - **Once your GMS lead says that sending is on:** ask them before you enter or change any
-  earlier hour. Approving it would send a second report.
+  earlier hour, and never press a send button for one. The old system already reported
+  it, and WMO must not get it twice.
 - **Something looks wrong in the numbers** (a derived value, a warning that makes
   no sense): do not change the entry to make it go away. Note the hour and the
   warning and tell your GMS lead.

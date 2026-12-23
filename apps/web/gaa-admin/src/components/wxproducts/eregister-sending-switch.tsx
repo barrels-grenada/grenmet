@@ -35,8 +35,8 @@ function StateText({ sending, station }: Pick<Props, "sending" | "station">) {
   if (sending === "unknown") {
     return (
       <>
-        Station {station}: the sending switch could not be read. Sending may be
-        on or off. Reload the page to check.
+        Station {station}: the sending switch is not known. Sending may be on or
+        off. Reload the page to check.
       </>
     );
   }
@@ -47,17 +47,17 @@ function StateText({ sending, station }: Pick<Props, "sending" | "station">) {
   );
 }
 
-const FAILURES: Record<Exclude<SendingResult, "saved">, string> = {
-  error:
-    "The change could not be confirmed. Check the state above before you try again.",
-  forbidden: "You are not allowed to change the sending switch.",
+const FORBIDDEN = "You are not allowed to change the sending switch.";
+const NOT_CONFIRMED = {
+  off: "It is not confirmed that sending is off. Turn it off again: files and emails may still be waiting to go out.",
+  on: "It is not confirmed that sending is on. Reload the page to check.",
 };
 
 /**
  * The per-station sending switch (#4261, #4288). Off means approving an
  * observation records it only: no WIS2 file and no email, for the parallel run
  * beside the old route. Shown only to holders of `eregister.stations.sending`.
- * A switch that could not be read can still be turned off, never on.
+ * A switch that is not known can still be turned off, never on.
  */
 export function SendingSwitchCard({ onSet, sending, station }: Props) {
   const [asking, setAsking] = useState(false);
@@ -84,7 +84,8 @@ export function SendingSwitchCard({ onSet, sending, station }: Props) {
     }
     setSaving(false);
     setAsking(false);
-    if (result !== "saved") setFailure(FAILURES[result]);
+    if (result === "forbidden") setFailure(FORBIDDEN);
+    if (result === "error") setFailure(NOT_CONFIRMED[turningOn ? "on" : "off"]);
   }
 
   return (
@@ -116,7 +117,7 @@ export function SendingSwitchCard({ onSet, sending, station }: Props) {
           </AlertDialogTitle>
           <AlertDialogDescription>
             {turningOn
-              ? `From now on, approving an observation for station ${station} queues its WIS2 file and email again. Observations approved while sending was off are not sent afterwards.`
+              ? `From now on, approving an observation for station ${station} queues its WIS2 file and email again. Earlier hours that were not sent from here stay unsent, and so do their corrections.`
               : `This starts a record only run for station ${station}. Approved observations are saved and checked as usual, but there is no WIS2 file and no email. Files and emails still waiting are cancelled, and a hand send is refused. Hours left unsent show as "sending off" in the deliveries, not as late or failed.`}
           </AlertDialogDescription>
           <AlertDialogFooter>

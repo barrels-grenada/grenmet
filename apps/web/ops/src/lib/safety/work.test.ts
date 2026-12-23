@@ -127,12 +127,12 @@ describe("a risk after the measures that does not count any more", () => {
     ).toEqual([true, true]);
   });
 
-  it("is one with a higher rating after it", () => {
-    const newer = (band: "acceptable" | "intolerable") =>
+  it("is one with a newer rating above acceptable", () => {
+    const newer = (band: "acceptable" | "tolerable") =>
       anIssue({
         risk_assessments: [accepted, aRisk({ band, id: "b", kind: "initial" })],
       });
-    expect(checks(newer("intolerable"))).toEqual([true, false]);
+    expect(checks(newer("tolerable"))).toEqual([true, false]);
     expect(checks(newer("acceptable"))).toEqual([true, true]);
   });
 });

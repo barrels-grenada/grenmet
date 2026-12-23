@@ -79,10 +79,10 @@ export function RiskPicker({ grid: first }: { grid: CaseRiskGridPublic }) {
               <span aria-hidden="true" className="tabular-nums">
                 {index}
               </span>
-              <span aria-hidden="true" className="hidden md:block">
+              <span aria-hidden="true" className="hidden lg:block">
                 {BANDS[here].name}
               </span>
-              <span aria-hidden="true" className="md:hidden">
+              <span aria-hidden="true" className="lg:hidden">
                 {BAND_LOOK[here].icon}
               </span>
             </label>

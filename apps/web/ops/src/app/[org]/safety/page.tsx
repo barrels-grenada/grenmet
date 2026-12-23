@@ -128,8 +128,8 @@ function IssueRow({
   issue: CasePublic;
 }) {
   return (
-    <li className="grid gap-x-6 gap-y-2 py-4 md:grid-cols-[minmax(0,1fr)_10rem_9rem_11rem] md:items-start">
-      <div className="min-w-0">
+    <li className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_10rem_10rem_11rem] xl:items-start">
+      <div className="min-w-0 sm:col-span-3 xl:col-span-1">
         <a
           className={`${LINK} wrap-anywhere`}
           href={`${base}/${encodeURIComponent(issue.id)}`}
@@ -173,25 +173,25 @@ function OpenRow({ base, issue }: { base: string; issue: CasePublic }) {
   return (
     <IssueRow base={base} issue={issue}>
       <p className="text-sm">
-        <span className="text-muted-foreground md:sr-only">Step: </span>
+        <span className="text-muted-foreground xl:sr-only">Step: </span>
         {stepName(issue.status)}
         {issue.investigation_status === "submitted" ? (
           <span className="block">Waits for approval</span>
         ) : null}
       </p>
       <p className="text-sm">
-        <span className="text-muted-foreground md:sr-only">Risk: </span>
+        <span className="text-muted-foreground xl:sr-only">Risk: </span>
         {risk ? (
-          <>
-            <BandBadge band={risk.band} />{" "}
+          <span className="inline-flex items-center gap-1.5 align-middle">
+            <BandBadge band={risk.band} />
             <span className="tabular-nums">{risk.index}</span>
-          </>
+          </span>
         ) : (
           "Not assessed"
         )}
       </p>
       <div className="text-sm">
-        <span className="text-muted-foreground md:sr-only">Actions: </span>
+        <span className="text-muted-foreground xl:sr-only">Actions: </span>
         <Deadline issue={issue} />
       </div>
     </IssueRow>
@@ -304,7 +304,7 @@ function Issues({
             {list.data.map((issue) =>
               closed ? (
                 <IssueRow base={at} issue={issue} key={issue.id}>
-                  <p className="text-sm md:col-span-3">
+                  <p className="text-sm sm:col-span-3">
                     {issue.closed_no_risk ? "No risk found" : "Closed"}
                   </p>
                 </IssueRow>

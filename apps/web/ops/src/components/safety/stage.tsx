@@ -38,17 +38,17 @@ export function Steps({ issue }: { issue: CaseDetail }) {
               } ${here ? "font-semibold" : "text-muted-foreground"}`}
               key={step.status}
             >
-              <span className="sr-only sm:not-sr-only">{step.name}</span>
+              <span className="sr-only lg:not-sr-only">{step.name}</span>
               <span className="sr-only">: {state}</span>
               {waived ? (
-                <span aria-hidden="true" className="hidden sm:block">
+                <span aria-hidden="true" className="hidden lg:block">
                   Not needed
                 </span>
               ) : null}
               {i < current && !waived ? (
                 <Check
                   aria-hidden="true"
-                  className="ml-1 hidden size-3.5 align-text-bottom sm:inline"
+                  className="ml-1 hidden size-3.5 align-text-bottom lg:inline"
                 />
               ) : null}
             </li>

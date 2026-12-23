@@ -24,10 +24,10 @@ import {
 import type { Rights } from "@/lib/safety/work";
 
 const OUTDATED = {
+  again:
+    "The risk was assessed again since. The assessment after the measures is older, so assess it once more.",
   reopened:
     "The issue was opened again after the last assessment. Assess the risk after the measures once more before it can close.",
-  worse:
-    "The risk was rated higher since. The assessment after the measures is older, so assess it once more.",
 } as const;
 
 const KINDS = {

@@ -17,7 +17,7 @@ const GROUPS: Record<
   },
   own_action: { title: "Your corrective actions" },
   approve: { part: "investigation", title: "Investigations to approve" },
-  accept: { part: "risk", title: "Risks to accept or not" },
+  accept: { part: "risk", title: "Risks to decide on" },
   verify: { title: "Done actions to check" },
 };
 const SHOWN = 5;

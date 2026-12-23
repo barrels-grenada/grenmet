@@ -50,10 +50,11 @@ import IssuePage, { metadata } from "./[programme]/[id]/page";
 import NewPage from "./new/page";
 import ListPage from "./page";
 
+const UNNAMED = "00000000-0000-4000-8000-000000000003";
 const PEOPLE = [
   { can_open_issues: true, name: "Test Me", user_id: ME },
   { can_open_issues: false, name: "Test Person", user_id: OTHER },
-  { can_open_issues: true, name: null, user_id: "x" },
+  { can_open_issues: true, name: null, user_id: UNNAMED },
 ];
 const NO_WORK: CaseWorkPublic = {
   late_actions: 0,

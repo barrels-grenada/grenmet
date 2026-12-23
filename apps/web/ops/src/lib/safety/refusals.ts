@@ -35,6 +35,8 @@ const REASONS: Record<string, string> = {
   "This case is closed; reopen it to change it": CLOSED,
   "The case was reopened: assess the residual risk again before closing":
     "The issue was opened again, so assess the risk after the measures once more before you close it.",
+  "The risk was assessed again since: assess the residual risk again before closing":
+    "The risk was assessed again since, so assess the risk after the measures once more before you close it.",
   "Assess the residual risk first, or close the case as no risk found":
     "Assess the risk after the measures first.",
   "The residual risk is intolerable: mitigate it and assess it again":

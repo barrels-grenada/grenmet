@@ -37,10 +37,10 @@ export const LEVELS = [
 export type Level = (typeof LEVELS)[number];
 
 const RATE_AGAIN = {
+  again:
+    "The risk was assessed again since. Assess the risk after the measures once more",
   reopened:
     "The issue was opened again since. Assess the risk after the measures once more",
-  worse:
-    "The risk was rated higher since. Assess the risk after the measures once more",
 } as const;
 
 export interface CloseCheck {

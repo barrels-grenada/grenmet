@@ -67,7 +67,7 @@ export function RiskTable({
               scope="col"
             >
               <span className="block text-sm font-semibold">{s.code}</span>
-              <span className="sr-only sm:not-sr-only sm:hyphens-auto">
+              <span className="sr-only lg:not-sr-only lg:hyphens-auto">
                 {s.label}
               </span>
             </th>

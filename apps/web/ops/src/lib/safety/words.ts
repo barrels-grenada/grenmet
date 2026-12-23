@@ -91,14 +91,8 @@ export function currentRisk(issue: Pick<CaseDetail, "risk_assessments">) {
 
 type Rated = Pick<CaseDetail, "reopened_at" | "risk_assessments">;
 
-const HEIGHT: Record<CaseRiskBand, number> = {
-  acceptable: 0,
-  tolerable: 1,
-  intolerable: 2,
-};
-
 /** Why the last rating after the measures does not count any more. */
-export function outdated(issue: Rated): "reopened" | "worse" | undefined {
+export function outdated(issue: Rated): "again" | "reopened" | undefined {
   const after = latestRisk(issue, "residual");
   const newest = currentRisk(issue);
   if (!(after && newest)) return;
@@ -108,7 +102,10 @@ export function outdated(issue: Rated): "reopened" | "worse" | undefined {
   ) {
     return "reopened";
   }
-  return HEIGHT[newest.band] > HEIGHT[after.band] ? "worse" : undefined;
+  // A newer rating above acceptable was accepted by nobody.
+  return newest.id !== after.id && newest.band !== "acceptable"
+    ? "again"
+    : undefined;
 }
 
 /** The risk after the measures, while it still counts. */

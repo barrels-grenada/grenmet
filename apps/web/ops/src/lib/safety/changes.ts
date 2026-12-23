@@ -359,7 +359,7 @@ async function overtaken(
   id: string,
   input: Input
 ): Promise<ActionResult | undefined> {
-  if (!(error instanceof OpsApiError && error.status === 409)) return;
+  if (!(error instanceof OpsApiError && error.status === 409)) return undefined;
   if (error.detail === API_GRID_CHANGED) {
     const grid = await getRiskGrid(scope);
     return { again: { grid }, kind: "conflict", message: GRID_CHANGED };
@@ -367,6 +367,7 @@ async function overtaken(
   if (error.detail === API_CHANGED) {
     return moved(wanted, await getCase(scope, id), input);
   }
+  return undefined;
 }
 
 /**

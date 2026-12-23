@@ -54,18 +54,24 @@ function StaffEditor({
   organisationId?: string;
   grades: GradeSetup[];
   colleagues: StaffSetup[];
-  onSaved: () => Promise<void>;
+  /** Reads the page again. True when that worked. */
+  onSaved: () => Promise<boolean>;
 }) {
   const fieldId = useId();
-  // The form shows what was saved after a save: it starts anew with the read that follows.
+  // After a save the form starts anew with the read that follows. When that read fails, it
+  // keeps what was typed, because that is what is stored now.
   const [revision, setRevision] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmOffboard, setConfirmOffboard] = useState(false);
-  const [selectedDepartment, setSelectedDepartment] = useState(
-    staff.department_id
-  );
+  // A grade chosen here decides who can be the supervisor, until another grade is stored.
+  const [chosen, setChosen] = useState<{
+    department: string;
+    over: string;
+  } | null>(null);
+  const selectedDepartment =
+    chosen?.over === staff.grade_id ? chosen.department : staff.department_id;
   const queryClient = useQueryClient();
   // The activation panel has a status of its own, so the person's status is read again too.
   const readPerson = () => {
@@ -130,6 +136,9 @@ function StaffEditor({
           />
         </div>
       )}
+      {/* React gives a field its first value only. The stored value is therefore the key of its
+          field: when an approval or a colleague changes it, that field starts anew, and what is
+          typed in the others stays. An old grade on the screen would undo the move. */}
       <form
         className="grid gap-4 md:grid-cols-2"
         key={revision}
@@ -171,11 +180,13 @@ function StaffEditor({
             });
             toast.success(
               moved
-                ? `${staff.name}: saved. The department was changed. Roles other than ordinary staff access end with a move.`
+                ? `${staff.name}: saved. The department was changed. Roles in this organisation end with a move, except ordinary staff access.`
                 : `${staff.name}: saved.`
             );
-            await onSaved();
-            setRevision((current) => current + 1);
+            if (await onSaved()) {
+              setChosen(null);
+              setRevision((current) => current + 1);
+            }
           } catch (error) {
             setMessage(hrApiErrorMessage(error));
           } finally {
@@ -189,12 +200,15 @@ function StaffEditor({
             className="border-border bg-background block w-full rounded border p-2"
             defaultValue={staff.grade_id}
             id={`${fieldId}-grade_id`}
+            key={staff.grade_id}
             name="grade_id"
             onChange={(event) =>
-              setSelectedDepartment(
-                grades.find((grade) => grade.id === event.target.value)
-                  ?.department_id ?? ""
-              )
+              setChosen({
+                department:
+                  grades.find((grade) => grade.id === event.target.value)
+                    ?.department_id ?? "",
+                over: staff.grade_id,
+              })
             }
           >
             <option value="">Choose a grade</option>
@@ -212,6 +226,7 @@ function StaffEditor({
           <Input
             defaultValue={staff.employee_number ?? ""}
             id={`${fieldId}-employee_number`}
+            key={staff.employee_number ?? ""}
             name="employee_number"
           />
         </label>
@@ -221,6 +236,7 @@ function StaffEditor({
             className="border-border bg-background block w-full rounded border p-2"
             defaultValue={staff.employment_type ?? ""}
             id={`${fieldId}-employment_type`}
+            key={staff.employment_type ?? ""}
             name="employment_type"
           >
             <option value="">Not yet verified</option>
@@ -235,6 +251,7 @@ function StaffEditor({
             className="border-border bg-background block w-full rounded border p-2"
             defaultValue={staff.supervisor_id ?? ""}
             id={`${fieldId}-supervisor_id`}
+            key={staff.supervisor_id ?? ""}
             name="supervisor_id"
           >
             <option value="">Not assigned</option>
@@ -259,6 +276,7 @@ function StaffEditor({
           <Input
             defaultValue={staff.start_date ?? ""}
             id={`${fieldId}-start_date`}
+            key={staff.start_date ?? ""}
             name="start_date"
             type="date"
           />
@@ -268,6 +286,7 @@ function StaffEditor({
           <Input
             defaultValue={staff.continuous_service_date ?? ""}
             id={`${fieldId}-continuous_service_date`}
+            key={staff.continuous_service_date ?? ""}
             name="continuous_service_date"
             type="date"
           />
@@ -277,6 +296,7 @@ function StaffEditor({
           <Input
             defaultValue={staff.probation_end_date ?? ""}
             id={`${fieldId}-probation_end_date`}
+            key={staff.probation_end_date ?? ""}
             name="probation_end_date"
             type="date"
           />
@@ -286,6 +306,7 @@ function StaffEditor({
           <Input
             defaultValue={staff.probation_completed_date ?? ""}
             id={`${fieldId}-probation_completed_date`}
+            key={staff.probation_completed_date ?? ""}
             name="probation_completed_date"
             type="date"
           />
@@ -295,6 +316,7 @@ function StaffEditor({
           <Input
             defaultValue={staff.service_details_source ?? ""}
             id={`${fieldId}-service_details_source`}
+            key={staff.service_details_source ?? ""}
             maxLength={500}
             name="service_details_source"
           />
@@ -311,6 +333,7 @@ function StaffEditor({
           <input
             defaultChecked={staff.mailbox_ready}
             id={`${fieldId}-mailbox_ready`}
+            key={String(staff.mailbox_ready)}
             name="mailbox_ready"
             type="checkbox"
           />
@@ -638,10 +661,11 @@ function isScreenQuery(queryKey: readonly unknown[]): boolean {
 }
 
 /**
- * The page is read again in the background after each change. An editor starts anew when
- * what it shows has changed; what is typed in the others stays. A change can end after the
- * other list was chosen: then that one is read. One refusal (401 or 403) of any read of the
- * screen removes what it kept and says that access has ended; it shows again only after a
+ * The page is read again in the background after each change. A field of a person starts
+ * anew when its stored value has changed, a grade or a policy when anything of it has; what
+ * is typed elsewhere stays. A change can end after the other list was chosen: then that one
+ * is read. One refusal (401 or 403) of any read of the screen removes what it kept, the
+ * dialog of a new account too, and says that access has ended; it shows again only after a
  * read succeeds.
  */
 export function StaffSetupManager({
@@ -689,7 +713,13 @@ export function StaffSetupManager({
       }),
     [queryClient]
   );
-  const readAgain = () => invalidateKeys(queryClient, [SETUP_KEY]);
+  const readAgain = async () => {
+    await invalidateKeys(queryClient, [SETUP_KEY]);
+    return queryClient
+      .getQueryCache()
+      .findAll({ queryKey: SETUP_KEY, type: "active" })
+      .every((query) => query.state.status === "success");
+  };
   return (
     <div className="space-y-6">
       <p>
@@ -699,10 +729,12 @@ export function StaffSetupManager({
         </Link>
         .
       </p>
-      <CreateAccountDialog
-        listHint={organisationId && !unassigned ? LIST_HINT : undefined}
-        onCreated={() => void readAgain()}
-      />
+      {!ended && (
+        <CreateAccountDialog
+          listHint={organisationId && !unassigned ? LIST_HINT : undefined}
+          onCreated={() => void readAgain()}
+        />
+      )}
       {organisationId && (
         <Button onClick={() => setUnassigned(!unassigned)} variant="outline">
           {unassigned
@@ -748,7 +780,7 @@ function SetupForms({
   organisationId,
   policies,
   staff,
-}: Setup & { onSaved: () => Promise<void>; organisationId?: string }) {
+}: Setup & { onSaved: () => Promise<boolean>; organisationId?: string }) {
   return (
     <>
       <OrganisationChart staff={staff} />

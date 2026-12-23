@@ -917,7 +917,7 @@ it("says that a department move ended other roles, and only saved when the depar
   );
   await waitFor(() =>
     expect(toast.success).toHaveBeenCalledExactlyOnceWith(
-      "Test Staff: saved. The department was changed. Roles other than ordinary staff access end with a move."
+      "Test Staff: saved. The department was changed. Roles in this organisation end with a move, except ordinary staff access."
     )
   );
 });
@@ -1013,4 +1013,151 @@ it("names the department with a renamed grade in the confirmation", async () => 
       "meteorological_department — Senior Technician: grade saved."
     )
   );
+});
+
+const TWO_GRADES = [
+  ...GRADES,
+  {
+    ...GRADES[0],
+    id: "GMS_OTHER_TECH",
+    code: "OTHER_TECH",
+    department_id: "other_department",
+  },
+];
+const PLACED = { ...user, grade_id: "GMS_SENIOR_TECH" };
+
+/** Serves what `stored` returns as the only person, and keeps what is saved. */
+function serveStored(stored: () => typeof PLACED | null) {
+  const saved: unknown[] = [];
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+      HttpResponse.json(TWO_GRADES)
+    ),
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () => {
+      const person = stored();
+      return person
+        ? HttpResponse.json([person])
+        : new HttpResponse(null, { status: 503 });
+    }),
+    http.put(
+      `${BASE}/api/v1/hr/setup/staff/${user.user_id}`,
+      async ({ request }) => {
+        saved.push(await request.json());
+        return HttpResponse.json({ message: "Staff setup saved" });
+      }
+    )
+  );
+  return saved;
+}
+
+function typeNumber(value: string) {
+  fireEvent.change(screen.getByLabelText("Verified employee number"), {
+    target: { value },
+  });
+}
+
+function saveSetup() {
+  fireEvent.click(screen.getByRole("button", { name: "Save staff setup" }));
+}
+
+it("a form that was open does not undo a move that somebody else made meanwhile", async () => {
+  let stored = PLACED;
+  const saved = serveStored(() => stored);
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  expect(screen.getByLabelText("Grade")).toHaveValue("GMS_SENIOR_TECH");
+  typeNumber("MET-999");
+  stored = {
+    ...PLACED,
+    department_id: "other_department",
+    employment_type: "CONTRACT",
+    grade_id: "GMS_OTHER_TECH",
+  };
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh onboarding status" })
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText("Grade")).toHaveValue("GMS_OTHER_TECH")
+  );
+  expect(screen.getByLabelText("Employment type")).toHaveValue("CONTRACT");
+  expect(screen.getByLabelText("Verified employee number")).toHaveValue(
+    "MET-999"
+  );
+  saveSetup();
+  await waitFor(() => expect(saved).toHaveLength(1));
+  expect(saved[0]).toMatchObject({
+    department_id: "other_department",
+    employee_number: "MET-999",
+    employment_type: "CONTRACT",
+    grade_id: "GMS_OTHER_TECH",
+  });
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith("Test Staff: saved.")
+  );
+});
+
+it("keeps what was saved in the form when the page cannot be read after it", async () => {
+  let readable = true;
+  const saved = serveStored(() => (readable ? PLACED : null));
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  fireEvent.change(screen.getByLabelText("Grade"), {
+    target: { value: "GMS_OTHER_TECH" },
+  });
+  readable = false;
+  saveSetup();
+  await screen.findByText(
+    "The staff could not be read again, so this page may be out of date."
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Save staff setup" })
+    ).toBeEnabled()
+  );
+  expect(screen.getByLabelText("Grade")).toHaveValue("GMS_OTHER_TECH");
+  typeNumber("MET-005");
+  saveSetup();
+  await waitFor(() => expect(saved).toHaveLength(2));
+  expect(saved[1]).toMatchObject({
+    department_id: "other_department",
+    employee_number: "MET-005",
+    grade_id: "GMS_OTHER_TECH",
+  });
+});
+
+it("a refusal also takes away the dialog of a new account and its link", async () => {
+  let refused = false;
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      refused
+        ? HttpResponse.json({ detail: "Forbidden" }, { status: 403 })
+        : HttpResponse.json([user])
+    ),
+    http.post(`${BASE}/api/v1/auth/onboarding/accounts`, () => {
+      refused = true;
+      return HttpResponse.json(NORA, { status: 201 });
+    })
+  );
+  renderSetup("gaa");
+  await screen.findByText("Test Staff · draft");
+  fireEvent.click(
+    screen.getByRole("button", { name: "New account without email" })
+  );
+  for (const [label, value] of [
+    ["First name", "Nora"],
+    ["Last name", "New"],
+    ["Username", "new"],
+    ["Work email address", "new@example.com"],
+  ] as const)
+    fireEvent.change(await screen.findByLabelText(label), {
+      target: { value },
+    });
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByText(READ_REFUSED)).toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Set up Nora's access" })
+  ).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Create activation link" })
+  ).toBeNull();
 });

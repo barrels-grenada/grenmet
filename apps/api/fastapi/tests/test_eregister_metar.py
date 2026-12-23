@@ -69,6 +69,57 @@ def test_temperature_rounds_half_up(air: str, typed: str, warns: bool) -> None:
     assert ("metar_temperature" in issues) is warns
 
 
+@pytest.mark.parametrize("typed", ["28/", "28///", "28/ //"])
+def test_a_dew_point_that_is_left_out_is_flagged_when_it_was_observed(
+    typed: str,
+) -> None:
+    text = f"07015KT 9999 NSC {typed} Q1013"
+    wb = workbook(metar_text=text, total_cloud="0")
+    found = metar.compare(wb, decoded(wb=wb))
+    assert [(i.code, i.message, i.severity) for i in found] == [
+        (
+            "metar_dew_point",
+            "The METAR has no dew point; the observation gives 21.",
+            "warning",
+        )
+    ]
+    # Not observed in either record: nothing to say.
+    assert "metar_dew_point" not in codes(text, total_cloud="0", dew_point="////")
+
+
+@pytest.mark.parametrize(
+    ("typed", "found"),
+    [
+        ("28/19", {"metar_dew_point"}),
+        ("28/21", set()),
+        # As the register writes it.
+        ("///21", set()),
+        ("///19", {"metar_dew_point"}),
+        ("/////", {"metar_temperature"}),
+        ("", {"metar_temperature"}),
+    ],
+)
+def test_a_dew_point_without_an_air_temperature_is_compared_too(
+    typed: str, found: set[str]
+) -> None:
+    text = f"07015KT 9999 NSC {typed} Q1013"
+    assert codes(text, total_cloud="0", air_temp="", dew_point="0213") == found
+
+
+@pytest.mark.parametrize(
+    ("typed", "found"),
+    [
+        ("///21", {"metar_temperature"}),
+        ("///19", {"metar_temperature", "metar_dew_point"}),
+        ("/////", {"metar_temperature"}),
+    ],
+)
+def test_a_dew_point_after_a_missing_temperature_is_compared(
+    typed: str, found: set[str]
+) -> None:
+    assert codes(f"07015KT 9999 NSC {typed} Q1013", total_cloud="0") == found
+
+
 def test_a_dew_point_that_differs_is_flagged() -> None:
     assert "metar_dew_point" in codes("07015KT 9999 NSC 28/19 Q1013", total_cloud="0")
 
@@ -125,6 +176,15 @@ def test_visibility_codes_give_the_metar_scale(code: int, lowest: int) -> None:
     assert values[0] == lowest
 
 
+@pytest.mark.parametrize(
+    ("typed", "warns"),
+    [("9999NDV", False), ("0800NDV", True), ("0800 NDV", True), ("////NDV", True)],
+)
+def test_a_visibility_with_ndv_is_compared(typed: str, warns: bool) -> None:
+    found = codes(f"07015KT {typed} NSC 28/21 Q1013", total_cloud="0")
+    assert found == ({"metar_visibility"} if warns else set())
+
+
 def test_a_visibility_range_accepts_every_value_inside_it() -> None:
     # VV 60 = 10 to 11 km is 9999; VV 05 = 500 to 600 m -> 500, 550.
     assert metar.visibility_values(5) == (500, 550)
@@ -159,6 +219,17 @@ def test_cloud_layers_are_matched_one_to_one() -> None:
     assert "metar_cloud_missing" in codes(base.format("BKN010"), **layers)
     assert "metar_cloud_extra" in codes(base.format("SCT010 BKN020"), **layers)
     assert "metar_cloud_missing" in codes(base.format("NSC"), **layers)
+
+
+def test_a_cloud_whose_kind_is_not_reported_matches_its_layer() -> None:
+    layer = {"s3_layer1_amount": "3", "s3_layer1_form": "1", "s3_layer1_height": "10"}
+    text = "07015KT 9999 {} 28/21 Q1013"
+    cloud = {"metar_cloud_missing", "metar_cloud_extra"}
+    assert not cloud & codes(text.format("SCT010///"), **layer)
+    assert cloud <= codes(text.format("SCT020///"), **layer)
+    # The observer saw a cumulonimbus: the report has to name it.
+    assert cloud <= codes(text.format("SCT010///"), **{**layer, "s3_layer1_form": "9"})
+    assert "metar_cloud_extra" in codes(text.format("SCT010///"), total_cloud="0")
 
 
 def test_clear_sky_means_no_cloud_groups() -> None:
@@ -216,7 +287,7 @@ def test_issues_are_warnings_on_the_metar_field() -> None:
 def test_a_nil_report_is_not_compared() -> None:
     nil = SynopWorkbook.model_validate(
         {k: v for k, v in PAPER_ROW.items() if k in rules.IDENTIFICATION}
-        | {"metar_text": "garbage"}
+        | {"metar_text": "09015KT 9999 28/21 Q1013"}
     )
     issues, decoded_nil = rules.validate_synop(nil)
     assert decoded_nil.is_nil_report
@@ -270,7 +341,13 @@ def test_a_high_non_cumulonimbus_layer_may_be_typed() -> None:
 
 def test_trend_and_remark_cloud_is_not_main_body_cloud() -> None:
     clear = "07015KT 9999 NSC 28/21 Q1013"
-    for tail in ("TEMPO 4000 SHRA BKN010", "BECMG FEW020", "RMK CB OVR BKN040"):
+    for tail in (
+        "TEMPO 4000 SHRA BKN010",
+        "BECMG FEW020",
+        "RMK CB OVR BKN040",
+        "RMKS BKN040",
+        "REMARKS: BKN040",
+    ):
         assert "metar_cloud_extra" not in codes(f"{clear} {tail}", total_cloud="0")
 
 

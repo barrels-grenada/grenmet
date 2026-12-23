@@ -87,8 +87,8 @@ async def test_recorded_service_facts_setup_profile_and_authorized_api(
         json={"employment": {"probation_completed_date": None}},
     )
     assert update.status_code == 200
-    assert update.json()["employment"]["probation_completed_date"] is None
-    assert update.json()["employment"]["continuous_service_date"] == "2020-04-01"
+    assert update.json()["probation_completed_date"] is None
+    assert update.json()["continuous_service_date"] == "2020-04-01"
 
 
 async def test_service_fact_validation_and_supervisor_cycles(db_async):

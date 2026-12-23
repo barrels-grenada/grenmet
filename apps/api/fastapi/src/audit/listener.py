@@ -109,6 +109,7 @@ def build_row(
     action: str,
     changes: list[dict[str, Any]],
     actor_id: uuid.UUID | None,
+    organisation_id: str | None,
     actor_session: str | None = None,
     actor_app: str | None = None,
 ) -> dict[str, Any]:
@@ -121,7 +122,7 @@ def build_row(
         "record_id": ":".join(
             str(part) for part in _state(obj).mapper.primary_key_from_instance(obj)
         ),
-        "organisation_id": getattr(obj, "organisation_id", None),
+        "organisation_id": organisation_id,
         "action": action,
         "actor_user_id": actor_id,
         "actor_session": actor_session,
@@ -162,6 +163,11 @@ def _record_changes(session: Session, _flush_context: UOWTransaction) -> None:
                     action=action,
                     changes=changes,
                     actor_id=actor_id,
+                    organisation_id=(
+                        spec.organisation_of(session.connection(), obj)
+                        if spec.organisation_of
+                        else getattr(obj, "organisation_id", None)
+                    ),
                     actor_session=actor_kind,
                     actor_app=actor_app,
                 )

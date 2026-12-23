@@ -41,7 +41,10 @@ export function climateDailyRows(series: readonly ClimateDay[]) {
 export async function ClimateDailyNasa() {
   const result = await fetchClimateDaily();
   return (
-    <section aria-labelledby="nasa-power-daily" className="space-y-3">
+    <section
+      aria-labelledby="nasa-power-daily"
+      className="mb-8 space-y-3 lg:mb-12"
+    >
       <h2
         className="font-gm-display text-gm-heading text-heading-sm leading-heading-sm font-bold"
         id="nasa-power-daily"

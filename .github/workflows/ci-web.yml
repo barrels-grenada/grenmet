@@ -487,6 +487,12 @@ jobs:
             const promoted = name !== 'image-selection' && selection.result === 'success' && selection.outputs.verified === 'true';
             if (job.result !== 'success' && !((omitted || promoted) && job.result === 'skipped')) {
               console.error(`${name}: ${job.result}`);
+              if (job.result === 'cancelled') {
+                const advice = process.env.GITHUB_EVENT_NAME === 'pull_request'
+                  ? ' Wait for any active PR run to finish. If cancellation still blocks the PR, rerun all jobs in the latest PR run. Failed-only reruns skip cancelled jobs.'
+                  : '';
+                console.log(`::error::${name} was cancelled.${advice}`);
+              }
               process.exitCode = 1;
             }
           }

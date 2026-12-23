@@ -103,6 +103,51 @@ def test_golden_synop_round_trips_through_bufr(name: str) -> None:
     assert all(check["ok"] for check in record["checks"])
 
 
+@pytest.mark.parametrize(
+    ("keyed", "group", "pascals"),
+    [
+        ("8012", "58012", 120.0),  # a rise of 1.2 hPa
+        ("9012", "59012", -120.0),  # a fall of 1.2 hPa
+        ("8000", "58000", 0.0),  # no change
+        ("9000", "58000", 0.0),  # no change, keyed as a fall
+    ],
+)
+def test_the_24h_pressure_change_leaves_with_its_sign(
+    keyed: str, group: str, pascals: float
+) -> None:
+    body = {**CALM, "s3_baro_change_24h": keyed}
+    workbook, _decoded = workbook_and_decoded(body)
+    assert group in encode.synop_tac(workbook).rstrip("=").split()
+    record = encodings.bufr_record_for_row(
+        body=body, station=STATION_78958, observed_at=OBSERVED
+    )
+    assert record["valid"] is True, record["errors"]
+    checks = {check["name"]: check for check in record["checks"]}
+    assert checks["pressure_change_24h_pa"]["actual"] == pascals
+    assert checks["pressure_change_24h_pa"]["expected"] == pascals
+
+
+def test_a_24h_pressure_change_with_the_wrong_sign_fails_the_check() -> None:
+    body = {**CALM, "s3_baro_change_24h": "9012"}
+    workbook, decoded = workbook_and_decoded(body)
+    row = encode.wis2_row(workbook, decoded, OBSERVED, bufr.wis2box_settings)
+    row["24_hour_barometric_change"] = "120"
+    values = bufr.decode(bufr.to_bufr(encode.wis2_csv(row)))
+    failed = [
+        check.name
+        for check in bufr.compare(
+            workbook=workbook,
+            decoded=decoded,
+            observed_at=OBSERVED,
+            config=bufr.wis2box_settings,
+            values=values,
+            descriptors=bufr.template_descriptors(),
+        )
+        if not check.ok
+    ]
+    assert failed == ["pressure_change_24h_pa"]
+
+
 @pytest.mark.parametrize("sequence", [0, 1, 2, 26])
 def test_update_sequence_number_is_the_correction_count(sequence: int) -> None:
     """BUFR Section 1 carries 0 for an original and the CCA/CCB count after (#4107)."""

@@ -70,11 +70,15 @@ export function endedAlerts(
     .slice(0, ENDED_LIMIT);
 }
 
-/** The Cancel message naming this warning, if it was loaded. */
+/**
+ * The Cancel message that withdrew this warning, if it was loaded. A Cancel also names
+ * the earlier messages of the warning; those were replaced, not cancelled.
+ */
 function cancelOf(
   alert: CapAlertPublic,
   cancels: readonly CapAlertPublic[]
 ): CapAlertPublic | undefined {
+  if (alert.lifecycle_state !== "CANCELLED") return undefined;
   return cancels.find((message) =>
     (message.references ?? []).some(
       (reference) => reference.identifier === alert.identifier

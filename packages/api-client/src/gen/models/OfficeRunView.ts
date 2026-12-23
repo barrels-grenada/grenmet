@@ -31,6 +31,16 @@ export type OfficeRunView = {
   status: RunStatus;
   startedAt: string | null;
   endedAt: string | null;
+  cancelReason: string | null;
+  /**
+   * @description The stop mark that step undo can still take back.
+   */
+  undoStopSequence: number | null;
+  undoStopUntil: string | null;
+  /**
+   * @description Until when step reopen can open this ended run again.
+   */
+  reopenUntil: string | null;
   stops: RunStopView[];
   /**
    * @description How the office reads a run now.

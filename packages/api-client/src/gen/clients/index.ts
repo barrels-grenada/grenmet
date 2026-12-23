@@ -1075,6 +1075,8 @@ export { transportListRunBoard } from "./transportListRunBoard.js";
 export { transportListTimetableVersions } from "./transportListTimetableVersions.js";
 export { transportPublishTimetableDraft } from "./transportPublishTimetableDraft.js";
 export { transportReplaceTimetableTrip } from "./transportReplaceTimetableTrip.js";
+export { transportSetCancellation } from "./transportSetCancellation.js";
+export { transportSetCheckInOff } from "./transportSetCheckInOff.js";
 export { transportSpec } from "./transportSpec.js";
 export { transportUpdateRouteEntry } from "./transportUpdateRouteEntry.js";
 export { transportUpdateStop } from "./transportUpdateStop.js";

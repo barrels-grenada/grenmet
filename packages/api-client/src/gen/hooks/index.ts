@@ -5831,6 +5831,16 @@ export {
   transportReplaceTimetableTripMutationOptions,
   useTransportReplaceTimetableTrip,
 } from "./useTransportReplaceTimetableTrip.js";
+export {
+  transportSetCancellationMutationKey,
+  transportSetCancellationMutationOptions,
+  useTransportSetCancellation,
+} from "./useTransportSetCancellation.js";
+export {
+  transportSetCheckInOffMutationKey,
+  transportSetCheckInOffMutationOptions,
+  useTransportSetCheckInOff,
+} from "./useTransportSetCheckInOff.js";
 export type { TransportSpecQueryKey } from "./useTransportSpec.js";
 export {
   transportSpecQueryKey,

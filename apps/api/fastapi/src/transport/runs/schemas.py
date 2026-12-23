@@ -23,6 +23,7 @@ class RunStanding(str, Enum):
     UNDER_WAY = "under_way"
     ENDED = "ended"
     MISSED = "missed"
+    CANCELLED = "cancelled"
 
 
 class NextBusBasis(str, Enum):
@@ -55,6 +56,14 @@ class RunView(BaseModel):
     status: RunStatus
     startedAt: UtcDateTime | None
     endedAt: UtcDateTime | None
+    cancelReason: str | None
+    undoStopSequence: int | None = Field(
+        description="The stop mark that step undo can still take back."
+    )
+    undoStopUntil: UtcDateTime | None
+    reopenUntil: UtcDateTime | None = Field(
+        description="Until when step reopen can open this ended run again."
+    )
     stops: list[RunStopView]
 
 
@@ -81,7 +90,7 @@ class RunStepInput(BaseModel):
     runId: int = Field(ge=1, le=2_147_483_647)
     step: RunStepKind
     stopSequence: int | None = Field(
-        default=None, ge=1, le=500, description="Required when step is stop."
+        default=None, ge=1, le=500, description="Required when step is stop or undo."
     )
     deviceTime: AwareDatetime = Field(
         description="The phone's time of the mark, kept as evidence only."
@@ -89,8 +98,9 @@ class RunStepInput(BaseModel):
 
     @model_validator(mode="after")
     def _stop_names_a_sequence(self) -> RunStepInput:
-        if (self.step is RunStepKind.STOP) != (self.stopSequence is not None):
-            raise ValueError("stopSequence goes with step stop, and only with it")
+        names_a_stop = self.step in (RunStepKind.STOP, RunStepKind.UNDO)
+        if names_a_stop != (self.stopSequence is not None):
+            raise ValueError("stopSequence goes with step stop or undo, and only then")
         return self
 
 
@@ -110,6 +120,27 @@ class RunDriverInput(BaseModel):
     )
 
 
+class RunCancellationInput(BaseModel):
+    tripId: int = Field(ge=1, le=2_147_483_647)
+    serviceDate: date
+    reason: str = Field(
+        min_length=1,
+        max_length=200,
+        description="Shown to riders and the driver. No personal details.",
+    )
+
+
+class CheckInUndoInput(BaseModel):
+    tripId: int = Field(ge=1, le=2_147_483_647)
+    serviceDate: date
+
+
+class CheckInUndoView(BaseModel):
+    tripId: int
+    serviceDate: date
+    removed: bool = Field(description="False when there was no check-in to remove.")
+
+
 class CheckInInput(BaseModel):
     tripId: int = Field(ge=1, le=2_147_483_647)
     serviceDate: date
@@ -121,6 +152,18 @@ class CheckInView(BaseModel):
     serviceDate: date
     stopId: int
     checkedInAt: UtcDateTime
+    undoUntil: UtcDateTime
+
+
+class CancelledBus(BaseModel):
+    tripId: int
+    serviceDate: date
+    routeNumber: int
+    routeName: str
+    direction: TransportDirection
+    shiftName: str
+    scheduledAt: UtcDateTime = Field(description="The planned time at this stop.")
+    reason: str
 
 
 class NextBus(BaseModel):
@@ -155,6 +198,9 @@ class NextBusBoard(BaseModel):
     publicHoliday: bool
     officePhone: str | None
     buses: list[NextBus]
+    cancelled: list[CancelledBus] = Field(
+        description="Buses still due at this stop today that will not run."
+    )
     firstBusTomorrow: NextBus | None = Field(
         description="Given when no bus is left today."
     )

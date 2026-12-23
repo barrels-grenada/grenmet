@@ -14,4 +14,8 @@ export type CheckInView = {
    * Format: `date-time`
    */
   checkedInAt: string;
+  /**
+   * Format: `date-time`
+   */
+  undoUntil: string;
 };

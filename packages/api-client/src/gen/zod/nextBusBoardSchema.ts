@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { cancelledBusSchema } from "./cancelledBusSchema.js";
 import { nextBusSchema } from "./nextBusSchema.js";
 
 /**
@@ -34,6 +35,11 @@ export const nextBusBoardSchema = z.object({
    * Buses
    */
   buses: z.array(nextBusSchema),
+  /**
+   * Cancelled
+   * Buses still due at this stop today that will not run.
+   */
+  cancelled: z.array(cancelledBusSchema),
   /**
    * Given when no bus is left today.
    */

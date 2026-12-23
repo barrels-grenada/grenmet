@@ -7,6 +7,8 @@ export const runStepKind = {
   start: "start",
   stop: "stop",
   end: "end",
+  undo: "undo",
+  reopen: "reopen",
 } as const;
 
 export type RunStepKind = (typeof runStepKind)[keyof typeof runStepKind];

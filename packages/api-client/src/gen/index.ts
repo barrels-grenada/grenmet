@@ -1088,6 +1088,8 @@ export { transportListRunBoard } from "./clients/transportListRunBoard.js";
 export { transportListTimetableVersions } from "./clients/transportListTimetableVersions.js";
 export { transportPublishTimetableDraft } from "./clients/transportPublishTimetableDraft.js";
 export { transportReplaceTimetableTrip } from "./clients/transportReplaceTimetableTrip.js";
+export { transportSetCancellation } from "./clients/transportSetCancellation.js";
+export { transportSetCheckInOff } from "./clients/transportSetCheckInOff.js";
 export { transportSpec } from "./clients/transportSpec.js";
 export { transportUpdateRouteEntry } from "./clients/transportUpdateRouteEntry.js";
 export { transportUpdateStop } from "./clients/transportUpdateStop.js";
@@ -6985,6 +6987,16 @@ export {
   transportReplaceTimetableTripMutationOptions,
   useTransportReplaceTimetableTrip,
 } from "./hooks/useTransportReplaceTimetableTrip.js";
+export {
+  transportSetCancellationMutationKey,
+  transportSetCancellationMutationOptions,
+  useTransportSetCancellation,
+} from "./hooks/useTransportSetCancellation.js";
+export {
+  transportSetCheckInOffMutationKey,
+  transportSetCheckInOffMutationOptions,
+  useTransportSetCheckInOff,
+} from "./hooks/useTransportSetCheckInOff.js";
 export type { TransportSpecQueryKey } from "./hooks/useTransportSpec.js";
 export {
   transportSpecQueryKey,
@@ -7698,6 +7710,7 @@ export type { CalendarEventUpdate } from "./models/CalendarEventUpdate.js";
 export type { CancelEvent } from "./models/CancelEvent.js";
 export type { CancelEventPropertiesRefundEnum } from "./models/CancelEventPropertiesRefundEnum.js";
 export { cancelEventPropertiesRefundEnum } from "./models/CancelEventPropertiesRefundEnum.js";
+export type { CancelledBus } from "./models/CancelledBus.js";
 export type { CancelResult } from "./models/CancelResult.js";
 export type { CapAlertAction } from "./models/CapAlertAction.js";
 export type { CapAlertCreate } from "./models/CapAlertCreate.js";
@@ -7861,6 +7874,8 @@ export { changeIndicator } from "./models/ChangeIndicator.js";
 export type { CheckInCreate } from "./models/CheckInCreate.js";
 export type { CheckInInput } from "./models/CheckInInput.js";
 export type { CheckInPublic } from "./models/CheckInPublic.js";
+export type { CheckInUndoInput } from "./models/CheckInUndoInput.js";
+export type { CheckInUndoView } from "./models/CheckInUndoView.js";
 export type { CheckInView } from "./models/CheckInView.js";
 export type { CheckoutSessionPublic } from "./models/CheckoutSessionPublic.js";
 export type { CleanerArea } from "./models/CleanerArea.js";
@@ -8913,6 +8928,7 @@ export type { RuleState } from "./models/RuleState.js";
 export { ruleState } from "./models/RuleState.js";
 export type { RuleViolationPublic } from "./models/RuleViolationPublic.js";
 export type { RunBoard } from "./models/RunBoard.js";
+export type { RunCancellationInput } from "./models/RunCancellationInput.js";
 export type { RunDriverInput } from "./models/RunDriverInput.js";
 export type { RunFinish } from "./models/RunFinish.js";
 export type { RunFinishPropertiesStatusEnum } from "./models/RunFinishPropertiesStatusEnum.js";
@@ -13228,6 +13244,7 @@ export { calendarEventsPublicSchema } from "./zod/calendarEventsPublicSchema.js"
 export { calendarEventUpdateSchema } from "./zod/calendarEventUpdateSchema.js";
 export { cancelEventPropertiesRefundEnumSchema } from "./zod/cancelEventPropertiesRefundEnumSchema.js";
 export { cancelEventSchema } from "./zod/cancelEventSchema.js";
+export { cancelledBusSchema } from "./zod/cancelledBusSchema.js";
 export { cancelResultSchema } from "./zod/cancelResultSchema.js";
 export { capAlertActionSchema } from "./zod/capAlertActionSchema.js";
 export { capAlertCreateSchema } from "./zod/capAlertCreateSchema.js";
@@ -14338,6 +14355,8 @@ export { changeIndicatorSchema } from "./zod/changeIndicatorSchema.js";
 export { checkInCreateSchema } from "./zod/checkInCreateSchema.js";
 export { checkInInputSchema } from "./zod/checkInInputSchema.js";
 export { checkInPublicSchema } from "./zod/checkInPublicSchema.js";
+export { checkInUndoInputSchema } from "./zod/checkInUndoInputSchema.js";
+export { checkInUndoViewSchema } from "./zod/checkInUndoViewSchema.js";
 export { checkInViewSchema } from "./zod/checkInViewSchema.js";
 export { checkoutSessionPublicSchema } from "./zod/checkoutSessionPublicSchema.js";
 export { cleanerAreaSchema } from "./zod/cleanerAreaSchema.js";
@@ -23053,6 +23072,7 @@ export { ruleSetSourceSchema } from "./zod/ruleSetSourceSchema.js";
 export { ruleStateSchema } from "./zod/ruleStateSchema.js";
 export { ruleViolationPublicSchema } from "./zod/ruleViolationPublicSchema.js";
 export { runBoardSchema } from "./zod/runBoardSchema.js";
+export { runCancellationInputSchema } from "./zod/runCancellationInputSchema.js";
 export { runDriverInputSchema } from "./zod/runDriverInputSchema.js";
 export { runFinishPropertiesStatusEnumSchema } from "./zod/runFinishPropertiesStatusEnumSchema.js";
 export { runFinishSchema } from "./zod/runFinishSchema.js";
@@ -24550,6 +24570,30 @@ export {
 } from "./zod/transportReplaceTimetableTripSchema.js";
 export { transportRouteInputSchema } from "./zod/transportRouteInputSchema.js";
 export { transportRouteSchema } from "./zod/transportRouteSchema.js";
+export {
+  transportSetCancellationBodySchema,
+  transportSetCancellationErrorSchema,
+  transportSetCancellationResponseSchema,
+  transportSetCancellationStatus200Schema,
+  transportSetCancellationStatus401Schema,
+  transportSetCancellationStatus403Schema,
+  transportSetCancellationStatus404Schema,
+  transportSetCancellationStatus409Schema,
+  transportSetCancellationStatus422Schema,
+  transportSetCancellationStatus503Schema,
+} from "./zod/transportSetCancellationSchema.js";
+export {
+  transportSetCheckInOffBodySchema,
+  transportSetCheckInOffErrorSchema,
+  transportSetCheckInOffResponseSchema,
+  transportSetCheckInOffStatus200Schema,
+  transportSetCheckInOffStatus401Schema,
+  transportSetCheckInOffStatus403Schema,
+  transportSetCheckInOffStatus404Schema,
+  transportSetCheckInOffStatus409Schema,
+  transportSetCheckInOffStatus422Schema,
+  transportSetCheckInOffStatus503Schema,
+} from "./zod/transportSetCheckInOffSchema.js";
 export { transportShiftSchema } from "./zod/transportShiftSchema.js";
 export {
   transportSpecErrorSchema,

@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { CancelledBus } from "./CancelledBus.js";
 import type { NextBus } from "./NextBus.js";
 
 export type NextBusBoard = {
@@ -15,6 +16,10 @@ export type NextBusBoard = {
   publicHoliday: boolean;
   officePhone: string | null;
   buses: NextBus[];
+  /**
+   * @description Buses still due at this stop today that will not run.
+   */
+  cancelled: CancelledBus[];
   /**
    * @description Given when no bus is left today.
    */

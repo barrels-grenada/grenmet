@@ -95,11 +95,13 @@ async def _publish(
 @router.post(
     "/me/run-steps",
     response_model=schemas.RunStepResult,
-    summary="Start a run, mark a stop or end a run",
+    summary="Start a run, mark a stop, end a run or take a mark back",
     description=(
         "For the assigned driver. The server's time is the record. A mark made "
         "offline is applied once per Idempotency-Key; marks may arrive in any "
-        "order, and one the run has passed answers 200 with applied false."
+        "order, and one the run has passed answers 200 with applied false. undo "
+        "takes back the last stop mark and reopen opens an ended run, both only "
+        "for a short time (409 after it)."
         " Takes the account sign-in or the Bus app's."
     ),
     responses={**WRITE, **BAD_REQUEST},
@@ -166,6 +168,24 @@ async def add_check_in(
     return view
 
 
+@router.post(
+    "/me/check-in-undos",
+    response_model=schemas.CheckInUndoView,
+    summary="Take back a check-in",
+    description="The rider's own check-in, for a short time after making it.",
+    responses=WRITE,
+)
+async def set_check_in_off(
+    *,
+    user: BusUser,
+    session: TransportSession,
+    payload: schemas.CheckInUndoInput,
+) -> Any:
+    view = await service.set_check_in_off(session, user, payload)
+    await session.commit()
+    return view
+
+
 @router.get(
     "/admin/runs",
     response_model=schemas.RunBoard,
@@ -204,5 +224,24 @@ async def assign_run_driver(
     payload: schemas.RunDriverInput,
 ) -> Any:
     view = await service.assign_run_driver(session, main, user, payload)
+    await session.commit()
+    return view
+
+
+@router.put(
+    "/admin/run-cancellations",
+    response_model=schemas.OfficeRunView,
+    summary="Cancel a run",
+    description="With a reason that riders and the driver see. It cannot be undone.",
+    responses=WRITE,
+)
+async def set_cancellation(
+    *,
+    user: DriverDispatcher,
+    session: TransportSession,
+    main: SessionDep,
+    payload: schemas.RunCancellationInput,
+) -> Any:
+    view = await service.set_cancellation(session, main, user, payload)
     await session.commit()
     return view

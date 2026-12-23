@@ -15,4 +15,5 @@ export const runStandingSchema = z.enum([
   "under_way",
   "ended",
   "missed",
+  "cancelled",
 ]);

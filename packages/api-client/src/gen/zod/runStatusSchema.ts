@@ -8,4 +8,9 @@ import * as z from "zod";
 /**
  * RunStatus
  */
-export const runStatusSchema = z.enum(["scheduled", "under_way", "ended"]);
+export const runStatusSchema = z.enum([
+  "scheduled",
+  "under_way",
+  "ended",
+  "cancelled",
+]);

@@ -8,4 +8,10 @@ import * as z from "zod";
 /**
  * RunStepKind
  */
-export const runStepKindSchema = z.enum(["start", "stop", "end"]);
+export const runStepKindSchema = z.enum([
+  "start",
+  "stop",
+  "end",
+  "undo",
+  "reopen",
+]);

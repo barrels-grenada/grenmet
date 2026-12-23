@@ -7,6 +7,7 @@ export const runStatus = {
   scheduled: "scheduled",
   under_way: "under_way",
   ended: "ended",
+  cancelled: "cancelled",
 } as const;
 
 export type RunStatus = (typeof runStatus)[keyof typeof runStatus];

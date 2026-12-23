@@ -263,6 +263,12 @@ def test_the_state_table() -> None:
         "mark_stop": (["scheduled", "under_way"], "under_way"),
         "record_late_stop": (["ended"], "ended"),
         "end": (["scheduled", "under_way"], "ended"),
+        "unmark_stop": (["under_way"], "under_way"),
+        "unmark_late_stop": (["ended"], "ended"),
+        "unstart": (["under_way"], "scheduled"),
+        "reopen": (["ended"], "under_way"),
+        "reopen_unstarted": (["ended"], "scheduled"),
+        "cancel": (["scheduled", "under_way"], "cancelled"),
     }
 
 
@@ -450,6 +456,9 @@ async def test_a_night_run_past_midnight_in_grenada_time(
     ).json()["runs"]
     assert (run, TUESDAY) in [(r["runId"], r["serviceDate"]) for r in open_runs]
     assert (await world.step(run, "end")).json()["run"]["status"] == "ended"
+    # Listed while it can still be opened again, then gone.
+    assert [r["runId"] for r in await world.mine()] == [run]
+    clock["now"] = at("2026-03-11T00:26")
     assert await world.mine() == []
 
     # Two days on, the run can no longer be marked.
@@ -671,3 +680,155 @@ async def test_the_bus_app_sign_in_reaches_nothing_else(
     assert (
         await client.get(f"{ME}/stops/1/next-bus", headers=stranger)
     ).status_code == 401
+
+
+async def test_only_the_last_stop_mark_is_undone_and_only_for_a_short_time(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+    clock["now"] = at(f"{TUESDAY}T11:00")
+    first = (await world.step(run, "stop", 1)).json()["run"]
+    assert (first["status"], first["undoStopSequence"]) == ("under_way", 1)
+    assert instant(first["undoStopUntil"]) == at(f"{TUESDAY}T11:05")
+    clock["now"] = at(f"{TUESDAY}T11:01")
+    await world.step(run, "stop", 2)
+    assert (await world.step(run, "undo", 1)).status_code == 409
+    assert (await world.step(run, "undo", 3)).json()["applied"] is False
+    theirs = await world.step(run, "undo", 2, user=world.other_driver)
+    assert theirs.status_code == 404
+
+    undone = (await world.step(run, "undo", 2)).json()
+    assert undone["applied"] is True
+    assert undone["run"]["status"] == "under_way"
+    assert undone["run"]["stops"][1]["reachedAt"] is None
+
+    clock["now"] = at(f"{TUESDAY}T11:06")
+    assert (await world.step(run, "undo", 1)).status_code == 409
+    clock["now"] = at(f"{TUESDAY}T11:05")
+    # The mark had started the run, so undoing it takes the start back too.
+    back = (await world.step(run, "undo", 1)).json()["run"]
+    assert (back["status"], back["startedAt"]) == ("scheduled", None)
+    assert (await world.step(run, "undo", 1)).json()["applied"] is False
+
+
+async def test_undoing_a_mark_keeps_a_run_that_was_started(world: World) -> None:
+    run = await world.run(1)
+    await world.step(run, "start")
+    await world.step(run, "stop", 1)
+    back = (await world.step(run, "undo", 1)).json()["run"]
+    assert back["status"] == "under_way"
+    assert back["startedAt"] is not None
+
+
+async def test_an_ended_run_opens_again_for_a_short_time(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+    clock["now"] = at(f"{TUESDAY}T11:00")
+    assert (await world.step(run, "reopen")).json()["applied"] is False
+    await world.step(run, "start")
+    ended = (await world.step(run, "end")).json()["run"]
+    assert instant(ended["reopenUntil"]) == at(f"{TUESDAY}T11:05")
+    refused = await world.step(run, "reopen", user=world.rider)
+    assert refused.status_code == 403
+    opened = (await world.step(run, "reopen")).json()["run"]
+    assert (opened["status"], opened["endedAt"]) == ("under_way", None)
+    assert opened["startedAt"] == ended["startedAt"]
+
+    await world.step(run, "end")
+    clock["now"] = at(f"{TUESDAY}T11:06")
+    assert (await world.step(run, "reopen")).status_code == 409
+    assert (await world.board())[1]["status"] == "ended"
+
+
+async def test_a_run_ended_before_it_started_opens_as_scheduled(world: World) -> None:
+    run = await world.run(1)
+    await world.step(run, "end")
+    opened = (await world.step(run, "reopen")).json()["run"]
+    assert (opened["status"], opened["startedAt"]) == ("scheduled", None)
+
+
+async def test_a_night_run_ended_just_before_midnight_can_be_opened_after_it(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(4)
+    clock["now"] = at(f"{TUESDAY}T23:58")
+    await world.step(run, "end")
+    clock["now"] = at("2026-03-11T00:01")
+    assert [r["runId"] for r in await world.mine()] == [run]
+    assert (await world.step(run, "reopen")).json()["applied"] is True
+
+
+async def _cancel(
+    world: World, trip: int, user: User | None = None, **body: Any
+) -> httpx.Response:
+    return await world.client.put(
+        f"{ADMIN}/run-cancellations",
+        json={
+            "tripId": trip,
+            "serviceDate": TUESDAY,
+            "reason": "Bus broke down",
+            **body,
+        },
+        headers=headers_for(user or world.office),
+    )
+
+
+async def test_the_office_cancels_a_run_with_a_reason(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+    for user in (world.driver, world.viewer, world.plain):
+        assert (await _cancel(world, 1, user=user)).status_code == 403
+    assert (await _cancel(world, 1, reason="")).status_code == 422
+    assert (await _cancel(world, 9)).status_code == 404
+    assert (await _cancel(world, 1, serviceDate="2026-06-09")).status_code == 409
+
+    cancelled = await _cancel(world, 1)
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["standing"] == "cancelled"
+    again = await _cancel(world, 1, reason="Another")
+    assert again.json()["cancelReason"] == "Bus broke down"
+
+    [mine] = await world.mine()
+    assert (mine["status"], mine["cancelReason"]) == ("cancelled", "Bus broke down")
+    for step in ("start", "end", "reopen"):
+        late = await world.step(run, step)
+        assert (late.status_code, late.json()["applied"]) == (200, False)
+    assert (await world.assign(1, driver=world.other_driver)).status_code == 409
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    assert (await world.check_in(1)).status_code == 409
+    board = await world.next_bus(2)
+    assert 1 not in [bus["tripId"] for bus in board["buses"]]
+    [gone] = board["cancelled"]
+    assert (gone["tripId"], gone["reason"]) == (1, "Bus broke down")
+
+
+async def test_an_ended_run_is_not_cancelled(world: World) -> None:
+    run = await world.run(1)
+    await world.step(run, "end")
+    assert (await _cancel(world, 1)).status_code == 409
+
+
+async def test_a_rider_takes_a_check_in_back_for_a_short_time(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    async def take_back(user: User) -> httpx.Response:
+        return await world.client.post(
+            f"{ME}/check-in-undos",
+            json={"tripId": 1, "serviceDate": TUESDAY},
+            headers=headers_for(user),
+        )
+
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    first = await world.check_in(1)
+    assert instant(first.json()["undoUntil"]) == at(f"{TUESDAY}T10:50")
+    assert (await take_back(world.plain)).status_code == 403
+    assert (await take_back(world.rider)).json()["removed"] is True
+    assert (await take_back(world.rider)).json()["removed"] is False
+    assert (await world.board())[1]["checkIns"] == 0
+
+    await world.check_in(1)
+    clock["now"] = at(f"{TUESDAY}T10:51")
+    assert (await take_back(world.rider)).status_code == 409
+    assert (await world.board())[1]["checkIns"] == 1

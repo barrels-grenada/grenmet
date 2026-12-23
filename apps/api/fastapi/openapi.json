@@ -73042,8 +73042,8 @@
           "transport",
           "transport"
         ],
-        "summary": "Start a run, mark a stop or end a run",
-        "description": "For the assigned driver. The server's time is the record. A mark made offline is applied once per Idempotency-Key; marks may arrive in any order, and one the run has passed answers 200 with applied false. Takes the account sign-in or the Bus app's.",
+        "summary": "Start a run, mark a stop, end a run or take a mark back",
+        "description": "For the assigned driver. The server's time is the record. A mark made offline is applied once per Idempotency-Key; marks may arrive in any order, and one the run has passed answers 200 with applied false. undo takes back the last stop mark and reopen opens an ended run, both only for a short time (409 after it). Takes the account sign-in or the Bus app's.",
         "operationId": "transportAddRunStep",
         "security": [
           {
@@ -73363,6 +73363,107 @@
         ]
       }
     },
+    "/api/v1/transport/me/check-in-undos": {
+      "post": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "Take back a check-in",
+        "description": "The rider's own check-in, for a short time after making it.",
+        "operationId": "transportSetCheckInOff",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInUndoInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInUndoView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/transport/admin/runs": {
       "get": {
         "tags": [
@@ -73467,6 +73568,107 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RunDriverInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeRunView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/transport/admin/run-cancellations": {
+      "put": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "Cancel a run",
+        "description": "With a reason that riders and the driver see. It cannot be undone.",
+        "operationId": "transportSetCancellation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunCancellationInput"
               }
             }
           },
@@ -124690,6 +124892,56 @@
         ],
         "title": "CancelResult"
       },
+      "CancelledBus": {
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "title": "Tripid"
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          },
+          "routeNumber": {
+            "type": "integer",
+            "title": "Routenumber"
+          },
+          "routeName": {
+            "type": "string",
+            "title": "Routename"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/TransportDirection"
+          },
+          "shiftName": {
+            "type": "string",
+            "title": "Shiftname"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scheduledat",
+            "description": "The planned time at this stop."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tripId",
+          "serviceDate",
+          "routeNumber",
+          "routeName",
+          "direction",
+          "shiftName",
+          "scheduledAt",
+          "reason"
+        ],
+        "title": "CancelledBus"
+      },
       "CapAlertAction": {
         "properties": {
           "note": {
@@ -130593,6 +130845,52 @@
         ],
         "title": "CheckInPublic"
       },
+      "CheckInUndoInput": {
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Tripid"
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tripId",
+          "serviceDate"
+        ],
+        "title": "CheckInUndoInput"
+      },
+      "CheckInUndoView": {
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "title": "Tripid"
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          },
+          "removed": {
+            "type": "boolean",
+            "title": "Removed",
+            "description": "False when there was no check-in to remove."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tripId",
+          "serviceDate",
+          "removed"
+        ],
+        "title": "CheckInUndoView"
+      },
       "CheckInView": {
         "properties": {
           "tripId": {
@@ -130612,6 +130910,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Checkedinat"
+          },
+          "undoUntil": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Undountil"
           }
         },
         "type": "object",
@@ -130619,7 +130922,8 @@
           "tripId",
           "serviceDate",
           "stopId",
-          "checkedInAt"
+          "checkedInAt",
+          "undoUntil"
         ],
         "title": "CheckInView"
       },
@@ -148127,6 +148431,14 @@
             "type": "array",
             "title": "Buses"
           },
+          "cancelled": {
+            "items": {
+              "$ref": "#/components/schemas/CancelledBus"
+            },
+            "type": "array",
+            "title": "Cancelled",
+            "description": "Buses still due at this stop today that will not run."
+          },
           "firstBusTomorrow": {
             "anyOf": [
               {
@@ -148158,6 +148470,7 @@
           "publicHoliday",
           "officePhone",
           "buses",
+          "cancelled",
           "firstBusTomorrow",
           "message"
         ],
@@ -149881,6 +150194,54 @@
             ],
             "title": "Endedat"
           },
+          "cancelReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelreason"
+          },
+          "undoStopSequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undostopsequence",
+            "description": "The stop mark that step undo can still take back."
+          },
+          "undoStopUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undostopuntil"
+          },
+          "reopenUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reopenuntil",
+            "description": "Until when step reopen can open this ended run again."
+          },
           "stops": {
             "items": {
               "$ref": "#/components/schemas/RunStopView"
@@ -149940,6 +150301,10 @@
           "status",
           "startedAt",
           "endedAt",
+          "cancelReason",
+          "undoStopSequence",
+          "undoStopUntil",
+          "reopenUntil",
           "stops",
           "standing",
           "startedLate",
@@ -168466,6 +168831,35 @@
         ],
         "title": "RunBoard"
       },
+      "RunCancellationInput": {
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Tripid"
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Shown to riders and the driver. No personal details."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tripId",
+          "serviceDate",
+          "reason"
+        ],
+        "title": "RunCancellationInput"
+      },
       "RunDriverInput": {
         "properties": {
           "tripId": {
@@ -168551,7 +168945,8 @@
           "late",
           "under_way",
           "ended",
-          "missed"
+          "missed",
+          "cancelled"
         ],
         "title": "RunStanding",
         "description": "How the office reads a run now."
@@ -168561,7 +168956,8 @@
         "enum": [
           "scheduled",
           "under_way",
-          "ended"
+          "ended",
+          "cancelled"
         ],
         "title": "RunStatus"
       },
@@ -168588,7 +168984,7 @@
               }
             ],
             "title": "Stopsequence",
-            "description": "Required when step is stop."
+            "description": "Required when step is stop or undo."
           },
           "deviceTime": {
             "type": "string",
@@ -168610,7 +169006,9 @@
         "enum": [
           "start",
           "stop",
-          "end"
+          "end",
+          "undo",
+          "reopen"
         ],
         "title": "RunStepKind"
       },
@@ -168785,6 +169183,54 @@
             ],
             "title": "Endedat"
           },
+          "cancelReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelreason"
+          },
+          "undoStopSequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undostopsequence",
+            "description": "The stop mark that step undo can still take back."
+          },
+          "undoStopUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undostopuntil"
+          },
+          "reopenUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reopenuntil",
+            "description": "Until when step reopen can open this ended run again."
+          },
           "stops": {
             "items": {
               "$ref": "#/components/schemas/RunStopView"
@@ -168810,6 +169256,10 @@
           "status",
           "startedAt",
           "endedAt",
+          "cancelReason",
+          "undoStopSequence",
+          "undoStopUntil",
+          "reopenUntil",
           "stops"
         ],
         "title": "RunView"

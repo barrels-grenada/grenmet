@@ -27,7 +27,7 @@ export default async function ConditionsPage() {
           <Provenance
             kind="observation"
             source="GMS observation register, Maurice Bishop International Airport"
-            status={reading.provisional ? "provisional" : "verified"}
+            status={reading.provisional ? "provisional" : "accepted"}
             time={reading.observedAtIso}
           />
           <StatTiles stats={reading.tiles} />

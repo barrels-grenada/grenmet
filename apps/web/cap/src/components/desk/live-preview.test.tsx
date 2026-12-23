@@ -42,6 +42,7 @@ describe("ReadinessChecklist status line", () => {
     render(
       <ReadinessChecklist
         hasArea={false}
+        hasExpiry={false}
         hasLevel={false}
         hasMessage={false}
         riskAssessed={false}

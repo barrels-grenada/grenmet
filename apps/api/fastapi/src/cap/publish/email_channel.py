@@ -15,7 +15,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapJobEvent
-from src.cap.publish.content import load_content, nothing_to_tell
+from src.cap.publish.content import AlertContent, load_content, nothing_to_tell
 from src.cap.publish.publishers import PublishError, _resolve_alert
 from src.email_config import email_settings
 from src.notifications import service as notification_service
@@ -27,6 +27,30 @@ from src.subscriptions.models import ListSubscription, SubscriptionStatus
 logger = logging.getLogger(__name__)
 
 TEMPLATE = "cap-alert"
+
+
+def written(content: AlertContent) -> tuple[str, dict[str, Any]]:
+    """The subject and what the template says of the warning, the same for every reader.
+
+    Also read right before the send (``cap/mail_check.py``).
+    """
+    return f"{content.label}: {content.headline}", {
+        "label": content.label,
+        "headline": content.headline,
+        "event": content.event,
+        "severity": content.severity,
+        "urgency": content.urgency,
+        "certainty": content.certainty,
+        "areas": content.areas,
+        "effective": content.effective,
+        "expires": content.expires,
+        "otherParts": content.other_parts,
+        "instruction": content.instruction,
+        "advice": content.advice,
+        "reason": content.reason,
+        "alertLink": content.alert_link,
+        "capLink": content.cap_link,
+    }
 
 
 async def publish_email(
@@ -61,7 +85,7 @@ async def publish_email(
         )
     ).all()
     list_name = MAILING_LISTS[CAP_ALERTS_LIST_KEY].name
-    subject = f"{content.label}: {content.headline}"
+    subject, told = written(content)
     queued = 0
     for subscription in subscribers:
         if subscription.email is None:  # unreachable after the filter; narrows the type
@@ -75,21 +99,7 @@ async def publish_email(
             props={
                 "projectName": email_settings.PROJECT_NAME,
                 "listName": list_name,
-                "label": content.label,
-                "headline": content.headline,
-                "event": content.event,
-                "severity": content.severity,
-                "urgency": content.urgency,
-                "certainty": content.certainty,
-                "areas": content.areas,
-                "effective": content.effective,
-                "expires": content.expires,
-                "otherParts": content.other_parts,
-                "instruction": content.instruction,
-                "advice": content.advice,
-                "reason": content.reason,
-                "alertLink": content.alert_link,
-                "capLink": content.cap_link,
+                **told,
                 "unsubscribeLink": subscription_service.unsubscribe_link(
                     subscription.id
                 ),

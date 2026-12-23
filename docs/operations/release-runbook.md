@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-23
 
 Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight critical operations (deploy, roll back, restore, rotate a secret, add a permission key, issue and cancel a warning, diagnose CI, add a station) in one place.
 
@@ -30,6 +30,37 @@ journey skipped outside the written list
 incident is open. The request quotes its report and the run link; a failing
 check means no request. For a staging commit made before the skip check reached
 staging, the script on `main` decides, only until the check is released.
+
+## Releases stop after 31 January 2027 unless the skip list is renewed
+
+All four entries in `scripts/ops/accepted-journey-skips.json` have the review date
+2027-01-31 (#4343). The date counts to the end of that day in Grenada. From
+**1 February 2027** the readiness check says NOT READY for every release,
+hotfixes included, while any of those journeys still skips. The failing check is
+"No required journey skipped", with "review date 2027-01-31 passed".
+
+| Journeys | Why they skip | What clears them |
+| --- | --- | --- |
+| Admin console: audit, people, sign-in (3) | The staging admin sign-in secrets are not set | The owner sets the secrets and the journeys pass, or the date is renewed |
+| Events Scanner (`printix`) rehearsal (1) | It is run by hand, never by the release gate | The date is renewed |
+
+So setting the secrets is not enough: the rehearsal entry needs a new date too.
+
+1. Review each entry on #4343: is the reason still true?
+2. Open a pull request into `dev` that changes `reviewBy`. The new date may be at
+   most 120 days after the day of the check; a later date is refused as well.
+   The owner merges it (`docs/testing.md`, "Skips and the release").
+3. Get it onto staging. The check reads the list at the staging commit it judges,
+   so a merge into `dev` alone changes nothing. 31 January is a Sunday and the
+   automatic cuts run on weekdays only: the last one before the date is
+   **Friday 29 January 2027, 17:17 Grenada**. If it misses that cut and nobody
+   starts one by hand (`docs/scrum.md`, Release), the Monday 07:30 summary says
+   NOT READY and the first chance is the 13:30 summary, after a Monday cut and
+   its green Staging Smoke run.
+
+The dates in `scripts/ops/parked-journeys.json` are also 2027-01-31, but no
+script enforces them: when they pass, parked products still only warn. Review
+them at the same time.
 
 ## Daily release approval and the Sunday snapshot
 

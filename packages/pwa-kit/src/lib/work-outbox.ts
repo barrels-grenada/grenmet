@@ -38,7 +38,8 @@ export interface WorkJob<P> {
  * - `rejected`: refused for good; kept for the person to read, not retried.
  * - `retry`: could not decide now. `payload` replaces the stored payload, so a
  *   job that finished its first step remembers it. The run stops here, so
- *   later jobs wait for this one.
+ *   later jobs wait for this one. `retryAfterMs` asks for another run after
+ *   that wait, as for `skip`.
  * - `skip`: could not decide now, but nothing later depends on it (a photo): the
  *   run goes on with the next job and this one is tried again on the next run.
  *   `payload` replaces the stored one, so a job can count its own attempts.
@@ -48,7 +49,7 @@ export interface WorkJob<P> {
 export type WorkResult<P> =
   | { outcome: "sent" }
   | { outcome: "rejected"; code: string }
-  | { outcome: "retry"; payload?: P }
+  | { outcome: "retry"; payload?: P; retryAfterMs?: number }
   | { outcome: "skip"; payload?: P; retryAfterMs?: number };
 
 export interface WorkStore<P> {
@@ -253,7 +254,7 @@ export function createWorkOutbox<P>(
     }
     if (result.outcome === "retry" || result.outcome === "skip") {
       const { payload } = result;
-      if (result.outcome === "skip" && result.retryAfterMs !== undefined) {
+      if (result.retryAfterMs !== undefined) {
         wakeIn(result.retryAfterMs);
       }
       if (payload !== undefined) {

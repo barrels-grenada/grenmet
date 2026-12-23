@@ -10,7 +10,8 @@ as an unconfigured one.
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, BinaryIO
+from tempfile import SpooledTemporaryFile
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, status
@@ -21,7 +22,8 @@ from src.exceptions import AppException
 
 #: ``(session, edition_id, asset_id)`` to the verified bytes and their media type.
 GraphicOpener = Callable[
-    [AsyncSession, UUID, UUID], Awaitable[tuple[BinaryIO, str] | None]
+    [AsyncSession, UUID, UUID],
+    Awaitable[tuple[SpooledTemporaryFile[bytes], str] | None],
 ]
 
 
@@ -68,7 +70,7 @@ def nhc_root() -> Path | None:
 
 async def open_graphic(
     session: AsyncSession, edition_id: UUID, asset_id: UUID
-) -> tuple[BinaryIO, str] | None:
+) -> tuple[SpooledTemporaryFile[bytes], str] | None:
     """An edition's verified graphic, or ``None`` when no replica can serve it."""
     if _archive is None:
         return None

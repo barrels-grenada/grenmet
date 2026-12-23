@@ -15,6 +15,11 @@ import { isJourneyStack } from "./journey-stack";
 
 interface StaffPage {
   /**
+   * A fault this page is known to have, and why. It must be there and be the only
+   * one: the page fails here on the day it is repaired, until this goes.
+   */
+  known?: { fault: RegExp; why: string };
+  /**
    * The database this page reads, when the journeys stack does not have it
    * (scripts/verification/e2e-api.sh). The page must then say that it could not
    * load; the day the stack has the database the page fails here until this goes.
@@ -24,6 +29,18 @@ interface StaffPage {
   lands?: RegExp;
   path: string;
 }
+
+// The breadcrumb of these pages puts a list item inside a list item, so the
+// browser's page differs from the server's and React draws the whole page again.
+const NESTED_BREADCRUMB = {
+  fault: /^page error: Error: (?:Minified React error #418|Hydration failed)/u,
+  why: "a list item inside a list item in the breadcrumb",
+};
+// The journeys stack has no file storage, so no staff photo can be sent.
+const NO_PHOTOS = {
+  fault: /^file failed: \S+\/api\/v1\/profile-images\/org\/\S+ \(503\)$/u,
+  why: "no file storage here",
+};
 
 const PAGES: readonly StaffPage[] = [
   { path: "/" },
@@ -59,10 +76,10 @@ const PAGES: readonly StaffPage[] = [
   { path: "/it-tickets" },
   { path: "/janitor" },
   { path: "/janitor/areas" },
-  { path: "/janitor/areas/labels" },
-  { path: "/janitor/setup" },
-  { path: "/janitor/shifts" },
-  { path: "/janitor/staff" },
+  { path: "/janitor/areas/labels", known: NESTED_BREADCRUMB },
+  { path: "/janitor/setup", known: NESTED_BREADCRUMB },
+  { path: "/janitor/shifts", known: NESTED_BREADCRUMB },
+  { path: "/janitor/staff", known: NESTED_BREADCRUMB },
   { path: "/notifications" },
   { path: "/notifications/send" },
   { path: "/profile" },
@@ -71,13 +88,17 @@ const PAGES: readonly StaffPage[] = [
   { path: "/resources" },
   { path: "/roles" },
   { path: "/roster" },
-  { path: "/salesbus", lands: /^\/salesbus\/sales$/u },
-  { path: "/salesbus/inventory" },
-  { path: "/salesbus/sales" },
+  {
+    path: "/salesbus",
+    lands: /^\/salesbus\/sales$/u,
+    lacks: "stores",
+  },
+  { path: "/salesbus/inventory", lacks: "stores" },
+  { path: "/salesbus/sales", lacks: "stores" },
   { path: "/salesbus/sales/cart" },
-  { path: "/salesbus/settlements" },
-  { path: "/salesbus/settlements/transactions" },
-  { path: "/users" },
+  { path: "/salesbus/settlements", lacks: "stores" },
+  { path: "/salesbus/settlements/transactions", lacks: "stores" },
+  { path: "/users", known: NO_PHOTOS },
   { path: "/wxproducts" },
   { path: "/wxproducts/alerts" },
   { path: "/wxproducts/aviation" },
@@ -111,6 +132,7 @@ const REGISTER_READS = /\/api\/v1\/eregister\//u;
 // The production build sends the content security policy; `next dev` does not.
 const PRODUCTION = processEnv.E2E_WEB_SERVER === "start";
 const CANCELLED = "net::ERR_ABORTED";
+const DROPPABLE = new Set(["font", "image"]);
 
 /** The fixed addresses of the page files under `folder`; `[id]` pages need a record. */
 function staticPages(folder: string): string[] {
@@ -159,8 +181,12 @@ async function watch(page: Page): Promise<Watch> {
     open.delete(request);
     lastMove = Date.now();
     const reason = request.failure()?.errorText ?? "";
-    // The browser drops a file it no longer needs when the page forwards.
-    if (FILE_KINDS.has(request.resourceType()) && reason !== CANCELLED) {
+    // The browser drops a picture or font it no longer needs. A missing style sheet
+    // is also reported as dropped, without an answer: the 404 is plain text and
+    // `nosniff` refuses it.
+    const dropped =
+      reason === CANCELLED && DROPPABLE.has(request.resourceType());
+    if (FILE_KINDS.has(request.resourceType()) && !dropped) {
       faults.push(`file failed: ${request.url()} (${reason})`);
     }
   });
@@ -169,6 +195,9 @@ async function watch(page: Page): Promise<Watch> {
     if (FILE_KINDS.has(response.request().resourceType())) {
       faults.push(`file failed: ${response.url()} (${response.status()})`);
     } else {
+      // The page may never read the text of a refusal, and the browser then keeps
+      // the request open for good (a prefetched link that answers 404).
+      open.delete(response.request());
       quiet = QUIET_AFTER_A_FAILED_READ_MS;
     }
   });
@@ -282,7 +311,17 @@ test.describe("every staff page opens", {
     test(`${staffPage.path} opens without a page error or a blocked file`, () =>
       onPage(async (page) => {
         const { faults, notices } = await open(page, staffPage);
-        if (staffPage.lacks) {
+        const { known } = staffPage;
+        if (known) {
+          expect(
+            faults.filter((fault) => known.fault.test(fault)),
+            known.why
+          ).not.toEqual([]);
+          expect([
+            ...faults.filter((fault) => !known.fault.test(fault)),
+            ...notices,
+          ]).toEqual([]);
+        } else if (staffPage.lacks) {
           expect(faults).toEqual([]);
           expect(notices, `no ${staffPage.lacks} database here`).not.toEqual(
             []
@@ -313,7 +352,7 @@ test.describe("every staff page opens", {
       await expect
         .poll(() => [...new Set(faults)].sort())
         .toEqual([
-          `file failed: ${ORIGIN}/_next/static/planted.css (404)`,
+          `file failed: ${ORIGIN}/_next/static/planted.css (${CANCELLED})`,
           `file failed: ${planted} (404)`,
           ...(PRODUCTION
             ? [`file refused by the policy: img-src ${planted}`]

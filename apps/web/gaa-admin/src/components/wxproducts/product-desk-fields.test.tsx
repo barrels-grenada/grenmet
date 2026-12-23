@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GmsCatalogueProvider } from "@/components/cap/gms-catalogue";
 import { gmsCatalogueFixture } from "@/test/cap-gms-catalogue.fixture";
@@ -65,6 +66,7 @@ const OPEN_MARINE = /^Open Marine/u;
 const NEW_FLOOD = /^New Flood/u;
 const CONFIRM = /I have checked/u;
 const START_FROM = /^Start from /u;
+const FILLED_FROM = /^Filled from/u;
 const ANY_CHANGE_LINE = /Your change to the tides/u;
 const THESE_TIMES = /^These times are for /u;
 const NOT_NOON_TODAY = /not 12:00 on this day/u;
@@ -231,6 +233,26 @@ it("replaces all the tides of a period when one was corrected and the date chang
     expect(screen.getByLabelText("Tide 1 time")).toHaveValue("05:30")
   );
   expect(screen.getByLabelText("Tide 2 time")).toHaveValue("");
+  expect(screen.getByText(YOUR_CHANGE)).toBeVisible();
+});
+
+it("still says so when React runs the read twice, as it does in development", async () => {
+  actions.tides.mockImplementation(async (date: string) =>
+    tideTable(date, `04:${date.slice(-2)}`)
+  );
+  actions.loadProductsAction.mockResolvedValue({ ok: true, products: [] });
+  render(
+    <StrictMode>
+      <ProductDesk description="Test desk." kinds={["marine"]} title="Desk" />
+    </StrictMode>
+  );
+  const time = await screen.findByLabelText("Tide 1 time");
+  await waitFor(() => expect(time).toHaveValue("04:09"));
+  fireEvent.change(time, { target: { value: "06:30" } });
+  fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
+    target: { value: "2026-11-10T05:00" },
+  });
+  await waitFor(() => expect(time).toHaveValue("04:10"));
   expect(screen.getByText(YOUR_CHANGE)).toBeVisible();
 });
 
@@ -550,6 +572,7 @@ it("keeps a saved noon temperature of another day and says which day it is for",
 });
 
 const TIDES_TO_CHECK = /^Tides to check: /u;
+const DAY_1_TIDES = /Day 1.*Tides.* fields$/u;
 
 it("names the days whose tides need a look, and drops them once read", async () => {
   actions.tides.mockImplementation((date: string) =>
@@ -564,6 +587,9 @@ it("names the days whose tides need a look, and drops them once read", async () 
     "Tides to check: Tonight, Day 3. Open the day and use Fill again."
   );
   expect(line).toHaveAttribute("aria-live", "polite");
+  expect(line.compareDocumentPosition(screen.getByRole("tablist"))).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING
+  );
   actions.tides.mockImplementation(async (date: string) =>
     tideTable(date, "04:10")
   );
@@ -575,6 +601,37 @@ it("names the days whose tides need a look, and drops them once read", async () 
   fireEvent.click(screen.getByRole("tab", { name: "Tonight" }));
   fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
   await waitFor(() => expect(screen.queryByText(TIDES_TO_CHECK)).toBeNull());
+});
+
+it("still names a day whose saved tides were emptied because its new date has no table", async () => {
+  saveProducts();
+  actions.tides.mockImplementation(async (date: string) =>
+    date === "2026-11-20" ? { events: [] } : tideTable(date, "04:10")
+  );
+  await open(["evening"]);
+  await waitFor(() => expect(actions.tides).toHaveBeenCalledTimes(5));
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  await screen.findByText("Draft saved.");
+  await waitFor(() =>
+    expect(screen.getByRole("tab", { name: "Day 1" })).toBeEnabled()
+  );
+  previewAnswers({ day1Date: "2026-11-20" });
+  await previewAgain();
+  fireEvent.click(screen.getByRole("tab", { name: "Day 1" }));
+  fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 1 time")).toHaveValue("")
+  );
+  const tides = within(screen.getByRole("region", { name: DAY_1_TIDES }));
+  expect(
+    tides.getByText(
+      "No tide predictions for 20 Nov 2026 in the table. Tide fields left empty."
+    )
+  ).toBeVisible();
+  expect(tides.queryByText(FILLED_FROM)).toBeNull();
+  expect(
+    screen.getByText("Tides to check: Day 1. Open the day and use Fill again.")
+  ).toBeVisible();
 });
 
 it("names a day whose saved tides belong to another date", async () => {

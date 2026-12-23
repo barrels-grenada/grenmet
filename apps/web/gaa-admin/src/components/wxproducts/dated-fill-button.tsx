@@ -111,10 +111,12 @@ export function DatedFillButton({
         return;
       }
       const { patch, replace, rows = 0, notes, summary = [] } = result;
-      onOutcome?.(prefix, Object.keys(patch).length > 0);
+      onOutcome?.(prefix, Object.values(patch).some(Boolean));
       const written = onFill({ patch, prefix, replace, rows });
-      if (written.length) {
+      if (written.some((key) => patch[key])) {
         setLines([...lead, hint, ...summary, ...notes]);
+      } else if (written.length) {
+        setLines([...lead, ...notes]);
       } else if (start?.hasSuggestions) {
         setLines([...lead, hint]);
       } else if (source === "almanac" && !Object.keys(patch).length) {

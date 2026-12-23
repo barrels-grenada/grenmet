@@ -410,6 +410,9 @@ function ProductEditor({
   const tideSource = useRef(
     new Map<string, { corrected: boolean; date: string }>()
   );
+  // What was said about a corrected tide, with the date it was said for: one change
+  // of date can be read more than once.
+  const tideNotes = useRef(new Map<string, { date: string; text: string }>());
   // The date each dated value belongs to: the one it was filled for, or the one
   // in force when it was typed ("" when there was none). A key without an entry
   // belongs to the date the product had when it was opened.
@@ -541,6 +544,7 @@ function ProductEditor({
     );
     const period = tidePeriod(key);
     const source = period === null ? undefined : tideSource.current.get(period);
+    if (period !== null) tideNotes.current.delete(period);
     if (period !== null && source)
       tideSource.current.set(period, { ...source, corrected: true });
   }
@@ -594,10 +598,14 @@ function ProductEditor({
         const filled = group.some(({ key }) => form.getFieldValue(key));
         writeFill(Object.fromEntries(group.map(({ key }) => [key, ""])), date);
         if (filled && source.corrected)
-          notes.push(
-            `Your change to the tides was for ${readableDate(source.date)}.`
-          );
+          tideNotes.current.set(prefix, {
+            date,
+            text: `Your change to the tides was for ${readableDate(source.date)}.`,
+          });
+        else tideNotes.current.delete(prefix);
       }
+      const note = tideNotes.current.get(prefix);
+      if (note && note.date === date) notes.push(note.text);
     } else if (automatic) {
       // A missing or failed read must never leave yesterday's predictions.
       const stale: ProductValues = {};
@@ -674,6 +682,7 @@ function ProductEditor({
     // The copy starts with its dated fields empty; they are filled again.
     suggested.current.clear();
     tideSource.current.clear();
+    tideNotes.current.clear();
     valueDates.current.clear();
     // A fill cited values that the copy has just replaced.
     setGuidance(null);
@@ -1010,6 +1019,16 @@ function ProductEditor({
                 <Card className="gap-4 p-4">
                   {controls}
                   {kind === "evening" ? (
+                    <p
+                      aria-live="polite"
+                      className={tidesToCheck.length ? "text-sm" : "sr-only"}
+                    >
+                      {tidesToCheck.length
+                        ? `Tides to check: ${tidesToCheck.map((prefix) => (prefix ? `Day ${prefix.slice(3)}` : "Tonight")).join(", ")}. Open the day and use Fill again.`
+                        : ""}
+                    </p>
+                  ) : null}
+                  {kind === "evening" ? (
                     <Tabs
                       onValueChange={(value) => setPeriod(String(value))}
                       value={period}
@@ -1031,13 +1050,6 @@ function ProductEditor({
                         ))}
                       </TabsList>
                     </Tabs>
-                  ) : null}
-                  {kind === "evening" ? (
-                    <p aria-live="polite" className="text-sm empty:hidden">
-                      {tidesToCheck.length
-                        ? `Tides to check: ${tidesToCheck.map((prefix) => (prefix ? `Day ${prefix.slice(3)}` : "Tonight")).join(", ")}. Open the day and use Fill again.`
-                        : ""}
-                    </p>
                   ) : null}
                   <DirtyState
                     // A change note is typed work too, also when nothing else was changed.

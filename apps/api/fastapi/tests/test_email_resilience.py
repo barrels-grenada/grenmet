@@ -290,3 +290,45 @@ def test_a_slow_dribbling_answer_hits_the_total_deadline(
         email_module.SendFailure.RETRYABLE
     )
     assert now[0] < 1000.0 + email_module.RESEND_TOTAL_DEADLINE_SECONDS + 10
+
+
+@pytest.mark.parametrize(
+    ("name", "key", "calls"),
+    [
+        ("rate_limit_exceeded", None, 2),
+        ("rate_limit_exceeded", "outbox/1", 1),
+        ("daily_quota_exceeded", None, 1),
+    ],
+)
+def test_only_direct_mail_is_tried_again_after_a_short_refusal(
+    resend_http: _FakeHttp,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    key: str | None,
+    calls: int,
+) -> None:
+    now = 0.0
+
+    def advance(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    monkeypatch.setattr(email_module, "_send_clock", lambda: now)
+    monkeypatch.setattr(email_module, "_send_sleep", advance)
+    monkeypatch.setattr(resend.default_http_client, "_next_send", 0.0)
+    resend_http.reply(429, {"name": name, "message": "Busy"})
+
+    def send() -> None:
+        _real_send_email(
+            email_to="reader@example.com",
+            subject="Code",
+            html_content="x",
+            idempotency_key=key,
+        )
+
+    if calls == 2:
+        send()
+    else:
+        with pytest.raises(ResendError):
+            send()
+    assert len(resend_http.calls) == calls

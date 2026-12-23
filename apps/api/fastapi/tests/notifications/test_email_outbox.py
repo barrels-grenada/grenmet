@@ -662,3 +662,25 @@ async def test_email_send_topic_keys_on_the_outbox_message(
     message = await _outbox_row(db_async, topic)
     assert message.status == OutboxStatus.DONE.value
     assert keys == [f"outbox/{message.id}"] * 2
+
+
+async def test_the_deleted_account_notice_ranks_with_account_mail(
+    db_async: AsyncSession, configured: list[dict[str, str]]
+) -> None:
+    newsletter = _mail(db_async, "newsletter")
+    address = _address()
+    await outbox_handlers.enqueue_email(
+        db_async,
+        to_email=address,
+        subject="Deleted",
+        dedupe_key=f"account-deleted:{uuid.uuid4()}",
+        transactional=True,
+        html="<p>Mail</p>",
+    )
+    await db_async.commit()
+
+    topics = [notification_service.EMAIL_DELIVER, outbox_handlers.EMAIL_SEND]
+    await outbox.drain(db_async, only_topics=topics)
+
+    sent = [call["email_to"] for call in configured]
+    assert sent.index(address) < sent.index(newsletter)

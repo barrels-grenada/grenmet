@@ -13,7 +13,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import operational_metrics
@@ -57,7 +57,14 @@ async def platform_backlog(
         .select_from(Outbox)
         .where(
             Outbox.status == OutboxStatus.PENDING.value,
-            Outbox.next_attempt_at <= moment - stale_after,
+            or_(
+                Outbox.next_attempt_at <= moment - stale_after,
+                # Put off again and again, a row is never long past due.
+                and_(
+                    Outbox.last_error.is_not(None),
+                    Outbox.created_at <= moment - stale_after,
+                ),
+            ),
             *scope,
         )
     )

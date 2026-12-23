@@ -142,3 +142,29 @@ async def test_backlog_job_checks_the_platform_outbox(
     monkeypatch.setattr(outbox_health, "report", report)
     assert await main.check_outbox_backlog({}) == 0
     assert reported == ["platform"]
+
+
+async def test_a_mail_put_off_again_and_again_counts_as_overdue(
+    db_async: AsyncSession,
+) -> None:
+    topic = _topic()
+    now = utc_now()
+    for key, error in [("throttled", "RateLimitError"), ("waiting", None)]:
+        db_async.add(
+            Outbox(
+                topic=topic,
+                dedupe_key=key,
+                payload={},
+                status=OutboxStatus.PENDING.value,
+                next_attempt_at=now + timedelta(minutes=1),
+                created_at=now - timedelta(days=1),
+                updated_at=now,
+                last_error=error,
+            )
+        )
+    await db_async.commit()
+
+    backlog = await outbox_health.platform_backlog(
+        db_async, **BOUNDS, now=now, only_topics=[topic]
+    )
+    assert backlog.stale_pending == 1

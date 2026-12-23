@@ -516,7 +516,14 @@ def send_email(
         if reply:
             params["reply_to"] = reply
         try:
-            email_id = _resend_send(params, idempotency_key)
+            try:
+                email_id = _resend_send(params, idempotency_key)
+            except ResendError as exc:
+                # Direct mail (no key) has no queue behind it: try once more after
+                # the pace's pause. Queued mail is retried by the outbox.
+                if idempotency_key or not is_short_rate_limit(exc):
+                    raise
+                email_id = _resend_send(params, idempotency_key)
         except (ResendError, httpx.HTTPError, OSError) as exc:
             if classify_send_failure(exc) is SendFailure.PERMANENT:
                 # Resend refusing one message is the provider working, not
@@ -673,6 +680,15 @@ def is_rate_limited(error: BaseException) -> bool:
     """The provider asked us to stop sending mail, including other recipients."""
     return isinstance(error, RateLimitError) or (
         isinstance(error, ResendError) and _resend_status(error) == 429
+    )
+
+
+def is_short_rate_limit(error: BaseException) -> bool:
+    """Too many requests a second: it clears by itself. A used-up daily or monthly
+    quota does not, so it is not one of these."""
+    return (
+        isinstance(error, ResendError)
+        and getattr(error, "error_type", None) == "rate_limit_exceeded"
     )
 
 

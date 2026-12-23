@@ -133,11 +133,14 @@ async def _no_longer_in_force(
     once ``expiry.py`` has marked it EXPIRED (its publish already expires the alert it
     replaces). So only an Alert message is ever skipped.
     """
-    if (
-        job.kind in ALWAYS_RUN_KINDS
-        or job.kind in PICTURE_KINDS
-        or alert.msg_type in (CapMessageType.CANCEL, CapMessageType.UPDATE)
-    ):
+    if job.kind in ALWAYS_RUN_KINDS or job.kind in PICTURE_KINDS:
+        return None
+    return await alert_not_in_force(session=session, alert=alert)
+
+
+async def alert_not_in_force(*, session: AsyncSession, alert: CapAlert) -> str | None:
+    """Why an Alert message no longer stands, or None. Cancel and Update always do."""
+    if alert.msg_type in (CapMessageType.CANCEL, CapMessageType.UPDATE):
         return None
     if alert.lifecycle_state in (
         CapLifecycleState.CANCELLED,

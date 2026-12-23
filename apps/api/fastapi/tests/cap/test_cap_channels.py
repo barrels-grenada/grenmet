@@ -3,6 +3,7 @@
 import asyncio
 import threading
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
 from urllib.parse import quote
@@ -11,13 +12,24 @@ import httpx
 import pytest
 from pydantic import SecretStr
 from pywebpush import WebPushException
+from resend import exceptions as resend_errors
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import email as email_module
+from src import outbox
 from src.cap import public_queries
-from src.cap.models import CapAlert, CapJobEvent, CapJobStatus
+from src.cap.models import (
+    CapAlert,
+    CapInfo,
+    CapJobEvent,
+    CapJobStatus,
+    CapLifecycleState,
+    CapMessageType,
+)
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS, PUBLISH_JOB_KINDS
+from src.email_config import email_settings
 from src.notifications import service as notification_service
 from src.notifications.models import OutboundEmail, SuppressionReason
 from src.push import service as push_service
@@ -545,3 +557,61 @@ async def test_push_failure_increments_the_current_count(
             assert current is None
             assert job.result is not None
             assert job.result["removed"] == 1
+
+
+@pytest.mark.parametrize(
+    ("ending", "reason"),
+    [("cancelled", "alert is cancelled"), ("ran out", "alert has expired")],
+)
+async def test_a_held_warning_mail_is_dropped_once_its_warning_ends(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    ending: str,
+    reason: str,
+) -> None:
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.com")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    await _subscriber(db_async)
+    alert = await _add_published_alert(db_async)
+    await _run(db_async, alert, "publish.email")
+
+    def refuse(**_kwargs: object) -> None:
+        resend_errors.raise_for_code_and_type(429, "rate_limit_exceeded", "Busy")
+
+    monkeypatch.setattr(email_module, "send_email", refuse)
+    topics = [notification_service.EMAIL_DELIVER]
+    moment = utc_now() + timedelta(seconds=1)
+    assert await outbox.drain(db_async, now=moment, only_topics=topics) == 0
+
+    await db_async.refresh(alert)
+    cancel = await _add_published_alert(db_async)
+    cancel.msg_type = CapMessageType.CANCEL
+    if ending == "cancelled":
+        alert.lifecycle_state = CapLifecycleState.CANCELLED
+    else:
+        past = utc_now() - timedelta(minutes=1)
+        await db_async.execute(
+            update(CapInfo)
+            .where(CapInfo.alert_id.in_([alert.id, cancel.id]))
+            .values(expires=past)
+        )
+    await db_async.commit()
+    await _run(db_async, cancel, "publish.email")
+
+    sent: list[str] = []
+
+    def accept(**kwargs: Any) -> None:
+        sent.append(kwargs["subject"])
+
+    monkeypatch.setattr(email_module, "send_email", accept)
+    later = moment + timedelta(hours=1)
+    await outbox.drain(db_async, now=later, only_topics=topics)
+
+    [held] = await _mails(db_async, alert.identifier)
+    [withdrawal] = await _mails(db_async, cancel.identifier)
+    await db_async.refresh(held)
+    await db_async.refresh(withdrawal)
+    assert (held.status, held.last_error) == ("skipped", reason)
+    assert withdrawal.status == "sent"
+    assert len(sent) == 1

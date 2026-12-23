@@ -66,6 +66,10 @@ def _rate_limit(_address: str) -> Exception:
     return _resend(429, "rate_limit_exceeded", "Too many requests")
 
 
+def _quota(_address: str) -> Exception:
+    return _resend(429, "daily_quota_exceeded", "Daily quota used up")
+
+
 def _bad_key(_address: str) -> Exception:
     return _resend(403, "invalid_api_key", "API key is invalid")
 
@@ -503,6 +507,19 @@ async def test_throttled_old_mail_gets_the_normal_attempts_then_stops(
         OutboundEmailStatus.FAILED.value,
         outbox.MAX_ATTEMPTS,
     )
+
+
+@pytest.mark.usefixtures("configured")
+async def test_a_used_up_quota_spends_attempts(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fail_sends(monkeypatch, _quota)
+    _email_id, topic = await _queued_deliver(db_async, monkeypatch, _address())
+    moment = utc_now() + timedelta(seconds=1)
+
+    await outbox.drain(db_async, now=moment, only_topics=[topic])
+
+    assert (await _outbox_row(db_async, topic)).attempts == 1
 
 
 @pytest.mark.usefixtures("configured")

@@ -12,8 +12,8 @@ Delivery is at-least-once, one row per transaction: the handler's own writes and
 the row's ``done`` status commit together, so a handler that only writes to the
 main database runs exactly once. Handlers that touch anything else must be
 idempotent. A failure backs off 1 minute doubling to 1 hour and the row is
-``dead`` after ``MAX_ATTEMPTS`` failures. Mail throttling costs no attempt
-while the row is young. Payloads may hold personal data: a
+``dead`` after ``MAX_ATTEMPTS`` failures. A short mail rate limit costs no
+attempt while the row is young. Payloads may hold personal data: a
 finished (``done``) row's payload is cleared, ``src.worker.retention`` deletes
 done and dead rows after 30 days, and nothing here logs payloads.
 
@@ -448,7 +448,7 @@ async def _record_failure(
     # Age only ends the free retries: a scheduled or re-armed row is already old
     # and still gets the normal attempts.
     if (
-        email_module.is_rate_limited(error)
+        email_module.is_short_rate_limit(error)
         and moment < row.created_at + _RATE_LIMIT_MAX_AGE
     ):
         delay = timedelta(seconds=_RETRY_BASE_SECONDS)

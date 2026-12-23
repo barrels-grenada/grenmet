@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { overview, overviewArea, shiftBoard } from "./test-fixtures";
 import {
   areaFacts,
+  areaHref,
   byUrgency,
   cleanersOf,
   dateLine,
@@ -12,6 +13,7 @@ import {
   shiftsAround,
   shiftTiming,
   shortList,
+  visitFacts,
   when,
 } from "./today";
 
@@ -25,6 +27,24 @@ const evening = {
   startsAt: "14:00",
 };
 const three = [morning, evening, night];
+
+const [visit] = overviewArea.visits;
+if (!visit) throw new Error("the area needs a visit");
+const openVisit = {
+  ...visit,
+  completedAt: null,
+  name: "Zoe Peters",
+  photos: 0,
+  startedAt: "2027-01-12T13:20:00Z",
+  visitId: "open",
+};
+const lateVisit = {
+  ...visit,
+  completedAt: "2027-01-12T13:05:00Z",
+  scannedAt: "2027-01-12T12:10:00Z",
+  startedAt: "2027-01-12T13:05:00Z",
+  visitId: "late",
+};
 
 // 9:48 am in Grenada.
 const NOW = "2027-01-12T13:48:00Z";
@@ -120,37 +140,95 @@ describe("words", () => {
   });
 
   it.each([
-    [{ status: "late" as const }, "Every 30 minutes, last done 9:00 am"],
     [
-      { lastCompletedAt: null, status: "late" as const },
+      { status: "late" as const },
+      "Every 30 minutes, last done 9:00 am by Maria Joseph",
+    ],
+    [
+      { status: "late" as const, visits: [] },
       "Every 30 minutes, not done on this shift yet",
     ],
     [
       { status: "due" as const },
-      "Due 9:30 am, every 30 minutes, last done 9:00 am",
+      "Due 9:30 am, every 30 minutes, last done 9:00 am by Maria Joseph",
     ],
-    [{ status: "done" as const }, "9:00 am, next due 9:30 am"],
-    [{ dueAt: null, status: "done" as const }, "9:00 am"],
-    [{ status: "under_way" as const }, "Since 8:50 am, last done 9:00 am"],
+    [{ status: "done" as const }, "9:00 am by Maria Joseph, next due 9:30 am"],
     [
-      { lastCompletedAt: null, status: "unfinished" as const },
-      "Started 8:50 am, not marked as done",
+      {
+        dueAt: null,
+        status: "done" as const,
+        visits: [{ ...visit, name: null }],
+      },
+      "9:00 am by a cleaner without an account",
     ],
-    [{ status: "missed" as const }, "No visit on this shift"],
     [
-      { status: "not_planned" as const },
+      { status: "under_way" as const, visits: [visit, openVisit] },
+      "Zoe Peters since 9:20 am, last done 9:00 am",
+    ],
+    [
+      { status: "unfinished" as const, visits: [openVisit] },
+      "Started 9:20 am by Zoe Peters, not marked as done",
+    ],
+    [{ status: "missed" as const, visits: [] }, "No visit on this shift"],
+    [
+      { status: "not_planned" as const, visits: [] },
       "Nobody is set for this area on this shift",
     ],
     [
-      { lastCompletedAt: null, status: "unknown" as const },
+      { status: "unknown" as const, visits: [] },
       "Every 30 minutes, not done on this shift yet",
     ],
+    // Scanned at 8:10 am, arrived at 9:05 am: the round was at 8:10 am.
     [
-      { dueAt: null, sentLater: true, status: "done" as const },
-      "9:00 am, sent later by the phone",
+      { dueAt: null, status: "done" as const, visits: [lateVisit] },
+      "8:10 am by Maria Joseph (sent late)",
+    ],
+    // It arrived after the 9:00 am round, and was made before it.
+    [
+      { dueAt: null, status: "done" as const, visits: [visit, lateVisit] },
+      "9:00 am by Maria Joseph",
     ],
   ])("tells the facts of an area: %o", (change, words) => {
     expect(plain(areaFacts({ ...overviewArea, ...change }, NOW))).toBe(words);
+  });
+});
+
+describe("visitFacts", () => {
+  it.each([
+    ["how long and the photo", visit, "done" as const, "10 minutes, 1 photo"],
+    [
+      "a very short one",
+      { ...visit, completedAt: "2027-01-12T12:50:20Z", photos: 0 },
+      "done" as const,
+      "Less than a minute",
+    ],
+    // Both scans arrived together, so how long it took is not known.
+    [
+      "a late one without a length",
+      { ...lateVisit, photos: 2 },
+      "done" as const,
+      "Sent late, arrived 9:05 am, 2 photos",
+    ],
+    ["one that goes on", openVisit, "under_way" as const, "Under way"],
+    [
+      "one nobody finished",
+      openVisit,
+      "unfinished" as const,
+      "Not marked as done",
+    ],
+  ])("tells %s", (_case, value, status, words) => {
+    expect(plain(visitFacts(value, status, NOW))).toBe(words);
+  });
+});
+
+describe("areaHref", () => {
+  it("keeps the shift in the address unless it runs now", () => {
+    expect(areaHref(10, shiftRun(morning, "2027-01-12", NOW))).toBe(
+      "/janitor/areas/10"
+    );
+    expect(areaHref(10, shiftRun(night, "2027-01-11", NOW))).toBe(
+      "/janitor/areas/10?date=2027-01-11&shift=2"
+    );
   });
 });
 

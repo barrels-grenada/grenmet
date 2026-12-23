@@ -95,6 +95,7 @@ export default async function JanitorTodayPage({
             area,
             key: `${run.patternId}-${area.areaId}`,
             place: buildings.find((value) => value.id === buildingId)?.name,
+            run,
           }))
       )
     )
@@ -188,9 +189,9 @@ export default async function JanitorTodayPage({
               title="Go here first"
             >
               <ul className="divide-border divide-y">
-                {late.slice(0, FIRST_SHOWN).map(({ area, key, place }) => (
+                {late.slice(0, FIRST_SHOWN).map(({ area, key, place, run }) => (
                   <li key={key}>
-                    <AreaRow area={area} now={now} place={place} />
+                    <AreaRow area={area} now={now} place={place} run={run} />
                   </li>
                 ))}
               </ul>

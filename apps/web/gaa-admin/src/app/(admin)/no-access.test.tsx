@@ -63,7 +63,11 @@ describe("janitor pages without janitorial access", () => {
     ["labels", () => JanitorLabelsPage(noSearch())],
     [
       "one area",
-      () => JanitorAreaPage({ params: Promise.resolve({ id: "1" }) }),
+      () =>
+        JanitorAreaPage({
+          params: Promise.resolve({ id: "1" }),
+          ...noSearch(),
+        }),
     ],
     ["shifts", () => JanitorShiftsPage(noSearch())],
     ["staff", () => JanitorStaffPage()],

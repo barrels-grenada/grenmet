@@ -9,10 +9,12 @@ import {
   problemsHref,
   problemTime,
   reporterName,
+  seenAt,
   toProblemViews,
 } from "./problems";
 import {
   handledProblem,
+  lateProblem,
   openProblem,
   staffList,
   terminal,
@@ -117,6 +119,29 @@ describe("problemCount", () => {
   it("claims none for a part of a full list either", () => {
     expect(problemCount(12, 200)).toBe("12 or more");
     expect(problemCount(12, 14)).toBe("12");
+  });
+});
+
+describe("seenAt", () => {
+  it.each([
+    ["nothing for a report that came at once", openProblem.scannedAt, null],
+    [
+      "the clock for one of today",
+      lateProblem.scannedAt,
+      `seen at 8:40${NBSP}am`,
+    ],
+    [
+      "yesterday by name",
+      "2027-01-12T03:59:00Z",
+      `seen yesterday, 11:59${NBSP}pm`,
+    ],
+    [
+      "the day before that",
+      "2027-01-11T03:00:00Z",
+      `seen Sun 10 Jan, 11:00${NBSP}pm`,
+    ],
+  ])("says %s", (_case, scannedAt, words) => {
+    expect(seenAt({ scannedAt }, NOW)).toBe(words);
   });
 });
 

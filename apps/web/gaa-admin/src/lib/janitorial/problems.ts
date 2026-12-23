@@ -76,6 +76,26 @@ export function isHandled(
   return problem.status === "open" && Boolean(problem.handledSince);
 }
 
+/** The same time inside a sentence: "Sorted yesterday, 9:34 am". */
+export function timeInText(iso: string, now: string): string {
+  return problemTime(iso, now).replace("Yesterday", "yesterday");
+}
+
+/**
+ * A report that waited for signal: when it was made, e.g. "seen at 10:40 am".
+ * `reportedAt` is when it arrived. Null for a report that came at once.
+ */
+export function seenAt(
+  problem: Pick<SupervisorProblem, "scannedAt">,
+  now: string
+): string | null {
+  if (!problem.scannedAt) return null;
+  const time = timeInText(problem.scannedAt, now);
+  return time === clockTime(problem.scannedAt)
+    ? `seen at ${time}`
+    : `seen ${time}`;
+}
+
 const HOUR_MINUTES = 60;
 
 /** How long somebody has had it, e.g. "1 h 29 min"; the time shows what got stuck. */

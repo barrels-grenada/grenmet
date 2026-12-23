@@ -1,7 +1,9 @@
 import type { JanitorialOverviewArea } from "@barrelsgd/api-client";
 import Link from "next/link";
+import type { ShiftRun } from "@/lib/janitorial/today";
 import {
   areaFacts,
+  areaHref,
   countOf,
   lateBy,
   STATUS_LABELS,
@@ -13,16 +15,18 @@ export function AreaRow({
   area,
   now,
   place,
+  run,
 }: {
   area: JanitorialOverviewArea;
   now: string;
   /** The building, where the list holds more than one. */
   place?: string;
+  run: ShiftRun;
 }) {
   return (
     <Link
       className="hover:bg-muted focus-visible:ring-ring flex min-h-14 items-center gap-3 px-2 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset"
-      href={`/janitor/areas/${area.areaId}`}
+      href={areaHref(area.areaId, run)}
     >
       <AreaMark status={area.status} />
       <span className="min-w-0 flex-1">

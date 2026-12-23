@@ -319,10 +319,17 @@ export const handledProblem: SupervisorProblem = {
   handledSince: "2027-01-12T13:30:00Z",
 };
 
+/** Seen at 8:40 am without signal; the phone sent it at 9:12 am. */
+export const lateProblem: SupervisorProblem = {
+  ...openProblem,
+  scannedAt: "2027-01-12T12:40:00Z",
+};
+
 export const sortedProblem: SupervisorProblem = {
   ...openProblem,
   resolutionNote: "New washer fitted.",
   resolvedAt: "2027-01-12T15:42:00Z",
+  resolvedBy: "Ann Charles",
   status: "resolved",
 };
 
@@ -348,6 +355,17 @@ export const overviewArea: JanitorialOverviewArea = {
   sentLater: false,
   status: "late",
   visitedBy: [],
+  visits: [
+    {
+      completedAt: "2027-01-12T13:00:00Z",
+      name: "Maria Joseph",
+      photos: 1,
+      scannedAt: null,
+      staffId: "5f2b8e0a-7c1d-4e3f-8a9b-0c1d2e3f4a5b",
+      startedAt: "2027-01-12T12:50:00Z",
+      visitId: "7a1e0d9c-8b7a-4f6e-9d5c-4b3a2f1e0d9c",
+    },
+  ],
 };
 
 /** A morning shift at the terminal with these areas, counted as the API does. */

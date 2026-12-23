@@ -31,6 +31,8 @@ import {
   problemCount,
   problemsHref,
   problemTime,
+  seenAt,
+  timeInText,
 } from "@/lib/janitorial/problems";
 import { errorMessage, resolveProblem, takeProblem } from "./api";
 import { ProblemPhoto } from "./problem-photo";
@@ -257,6 +259,7 @@ function ProblemRow({
       </span>
       <span className="flex items-center gap-1.5 text-sm tabular-nums">
         {problemTime(problem.resolvedAt ?? problem.reportedAt, now)}
+        {problem.scannedAt && !problem.resolvedAt ? ", sent late" : ""}
         {photos ? (
           <>
             <Camera aria-hidden="true" className="ml-1 size-4" />
@@ -266,7 +269,7 @@ function ProblemRow({
       </span>
       {isHandled(problem) && problem.handledSince ? (
         <span className="text-sm break-words tabular-nums">
-          With {problem.handledBy ?? "somebody"} for{" "}
+          With {problem.handledBy || "somebody"} for{" "}
           {handledFor(problem.handledSince, now)}
         </span>
       ) : null}
@@ -290,6 +293,7 @@ function ProblemDetail({
   problem: ProblemView;
 }) {
   const { photos } = problem;
+  const seen = seenAt(problem, now);
   return (
     <>
       <header className="space-y-1">
@@ -306,7 +310,7 @@ function ProblemDetail({
         </h2>
         <p className="text-muted-foreground text-base break-words md:text-sm">
           {problem.buildingName}. {problemTime(problem.reportedAt, now)},
-          reported by {problem.reporter}.
+          reported by {problem.reporter}.{seen ? ` Sent late, ${seen}.` : ""}
         </p>
       </header>
 
@@ -388,8 +392,8 @@ function OpenActions({
     <form className="max-w-prose space-y-4" onSubmit={submit}>
       {handled && problem.handledSince ? (
         <p className="text-base font-medium break-words md:text-sm">
-          {problem.handledBy ?? "Somebody"} is handling this since{" "}
-          {problemTime(problem.handledSince, now)}
+          {problem.handledBy || "Somebody"} is handling this since{" "}
+          {timeInText(problem.handledSince, now)}
         </p>
       ) : null}
       <Field>
@@ -411,7 +415,7 @@ function OpenActions({
       </Field>
       <FieldError>{error}</FieldError>
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-        {handled && problem.handledBy === me ? null : (
+        {handled && me && problem.handledBy === me ? null : (
           <Button
             disabled={saving}
             onClick={() =>
@@ -449,8 +453,9 @@ function SortedAnswer({ now, problem }: { now: string; problem: ProblemView }) {
           <CircleCheck aria-hidden="true" className="text-success size-5" />
           Sorted
           {problem.resolvedAt
-            ? ` ${problemTime(problem.resolvedAt, now)}`
+            ? ` ${timeInText(problem.resolvedAt, now)}`
             : null}
+          {problem.resolvedBy ? ` by ${problem.resolvedBy}` : null}
         </p>
         {problem.resolutionNote ? (
           <p className="break-words whitespace-pre-line">
@@ -460,19 +465,27 @@ function SortedAnswer({ now, problem }: { now: string; problem: ProblemView }) {
       </div>
       <div>
         <h3 className="font-medium">What happened</h3>
-        <ol className="mt-2 space-y-2">
+        <ol aria-label="What happened" className="mt-2 space-y-2">
           <li>
             <span className="tabular-nums">
-              {problemTime(problem.reportedAt, now)}
+              {problemTime(problem.scannedAt ?? problem.reportedAt, now)}
             </span>
             : {reporter} reported it
           </li>
+          {problem.scannedAt ? (
+            <li>
+              <span className="tabular-nums">
+                {problemTime(problem.reportedAt, now)}
+              </span>
+              : The report arrived, sent late
+            </li>
+          ) : null}
           {problem.handledSince ? (
             <li>
               <span className="tabular-nums">
                 {problemTime(problem.handledSince, now)}
               </span>
-              : {problem.handledBy ?? "Somebody"} took it on
+              : {problem.handledBy || "Somebody"} took it on
             </li>
           ) : null}
           {problem.resolvedAt ? (
@@ -480,7 +493,7 @@ function SortedAnswer({ now, problem }: { now: string; problem: ProblemView }) {
               <span className="tabular-nums">
                 {problemTime(problem.resolvedAt, now)}
               </span>
-              : Marked as sorted
+              : {problem.resolvedBy || "Somebody"} marked it as sorted
             </li>
           ) : null}
         </ol>

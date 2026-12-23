@@ -29,6 +29,7 @@ import type { ProblemStatus } from "@/lib/janitorial/problems";
 import { toProblemViews } from "@/lib/janitorial/problems";
 import {
   handledProblem,
+  lateProblem,
   openProblem,
   sortedProblem,
   staffList,
@@ -55,7 +56,13 @@ const HALF_PAST_NINE = /^9:30\sam:/u;
 const ANN_TOOK_IT = /Ann Charles took it on/u;
 const FIRST_PHOTO = /^Photo 1 of 2, /u;
 const SECOND_PHOTO = /^Photo 2 of 2, /u;
-const SORTED_AT = /^Sorted 11:42\sam$/u;
+const SORTED_AT = /^Sorted 11:42\sam by Ann Charles$/u;
+const SENT_LATE =
+  /9:12\sam, reported by Maria Joseph\. Sent late, seen at 8:40\sam\./u;
+const SORTED_YESTERDAY = /^Sorted yesterday, 11:42\sam by Ann Charles$/u;
+const ARRIVED = /^9:12\sam: The report arrived, sent late$/u;
+const SAW_IT = /^8:40\sam: Maria Joseph reported it$/u;
+const ANN_SORTED = /^11:42\sam: Ann Charles marked it as sorted$/u;
 const MARIA = /9:12\sam, reported by Maria Joseph\./u;
 const VISITOR = /reported by a visitor/u;
 const PHOTO_COUNT = /2 photos/u;
@@ -257,6 +264,42 @@ describe("one report", () => {
     expect(
       screen.getByRole("link", { name: "Look in Sorted" })
     ).toHaveAttribute("href", "/janitor/problems?status=resolved&problem=gone");
+  });
+});
+
+describe("a report from yesterday", () => {
+  it("writes the day small inside the sentence", () => {
+    renderDesk({
+      problems: [{ ...sortedProblem, resolvedAt: "2027-01-11T15:42:00Z" }],
+      selectedId: sortedProblem.id,
+      status: "resolved",
+    });
+    expect(screen.getByText(SORTED_YESTERDAY)).toBeInTheDocument();
+  });
+});
+
+describe("a report that waited for signal", () => {
+  it("says so in the list and when it was seen in the report", () => {
+    renderDesk({ problems: [lateProblem], selectedId: lateProblem.id });
+    const list = screen.getByRole("region", { name: "New, 1" });
+    expect(within(list).getByRole("link")).toHaveTextContent("am, sent late");
+    expect(screen.getByText(SENT_LATE)).toBeInTheDocument();
+  });
+
+  it("keeps both times in the history, in the order they happened", () => {
+    renderDesk({
+      problems: [{ ...sortedProblem, scannedAt: lateProblem.scannedAt }],
+      selectedId: sortedProblem.id,
+      status: "resolved",
+    });
+    const steps = within(screen.getByRole("list", { name: "What happened" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(steps).toEqual([
+      expect.stringMatching(SAW_IT),
+      expect.stringMatching(ARRIVED),
+      expect.stringMatching(ANN_SORTED),
+    ]);
   });
 });
 

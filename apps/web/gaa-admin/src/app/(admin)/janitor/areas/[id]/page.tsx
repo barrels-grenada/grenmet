@@ -50,8 +50,10 @@ export const dynamic = "force-dynamic";
 
 export default async function JanitorAreaPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
   const areaId = Number(id);
@@ -80,6 +82,7 @@ export default async function JanitorAreaPage({
       building.id,
       area.id,
       sites.find((value) => value.id === building.siteId)?.code,
+      await searchParams,
       now
     ),
     // The API gives the signed label only to who manages shifts here.
@@ -307,16 +310,17 @@ export default async function JanitorAreaPage({
   );
 }
 
-/** How the area stands on the shift that runs now, or null without a shift. */
+/** How the area stands on the shift in the address, or else on the running one. */
 async function readToday(
   buildingId: number,
   areaId: number,
   site: string | undefined,
+  asked: Record<string, string | string[] | undefined>,
   now: string
 ) {
   if (!site) return null;
   const patterns = await getShiftPatterns(site, now);
-  const run = chosenRun(patterns, shiftsAround(patterns, now), {}, now);
+  const run = chosenRun(patterns, shiftsAround(patterns, now), asked, now);
   if (!run) return null;
   const { areas } = await getJanitorialShiftOverview({
     buildingId,

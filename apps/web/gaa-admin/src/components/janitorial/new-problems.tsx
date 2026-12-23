@@ -57,6 +57,7 @@ export function NewProblems({
                 </span>
                 <span className="block tabular-nums">
                   {problemTime(problem.reportedAt, now)}
+                  {problem.scannedAt ? ", sent late" : ""}
                 </span>
               </Link>
             </li>

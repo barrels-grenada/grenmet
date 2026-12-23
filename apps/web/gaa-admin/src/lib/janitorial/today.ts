@@ -5,6 +5,7 @@
 import type {
   JanitorialOverviewArea,
   JanitorialOverviewPerson,
+  JanitorialOverviewVisit,
   JanitorialShiftOverview,
   JanitorialShiftPattern,
 } from "@barrelsgd/api-client";
@@ -126,6 +127,15 @@ export function buildingHref(
   return `/janitor/today/${buildingId}${query}` as Route;
 }
 
+/** One area; a shift that does not run now is named in the address. */
+export function areaHref(areaId: number, run: ShiftRun): Route {
+  const query =
+    run.phase === "now"
+      ? ""
+      : `?${new URLSearchParams({ date: run.workDate, shift: String(run.patternId) })}`;
+  return `/janitor/areas/${areaId}${query}` as Route;
+}
+
 const HOUR = 60;
 const DAY = 24 * HOUR;
 
@@ -146,19 +156,46 @@ export function lateBy(minutes: number): string {
   return rest === 0 ? hours : `${hours} ${rest} min`;
 }
 
+/**
+ * When somebody was at the area. A scan without signal arrives later, so for
+ * that one the time on the label counts, not the time it arrived.
+ */
+export function visitTime(
+  visit: Pick<JanitorialOverviewVisit, "scannedAt" | "startedAt">
+): string {
+  return visit.scannedAt ?? visit.startedAt;
+}
+
+/** The last finished visit: when it was done, by whom, and if it came late. */
+function lastDone(area: JanitorialOverviewArea) {
+  return area.visits
+    .flatMap((visit) =>
+      visit.completedAt
+        ? [
+            {
+              at: visit.scannedAt ?? visit.completedAt,
+              late: visit.scannedAt !== null,
+              name: personName(visit),
+            },
+          ]
+        : []
+    )
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .at(-1);
+}
+
 /** What is known about the area on this shift, in one line. */
 export function areaFacts(area: JanitorialOverviewArea, now: string): string {
   const facts: (string | null)[] = [];
-  const cleaned = area.lastCompletedAt
-    ? `last done ${when(area.lastCompletedAt, now)}`
+  const done = lastDone(area);
+  const doneBy = done
+    ? `${when(done.at, now)} by ${done.name}${done.late ? " (sent late)" : ""}`
     : null;
-  const started = area.lastStartedAt
-    ? when(area.lastStartedAt, now)
-    : "this shift";
+  const open = area.visits.findLast((visit) => visit.completedAt === null);
   switch (area.status) {
     case "done":
       facts.push(
-        area.lastCompletedAt ? when(area.lastCompletedAt, now) : null,
+        doneBy,
         area.dueAt ? `next due ${when(area.dueAt, now)}` : null
       );
       break;
@@ -166,14 +203,14 @@ export function areaFacts(area: JanitorialOverviewArea, now: string): string {
       facts.push(
         area.dueAt ? `due ${when(area.dueAt, now)}` : null,
         rhythmText(area.rhythmMinutes),
-        cleaned
+        doneBy && `last done ${doneBy}`
       );
       break;
     case "late":
     case "unknown":
       facts.push(
         rhythmText(area.rhythmMinutes),
-        cleaned ?? "not done on this shift yet"
+        doneBy ? `last done ${doneBy}` : "not done on this shift yet"
       );
       break;
     case "missed":
@@ -183,17 +220,55 @@ export function areaFacts(area: JanitorialOverviewArea, now: string): string {
       facts.push("nobody is set for this area on this shift");
       break;
     case "under_way":
-      facts.push(`since ${started}`, cleaned);
+      facts.push(
+        open ? `${personName(open)} since ${when(visitTime(open), now)}` : null,
+        done ? `last done ${when(done.at, now)}` : null
+      );
       break;
     case "unfinished":
-      facts.push(`started ${started}, not marked as done`);
+      facts.push(
+        open
+          ? `started ${when(visitTime(open), now)} by ${personName(open)}`
+          : null,
+        "not marked as done"
+      );
       break;
     default:
       area.status satisfies never;
   }
-  if (area.sentLater) facts.push("sent later by the phone");
-  const text = facts.filter((fact) => fact !== null).join(", ");
+  return capital(facts.filter((fact) => fact !== null).join(", "));
+}
+
+export function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** How long a visit took, its photos, or why that is not known. */
+export function visitFacts(
+  visit: JanitorialOverviewVisit,
+  status: AreaStatus,
+  now: string
+): string {
+  const facts: string[] = [];
+  if (visit.scannedAt) {
+    facts.push(`sent late, arrived ${when(visit.startedAt, now)}`);
+  }
+  if (!visit.completedAt) {
+    facts.push(status === "under_way" ? "under way" : "not marked as done");
+  } else if (!visit.scannedAt) {
+    facts.push(
+      lasted(Date.parse(visit.completedAt) - Date.parse(visit.startedAt))
+    );
+  }
+  if (visit.photos > 0) facts.push(countOf(visit.photos, "photo", "photos"));
+  return capital(facts.join(", "));
+}
+
+function lasted(milliseconds: number): string {
+  const minutes = Math.floor(milliseconds / 60_000);
+  return minutes < 1
+    ? "less than a minute"
+    : countOf(minutes, "minute", "minutes");
 }
 
 /** Areas somebody is set for; the others have no plan to measure against. */

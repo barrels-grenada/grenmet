@@ -138,7 +138,7 @@ export default async function JanitorBuildingTodayPage({
                     <ul className="divide-border divide-y">
                       {shown.map((area) => (
                         <li key={area.areaId}>
-                          <AreaRow area={area} now={now} />
+                          <AreaRow area={area} now={now} run={run} />
                         </li>
                       ))}
                     </ul>

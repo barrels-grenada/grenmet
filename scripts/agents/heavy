@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Run a heavy command (tests, builds, installs, pushes) safely:
-#  - at most HEAVY_SLOTS (default 1) at once across all agents,
+#  - at most this machine's number of jobs at once across all agents: one whole
+#    number from 1 to 4 in ~/.config/heavy/slots. No file, or one that is a link,
+#    not ours or holds anything else, means 1. HEAVY_SLOTS wins, but where the file
+#    exists never above its number.
 #  - waits while MemAvailable < HEAVY_MIN_MB (default 3000),
 #  - runs inside the memory-capped systemd agents.slice, so a runaway job is
 #    killed by the kernel instead of crashing WSL,
@@ -21,7 +24,19 @@
 # for the slot says who holds it. A `while/until ... pgrep -f` wait is refused,
 # because the pattern matches the loop's own command line and never ends.
 set -u
-slots=${HEAVY_SLOTS:-1}
+# The number is read here, not from a login profile: agents' shells skip that, and
+# a job that thinks there is one slot holds up the line while the second is free.
+slots_file=${HOME:-}/.config/heavy/slots
+slots=1
+if [ -f "$slots_file" ] && [ ! -L "$slots_file" ] && [ -O "$slots_file" ]; then
+  text=$(head -c 64 "$slots_file" 2>/dev/null | tr '\0' '?')
+  [[ "$text" =~ ^[1-4]$ ]] && slots=$text
+fi
+if [[ "${HEAVY_SLOTS:-}" =~ ^[1-9][0-9]?$ ]]; then
+  if [ "$HEAVY_SLOTS" -lt "$slots" ] || { [ ! -e "$slots_file" ] && [ ! -L "$slots_file" ]; }; then
+    slots=$HEAVY_SLOTS
+  fi
+fi
 min_mb=${HEAVY_MIN_MB:-3000}
 max_s=${HEAVY_MAX_SECONDS:-3600}
 dir=${HEAVY_LOCK_DIR:-/tmp/heavy-slots}

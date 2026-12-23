@@ -96,7 +96,7 @@ describe("<Provenance>", () => {
         kind="forecast"
         now={NOW}
         source="GMS forecast"
-        status="accepted"
+        status="issued"
         time="2026-10-17T18:00"
       />
     );
@@ -119,7 +119,7 @@ describe("<Provenance>", () => {
         kind="forecast"
         now={new Date("2026-10-18T09:00:00Z")}
         source="GMS forecast"
-        status="accepted"
+        status="issued"
         time="2026-10-17T18:00"
         validTo="2026-10-18T05:00"
       />
@@ -135,7 +135,7 @@ describe("<Provenance>", () => {
         kind="forecast"
         now={NOW}
         source="GMS forecast"
-        status="accepted"
+        status="issued"
         time={minutesAgo(30)}
         validTo="2026-10-18T18:00"
       />

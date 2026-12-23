@@ -227,9 +227,9 @@ export function weekSummary(
           text: allClearSentence(),
         }
       : {
-          headline: "No alerts or warnings in effect",
+          headline: "No alerts or warnings this week",
           // Also true when the forecasts could not be read.
-          text: "There is no current GMS forecast to show.",
+          text: "There is no current public forecast to show.",
         };
   }
   const label = (tile: SectorTile) =>

@@ -218,8 +218,8 @@ src/app/
   sector says "No alert or warning impacts published for this sector", never
   "minimal". With nothing published, the card says the sectors can plan as
   normal only while a public forecast is in force (`hasForecastInForce`, the
-  desk briefing's rule); otherwise it says no alerts or warnings are in effect
-  and there is no current GMS forecast to show. Nothing is typed in the CMS.
+  desk briefing's rule); otherwise it says there are no alerts or warnings this week
+  and there is no current public forecast to show. Nothing is typed in the CMS.
   Tests: `placeholder-notice.test.tsx`, the "hero readings" block in
   `sky-hero-panels.test.tsx` and `data-sections.test.tsx` guard this.
 - **Home hero:** a card for the selected tab

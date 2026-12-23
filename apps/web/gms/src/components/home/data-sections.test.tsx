@@ -571,9 +571,9 @@ it.each([
   vi.mocked(fetchPublishedProducts).mockResolvedValue(result);
   await renderCard();
   const article = screen.getByRole("article");
-  expect(article).toHaveAccessibleName("No alerts or warnings in effect");
+  expect(article).toHaveAccessibleName("No alerts or warnings this week");
   expect(article).toHaveTextContent(
-    "There is no current GMS forecast to show."
+    "There is no current public forecast to show."
   );
   expect(article).not.toHaveTextContent("plan as normal");
 });

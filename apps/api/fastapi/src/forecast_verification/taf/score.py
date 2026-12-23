@@ -2,7 +2,7 @@
 
 import math
 from bisect import bisect_left
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
@@ -180,8 +180,11 @@ class Result:
     #: UTC hour in which validity began to the TAFs with a report, also of the start
     #: hours that were not asked for.
     tafs_by_start: Counter[int] = field(default_factory=Counter)
-    #: TAFs that added to each count of ``counted``.
-    contributors: Counter[tuple[object, ...]] = field(default_factory=Counter)
+    #: For each start hour, the TAFs that added to each count of ``counted``, also of
+    #: the start hours that were not asked for.
+    contributors: defaultdict[int, Counter[tuple[object, ...]]] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
 
     def counted(self) -> dict[tuple[object, ...], int]:
         """Slots behind each result that is shown, and behind each rate that is taken
@@ -207,14 +210,20 @@ class Result:
         }
         return found
 
-    def withhold(self, least: int) -> None:
-        """Empty every result that fewer than ``least`` TAFs stand behind.
+    def withhold(self, least: int, *, each_start: bool = False) -> None:
+        """Empty every result that fewer than ``least`` TAFs stand behind, or with
+        ``each_start`` fewer than that of any start hour that was used.
 
         The whole TAF is the sum of its projections, so what is withheld from one is
         not in the sum either."""
 
         def few(*key: object) -> bool:
-            return self.contributors[key] < least
+            behind = [
+                self.contributors[hour][key]
+                for hour, tafs in self.tafs_by_start.items()
+                if tafs
+            ]
+            return (min(behind, default=0) if each_start else sum(behind)) < least
 
         for span, tally in self.projections.items():
             for name in _MEASURES:
@@ -525,9 +534,10 @@ def score(
     TEMPO and PROB groups helped. ``light_rain`` off reads light rain in a TAF as no
     rain, for the rain score alone: give it a timeline of reports read the same way,
     and do not take the accuracy from it."""
-    result = Result()
+    # The other start hours are only counted: how many TAFs stand behind each result.
+    result, others = Result(), Result()
     tafs, result.tafs_unreadable = read_tafs(issued)
-    counted = result.counted()
+    counted = {True: result.counted(), False: others.counted()}
     for issued_at, taf in tafs:
         plan = _plan(taf, light_rain=light_rain)
         if plan is None or taf.valid_from is None:
@@ -536,15 +546,11 @@ def score(
         first = math.ceil(issued_at.timestamp() / SLOT_SECONDS)
         last = min(plan.end, slot_of(until))
         begins = taf.valid_from.hour
-        if start_hour not in (None, begins):
-            result.tafs_by_start[begins] += any(
-                slot in timeline.observed
-                for slot in range(max(plan.start, first), last)
-            )
-            continue
-        before = result.slots_observed
+        asked = start_hour in (None, begins)
+        into = result if asked else others
+        before = into.slots_observed
         _score_one(
-            result,
+            into,
             plan,
             timeline,
             first=first,
@@ -554,19 +560,21 @@ def score(
         )
         if light_rain:
             measure(
-                result.accuracy,
+                into.accuracy,
                 plan.prevailing,
                 [o for o in plan.overlays if use_groups or o.becoming],
                 timeline.observed,
                 first=first,
                 last=last,
             )
-        scored = result.slots_observed > before
-        result.tafs_scored += scored
+        scored = into.slots_observed > before
+        result.tafs_scored += scored and asked
         result.tafs_by_start[begins] += scored
-        now = result.counted()
-        result.contributors.update(key for key in now if now[key] > counted[key])
-        counted = now
+        now = into.counted()
+        result.contributors[begins].update(
+            key for key in now if now[key] > counted[asked][key]
+        )
+        counted[asked] = now
     return result
 
 

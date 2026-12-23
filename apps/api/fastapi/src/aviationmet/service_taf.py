@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -24,7 +24,7 @@ from src.iwxxm.aviation_rules import AviationIssue, validate_aviation
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
-from . import rendering_taf, transitions
+from . import rendering_taf, taf_in_force, transitions
 from .config import aviationmet_settings
 from .exceptions import SecondPersonError, TafNotFoundError, WarningConflictError
 from .models import Taf, TafMessageType, TafStatus
@@ -294,7 +294,9 @@ async def issue_taf(
     )
     if superseded is not None:
         transitions.supersede_taf(superseded)
-        taf.delta = delta_against(superseded, taf)
+        # A cancellation has no forecast to compare with.
+        if superseded.message_type != TafMessageType.CANCELLATION.value:
+            taf.delta = delta_against(superseded, taf)
     taf.issued_text = rendering_taf.render_taf(taf, now=utc_now())
     await session.flush()
     return taf
@@ -309,14 +311,20 @@ async def amend_taf(
     reason: str,
 ) -> Taf:
     """Draft an AMD of an issued TAF: a copy that supersedes it once issued. The
-    copy goes through the check and issue like any draft (two-person rule)."""
+    copy goes through the check and issue like any draft (two-person rule).
+
+    A cancelled TAF too, or its aerodrome would have none until the next routine one:
+    the copy then supersedes the cancellation."""
     old = await get_taf(
         session, organisation_id=organisation_id, taf_id=taf_id, lock=True
     )
+    forecast = old.forecast
+    if old.status == TafStatus.CANCELLED.value:
+        old = await _cancellation_of(session, old)
+    elif old.message_type == TafMessageType.CANCELLATION.value:
+        raise WarningConflictError("Amend the TAF that was cancelled")
     if old.status != TafStatus.ISSUED.value:
         raise WarningConflictError("Only an issued TAF can be amended")
-    if old.message_type == TafMessageType.CANCELLATION.value:
-        raise WarningConflictError("A cancellation cannot be amended")
     _require_not_ended(old)
     open_one = await session.scalar(
         select(Taf.id).where(
@@ -338,12 +346,26 @@ async def amend_taf(
         aerodrome=old.aerodrome,
         valid_from=start,
         valid_to=old.valid_to,
-        forecast=old.forecast,
+        forecast=forecast,
     )
     _require_window(taf)
     session.add(taf)
     await session.flush()
     return taf
+
+
+async def _cancellation_of(session: AsyncSession, taf: Taf) -> Taf:
+    cnl = await session.scalar(
+        select(Taf)
+        .where(
+            Taf.supersedes_id == taf.id,
+            Taf.message_type == TafMessageType.CANCELLATION.value,
+        )
+        .with_for_update()
+    )
+    if cnl is None:
+        raise TafNotFoundError()
+    return cnl
 
 
 async def cancel_taf(
@@ -374,37 +396,21 @@ def forecast_of(taf: Taf) -> TafForecast | None:
     return TafForecast.model_validate(taf.forecast) if taf.forecast else None
 
 
-async def latest_issued_for_gmspro(
+async def in_force_for_gmspro(
     session: AsyncSession, *, aerodrome: str | None = None
 ) -> Sequence[Taf]:
-    """The current issued TAF or AMD per aerodrome of the issuing organisation.
-
-    Only status ``issued`` (never draft, checked, cancelled, superseded or
-    discarded). A TAF or AMD whose validity has ended is not current. Per
-    aerodrome the newest issued message wins; when that is a CNL the aerodrome
-    has nothing. Only the organisation named by
+    """The TAF or AMD in force at each aerodrome of the issuing organisation
+    (``taf_in_force``): never a draft, a TAF that has not begun or has ended, or
+    anything a later message replaced or cancelled. Only the organisation named by
     ``AVIATIONMET_ISSUER_ORGANISATION_ID``: another tenant's TAFs are never
     shown as GMS's, and with the setting empty nothing is returned. ``aerodrome``
     narrows the query to one ICAO indicator (the public summary route reads TGPY)."""
     issuer = aviationmet_settings.AVIATIONMET_ISSUER_ORGANISATION_ID.strip()
     if not issuer:
         return []
-    cnl = TafMessageType.CANCELLATION.value
-    query = (
-        select(Taf)
-        .where(
-            Taf.organisation_id == issuer,
-            Taf.status == TafStatus.ISSUED.value,
-            Taf.issued_at.is_not(None),
-            or_(Taf.message_type == cnl, Taf.valid_to > utc_now()),
-        )
-        .distinct(Taf.aerodrome)
-        .order_by(Taf.aerodrome, Taf.issued_at.desc(), Taf.id)
+    return await taf_in_force.in_force(
+        session, organisation_id=issuer, aerodrome=aerodrome
     )
-    if aerodrome is not None:
-        query = query.where(Taf.aerodrome == aerodrome)
-    rows = (await session.scalars(query)).all()
-    return [taf for taf in rows if taf.message_type != cnl]
 
 
 def iwxxm_source_text(taf: Taf) -> str:

@@ -369,12 +369,12 @@ async def test_cnl_cancels_an_issued_taf_and_is_archived(
         TAFS, headers=world.h(world.forecaster), params={"message_type": "CNL"}
     )
     assert only_cnl.json()["count"] == 1
-    # A cancelled TAF cannot be cancelled or amended again.
-    for step, payload in (("cancel", {"reason": "x"}), ("amend", {"reason": "x"})):
-        again = await async_client.post(
-            f"{TAFS}/{original}/{step}", headers=world.h(world.forecaster), json=payload
-        )
-        assert again.status_code == 409, again.text
+    again = await async_client.post(
+        f"{TAFS}/{original}/cancel",
+        headers=world.h(world.forecaster),
+        json={"reason": "x"},
+    )
+    assert again.status_code == 409, again.text
 
 
 async def test_a_draft_cannot_be_cancelled_or_amended(
@@ -442,7 +442,8 @@ async def test_validation_refuses_bad_forecasts(
         assert response.status_code == 422, (changes, response.text)
 
     # The page refuses the same ones (taf.test.ts in gaa-admin).
-    for code in ("CNL", "NIL", "RAIN", "TEMPO", "VC", "-NSW", "-", "TSRAGRSNGS"):
+    bad = "CNL NIL RAIN TEMPO VC SH -SH VCFZ MI -NSW - TSRAGRSNGS"
+    for code in bad.split():
         odd = _body()
         odd["forecast"]["base"]["weather"] = [code]
         refused = await async_client.post(TAFS, headers=h, json=odd)
@@ -464,9 +465,9 @@ async def test_validation_refuses_bad_forecasts(
 
 async def test_the_weather_groups_a_forecaster_writes_are_accepted() -> None:
     """The page accepts the same ones (taf.test.ts in gaa-admin)."""
-    codes = "-RA SHRA +TSRA -TSRAGR TS VCSH VCTS BR HZ FG BCFG MIFG DZ RADZ NSW SQ FC"
+    codes = "-RA SHRA +TSRA -TSRAGR TS VCSH VCTS BR HZ FG BCFG MIFG DZ RADZ SQ FC"
     begins = datetime(2026, 12, 18, 12, tzinfo=UTC)
-    for code in codes.split():
+    for code in [*codes.split(), "NSW", "NSC"]:
         base = {"wind_speed_kt": 10, "visibility_m": 4000, "weather": [code]}
         taf = TafUpdate.model_validate(
             {

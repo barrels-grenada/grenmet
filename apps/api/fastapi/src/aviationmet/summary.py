@@ -62,7 +62,7 @@ async def public_weather(
 async def _current_taf(
     session: AsyncSession, now: datetime
 ) -> AerodromeReportPublic | None:
-    rows = await service_taf.latest_issued_for_gmspro(session, aerodrome=AERODROME)
+    rows = await service_taf.in_force_for_gmspro(session, aerodrome=AERODROME)
     for taf in rows:
         if taf.issued_at is not None and taf.valid_to > now:
             return AerodromeReportPublic(

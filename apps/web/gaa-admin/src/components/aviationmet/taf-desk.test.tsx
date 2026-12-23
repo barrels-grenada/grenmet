@@ -24,6 +24,8 @@ import { TafDesk } from "./taf-desk";
 const RE_ROW = /TAF TGPY/u;
 const RE_MORE = /More TAFs exist/u;
 const RE_DENIED = /TAF access needed/u;
+const RE_GONE = /TAF TGPY Cancelled/u;
+const RE_NOTHING_SENT = /Nothing was sent/u;
 const RE_ADVICE = /Findings are advice/u;
 const RE_NO_FINDINGS = /Coding check: no findings/u;
 const RE_NOT_AVAILABLE = /Coding check: not available/u;
@@ -429,15 +431,101 @@ describe("TafDesk in force", () => {
 
   it("speaks of more TAFs in force only while an older one could still run", async () => {
     issuedCount = 90;
-    rows = [issued("current", -3), issued("ended", -30)];
+    // The last one shown has ended. What came before it began at most 24 hours after
+    // it was drafted, so it has ended too once 48 hours have passed.
+    for (const [drafted, note] of [
+      [-49, 0],
+      [-40, 1],
+    ] as const) {
+      rows = [
+        issued("current", -3),
+        issued("ended", -30, { created_at: hour(drafted) }),
+      ];
+      renderDesk();
+      await screen.findByRole("region", { name: "In force" });
+      expect(section("In force").queryAllByText(RE_MORE)).toHaveLength(note);
+      cleanup();
+    }
+  });
+
+  it("offers to amend a cancelled TAF, or there would be none until the next one", async () => {
+    rows = [
+      issued("cnl", -3, { message_type: "CNL", supersedes_id: "gone" }),
+      issued("gone", -3, { status: "cancelled" }),
+      issued("older", -9),
+    ];
+    server.use(
+      record("gone/amend", () =>
+        HttpResponse.json(taf({ id: "older" }), { status: 201 })
+      )
+    );
+    renderDesk();
+    await screen.findByText("No TAFs in force");
+    fireEvent.click(section("Recent").getByRole("button", { name: RE_GONE }));
+    await screen.findByText("TAF TGPY gone=");
+    expect(screen.queryByRole("button", { name: "Cancel TAF" })).toBeNull();
+    fireEvent.change(await screen.findByLabelText("Amendment reason"), {
+      target: { value: "Runway open" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Amend this TAF" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]?.url).toContain("/tafs/gone/amend");
+  });
+
+  it("sends nothing for a TAF that someone else replaced meanwhile", async () => {
+    const act = async () => {
+      fireEvent.change(await screen.findByLabelText("Amendment reason"), {
+        target: { value: "Wind changed" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Amend this TAF" }));
+      return screen.findByText(RE_NOTHING_SENT);
+    };
+    const cancel = async () => {
+      fireEvent.change(await screen.findByLabelText("Cancellation reason"), {
+        target: { value: "Issued in error" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Cancel TAF" }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Confirm cancel" })
+      );
+      return screen.findByText(RE_NOTHING_SENT);
+    };
+    server.use(
+      record("mine/amend", () => HttpResponse.json(taf(), { status: 201 })),
+      record("mine/cancel", () => HttpResponse.json(taf(), { status: 201 }))
+    );
+    for (const step of [act, cancel]) {
+      rows = [issued("mine", -9)];
+      renderDesk();
+      await screen.findByRole("region", { name: "In force" });
+      fireEvent.click(section("In force").getByRole("button"));
+      await screen.findByText("TAF TGPY mine=");
+      rows = [issued("theirs", -3), ...rows];
+      expect(await step()).toBeInTheDocument();
+      expect(posts).toEqual([]);
+      cleanup();
+    }
+  });
+
+  it("sends nothing when the lists cannot be read again", async () => {
+    rows = [issued("mine", -3)];
+    server.use(
+      record("mine/amend", () => HttpResponse.json(taf(), { status: 201 }))
+    );
     renderDesk();
     await screen.findByRole("region", { name: "In force" });
-    expect(section("In force").queryByText(RE_MORE)).toBeNull();
-    cleanup();
-    rows = [issued("current", -3)];
-    renderDesk();
-    await screen.findByRole("region", { name: "In force" });
-    expect(section("In force").getByText(RE_MORE)).toBeInTheDocument();
+    fireEvent.click(section("In force").getByRole("button"));
+    fireEvent.change(await screen.findByLabelText("Amendment reason"), {
+      target: { value: "Wind changed" },
+    });
+    server.use(
+      http.get(`${API}/tafs`, () => HttpResponse.json({}, { status: 500 }))
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Amend this TAF" }));
+    expect(
+      await screen.findByText("The TAFs could not be loaded.")
+    ).toBeInTheDocument();
+    expect(posts).toEqual([]);
   });
 
   it("brings an opened TAF into view when it stands below the screen", async () => {

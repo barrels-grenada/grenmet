@@ -256,7 +256,8 @@ async def issue_taf(*, session: SessionDep, org: Issuer, taf_id: str) -> Any:
     description=(
         "Creates an AMD draft copied from the issued TAF, owned by the caller, "
         "with the reason. Edit, check and issue it as any draft. One open "
-        "amendment per TAF (409); only an issued TAF that has not ended."
+        "amendment per TAF (409); only an issued or cancelled TAF that has not "
+        "ended. The amendment of a cancelled TAF replaces the cancellation."
     ),
     operation_id="aviationmetAmendTaf",
     responses=WRITE_ERRORS,

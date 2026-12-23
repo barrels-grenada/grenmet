@@ -27,9 +27,10 @@ _WEATHER = re.compile(r"^[-+]?[A-Z]{2,8}$")
 
 
 def _is_weather(code: str) -> bool:
-    """A weather group of the coding rules, or ``NSW``. The page has the same rule
-    (``WEATHER`` in gaa-admin's ``lib/aviationmet/taf.ts``)."""
-    return code == "NSW" or is_weather(code)
+    """A weather group of the coding rules, ``NSW``, or ``NSC``, for which a TAF has no
+    other field. The page has the same rule (``WEATHER`` in gaa-admin's
+    ``lib/aviationmet/taf.ts``)."""
+    return code in {"NSW", "NSC"} or is_weather(code)
 
 
 def _hour(moment: datetime) -> datetime:

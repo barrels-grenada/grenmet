@@ -108348,7 +108348,7 @@
           "aviationmet"
         ],
         "summary": "Amend an issued TAF (AMD)",
-        "description": "Creates an AMD draft copied from the issued TAF, owned by the caller, with the reason. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued TAF that has not ended.",
+        "description": "Creates an AMD draft copied from the issued TAF, owned by the caller, with the reason. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued or cancelled TAF that has not ended. The amendment of a cancelled TAF replaces the cancellation.",
         "operationId": "aviationmetAmendTaf",
         "security": [
           {
@@ -108715,8 +108715,8 @@
         "tags": [
           "aviationmet"
         ],
-        "summary": "Latest issued TAF per aerodrome (GMS Pro)",
-        "description": "The most recently issued TAF or AMD of each aerodrome, issued messages only. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
+        "summary": "TAF in force per aerodrome (GMS Pro)",
+        "description": "The TAF or AMD in force at each aerodrome. One that was issued ahead appears when it begins. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
         "operationId": "aviationmetGmsProLatestTafs",
         "security": [
           {

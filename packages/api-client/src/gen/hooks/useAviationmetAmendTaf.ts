@@ -67,7 +67,7 @@ export function aviationmetAmendTafMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/aviationmet/org/tafs/{taf_id}/amend`
- * @description Creates an AMD draft copied from the issued TAF, owned by the caller, with the reason. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued TAF that has not ended.
+ * @description Creates an AMD draft copied from the issued TAF, owned by the caller, with the reason. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued or cancelled TAF that has not ended. The amendment of a cancelled TAF replaces the cancellation.
  * @summary Amend an issued TAF (AMD)
  */
 export function useAviationmetAmendTaf<TContext>(

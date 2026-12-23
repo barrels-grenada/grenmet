@@ -22,7 +22,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useState } from "react";
-import type { TafAccess } from "@/lib/aviationmet/taf";
+import type { TafAccess, TafPlace, TafPlaces } from "@/lib/aviationmet/taf";
 import {
   amendRule,
   cancelRule,
@@ -76,12 +76,12 @@ export function timeline(
 function Summary({
   me,
   now,
-  replaced,
+  place,
   taf,
 }: {
   me: string | null;
   now: Date;
-  replaced: boolean;
+  place: TafPlace | undefined;
   taf: TafPublic;
 }) {
   // Once issued the text can no longer change, so its findings are no longer shown.
@@ -92,7 +92,7 @@ function Summary({
         <h2 className="text-base font-medium">
           {taf.message_type} {taf.aerodrome}
         </h2>
-        <p className="text-sm">{statusLabel(taf, now, replaced)}</p>
+        <p className="text-sm">{statusLabel(taf, now, place)}</p>
         <p className="text-muted-foreground text-xs">
           {formatDesk(taf.valid_from)} to {formatDesk(taf.valid_to)}
         </p>
@@ -297,30 +297,36 @@ function ReasonForm({
 }
 
 function AmendControls({
+  busy,
   headers,
   onAmended,
   options,
+  send,
   taf,
 }: {
+  busy: boolean;
   headers: Headers;
   onAmended: (id: string) => void;
   options: Options;
+  send: (action: () => void) => void;
   taf: TafPublic;
 }) {
   const amend = useAviationmetAmendTaf();
   return (
     <ReasonForm
       action="Amend this TAF"
-      busy={amend.isPending}
+      busy={busy || amend.isPending}
       id="amend-reason"
       label="Amendment reason"
       onSubmit={(reason) =>
-        amend.mutate(
-          { body: { reason }, headers, path: { taf_id: taf.id } },
-          {
-            onError: options.onError,
-            onSuccess: (draft) => onAmended(draft.id),
-          }
+        send(() =>
+          amend.mutate(
+            { body: { reason }, headers, path: { taf_id: taf.id } },
+            {
+              onError: options.onError,
+              onSuccess: (draft) => onAmended(draft.id),
+            }
+          )
         )
       }
       variant="outline"
@@ -329,12 +335,16 @@ function AmendControls({
 }
 
 function CancelControls({
+  busy,
   headers,
   options,
+  send,
   taf,
 }: {
+  busy: boolean;
   headers: Headers;
   options: Options;
+  send: (action: () => void) => void;
   taf: TafPublic;
 }) {
   const cancel = useAviationmetCancelTaf();
@@ -343,7 +353,7 @@ function CancelControls({
     <>
       <ReasonForm
         action="Cancel TAF"
-        busy={cancel.isPending}
+        busy={busy || cancel.isPending}
         id="cancel-reason"
         label="Cancellation reason"
         onSubmit={setReason}
@@ -366,13 +376,15 @@ function CancelControls({
             <AlertDialogAction
               disabled={cancel.isPending}
               onClick={() =>
-                cancel.mutate(
-                  {
-                    body: { reason: reason ?? "" },
-                    headers,
-                    path: { taf_id: taf.id },
-                  },
-                  options
+                send(() =>
+                  cancel.mutate(
+                    {
+                      body: { reason: reason ?? "" },
+                      headers,
+                      path: { taf_id: taf.id },
+                    },
+                    options
+                  )
                 )
               }
             >
@@ -385,29 +397,37 @@ function CancelControls({
   );
 }
 
+/** The TAFs the desk has read, and where each issued one stands. */
+export interface TafView {
+  places: TafPlaces;
+  tafs: TafPublic[];
+}
+
 export interface TafPanelProps {
   access: TafAccess;
-  /** A replaced TAF is history: amending it would put it back in place of the later one. */
-  isReplaced: (taf: TafPublic) => boolean;
   me: string | null;
   now: Date;
   onChanged: () => void;
   onOpen: (id: string) => void;
   organisationId: string;
+  /** The lists as they are now, or null when they cannot be read. */
+  readAgain: () => Promise<TafView | null>;
   renderEditor: (taf: TafPublic, done: () => void) => React.ReactNode;
   tafId: string;
+  view: TafView;
 }
 
 export function TafPanel({
   access,
-  isReplaced,
   me,
   now,
   onChanged,
   onOpen,
   organisationId,
+  readAgain,
   renderEditor,
   tafId,
+  view,
 }: TafPanelProps) {
   const headers = { "X-Barrels-Organisation": organisationId };
   const query = useAviationmetGetTaf(
@@ -417,6 +437,7 @@ export function TafPanel({
   const [message, setMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [reading, setReading] = useState(false);
   const panel = useInView(query.data !== undefined);
 
   if (query.isPending) return <p role="status">Loading TAF…</p>;
@@ -431,7 +452,6 @@ export function TafPanel({
     );
   }
   const taf = query.data;
-  const replaced = isReplaced(taf);
 
   function reload() {
     setMessage(null);
@@ -448,13 +468,30 @@ export function TafPanel({
     onSuccess: reload,
   };
 
+  /** Someone else may have issued a TAF since the lists were read. */
+  async function send(rule: typeof amendRule, action: () => void) {
+    setReading(true);
+    const latest = await readAgain();
+    setReading(false);
+    // The desk itself says so when the lists cannot be read.
+    if (latest === null) return;
+    if (rule(taf, latest.places, latest.tafs)) {
+      action();
+      return;
+    }
+    setConflict(true);
+    setMessage(
+      "Nothing was sent: this TAF was replaced or cancelled after you opened it."
+    );
+  }
+
   return (
     <section
       aria-label="TAF detail"
       className="scroll-mt-20 space-y-4"
       ref={panel}
     >
-      <Summary me={me} now={now} replaced={replaced} taf={taf} />
+      <Summary me={me} now={now} place={view.places.get(taf.id)} taf={taf} />
       {taf.status === "draft" || taf.status === "checked" ? (
         <ReviewControls
           access={access}
@@ -467,19 +504,27 @@ export function TafPanel({
         />
       ) : null}
       {editing ? renderEditor(taf, reload) : null}
-      {access.canAmend && !replaced && amendRule(taf, now) ? (
+      {access.canAmend && amendRule(taf, view.places, view.tafs) ? (
         <AmendControls
+          busy={reading}
           headers={headers}
           onAmended={(id) => {
             onChanged();
             onOpen(id);
           }}
           options={options}
+          send={(action) => send(amendRule, action)}
           taf={taf}
         />
       ) : null}
-      {access.canCancel && !replaced && cancelRule(taf, now) ? (
-        <CancelControls headers={headers} options={options} taf={taf} />
+      {access.canCancel && cancelRule(taf, view.places) ? (
+        <CancelControls
+          busy={reading}
+          headers={headers}
+          options={options}
+          send={(action) => send(cancelRule, action)}
+          taf={taf}
+        />
       ) : null}
       {message ? (
         <div className="text-destructive text-sm" role="alert">

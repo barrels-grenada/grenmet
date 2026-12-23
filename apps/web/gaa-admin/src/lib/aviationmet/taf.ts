@@ -133,7 +133,7 @@ const ICAO = /^[A-Z]{4}$/u;
 const DIGITS = /^\d+$/u;
 /** The weather groups the API accepts (`_is_weather` in aviationmet's schemas_taf.py). */
 const WEATHER =
-  /^(?=[-+]?[A-Z]{2,8}$)(?:NSW|(?:[-+]|VC)?(?=[A-Z])(?:MI|BC|PR|DR|BL|SH|TS|FZ)?(?:(?:DZ|RA|SN|SG|PL|GR|GS|UP)+|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)?)$/u;
+  /^(?=[-+]?[A-Z]{2,8}$)(?:NS[WC]|VCSH|(?:[-+]|VC)?(?:TS|(?:MI|BC|PR|DR|BL|SH|TS|FZ)?(?:(?:DZ|RA|SN|SG|PL|GR|GS|UP)+|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)))$/u;
 const SPLIT = /[\s,]+/u;
 const CLOUD = /^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?$/u;
 
@@ -559,62 +559,74 @@ export function issueRule(
   return { allowed: true };
 }
 
-function open(taf: TafPublic, now: Date): boolean {
+/** Where an issued message stands among the others of its aerodrome. */
+export type TafPlace = "in-force" | "next" | "replaced";
+export type TafPlaces = ReadonlyMap<string, TafPlace>;
+
+/** A later end first; of one end the message issued last. Never a tie. */
+function byPlace(a: TafPublic, b: TafPublic): number {
   return (
-    taf.status === "issued" &&
-    taf.message_type !== "CNL" &&
-    new Date(taf.valid_to) > now
+    Date.parse(b.valid_to) - Date.parse(a.valid_to) ||
+    Date.parse(b.issued_at ?? "") - Date.parse(a.issued_at ?? "") ||
+    (a.id < b.id ? -1 : 1)
   );
 }
 
-/** Only an issued TAF or AMD that has not ended can be amended. */
-export function amendRule(taf: TafPublic, now: Date): boolean {
-  return open(taf, now);
+/**
+ * The one rule for which TAF is in force (`aviationmet/taf_in_force.py` in the API;
+ * both are tested with the same table). TAFs overlap. Messages with one end of validity
+ * are one TAF in its versions, for an amendment keeps the end, and that TAF began 24
+ * hours before it, whatever start an amendment has. In force is the begun TAF that ends
+ * last, in the version issued last. A cancellation in that place means none.
+ */
+export function placesOf(tafs: Iterable<TafPublic>, now: Date): TafPlaces {
+  const issued = [...tafs].filter(
+    (taf) => taf.status === "issued" && new Date(taf.valid_to) > now
+  );
+  const places = new Map<string, TafPlace>();
+  const taken = new Set<string>();
+  for (const taf of issued.sort(byPlace)) {
+    const begun = Date.parse(taf.valid_to) - VALIDITY_MS <= now.getTime();
+    // One begun TAF for each aerodrome, and one version of each that is to come.
+    const seat = `${taf.aerodrome} ${begun ? "now" : Date.parse(taf.valid_to)}`;
+    const place = begun ? "in-force" : "next";
+    places.set(taf.id, taken.has(seat) ? "replaced" : place);
+    taken.add(seat);
+  }
+  return places;
 }
 
-/** Only an issued TAF or AMD that has not ended can be cancelled. */
-export function cancelRule(taf: TafPublic, now: Date): boolean {
-  return open(taf, now);
+function standing(id: string, places: TafPlaces): boolean {
+  const place = places.get(id);
+  return place === "in-force" || place === "next";
+}
+
+/** A TAF or AMD that is in force or will be. Only that one can be cancelled. */
+export function cancelRule(taf: TafPublic, places: TafPlaces): boolean {
+  if (taf.status !== "issued" || taf.message_type === "CNL") return false;
+  return standing(taf.id, places);
+}
+
+/**
+ * It can be amended too. So can a cancelled TAF while its cancellation stands, or the
+ * aerodrome would have none until the next routine TAF.
+ */
+export function amendRule(
+  taf: TafPublic,
+  places: TafPlaces,
+  tafs: Iterable<TafPublic>
+): boolean {
+  if (taf.status !== "cancelled") return cancelRule(taf, places);
+  return [...tafs].some(
+    (other) =>
+      other.message_type === "CNL" &&
+      other.supersedes_id === taf.id &&
+      standing(other.id, places)
+  );
 }
 
 export function canEditDraft(taf: TafPublic, me: string | null): boolean {
   return taf.status === "draft" && me !== null && taf.drafted_by === me;
-}
-
-function started(taf: TafPublic, now: Date): boolean {
-  return new Date(taf.valid_from) <= now;
-}
-
-function beganLater(a: TafPublic, b: TafPublic): boolean {
-  const byStart = Date.parse(a.valid_from) - Date.parse(b.valid_from);
-  if (byStart !== 0) return byStart > 0;
-  return Date.parse(a.issued_at ?? "") > Date.parse(b.issued_at ?? "");
-}
-
-/**
- * Whether a later message has replaced this TAF. A TAF is made every six hours for
- * 24 hours, so they overlap: at each aerodrome only the one that began last is in
- * force. A cancellation in its place leaves none.
- */
-export function isReplaced(
-  taf: TafPublic,
-  all: Iterable<TafPublic>,
-  now: Date
-): boolean {
-  if (!(open(taf, now) && started(taf, now))) return false;
-  for (const other of all) {
-    if (
-      other.id !== taf.id &&
-      other.aerodrome === taf.aerodrome &&
-      other.status === "issued" &&
-      started(other, now) &&
-      new Date(other.valid_to) > now &&
-      beganLater(other, taf)
-    ) {
-      return true;
-    }
-  }
-  return false;
 }
 
 export type TafSection = "waiting" | "issued" | "upcoming" | "recent";
@@ -622,21 +634,21 @@ export type TafSection = "waiting" | "issued" | "upcoming" | "recent";
 export function sectionOf(
   taf: TafPublic,
   now: Date,
-  replaced = false
+  places: TafPlaces
 ): TafSection {
   if (taf.status === "draft" || taf.status === "checked") {
     return new Date(taf.valid_to) > now ? "waiting" : "recent";
   }
-  if (replaced || !open(taf, now)) return "recent";
-  return started(taf, now) ? "issued" : "upcoming";
+  if (!cancelRule(taf, places)) return "recent";
+  return places.get(taf.id) === "next" ? "upcoming" : "issued";
 }
 
 export function statusLabel(
   taf: TafPublic,
   now: Date,
-  replaced = false
+  place?: TafPlace
 ): string {
-  if (replaced) return "Replaced by a later TAF";
+  if (place === "replaced") return "Replaced by a later TAF";
   switch (taf.status) {
     case "draft":
       return "Draft, waiting for a check";

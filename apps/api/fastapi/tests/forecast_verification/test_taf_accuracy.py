@@ -529,6 +529,66 @@ def test_a_rate_over_part_of_the_hours_needs_enough_tafs_for_that_part(
     assert [rate is None for rate in narrow] == [least == 10] * 4
 
 
+def test_the_least_number_holds_for_each_element_and_start_hour() -> None:
+    """Ten TAFs from 00Z and ten from 12Z, but nine of the latter saw no visibility."""
+    issued, sent = [], []
+    for day in range(10):
+        for hour in (0, 12):
+            begin = START + timedelta(days=day, hours=hour)
+            at = begin - timedelta(hours=2)
+            end = begin + timedelta(hours=24)
+            period = f"{begin:%d%H}/{end:%d%H}"
+            issued.append(IssuedTaf(at, f"TAF TGPY {at:%d%H%M}Z {period} {FAIR}"))
+    # The TAF from 12Z on the last day alone is seen for longer than the one before it.
+    blind = FAIR.replace("9999", "////")
+    for hour in range(24 * 10 + 12):
+        at = START + timedelta(hours=hour)
+        seen = FAIR if at.hour < 12 or hour >= 24 * 9 else blind
+        sent.append(ReportText(at, f"METAR TGPY {at:%d%H%M}Z {seen}", issued_at=at))
+
+    def visibility(start_hour: int | None, *, each_start: bool) -> int:
+        found = taf_service.score_texts(
+            issued, sent, until=START + timedelta(days=30), start_hour=start_hour
+        )
+        assert dict(found.tafs_by_start) == {0: 10, 12: 10}
+        found.withhold(10, each_start=each_start)
+        first = found.projections[(0, 3)]
+        assert first.ceiling.total() == found.tafs_scored * 3 * 12
+        return first.visibility.total()
+
+    assert visibility(None, each_start=False) == 11 * 3 * 12
+    # From 00Z ten TAFs stand behind it, from 12Z one: neither is given alone.
+    assert visibility(0, each_start=False) == 10 * 3 * 12
+    assert visibility(0, each_start=True) == 0
+    assert visibility(12, each_start=True) == 0
+
+
+def test_a_duplicate_that_says_nothing_does_not_replace_a_report() -> None:
+    def scored(*blank: str) -> score.Result:
+        taf = IssuedTaf(
+            START - timedelta(hours=1), f"TAF TGPY 172300Z 1800/1824 {FAIR}"
+        )
+        reports = []
+        for hour in range(-2, 24):
+            at = START + timedelta(hours=hour)
+            later = at + timedelta(minutes=5)
+            whole = f"METAR TGPY {at:%d%H%M}Z {FAIR}"
+            reports.append(ReportText(at, whole, issued_at=at))
+            # Sent after it, so it stands behind it in the list.
+            reports += [ReportText(at, text, issued_at=later) for text in blank]
+        return taf_service.score_texts([taf], reports, until=START + timedelta(days=2))
+
+    alone = scored()
+    assert alone.slots_observed == 24 * 12
+    assert alone.skill["visibility"].slots == 24 * 12
+    nothing = "METAR TGPY 180000Z AUTO /////KT //// // ////// //// Q////"
+    for blank in ("", "METAR TGPY 180000Z NIL", nothing):
+        found = scored(blank)
+        assert found.slots_observed == alone.slots_observed
+        assert found.skill == alone.skill
+        assert found.reports_unreadable == 26
+
+
 def test_enough_tafs_are_shown_as_they_are() -> None:
     found, same = (_month([FAIR] * 11) for _ in range(2))
     found.withhold(10)

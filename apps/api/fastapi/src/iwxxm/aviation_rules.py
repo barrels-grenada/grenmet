@@ -59,9 +59,12 @@ WEATHER = re.compile(
 
 
 def is_weather(token: str) -> bool:
-    """A present weather group. ``VC`` alone is a prefix that says nothing."""
+    """A present weather group. Without a phenomenon only TS, VCTS and VCSH say
+    anything (``_check_weather``): a bare SH or VC does not."""
     match = WEATHER.match(token)
-    return match is not None and bool(match["desc"] or match["ph"])
+    if match is None:
+        return False
+    return bool(match["ph"]) or match["desc"] == "TS" or token == "VCSH"
 
 
 RECENT = re.compile(

@@ -20,6 +20,7 @@ type CapEmergencyPublishAlertResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
+  "409": ApiError;
   "422": ValidationErrorResponse;
 };
 

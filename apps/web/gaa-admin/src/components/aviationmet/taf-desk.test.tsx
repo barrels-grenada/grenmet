@@ -1,19 +1,39 @@
 import { configureApiClient } from "@barrelsgd/api-client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
+import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { TafDesk } from "./taf-desk";
 
 const RE_ROW = /TAF TGPY/u;
+const RE_AMENDMENT = /AMD TGPY/u;
+const RE_MORE = /More TAFs exist/u;
 const RE_DENIED = /TAF access needed/u;
+const RE_GONE = /TAF TGPY Cancelled/u;
+const RE_NOTHING_SENT = /Nothing was sent/u;
+const RE_TAKEN_IN =
+  /Changes that were complete at 1037Z 23 Dec .* are now part of the base forecast/u;
 const RE_ADVICE = /Findings are advice/u;
 const RE_NO_FINDINGS = /Coding check: no findings/u;
 const RE_NOT_AVAILABLE = /Coding check: not available/u;
@@ -24,6 +44,8 @@ const RE_CHANGED = /changed since you read it/u;
 const RE_LATE = /Issuing now is late/u;
 const RE_VALID_START = /00, 06, 12 or 18Z exactly/u;
 const RE_ACCESS_FAILED = /could not check what you may do/u;
+const RE_UNKNOWN = /cannot tell which TAF is in force/u;
+const RE_NOT_READ = /could not be read again/u;
 const RE_REASON = /Give the reason/u;
 const RE_STATUS_DRAFT = /Draft, waiting for a check/u;
 
@@ -58,6 +80,7 @@ function taf(over: Record<string, unknown> = {}) {
     issued_by: null,
     lead_time_minutes: null,
     message_type: "TAF",
+    place: null,
     reason: null,
     revision: 4,
     status: "draft",
@@ -101,15 +124,28 @@ function routineWindow() {
 }
 
 let me = "bob";
+let orgs: unknown[] = [ORG];
+let askedFor: (string | null)[] = [];
+let newest = Number.POSITIVE_INFINITY;
 let keys = ALL_KEYS;
 let rows: Record<string, unknown>[] = [];
 let posts: { body: unknown; url: string }[] = [];
+let reads: { background: boolean; path: string }[] = [];
+
+/** What the page reads, and whether it says that nobody asked for it. */
+function noteRead(request: Request) {
+  const { pathname } = new URL(request.url);
+  reads.push({
+    background: request.headers.get("x-background-request") === "1",
+    path: pathname.replace("/api/v1/aviationmet/org/", ""),
+  });
+}
 
 const server = setupServer(
   http.get(`${BASE}/api/v1/aviationmet/org/access/me`, () =>
     HttpResponse.json({ permission_keys: keys })
   ),
-  http.get(`${BASE}/api/v1/organisations/mine`, () => HttpResponse.json([ORG])),
+  http.get(`${BASE}/api/v1/organisations/mine`, () => HttpResponse.json(orgs)),
   http.get(`${BASE}/api/v1/auth/users/me`, () =>
     HttpResponse.json({
       email: "b@example.test",
@@ -119,7 +155,8 @@ const server = setupServer(
       username: "bob",
     })
   ),
-  http.get(`${API}/tafs/next-window`, () => {
+  http.get(`${API}/tafs/next-window`, ({ request }) => {
+    noteRead(request);
     const w = routineWindow();
     return HttpResponse.json({
       issue_at: new Date(Date.parse(w.from) - 7_200_000).toISOString(),
@@ -128,12 +165,25 @@ const server = setupServer(
     });
   }),
   http.get(`${API}/tafs`, ({ request }) => {
-    const status = new URL(request.url).searchParams.get("status");
-    return HttpResponse.json(
-      page(status ? rows.filter((r) => r.status === status) : rows)
+    noteRead(request);
+    const asked = new URL(request.url).searchParams;
+    const status = asked.get("status");
+    askedFor.push(request.headers.get("x-barrels-organisation"));
+    const found = rows.filter(
+      (r) =>
+        (!status || r.status === status) &&
+        // An API of before the release does not know the word and sends all.
+        (asked.get("current") !== "true" ||
+          r.place === undefined ||
+          (r.place !== null && r.place !== "replaced"))
     );
+    return HttpResponse.json({
+      ...page(found.slice(0, newest)),
+      count: found.length,
+    });
   }),
-  http.get(`${API}/tafs/:id`, ({ params }) => {
+  http.get(`${API}/tafs/:id`, ({ params, request }) => {
+    noteRead(request);
     const row = rows.find((r) => r.id === params.id);
     return row
       ? HttpResponse.json(row)
@@ -150,8 +200,12 @@ afterEach(() => {
   cleanup();
   keys = ALL_KEYS;
   me = "bob";
+  orgs = [ORG];
+  askedFor = [];
+  newest = Number.POSITIVE_INFINITY;
   rows = [];
   posts = [];
+  reads = [];
 });
 afterAll(() => server.close());
 
@@ -169,8 +223,12 @@ function record(path: string, reply: () => Response) {
 }
 
 function renderDesk() {
+  // An answer is kept for a minute, as in the app (lib/query-client.ts).
   const client = new QueryClient({
-    defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
+    defaultOptions: {
+      mutations: { retry: false },
+      queries: { retry: false, staleTime: 60_000 },
+    },
   });
   return render(
     <QueryClientProvider client={client}>
@@ -368,9 +426,567 @@ describe("TafDesk check and issue", () => {
   });
 });
 
+describe("TafDesk in force", () => {
+  const hour = (h: number) =>
+    new Date(Date.now() + h * 3_600_000).toISOString();
+  const issued = (id: string, from: number, over = {}) =>
+    taf({
+      id,
+      issued_at: hour(from - 2),
+      place: "in_force",
+      status: "issued",
+      text: `TAF TGPY ${id}=`,
+      valid_from: hour(from),
+      valid_to: hour(from + 24),
+      ...over,
+    });
+  const section = (name: string) =>
+    within(screen.getByRole("region", { name }));
+
+  it("shows one TAF in force for an aerodrome, and no action on a replaced one", async () => {
+    rows = [
+      issued("ahead", 3, { place: "next" }),
+      issued("current", -3),
+      issued("older", -9, { place: "replaced" }),
+    ];
+    renderDesk();
+    await screen.findByRole("region", { name: "In force" });
+    expect(section("In force").getAllByRole("listitem")).toHaveLength(1);
+    expect(
+      section("Issued, not yet valid").getAllByRole("listitem")
+    ).toHaveLength(1);
+    const old = section("Recent").getByRole("button");
+    expect(old).toHaveTextContent("Replaced by a later TAF");
+    fireEvent.click(old);
+    expect(await screen.findByText("TAF TGPY older=")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Amend this TAF" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel TAF" })).toBeNull();
+    fireEvent.click(section("In force").getByRole("button"));
+    expect(await screen.findByText("TAF TGPY current=")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Amend this TAF" })
+    ).toBeInTheDocument();
+  });
+
+  it("shows the TAF in force behind any number of newer ones", async () => {
+    // Issued today from a draft of last week, so it is not among the newest.
+    rows = [
+      issued("newer", -9, { place: "replaced" }),
+      issued("current", -3, { created_at: hour(-170) }),
+    ];
+    newest = 1;
+    renderDesk();
+    await screen.findByRole("region", { name: "In force" });
+    fireEvent.click(section("In force").getByRole("button"));
+    expect(await screen.findByText("TAF TGPY current=")).toBeInTheDocument();
+    expect(section("In force").queryByText(RE_MORE)).toBeNull();
+    expect(section("Recent").getByText(RE_MORE)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Amend this TAF" })
+    ).toBeInTheDocument();
+  });
+
+  it("says when more TAFs are in force than it shows", async () => {
+    rows = [issued("one", -3), issued("two", -3, { aerodrome: "TGPZ" })];
+    newest = 1;
+    renderDesk();
+    await screen.findByRole("region", { name: "In force" });
+    expect(section("In force").getByText(RE_MORE)).toBeInTheDocument();
+  });
+
+  it("calls no TAF in force while the API does not say it", async () => {
+    // Undefined is left out of the JSON answer.
+    rows = [issued("current", -3, { place: undefined })];
+    renderDesk();
+    expect(await screen.findByText(RE_UNKNOWN)).toBeInTheDocument();
+    expect(section("In force").getByText("Not known right now")).toBeVisible();
+    fireEvent.click(section("Recent").getByRole("button"));
+    expect(await screen.findByText("TAF TGPY current=")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Amend this TAF" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel TAF" })).toBeNull();
+  });
+
+  it("reads again by itself, keeps no old answer and loses no typed text", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    const wait = (seconds: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(seconds * 1000);
+      });
+    try {
+      rows = [issued("ahead", 0, { place: "next" }), issued("current", -6)];
+      renderDesk();
+      await screen.findByRole("region", { name: "Issued, not yet valid" });
+      fireEvent.click(section("In force").getByRole("button"));
+      await screen.findByText("TAF TGPY current=");
+      fireEvent.click(screen.getByRole("button", { name: "Draft a TAF" }));
+      const aerodrome = await screen.findByLabelText("Aerodrome (ICAO)");
+      fireEvent.change(aerodrome, { target: { value: "TGPZ" } });
+
+      // The hour strikes, and nobody touches the page.
+      rows = [issued("ahead", 0), issued("current", -6, { place: "replaced" })];
+      await wait(30);
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("region", { name: "Issued, not yet valid" })
+        ).toBeNull()
+      );
+      expect(section("In force").getAllByRole("listitem")).toHaveLength(1);
+      expect(section("Recent").getByRole("button")).toHaveTextContent(
+        "Replaced by a later TAF"
+      );
+
+      server.use(
+        http.get(`${API}/tafs`, () => HttpResponse.json({}, { status: 500 }))
+      );
+      await wait(30);
+      expect(await screen.findByText(RE_NOT_READ)).toBeInTheDocument();
+      expect(section("In force").getAllByRole("listitem")).toHaveLength(1);
+      await wait(120);
+      expect(await screen.findByText(RE_UNKNOWN)).toBeInTheDocument();
+      expect(section("In force").queryAllByRole("listitem")).toHaveLength(0);
+      expect(screen.getByLabelText("Aerodrome (ICAO)")).toHaveValue("TGPZ");
+      server.resetHandlers();
+      fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+      await waitFor(() =>
+        expect(section("In force").getAllByRole("listitem")).toHaveLength(1)
+      );
+      expect(screen.queryByText(RE_NOT_READ)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("offers to amend a cancelled TAF, or there would be none until the next one", async () => {
+    rows = [
+      issued("cnl", -3, {
+        message_type: "CNL",
+        place: null,
+        supersedes_id: "gone",
+      }),
+      issued("gone", -3, { place: "cancelled", status: "cancelled" }),
+      issued("older", -9, { place: "replaced" }),
+    ];
+    server.use(
+      record("gone/amend", () =>
+        HttpResponse.json(taf({ id: "older" }), { status: 201 })
+      )
+    );
+    renderDesk();
+    await screen.findByText("No TAFs in force");
+    fireEvent.click(section("Recent").getByRole("button", { name: RE_GONE }));
+    await screen.findByText("TAF TGPY gone=");
+    expect(screen.queryByRole("button", { name: "Cancel TAF" })).toBeNull();
+    fireEvent.change(await screen.findByLabelText("Amendment reason"), {
+      target: { value: "Runway open" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Amend the cancelled TAF" })
+    );
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]?.url).toContain("/tafs/gone/amend");
+    // Without it the API refuses: the TAF may be cancelled while this page is open.
+    expect(posts[0]?.body).toEqual({
+      amends_cancelled: true,
+      reason: "Runway open",
+    });
+  });
+
+  it("sends nothing for a TAF that someone else replaced meanwhile", async () => {
+    const amend = async () => {
+      fireEvent.change(await screen.findByLabelText("Amendment reason"), {
+        target: { value: "Wind changed" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Amend this TAF" }));
+      return screen.findByText(RE_NOTHING_SENT);
+    };
+    const cancel = async () => {
+      fireEvent.change(await screen.findByLabelText("Cancellation reason"), {
+        target: { value: "Issued in error" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Cancel TAF" }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Confirm cancel" })
+      );
+      return screen.findByText(RE_NOTHING_SENT);
+    };
+    server.use(
+      record("mine/amend", () => HttpResponse.json(taf(), { status: 201 })),
+      record("mine/cancel", () => HttpResponse.json(taf(), { status: 201 }))
+    );
+    for (const step of [amend, cancel]) {
+      rows = [issued("mine", -9)];
+      renderDesk();
+      await screen.findByRole("region", { name: "In force" });
+      fireEvent.click(section("In force").getByRole("button"));
+      await screen.findByText("TAF TGPY mine=");
+      rows = [issued("theirs", -3), issued("mine", -9, { place: "replaced" })];
+      expect(await step()).toBeInTheDocument();
+      expect(posts).toEqual([]);
+      cleanup();
+    }
+  });
+
+  it("sends nothing when the lists cannot be read again", async () => {
+    rows = [issued("mine", -3)];
+    server.use(
+      record("mine/amend", () => HttpResponse.json(taf(), { status: 201 }))
+    );
+    renderDesk();
+    await screen.findByRole("region", { name: "In force" });
+    fireEvent.click(section("In force").getByRole("button"));
+    fireEvent.change(await screen.findByLabelText("Amendment reason"), {
+      target: { value: "Wind changed" },
+    });
+    server.use(
+      http.get(`${API}/tafs`, () => HttpResponse.json({}, { status: 500 }))
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Amend this TAF" }));
+    expect(
+      await screen.findByText(
+        "Nothing was sent: the TAFs could not be read again."
+      )
+    ).toBeInTheDocument();
+    expect(posts).toEqual([]);
+  });
+
+  it("brings an opened TAF into view when it stands below the screen", async () => {
+    // It scrolls once the TAF is there: before that the page is too short to do so.
+    let shown = false;
+    const scroll = vi.fn(() => {
+      shown = screen.queryByText("TAF TGPY current=") !== null;
+    });
+    Element.prototype.scrollIntoView = scroll;
+    const place = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    rows = [issued("current", -3)];
+    try {
+      place.mockReturnValue({ top: 1256 } as DOMRect);
+      renderDesk();
+      fireEvent.click(await screen.findByRole("button", { name: RE_ROW }));
+      await screen.findByText("TAF TGPY current=");
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: "start" });
+      expect(shown).toBe(true);
+      cleanup();
+      scroll.mockClear();
+      place.mockReturnValue({ top: 181 } as DOMRect);
+      renderDesk();
+      fireEvent.click(await screen.findByRole("button", { name: RE_ROW }));
+      await screen.findByText("TAF TGPY current=");
+      expect(scroll).not.toHaveBeenCalled();
+    } finally {
+      place.mockRestore();
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
+  it("opens in the GAA organisation for a person who belongs to several", async () => {
+    const other = { ...ORG.organisation, id: "aa", name: "A club", slug: "a" };
+    const gaa = { ...ORG.organisation, id: "gaa", name: "GAA", slug: "gaa" };
+    orgs = [
+      { ...ORG, organisation: other },
+      { ...ORG, organisation: gaa },
+    ];
+    renderDesk();
+    expect(await screen.findByLabelText("Organisation")).toHaveValue("gaa");
+    expect(new Set(askedFor)).toEqual(new Set(["gaa"]));
+  });
+
+  it("asks everything anew for another organisation: rights, TAFs and next window", async () => {
+    const gaa = { ...ORG.organisation, id: "gaa", name: "GAA", slug: "gaa" };
+    const other = { ...ORG.organisation, id: "aa", name: "A club", slug: "a" };
+    orgs = [
+      { ...ORG, organisation: gaa },
+      { ...ORG, organisation: other },
+    ];
+    const w = routineWindow();
+    const of = (request: Request) =>
+      request.headers.get("x-barrels-organisation");
+    let broken = true;
+    server.use(
+      http.get(`${BASE}/api/v1/aviationmet/org/access/me`, ({ request }) => {
+        if (of(request) === "gaa") {
+          return HttpResponse.json({ permission_keys: ALL_KEYS });
+        }
+        return broken
+          ? HttpResponse.json({}, { status: 500 })
+          : HttpResponse.json({ permission_keys: ["aviationmet.tafs.read"] });
+      }),
+      http.get(`${API}/tafs`, ({ request }) =>
+        HttpResponse.json(
+          page([issued(`of-${of(request)}`, -3, { id: `of-${of(request)}` })])
+        )
+      ),
+      http.get(`${API}/tafs/next-window`, ({ request }) =>
+        HttpResponse.json({
+          issue_at: of(request) === "gaa" ? w.from : "2099-01-01T04:00:00Z",
+          valid_from: w.from,
+          valid_to: w.to,
+        })
+      ),
+      http.get(`${API}/tafs/:id`, ({ params }) =>
+        HttpResponse.json(issued(String(params.id), -3))
+      )
+    );
+    renderDesk();
+    await screen.findByRole("button", { name: "Draft a TAF" });
+    const first = (await screen.findByText(RE_NEXT)).textContent;
+    const choose = (id: string) =>
+      fireEvent.change(screen.getByLabelText("Organisation"), {
+        target: { value: id },
+      });
+    choose("aa");
+    // The rights of the first organisation are not those of the second.
+    expect(await screen.findByText(RE_ACCESS_FAILED)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Draft a TAF" })).toBeNull();
+    expect((await screen.findByText(RE_NEXT)).textContent).not.toBe(first);
+    fireEvent.click(section("In force").getByRole("button"));
+    expect(await screen.findByText("TAF TGPY of-aa=")).toBeInTheDocument();
+    // Nor is the failure of the second one a failure of the first.
+    choose("gaa");
+    expect(
+      await screen.findByRole("button", { name: "Draft a TAF" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(RE_ACCESS_FAILED)).toBeNull();
+    fireEvent.click(section("In force").getByRole("button"));
+    expect(await screen.findByText("TAF TGPY of-gaa=")).toBeInTheDocument();
+    broken = false;
+    choose("aa");
+    await screen.findByRole("region", { name: "In force" });
+    await waitFor(() =>
+      expect(screen.queryByText(RE_ACCESS_FAILED)).toBeNull()
+    );
+    expect(screen.queryByRole("button", { name: "Draft a TAF" })).toBeNull();
+  });
+});
+
+describe("TafDesk while a TAF is open and nobody touches the page", () => {
+  const running = (over = {}) =>
+    taf({
+      issued_at: new Date(Date.now() - 5 * 3_600_000).toISOString(),
+      place: "in_force",
+      status: "issued",
+      ...over,
+    });
+  const type = async (label: string, value: string) => {
+    fireEvent.change(await screen.findByLabelText(label), {
+      target: { value },
+    });
+  };
+  const button = (name: string) => screen.getByRole("button", { name });
+  const failing = (path: string, status = 500) =>
+    http.get(`${BASE}/api/v1/${path}`, () => HttpResponse.json({}, { status }));
+
+  /** Runs with a clock of its own. `wait` lets it pass. */
+  async function onClock(
+    run: (wait: (seconds: number) => Promise<void>) => Promise<void>
+  ) {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    try {
+      await run((seconds) =>
+        act(async () => {
+          await vi.advanceTimersByTimeAsync(seconds * 1000);
+        })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it("says of its own reads that nobody asked for them, and of no other", async () => {
+    await onClock(async (wait) => {
+      rows = [running()];
+      renderDesk();
+      await openRow(RE_ROW);
+      await type("Amendment reason", "Wind changed");
+      const sorted = () => reads.map((read) => read.path).sort();
+      const every = ["tafs", "tafs", "tafs", "tafs", "tafs/next-window"];
+      expect(sorted()).toEqual([...every, "tafs/t1"].sort());
+      expect(reads.some((read) => read.background)).toBe(false);
+
+      reads = [];
+      await wait(30);
+      await waitFor(() => expect(sorted()).toEqual(every));
+      expect(reads.every((read) => read.background)).toBe(true);
+
+      // What follows from such a read is one as well.
+      reads = [];
+      rows = [running({ place: "replaced" })];
+      await wait(30);
+      await waitFor(() => expect(sorted()).toContain("tafs/t1"));
+      expect(reads.every((read) => read.background)).toBe(true);
+
+      // Nobody sees a hidden page, so it reads nothing.
+      reads = [];
+      const hidden = vi.spyOn(document, "visibilityState", "get");
+      hidden.mockReturnValue("hidden");
+      await wait(60);
+      expect(reads).toEqual([]);
+      hidden.mockRestore();
+    });
+  });
+
+  it("counts the read before an amendment as asked for", async () => {
+    rows = [running()];
+    server.use(
+      record("t1/amend", () => HttpResponse.json({}, { status: 409 }))
+    );
+    renderDesk();
+    await openRow(RE_ROW);
+    await type("Amendment reason", "Wind changed");
+    reads = [];
+    fireEvent.click(button("Amend this TAF"));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(reads).toEqual([{ background: false, path: "tafs" }]);
+  });
+
+  it("keeps Amend and Cancel, off and with the reason, and the typed text", async () => {
+    await onClock(async (wait) => {
+      rows = [running()];
+      renderDesk();
+      await openRow(RE_ROW);
+      await type("Amendment reason", "Wind changed");
+      await type("Cancellation reason", "Issued in error");
+      expect(button("Amend this TAF")).toBeEnabled();
+      expect(button("Cancel TAF")).toBeEnabled();
+
+      const off = async (reason: string) => {
+        expect(await screen.findAllByText(reason)).toHaveLength(2);
+        for (const name of ["Amend this TAF", "Cancel TAF"]) {
+          expect(button(name)).toBeDisabled();
+          expect(button(name)).toHaveAccessibleDescription(reason);
+        }
+        expect(screen.getByLabelText("Amendment reason")).toHaveValue(
+          "Wind changed"
+        );
+        expect(screen.getByLabelText("Cancellation reason")).toHaveValue(
+          "Issued in error"
+        );
+      };
+      server.use(failing("aviationmet/org/tafs"));
+      await wait(150);
+      await off("We cannot tell which TAF is in force.");
+      server.resetHandlers();
+      await wait(30);
+      await waitFor(() => expect(button("Amend this TAF")).toBeEnabled());
+
+      rows = [running({ id: "new" }), running({ place: "replaced" })];
+      await wait(30);
+      await off("A later TAF replaced this one.");
+    });
+  });
+
+  it("follows a TAF that a colleague cancels, and says so on the button", async () => {
+    await onClock(async (wait) => {
+      rows = [running()];
+      renderDesk();
+      await openRow(RE_ROW);
+      await type("Amendment reason", "Wind changed");
+      rows = [running({ place: "cancelled", status: "cancelled" })];
+      await wait(30);
+      expect(
+        await screen.findByRole("button", { name: "Amend the cancelled TAF" })
+      ).toBeEnabled();
+      expect(screen.getByLabelText("Amendment reason")).toHaveValue(
+        "Wind changed"
+      );
+      expect(button("Cancel TAF")).toBeDisabled();
+      expect(button("Cancel TAF")).toHaveAccessibleDescription(
+        "This TAF was cancelled."
+      );
+    });
+  });
+
+  it("follows a draft that a colleague checks, and keeps what is being edited", async () => {
+    me = "alice";
+    await onClock(async (wait) => {
+      const w = routineWindow();
+      const draft = { valid_from: w.from, valid_to: w.to };
+      rows = [taf(draft)];
+      renderDesk();
+      await openRow(RE_ROW);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Edit draft" })
+      );
+      await type("Aerodrome (ICAO)", "TGPZ");
+      rows = [taf({ ...draft, checked_by: "bob", status: "checked" })];
+      await wait(30);
+      expect(
+        await screen.findByText("Checked, ready to issue", { selector: "p" })
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText("Aerodrome (ICAO)")).toHaveValue("TGPZ");
+    });
+  });
+
+  it("keeps the open TAF when it cannot be read again, says so and tries again", async () => {
+    await onClock(async (wait) => {
+      rows = [running()];
+      renderDesk();
+      await openRow(RE_ROW);
+      await type("Amendment reason", "Wind changed");
+      rows = [running({ place: "replaced" })];
+      server.use(failing("aviationmet/org/tafs/t1"));
+      await wait(30);
+      const note = "This TAF could not be read again, so it may have changed.";
+      expect(await screen.findByText(note)).toBeInTheDocument();
+      expect(screen.getByLabelText("TAF text")).toBeInTheDocument();
+      expect(screen.getByLabelText("Amendment reason")).toHaveValue(
+        "Wind changed"
+      );
+      server.resetHandlers();
+      await wait(30);
+      await waitFor(() => expect(screen.queryByText(note)).toBeNull());
+
+      rows = [running()];
+      server.use(failing("aviationmet/org/tafs/t1"));
+      await wait(30);
+      expect(await screen.findByText(note)).toBeInTheDocument();
+      server.resetHandlers();
+      reads = [];
+      fireEvent.click(button("Read this TAF again"));
+      await waitFor(() => expect(screen.queryByText(note)).toBeNull());
+      expect(reads).toContainEqual({ background: false, path: "tafs/t1" });
+    });
+  });
+
+  it("keeps a half written TAF when any later read is refused or fails", async () => {
+    await onClock(async (wait) => {
+      renderDesk();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Draft a TAF" })
+      );
+      await type("Aerodrome (ICAO)", "TGPZ");
+      server.use(
+        failing("aviationmet/org/tafs", 403),
+        failing("aviationmet/org/access/me"),
+        failing("organisations/mine"),
+        failing("auth/users/me")
+      );
+      await wait(90);
+      // The connection comes back: everything older than a minute is read again.
+      const again = vi.fn();
+      server.events.on("response:mocked", ({ request }) => {
+        again(new URL(request.url).pathname);
+      });
+      act(() => {
+        onlineManager.setOnline(false);
+        onlineManager.setOnline(true);
+      });
+      await waitFor(() => {
+        for (const path of ["organisations/mine", "auth/users/me"]) {
+          expect(again).toHaveBeenCalledWith(`/api/v1/${path}`);
+        }
+      });
+      server.events.removeAllListeners();
+      expect(await screen.findByText(RE_DENIED)).toBeInTheDocument();
+      expect(screen.getByLabelText("Aerodrome (ICAO)")).toHaveValue("TGPZ");
+      expect(button("Draft a TAF")).toBeInTheDocument();
+      expect(screen.queryByText(RE_ACCESS_FAILED)).toBeNull();
+    });
+  });
+});
+
 describe("TafDesk amend and cancel", () => {
   it("amends an issued TAF with a reason, then opens the AMD draft", async () => {
-    rows = [taf({ status: "issued" })];
+    rows = [taf({ place: "in_force", status: "issued" })];
     server.use(
       record("t1/amend", () =>
         HttpResponse.json(
@@ -409,8 +1025,26 @@ describe("TafDesk amend and cancel", () => {
     expect(await screen.findByText("Reason: Wind changed")).toBeTruthy();
   });
 
+  it("says on the draft that complete changes are part of the base forecast", async () => {
+    const amendment = { message_type: "AMD", supersedes_id: "gone" };
+    rows = [taf({ ...amendment, changes_taken_in_at: "2026-12-23T10:37:00Z" })];
+    renderDesk();
+    await openRow(RE_AMENDMENT);
+    expect(await screen.findByText(RE_TAKEN_IN)).toBeTruthy();
+    cleanup();
+    // Undefined: the API of before a release does not send it.
+    for (const none of [null, undefined]) {
+      rows = [taf({ ...amendment, changes_taken_in_at: none })];
+      renderDesk();
+      await openRow(RE_AMENDMENT);
+      expect(await screen.findByText("Timeline")).toBeTruthy();
+      expect(screen.queryByText(RE_TAKEN_IN)).toBeNull();
+      cleanup();
+    }
+  });
+
   it("cancels only after the confirm dialog", async () => {
-    rows = [taf({ status: "issued" })];
+    rows = [taf({ place: "in_force", status: "issued" })];
     server.use(
       record("t1/cancel", () =>
         HttpResponse.json(
@@ -435,7 +1069,7 @@ describe("TafDesk amend and cancel", () => {
 
   it("shows no Amend or Cancel without the keys, nor on an ended or cancelled TAF", async () => {
     keys = ["aviationmet.tafs.read"];
-    rows = [taf({ status: "issued" })];
+    rows = [taf({ place: "in_force", status: "issued" })];
     renderDesk();
     await openRow(RE_ROW);
     await screen.findByLabelText("TAF text");

@@ -9,15 +9,14 @@ interface TafListProps {
 }
 
 /**
- * One OfficialProduct frame per issued TAF. The empty state says so plainly:
- * a TAF that is a draft or in amendment is never shown, so "none" can mean
- * "none issued yet".
+ * One OfficialProduct frame per TAF in force. There is none after a
+ * cancellation, or while the only TAF issued has yet to begin.
  */
 export function TafList({ tafs }: TafListProps) {
   if (tafs.length === 0) {
     return (
       <p className="text-muted-foreground text-sm" role="status">
-        No TAF has been issued yet. Only issued TAFs appear here.
+        No TAF is in force. One that was issued ahead appears when it begins.
       </p>
     );
   }

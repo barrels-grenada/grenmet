@@ -490,7 +490,12 @@ function ManageUser({
         why: "the roles this person has could not be checked. Try again.",
       };
     }
-    if (heldRoleIdsOf(now).has(role.id)) {
+    // Nobody can tick a role that the list shows as had. When it is there now, that is
+    // newer than this look: Manage was opened again while the answer was on its way.
+    const list = queryClient.getQueryData<UserRoleAssignmentsPublic>(
+      authGetRoleAssignmentsQueryKey({ query: { user_id: user.id } })
+    );
+    if (heldRoleIdsOf([...now, ...(list?.data ?? [])]).has(role.id)) {
       return { done: true, why: "this person has it already." };
     }
     return offeredIds.current.includes(role.id)

@@ -1971,6 +1971,75 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     expect(posts).toEqual([expect.objectContaining({ role_id: "r-staff" })]);
   });
 
+  it("believes the newer list when an older look at the roles is answered late", async () => {
+    const said = vi.spyOn(toast, "error");
+    said.mockClear();
+    const posts = vi.fn();
+    const { held, answer } = holdResponse();
+    let lists = 0;
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, async () => {
+        lists += 1;
+        if (lists === 1) return HttpResponse.json({ data: [], count: 0 });
+        if (lists > 2) return HttpResponse.json({ data: [GIVEN], count: 1 });
+        // The look before sending: asked first, answered last.
+        await held;
+        return HttpResponse.json({ data: [], count: 0 });
+      }),
+      http.post(ASSIGN_URL, () => {
+        posts();
+        return HttpResponse.json({ id: "a-2" }, { status: 201 });
+      })
+    );
+    const { show } = renderManage();
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+    fireEvent.click(await readyAssign());
+    await waitFor(() => expect(lists).toBe(2));
+    show(false);
+    show(true);
+    await screen.findByRole("button", { name: "Revoke staff" });
+    answer();
+    await waitFor(() =>
+      expect(said).toHaveBeenCalledExactlyOnceWith(
+        "jcharles: staff was not assigned: this person has it already."
+      )
+    );
+    expect(posts).not.toHaveBeenCalled();
+  });
+
+  it("gives a role in one press when one look fails and the next one works", async () => {
+    const posts: unknown[] = [];
+    let looks = 0;
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, () => {
+        looks += 1;
+        // The first one is the list itself.
+        return looks === 2
+          ? new HttpResponse(null, { status: 503 })
+          : HttpResponse.json({ data: [], count: 0 });
+      }),
+      http.post(ASSIGN_URL, async ({ request }) => {
+        posts.push(await request.json());
+        return HttpResponse.json({ id: "a-2" }, { status: 201 });
+      })
+    );
+    renderDialog(MANY_ROLES);
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "guide" }));
+    fireEvent.click(await readyAssign());
+    expect(await screen.findByText("Assigned: guide.")).toBeVisible();
+    expect(screen.getByText(NOT_ASSIGNED)).toHaveTextContent(
+      "staff was not assigned: the roles this person has could not be checked. Try again."
+    );
+    expect(screen.getByRole("checkbox", { name: "staff" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "guide" })).not.toBeChecked();
+    expect(posts).toEqual([expect.objectContaining({ role_id: "r-guide" })]);
+  });
+
   it("reads the roles again after the account was reactivated", async () => {
     let paused = true;
     server.use(
@@ -2521,7 +2590,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       "somebody else changed it meanwhile",
     ],
     ["cannot be read", 503, "none", "what is stored could not be checked"],
-    ["is the same", 200, "none", "Manage was closed before it was sent"],
+    ["is the same", 200, "none", "the dialog was closed before it was sent"],
   ])(
     "changes no CMS access and says so when Manage was closed during the look, and what is stored %s",
     async (_, status, access_now, why) => {

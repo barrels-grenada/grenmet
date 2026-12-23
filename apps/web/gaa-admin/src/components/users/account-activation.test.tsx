@@ -219,6 +219,7 @@ it("locks the activation panels while a code is asked for, and unlocks them on c
   expect(screen.getByLabelText(REASON_LABEL)).toBeDisabled();
   expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+  expect(screen.getByTestId("admin-account-actions")).toHaveFocus();
   expect(screen.getByLabelText(REASON_LABEL)).toBeEnabled();
   expect(screen.getByLabelText(REASON_LABEL)).toHaveValue(
     "Verified in person at the front desk"

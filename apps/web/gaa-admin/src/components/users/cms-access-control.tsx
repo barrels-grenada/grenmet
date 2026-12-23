@@ -35,7 +35,7 @@ const NOT_CHECKED_MESSAGE =
 function whyNotSent(now: CmsAccess | null, known: CmsAccess | null): string {
   if (now === null) return "what is stored could not be checked";
   return now === known
-    ? "Manage was closed before it was sent"
+    ? "the dialog was closed before it was sent"
     : "somebody else changed it meanwhile";
 }
 

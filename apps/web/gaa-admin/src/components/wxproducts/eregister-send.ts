@@ -5,7 +5,7 @@ import {
   eregisterListObservationSends,
   eregisterPublishRegisterObservation,
 } from "@barrelsgd/api-client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type SendTarget = "email" | "wis2";
 
@@ -120,15 +120,24 @@ export function useObservationSends(
   const [pending, setPending] = useState<SendTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Answers can come in another order than they were asked: an older one is not shown.
+  const asked = useRef(0);
+  const shown = useRef(0);
+
   // `background` marks the timer's own poll, which nobody asked for, so it does not
   // count as activity for the session's idle timeout (#2915).
   const refresh = useCallback(async (id: string, background = false) => {
+    asked.current += 1;
+    const turn = asked.current;
     const result = await eregisterListObservationSends({
       ...(background ? { client: backgroundClient } : {}),
       path: { observation_id: id },
       throwOnError: false,
     });
-    if (result.data) setFound({ id, sends: result.data.sends });
+    if (result.data && turn > shown.current) {
+      shown.current = turn;
+      setFound({ id, sends: result.data.sends });
+    }
     return result.data?.sends ?? null;
   }, []);
 

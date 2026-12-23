@@ -52,9 +52,7 @@ export function AdminAccountActions({
   const reasonValid =
     trimmed.length >= MIN_REASON && trimmed.length <= MAX_REASON;
   // A change waiting for its code is not finished: the panel stays locked.
-  const busy = useOneChange(
-    activate.isPending || resend.isPending || stepUp.waiting
-  );
+  const { locked, start } = useOneChange();
   const activateRef = useRef<HTMLButtonElement | null>(null);
   const resendRef = useRef<HTMLButtonElement | null>(null);
   const lastMode = useRef<Mode>(null);
@@ -186,12 +184,12 @@ export function AdminAccountActions({
         </div>
       ) : (
         <ConfirmPanel
-          busy={busy}
+          busy={locked}
           email={user.email}
           mode={mode}
           onCancel={() => open(null)}
-          onConfirm={
-            mode === "activate" ? () => submitActivate() : submitResend
+          onConfirm={() =>
+            start(mode === "activate" ? () => submitActivate() : submitResend)
           }
           onReason={setReason}
           reason={reason}

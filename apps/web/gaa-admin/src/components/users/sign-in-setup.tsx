@@ -10,7 +10,7 @@ import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../hr/api-error";
-import { useOneChange } from "./one-change";
+import { OneChangeAtATime, useOneChange } from "./one-change";
 import {
   isStepUpRequired,
   STEP_UP_AGAIN_MESSAGE,
@@ -69,7 +69,11 @@ export function SignInSetup({
   user: Pick<UserPublic, "id" | "email">;
   open: boolean;
 }) {
-  return open ? <SignInSetupDetails key={user.id} user={user} /> : null;
+  return open ? (
+    <OneChangeAtATime>
+      <SignInSetupDetails key={user.id} user={user} />
+    </OneChangeAtATime>
+  ) : null;
 }
 
 function SignInSetupDetails({
@@ -104,9 +108,7 @@ function SignInSetupDetails({
     trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
 
   // Locked while a link is made or waits for its code: what is shown is what is sent.
-  const locked = useOneChange(
-    issue.isPending || revoke.isPending || stepUp.waiting
-  );
+  const { locked, start } = useOneChange();
 
   async function create(afterCode = false) {
     setError(null);
@@ -120,7 +122,7 @@ function SignInSetupDetails({
     } catch (caught) {
       if (isStepUpRequired(caught)) {
         if (afterCode) setError(STEP_UP_AGAIN_MESSAGE);
-        else stepUp.ask(() => void create(true));
+        else stepUp.ask(() => create(true));
         return;
       }
       const refusal = describeRefusal(caught);
@@ -221,7 +223,7 @@ function SignInSetupDetails({
       </div>
       <Button
         disabled={!(confirmed && reasonValid) || locked}
-        onClick={() => void create()}
+        onClick={() => start(() => create())}
         type="button"
         variant="outline"
       >
@@ -250,7 +252,7 @@ function SignInSetupDetails({
           </p>
           <Button
             disabled={locked}
-            onClick={cancel}
+            onClick={() => start(cancel)}
             type="button"
             variant="outline"
           >

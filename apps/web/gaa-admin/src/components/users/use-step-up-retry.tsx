@@ -5,7 +5,11 @@ import type { ReactNode, RefObject } from "react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PayrollStepUpForm } from "../hr/payroll/payroll-step-up";
+import { useHoldOneChange } from "./one-change";
 import { STEP_UP_CANCELLED_MESSAGE } from "./superuser-action-error";
+
+/** Sends the refused change again. Return its promise: the change ends with it. */
+type Retry = () => unknown;
 
 interface CancelOptions {
   /** Said instead of the usual line when cancelling means more than that. */
@@ -26,7 +30,7 @@ interface CancelOptions {
  * when `retry` runs, and give the form a `key` for whom or where the change is.
  */
 export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
-  ask: (retry: () => void, options?: CancelOptions) => void;
+  ask: (retry: Retry, options?: CancelOptions) => void;
   cancel: () => void;
   /** What the Cancel button does, for a dialog that closes with the prompt open. */
   dismiss: () => void;
@@ -34,16 +38,26 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
   waiting: boolean;
 } {
   const [pending, setPending] = useState<
-    (CancelOptions & { id: number; retry: () => void }) | null
+    (CancelOptions & { id: number; retry: Retry }) | null
   >(null);
+  // In a dialog that makes one change at a time, a waiting change is still under way.
+  const hold = useHoldOneChange();
+  const release = useRef<(() => void) | undefined>(undefined);
   // Each question gets a blank form, even if a retry asks again immediately.
   const current = useRef(0);
-  const ask = useCallback((retry: () => void, options?: CancelOptions) => {
-    current.current += 1;
-    setPending({ ...options, id: current.current, retry });
-  }, []);
+  const ask = useCallback(
+    (retry: Retry, options?: CancelOptions) => {
+      current.current += 1;
+      release.current?.();
+      release.current = hold?.();
+      setPending({ ...options, id: current.current, retry });
+    },
+    [hold]
+  );
   const cancel = useCallback(() => {
     current.current += 1;
+    release.current?.();
+    release.current = undefined;
     setPending(null);
   }, []);
   const focusPrompt = useCallback(
@@ -83,8 +97,10 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
         action="other_admin"
         onVerified={() => {
           if (current.current !== pending.id) return;
+          // Held before the prompt lets go, so nothing else can start in between.
+          const done = hold?.();
           cancel();
-          pending.retry();
+          Promise.resolve(pending.retry()).finally(done);
         }}
       />
       <Button

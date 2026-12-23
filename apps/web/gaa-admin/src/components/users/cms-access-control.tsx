@@ -36,7 +36,9 @@ export function CmsAccessControl({
   const actor = useSessionUser();
   const section = useRef<HTMLElement>(null);
   const stepUp = useStepUpRetry(section);
-  const stored = open ? (user.cms_access ?? "none") : null;
+  // Null while there is nothing to edit here. A change that waits then ends.
+  const editable = open && actor?.is_superuser && !user.is_superuser;
+  const stored = editable ? (user.cms_access ?? "none") : null;
   const session = useRef({ stored });
   const [cmsAccess, setCmsAccess] = useState<
     NonNullable<UserPublic["cms_access"]>
@@ -59,7 +61,7 @@ export function CmsAccessControl({
   );
 
   // Locked while it saves or waits for its code: what is shown is what is sent.
-  const locked = useOneChange(updateUserMutation.isPending || stepUp.waiting);
+  const { locked, start } = useOneChange();
 
   async function saveCmsAccess(afterStepUp = false) {
     const started = session.current;
@@ -136,7 +138,7 @@ export function CmsAccessControl({
               {stepUp.prompt}
               <Button
                 disabled={locked}
-                onClick={() => saveCmsAccess()}
+                onClick={() => start(() => saveCmsAccess())}
                 type="button"
               >
                 Save CMS access

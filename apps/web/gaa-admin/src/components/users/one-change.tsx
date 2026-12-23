@@ -5,55 +5,71 @@ import {
   createContext,
   useCallback,
   useContext,
-  useId,
-  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { reportError } from "@/lib/report-error";
 
 interface OneChange {
-  readonly busy: readonly string[];
-  readonly mark: (section: string, busy: boolean) => void;
+  /** Keeps the dialog locked until the function it returns is called. */
+  readonly hold: () => () => void;
+  /** A change is under way in some section: lock what starts or alters one. */
+  readonly locked: boolean;
+  /** Runs the change of a button, unless another one is under way. */
+  readonly start: (change: () => Promise<unknown>) => void;
 }
 
 const OneChangeContext = createContext<OneChange | null>(null);
 
 /**
- * One change at a time in a dialog with several sections (#2274). While the change of
- * one section is sent or waits for its code, the buttons of all of them are locked. So
- * a refusal that arrives late can never open a second code box, or take the focus from
- * the first while somebody types.
+ * One change at a time in a dialog with several sections (#2274). A change is under way
+ * from the press until its last answer, with the wait for its code in between. So there
+ * is never a second code box, and a late refusal cannot take the focus from somebody
+ * who types a code for something else. Inside another one it shares the lock of that.
  */
 export function OneChangeAtATime({
   children,
 }: {
   readonly children: ReactNode;
 }) {
-  const [busy, setBusy] = useState<readonly string[]>([]);
-  const mark = useCallback((section: string, on: boolean) => {
-    setBusy((current) => {
-      if (current.includes(section) === on) return current;
-      return on
-        ? [...current, section]
-        : current.filter((item) => item !== section);
-    });
+  const outer = useContext(OneChangeContext);
+  const held = useRef(0);
+  const [locked, setLocked] = useState(false);
+  const hold = useCallback(() => {
+    let mine = true;
+    held.current += 1;
+    setLocked(true);
+    return () => {
+      if (!mine) return;
+      mine = false;
+      held.current -= 1;
+      setLocked(held.current > 0);
+    };
   }, []);
-  const value = useMemo(() => ({ busy, mark }), [busy, mark]);
-  return <OneChangeContext value={value}>{children}</OneChangeContext>;
+  const start = useCallback(
+    (change: () => Promise<unknown>) => {
+      // The count decides, not the last render: two presses in one moment start one.
+      if (held.current > 0) return;
+      const release = hold();
+      change()
+        .catch((error: unknown) => reportError(error, "one-change"))
+        .finally(release);
+    },
+    [hold]
+  );
+  const own = useMemo(() => ({ hold, locked, start }), [hold, locked, start]);
+  return <OneChangeContext value={outer ?? own}>{children}</OneChangeContext>;
 }
 
-/**
- * Give it whether this section's change is sent or waits for its code. True while that
- * is so for any section of the dialog: lock the button that starts a change. Outside
- * such a dialog it answers for this section alone.
- */
-export function useOneChange(own: boolean): boolean {
-  const dialog = useContext(OneChangeContext);
-  const section = useId();
-  const mark = dialog?.mark;
-  useLayoutEffect(() => {
-    mark?.(section, own);
-  }, [mark, own, section]);
-  useLayoutEffect(() => () => mark?.(section, false), [mark, section]);
-  return own || (dialog?.busy.length ?? 0) > 0;
+/** For a section: `start` its changes, and lock its controls while `locked`. */
+export function useOneChange(): OneChange {
+  const change = useContext(OneChangeContext);
+  if (!change) throw new Error("useOneChange needs OneChangeAtATime around it");
+  return change;
+}
+
+/** For the code prompt, which other screens show without such a lock. */
+export function useHoldOneChange(): OneChange["hold"] | undefined {
+  return useContext(OneChangeContext)?.hold;
 }

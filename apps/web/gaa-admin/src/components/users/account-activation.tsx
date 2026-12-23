@@ -16,7 +16,7 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { reportError } from "@/lib/report-error";
 import { AdminAccountActions } from "./admin-account-actions";
-import { useOneChange } from "./one-change";
+import { OneChangeAtATime, useOneChange } from "./one-change";
 import {
   isStepUpRequired,
   STEP_UP_AGAIN_MESSAGE,
@@ -42,7 +42,9 @@ export function AccountActivation({
 }) {
   const actor = useSessionUser();
   return actor?.is_superuser && open ? (
-    <ActivationDetails key={user.id} user={user} />
+    <OneChangeAtATime>
+      <ActivationDetails key={user.id} user={user} />
+    </OneChangeAtATime>
   ) : null;
 }
 
@@ -61,9 +63,7 @@ function ActivationDetails({
   const [link, setLink] = useState<ActivationLink | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Locked while a link is made or waits for its code: what is shown is what is sent.
-  const locked = useOneChange(
-    issue.isPending || revoke.isPending || stepUp.waiting
-  );
+  const { locked, start } = useOneChange();
   async function generate(afterStepUp = false) {
     setError(null);
     try {
@@ -167,7 +167,7 @@ function ActivationDetails({
               </p>
               <Button
                 disabled={!confirmed || locked}
-                onClick={() => generate()}
+                onClick={() => start(() => generate())}
                 type="button"
                 variant="outline"
               >
@@ -180,7 +180,7 @@ function ActivationDetails({
           {status.data.activation_pending ? (
             <Button
               disabled={locked}
-              onClick={cancel}
+              onClick={() => start(cancel)}
               type="button"
               variant="outline"
             >

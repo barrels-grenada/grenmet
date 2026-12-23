@@ -62,11 +62,13 @@ src/app/
     (auth)/          ← signin (full-width, no sidebar)
 ```
 
-Manage makes one change at a time (`users/one-change.tsx`): while a change is
-sent or waits for its code, the buttons of every section are locked, and a new
-section with a change of its own uses `useOneChange` too. A role request that was
-refused for a code is sent again unchanged. Closing Manage or switching people
-cancels the waiting change; a refusal that arrives after that is told in a toast.
+Manage makes one change at a time (`users/one-change.tsx`): a change holds the
+lock from the press until its last answer, with the wait for its code in between,
+and the buttons of every section are locked meanwhile. A new section starts its
+changes with `useOneChange().start`. A role request that was refused for a code is
+sent again unchanged, unless the role is no longer on the list to add. Closing
+Manage or switching people cancels the waiting change; a refusal that arrives after
+that is told in a toast.
 If the stored CMS access changes meanwhile, the field shows the new value and an
 alert says that the waiting change was cancelled.
 

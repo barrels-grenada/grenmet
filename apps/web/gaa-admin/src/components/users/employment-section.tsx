@@ -211,9 +211,7 @@ export function EmploymentSection({
   const queryClient = useQueryClient();
   const createEmploymentMutation = useHrCreateHrEmployment();
   const updateEmploymentMutation = useHrUpdateHrEmployment();
-  const employmentBusy = useOneChange(
-    createEmploymentMutation.isPending || updateEmploymentMutation.isPending
-  );
+  const { locked, start } = useOneChange();
 
   const [emp, setEmp] = useState<EmploymentDraft>({
     department_id: "",
@@ -447,7 +445,7 @@ export function EmploymentSection({
       return;
     }
     // saveEmployment() shows its own errors through attempt().
-    void saveEmployment();
+    start(saveEmployment);
   }
 
   if (isFetching && !empSeeded) {
@@ -567,7 +565,7 @@ export function EmploymentSection({
         </p>
       ) : null}
       <Button
-        disabled={employmentBusy || !emp.department_id || !!endDateProblem}
+        disabled={locked || !emp.department_id || !!endDateProblem}
         onClick={requestSave}
         size="sm"
         type="button"
@@ -595,8 +593,8 @@ export function EmploymentSection({
           <AlertDialogFooter>
             <AlertDialogCancel>Go back</AlertDialogCancel>
             <AlertDialogAction
-              disabled={employmentBusy}
-              onClick={saveEmployment}
+              disabled={locked}
+              onClick={() => start(saveEmployment)}
             >
               Confirm and save
             </AlertDialogAction>

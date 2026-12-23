@@ -240,8 +240,6 @@ function ManageUser({
   const [roleDepartment, setRoleDepartment] = useState("");
   const [roleExpiry, setRoleExpiry] = useState("");
   const [roleResults, setRoleResults] = useState<RoleOutcome[] | null>(null);
-  // The batch that is being sent. It gives the lock back only if no later one has it.
-  const [batch, setBatch] = useState<symbol | null>(null);
 
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
@@ -274,15 +272,13 @@ function ManageUser({
   // is in flight.
   function askForSession(
     session: typeof sessionRef.current,
-    retry: () => void
+    retry: () => Promise<void>
   ) {
     if (session !== sessionRef.current) {
       toast.info(notMadeMessage(user.username));
       return;
     }
-    stepUp.ask(() => {
-      if (session === sessionRef.current) retry();
-    });
+    stepUp.ask(() => (session === sessionRef.current ? retry() : undefined));
   }
 
   const assignmentsQuery = useAuthGetRoleAssignments(
@@ -295,6 +291,11 @@ function ManageUser({
     assignments.filter((a) => a.is_effective !== false).map((a) => a.role_id)
   );
   const assignableRoles = roles.filter((r) => !heldRoleIds.has(r.id));
+  // Read by a retry: the list can arrive, or change, while a code is asked for.
+  const assignableIds = useRef<readonly string[]>([]);
+  useLayoutEffect(() => {
+    assignableIds.current = assignableRoles.map((r) => r.id);
+  });
   // Only roles the admin can still see and tick are ever sent.
   const selectedRoles = assignableRoles.filter((r) =>
     selectedRoleIds.includes(r.id)
@@ -304,12 +305,7 @@ function ManageUser({
   const revokeMutation = useAuthDeleteRoleAssignment();
   const updateUserMutation = useAuthUpdateUser();
   // One change at a time, and what is shown is what is sent.
-  const locked = useOneChange(
-    batch !== null ||
-      revokeMutation.isPending ||
-      updateUserMutation.isPending ||
-      stepUp.waiting
-  );
+  const { locked, start } = useOneChange();
 
   const departmentsQuery = useHrListDepartments(
     {},
@@ -409,55 +405,63 @@ function ManageUser({
    * Sends each request, one call at a time. A refusal on one role does not stop the
    * others; every outcome is shown. Roles that were assigned leave the selection;
    * refused ones stay ticked so the admin can retry or untick them. When a fresh code
-   * is needed it asks once and sends exactly the requests that were refused.
+   * is needed it asks once, and `retryRoles` sends what was refused.
    */
   async function sendRoles(
     requests: RoleRequest[],
+    earlier: RoleOutcome[] = [],
     afterStepUp = false
   ): Promise<void> {
     const session = sessionRef.current;
-    const mine = Symbol("batch");
-    setRoleResults(null);
-    setBatch(mine);
-    try {
-      const { outcomes, refused } = await assignBatch(requests);
-      const assignedIds = outcomes
-        .filter((outcome) => outcome.assigned)
-        .map((outcome) => outcome.roleId);
-      // The requests are already sent; a stale batch only skips the screen.
-      if (session === sessionRef.current) {
-        setSelectedRoleIds((current) =>
-          current.filter((id) => !assignedIds.includes(id))
+    setRoleResults(earlier.length > 0 ? earlier : null);
+    const { outcomes, refused } = await assignBatch(requests);
+    const all = [...earlier, ...outcomes];
+    const assigned = outcomes.filter((outcome) => outcome.assigned);
+    // The requests are already sent; a stale batch only skips the screen.
+    if (session === sessionRef.current) {
+      const gone = new Set(assigned.map((outcome) => outcome.roleId));
+      setSelectedRoleIds((current) => current.filter((id) => !gone.has(id)));
+      if (refused.length === 0 && all.every((outcome) => outcome.assigned)) {
+        // Full success: one toast, no inline copy.
+        setRoleResults(null);
+        toast.success(
+          `Assigned ${all.map((outcome) => outcome.roleName).join(", ")} to ${user.username}`
         );
-        if (refused.length === 0 && assignedIds.length === outcomes.length) {
-          // Full success: one toast, no inline copy.
-          toast.success(
-            `Assigned ${requests.map(({ role }) => role.name).join(", ")} to ${user.username}`
-          );
-        } else if (outcomes.length > 0) {
-          // Partial failure: the successes stay visible beside the refusals.
-          setRoleResults(outcomes);
-        }
+      } else if (all.length > 0) {
+        // Partial failure: the successes stay visible beside the refusals.
+        setRoleResults(all);
       }
-      if (refused.length > 0) {
-        if (afterStepUp) toast.error(STEP_UP_AGAIN_MESSAGE);
-        else
-          askForSession(session, () => {
-            sendRoles(refused, true).catch((error) =>
-              reportError(error, "hr-role-assign-retry")
-            );
-          });
-      }
-      if (assignedIds.length > 0) {
-        try {
-          await refresh();
-        } catch (error) {
-          reportError(error, "hr-role-assign-refresh");
-        }
-      }
-    } finally {
-      setBatch((current) => (current === mine ? null : current));
     }
+    if (refused.length > 0) {
+      if (afterStepUp) toast.error(STEP_UP_AGAIN_MESSAGE);
+      else askForSession(session, () => retryRoles(refused, all));
+    }
+    if (assigned.length > 0) {
+      try {
+        await refresh();
+      } catch (error) {
+        reportError(error, "hr-role-assign-refresh");
+      }
+    }
+  }
+
+  /**
+   * After the code: exactly the refused requests again, without a role that is no longer
+   * offered. The API takes a second assignment of the same role, and revoking one of the
+   * two would leave the access in place.
+   */
+  function retryRoles(refused: RoleRequest[], earlier: RoleOutcome[]) {
+    const offered = ({ role }: RoleRequest) =>
+      assignableIds.current.includes(role.id);
+    const dropped = refused
+      .filter((request) => !offered(request))
+      .map(({ role }) => ({
+        roleId: role.id,
+        roleName: role.name,
+        assigned: false as const,
+        message: `${role.name} was not sent again: it is no longer on the list of roles to add.`,
+      }));
+    return sendRoles(refused.filter(offered), [...earlier, ...dropped], true);
   }
 
   async function revoke(
@@ -473,11 +477,7 @@ function ManageUser({
     } catch (error) {
       if (isStepUpRequired(error)) {
         if (afterStepUp) toast.error(STEP_UP_AGAIN_MESSAGE);
-        else
-          askForSession(session, () => {
-            // revoke() reports and toasts its own errors.
-            void revoke(assignmentId, roleName, true);
-          });
+        else askForSession(session, () => revoke(assignmentId, roleName, true));
         return;
       }
       reportError(error, "hr-role-revoke");
@@ -499,11 +499,7 @@ function ManageUser({
       if (isStepUpRequired(error)) {
         // A second refusal after a good code is the console-only case (#3453).
         if (afterStepUp) toast.error(REACTIVATE_STEP_UP_MESSAGE);
-        else
-          askForSession(session, () => {
-            // toggleActive() reports and toasts its own errors.
-            void toggleActive(true);
-          });
+        else askForSession(session, () => toggleActive(true));
         return;
       }
       reportError(error, "hr-account-toggle");
@@ -613,7 +609,7 @@ function ManageUser({
                       className="hover:text-destructive ml-1 rounded-sm"
                       disabled={locked}
                       onClick={() =>
-                        revoke(assignment.id, role?.name ?? "role")
+                        start(() => revoke(assignment.id, role?.name ?? "role"))
                       }
                       type="button"
                     >
@@ -709,7 +705,7 @@ function ManageUser({
                 disabled={assignHint !== null || locked}
                 onClick={() => {
                   roleList.current?.focus();
-                  return sendRoles(selectedRoles.map(requestFor));
+                  start(() => sendRoles(selectedRoles.map(requestFor)));
                 }}
                 size="sm"
                 type="button"
@@ -731,7 +727,7 @@ function ManageUser({
               <DialogFooter>
                 <Button
                   disabled={locked}
-                  onClick={() => toggleActive()}
+                  onClick={() => start(() => toggleActive())}
                   type="button"
                   variant={user.is_active ? "destructive" : "default"}
                 >

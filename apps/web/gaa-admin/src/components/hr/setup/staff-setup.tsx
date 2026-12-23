@@ -2,21 +2,30 @@
 import type {
   GradeSetup,
   PolicyPublic,
+  ResponseError,
   StaffSetup,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { OrganisationChart } from "@/components/hr/setup/organisation-chart";
 import { AccountActivation } from "@/components/users/account-activation";
 import { CreateAccountDialog } from "@/components/users/create-account-dialog";
+import { RetryNotice } from "@/components/users/pages-notice";
 import {
   isStepUpRequired,
   STEP_UP_AGAIN_MESSAGE,
 } from "@/components/users/superuser-action-error";
+import {
+  ONLY_ON_SCREEN,
+  onceMoreUnlessRefused,
+} from "@/components/users/use-all-pages";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
+import { invalidateKeys } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import { AddStaffForm } from "./add-staff-form";
 import { CatalogueSetup } from "./catalogue-setup";
@@ -36,12 +45,10 @@ function StaffEditor({
   staff,
   grades,
   colleagues,
-  onAdded,
   onSaved,
   organisationId,
 }: {
   staff: StaffSetup;
-  onAdded: (message: string) => void;
   organisationId?: string;
   grades: GradeSetup[];
   colleagues: StaffSetup[];
@@ -98,13 +105,15 @@ function StaffEditor({
             expectedUserId={staff.user_id}
             grades={grades}
             onDone={(result) => {
-              onAdded(result.message);
+              toast.success(`${staff.name}: ${result.message}`);
+              onSaved();
+            }}
+            onNotKnown={(text) => {
+              toast.error(text);
               onSaved();
             }}
             organisationId={organisationId}
             submitLabel="Approve staff access"
-            // Reading everything again here would end what is typed for somebody else.
-            whereToLook="with “Refresh onboarding status” above"
           />
         </div>
       )}
@@ -142,7 +151,9 @@ function StaffEditor({
               supervisor_id: String(form.get("supervisor_id") || "") || null,
               mailbox_ready: form.get("mailbox_ready") === "on",
             });
-            setMessage("Saved. Role assignments are unchanged.");
+            toast.success(
+              `${staff.name}: saved. Role assignments are unchanged.`
+            );
             onSaved();
           } catch (error) {
             setMessage(hrApiErrorMessage(error));
@@ -326,7 +337,9 @@ function StaffEditor({
           setBusy(true);
           try {
             const result = await offboardStaff(staff.user_id);
-            setMessage(result.message ?? "Staff access ended");
+            toast.success(
+              `${staff.name}: ${result.message ?? "Staff access ended"}`
+            );
             onSaved();
           } catch (error) {
             setMessage(hrApiErrorMessage(error));
@@ -447,7 +460,7 @@ function GradeEditor({
             label: data.get("label"),
             rank: Number(data.get("rank")),
           });
-          setMessage("Saved");
+          toast.success(`${grade.label}: grade saved.`);
           onSaved();
         } catch (error) {
           setMessage(
@@ -482,6 +495,12 @@ function GradeEditor({
   );
 }
 
+function policyName({ key }: PolicyPublic): string {
+  return key === "cap"
+    ? "CAP alerts"
+    : key.replaceAll(":", " · ").replaceAll("_", " ");
+}
+
 function PolicyEditor({
   policy,
   onSaved,
@@ -505,7 +524,7 @@ function PolicyEditor({
         allow_self_approval: data.get("self") === "on",
         require_distinct_approvers: data.get("distinct") === "on",
       });
-      setMessage("Saved for future submissions");
+      toast.success(`${policyName(policy)}: saved for future submissions.`);
       onSaved();
     } catch (error) {
       if (!isStepUpRequired(error))
@@ -528,11 +547,7 @@ function PolicyEditor({
         }}
         ref={form}
       >
-        <p className="font-medium">
-          {policy.key === "cap"
-            ? "CAP alerts"
-            : policy.key.replaceAll(":", " · ").replaceAll("_", " ")}
-        </p>
+        <p className="font-medium">{policyName(policy)}</p>
         <label className="flex gap-2" htmlFor={`${fieldId}-self`}>
           <input
             defaultChecked={policy.allow_self_approval}
@@ -561,64 +576,54 @@ function PolicyEditor({
   );
 }
 
+interface Setup {
+  colleagues: StaffSetup[];
+  grades: GradeSetup[];
+  policies: PolicyPublic[];
+  staff: StaffSetup[];
+}
+
+const SETUP_KEY = ["hr-staff-setup"] as const;
+
+/** One employer's staff, or the accounts that have none yet, with what their forms need. */
+async function readSetup(
+  organisationId: string | undefined,
+  unassigned: boolean
+): Promise<Setup> {
+  const people = readStaff(organisationId, unassigned);
+  const [staff, grades, policies, colleagues] = await Promise.all([
+    people,
+    readGrades(organisationId),
+    readPolicies(organisationId),
+    unassigned && organisationId ? readStaff(organisationId) : people,
+  ]);
+  return { colleagues, grades, policies, staff };
+}
+
+/**
+ * The page is read again in the background after each change. An editor starts anew when
+ * what it shows has changed; what is typed in the others stays. A change can end after the
+ * other list was chosen: then that one is read.
+ */
 export function StaffSetupManager({
   organisationId,
 }: {
   organisationId?: string;
 }) {
+  const queryClient = useQueryClient();
   const [unassigned, setUnassigned] = useState(false);
-  const requestGeneration = useRef(0);
-  const [staff, setStaff] = useState<StaffSetup[]>([]);
-  const [colleagues, setColleagues] = useState<StaffSetup[]>([]);
-  const [grades, setGrades] = useState<GradeSetup[]>([]);
-  const [policies, setPolicies] = useState<PolicyPublic[]>([]);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  // Kept here: the list reloads after Add staff and its form unmounts.
-  const [added, setAdded] = useState("");
-  const load = useCallback(async () => {
-    const generation = ++requestGeneration.current;
-    setLoading(true);
-    try {
-      const peopleRequest = readStaff(organisationId, unassigned);
-      const colleaguesRequest =
-        unassigned && organisationId
-          ? readStaff(organisationId)
-          : peopleRequest;
-      const [people, bands, rules, employerStaff] = await Promise.all([
-        peopleRequest,
-        readGrades(organisationId),
-        readPolicies(organisationId),
-        colleaguesRequest,
-      ]);
-      if (generation !== requestGeneration.current) return;
-      setStaff(people);
-      setColleagues(employerStaff);
-      setGrades(bands);
-      setPolicies(rules);
-      setError("");
-    } catch (reason) {
-      if (generation !== requestGeneration.current) return;
-      reportError(reason, "hr-staff-setup");
-      setError(
-        reason instanceof Error ? reason.message : "Unable to load setup"
-      );
-    } finally {
-      if (generation === requestGeneration.current) setLoading(false);
-    }
-  }, [organisationId, unassigned]);
+  const setup = useQuery<Setup, ResponseError>({
+    ...ONLY_ON_SCREEN,
+    queryKey: [...SETUP_KEY, organisationId ?? null, unassigned],
+    queryFn: () => readSetup(organisationId, unassigned),
+    retry: onceMoreUnlessRefused,
+  });
   useEffect(() => {
-    // load() catches, reports and shows its own errors.
-    void load();
-    return () => {
-      requestGeneration.current++;
-    };
-  }, [load]);
-  if (loading) return <p role="status">Loading staff setup…</p>;
-  if (error) return <p role="alert">{error}</p>;
+    if (setup.error) reportError(setup.error, "hr-staff-setup");
+  }, [setup.error]);
+  const readAgain = () => invalidateKeys(queryClient, [SETUP_KEY]);
   return (
     <div className="space-y-6">
-      {added && <p role="status">Done. {added}</p>}
       <p>
         Complete verified staff details here.{" "}
         <Link className="underline" href="/users">
@@ -627,8 +632,8 @@ export function StaffSetupManager({
         .
       </p>
       <CreateAccountDialog
-        onCreated={async () => {
-          if (unassigned || !organisationId) await load();
+        onCreated={() => {
+          if (unassigned || !organisationId) void readAgain();
           else setUnassigned(true);
         }}
       />
@@ -646,8 +651,41 @@ export function StaffSetupManager({
           not.
         </p>
       )}
+      {setup.isPending && <p role="status">Loading staff setup…</p>}
+      {setup.isError && (
+        <RetryNotice
+          busy={setup.isFetching}
+          message={
+            setup.data
+              ? "The staff could not be read again, so this page may be out of date."
+              : hrApiErrorMessage(setup.error)
+          }
+          onRetry={() => setup.refetch()}
+        />
+      )}
+      {setup.data && (
+        <SetupForms
+          {...setup.data}
+          onSaved={readAgain}
+          organisationId={organisationId}
+        />
+      )}
+    </div>
+  );
+}
+
+function SetupForms({
+  colleagues,
+  grades,
+  onSaved,
+  organisationId,
+  policies,
+  staff,
+}: Setup & { onSaved: () => void; organisationId?: string }) {
+  return (
+    <>
       <OrganisationChart staff={staff} />
-      <CatalogueSetup onSaved={load} organisationId={organisationId} />
+      <CatalogueSetup onSaved={onSaved} organisationId={organisationId} />
       {grades.length === 0 && (
         <p role="alert">
           No grades are configured. Preview and import the missing reference
@@ -672,8 +710,7 @@ export function StaffSetupManager({
             colleagues={colleagues}
             grades={grades}
             key={JSON.stringify(person)}
-            onAdded={setAdded}
-            onSaved={load}
+            onSaved={onSaved}
             organisationId={organisationId}
             staff={person}
           />
@@ -683,9 +720,13 @@ export function StaffSetupManager({
         )}
       </div>
       <h2 className="text-xl font-semibold">Grades</h2>
-      <CreateGrade onSaved={load} organisationId={organisationId} />
+      <CreateGrade onSaved={onSaved} organisationId={organisationId} />
       {grades.map((grade) => (
-        <GradeEditor grade={grade} key={grade.id} onSaved={load} />
+        <GradeEditor
+          grade={grade}
+          key={JSON.stringify(grade)}
+          onSaved={onSaved}
+        />
       ))}
       <h2 className="text-xl font-semibold">Approval policies</h2>
       <p className="text-muted-foreground">
@@ -693,8 +734,12 @@ export function StaffSetupManager({
         their original policy.
       </p>
       {policies.map((policy) => (
-        <PolicyEditor key={policy.key} onSaved={load} policy={policy} />
+        <PolicyEditor
+          key={JSON.stringify(policy)}
+          onSaved={onSaved}
+          policy={policy}
+        />
       ))}
-    </div>
+    </>
   );
 }

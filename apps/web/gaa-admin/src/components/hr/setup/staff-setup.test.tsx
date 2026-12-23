@@ -3,10 +3,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { toast } from "sonner";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { STEP_UP_AGAIN_MESSAGE } from "@/components/users/superuser-action-error";
 import { StaffSetupManager } from "./staff-setup";
 
+vi.mock("sonner", () => ({
+  toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
@@ -65,7 +69,10 @@ beforeAll(() => {
   configureApiClient({ baseURL: BASE });
   server.listen({ onUnhandledRequest: "error" });
 });
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  vi.clearAllMocks();
+});
 afterAll(() => server.close());
 function renderSetup(organisationId?: string) {
   return render(
@@ -261,69 +268,257 @@ it("approves a pending registration through Add staff with department and role",
     role_ids: ["00000000-0000-4000-8000-0000000000a2"],
   });
   await waitFor(() =>
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Done. Account found, approved, roles granted: reader."
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+      "Test Staff: Account found, approved, roles granted: reader."
     )
   );
 });
 
-it("says where to look when the answer to an approval was lost, and keeps what is typed for others", async () => {
-  let approved = false;
+const GRADES = [
+  {
+    id: "GMS_SENIOR_TECH",
+    department_id: "meteorological_department",
+    code: "SENIOR_TECH",
+    label: "Senior Level Technician",
+    rank: 3,
+    is_active: true,
+  },
+];
+const OTHER = {
+  ...user,
+  user_id: "00000000-0000-4000-8000-000000000003",
+  name: "Other Person",
+  email: "other@example.com",
+};
+
+/** Opens the second person of the list and types an employee number that is not saved yet. */
+async function typeForOther() {
+  fireEvent.click(await screen.findByText("Other Person · draft"));
+  const [, field] = screen.getAllByLabelText("Verified employee number");
+  fireEvent.change(field as HTMLElement, { target: { value: "MET-777" } });
+  return field as HTMLElement;
+}
+
+/** Serves one person who waits for approval, and another one; the answer to the approval is lost. */
+function serveLostApproval() {
+  const state = { approved: false, down: false, reads: 0 };
   server.use(
-    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
-      HttpResponse.json([
-        {
-          ...user,
-          registration_pending: !approved,
-          grade_id: "GMS_SENIOR_TECH",
-        },
-        {
-          ...user,
-          user_id: "00000000-0000-4000-8000-000000000003",
-          name: "Other Person",
-          email: "other@example.com",
-        },
-      ])
-    ),
-    http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
-      HttpResponse.json([
-        {
-          id: "GMS_SENIOR_TECH",
-          department_id: "meteorological_department",
-          code: "SENIOR_TECH",
-          label: "Senior Level Technician",
-          rank: 3,
-          is_active: true,
-        },
-      ])
-    ),
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () => {
+      state.reads++;
+      if (state.down) return new HttpResponse(null, { status: 503 });
+      const pending = {
+        ...user,
+        grade_id: "GMS_SENIOR_TECH",
+        registration_pending: !state.approved,
+      };
+      return HttpResponse.json([pending, OTHER]);
+    }),
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () => HttpResponse.json(GRADES))
+  );
+  return state;
+}
+const NOT_KNOWN =
+  "It is not known whether this was saved: something went wrong. Check the person in HR Setup before you try again.";
+
+async function approve() {
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
+}
+
+it("reads the staff again when the answer to an approval was lost, and keeps what is typed for others", async () => {
+  const state = serveLostApproval();
+  server.use(
     http.post(`${BASE}/api/v1/hr/org/staff`, () => {
-      approved = true;
+      state.approved = true;
       return new HttpResponse(null, { status: 502 });
     })
   );
   renderSetup();
-  fireEvent.click(await screen.findByText("Other Person · draft"));
-  const [, others] = screen.getAllByLabelText("Verified employee number");
-  fireEvent.change(others as HTMLElement, { target: { value: "MET-777" } });
-  fireEvent.click(screen.getByText("Test Staff · draft"));
-  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
-  expect(
-    await screen.findByText(
-      "It is not known whether this was saved: something went wrong. Check with “Refresh onboarding status” above before you try again."
+  const typed = await typeForOther();
+  await approve();
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      `staff@example.com: ${NOT_KNOWN}`
     )
-  ).toHaveAttribute("role", "alert");
-  expect(others).toHaveValue("MET-777");
-  const [refresh] = screen.getAllByRole("button", {
-    name: "Refresh onboarding status",
-  });
-  fireEvent.click(refresh as HTMLElement);
+  );
   await waitFor(() =>
     expect(
       screen.queryByRole("button", { name: "Approve staff access" })
     ).toBeNull()
   );
+  expect(typed).toBeInTheDocument();
+  expect(typed).toHaveValue("MET-777");
+});
+
+it("keeps the page when it cannot be read again after a change, and says so", async () => {
+  const state = serveLostApproval();
+  server.use(
+    http.post(`${BASE}/api/v1/hr/org/staff`, () => {
+      state.down = true;
+      return new HttpResponse(null, { status: 502 });
+    })
+  );
+  renderSetup();
+  const typed = await typeForOther();
+  await approve();
+  const words =
+    "The staff could not be read again, so this page may be out of date.";
+  expect(await screen.findByText(words)).toHaveAttribute("role", "alert");
+  expect(screen.getByText(NOT_KNOWN)).toHaveAttribute("role", "alert");
+  expect(typed).toHaveValue("MET-777");
+  state.down = false;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.queryByText(words)).toBeNull());
+  expect(typed).toHaveValue("MET-777");
+});
+
+it("offers to try again when the page could not be read at all", async () => {
+  const state = serveLostApproval();
+  state.down = true;
+  renderSetup();
+  const again = await screen.findByRole("button", { name: "Try again" });
+  expect(screen.queryByText("Other Person · draft")).toBeNull();
+  state.down = false;
+  fireEvent.click(again);
+  await screen.findByText("Other Person · draft");
+});
+
+it("says for whom something was saved, and shows it, while others stay as typed", async () => {
+  let number = "MET-004";
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([
+        { ...user, employee_number: number, grade_id: "GMS_SENIOR_TECH" },
+        OTHER,
+      ])
+    ),
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () => HttpResponse.json(GRADES)),
+    http.put(
+      `${BASE}/api/v1/hr/setup/staff/${user.user_id}`,
+      async ({ request }) => {
+        ({ employee_number: number } = (await request.json()) as {
+          employee_number: string;
+        });
+        return HttpResponse.json({ message: "Staff setup saved" });
+      }
+    )
+  );
+  renderSetup();
+  const typed = await typeForOther();
+  fireEvent.click(screen.getByText("Test Staff · draft"));
+  const [own] = screen.getAllByLabelText("Verified employee number");
+  fireEvent.change(own as HTMLElement, { target: { value: "MET-005" } });
+  fireEvent.click(
+    screen.getAllByRole("button", {
+      name: "Save staff setup",
+    })[0] as HTMLElement
+  );
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+      "Test Staff: saved. Role assignments are unchanged."
+    )
+  );
+  await waitFor(() =>
+    expect(
+      screen.getAllByLabelText("Verified employee number")[0]
+    ).toHaveAttribute("value", "MET-005")
+  );
+  expect(typed).toHaveValue("MET-777");
+});
+
+it("reads the list that is on the screen when an answer comes after the other one was chosen", async () => {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = vi.fn();
+  const reads: boolean[] = [];
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, ({ request }) => {
+      const unassigned =
+        new URL(request.url).searchParams.get("unassigned") === "true";
+      reads.push(unassigned);
+      return HttpResponse.json([
+        {
+          ...user,
+          grade_id: "GMS_SENIOR_TECH",
+          name: unassigned ? "Una Signed" : "Orla Ganised",
+          registration_pending: unassigned,
+        },
+      ]);
+    }),
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () => HttpResponse.json(GRADES)),
+    http.post(`${BASE}/api/v1/hr/org/staff`, async () => {
+      asked();
+      await held;
+      return HttpResponse.json({ message: "Account found, approved." });
+    })
+  );
+  renderSetup("gaa");
+  await screen.findByText("Orla Ganised · draft");
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Show accounts awaiting employer assignment",
+    })
+  );
+  fireEvent.click(await screen.findByText("Una Signed · draft"));
+  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show organisation staff" })
+  );
+  await screen.findByText("Orla Ganised · draft");
+  reads.length = 0;
+  answer();
+  await waitFor(() => expect(reads.length).toBeGreaterThan(0));
+  expect(reads).not.toContain(true);
+  expect(screen.getByText("Orla Ganised · draft")).toBeInTheDocument();
+  expect(screen.queryByText("Una Signed · draft")).toBeNull();
+});
+
+it("keeps the dialog of a new account open for its link, while the list behind it changes", async () => {
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () => HttpResponse.json([user])),
+    http.post(`${BASE}/api/v1/auth/onboarding/accounts`, () =>
+      HttpResponse.json(
+        {
+          id: "00000000-0000-4000-8000-000000000009",
+          email: "new@example.com",
+          username: "new",
+          first_name: "Nora",
+          last_name: "New",
+          full_name: "Nora New",
+          is_active: true,
+          is_superuser: false,
+          cms_access: "none",
+          created_at: "2026-12-23T10:00:00Z",
+          updated_at: "2026-12-23T10:00:00Z",
+        },
+        { status: 201 }
+      )
+    )
+  );
+  renderSetup("gaa");
   await screen.findByText("Test Staff · draft");
+  fireEvent.click(
+    screen.getByRole("button", { name: "New account without email" })
+  );
+  for (const [label, value] of [
+    ["First name", "Nora"],
+    ["Last name", "New"],
+    ["Username", "new"],
+    ["Work email address", "new@example.com"],
+  ] as const)
+    fireEvent.change(await screen.findByLabelText(label), {
+      target: { value },
+    });
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect(
+    await screen.findByRole("heading", { name: "Set up Nora's access" })
+  ).toBeInTheDocument();
+  expect(
+    await screen.findByRole("button", { name: "Create activation link" })
+  ).toBeInTheDocument();
 });
 
 it("keeps the refusal visible when Add staff fails", async () => {
@@ -568,7 +763,11 @@ it("closes the code prompt when a later policy save goes through without it", as
   fireEvent.click(self);
   fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
   await waitFor(() => expect(sent).toHaveLength(2));
-  await screen.findByText("Saved for future submissions");
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+      "hr · leave: saved for future submissions."
+    )
+  );
   expect(screen.queryByLabelText("Authenticator code")).toBeNull();
   expect(sent[1]).toMatchObject({ allow_self_approval: false });
 });

@@ -38,12 +38,10 @@ interface AddStaffFormProps {
   grades: GradeSetup[];
   /** Called after a successful save with what the server did. */
   onDone?: (result: StaffAddResult) => void;
-  /** Called when the answer never came: it can have been saved all the same. */
-  onNotKnown?: () => void;
+  /** Called with what to say when the answer never came: it can have been saved all the same. */
+  onNotKnown?: (text: string) => void;
   organisationId?: string;
   submitLabel?: string;
-  /** Then the person is asked to check this before they try again. */
-  whereToLook?: string;
 }
 
 /** Why nothing was saved, or null when nobody knows whether it was. */
@@ -73,7 +71,6 @@ export function AddStaffForm({
   onNotKnown,
   organisationId,
   submitLabel = "Add staff",
-  whereToLook = "the list of staff",
 }: AddStaffFormProps) {
   const fieldId = useId();
   const rolesQuery = useAllRoles();
@@ -130,10 +127,12 @@ export function AddStaffForm({
     } catch (error) {
       if (!isStepUpRequired(error)) {
         const why = whyNotSaved(error);
-        fail(why ?? notKnownMessage("this was saved", whereToLook), body.email);
+        const text =
+          why ?? notKnownMessage("this was saved", "the person in HR Setup");
+        fail(text, body.email);
         if (why === null) {
           reportError(error, "add-staff");
-          onNotKnown?.();
+          onNotKnown?.(`${body.email}: ${text}`);
         }
       } else if (afterCode) fail(STEP_UP_AGAIN_MESSAGE, body.email);
       else {

@@ -175,9 +175,13 @@ async def list_tafs(
     status: TafStatus | None,
     message_type: TafMessageType | None,
     aerodrome: str | None,
+    current: bool = False,
     pagination: PaginationParams,
 ) -> tuple[Sequence[Taf], int]:
     query = select(Taf).where(Taf.organisation_id == organisation_id)
+    if current:
+        ids = await taf_in_force.current_ids(session, organisation_id=organisation_id)
+        query = query.where(Taf.id.in_(ids))
     if status is not None:
         query = query.where(Taf.status == status.value)
     if message_type is not None:

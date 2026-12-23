@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import func, select, update
+from sqlalchemy import event, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import aerodrome_reports
@@ -17,7 +17,7 @@ from src.aviationmet import service_taf, summary_store, taf_in_force
 from src.aviationmet.config import aviationmet_settings
 from src.aviationmet.models import Taf
 from src.aviationmet.schemas_taf import TafForecast
-from src.database import async_session_factory
+from src.database import async_engine, async_session_factory
 from src.utils.datetime import utc_now
 from tests.auth.test_session_reuse import wait_until_blocked_by
 from tests.aviationmet.test_gmspro_tafs import _get
@@ -34,7 +34,6 @@ from tests.aviationmet.test_warning_routes import World, _world
 
 pytestmark = pytest.mark.asyncio
 
-#: Read by the TAF desk's own test too.
 TABLE = Path(__file__).parents[1] / "fixtures" / "taf_in_force.json"
 CASES: list[dict[str, Any]] = json.loads(TABLE.read_text())["cases"]
 PUBLIC = "/api/v1/aviationmet/public/aerodrome-weather"
@@ -59,7 +58,7 @@ async def _store(
                 aerodrome="TGPY",
                 valid_from=_utc(begins) + shift,
                 valid_to=_utc(ends) + shift,
-                forecast={},
+                forecast={} if issued else _body()["forecast"],
                 status=status,
                 supersedes_id=replaces,
                 drafted_by=world.forecaster.id,
@@ -88,6 +87,129 @@ async def test_one_taf_is_in_force(
     assert not await taf_in_force.in_force(
         db_async, organisation_id=f"{world.org_id}-other", now=now
     )
+
+
+async def _listed(
+    client: httpx.AsyncClient, world: World, **query: object
+) -> dict[str, Any]:
+    found = await client.get(
+        TAFS, headers=world.h(world.forecaster), params={"size": 50, **query}
+    )
+    assert found.status_code == 200, found.text
+    page: dict[str, Any] = found.json()
+    return page
+
+
+def _places(page: dict[str, Any]) -> dict[str, str]:
+    return {row["id"]: row["place"] for row in page["data"] if row["place"]}
+
+
+@by_name
+async def test_every_answer_says_where_a_taf_stands(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, case: dict[str, Any]
+) -> None:
+    """The desk has no rule of its own: it shows this, and offers to amend or cancel."""
+    world = await _world(db_async)
+    await _store(db_async, world, case, shift=utc_now() - _utc(case["now"]))
+    page = await _listed(async_client, world)
+    assert page["count"] == len(case["tafs"])
+    assert _places(page) == case["places"]
+    current = await _listed(async_client, world, current=True)
+    assert _places(current) == {
+        name: place for name, place in case["places"].items() if place != "replaced"
+    }
+    assert len(current["data"]) == current["count"] == len(_places(current))
+    for row in page["data"]:
+        one = await async_client.get(
+            f"{TAFS}/{row['id']}", headers=world.h(world.checker)
+        )
+        assert one.json()["place"] == row["place"]
+
+
+async def test_a_taf_from_an_old_draft_is_current_behind_fifty_newer_ones(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The lists give the newest by the time of drafting. A draft of last week whose
+    period was moved to today is issued today, and is the one in force."""
+    world = await _world(db_async)
+    old = await _running(db_async, world)
+    old.created_at = utc_now() - timedelta(days=7)
+    for number in range(51):
+        db_async.add(
+            Taf(
+                id=f"newer_{number}",
+                organisation_id=world.org_id,
+                message_type="TAF",
+                aerodrome="TGPY",
+                valid_from=old.valid_from - timedelta(hours=6),
+                valid_to=old.valid_to - timedelta(hours=6),
+                forecast=old.forecast,
+                status="issued",
+                drafted_by=world.forecaster.id,
+                checked_by=world.checker.id,
+                issued_by=world.forecaster.id,
+                issued_at=utc_now() - timedelta(minutes=number),
+                issued_text="TAF TGPY=",
+            )
+        )
+    await db_async.commit()
+    for query in ({}, {"status": "issued"}):
+        newest = await _listed(async_client, world, **query)
+        assert old.id not in [row["id"] for row in newest["data"]]
+        assert set(_places(newest).values()) == {"replaced"}
+    current = await _listed(async_client, world, current=True)
+    assert _places(current) == {old.id: "in_force"}
+    # Cancelled it is still there, or nobody could amend it.
+    cnl = await async_client.post(
+        f"{TAFS}/{old.id}/cancel",
+        headers=world.h(world.forecaster),
+        json={"reason": "Runway closed"},
+    )
+    assert (cnl.status_code, cnl.json()["place"]) == (201, None), cnl.text
+    current = await _listed(async_client, world, current=True)
+    assert _places(current) == {old.id: "cancelled"}
+
+
+async def test_the_places_of_a_list_cost_the_same_for_one_row_and_for_many(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    await _store(db_async, world, CASES[-1], shift=utc_now() - _utc(CASES[-1]["now"]))
+    asked: list[str] = []
+
+    def count(*args: Any) -> None:
+        asked.append(args[2])
+
+    costs = []
+    event.listen(async_engine.sync_engine, "before_cursor_execute", count)
+    try:
+        for size in (1, 4):
+            asked.clear()
+            assert len((await _listed(async_client, world, size=size))["data"]) == size
+            costs.append(len([text for text in asked if ".taf" in text]))
+    finally:
+        event.remove(async_engine.sync_engine, "before_cursor_execute", count)
+    assert costs == [3, 3]
+
+
+async def test_another_organisation_and_aerodrome_have_places_of_their_own(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    here = await _running(db_async, world)
+    there = await _running(db_async, world)
+    there.aerodrome = "TGPZ"
+    there.valid_to += timedelta(minutes=1)
+    other = await _world(db_async)
+    foreign = await _running(db_async, other)
+    foreign.valid_to += timedelta(hours=1)
+    await db_async.commit()
+    assert _places(await _listed(async_client, world, current=True)) == {
+        here.id: "in_force",
+        there.id: "in_force",
+    }
+    one = await _listed(async_client, world, current=True, aerodrome="TGPZ")
+    assert _places(one) == {there.id: "in_force"}
 
 
 @by_name

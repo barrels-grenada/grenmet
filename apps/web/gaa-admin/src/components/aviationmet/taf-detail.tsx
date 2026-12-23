@@ -404,12 +404,6 @@ function CancelControls({
   );
 }
 
-/** The TAFs the desk has read, and where each issued one stands. */
-export interface TafView {
-  places: TafPlaces;
-  tafs: TafPublic[];
-}
-
 export interface TafPanelProps {
   access: TafAccess;
   me: string | null;
@@ -417,11 +411,11 @@ export interface TafPanelProps {
   onChanged: () => void;
   onOpen: (id: string) => void;
   organisationId: string;
-  /** The lists as they are now, or null when they cannot be read. */
-  readAgain: () => Promise<TafView | null>;
+  places: TafPlaces;
+  /** The places as they are now, or null when they cannot be read. */
+  readAgain: () => Promise<TafPlaces>;
   renderEditor: (taf: TafPublic, done: () => void) => React.ReactNode;
   tafId: string;
-  view: TafView;
 }
 
 export function TafPanel({
@@ -431,10 +425,10 @@ export function TafPanel({
   onChanged,
   onOpen,
   organisationId,
+  places,
   readAgain,
   renderEditor,
   tafId,
-  view,
 }: TafPanelProps) {
   const headers = { "X-Barrels-Organisation": organisationId };
   const query = useAviationmetGetTaf(
@@ -480,10 +474,12 @@ export function TafPanel({
     setReading(true);
     const latest = await readAgain();
     setReading(false);
-    // The desk itself says so when the lists cannot be read.
-    if (latest === null) return;
-    if (rule(taf, latest.places, latest.tafs)) {
+    if (rule(taf, latest)) {
       action();
+      return;
+    }
+    if (latest === null) {
+      setMessage("Nothing was sent: the TAFs could not be read again.");
       return;
     }
     setConflict(true);
@@ -498,7 +494,7 @@ export function TafPanel({
       className="scroll-mt-20 space-y-4"
       ref={panel}
     >
-      <Summary me={me} now={now} place={view.places.get(taf.id)} taf={taf} />
+      <Summary me={me} now={now} place={places?.get(taf.id)} taf={taf} />
       {taf.status === "draft" || taf.status === "checked" ? (
         <ReviewControls
           access={access}
@@ -511,7 +507,7 @@ export function TafPanel({
         />
       ) : null}
       {editing ? renderEditor(taf, reload) : null}
-      {access.canAmend && amendRule(taf, view.places, view.tafs) ? (
+      {access.canAmend && amendRule(taf, places) ? (
         <AmendControls
           busy={reading}
           headers={headers}
@@ -524,7 +520,7 @@ export function TafPanel({
           taf={taf}
         />
       ) : null}
-      {access.canCancel && cancelRule(taf, view.places) ? (
+      {access.canCancel && cancelRule(taf, places) ? (
         <CancelControls
           busy={reading}
           headers={headers}

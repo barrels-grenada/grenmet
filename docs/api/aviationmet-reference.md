@@ -28,6 +28,15 @@ left, counted in whole hours as the text gives them:
 
 `changes_taken_in_at` on the open draft makes the desk say that the base forecast is another one.
 
+### Where a TAF stands (`place`)
+
+`taf_in_force._standing` reads, in one query, the messages that count: for each aerodrome one of the
+TAFs that have begun and one version of each still to come. GMS Pro, the public page, the refusals
+below and the field `place` all come from it. `place` is `in_force`, `next`, `replaced`, `cancelled`
+(its cancellation counts, so it can be amended) or null, as of the time of the answer: a page reads
+again rather than working it out. `GET /aviationmet/org/tafs?current=true` gives every TAF that is in
+force, next or cancelled, whenever it was drafted; the other lists give the newest first.
+
 ### When an older TAF no longer counts (`taf_in_force.stands`)
 
 Issuing an amendment, amending and cancelling answer 409 when, for the same aerodrome, a message

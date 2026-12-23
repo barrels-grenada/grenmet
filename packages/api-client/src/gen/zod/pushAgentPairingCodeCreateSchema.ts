@@ -9,7 +9,7 @@ import { pushAgentPurposeSchema } from "./pushAgentPurposeSchema.js";
 /**
  * PushAgentPairingCodeCreate
  */
-export const pushAgentPairingCodeCreateSchema = z.strictObject({
+export const pushAgentPairingCodeCreateSchema = z.object({
   /**
    * Organisation Id
    */

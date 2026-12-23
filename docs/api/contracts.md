@@ -1363,7 +1363,8 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   organisation's entitlement (403), and a revoked or expired key is 401.
 - **On-site push agents** (#1314, #4652). With `ORG_PUSH_AGENTS_ENABLED` off,
   only device listing and revocation remain available. Other push agent routes
-  return 404. Unknown request body fields give 422.
+  return 404. Unknown request body fields are ignored, so a device cannot set its
+  own binding.
   - `POST /organisations/admin/push-agents/pairing-codes` needs
     `organisations.push_agents.pair` and fresh step-up. It shows a single-use
     `bpc_…` code once (one hour by default, at most 48 hours). Include both

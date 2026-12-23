@@ -507,7 +507,6 @@ async def test_only_the_issuer_sets_the_device_binding(
         {**binding, "purpose": "unknown"},
         {**binding, "binding_id": " "},
         {**binding, "binding_id": "invalid\x00id"},
-        {"extra": True},
     ):
         response = await async_client.post(
             CODES,
@@ -518,18 +517,17 @@ async def test_only_the_issuer_sets_the_device_binding(
 
     created = await _code(async_client, headers, org, **binding)
     code = created["code"]
-    refused = await async_client.post(PAIR, json={"code": code, **binding})
-    assert refused.status_code == 422
-    assert code not in refused.text
-    paired = await _pair(async_client, code)
+    # A device asking for another binding is ignored: only the issuer sets it.
+    other = {"purpose": "station_readings", "binding_id": "station-2"}
+    paired = await async_client.post(PAIR, json={"code": code, **other})
     assert paired.status_code == 201
     assert (await _pair(async_client, code)).status_code == 409
-    refused = await async_client.post(
+    beat = await async_client.post(
         HEARTBEAT,
         headers=_bearer(paired.json()["device_token"]),
-        json={"binding_id": "station-2"},
+        json=other,
     )
-    assert refused.status_code == 422
+    assert beat.status_code == 200
     listed = await async_client.get(DEVICES, headers=headers)
     [device] = listed.json()["data"]
     for row in (created, paired.json(), device):

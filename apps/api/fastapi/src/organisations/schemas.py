@@ -3,7 +3,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal, Self
 
 from pydantic import (
-    ConfigDict,
     EmailStr,
     Field,
     StringConstraints,
@@ -482,8 +481,6 @@ PushAgentVersion = Annotated[
 
 
 class PushAgentPairingCodeCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
     organisation_id: str = Field(max_length=100)
     label: PushAgentLabel = Field(
         description="What the device is, for example `Terminal 1, arrivals hall`."
@@ -536,8 +533,6 @@ class PushAgentPairingCodeCancelled(BaseModel):
 
 
 class PushAgentPairingRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
     code: str = Field(min_length=1, max_length=128)
     agent_version: PushAgentVersion | None = None
 
@@ -559,8 +554,6 @@ class PushAgentPaired(BaseModel):
 
 
 class PushAgentHeartbeatRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
     agent_version: PushAgentVersion | None = None
     pending_count: int | None = Field(default=None, strict=True, ge=0, le=1_000_000)
     oldest_pending_at: UtcDateTime | None = Field(

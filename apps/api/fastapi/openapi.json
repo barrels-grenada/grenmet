@@ -161460,7 +161460,6 @@
             "description": "Time with a zone, at most ten minutes ahead. Send null to clear."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "title": "PushAgentHeartbeatRequest"
       },
@@ -161592,7 +161591,6 @@
             "default": 60
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "organisation_id",
@@ -161796,7 +161794,6 @@
             "title": "Agent Version"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "code"

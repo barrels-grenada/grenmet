@@ -8,7 +8,7 @@ import * as z from "zod";
 /**
  * PushAgentHeartbeatRequest
  */
-export const pushAgentHeartbeatRequestSchema = z.strictObject({
+export const pushAgentHeartbeatRequestSchema = z.object({
   /**
    * Agent Version
    */

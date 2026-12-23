@@ -27,6 +27,7 @@ import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { grenadaToday } from "@/components/hr/expiry";
@@ -169,6 +170,24 @@ function StatusField({
   );
 }
 
+/** Said after a move: a grade belongs to one department, so the old one is gone. */
+export const MOVED_GRADE_NOTICE =
+  "The grade of the old department was cleared. Choose the new one in";
+
+/** Said after a saved move: the old grade is gone, the new one is chosen in HR Setup. */
+function MovedNotice({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <p className="text-sm" role="status">
+      {MOVED_GRADE_NOTICE}{" "}
+      <Link className="underline" href="/hr-setup">
+        HR Setup
+      </Link>
+      .
+    </p>
+  );
+}
+
 /** Shown when the record changed on the server after this form loaded it. */
 export const CHANGED_ELSEWHERE_NOTICE =
   "This record was changed after you opened it, perhaps by another administrator. The form still shows what you loaded; only the fields you edit are saved. Load latest values shows the saved record and discards your unsaved edits.";
@@ -247,6 +266,8 @@ export function EmploymentSection({
   const [saveError, setSaveError] = useState<string | null>(null);
   // Plain status message, such as "No changes to save". Not an error.
   const [notice, setNotice] = useState<string | null>(null);
+  // Set after a move that was saved; any edit or a reload takes it away.
+  const [moved, setMoved] = useState(false);
   // "Load latest values" removes its own button, so focus moves here instead of
   // falling back to the page.
   const departmentRef = useRef<HTMLSelectElement>(null);
@@ -324,6 +345,7 @@ export function EmploymentSection({
     setPendingReview(null);
     setSaveError(null);
     setNotice(null);
+    setMoved(false);
   }
 
   /**
@@ -399,6 +421,7 @@ export function EmploymentSection({
     if (!ok) return;
     setComparedRecord(currentEmployment);
     setSaved(changes.next);
+    setMoved(changes.next.departmentId !== base.departmentId);
     await refreshAfterSave(base.departmentId, changes.next.departmentId);
   }
 
@@ -470,6 +493,7 @@ export function EmploymentSection({
     setPendingReview(null);
     setSaveError(null);
     setNotice(null);
+    setMoved(false);
     lastDay.clear();
     setEmpSeeded(false);
     // The select stays mounted while the form reseeds (no fetch runs).
@@ -612,6 +636,7 @@ export function EmploymentSection({
           {notice}
         </p>
       ) : null}
+      <MovedNotice show={moved} />
       <Button
         disabled={locked || !emp.department_id || !!endDateProblem}
         onClick={requestSave}

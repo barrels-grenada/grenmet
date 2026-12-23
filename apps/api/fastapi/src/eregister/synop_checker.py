@@ -148,9 +148,11 @@ BAROMETER_READING_MAX_HPA = 1100.0
 
 
 class _Checker:
-    def __init__(self, workbook: SynopWorkbook) -> None:
+    def __init__(self, workbook: SynopWorkbook, station_id: str | None = None) -> None:
         self.workbook = workbook
         self.issues: list[SynopValidationIssue] = []
+        #: The station the observation is saved for, else the one in the workbook.
+        self.station_id = (station_id or workbook.station_id or "").strip()
 
     def raw(self, field: str) -> str:
         return (getattr(self.workbook, field) or "").strip()

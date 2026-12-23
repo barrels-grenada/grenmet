@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import text
 
 from src.auth.models import User
-from src.eregister import public, value_limits
+from src.eregister import awc, metar, metar_decode, public, value_limits
 from src.eregister.dependencies import get_session
 from src.main import app
 from tests import test_eregister_cl1_import as cl1_tests
@@ -319,6 +319,78 @@ def test_a_temperature_that_cannot_be_read_is_refused(group: str) -> None:
             f"{LIKE_A_TEMPERATURE} {ANOTHER_GROUP}",
         )
     ]
+
+
+BLANKS = [
+    # As typed, and the same group without the blank.
+    ("090300 KT", "090300KT"),
+    ("090300 KNT", "090300KNT"),
+    ("090300 KMH", "090300KMH"),
+    ("090300 KNOTS", "090300KNOTS"),
+    ("090300 K", "090300K"),
+    ("09015 G25KT", "09015G25KT"),
+    ("09015G 300KT", "09015G300KT"),
+    ("VRB 300KT", "VRB300KT"),
+    ("28/ 51.0", "28/51.0"),
+    ("28 / 51.0", "28/51.0"),
+    ("28/ 21.", "28/21."),
+    ("28/ 2I", "28/2I"),
+    ("28/ 21Q1013", "28/21Q1013"),
+    ("28 /21", "28/21"),
+    ("28 / 21", "28/21"),
+    ("28/ 21", "28/21"),
+    ("M05 /M10", "M05/M10"),
+    ("280 /21", "280/21"),
+]
+
+
+@pytest.mark.parametrize(("typed", "joined"), BLANKS)
+@pytest.mark.parametrize("nil", [False, True])
+def test_a_blank_inside_a_group_changes_nothing(
+    typed: str, joined: str, nil: bool
+) -> None:
+    """The check, the comparison and the public decoder read the same groups."""
+    row = {"day": "30", "time_utc": "12"} if nil else rules_tests.PAPER_ROW
+    first, second = (
+        rules_tests.rules.validate_synop(
+            rules_tests.SynopWorkbook.model_validate(
+                {**row, "metar_text": f"METAR TGPY 301200Z {group} Q1013="}
+            )
+        )[0]
+        for group in (typed, joined)
+    )
+    assert [(i.code, i.message) for i in first] == [(i.code, i.message) for i in second]
+    assert metar_decode.decode(typed) == metar_decode.decode(joined)
+    assert awc.elements(typed) == awc.elements(joined)
+
+
+@pytest.mark.parametrize(
+    "groups",
+    [
+        "9999 /////",
+        "9999 // FEW018",
+        "28 //",
+        "28/ Q1013",
+        "28/ 1013",
+        "28/ 28/21",
+        "28/ 1/2SM",
+        "28/ 10SM",
+        "28/ 5KM",
+        "28/ 15KT",
+        "28/ 060V120",
+        "28 21",
+        "090 15KT",
+        "1 1/2SM",
+        "10 KM",
+        "15 25KT",
+        "191200 KJFK",
+        "K10G 222015Z",
+        "R10/ 290150",
+        "FEW018 28/21",
+    ],
+)
+def test_two_groups_are_never_joined(groups: str) -> None:
+    assert metar.main_groups(f"{groups} RMK 28/ 21") == groups.split()
 
 
 def errors(typed: str) -> list[tuple[str, str]]:

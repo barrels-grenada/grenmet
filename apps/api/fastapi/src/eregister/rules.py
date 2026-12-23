@@ -700,7 +700,7 @@ def _check_pressure_change_24h(c: _Checker, hour: int | None) -> float | None:
     """Groups 58P24P24P24 (rise or zero) and 59P24P24P24 (fall), as j1 + P24P24P24."""
     field = "s3_baro_change_24h"
     change = c.raw(field)
-    if change == "" and hour in PRESSURE_CHANGE_24H_HOURS.get(c.raw("station_id"), ()):
+    if change == "" and hour in PRESSURE_CHANGE_24H_HOURS.get(c.station_id, ()):
         c.add(
             field,
             "missing_pressure_change_24h",
@@ -1011,10 +1011,16 @@ def validate_synop(
     limits: hourly.HourlyLimits | None = None,
     *,
     recompute: bool = True,
+    station_id: str | None = None,
 ) -> tuple[list[SynopValidationIssue], SynopDecoded]:
     """Check a workbook and decode it to SI values (see ``validate_synop_expected``)."""
     issues, decoded, _ = validate_synop_expected(
-        workbook, amounts, history, limits, recompute=recompute
+        workbook,
+        amounts,
+        history,
+        limits,
+        recompute=recompute,
+        station_id=station_id,
     )
     return issues, decoded
 
@@ -1026,6 +1032,7 @@ def validate_synop_expected(
     limits: hourly.HourlyLimits | None = None,
     *,
     recompute: bool = True,
+    station_id: str | None = None,
 ) -> tuple[list[SynopValidationIssue], SynopDecoded, metar.Expected | None]:
     """Check a workbook, decode it to SI values and give the METAR it implies.
 
@@ -1041,10 +1048,13 @@ def validate_synop_expected(
     humidity are calculated first (``derive``), so everything below sees the
     coded values. A keyed group 3 or 4 that differs from the rule warns. A stored
     observation is the record: pass ``recompute=False`` to check it as saved.
+
+    ``station_id`` is the station an observation is saved for; it decides what the station
+    is asked to report. Without one the station in the workbook does.
     """
     if recompute:
         workbook = derive.apply_to_workbook(workbook, amounts)
-    c = _Checker(workbook)
+    c = _Checker(workbook, station_id)
     _, hour = _check_identification(c)
     direction, speed, gust = _check_wind(c)
     air = c.signed_tenths("air_temp", "Air temperature")

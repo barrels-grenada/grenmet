@@ -69,6 +69,24 @@ def test_temperature_rounds_half_up(air: str, typed: str, warns: bool) -> None:
     assert ("metar_temperature" in issues) is warns
 
 
+@pytest.mark.parametrize("typed", ["28/", "28///", "28/ //"])
+def test_a_dew_point_that_is_left_out_is_flagged_when_it_was_observed(
+    typed: str,
+) -> None:
+    text = f"07015KT 9999 NSC {typed} Q1013"
+    wb = workbook(metar_text=text, total_cloud="0")
+    found = metar.compare(wb, decoded(wb=wb))
+    assert [(i.code, i.message, i.severity) for i in found] == [
+        (
+            "metar_dew_point",
+            "The METAR has no dew point; the observation gives 21.",
+            "warning",
+        )
+    ]
+    # Not observed in either record: nothing to say.
+    assert "metar_dew_point" not in codes(text, total_cloud="0", dew_point="////")
+
+
 def test_a_dew_point_that_differs_is_flagged() -> None:
     assert "metar_dew_point" in codes("07015KT 9999 NSC 28/19 Q1013", total_cloud="0")
 

@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 
+from . import metar
 from .config import awc_settings
 
 USER_AGENT = "barrels-grenada-verification"
@@ -185,7 +186,7 @@ def elements(text: str | None) -> dict[str, Any]:
     out: dict[str, Any] = dict.fromkeys(ELEMENTS)
     if not text:
         return out
-    tokens = text.split()
+    tokens = metar.main_groups(text)
     wind_at = next((i for i, t in enumerate(tokens) if _wind(t) is not None), -1)
     if wind_at >= 0:
         out["wind"] = _wind(tokens[wind_at])

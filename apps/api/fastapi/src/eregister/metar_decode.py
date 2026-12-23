@@ -4,11 +4,10 @@ Pure, reads typed METAR text only. Reuses the token patterns of ``metar.py`` (th
 register's own METAR check), so a group is read the same way in both places.
 """
 
-import re
 from dataclasses import dataclass
 from typing import Literal
 
-from .metar import _LAYER, _VERTICAL, _VISIBILITY, _WIND, main_body
+from .metar import _LAYER, _VERTICAL, _VISIBILITY, _WIND, main_groups
 from .value_limits import WIND_MAX_KT
 
 FlightCategory = Literal["VFR", "MVFR", "IFR", "LIFR"]
@@ -84,15 +83,13 @@ def _possible_knots(typed: str | None) -> int | None:
 
 def decode(metar_text: str) -> DecodedMetar:
     """Read wind, visibility and ceiling from the main body of a METAR or SPECI."""
-    typed = re.split(r"[\s=]+", metar_text.strip().upper())
-    body = main_body([token for token in typed if token])
     direction: int | None = None
     variable = False
     speed: int | None = None
     gust: int | None = None
     visibility: int | None = None
     heights: list[int] = []
-    for token in body:
+    for token in main_groups(metar_text):
         if wind := _WIND.match(token):
             raw_direction, raw_speed, raw_gust = wind.groups()
             variable = raw_direction == "VRB"

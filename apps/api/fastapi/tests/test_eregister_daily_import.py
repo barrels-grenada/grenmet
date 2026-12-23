@@ -4,7 +4,7 @@ Values are made up for the tests; the real files hold observations and stay out 
 repository.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import httpx
@@ -180,6 +180,24 @@ def test_a_warning_does_not_repeat_a_long_cell_in_full() -> None:
     report = row(**cells)
     assert report.status == "ready"
     assert [len(issue.message) < 150 for issue in report.issues] == [True, True]
+
+
+def test_every_warning_shows_a_temperature_with_one_decimal() -> None:
+    """A cell may hold 300 zeros behind the point; the number is the same."""
+    zeros = "0" * 300
+    unusual = row(highest_temp_c=f"45.{zeros}")
+    crossed = row(highest_temp_c=f"22.{zeros}", lowest_temp_c=f"25.{zeros}")
+    outside = row(highest_temp_c=f"30.{zeros}", lowest_temp_c=f"24.{zeros}")
+    air = {NOON - timedelta(hours=1): 31.0, NOON: 23.0}
+    daily_import.check_against_hourly(outside, air, utc_offset_hours=4)
+    messages = [i.message for r in (unusual, crossed, outside) for i in r.issues]
+    assert [message.replace("\N{DEGREE SIGN}", "") for message in messages] == [
+        "45.0 C is outside the usual 15\N{EN DASH}38 C for Grenada; please check the "
+        "thermometer reading.",
+        "The highest temperature 22.0 is below the lowest 25.0.",
+        "The 05 Oct 07:00 local dry bulb 31.0 is above the highest 30.0.",
+        "The 05 Oct 08:00 local dry bulb 23.0 is below the lowest 24.0.",
+    ]
 
 
 def test_an_unusual_temperature_is_a_warning_only() -> None:

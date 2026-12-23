@@ -79,8 +79,18 @@ _ANY_WIND = re.compile(
 _ANY_TEMPERATURE = re.compile(
     r"^(?:([M-]?\d{1,4})/([M-]?\d{1,4}|//)?|///([M-]?\d{1,2}))$"
 )
-_SPACE_BEFORE_UNIT = re.compile(r"(?<=\d) (?=(?:KTS?|MPS)\b)")
-_SPACE_AT_SLASH = re.compile(r"(?<=\d)(?: / |/ )(?=[M-]?\d{1,3}(?: |$))")
+# A blank inside one group: before a unit (also a misspelt one; KM is a distance),
+# beside the G of a gust, after VRB, beside the slash of a temperature. After the slash
+# only a number that is no group of its own. Two numbers with only a blank between them
+# may be two groups, so they are never joined.
+_BLANK_IN_WIND = re.compile(
+    r"(?<=\d) (?=(?:K(?:TS?|NO?TS?|M/?H|PH)?|MPS)\b|GP?\d)"
+    r"|(?:(?<=\dG)|(?<=\bVRB)) (?=P?\d{2,4}(?!\d))"
+)
+_BLANK_AFTER_SLASH = re.compile(
+    r"(?<=\d) ?/ (?=[M-]?\d{1,3}(?!\d))(?!\d+[GKMSV]|[^ ]*/[M-]?\d)"
+)
+_BLANK_BEFORE_SLASH = re.compile(r"(?<![^ ])([M-]?\d{1,3}) /(?=[M-]?\d)")
 # What only a wind has: a unit with a number, also a misspelt one (KNT, KMH; KM is a
 # distance), a gust between digits, VRB with a number.
 _LIKE_WIND = re.compile(
@@ -434,10 +444,16 @@ def _whole_degrees(token: str) -> int:
     return -int(token[1:]) if token.startswith(("M", "-")) else int(token)
 
 
-def _typed_tokens(workbook: SynopWorkbook) -> list[str]:
-    """The groups of the typed METAR before any trend or remark."""
-    typed = (workbook.metar_text or "").strip().upper()
-    return main_body([t for t in re.split(r"[\s=]+", typed) if t])
+def main_groups(typed: str) -> list[str]:
+    """The groups of a typed METAR before any trend or remark, blanks in them removed.
+
+    The only place that splits a typed METAR: the check, both comparisons and the public
+    decoder read the same groups.
+    """
+    groups = main_body([t for t in re.split(r"[\s=]+", typed.upper()) if t])
+    joined = _BLANK_IN_WIND.sub("", " ".join(groups))
+    joined = _BLANK_AFTER_SLASH.sub("/", joined)
+    return _BLANK_BEFORE_SLASH.sub(r"\1/", joined).split()
 
 
 def _unreadable(token: str, element: str, form: str) -> tuple[str, str]:
@@ -493,9 +509,8 @@ def impossible(workbook: SynopWorkbook) -> list[SynopValidationIssue]:
     looks like a wind or a temperature and cannot be read is refused, because its number
     cannot be checked. Any other group is left alone.
     """
-    typed_text = _SPACE_BEFORE_UNIT.sub("", " ".join(_typed_tokens(workbook)))
-    typed_text = _SPACE_AT_SLASH.sub("/", typed_text)
-    found = [p for token in typed_text.split() for p in _group_problems(token)]
+    groups = main_groups(workbook.metar_text or "")
+    found = [p for group in groups for p in _group_problems(group)]
     return [
         SynopValidationIssue(field=FIELD, code=code, message=message)
         for code, message in dict.fromkeys(found)
@@ -682,16 +697,15 @@ def _temperature_issues(
                 f"METAR temperature {typed.group(1)} differs from the observation ({shown}; 0.5 rounds up).",
             )
         )
-    if (
-        want.dew_point is not None
-        and typed.group(2) not in (None, "//")
-        and typed.group(2) not in want.dew_point
-    ):
+    dew = typed.group(2)
+    if want.dew_point is not None and dew not in want.dew_point:
         shown = "/".join(sorted(want.dew_point))
         found.append(
             _warn(
                 "metar_dew_point",
-                f"METAR dew point {typed.group(2)} differs from the observation ({shown}).",
+                f"The METAR has no dew point; the observation gives {shown}."
+                if dew in (None, "//")
+                else f"METAR dew point {dew} differs from the observation ({shown}).",
             )
         )
     return found
@@ -737,7 +751,7 @@ def compare(
     """
     if not (workbook.metar_text or "").strip():
         return []
-    tokens = _typed_tokens(workbook)
+    tokens = main_groups(workbook.metar_text or "")
     want = want or expected(workbook, decoded)
     cavok = "CAVOK" in tokens
     return [

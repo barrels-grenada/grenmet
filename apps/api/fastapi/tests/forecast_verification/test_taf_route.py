@@ -605,7 +605,9 @@ async def test_a_cancelled_request_keeps_its_place_until_the_work_is_done(
     # A second time too: a client that hangs up, then a server that stops.
     for _ in range(3):
         request.cancel()
-        await asyncio.sleep(0.05)
+        # Turns of the loop, not time: a released place would show within a few.
+        for _ in range(50):
+            await asyncio.sleep(0)
         assert "one" in taf_service._UNDER_WAY
         assert taf_service._SCORING.locked()
     go_on.set()

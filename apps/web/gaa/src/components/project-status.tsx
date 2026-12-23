@@ -14,7 +14,7 @@ export function ProjectStatus({
 }) {
   const { label, icon: Icon } = STATUS[status];
   return (
-    <p className="text-gaa-navy flex items-center gap-2 text-sm font-semibold">
+    <p className="text-gaa-navy flex h-7 items-center gap-2 self-start text-sm font-semibold">
       <Icon aria-hidden="true" className="size-5 shrink-0" />
       {label}
     </p>

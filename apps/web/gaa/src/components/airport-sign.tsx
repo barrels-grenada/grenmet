@@ -18,7 +18,7 @@ export function AirportSign({
       className={cn(
         "font-display inline-flex rounded-md p-1 text-2xl leading-none font-extrabold tracking-wide",
         operational
-          ? "bg-gaa-navy-ink text-gaa-gold"
+          ? "bg-gaa-navy-ink text-gaa-gold dark:ring-gaa-rule dark:ring-1"
           : "border-gaa-muted text-gaa-muted border",
         className
       )}

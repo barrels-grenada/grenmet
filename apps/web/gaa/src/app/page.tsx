@@ -29,9 +29,9 @@ export default function HomePage() {
   const working = airports.filter((airport) => airport.operational);
   return (
     <>
-      <div className="mx-auto grid max-w-7xl lg:grid-cols-2 lg:gap-12">
-        <div className="flex flex-col justify-center px-4 py-10 lg:py-20 lg:pr-0 lg:pl-8">
-          <h1 className="font-display text-gaa-navy text-4xl leading-[1.1] font-extrabold text-balance sm:text-5xl lg:text-6xl">
+      <div className="mx-auto grid max-w-7xl lg:grid-cols-[5fr_7fr] lg:gap-10">
+        <div className="flex flex-col justify-center px-4 py-10 lg:py-16 lg:pr-0 lg:pl-8">
+          <h1 className="font-display text-gaa-navy text-4xl leading-[1.1] font-extrabold text-balance sm:text-5xl">
             We manage and develop Grenada’s airports
           </h1>
           <p className="mt-6 max-w-prose text-lg leading-relaxed">
@@ -49,7 +49,7 @@ export default function HomePage() {
         </div>
         <Image
           alt="The entrance of the Grenada Airports Authority head office at Point Salines"
-          className="aspect-3/2 size-full object-cover lg:aspect-auto lg:min-h-136"
+          className="aspect-3/2 size-full object-cover"
           height={683}
           preload
           src="/images/gaa-headquarters.webp"

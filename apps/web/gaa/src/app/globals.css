@@ -71,7 +71,8 @@
   --accent: var(--gaa-mist);
   --accent-foreground: var(--gaa-navy);
   --border: var(--gaa-rule);
-  --input: var(--gaa-muted);
+  /* The shared outline button also fills itself with this colour in dark. */
+  --input: var(--gaa-rule);
   --ring: var(--gaa-sea);
 }
 

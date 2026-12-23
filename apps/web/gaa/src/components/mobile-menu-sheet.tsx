@@ -25,7 +25,7 @@ export function MobileMenuSheet({
   return (
     <Sheet onOpenChange={onOpenChange} open={open}>
       <SheetContent
-        className="w-80 max-w-[85vw] overflow-y-auto"
+        className="border-gaa-rule w-80 max-w-[85vw] overflow-y-auto [&>button]:size-11"
         finalFocus={returnFocusRef}
         side="right"
       >

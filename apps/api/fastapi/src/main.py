@@ -28,6 +28,7 @@ from src.auth import app_service, devices, modern_service
 from src.auth.config import auth_settings
 from src.auth.lockout import rate_limit_store_warning
 from src.auth.startup_secrets import check_api_secrets
+from src.cases.report_schemas import PublicReportForm
 from src.config import settings
 from src.domain_manifest import resolve_router
 from src.domains import ordered_mounts
@@ -43,7 +44,6 @@ from src.iwxxm.document import preload_schema_in_background
 from src.janitorial import database as janitorial_database
 from src.logging_config import configure_logging
 from src.models import ValidationErrorResponse
-from src.cases.report_schemas import PublicReportForm
 from src.monitoring.schemas import ClientErrorReport
 from src.openapi_responses import declare_shared_errors
 from src.organisations.dependencies import ORGANISATION_HEADER

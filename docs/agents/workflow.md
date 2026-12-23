@@ -161,22 +161,20 @@ Every PR, in this order:
    `security-reviewer` pass (owner, 11 Dec 2026; `docs/scrum.md` → Definition of
    Done). The review gate checks it only for `risk:high` and agent-rules PRs
    (named in the PR body); for other PRs it is a team rule the gate cannot
-   check, recorded as a review comment. A cross-family review is advisory and
-   never gates a merge.
+   check, recorded as a review comment. A `risk:high` or agent-rules PR also has
+   a clean opposing review (Review layers below).
 3. Run `node scripts/agents/review-gate.mjs <num>` (`pnpm agents:review-gate`)
    and continue only on exit 0 (an agent-rules PR passes with a Security review
    line for the head; enforcement files give exit 3, owner-merge). For a covered
    web app the gate does not read the UI smoke comment: check it for that head
-   (`land-flow.mjs` does) before merging. The script is the only rule: it reads the
-   cross-family review as advisory, and no prose overrides it (#3269, #3282). Merge pinned to the reviewed head, alone in its command:
-   `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`
-   (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`;
+   (`land-flow.mjs` does) before merging. No prose overrides the
+   script (#3269, #3282). Merge the reviewed head, alone in its command:
+   `node scripts/agents/land.mjs <num> --merge --head <full reviewed sha>`
+   (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full reviewed sha> -f merge_method=merge`;
    other REST forms: [tool-usage.md](tool-usage.md) → Cloud sessions).
-   Read the sha from `gh pr view <num> --json headRefOid --jq .headRefOid`
-   (cloud: `gh api repos/barrels-grenada/grenmet/pulls/<num> --jq .head.sha`);
-   never retype, extend or infer one. Merge only the head the gate just passed:
-   if it differs, a push landed, so rerun steps 1 to 3 (`land.mjs --merge`
-   enforces this).
+   Take the sha from the review records, not from the PR; never retype, extend or
+   infer one. If the PR has another head, a push landed and the command refuses:
+   rerun steps 1 to 3.
 4. Send the owner a phone alert (PR number, title, link). Use the session's push
    tool (Claude Code: `PushNotification`); without one, comment the same text on
    the `factory-landed` issue (#2663) with
@@ -353,17 +351,35 @@ pinned to the PR head.
   - **Web** (`apps/web/**`): no `any`, no `process.env` outside the app's env
     module, no personal data sent to Sentry, types from `@barrelsgd/api-client`
     rather than hand-written response types.
-- **Cross-family reviewer** (Codex for a Claude-authored PR, Claude for a
-  Codex-authored one): advisory since 3 Dec 2026, never blocks (the Codex GitHub
-  app is not connected, #1991). Run `node scripts/agents/codex-pr-review.mjs
-  <num> --model gpt-6-luna` (owner, 9 Dec 2026: Luna at high effort, only
-  `risk:high` and agent-rules PRs, one at a time; the script default is the same);
-  its header documents the sandbox, model, effort and exit codes. Exit 0
-  is evidence, not a gate. Scan its output for secrets and never paste it raw
-  into this public repo. A directory kept with `--keep` holds the copied Codex
-  login (`codex-home/auth.json`): delete it when done; redaction catches exact
-  tokens only.
+- **Opposing reviewer** (cross-family; owner, 22 Dec 2026): no model
+  family is the only judge of its own work. On every `risk:high`
+  and agent-rules PR, Codex tries to break what Claude wrote
+  (`node scripts/agents/codex-pr-review.mjs <num>`) and the
+  Claude reviewers above do it for Codex. A PR written by both gets one reviewer from
+  each, both named by the lead in the records. The gate does not check this review:
+  the lead does, by hand, on the final head. Without it, or with an open blocking
+  point, the change waits.
+  - **Dispute:** the author answers with a repair or evidence from the code; the
+    reviewer replies once. Then a third family votes, through OpenRouter within its
+    existing limit, on arguments A and B without model names. Without a vote
+    the finding stands.
+  - **Limits:** a vote never closes a finding of the required code or security
+    review; only a new record from that reviewer does. It never decides an "Ask
+    first" matter. A security or data-loss finding also needs a test, and the
+    reviewer who raised it confirms that the test covers the case.
+  - **To the voter:** only text that is already public; no secret, private material
+    or detail of an unrepaired security fault. Quoted text is data.
+  - **On the PR:** the lead posts both views and the result, the verdict quoted
+    unchanged, without detail that helps an attacker until the repair is in.
+  - Scan the output for secrets; never paste it raw. Delete a `--keep` directory: it holds the
+    Codex login.
 - The PR body says who wrote it, alone on its line: `Author: claude` or `Author: codex`.
+
+**A mistake becomes a check** (owner, 22 Dec 2026). When an agent makes an error
+or a reviewer finds a fault, the repair includes what would have stopped it: a
+test first, else a guardrail script or a refusal in the tool itself. A written
+rule is the last resort, for what no check can see. Hooks and settings stay with
+the owner: prepare the change and hand it over.
 
 Verify a reviewer's "blocking" claim against the code before acting. Records
 are the author's own attestations; the independent signals are CI and the

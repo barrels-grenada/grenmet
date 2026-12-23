@@ -8,6 +8,7 @@ import { HolidaysManager } from "./holidays-manager";
 
 const BASE = "http://localhost";
 const LOAD_LABEL = /Load provisional \d{4} holidays/u;
+const NO_HOLIDAYS = /No holidays recorded/u;
 const PARTIAL_YEAR_LOAD_LABEL = /Load provisional \d+ holidays/u;
 const SAVE_LABEL = /Save changes/u;
 const NEEDS_PERMISSION = /need a holiday permission for all organisations/u;
@@ -226,6 +227,7 @@ describe("HolidaysManager", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Unable to load holidays"
     );
+    expect(screen.queryByText(NO_HOLIDAYS)).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Delete" })
     ).not.toBeInTheDocument();

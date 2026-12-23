@@ -634,10 +634,9 @@ async def get_document(
     if record is None:
         raise AppException("Signed document not found", 404)
     if record.entity_type == "shift_swap":
-        from src.hr.exchange.models import ShiftSwapRequest
-
-        exchange = await session.get(ShiftSwapRequest, record.entity_id)
-        if exchange is not None and exchange.counterpart_user_id == actor.id:
+        # The colleague named on this signed copy, whoever a later version names.
+        form = json.loads(record.snapshot)["form"]
+        if form.get("counterpart_user_id") == str(actor.id):
             return record
     if actor.id not in {record.signer_id, record.subject_id}:
         department = await department_for(session, record.department_id)

@@ -132,6 +132,19 @@ def test_tac_a_typed_metar_alone_does_not_make_a_data_report() -> None:
     )
 
 
+def test_tac_time_marks_do_not_make_a_data_report() -> None:
+    row = {**NIL_ROW, "time_mark_barograph": "1200", "time_mark_anemograph": "1200"}
+    assert encode.synop_tac(SynopWorkbook.model_validate(row)) == (
+        "AAXX 30124 78958 NIL="
+    )
+
+
+@pytest.mark.parametrize("speed", ["", "/", "//", "///"])
+def test_tac_a_wind_speed_not_observed_is_two_slashes(speed: str) -> None:
+    groups = encode.synop_tac(workbook(wind_speed=speed)).split()
+    assert groups[4:6] == ["107//", "10280"]
+
+
 def test_tac_sign_digit_and_three_digit_wind() -> None:
     tac = encode.synop_tac(workbook(air_temp="1034", wind_speed="105", wind_gust="110"))
     assert " 11034 " in tac
@@ -425,6 +438,37 @@ async def test_register_needs_a_register_permission(
         assert (await client.post(list_url, json=record)).status_code == 201, key
         assert (await client.get(list_url)).status_code == 200, key
         assert (await client.get(sends_url)).status_code == 200, key
+
+
+async def test_the_advice_follows_the_station_the_hour_is_saved_for(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    """The workbook may name another station; the saved hour decides."""
+    client, _ = send_client
+    code = "missing_pressure_change_24h"
+    for minute, (station, typed, asked) in enumerate(
+        (("78958", "78959", True), ("78959", "78958", False))
+    ):
+        body = {**FULL_ROW, "station_id": typed, "s3_baro_change_24h": ""}
+        entry = {
+            "station_id": station,
+            "kind": "SYNOP",
+            "observed_at": (OBSERVED + timedelta(minutes=minute)).isoformat(),
+            "body": body,
+        }
+        saved = await client.post(OBS_URL, json=entry)
+        assert saved.status_code == 201, saved.text
+        listed = await client.get(OBS_URL, params={"station_id": station})
+        [shown] = listed.json()["observations"]
+        assert (code in {i["code"] for i in shown["issues"]}) is asked
+        # A correction that is refused shows its notes too.
+        refused = await client.post(
+            qc_url(saved.json()["id"], "correct"),
+            json={"body": {**body, "wind_dir": "99x"}, "reason": "typo"},
+        )
+        assert refused.status_code == 422, refused.text
+        codes = {i["code"] for i in refused.json()["detail"]["issues"]}
+        assert (code in codes) is asked
 
 
 def test_observer_role_carries_the_observe_permission() -> None:

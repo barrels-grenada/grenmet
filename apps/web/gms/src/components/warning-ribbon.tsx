@@ -7,7 +7,7 @@ import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 
 const DETAIL = {
   active: "Official alerts are in effect for the tri-island state.",
-  later: "No alert is in effect yet. See where and when it starts.",
+  later: "See where and when it starts.",
   unknown:
     "We cannot load alerts right now. This does not mean there are no alerts — listen to local radio or call NaDMA.",
 };

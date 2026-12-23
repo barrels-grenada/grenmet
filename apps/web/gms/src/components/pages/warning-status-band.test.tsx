@@ -7,6 +7,7 @@ import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 const INCOMPLETE_LIST = /this list may be incomplete/u;
 const CHECKED = new Date("2026-10-23T12:00:00Z");
 const NOT_ALL_CLEAR = /This is not an all-clear/u;
+const NOT_YET = /in effect yet/u;
 const GREEN_OK = /Green alerts OK/u;
 const GREEN_NOT_RESPONDING = /Green alerts not responding/u;
 const ALL_CLEAR: AlertsResult = { status: "ok", groups: [], activeCount: 0 };
@@ -229,9 +230,15 @@ describe("WarningStatusBand with the GMS outlook", () => {
   });
 });
 
-it.each([undefined, NO_GREEN, { status: "unavailable" } as const])(
-  "names a warning that starts later in grey, never as an all-clear",
-  (green) => {
+it.each([
+  ["not read", undefined],
+  ["read and empty", NO_GREEN],
+  ["with a Green alert in effect", { ...NO_GREEN, count: 1 }],
+  ["with another alert in effect", { ...NO_GREEN, other: 1 }],
+  ["unavailable", GREEN_UNAVAILABLE],
+] as const)(
+  "names a warning that starts later in grey, never as an all-clear: outlook %s",
+  (_outlook, green) => {
     const { container } = render(
       <WarningStatusBand
         alerts={{ ...ALL_CLEAR, later: [LATER] }}
@@ -242,6 +249,10 @@ it.each([undefined, NO_GREEN, { status: "unavailable" } as const])(
     expect(screen.getByRole("status")).toHaveTextContent(
       "1 alert starts later"
     );
+    expect(
+      screen.getByText("Read below where and when it starts.")
+    ).toBeVisible();
+    expect(screen.queryByText(NOT_YET)).toBeNull();
     expect(screen.getByRole("status")).toHaveClass(
       ...WARNING_LEVEL_SURFACE.unknown.split(" ")
     );

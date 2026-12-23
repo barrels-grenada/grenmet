@@ -33,7 +33,8 @@ export function AlertsIcon({
     Icon = CircleHelpIcon;
   } else if (alerts.activeCount === 0) {
     const level = alertsDisplayLevel(alerts, green);
-    if (laterWarnings(alerts).length > 0) Icon = InfoIcon;
+    const read = !green || (green.status === "ok" && green.complete);
+    if (read && laterWarnings(alerts).length > 0) Icon = InfoIcon;
     else if (level === "unknown") Icon = CircleHelpIcon;
     else if (green?.status === "ok" && green.count > 0) Icon = InfoIcon;
     else Icon = CircleCheckIcon;

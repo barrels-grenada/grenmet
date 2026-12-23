@@ -54,8 +54,7 @@ function bandCopy(alerts: AlertsResult, green?: GreenStatus): BandCopy {
   if (laterWarnings(alerts).length > 0) {
     return {
       headline: alertsSummary(alerts, green),
-      guidance:
-        "No warning is in effect yet. Read below where and when it starts.",
+      guidance: "Read below where and when it starts.",
       level: "unknown",
       allClear: false,
       unavailable: false,

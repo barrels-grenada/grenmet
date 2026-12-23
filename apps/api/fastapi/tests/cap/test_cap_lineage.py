@@ -16,12 +16,14 @@ from typing import Any
 import pytest
 from lxml import etree
 from sqlalchemy import select
+from sqlalchemy import update as update_rows
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import service as cap_service
 from src.cap.exceptions import CapStateError
 from src.cap.models import (
     CapAlert,
+    CapInfo,
     CapLifecycleState,
     CapMessageType,
     CapSnapshot,
@@ -36,6 +38,7 @@ from src.cap.schemas import (
     CapReferenceCreate,
 )
 from src.cap.xml import _format_cap_datetime
+from src.utils.datetime import utc_now
 from tests.factories import make_user
 
 from .test_cap_schema import SCHEMA_PATH
@@ -316,6 +319,88 @@ async def test_a_correction_of_a_warning_that_has_not_started_waits_for_its_star
 
     assert await state_of(db_async, correction) == CapLifecycleState.PUBLISHED
     assert await _shown_as_in_effect(db_async) == []
+
+
+# ---- The check says when an Update leaves a time without a warning ---------------
+
+
+async def _gap(
+    db: AsyncSession,
+    user: Any,
+    old: CapAlertPublic,
+    info: dict[str, Any],
+    msg_type: str = "Update",
+) -> list[str]:
+    """What the check of a new message says about the time before its start."""
+    references = [await reference_of(db, old)] if msg_type == "Update" else []
+    draft = await cap_service.create_alert(
+        session=db,
+        current_user=user,
+        payload=payload(msg_type=msg_type, references=references, info=[info]),
+    )
+    result = await cap_service.validate_alert(
+        session=db, current_user=user, alert_id=draft.id
+    )
+    assert result.is_valid is True
+    return [text for text in result.warnings if "neither of them" in text]
+
+
+async def test_the_check_says_when_an_update_leaves_a_time_without_a_warning(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    later = _starts_later()
+    start = datetime.fromisoformat(later["effective"])
+
+    assert await _gap(db_async, user, alert, later) == [
+        "The warning it replaces ends when this Update is published. Until "
+        f"{start:%Y-%m-%dT%H:%MZ} neither of them is in effect."
+    ]
+
+
+@pytest.mark.parametrize("start", [None, timedelta(0), timedelta(hours=-1)])
+async def test_the_check_says_nothing_of_an_update_that_starts_at_once(
+    db_async: AsyncSession, start: timedelta | None
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    effective = None if start is None else (datetime.now(UTC) + start).isoformat()
+    info = {**_VALID_PAYLOAD_DICT["info"][0], "effective": effective}
+    assert await _gap(db_async, user, alert, info) == []
+
+
+async def test_the_check_says_nothing_of_a_new_alert_that_starts_later(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    assert await _gap(db_async, user, alert, _starts_later(), "Alert") == []
+
+
+@pytest.mark.parametrize(
+    "old",
+    [
+        {"expires": timedelta(minutes=-1)},
+        {"effective": timedelta(hours=1)},
+        {"response_types": ["AllClear"]},
+    ],
+    ids=["over", "not started", "an All Clear"],
+)
+async def test_the_check_says_nothing_when_the_old_warning_is_not_in_effect(
+    db_async: AsyncSession, old: dict[str, Any]
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    values = {
+        name: utc_now() + value if isinstance(value, timedelta) else value
+        for name, value in old.items()
+    }
+    await db_async.execute(
+        update_rows(CapInfo).where(CapInfo.alert_id == alert.id).values(**values)
+    )
+    await db_async.commit()
+    assert await _gap(db_async, user, alert, _starts_later()) == []
 
 
 # ---- Rule 3: after a Cancel nothing is active -----------------------------------
@@ -736,6 +821,20 @@ async def test_a_copy_of_a_message_in_preparation_leaves_the_warning_in_force(
     assert await state_of(db_async, warning) == CapLifecycleState.PUBLISHED
     assert (copy.msg_type, copy.references) == (CapMessageType.ALERT, [])
     assert copy.note == (None if kind == CapMessageType.CANCEL else "Made-up reason.")
+
+
+async def test_a_copy_names_no_incident_and_an_update_keeps_it(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    warning, _ = await publish_new(db_async, user, incidents=["Made-up storm"])
+    copy = await cap_service.duplicate_alert(
+        session=db_async, current_user=user, alert_id=warning.id
+    )
+    update, _ = await cap_service.issue_update(
+        session=db_async, current_user=user, alert_id=warning.id
+    )
+    assert (copy.incidents, update.incidents) == ([], ["Made-up storm"])
 
 
 @pytest.mark.parametrize("status", [CapStatus.ACTUAL, CapStatus.EXERCISE])

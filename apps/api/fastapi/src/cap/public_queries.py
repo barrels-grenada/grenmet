@@ -335,16 +335,22 @@ def select_public_warnings(
             continue
         current = part_in_effect(alert.info, instant)
         to_come = [
-            info
+            (_as_naive(info.effective), info)
             for info in alert.info
-            if not has_started(info, instant) and not has_ended(info, instant)
+            if info.effective
+            and not has_started(info, instant)
+            and not has_ended(info, instant)
+            and not is_all_clear(info)
         ]
-        # An All Clear comes last in both, so then there is no part that warns.
+        # An All Clear comes last, so then there is no part that warns.
         if current and not is_all_clear(current):
             name, warning = _display(alert, current)
             groups[name].alerts.append(warning)
-        coming = part_to_tell(to_come, instant)
-        if coming and coming.effective and not is_all_clear(coming):
+        # The first to start, the most severe only between equal starts: a reader who
+        # hears of tonight only is not ready for the part that starts in an hour.
+        first = min((start for start, _ in to_come), default=None)
+        coming = part_to_tell([i for start, i in to_come if start == first], instant)
+        if coming and coming.effective:
             name, warning = _display(alert, coming)
             later.append(
                 PublicWarningLater(

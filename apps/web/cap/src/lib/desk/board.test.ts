@@ -175,15 +175,18 @@ describe("alerts awaiting review that are older than the lists", () => {
       identifier: "gms-old",
       lifecycle_state: "PUBLISHED",
     });
-    const sections = boardSections(
-      [[[]], [[]], [[approved]], [[inForce]], [[], []]],
-      NOW,
-      undefined,
-      [approved]
-    );
-    expect(sections[2]?.alerts).toEqual([approved]);
-    expect(sections[4]?.alerts).toEqual([]);
-    expect(sections[4]?.marks).toEqual({});
+    // In the list of its stage, or older than that list: one card under Approved.
+    for (const list of [[approved], []]) {
+      const sections = boardSections(
+        [[[]], [[]], [list], [[inForce]], [[], []]],
+        NOW,
+        undefined,
+        [approved]
+      );
+      expect(sections[2]?.alerts).toEqual([approved]);
+      expect(sections[4]?.alerts).toEqual([]);
+      expect(sections[4]?.marks).toEqual({});
+    }
   });
 
   it("leave the other stages alone", () => {

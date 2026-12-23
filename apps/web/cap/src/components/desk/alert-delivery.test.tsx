@@ -97,7 +97,7 @@ describe("the public feed row", () => {
     }
   });
 
-  it("says from when a drill is on the website while its start is ahead", () => {
+  it("says that a drill is on the website, and when it starts while that is ahead", () => {
     const start = "2099-12-31T16:00:00Z";
     const ahead = deskInfo({ effective: start, expires: null });
     const { rerender } = render(
@@ -113,7 +113,7 @@ describe("the public feed row", () => {
     const row = screen.getByRole("row", { name: PUBLIC_FEED_ROW });
     expect(
       within(row).getByText(
-        `On the website from ${grenadaTime(start)}, marked as a drill`
+        `On the website now, marked as a drill; starts ${grenadaTime(start)}`
       )
     ).toBeTruthy();
     for (const effective of [earlier, null]) {

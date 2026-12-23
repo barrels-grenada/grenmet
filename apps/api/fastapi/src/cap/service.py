@@ -58,6 +58,7 @@ from src.cap.exceptions import (
 )
 from src.cap.feed_links import MAX_FEED_ENTRIES, entry_links
 from src.cap.import_coerce import coerce_for_import
+from src.cap.leading import has_ended, is_all_clear, part_in_effect
 from src.cap.levels import (
     INTERNAL_PARAMETERS,
     PRODUCT_PARAMETER,
@@ -680,7 +681,8 @@ def _copy_payload(
         codes=public.codes,
         note=note,
         references=references,
-        incidents=public.incidents,
+        # A copy is about another event; only an Update goes on with the same one.
+        incidents=public.incidents if msg_type == CapMessageType.UPDATE else [],
         info=[
             CapInfoCreate(
                 language=info.language,
@@ -889,11 +891,57 @@ async def validate_alert(
     # Only here: publish refuses a retired product before its own validation.
     retired = await _retired_product_errors(session=session, alert=row)
     repeats = await _recent_repeat_warnings(session=session, public=alert)
+    gap = await _gap_warnings(session=session, public=alert)
     return CapValidationResult(
         is_valid=result.is_valid and not retired,
         errors=[*result.errors, *retired],
-        warnings=[*result.warnings, *repeats],
+        warnings=[*result.warnings, *repeats, *gap],
     )
+
+
+async def _gap_warnings(*, session: AsyncSession, public: CapAlertPublic) -> list[str]:
+    """Warn when publishing an Update leaves a time without a warning.
+
+    Publishing ends the warning that an Update names at once, also when the Update
+    itself starts later. A warning only, never a block. The desk shows it in its own
+    words (``check-words.ts``), also before an emergency publish.
+    """
+    now = _as_naive(utc_now())
+    starts = [
+        _as_naive(info.effective)
+        for info in public.info
+        if info.effective and not has_ended(info, now)
+    ]
+    if (
+        public.msg_type != CapMessageType.UPDATE
+        or not starts
+        or part_in_effect(public.info, now)
+    ):
+        return []
+    for reference in public.references:
+        replaced = (
+            (
+                await session.execute(
+                    select(CapAlert).where(
+                        CapAlert.identifier == reference.identifier,
+                        CapAlert.sender == reference.sender,
+                        CapAlert.lifecycle_state == CapLifecycleState.PUBLISHED,
+                    )
+                )
+            )
+            .scalars()
+            .first()
+        )
+        if replaced is None:
+            continue
+        old = await _to_public(session=session, alert=replaced)
+        current = part_in_effect(old.info, now)
+        if current and not is_all_clear(current):
+            return [
+                "The warning it replaces ends when this Update is published. Until "
+                f"{min(starts):%Y-%m-%dT%H:%MZ} neither of them is in effect."
+            ]
+    return []
 
 
 REPEAT_WINDOW = timedelta(minutes=60)

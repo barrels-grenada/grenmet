@@ -25,6 +25,8 @@ it("is silent only while no warning is in effect or to come", () => {
   const band = screen.getByRole("link");
   expect(band).toHaveAttribute("href", "/alerts");
   expect(band).toHaveTextContent("1 alert starts later");
-  expect(band).toHaveTextContent("No alert is in effect yet.");
+  // The ribbon does not read the Green alerts, so it does not say that none is in effect.
+  expect(band).toHaveTextContent("See where and when it starts.");
+  expect(band).not.toHaveTextContent("in effect");
   expect(band).toHaveClass(...WARNING_LEVEL_SURFACE.unknown.split(" "));
 });

@@ -3018,7 +3018,8 @@ warn; an All Clear is no warning, so it is in neither list. What starts later is
 `groups` and not in `activeCount`: `later` names it from its publication, with `starts`
 and its hazard `group`, the next one to start first, so a reader without that field
 never shows it as in effect. A warning is in both lists when one part is in effect and
-another starts later. In the GeoJSON every area carries the text and severity of its own block; blocks
+another starts later. Of several parts to come the first to start is named, and the most
+severe of those that start together. In the GeoJSON every area carries the text and severity of its own block; blocks
 that are over or still to start, and areas with only an All Clear, are left out. Texts
 that are read once (email, browser alerts, the newsletter, the saved copy, the advisory
 snapshot, the CAP integration events) take the strongest block that is not over, also

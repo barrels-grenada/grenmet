@@ -36,7 +36,7 @@ import {
   StepDialog,
 } from "@/components/desk/publish-dialog";
 import { can, canAny, isEditable } from "@/lib/desk/allowed-actions";
-import { checkWords } from "@/lib/desk/check-words";
+import { checkWords, gapNotice } from "@/lib/desk/check-words";
 import type { DeskError } from "@/lib/desk/errors";
 import { CHANGED, describeDeskError } from "@/lib/desk/errors";
 import type { DeskPermissions } from "@/lib/desk/permissions";
@@ -806,6 +806,7 @@ export function AlertActions({
       <EmergencyDialog
         alert={alert}
         finalFocus={finalFocus}
+        notice={gapNotice(check.result?.warnings ?? [])}
         onClose={() => {
           setDialog(null);
           setEmergencyReason("");

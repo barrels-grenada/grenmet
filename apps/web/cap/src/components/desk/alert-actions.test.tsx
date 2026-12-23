@@ -54,12 +54,19 @@ const REASON = /Why it cannot wait/u;
 const CHANGED_STOPS = /it does not go out and you can read the new text/u;
 const MAY_SKIP =
   /within 3 seconds, or cannot compare it, only the warning service checks/u;
+const NOBODY =
+  /within 3 seconds, or cannot compare it, nobody checks this: read the warning once more/u;
 const EMERGENCY_OUT = /Published without approval/u;
 const CHANGED_AFTER = /This warning was changed after you opened it/u;
 const COULD_NOT_CHECK = /could not check whether the warning was changed/u;
 const NOTE = /^Note/u;
 const REASON_AS_TYPED = /Issued in error No rain fell/u;
 const AUTHOR = "author-id";
+const GAP_FROM_API =
+  "The warning it replaces ends when this Update is published. Until 2026-11-01T22:00Z neither of them is in effect.";
+const GAP =
+  "The warning it replaces ends when you publish. Until 1 Nov 2026, 18:00 AST neither of them is in effect.";
+const NEITHER = /neither of them is in effect/u;
 
 const ALL: DeskPermissions = {
   approve: true,
@@ -190,6 +197,19 @@ describe("the check", () => {
     const dialog = await open("Approve and publish");
     expect(dialog.getByText(words)).toBeVisible();
     expect(document.body).not.toHaveTextContent("info[");
+  });
+
+  it("says before publishing that an Update leaves a time without a warning, and holds nothing back", async () => {
+    acceptAll();
+    api.capValidateAlert.mockReturnValue(
+      ok({ errors: [], is_valid: true, warnings: [GAP_FROM_API] })
+    );
+    show(own({ lifecycle_state: "APPROVED" }), ALL, AUTHOR);
+    expect(await screen.findByText(`Warning: ${GAP}`)).toBeVisible();
+    const dialog = await open("Publish");
+    expect(dialog.getByText(GAP)).toBeVisible();
+    fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
+    expect(dialog.getByRole("button", { name: "Publish now" })).toBeEnabled();
   });
 
   it("runs again after the state changes", async () => {
@@ -454,18 +474,24 @@ describe("a warning changed after the page was opened", () => {
     nothingSent();
   });
 
-  it("clears a tick when the page gets a newer version under the dialog", async () => {
+  it.each([
+    ["clears a tick when the page gets another text", "version-2", false],
+    ["keeps a tick when only the state was saved anew", "version-1", true],
+  ])("%s under the dialog", async (_what, content_version, stays) => {
     const { rerender } = show(own(), ALL, AUTHOR);
     const dialog = await open("Approve and publish");
     fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
     rerender(
       <AlertActions
-        alert={own({ updated_at: "2026-11-01T12:30:00Z" })}
+        alert={own({ content_version, updated_at: "2026-11-01T12:30:00Z" })}
         permissions={ALL}
         userId={AUTHOR}
       />
     );
-    expect(dialog.getByRole("checkbox", { name: CHECKED })).not.toBeChecked();
+    const tick = dialog.getByRole<HTMLInputElement>("checkbox", {
+      name: CHECKED,
+    });
+    expect(tick.checked).toBe(stays);
   });
 });
 
@@ -983,6 +1009,47 @@ describe("emergency publish", () => {
       screen.getByRole("button", { name: "Approve and publish" })
     );
   });
+
+  it.each([
+    ["an Update that leaves a time without a warning", [GAP_FROM_API], 1],
+    ["any other answer of the check", ["Check affected areas."], 0],
+  ])("tells the forecaster about %s", async (_what, warnings, times) => {
+    api.capValidateAlert.mockReturnValue(
+      ok({ errors: [], is_valid: true, warnings })
+    );
+    show(deskAlert());
+    await screen.findByText("Validation passed.");
+    fireEvent.click(screen.getByText("Emergency"));
+    fireEvent.click(screen.getByText("Emergency publish"));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.queryAllByText(NEITHER)).toHaveLength(times);
+    if (times > 0) expect(dialog.getByText(GAP)).toBeVisible();
+    fireEvent.change(dialog.getByLabelText(REASON), {
+      target: { value: "Storm already over the island" },
+    });
+    expect(
+      dialog.getByRole("button", { name: "Confirm emergency publish" })
+    ).toBeEnabled();
+  });
+
+  it.each([
+    ["the warning service checks too", "version-1", MAY_SKIP],
+    ["nobody else checks when the warning has no version", null, NOBODY],
+  ])(
+    "says before the confirmation that %s",
+    async (_who, content_version, words) => {
+      show(deskAlert({ content_version }));
+      fireEvent.click(screen.getByText("Emergency publish"));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(dialog.getByText(words)).toBeVisible();
+      fireEvent.change(dialog.getByLabelText(REASON), {
+        target: { value: "Storm already over the island" },
+      });
+      expect(
+        dialog.getByRole("button", { name: "Confirm emergency publish" })
+      ).toBeEnabled();
+    }
+  );
 
   it("is two clicks away even when the check does not answer", async () => {
     api.capValidateAlert.mockReturnValue(noAnswer());

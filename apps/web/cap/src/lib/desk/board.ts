@@ -228,7 +228,12 @@ export function boardSections(
         stage.empty
       );
     } else {
-      shown = unpublished(first, now);
+      // One that waits for its review keeps its card, however many are newer.
+      const waiting = pending.filter(
+        (alert) =>
+          stage.reads[0] === "APPROVED" && alert.lifecycle_state === "APPROVED"
+      );
+      shown = unpublished(withMissing(first, waiting), now);
     }
     return {
       empty: stage.empty,

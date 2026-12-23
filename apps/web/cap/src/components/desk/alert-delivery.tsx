@@ -35,9 +35,9 @@ const STATUS_WORDS: Record<CapDeliveryChannelPublic["status"], string> = {
 };
 
 /**
- * The feed shows a part from its start to its end (`select_public_warnings`). A
- * part without a start is shown at once and one without an end stays; the API
- * ends a warning later, in a sweep.
+ * The website lists a part from its publication to its end, before its start
+ * under "Alerts that start later" (`select_public_warnings`). One without an end
+ * stays; the API ends a warning later, in a sweep.
  */
 function drillWords(alert: Reach): string {
   const now = Date.now();
@@ -51,7 +51,7 @@ function drillWords(alert: Reach): string {
     ...left.map((part) => (part.effective ? Date.parse(part.effective) : now))
   );
   return start > now
-    ? `On the website from ${grenadaTime(new Date(start).toISOString())}, marked as a drill`
+    ? `On the website now, marked as a drill; starts ${grenadaTime(new Date(start).toISOString())}`
     : "On the website, marked as a drill";
 }
 

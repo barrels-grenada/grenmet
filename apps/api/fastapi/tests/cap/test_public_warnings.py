@@ -381,6 +381,28 @@ def test_a_warning_between_two_periods_is_coming_and_one_that_is_over_is_not():
     assert later(morning) == []
 
 
+@pytest.mark.parametrize("turned", [False, True])
+def test_of_several_parts_to_come_the_first_to_start_is_named(turned):
+    def block(starts, severity, **changes):
+        start = NOW + timedelta(hours=starts)
+        end = start + timedelta(hours=9)
+        return info(severity=severity, effective=start, expires=end, **changes)
+
+    def named(*blocks):
+        blocks = [*reversed(blocks)] if turned else [*blocks]
+        for sequence, part in enumerate(blocks):
+            part.sequence = sequence
+        [item] = service.select_public_warnings([alert(info=blocks)], NOW).later
+        return item.severity, item.starts
+
+    soon, tonight = NOW + timedelta(hours=1), NOW + timedelta(hours=6)
+    clear = block(0.5, "Extreme", response_types=["AllClear"])
+    moderate, extreme = block(1, "Moderate"), block(6, "Extreme")
+    assert named(moderate, extreme) == ("Moderate", soon)
+    assert named(clear, moderate, extreme) == ("Moderate", soon)
+    assert named(block(6, "Moderate"), extreme) == ("Extreme", tonight)
+
+
 def test_an_all_clear_is_neither_in_effect_nor_to_come():
     def block(starts, headline, **changes):
         start = NOW + timedelta(hours=starts)

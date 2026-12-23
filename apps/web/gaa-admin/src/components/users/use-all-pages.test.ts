@@ -39,7 +39,7 @@ describe("onceMoreUnlessRefused", () => {
 describe("rememberUser", () => {
   it("changes a person in their place", () => {
     const client = listOf(person("u-1"), person("u-2"), person("u-3"));
-    rememberUser(client, person("u-2", false));
+    rememberUser(client)(person("u-2", false));
     expect(client.getQueryData(KEY)).toEqual({
       gap: null,
       items: [person("u-1"), person("u-2", false), person("u-3")],
@@ -49,7 +49,7 @@ describe("rememberUser", () => {
 
   it("adds a person whom the last reading did not bring, and counts them", () => {
     const client = listOf(person("u-1"));
-    rememberUser(client, person("u-2"));
+    rememberUser(client)(person("u-2"));
     expect(client.getQueryData(KEY)).toEqual({
       gap: null,
       items: [person("u-1"), person("u-2")],
@@ -59,7 +59,18 @@ describe("rememberUser", () => {
 
   it("makes no list of one person when none was read", () => {
     const client = new QueryClient();
-    rememberUser(client, person("u-1"));
+    rememberUser(client)(person("u-1"));
     expect(client.getQueryData(KEY)).toBeUndefined();
+  });
+
+  it("leaves the list of a later visit as it is", () => {
+    const client = listOf(person("u-1"));
+    const remember = rememberUser(client);
+    // The page is left and opened again. Its new list can be newer than this change.
+    client.removeQueries({ queryKey: KEY });
+    const next = { gap: null, items: [person("u-1")], total: 1 };
+    client.setQueryData<Pages<UserPublic>>(KEY, next);
+    remember(person("u-1", false));
+    expect(client.getQueryData(KEY)).toEqual(next);
   });
 });

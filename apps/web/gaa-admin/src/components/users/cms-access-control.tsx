@@ -143,6 +143,7 @@ export function CmsAccessControl({
     const started = session.current;
     setCmsError(null);
     if (!(await isStillStored(started))) return;
+    const remember = rememberUser(queryClient);
     try {
       const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
@@ -151,7 +152,7 @@ export function CmsAccessControl({
       if (session.current === started) {
         session.current = { open, stored: cmsAccess };
       }
-      rememberUser(queryClient, changed);
+      remember(changed);
       await invalidateKeys(queryClient, [
         authGetUsersQueryKey({}),
         authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),

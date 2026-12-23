@@ -77,19 +77,27 @@ export function useStaffRefusal(onRefusal: (refusal: Refusal) => void) {
 }
 
 /**
- * Puts a person as the API returned them after a change into the list, also when the last
- * reading did not bring them. The list is read again after a change too, but that can fail,
- * and then the old state would stay in the table and in Manage.
+ * To call before a change. What it returns puts the person, as the API answered, into the
+ * list, also when the last reading did not bring them. The list is read again after a
+ * change too, but that can fail, and then the old state would stay in the table and in
+ * Manage. An answer that comes after the page was left changes nothing on the next visit:
+ * that one has a list of its own, which can be newer.
  */
-export function rememberUser(queryClient: QueryClient, changed: UserPublic) {
-  queryClient.setQueryData<Pages<UserPublic>>(ALL_USERS, (list) => {
-    if (!list) return;
-    const items = list.items.map((user) =>
-      user.id === changed.id ? changed : user
-    );
-    if (!items.includes(changed)) items.push(changed);
-    return { ...list, items, total: Math.max(list.total, items.length) };
-  });
+export function rememberUser(queryClient: QueryClient) {
+  const find = () =>
+    queryClient.getQueryCache().find({ exact: true, queryKey: ALL_USERS });
+  const visit = find();
+  return (changed: UserPublic) => {
+    if (find() !== visit) return;
+    queryClient.setQueryData<Pages<UserPublic>>(ALL_USERS, (list) => {
+      if (!list) return;
+      const items = list.items.map((user) =>
+        user.id === changed.id ? changed : user
+      );
+      if (!items.includes(changed)) items.push(changed);
+      return { ...list, items, total: Math.max(list.total, items.length) };
+    });
+  };
 }
 
 export function useAllUsers() {

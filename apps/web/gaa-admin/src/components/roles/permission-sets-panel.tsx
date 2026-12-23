@@ -131,6 +131,8 @@ export function PermissionSetsPanel() {
   });
   const permissions = useQuery({
     queryKey: ["permission-catalogue"],
+    // readAllPages tries each page twice itself, and never a refusal.
+    retry: false,
     queryFn: () =>
       readAllPages((page, size) =>
         authGetPermissions({ query: { page, size } }).unwrap()

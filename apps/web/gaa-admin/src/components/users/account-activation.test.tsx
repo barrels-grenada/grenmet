@@ -293,6 +293,104 @@ it.each([
   }
 );
 
+it.each([
+  [
+    "Revoke activation link",
+    "staff@example.com: Unable to revoke the link. Try again.",
+  ],
+  [
+    "Replace activation link",
+    "staff@example.com: Unable to issue a link. Refresh the account and try again.",
+  ],
+  ["Confirm activation", "staff@example.com: Something went wrong. Try again."],
+])(
+  "says in a toast that %s failed when the dialog was closed before the answer",
+  async (action, words) => {
+    const said = vi.spyOn(toast, "error");
+    said.mockClear();
+    issued = true;
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const asked = vi.fn();
+    async function fail() {
+      asked();
+      await held;
+      return new HttpResponse(null, { status: 503 });
+    }
+    const base = "http://localhost/api/v1/auth/onboarding/test-user";
+    server.use(
+      http.post(`${base}/activation`, fail),
+      http.delete(`${base}/activation`, fail),
+      http.post(`${base}/admin-activate`, fail)
+    );
+    const { unmount } = mount();
+    fireEvent.click(await screen.findByRole("checkbox"));
+    if (action === "Confirm activation") {
+      fireEvent.click(screen.getByRole("button", { name: "Activate account" }));
+      fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+        target: { value: "Verified in person at the front desk" },
+      });
+    }
+    fireEvent.click(screen.getByRole("button", { name: action }));
+    await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+    unmount();
+    answer();
+    await waitFor(() => expect(said).toHaveBeenCalledExactlyOnceWith(words));
+  }
+);
+
+it.each([
+  [
+    "a mail that could not be sent",
+    false,
+    "error",
+    "staff@example.com: The mail could not be sent. Check the mail settings, then try again.",
+  ],
+  [
+    "a mail that was sent",
+    true,
+    "success",
+    "staff@example.com: Verification email sent to staff@example.com.",
+  ],
+] as const)(
+  "tells in a toast about %s when the dialog was closed before the answer",
+  async (_, delivered, kind, words) => {
+    const said = vi.spyOn(toast, kind);
+    said.mockClear();
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const asked = vi.fn();
+    server.use(
+      http.post(
+        "http://localhost/api/v1/auth/onboarding/test-user/resend-verification",
+        async () => {
+          asked();
+          await held;
+          return HttpResponse.json({ delivered, message: "" });
+        }
+      )
+    );
+    const { unmount } = mount();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Resend verification email" })
+    );
+    fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+      target: { value: "Asked for it at the front desk" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Send verification email" })
+    );
+    await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+    unmount();
+    answer();
+    await waitFor(() => expect(said).toHaveBeenCalledExactlyOnceWith(words));
+  }
+);
+
 it("hides identity approval from ordinary staff", () => {
   actor.is_superuser = false;
   mount();

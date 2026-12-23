@@ -294,22 +294,23 @@ export function ERegister() {
   const [liveObservations, setLiveObservations] = useState<
     RegisterObservationRead[]
   >([]);
-  // The clock when the day or the hour was typed: it gives them their month and year.
+  // The clock when the day or the hour was typed, or the hour that an empty form starts
+  // with: it gives them their month and year.
   const [typedAt, setTypedAt] = useState(() => new Date());
   const [structuredValues, setStructuredValues] = useState<
     Record<string, string>
   >(() => emptyForm(sessionUser.full_name, hourOf(typedAt)));
   // The full date of the readings. Everything about them names this one, however long
   // the form stays open.
-  const observationDate = dateBy(typedAt);
+  const observationDate = observationTime(
+    structuredValues.day,
+    structuredValues.time_utc,
+    typedAt
+  );
   const observedAt = hourText(observationDate);
   const iso = observationDate.toISOString();
   // The values shown and their date: what a save, an approval or a send is about.
   const formKey = JSON.stringify([iso, structuredValues]);
-  // The time of a press at which the clock gave another month for the day and hour
-  // typed before: the form asks which one is right, until the observer has chosen.
-  const [monthAsked, setMonthAsked] = useState<Date | null>(null);
-  const monthKeptRef = useRef(false);
   // The values the register holds from this form, and the hour its readings were
   // taken for: the hour they were saved for, or that of an entry taken up again.
   const [keptValues, setKeptValues] = useState<string | null>(null);
@@ -472,56 +473,6 @@ export function ERegister() {
     return "error";
   }
 
-  function dateBy(clock: Date): Date {
-    return observationTime(
-      structuredValues.day,
-      structuredValues.time_utc,
-      clock
-    );
-  }
-
-  // At a press, before anything starts: 01 and 00 typed before 23:00 UTC on the last day
-  // of a month are the first hour of that month, and an hour later that of the next one.
-  function asksMonth(): boolean {
-    const now = new Date();
-    const byClock = hourText(dateBy(now));
-    const onlyMonth = byClock.slice(8) === observedAt.slice(8);
-    if (monthKeptRef.current || byClock === observedAt || !onlyMonth) {
-      return false;
-    }
-    setReplacement(null);
-    closeApprovalQuestion();
-    setMonthAsked(now);
-    return true;
-  }
-
-  function keepMonth() {
-    monthKeptRef.current = true;
-    setMonthAsked(null);
-  }
-
-  function takeMonth(clock: Date) {
-    startOver();
-    setExpectedMetar(null);
-    setValidationIssues([]);
-    // Readings nobody saved are those of the month just chosen.
-    if (!savedRef.current) setReadingsHour(null);
-    setTypedAt(clock);
-  }
-
-  // After an edit a decision or a question starts over, and a check that still runs is
-  // dropped.
-  function startOver() {
-    editRef.current += 1;
-    setApprovalStatus("idle");
-    setValidationState("idle");
-    setSaveState((current) =>
-      current === "unchanged" || current === "saved" ? "idle" : current
-    );
-    setReplacement(null);
-    setMonthAsked(null);
-  }
-
   // `forSave`: the save goes on with the values that were checked, also when the
   // observer edits them meanwhile. A check that was only asked for is then dropped.
   async function requestValidation(forSave: boolean): Promise<{
@@ -581,7 +532,6 @@ export function ERegister() {
   }
 
   async function validateDraft() {
-    if (asksMonth()) return;
     closeApprovalQuestion();
     await checkObservation(false);
   }
@@ -904,7 +854,7 @@ export function ERegister() {
 
   async function saveDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (approvingRef.current || replacement || asksMonth()) return;
+    if (approvingRef.current || replacement) return;
     await persistDraft("draft");
   }
 
@@ -912,7 +862,6 @@ export function ERegister() {
     if (replacement) return;
     const saved = savedRef.current;
     if (saved?.key === formKey) return saved.record.id;
-    if (asksMonth()) return;
     const result = await persistDraft("draft");
     if (!result || result.kind === "rejected") return null;
     if (result.kind === "confirm") return;
@@ -1161,9 +1110,7 @@ export function ERegister() {
     cancel: () => setApprovalStatus("idle"),
     confirm: () => guardedApproval(runApproval),
     message: approvalMessage,
-    start: () => {
-      if (!asksMonth()) startApproval();
-    },
+    start: startApproval,
     status: approvalStatus,
     warningCount: approvalNotes,
   };
@@ -1188,7 +1135,7 @@ export function ERegister() {
     formRef.current += 1;
     savedRef.current = null;
     setReplacement(null);
-    setMonthAsked(null);
+    setTypedAt(at);
     setStructuredValues(emptyForm(sessionUser.full_name, hourOf(at)));
     setKeptValues(null);
     setReadingsHour(null);
@@ -1201,13 +1148,6 @@ export function ERegister() {
     setApprovalNotes(0);
     sends.reset();
     setView("new");
-  }
-
-  function startNow() {
-    const now = new Date();
-    monthKeptRef.current = false;
-    setTypedAt(now);
-    startEmpty(now);
   }
 
   // Readings nobody saved are taken up again under the hour they were keyed for,
@@ -1253,20 +1193,9 @@ export function ERegister() {
         expectedMetar={expectedMetar}
         issues={validationIssues}
         metarPreview={metarPreview}
-        month={
-          monthAsked
-            ? {
-                byClock: hourText(dateBy(monthAsked)),
-                cancel: () => setMonthAsked(null),
-                keep: keepMonth,
-                take: () => takeMonth(monthAsked),
-              }
-            : undefined
-        }
         observedAt={observedAt}
         onBack={() => {
           setReplacement(null);
-          setMonthAsked(null);
           setView("archive");
         }}
         onSaveStationSettings={
@@ -1279,14 +1208,19 @@ export function ERegister() {
         onValidationStateChange={setValidationState}
         onValueChange={(key, value) => {
           if (approvingRef.current) return;
-          startOver();
+          editRef.current += 1;
           // The checked METAR belongs to the values it was built from: editing
           // them falls back to the local preview until the next check.
           if (key !== "metar_text") setExpectedMetar(null);
-          if (key === "day" || key === "time_utc") {
-            monthKeptRef.current = false;
-            setTypedAt(new Date());
-          }
+          // Editing after a decision or a question starts the approval over, and a
+          // check that still runs is dropped.
+          setApprovalStatus("idle");
+          setValidationState("idle");
+          setSaveState((current) =>
+            current === "unchanged" || current === "saved" ? "idle" : current
+          );
+          setReplacement(null);
+          if (key === "day" || key === "time_utc") setTypedAt(new Date());
           setStructuredValues((current) => ({ ...current, [key]: value }));
         }}
         replacement={
@@ -1329,7 +1263,11 @@ export function ERegister() {
               Continue {observedAt.slice(11)} UTC
             </Button>
           ) : (
-            <Button disabled={working} onClick={startNow} variant="outline">
+            <Button
+              disabled={working}
+              onClick={() => startEmpty(new Date())}
+              variant="outline"
+            >
               New observation
             </Button>
           )}
@@ -1360,7 +1298,7 @@ export function ERegister() {
           </p>
           <Button
             disabled={working}
-            onClick={startNow}
+            onClick={() => startEmpty(new Date())}
             size="sm"
             variant="outline"
           >

@@ -11,8 +11,8 @@ from typing import Final
 from .schemas import SynopValidationIssue
 
 CODE: Final = "impossible_date"
-#: The form dates a report keyed just before the hour up to an hour ahead
-#: (``eregister-time.ts``), so the register accepts the same.
+#: A report is keyed just before its hour. The form dates an hour typed up to 12 hours
+#: early (``eregister-time.ts``); the register takes it from one hour before it.
 AHEAD: Final = timedelta(hours=1)
 LONG_PAST: Final = "long_past"
 #: From here on an entry gets a note. A day typed one too low is 23 to 24 hours back;

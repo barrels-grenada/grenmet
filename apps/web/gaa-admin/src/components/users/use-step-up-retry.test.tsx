@@ -34,18 +34,18 @@ const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 function Host({
-  cancelled,
-  onCancel,
   retry = () => undefined,
+  ...options
 }: {
   cancelled?: string;
+  notMade?: string;
   onCancel?: () => void;
   retry?: () => unknown;
 }) {
   const { ask, prompt } = useStepUpRetry();
   return (
     <>
-      <button onClick={() => ask(retry, { cancelled, onCancel })} type="button">
+      <button onClick={() => ask(retry, options)} type="button">
         Save
       </button>
       {prompt}
@@ -198,6 +198,49 @@ describe("useStepUpRetry prompt", () => {
       STEP_UP_NOT_MADE_MESSAGE
     );
     expect(retry).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{}, STEP_UP_NOT_MADE_MESSAGE],
+    [{ cancelled: "The account exists." }, "The account exists."],
+    [{ cancelled: "The account exists.", notMade: "Not for A." }, "Not for A."],
+  ])(
+    "says once that a waiting change was not made when its screen goes away (%o)",
+    (options, words) => {
+      const retry = vi.fn();
+      const onCancel = vi.fn();
+      const { unmount } = render(
+        <Host {...options} onCancel={onCancel} retry={retry} />
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(toast.info).not.toHaveBeenCalled();
+      unmount();
+      expect(toast.info).toHaveBeenCalledExactlyOnceWith(words);
+      // Leaving is a cancel, with all that belongs to one.
+      expect(onCancel).toHaveBeenCalledOnce();
+      expect(retry).not.toHaveBeenCalled();
+    }
+  );
+
+  it("says nothing when its screen goes away after the change was cancelled or made", async () => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/sessions/me/step-up", () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-23T10:00:00Z" })
+      )
+    );
+    const retry = vi.fn();
+    const { unmount } = render(<Host retry={retry} />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+    vi.mocked(toast.info).mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(screen.getByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await waitFor(() => expect(retry).toHaveBeenCalledOnce());
+    unmount();
+    expect(toast.info).not.toHaveBeenCalled();
   });
 
   it("closes on cancel, says so, and never runs the change", () => {

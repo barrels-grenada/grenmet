@@ -1,4 +1,5 @@
 import {
+  authGetOnboardingStatusQueryKey,
   authGetRoleAssignmentsQueryKey,
   authGetUsersQueryKey,
   hrGetHrEmploymentQueryKey,
@@ -6,9 +7,10 @@ import {
   hrListDepartmentMembersQueryKey,
   hrListPeriodsQueryKey,
 } from "@barrelsgd/api-client";
-import type { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
+  invalidateAfterAccountChange,
   invalidateAfterEmploymentChange,
   invalidateAfterRosterImport,
   invalidateAfterUserOnboard,
@@ -16,8 +18,9 @@ import {
 
 function fakeClient() {
   const invalidateQueries = vi.fn().mockResolvedValue(undefined);
+  const cancelQueries = vi.fn().mockResolvedValue(undefined);
   return {
-    client: { invalidateQueries } as unknown as QueryClient,
+    client: { cancelQueries, invalidateQueries } as unknown as QueryClient,
     invalidateQueries,
   };
 }
@@ -25,6 +28,33 @@ function fakeClient() {
 function invalidatedKeys(spy: ReturnType<typeof vi.fn>): string[] {
   return spy.mock.calls.map((call) => JSON.stringify(call[0].queryKey));
 }
+
+describe("a first reading that is under way during a change", () => {
+  it("is started anew, so that its answer is not from before", async () => {
+    const client = new QueryClient();
+    const queryKey = authGetRoleAssignmentsQueryKey({
+      query: { user_id: "u-1" },
+    });
+    const answers: ((text: string) => void)[] = [];
+    const stop = new QueryObserver<string>(client, {
+      queryFn: () =>
+        new Promise<string>((resolve) => {
+          answers.push(resolve);
+        }),
+      queryKey,
+    }).subscribe(() => undefined);
+    expect(answers).toHaveLength(1);
+
+    const read = invalidateAfterAccountChange(client, "u-1");
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[0]?.("before the change");
+    answers[1]?.("after the change");
+    await read;
+    expect(client.getQueryData(queryKey)).toBe("after the change");
+    stop();
+    client.clear();
+  });
+});
 
 describe("invalidateAfterRosterImport", () => {
   it("targets periods, members, and the specific period — never a blanket invalidate", async () => {
@@ -65,6 +95,20 @@ describe("invalidateAfterRosterImport", () => {
     const { client, invalidateQueries } = fakeClient();
     await invalidateAfterRosterImport(client, { departmentId: "dept_met" });
     expect(invalidateQueries).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("invalidateAfterAccountChange", () => {
+  it("reads the table, the sign-in state of the person and the roles again", async () => {
+    const { client, invalidateQueries } = fakeClient();
+    await invalidateAfterAccountChange(client, "u-1");
+    expect(invalidatedKeys(invalidateQueries)).toEqual(
+      [
+        authGetUsersQueryKey({}),
+        authGetOnboardingStatusQueryKey({ path: { user_id: "u-1" } }),
+        authGetRoleAssignmentsQueryKey({}),
+      ].map((key) => JSON.stringify(key))
+    );
   });
 });
 

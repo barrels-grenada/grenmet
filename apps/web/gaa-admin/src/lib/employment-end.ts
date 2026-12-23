@@ -156,7 +156,8 @@ function apiDetail(error: unknown): string | null {
 /**
  * Plain words for a failed employment save. The API refuses these changes
  * before it writes anything (403 authority, 400 business rule), so the form
- * can say that nothing was saved and show the API's own reason.
+ * can say that nothing was saved and show the API's own reason. Without an answer from
+ * the API nobody knows: the change can have been stored all the same.
  */
 export function employmentSaveFailure(error: unknown): EmploymentSaveFailure {
   const status = statusOf(error);
@@ -185,7 +186,8 @@ export function employmentSaveFailure(error: unknown): EmploymentSaveFailure {
     };
   }
   return {
-    message: "Something went wrong and nothing was saved. Try again.",
+    message:
+      "It is not known whether this was saved: something went wrong. Check the record before you try again.",
     unexpected: true,
   };
 }

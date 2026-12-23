@@ -11,6 +11,7 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { invalidateKeys } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
 import { useSecurityUrl } from "./security-url";
@@ -87,7 +88,15 @@ export function AdminAccountActions({
   function fail(error: unknown) {
     const described = describeSuperuserFailure(error);
     if (described.unexpected) reportError(error, "admin-account-actions");
-    setFailure(described);
+    if (stepUp.isGone()) toast.error(`${user.email}: ${described.message}`);
+    else setFailure(described);
+  }
+
+  /** The result, in the section or, when that is gone, in a toast. */
+  function tell(text: string, warning = false) {
+    if (!stepUp.isGone()) setNotice({ text, warning });
+    else if (warning) toast.error(`${user.email}: ${text}`);
+    else toast.success(`${user.email}: ${text}`);
   }
 
   async function submitActivate(afterStepUp = false) {
@@ -97,24 +106,21 @@ export function AdminAccountActions({
         path: { user_id: user.id },
         body: { reason: trimmed, expected_email: user.email },
       });
-      await queryClient.invalidateQueries({
-        queryKey: authGetOnboardingStatusQueryKey({
-          path: { user_id: user.id },
-        }),
-      });
-      setNotice({
-        text:
-          result.admin_activated || result.email_verified
-            ? "Account is activated: staff roles and organisation membership can be granted. If it already was, nothing changed. This use was recorded."
-            : "The request was accepted, but the account does not show as activated yet. Refresh and check its state.",
-        warning: false,
-      });
+      await invalidateKeys(queryClient, [
+        authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
+      ]);
+      tell(
+        result.admin_activated || result.email_verified
+          ? "Account is activated: staff roles and organisation membership can be granted. If it already was, nothing changed. This use was recorded."
+          : "The request was accepted, but the account does not show as activated yet. Refresh and check its state."
+      );
       setMode(null);
     } catch (error) {
       if (isStepUpRequired(error)) {
         // Vouching needs a fresh two-step check (superuser-only action).
+        const notMade = notMadeMessage(user.email);
         if (stepUp.isGone()) {
-          toast.info(notMadeMessage(user.email));
+          toast.info(notMade);
         } else if (afterStepUp) {
           setFailure({
             message: STEP_UP_AGAIN_MESSAGE,
@@ -122,7 +128,7 @@ export function AdminAccountActions({
             unexpected: false,
           });
         } else {
-          stepUp.ask(() => submitActivate(true));
+          stepUp.ask(() => submitActivate(true), { notMade });
         }
         return;
       }
@@ -137,17 +143,13 @@ export function AdminAccountActions({
         path: { user_id: user.id },
         body: { reason: trimmed },
       });
-      setNotice(
-        result.delivered
-          ? {
-              text: `Verification email sent to ${user.email}.`,
-              warning: false,
-            }
-          : {
-              text: "The mail could not be sent. Check the mail settings, then try again.",
-              warning: true,
-            }
-      );
+      if (result.delivered) tell(`Verification email sent to ${user.email}.`);
+      else {
+        tell(
+          "The mail could not be sent. Check the mail settings, then try again.",
+          true
+        );
+      }
       setMode(null);
     } catch (error) {
       fail(error);

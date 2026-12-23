@@ -56,7 +56,7 @@ carry a fix is the one approved on Friday 1 January. Rehearse on staging first
 - [ ] The comparison of check 5 is proven with one real past day of the Excel sheet, on a
       local register: made-up staging hours have no Excel sheet to compare with. By the platform
       runtime, before 30 December; the GMS lead hands over the sheet privately, and every copy of
-      it is deleted after the test.
+      it is deleted after the test, also the hours loaded into the local test register.
 - [ ] Production runs a build that includes everything in section 5 (the routes below
       are the ones on `dev` today; check `docs/api/routes.md`).
 - [ ] The register database exists in production with its own Alembic head applied
@@ -83,10 +83,10 @@ could go out as a real report.
 
       The station settings keep their defaults (`WIS2BOX_WIGOS_ID` is `0-20000-0-78958`).
       The wis2box that receives production files must be up (#4083).
-- [ ] `WIS2BOX_CAP_TOPIC_HIERARCHY` stays unset. It is not for observations: it is the
+- [ ] `WIS2BOX_CAP_TOPIC_HIERARCHY` must be unset. It is not for observations: it is the
       switch for handing CAP warnings to wis2box, which uses the same storage settings.
 - [ ] `EREGISTER_OBS_RECIPIENTS` is set (otherwise "Email observation" answers 409) and
-      `EREGISTER_SEND_REQUIRE_ACCEPTED` stays `true`.
+      `EREGISTER_SEND_REQUIRE_ACCEPTED` must be `true`.
 - [ ] The worker is running `send_wis2_publications` (every 30 s), and the
       freshness feed `wis2box_publications` (15 minute window) reports in the staff
       freshness report.
@@ -194,8 +194,7 @@ All true, else log the reason:
   the sheet for the day is complete.
 
 The GMS lead also asks the EDIS sender once a day whether every email report went out (runbook,
-check 7).
-That does not count for the go decision.
+check 7). That does not count for the go decision.
 
 ### 4.2 Go decision, Monday 18 January 2027
 
@@ -290,6 +289,6 @@ Roles only. Each signs in the issue as a comment, or the owner records it on the
 | Hour-by-hour comparison against the Excel sheet (built; runbook `eregister-parallel-run-comparison.md`) | #4227 |
 | What is transmitted during the run                                                                     | #4228 |
 | The plan for the change from the present routes to eRegister                                           | #3041 |
-| Production send monitoring configuration                                                               | #645  |
-| Weather stack and wis2box on the home server                                                           | #4083 |
+| Send monitoring, before sending goes on                                                                | #645  |
+| Weather stack and wis2box                                                                              | #4083 |
 | Owner's fine-tuning and missing-feature list (each its own issue linked to #3041)                      | #3041 |

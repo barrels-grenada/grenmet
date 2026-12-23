@@ -32,7 +32,7 @@ export default function Page() {
 
       <NextIssuesPanel />
 
-      <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-4 md:gap-6 lg:col-span-2">
           <Suspense fallback={<PanelSkeleton rows={3} />}>
             <AlertsPanel />

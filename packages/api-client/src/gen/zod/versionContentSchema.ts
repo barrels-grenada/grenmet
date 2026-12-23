@@ -15,6 +15,10 @@ export const versionContentSchema = z.object({
    */
   version: z.int(),
   /**
+   * Revision
+   */
+  revision: z.int(),
+  /**
    * Sections
    */
   sections: z.array(sectionSchema),

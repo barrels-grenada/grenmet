@@ -37,6 +37,7 @@ export function inspectionsListOccurrences<ThrowOnError extends boolean = true>(
         date_from: string;
         date_to: string;
         state?: OccurrenceState | null;
+        unfinished?: boolean | null;
       };
       headers?: {
         "X-Barrels-Organisation"?: string | null;

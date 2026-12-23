@@ -25,6 +25,10 @@ export const findingCreateSchema = z.object({
     ])
     .optional(),
   /**
+   * Client Key
+   */
+  client_key: z.string().min(1).max(100),
+  /**
    * Title
    */
   title: z.string().min(1).max(200),

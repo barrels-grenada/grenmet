@@ -5,7 +5,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import AppValidationError
@@ -37,6 +37,7 @@ from .schemas import (
     TemplateDetail,
     TemplateDraftUpdate,
     TemplatePublic,
+    TemplatePublish,
     Today,
     VersionContent,
 )
@@ -44,6 +45,7 @@ from .transitions import move_version
 
 MAX_PLANS = 200
 MAX_RANGE_DAYS = 62
+MAX_STARTED = 500
 
 
 # Templates
@@ -80,6 +82,7 @@ def _content(version: TemplateVersion | None) -> VersionContent | None:
         return None
     return VersionContent(
         version=version.number,
+        revision=version.revision,
         sections=[Section.model_validate(s) for s in version.sections],
         published_at=version.published_at,
     )
@@ -198,16 +201,23 @@ async def save_draft(
         )
     else:
         draft.sections = sections
+        draft.revision += 1
     await session.flush()
 
 
 async def publish(
-    session: AsyncSession, organisation_id: str, template_id: str, user_id: uuid.UUID
+    session: AsyncSession,
+    organisation_id: str,
+    template_id: str,
+    user_id: uuid.UUID,
+    reviewed: TemplatePublish,
 ) -> None:
     template = await get_template(session, organisation_id, template_id, lock=True)
     draft = await version_of(session, template.id, VersionStatus.DRAFT)
     if draft is None:
         raise InspectionConflictError("There is no draft to publish")
+    if (draft.number, draft.revision) != (reviewed.version, reviewed.revision):
+        raise InspectionConflictError("The draft has changed since it was reviewed")
     old = await version_of(session, template.id, VersionStatus.PUBLISHED)
     if old is not None:
         move_version(old, VersionStatus.RETIRED)
@@ -261,7 +271,9 @@ async def _check_plan(session: AsyncSession, plan: Plan) -> None:
 async def create_plan(
     session: AsyncSession, organisation_id: str, body: PlanCreate
 ) -> Plan:
-    await get_template(session, organisation_id, body.template_id)
+    template = await get_template(session, organisation_id, body.template_id)
+    if await version_of(session, template.id, VersionStatus.PUBLISHED) is None:
+        raise InspectionConflictError("This template has not been published")
     count = await session.scalar(
         select(func.count())
         .select_from(Plan)
@@ -345,6 +357,91 @@ async def list_plans(
 # Due, late, missed
 
 
+def _occurrence(
+    plan: Plan,
+    due: datetime,
+    late_after: datetime,
+    missed_after: datetime,
+    inspection: Inspection | None,
+    now: datetime,
+) -> Occurrence:
+    overdue = missed = unfinished = False
+    if inspection is None:
+        state = OccurrenceState(state_at(now, due, late_after, missed_after))
+        missed = state is OccurrenceState.MISSED
+    else:
+        # A phone that started in time and synced late is late, not missed.
+        began = min(
+            inspection.client_started_at or inspection.started_at,
+            inspection.started_at,
+        )
+        missed = began > missed_after
+        if inspection.status == InspectionStatus.FINISHED.value:
+            state = OccurrenceState.DONE
+            overdue = bool(
+                inspection.finished_at and inspection.finished_at > late_after
+            )
+        else:
+            state = OccurrenceState.UNDER_WAY
+            overdue = now > late_after
+            unfinished = now > missed_after
+    return Occurrence(
+        plan_id=plan.id,
+        name=plan.name,
+        template_id=plan.template_id,
+        location=plan.location,
+        assignee_user_id=plan.assignee_user_id,
+        due_at=due,
+        late_after=late_after,
+        missed_after=missed_after,
+        state=state,
+        overdue=overdue,
+        missed=missed,
+        unfinished=unfinished,
+        inspection_id=inspection.id if inspection else None,
+    )
+
+
+async def _started_occurrences(
+    session: AsyncSession,
+    organisation_id: str,
+    *where: ColumnElement[bool],
+) -> list[Occurrence]:
+    """Occurrences as their inspections keep them, whatever the plan says now."""
+    rows = await session.execute(
+        select(Inspection, Plan)
+        .join(Plan, Plan.id == Inspection.plan_id)
+        .where(Inspection.organisation_id == organisation_id, *where)
+        .order_by(Inspection.due_at.desc())
+        .limit(MAX_STARTED)
+    )
+    now = utc_now()
+    found = []
+    for inspection, plan in rows.tuples():
+        assert inspection.due_at
+        assert inspection.late_after
+        assert inspection.missed_after
+        found.append(
+            _occurrence(
+                plan,
+                inspection.due_at,
+                inspection.late_after,
+                inspection.missed_after,
+                inspection,
+                now,
+            )
+        )
+    return found
+
+
+def _with_started(
+    found: list[Occurrence], started: list[Occurrence]
+) -> list[Occurrence]:
+    known = {o.inspection_id for o in found if o.inspection_id}
+    found = found + [o for o in started if o.inspection_id not in known]
+    return sorted(found, key=lambda o: (o.due_at, o.plan_id))
+
+
 async def _occurrences(
     session: AsyncSession, organisation_id: str, start: datetime, end: datetime
 ) -> list[Occurrence]:
@@ -374,37 +471,21 @@ async def _occurrences(
         )
     }
     now = utc_now()
-    found: list[Occurrence] = []
-    for plan_id, plan in plans.items():
-        for due, late_after, missed_after in occurrences(periods[plan_id], start, end):
-            inspection = started.get((plan_id, due))
-            overdue = False
-            if inspection is None:
-                state = OccurrenceState(state_at(now, due, late_after, missed_after))
-            elif inspection.status == InspectionStatus.FINISHED.value:
-                state = OccurrenceState.DONE
-                overdue = bool(
-                    inspection.finished_at and inspection.finished_at > late_after
-                )
-            else:
-                state = OccurrenceState.UNDER_WAY
-                overdue = now > late_after
-            found.append(
-                Occurrence(
-                    plan_id=plan.id,
-                    name=plan.name,
-                    template_id=plan.template_id,
-                    location=plan.location,
-                    assignee_user_id=plan.assignee_user_id,
-                    due_at=due,
-                    late_after=late_after,
-                    missed_after=missed_after,
-                    state=state,
-                    overdue=overdue,
-                    inspection_id=inspection.id if inspection else None,
-                )
-            )
-    return sorted(found, key=lambda o: (o.due_at, o.plan_id))
+    found = [
+        _occurrence(plan, due, late, missed, started.get((plan_id, due)), now)
+        for plan_id, plan in plans.items()
+        for due, late, missed in occurrences(periods[plan_id], start, end)
+    ]
+    # Started ones that no longer match a due time: the plan was paused or moved.
+    return _with_started(
+        found,
+        await _started_occurrences(
+            session,
+            organisation_id,
+            Inspection.due_at >= start,
+            Inspection.due_at < end,
+        ),
+    )
 
 
 def _midnight(day: date) -> datetime:
@@ -417,6 +498,15 @@ async def today(session: AsyncSession, organisation_id: str) -> Today:
     start, end = _midnight(day), _midnight(day + timedelta(days=1))
     found = await _occurrences(
         session, organisation_id, start - timedelta(minutes=MAX_CLOSE_MINUTES), end
+    )
+    # Whatever its due time, work left open or finished today is on the list.
+    worked = await _started_occurrences(
+        session,
+        organisation_id,
+        or_(
+            Inspection.status != InspectionStatus.FINISHED.value,
+            Inspection.finished_at >= start,
+        ),
     )
     ad_hoc = await session.scalars(
         select(Inspection)
@@ -433,13 +523,16 @@ async def today(session: AsyncSession, organisation_id: str) -> Today:
     )
     return Today(
         day=day,
-        occurrences=[
-            o
-            for o in found
-            if o.due_at >= start
-            or o.missed_after >= start
-            or o.state is OccurrenceState.UNDER_WAY
-        ],
+        occurrences=_with_started(
+            [
+                o
+                for o in found
+                if o.due_at >= start
+                or o.missed_after >= start
+                or o.state is OccurrenceState.UNDER_WAY
+            ],
+            worked,
+        ),
         ad_hoc=[
             AdHocInspection(
                 inspection_id=i.id,
@@ -460,7 +553,9 @@ async def occurrence_list(
     date_from: date,
     date_to: date,
     state: OccurrenceState | None,
+    unfinished: bool | None = None,
 ) -> Sequence[Occurrence]:
+    """``state=missed`` also lists what was missed and done later."""
     if not 0 <= (date_to - date_from).days < MAX_RANGE_DAYS:
         raise AppValidationError(f"Ask for 1 to {MAX_RANGE_DAYS} days")
     found = await _occurrences(
@@ -469,4 +564,12 @@ async def occurrence_list(
         _midnight(date_from),
         _midnight(date_to + timedelta(days=1)),
     )
-    return [o for o in found if state is None or o.state is state]
+    return [
+        o
+        for o in found
+        if (
+            state is None
+            or (o.missed if state is OccurrenceState.MISSED else o.state is state)
+        )
+        and (unfinished is None or o.unfinished is unfinished)
+    ]

@@ -25,6 +25,7 @@ type InspectionsListOccurrencesOptions = {
     date_from: string;
     date_to: string;
     state?: OccurrenceState | null;
+    unfinished?: boolean | null;
   };
   headers?: {
     "X-Barrels-Organisation"?: string | null;

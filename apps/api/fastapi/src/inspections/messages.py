@@ -1,9 +1,10 @@
-"""The outbox contract with work orders (ADR-0026, ADR-0067). No module imports.
+"""The contract with work orders (ADR-0026, ADR-0067, ADR-0079). No module imports.
 
-``workorders.open`` is sent once per finding. ``workorders.changed`` comes back;
-it is sent at opening and at every change of status, updates what the finding
-shows and never closes it. ``refused`` means no work order exists. Every request
-has its own ``request_id``; an answer to another one is ignored.
+``workorders.open`` is an outbox topic, sent once per request. The news comes back
+as the integration event ``workorders.order_changed``, at opening and at every
+change of status. It updates what the finding shows and never closes it.
+``refused`` means no work order exists. Every request has its own ``request_id``;
+an answer to another one is ignored.
 """
 
 import uuid
@@ -14,7 +15,9 @@ from pydantic import Field, model_validator
 from src.models import BaseModel
 
 WORK_ORDER_OPEN_TOPIC = "workorders.open"
-WORK_ORDER_CHANGED_TOPIC = "workorders.changed"
+WORK_ORDER_CHANGED_EVENT = "workorders.order_changed"
+#: The product that has to be on for a request to be sent.
+WORK_ORDERS_APP = "workorders"
 FINDING_KIND = "inspections.finding"
 #: Work order statuses that mean the job is reported done.
 DONE_STATUSES = frozenset({"done", "closed"})

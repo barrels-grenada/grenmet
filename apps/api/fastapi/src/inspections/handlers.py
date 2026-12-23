@@ -1,11 +1,9 @@
-"""``workorders.changed``: keep what the finding shows of its work order.
+"""Consumer of ``workorders.order_changed``: what the finding shows of its order.
 
-An answer to another request is ignored. A version that is not higher than the stored one is ignored: messages can arrive
-late or twice. A refusal or a cancelled order puts the finding back to open, so it
-can be asked again.
-
-Imported by the worker through the manifest's ``worker_modules``. A message that
-names a finding the organisation does not have is dead-lettered.
+A handler never commits (``src/integration_events.py``). An answer to another
+request is ignored, as is another order's news and a version that is not higher
+than the stored one: messages can arrive late or twice. A refusal or a cancelled
+order puts the finding back to open, so it can be asked for again.
 """
 
 from pydantic import ValidationError
@@ -13,31 +11,29 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
+from src.integration_events import IntegrationEvent
 
 from .messages import (
     CANCELLED_STATUS,
     FINDING_KIND,
     REFUSED_STATUS,
-    WORK_ORDER_CHANGED_TOPIC,
     WorkOrderChanged,
 )
 from .models import Finding, FindingStatus
 from .transitions import move_finding
 
 
-@outbox.handler(WORK_ORDER_CHANGED_TOPIC)
-async def work_order_changed(
-    session: AsyncSession, message: outbox.OutboxMessage
-) -> None:
+async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> None:
     try:
-        payload = WorkOrderChanged.model_validate(message.payload)
-    except ValidationError as exc:
-        raise outbox.TerminalFailure("workorders.changed payload is not valid") from exc
+        payload = WorkOrderChanged.model_validate(event.data.model_dump(mode="json"))
+    except ValidationError:
+        # ``from None``: a validation error quotes the payload (ADR-0037).
+        raise outbox.TerminalFailure(f"{event.name} is not valid") from None
     if payload.source_kind != FINDING_KIND:
         return
-    organisation_id = message.organisation_id
+    organisation_id = event.organisation_id
     if organisation_id is None or payload.organisation_id != organisation_id:
-        raise outbox.TerminalFailure("workorders.changed needs one organisation")
+        raise outbox.TerminalFailure(f"{event.name} needs one organisation")
     finding = await session.scalar(
         select(Finding)
         .where(
@@ -47,7 +43,7 @@ async def work_order_changed(
         .with_for_update()
     )
     if finding is None:
-        raise outbox.TerminalFailure("workorders.changed names no finding here")
+        raise outbox.TerminalFailure("work order news names no finding here")
     if payload.request_id != finding.work_order_request_id:
         return
     if payload.status == REFUSED_STATUS:
@@ -57,8 +53,8 @@ async def work_order_changed(
 
 
 def _refused(finding: Finding, reason: str | None) -> None:
-    # A refusal that arrives after an order exists is old news.
-    if finding.work_order_id is not None:
+    # A refusal that arrives after an order was heard of is old news.
+    if finding.work_order_version is not None:
         return
     finding.work_order_status = REFUSED_STATUS
     finding.work_order_reason = reason
@@ -67,6 +63,8 @@ def _refused(finding: Finding, reason: str | None) -> None:
 
 
 def _changed(finding: Finding, payload: WorkOrderChanged) -> None:
+    if finding.work_order_id not in (None, payload.order_id):
+        return
     stored = finding.work_order_version
     if stored is not None and (payload.version or 0) <= stored:
         return
@@ -80,6 +78,8 @@ def _changed(finding: Finding, payload: WorkOrderChanged) -> None:
     if payload.repaired_by is not None:
         finding.work_order_repaired_by = payload.repaired_by
     if payload.status == CANCELLED_STATUS:
+        finding.work_order_id = None
+        finding.work_order_number = None
         if finding.status == FindingStatus.WORK_ORDERED.value:
             move_finding(finding, FindingStatus.OPEN)
     elif finding.status == FindingStatus.OPEN.value:

@@ -9,4 +9,5 @@ export type FinishInspection = {
    * @maxLength 120
    */
   signature_name: string;
+  answer_keys: string[];
 };

@@ -35,6 +35,12 @@ export const findingUpdateSchema = z.object({
   description: z.union([z.string().max(4000), z.null().nullable()]).optional(),
   severity: z.union([severitySchema, z.null().nullable()]).optional(),
   /**
+   * Severity Reason
+   */
+  severity_reason: z
+    .union([z.string().min(1).max(2000), z.null().nullable()])
+    .optional(),
+  /**
    * Location
    */
   location: z.union([z.string().max(200), z.null().nullable()]).optional(),

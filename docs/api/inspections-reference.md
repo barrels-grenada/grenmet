@@ -83,14 +83,17 @@ times already missed stay missed.
 and `solve_before` (date). Until an answer comes,
 `work_order_number` is null: asked, not ordered.
 
-`workorders.changed` takes `organisation_id`, `source_kind`, `source_id`,
+The integration event `workorders.order_changed` carries `organisation_id`, `source_kind`, `source_id`,
 `request_id`, `order_id`, `order_number`, `status`, `version` and optional
 `reason` and `repaired_by` (user id), at
 opening and at each change of status.
 
-- Another `request_id` than the latest, or a `version` not higher than the
-  stored one, is ignored.
-- `cancelled` puts the finding back to `open` with the reason; ask again.
+- Another `request_id` than the latest, another `order_id` than the one heard
+  of, or a `version` not higher than the stored one, is ignored.
+- `cancelled` puts the finding back to `open` with the reason and clears the
+  order's id and number; ask again.
+- With the product `workorders` off, nothing is sent: the answer is the open
+  finding with `work_order_status` `refused` and the reason.
 - `refused` (no `order_id`, `order_number` or `version`): no work order exists.
   The finding goes back to `open` with `work_order_status` `refused` and
   `work_order_reason`, and can be asked for again.
@@ -98,15 +101,26 @@ opening and at each change of status.
   `inspections.findings.verify` (the supervisor role) then solves the finding,
   never the person in `repaired_by`. The message never closes it.
 
-Without a work order module the message waits in the outbox and the finding
-works alone.
 
 ## Solving, points not checked, history
 
 - A finding is to be solved within 1 day (critical, high), 7 (medium) or 30
   (low). `solve_within_days` (1, 7, 30) or `solve_before` (date) changes it.
-- An answer `not_checked` needs a `note` saying why. A finished inspection with
-  one and no failure has no `result`.
+- An answer `not_checked` needs a `note` saying why; `not_applicable` needs one
+  too, and only where the criterion has `allow_not_applicable`. A finished
+  inspection counts `not_answered`, `not_applicable` and `not_checked`; with no
+  failure it has no `result` if a point was not checked or nothing was judged.
+- A start names `template_version`, which must have been published at
+  `client_started_at` (else now). Publishing names the draft's `version` and
+  `revision`.
+- Answers are ordered by the phone's own time. `replaced` says an answer lost;
+  `replaced_answers` keeps them. Finishing sends `answer_keys`, the current
+  answers the signer saw (409 if they changed).
+- `missed` stays on an occurrence started after `missed_after` by the phone's
+  time (`state=missed` lists it); `unfinished` marks one left open.
+- A finding raised by hand has a `client_key`. Its raiser cannot accept it (they
+  may solve it), the named repairer cannot solve it, and lowering its severity
+  needs `severity_reason`; all three acts keep who did them.
 - `/inspections?subject_kind&subject_reference` is the history of one thing.
 
 Later: fault wording per point; tower told and last heard; open findings sent

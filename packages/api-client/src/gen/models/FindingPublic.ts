@@ -38,6 +38,10 @@ export type FindingPublic = {
   work_order_reason: string | null;
   work_order_repaired_by: string | null;
   awaiting_check: boolean;
+  severity_lowered_from: Severity | null;
+  severity_lowered_by: string | null;
+  severity_lowered_at: string | null;
+  severity_lower_reason: string | null;
   safety_case_id: string | null;
   safety_case_reference: string | null;
   closed_by: string | null;

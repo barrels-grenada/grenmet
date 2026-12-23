@@ -26,13 +26,14 @@ answers 422.
 import functools
 import logging
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import status
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -556,6 +557,32 @@ async def lock_usable(
         .with_for_update(read=True)
     )
     return found is not None
+
+
+async def files_are_usable(
+    file_ids: Sequence[uuid.UUID],
+    *,
+    organisation_id: str,
+    purpose: str,
+    uploader_id: uuid.UUID,
+) -> bool:
+    """``file_is_usable`` for several files of one uploader, in one query."""
+    wanted = set(file_ids)
+    if not wanted:
+        return True
+    async with async_session_factory() as session:
+        found = await session.scalar(
+            select(func.count())
+            .select_from(OrgUpload)
+            .where(
+                OrgUpload.id.in_(wanted),
+                OrgUpload.organisation_id == organisation_id,
+                OrgUpload.purpose == purpose,
+                OrgUpload.status == UploadStatus.COMPLETE.value,
+                OrgUpload.created_by_user_id == uploader_id,
+            )
+        )
+    return found == len(wanted)
 
 
 async def file_is_usable(

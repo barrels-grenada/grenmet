@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { templateDetailSchema } from "./templateDetailSchema.js";
+import { templatePublishSchema } from "./templatePublishSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -77,6 +78,12 @@ export const inspectionsPublishTemplateErrorSchema = z.union([
   inspectionsPublishTemplateStatus409Schema,
   inspectionsPublishTemplateStatus422Schema,
 ]);
+
+/**
+ * TemplatePublish
+ * The draft that was reviewed.
+ */
+export const inspectionsPublishTemplateBodySchema = templatePublishSchema;
 
 export const inspectionsPublishTemplatePathSchema = z.object({
   template_id: inspectionsPublishTemplatePathTemplateIdSchema,

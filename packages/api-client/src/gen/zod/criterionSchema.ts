@@ -70,6 +70,10 @@ export const criterionSchema = z.object({
    */
   require_note: evidenceSchema.optional().default("never"),
   /**
+   * Allow Not Applicable
+   */
+  allow_not_applicable: z.boolean().optional().default(false),
+  /**
    * Severity
    */
   severity: severitySchema.optional().default("medium"),

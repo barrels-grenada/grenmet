@@ -60,6 +60,7 @@ def upgrade() -> None:
         sa.Column("number", sa.Integer(), nullable=False),
         sa.Column("status", sa.String(10), nullable=False),
         sa.Column("sections", postgresql.JSONB(), nullable=False),
+        sa.Column("revision", sa.Integer(), nullable=False),
         sa.Column("published_by", sa.Uuid(), nullable=True),
         sa.Column("published_at", sa.DateTime(), nullable=True),
         sa.ForeignKeyConstraint(
@@ -203,6 +204,7 @@ def upgrade() -> None:
         sa.Column("plan_id", sa.String(40), nullable=True),
         sa.Column("due_at", sa.DateTime(), nullable=True),
         sa.Column("late_after", sa.DateTime(), nullable=True),
+        sa.Column("missed_after", sa.DateTime(), nullable=True),
         sa.Column("status", sa.String(12), nullable=False),
         sa.Column("subject_kind", sa.String(12), nullable=True),
         sa.Column("subject_reference", sa.String(80), nullable=True),
@@ -217,6 +219,9 @@ def upgrade() -> None:
         sa.Column("finished_at", sa.DateTime(), nullable=True),
         sa.Column("signature_name", sa.String(120), nullable=True),
         sa.Column("passed", sa.Boolean(), nullable=True),
+        sa.Column("not_answered", sa.Integer(), nullable=True),
+        sa.Column("not_applicable", sa.Integer(), nullable=True),
+        sa.Column("not_checked", sa.Integer(), nullable=True),
         sa.ForeignKeyConstraint(
             ["template_id", "organisation_id"],
             ["inspections.template.id", "inspections.template.organisation_id"],
@@ -312,7 +317,6 @@ def upgrade() -> None:
         sa.Column("photo_ids", postgresql.JSONB(), nullable=False),
         sa.Column("answered_by", sa.Uuid(), nullable=False),
         sa.Column("client_time", sa.DateTime(), nullable=False),
-        sa.Column("effective_at", sa.DateTime(), nullable=False),
         sa.Column("received_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
             ["inspection_id", "organisation_id"],
@@ -328,7 +332,7 @@ def upgrade() -> None:
     op.create_index(
         "answer_current_idx",
         "answer",
-        ["inspection_id", "organisation_id", "criterion_key", "effective_at"],
+        ["inspection_id", "organisation_id", "criterion_key", "client_time"],
         schema="inspections",
     )
     op.create_table(
@@ -380,6 +384,12 @@ def upgrade() -> None:
         ),
         sa.Column("inspection_id", sa.String(40), nullable=True),
         sa.Column("criterion_key", sa.String(40), nullable=True),
+        sa.Column("client_key", sa.String(100), nullable=True),
+        sa.Column("request_hash", sa.String(64), nullable=True),
+        sa.Column("severity_lowered_from", sa.String(10), nullable=True),
+        sa.Column("severity_lowered_by", sa.Uuid(), nullable=True),
+        sa.Column("severity_lowered_at", sa.DateTime(), nullable=True),
+        sa.Column("severity_lower_reason", sa.Text(), nullable=True),
         sa.Column("title", sa.String(200), nullable=False),
         sa.Column("description", sa.Text(), nullable=False),
         sa.Column("severity", sa.String(10), nullable=False),
@@ -421,6 +431,9 @@ def upgrade() -> None:
         sa.UniqueConstraint("id", "organisation_id", name="finding_id_key"),
         sa.UniqueConstraint(
             "inspection_id", "criterion_key", name="finding_inspection_id_key"
+        ),
+        sa.UniqueConstraint(
+            "organisation_id", "client_key", name="finding_organisation_id_key"
         ),
         schema="inspections",
     )

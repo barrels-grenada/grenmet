@@ -7,6 +7,7 @@ import type { Section } from "./Section.js";
 
 export type VersionContent = {
   version: number;
+  revision: number;
   sections: Section[];
   published_at?: string | null;
 };

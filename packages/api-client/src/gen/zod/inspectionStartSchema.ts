@@ -19,6 +19,10 @@ export const inspectionStartSchema = z.object({
    */
   template_id: z.string().max(40),
   /**
+   * Template Version
+   */
+  template_version: z.int().min(1),
+  /**
    * Plan Id
    */
   plan_id: z.union([z.string().max(40), z.null().nullable()]).optional(),

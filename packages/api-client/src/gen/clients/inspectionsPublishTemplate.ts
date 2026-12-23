@@ -12,6 +12,7 @@ import {
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { TemplateDetail } from "../models/TemplateDetail.js";
+import type { TemplatePublish } from "../models/TemplatePublish.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type InspectionsPublishTemplateResponses = {
@@ -32,7 +33,7 @@ type InspectionsPublishTemplateResponses = {
 export function inspectionsPublishTemplate<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: never;
+      body: TemplatePublish;
       path: {
         template_id: string;
       };
@@ -55,6 +56,7 @@ export function inspectionsPublishTemplate<ThrowOnError extends boolean = true>(
       method: "POST",
       url: "/api/v1/inspections/org/templates/{template_id}/publish",
       security: [securitySchemes.OAuth2PasswordBearer],
+      contentType: { request: "application/json" },
       ...config,
       throwOnError: resolveThrowOnError(config.throwOnError, true),
     })

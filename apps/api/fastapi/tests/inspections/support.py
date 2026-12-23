@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.models import BaseModel
 from src.organisations.models import Membership, MembershipGrant, new_grant_id
 from src.storage.models import OrgUpload, UploadStatus
 from src.utils.datetime import utc_now
@@ -51,3 +52,18 @@ async def upload(db: AsyncSession, org_id: str, user: User) -> uuid.UUID:
     )
     await db.commit()
     return upload_id
+
+
+class OrderChanged(BaseModel):
+    """``workorders.order_changed`` as agreed with work orders (#4864)."""
+
+    organisation_id: str
+    source_kind: str
+    source_id: str
+    request_id: str
+    order_id: str | None = None
+    order_number: str | None = None
+    status: str
+    version: int | None = None
+    reason: str | None = None
+    repaired_by: uuid.UUID | None = None

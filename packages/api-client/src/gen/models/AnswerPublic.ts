@@ -7,6 +7,8 @@ import type { AnswerResult } from "./AnswerResult.js";
 
 export type AnswerPublic = {
   id: string;
+  client_key: string;
+  replaced: boolean;
   criterion_key: string;
   result: AnswerResult;
   number: number | null;

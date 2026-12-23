@@ -31,7 +31,6 @@ from .models import (
     SubjectKind,
     Template,
     TemplateVersion,
-    VersionStatus,
 )
 from .schedule import occurrences
 from .schemas import (
@@ -54,6 +53,10 @@ from .transitions import move_inspection
 
 #: How far ahead of its due time a planned inspection may be started.
 EARLY_START = timedelta(hours=12)
+#: A due time sent this much before the plan's own is that due time.
+_SAME_DUE = timedelta(seconds=1)
+#: How far a phone's clock may differ when a version was published or retired.
+CLOCK_SLACK = timedelta(minutes=5)
 #: Answers that judge nothing: no evidence is owed and results leave them out.
 _NOT_JUDGED = (AnswerResult.NOT_APPLICABLE.value, AnswerResult.NOT_CHECKED.value)
 
@@ -89,10 +92,10 @@ async def _criteria(
     return {c.key: c for s in await _sections(session, inspection) for c in s.criteria}
 
 
-async def _late_after(
+async def _plan_due(
     session: AsyncSession, organisation_id: str, body: InspectionStart
-) -> datetime:
-    """Refuse unless ``due_at`` is a due time of this plan."""
+) -> tuple[Plan, tuple[datetime, datetime, datetime]]:
+    """Refuse unless ``due_at`` is a due time of this plan; give the plan's own."""
     assert body.due_at is not None
     plan = await session.scalar(
         select(Plan).where(
@@ -104,16 +107,77 @@ async def _late_after(
     periods = await session.scalars(
         select(PlanPeriod).where(PlanPeriod.plan_id == plan.id)
     )
-    found = next(
-        occurrences(periods, body.due_at, body.due_at + timedelta(seconds=1)), None
-    )
+    found = next(occurrences(periods, body.due_at, body.due_at + _SAME_DUE), None)
     if (
         found is None
         or plan.template_id != body.template_id
         or body.due_at > utc_now() + EARLY_START
     ):
         raise AppValidationError("That plan has no inspection to start at that time")
-    return found[1]
+    return plan, found
+
+
+async def _shown_version(
+    session: AsyncSession, template_id: str, body: InspectionStart
+) -> TemplateVersion:
+    """The version the phone showed, if it was published when the phone started."""
+    version = await session.scalar(
+        select(TemplateVersion).where(
+            TemplateVersion.template_id == template_id,
+            TemplateVersion.number == body.template_version,
+        )
+    )
+    if version is None or version.published_at is None:
+        raise InspectionConflictError("This template version has not been published")
+    retired_at = await session.scalar(
+        select(func.min(TemplateVersion.published_at)).where(
+            TemplateVersion.template_id == template_id,
+            TemplateVersion.published_at > version.published_at,
+        )
+    )
+    now = utc_now()
+    began, slack = now, timedelta(0)
+    claimed = body.client_started_at
+    # A time in the future is no evidence of when the phone started.
+    if claimed is not None and claimed <= now + CLOCK_SLACK:
+        began, slack = min(claimed, now), CLOCK_SLACK
+    if began < version.published_at - slack or (
+        retired_at is not None and began >= retired_at + slack
+    ):
+        raise InspectionConflictError("This version was not published at that time")
+    return version
+
+
+async def started_with(
+    session: AsyncSession, organisation_id: str, client_key: str
+) -> Inspection | None:
+    found: Inspection | None = await session.scalar(
+        select(Inspection).where(
+            Inspection.organisation_id == organisation_id,
+            Inspection.client_key == client_key,
+        )
+    )
+    return found
+
+
+async def _same_start(
+    session: AsyncSession, existing: Inspection, body: InspectionStart
+) -> Inspection:
+    """The inspection this key made, unless the key now asks for something else."""
+    number = await session.scalar(
+        select(TemplateVersion.number).where(
+            TemplateVersion.id == existing.template_version_id
+        )
+    )
+    same_due = existing.due_at == body.due_at or (
+        existing.due_at is not None
+        and body.due_at is not None
+        and timedelta(0) <= existing.due_at - body.due_at < _SAME_DUE
+    )
+    asked = (body.template_id, body.template_version, body.plan_id)
+    if (existing.template_id, number, existing.plan_id) != asked or not same_due:
+        raise InspectionConflictError("This client_key started another inspection")
+    return existing
 
 
 async def start(
@@ -123,43 +187,41 @@ async def start(
     body: InspectionStart,
 ) -> Inspection:
     """The same ``client_key`` again returns the inspection it made."""
-    existing = await session.scalar(
-        select(Inspection).where(
-            Inspection.organisation_id == organisation_id,
-            Inspection.client_key == body.client_key,
-        )
-    )
-    if existing is not None:
-        if (existing.template_id, existing.plan_id, existing.due_at) != (
-            body.template_id,
-            body.plan_id,
-            body.due_at,
-        ):
-            raise InspectionConflictError("This client_key started another inspection")
-        return existing
+    if existing := await started_with(session, organisation_id, body.client_key):
+        return await _same_start(session, existing, body)
     template = await service.get_template(session, organisation_id, body.template_id)
-    version = await service.version_of(session, template.id, VersionStatus.PUBLISHED)
-    if version is None:
-        raise InspectionConflictError("This template has not been published")
-    late_after = (
-        await _late_after(session, organisation_id, body) if body.plan_id else None
-    )
+    version = await _shown_version(session, template.id, body)
     subject = body.subject
+    values = body.model_dump(exclude={"subject", "template_version"})
+    if body.plan_id:
+        plan, (due, late_after, missed_after) = await _plan_due(
+            session, organisation_id, body
+        )
+        values.update(
+            due_at=due,
+            late_after=late_after,
+            missed_after=missed_after,
+            location=plan.location or body.location,
+        )
     inspection = Inspection(
         organisation_id=organisation_id,
         template_version_id=version.id,
         started_by=user_id,
+        started_at=utc_now(),
         status=InspectionStatus.IN_PROGRESS.value,
-        late_after=late_after,
         subject_kind=subject.kind.value if subject else None,
         subject_reference=subject.reference if subject else None,
         subject_name=subject.name if subject else None,
-        **body.model_dump(exclude={"subject"}),
+        **values,
     )
-    session.add(inspection)
     try:
-        await session.flush()
+        async with session.begin_nested():
+            session.add(inspection)
+            await session.flush()
     except IntegrityError as exc:
+        # The same key arrived twice at once, or another start took the due time.
+        if existing := await started_with(session, organisation_id, body.client_key):
+            return await _same_start(session, existing, body)
         raise InspectionConflictError(
             "That inspection has already been started"
         ) from exc
@@ -169,8 +231,10 @@ async def start(
 def _evaluate(criterion: Criterion, body: AnswerSend) -> AnswerResult:
     values = (body.number, body.text, body.choice)
     if body.result is AnswerResult.NOT_APPLICABLE:
-        if any(value is not None for value in values):
-            raise AppValidationError("Not applicable takes no value")
+        if not criterion.allow_not_applicable:
+            raise AppValidationError(f"{criterion.key} cannot be not applicable")
+        if any(value is not None for value in values) or not body.note:
+            raise AppValidationError("Not applicable takes a note saying why, no value")
         return AnswerResult.NOT_APPLICABLE
     if body.result is AnswerResult.NOT_CHECKED:
         if any(value is not None for value in values) or not body.note:
@@ -203,9 +267,16 @@ def _evaluate(criterion: Criterion, body: AnswerSend) -> AnswerResult:
     return AnswerResult.FAIL if failed else AnswerResult.PASS
 
 
-def answer_public(row: Answer) -> AnswerPublic:
+def answer_public(row: Answer, *, replaced: bool = False) -> AnswerPublic:
     return AnswerPublic.model_validate(
-        {name: getattr(row, name) for name in AnswerPublic.model_fields}
+        {
+            **{
+                name: getattr(row, name)
+                for name in AnswerPublic.model_fields
+                if name != "replaced"
+            },
+            "replaced": replaced,
+        }
     )
 
 
@@ -247,7 +318,6 @@ async def answer(
         result=result.value,
         photo_ids=await findings.keep_photos(session, organisation_id, body.photo_ids),
         answered_by=user_id,
-        effective_at=min(body.client_time, now),
         received_at=now,
         **body.model_dump(exclude={"result", "photo_ids"}),
     )
@@ -270,11 +340,16 @@ async def current_answers(
             .distinct(Answer.criterion_key)
             .order_by(
                 Answer.criterion_key,
-                Answer.effective_at.desc(),
+                Answer.client_time.desc(),
                 Answer.received_at.desc(),
             )
         )
     ).all()
+
+
+async def is_replaced(session: AsyncSession, row: Answer) -> bool:
+    current = await current_answers(session, row.inspection_id)
+    return row.id not in {a.id for a in current}
 
 
 async def set_paused(
@@ -317,6 +392,7 @@ async def finish(
     inspection_id: str,
     user_id: uuid.UUID,
     signature_name: str,
+    answer_keys: Sequence[str],
 ) -> None:
     """Sign and lock; each failed criterion becomes a finding. Again is a no-op.
 
@@ -328,6 +404,8 @@ async def finish(
         return
     criteria = await _criteria(session, inspection)
     given = {a.criterion_key: a for a in await current_answers(session, inspection.id)}
+    if {a.client_key for a in given.values()} != set(answer_keys):
+        raise InspectionConflictError("The answers are not the ones that were seen")
     if missing := _missing(criteria, given):
         raise InspectionConflictError(f"Still needed: {', '.join(missing)}")
     failed = [
@@ -339,10 +417,15 @@ async def finish(
     inspection.finished_by = user_id
     inspection.finished_at = utc_now()
     inspection.signature_name = signature_name
-    unchecked = any(
-        row.result == AnswerResult.NOT_CHECKED.value for row in given.values()
-    )
-    inspection.passed = False if failed else None if unchecked else True
+    results = [row.result for row in given.values()]
+    inspection.not_answered = len(criteria) - len(results)
+    inspection.not_applicable = results.count(AnswerResult.NOT_APPLICABLE.value)
+    inspection.not_checked = results.count(AnswerResult.NOT_CHECKED.value)
+    judged = any(result not in _NOT_JUDGED for result in results)
+    if failed:
+        inspection.passed = False
+    else:
+        inspection.passed = True if judged and not inspection.not_checked else None
     for key in failed:
         session.add(
             Finding(
@@ -466,12 +549,21 @@ async def detail(
         .order_by(Correction.created_at, Correction.id)
     )
     answers = await current_answers(session, inspection.id)
+    replaced = await session.scalars(
+        select(Answer)
+        .where(
+            Answer.inspection_id == inspection.id,
+            Answer.id.not_in([a.id for a in answers]),
+        )
+        .order_by(Answer.criterion_key, Answer.client_time, Answer.received_at)
+    )
     return InspectionDetail(
         **public(
             inspection, name, version, viewer_id=viewer_id, sees_persons=sees_persons
         ).model_dump(),
         sections=await _sections(session, inspection),
         answers=[answer_public(a) for a in answers],
+        replaced_answers=[answer_public(a, replaced=True) for a in replaced],
         findings=[findings.public(f) for f in raised],
         corrections=[correction_public(c) for c in corrections],
     )
@@ -559,7 +651,7 @@ async def results_by_criterion(
         .order_by(
             Answer.inspection_id,
             Answer.criterion_key,
-            Answer.effective_at.desc(),
+            Answer.client_time.desc(),
             Answer.received_at.desc(),
         )
         .subquery()

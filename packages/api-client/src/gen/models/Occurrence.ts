@@ -25,5 +25,7 @@ export type Occurrence = {
   missed_after: string;
   state: OccurrenceState;
   overdue: boolean;
+  missed: boolean;
+  unfinished: boolean;
   inspection_id: string | null;
 };

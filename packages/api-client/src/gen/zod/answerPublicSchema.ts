@@ -15,6 +15,14 @@ export const answerPublicSchema = z.object({
    */
   id: z.string(),
   /**
+   * Client Key
+   */
+  client_key: z.string(),
+  /**
+   * Replaced
+   */
+  replaced: z.boolean(),
+  /**
    * Criterion Key
    */
   criterion_key: z.string(),

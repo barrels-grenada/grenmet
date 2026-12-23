@@ -1875,6 +1875,7 @@ export type { TemplateDetail } from "./TemplateDetail.js";
 export type { TemplateDraftUpdate } from "./TemplateDraftUpdate.js";
 export type { TemplateList } from "./TemplateList.js";
 export type { TemplatePublic } from "./TemplatePublic.js";
+export type { TemplatePublish } from "./TemplatePublish.js";
 export type { TerminalAttentionOutcome } from "./TerminalAttentionOutcome.js";
 export { terminalAttentionOutcome } from "./TerminalAttentionOutcome.js";
 export type { TerminalImportErrorPublic } from "./TerminalImportErrorPublic.js";

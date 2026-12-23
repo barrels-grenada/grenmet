@@ -25,7 +25,7 @@ type InspectionsResultsByCriterionResponses = {
 
 /**
  * `GET /api/v1/inspections/org/results/by-criterion`
- * @description Finished inspections of one template; not applicable is left out.
+ * @description Finished inspections; not applicable and not checked are left out.
  * @summary Failed of answered, by criterion and month
  */
 export function inspectionsResultsByCriterion<

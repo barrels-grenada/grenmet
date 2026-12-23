@@ -110940,6 +110940,16 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplatePublish"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -111507,6 +111517,22 @@
                 }
               ],
               "title": "State"
+            }
+          },
+          {
+            "name": "unfinished",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unfinished"
             }
           },
           {
@@ -113391,7 +113417,7 @@
           "inspections"
         ],
         "summary": "Failed of answered, by criterion and month",
-        "description": "Finished inspections of one template; not applicable is left out.",
+        "description": "Finished inspections; not applicable and not checked are left out.",
         "operationId": "inspectionsResultsByCriterion",
         "security": [
           {
@@ -116150,6 +116176,14 @@
             "type": "string",
             "title": "Id"
           },
+          "client_key": {
+            "type": "string",
+            "title": "Client Key"
+          },
+          "replaced": {
+            "type": "boolean",
+            "title": "Replaced"
+          },
           "criterion_key": {
             "type": "string",
             "title": "Criterion Key"
@@ -116227,6 +116261,8 @@
         "type": "object",
         "required": [
           "id",
+          "client_key",
+          "replaced",
           "criterion_key",
           "result",
           "number",
@@ -135961,6 +135997,11 @@
             "$ref": "#/components/schemas/Evidence",
             "default": "never"
           },
+          "allow_not_applicable": {
+            "type": "boolean",
+            "title": "Allow Not Applicable",
+            "default": false
+          },
           "severity": {
             "$ref": "#/components/schemas/Severity",
             "default": "medium"
@@ -140533,6 +140574,12 @@
             ],
             "title": "Solve Within Days"
           },
+          "client_key": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Client Key"
+          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -140622,6 +140669,7 @@
         },
         "type": "object",
         "required": [
+          "client_key",
           "title",
           "severity"
         ],
@@ -140824,6 +140872,51 @@
             "type": "boolean",
             "title": "Awaiting Check"
           },
+          "severity_lowered_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Severity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "severity_lowered_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity Lowered By"
+          },
+          "severity_lowered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity Lowered At"
+          },
+          "severity_lower_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity Lower Reason"
+          },
           "safety_case_id": {
             "anyOf": [
               {
@@ -140906,6 +140999,10 @@
           "work_order_reason",
           "work_order_repaired_by",
           "awaiting_check",
+          "severity_lowered_from",
+          "severity_lowered_by",
+          "severity_lowered_at",
+          "severity_lower_reason",
           "safety_case_id",
           "safety_case_reference",
           "closed_by",
@@ -140999,6 +141096,19 @@
               }
             ]
           },
+          "severity_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity Reason"
+          },
           "location": {
             "anyOf": [
               {
@@ -141035,11 +141145,22 @@
             "maxLength": 120,
             "minLength": 1,
             "title": "Signature Name"
+          },
+          "answer_keys": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 3000,
+            "title": "Answer Keys"
           }
         },
         "type": "object",
         "required": [
-          "signature_name"
+          "signature_name",
+          "answer_keys"
         ],
         "title": "FinishInspection"
       },
@@ -145759,6 +145880,39 @@
               }
             ]
           },
+          "not_answered": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Answered"
+          },
+          "not_applicable": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Applicable"
+          },
+          "not_checked": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Checked"
+          },
           "sections": {
             "items": {
               "$ref": "#/components/schemas/Section"
@@ -145772,6 +145926,13 @@
             },
             "type": "array",
             "title": "Answers"
+          },
+          "replaced_answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerPublic"
+            },
+            "type": "array",
+            "title": "Replaced Answers"
           },
           "findings": {
             "items": {
@@ -145808,8 +145969,12 @@
           "finished_at",
           "signature_name",
           "result",
+          "not_answered",
+          "not_applicable",
+          "not_checked",
           "sections",
           "answers",
+          "replaced_answers",
           "findings",
           "corrections"
         ],
@@ -145989,6 +146154,39 @@
                 "type": "null"
               }
             ]
+          },
+          "not_answered": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Answered"
+          },
+          "not_applicable": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Applicable"
+          },
+          "not_checked": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Checked"
           }
         },
         "type": "object",
@@ -146010,7 +146208,10 @@
           "finished_by",
           "finished_at",
           "signature_name",
-          "result"
+          "result",
+          "not_answered",
+          "not_applicable",
+          "not_checked"
         ],
         "title": "InspectionPublic"
       },
@@ -146026,6 +146227,11 @@
             "type": "string",
             "maxLength": 40,
             "title": "Template Id"
+          },
+          "template_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Template Version"
           },
           "plan_id": {
             "anyOf": [
@@ -146115,7 +146321,8 @@
         "type": "object",
         "required": [
           "client_key",
-          "template_id"
+          "template_id",
+          "template_version"
         ],
         "title": "InspectionStart"
       },
@@ -153643,6 +153850,14 @@
             "type": "boolean",
             "title": "Overdue"
           },
+          "missed": {
+            "type": "boolean",
+            "title": "Missed"
+          },
+          "unfinished": {
+            "type": "boolean",
+            "title": "Unfinished"
+          },
           "inspection_id": {
             "anyOf": [
               {
@@ -153667,6 +153882,8 @@
           "missed_after",
           "state",
           "overdue",
+          "missed",
+          "unfinished",
           "inspection_id"
         ],
         "title": "Occurrence"
@@ -184135,6 +184352,27 @@
         ],
         "title": "TemplatePublic"
       },
+      "TemplatePublish": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "revision"
+        ],
+        "title": "TemplatePublish",
+        "description": "The draft that was reviewed."
+      },
       "TerminalAttentionOutcome": {
         "type": "string",
         "enum": [
@@ -191649,6 +191887,10 @@
             "type": "integer",
             "title": "Version"
           },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
           "sections": {
             "items": {
               "$ref": "#/components/schemas/Section"
@@ -191672,6 +191914,7 @@
         "type": "object",
         "required": [
           "version",
+          "revision",
           "sections"
         ],
         "title": "VersionContent"

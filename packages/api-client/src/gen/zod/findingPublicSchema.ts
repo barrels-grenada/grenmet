@@ -99,6 +99,19 @@ export const findingPublicSchema = z.object({
    * Awaiting Check
    */
   awaiting_check: z.boolean(),
+  severity_lowered_from: z.union([severitySchema, z.null().nullable()]),
+  /**
+   * Severity Lowered By
+   */
+  severity_lowered_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Severity Lowered At
+   */
+  severity_lowered_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Severity Lower Reason
+   */
+  severity_lower_reason: z.union([z.string(), z.null().nullable()]),
   /**
    * Safety Case Id
    */

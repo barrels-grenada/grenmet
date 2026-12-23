@@ -15,6 +15,7 @@ export type FindingUpdate = {
   title?: string | null;
   description?: string | null;
   severity?: Severity | null;
+  severity_reason?: string | null;
   location?: string | null;
   immediate_action?: string | null;
 };

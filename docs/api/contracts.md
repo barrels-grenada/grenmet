@@ -1492,6 +1492,15 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   get, patch, consents, merge, erase) and `/contacts/admin/contacts` (needs `contacts.admin.read`, held by every superuser). There
   are no public contact routes.
 
+## Airport inspections (#1881)
+
+`/api/v1/inspections/org/*`, described in
+[inspections-reference.md](inspections-reference.md). A request that changes a
+record names what the sender saw: publishing names the draft's `version` and
+`revision`, a start names `template_version`, a finish names `answer_keys`, and
+a finding raised by hand or a correction carries a `client_key`. A 409 of a
+change may carry `code` and data beside `detail`.
+
 ## Pagination
 
 The standard helper is `src.pagination`:

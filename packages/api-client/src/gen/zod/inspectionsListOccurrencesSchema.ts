@@ -27,6 +27,13 @@ export const inspectionsListOccurrencesQueryStateSchema = z
   .optional();
 
 /**
+ * Unfinished
+ */
+export const inspectionsListOccurrencesQueryUnfinishedSchema = z
+  .union([z.boolean(), z.null().nullable()])
+  .optional();
+
+/**
  * X-Barrels-Organisation
  * Id of the organisation the request acts for. The caller must be an active member.
  */
@@ -78,6 +85,7 @@ export const inspectionsListOccurrencesQuerySchema = z.object({
   date_from: inspectionsListOccurrencesQueryDateFromSchema,
   date_to: inspectionsListOccurrencesQueryDateToSchema,
   state: inspectionsListOccurrencesQueryStateSchema,
+  unfinished: inspectionsListOccurrencesQueryUnfinishedSchema,
 });
 
 export const inspectionsListOccurrencesHeadersSchema = z.object({

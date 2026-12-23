@@ -6,18 +6,20 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import integration_events, outbox
 from src.auth.models import User
-from src.inspections import execution, outbox_handlers, service
+from src.domain_manifest import Domain, EventConsumer, EventDef
+from src.inspections import execution, handlers, service
 from src.inspections.models import Finding
-from src.organisations.models import MembershipRole
+from src.organisations.models import Membership, MembershipRole, OrganisationApp
+from src.storage import uploads
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc, utc_to_local
 from tests.factories import make_user
-from tests.inspections.support import grant, upload
+from tests.inspections.support import OrderChanged, grant, upload
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/inspections/org"
@@ -30,6 +32,7 @@ CRITERIA = [
         "label": "Surface",
         "kind": "pass_fail",
         "require_photo": "on_fail",
+        "allow_not_applicable": True,
     },
     {
         "key": "depth",
@@ -37,6 +40,7 @@ CRITERIA = [
         "kind": "number",
         "min_value": 0,
         "max_value": 3,
+        "allow_not_applicable": True,
     },
     {"key": "remarks", "label": "Remarks", "kind": "text", "required": False},
 ]
@@ -60,6 +64,9 @@ class Org:
             apps=("inspections",),
         )
         self.id = org.id
+        # A row, not set_app_enabled: the product is declared by its own module.
+        self.db.add(OrganisationApp(organisation_id=org.id, app_key="workorders"))
+        await self.db.commit()
         await grant(self.db, org.id, self.inspector, "inspections-inspector")
         await grant(self.db, org.id, self.viewer, "inspections-viewer")
         return self
@@ -87,13 +94,27 @@ class Org:
 
     async def template(self) -> str:
         made = await self.call("POST", "/templates", {"name": "Airfield", **DRAFT})
-        await self.call("POST", f"/templates/{made['id']}/publish")
+        await self.publish(made["id"])
         return str(made["id"])
+
+    async def publish(self, template_id: str, *, status: int | None = None) -> Any:
+        draft = (await self.call("GET", f"/templates/{template_id}"))["draft"]
+        return await self.call(
+            "POST",
+            f"/templates/{template_id}/publish",
+            {"version": draft["version"], "revision": draft["revision"]},
+            status=status,
+        )
 
     async def start(
         self, template_id: str, *, status: int | None = None, **extra: Any
     ) -> Any:
-        body = {"client_key": uuid.uuid4().hex, "template_id": template_id, **extra}
+        body = {
+            "client_key": uuid.uuid4().hex,
+            "template_id": template_id,
+            "template_version": 1,
+            **extra,
+        }
         made = await self.call(
             "POST", "/inspections", body, by=self.inspector, status=status
         )
@@ -122,11 +143,24 @@ class Org:
             status=status,
         )
 
-    async def finish(self, inspection_id: str, status: int | None = None) -> Any:
+    async def seen(self, inspection_id: str) -> list[str]:
+        detail = await self.call("GET", f"/inspections/{inspection_id}")
+        return [a["client_key"] for a in detail["answers"]]
+
+    async def finish(
+        self,
+        inspection_id: str,
+        status: int | None = None,
+        *,
+        seen: list[str] | None = None,
+    ) -> Any:
         return await self.call(
             "POST",
             f"/inspections/{inspection_id}/finish",
-            {"signature_name": "A. Inspector"},
+            {
+                "signature_name": "A. Inspector",
+                "answer_keys": await self.seen(inspection_id) if seen is None else seen,
+            },
             by=self.inspector,
             status=status,
         )
@@ -156,14 +190,18 @@ async def test_roles(org: Org) -> None:
         "PUT", f"/templates/{template}/draft", DRAFT, by=org.inspector, status=403
     )
     await org.call(
-        "POST", f"/templates/{template}/publish", by=org.inspector, status=403
+        "POST",
+        f"/templates/{template}/publish",
+        {"version": 1, "revision": 1},
+        by=org.inspector,
+        status=403,
     )
     await org.call("GET", "/templates", by=org.viewer)
     await org.call("GET", "/today", by=org.viewer)
     await org.call(
         "POST",
         "/inspections",
-        {"client_key": "viewer", "template_id": template},
+        {"client_key": "viewer", "template_id": template, "template_version": 1},
         by=org.viewer,
         status=403,
     )
@@ -257,11 +295,13 @@ async def test_new_version_during_a_running_inspection(org: Org) -> None:
     extra = {"key": "fence", "label": "Fence", "kind": "pass_fail"}
     sections = [{"key": "s", "title": "S", "criteria": [extra]}]
     await org.call("PUT", f"/templates/{template}/draft", {"sections": sections})
-    await org.call("POST", f"/templates/{template}/publish")
+    await org.publish(template)
     await org.answer(running, "surface", result="pass")
     await org.answer(running, "depth", number=1)
     assert (await org.finish(running))["version"] == 1
-    fresh = await org.call("GET", f"/inspections/{await org.start(template)}")
+    fresh = await org.call(
+        "GET", f"/inspections/{await org.start(template, template_version=2)}"
+    )
     assert fresh["version"] == 2
     assert fresh["sections"][0]["criteria"][0]["key"] == "fence"
 
@@ -359,7 +399,12 @@ async def test_planned_inspection_starts_once_then_is_done(
     clock[0] = due
     wrong = (due + timedelta(minutes=1)).isoformat() + "Z"
     await org.start(template, status=422, plan_id=plan["id"], due_at=wrong)
-    body = {"client_key": "one", "template_id": template, **at}
+    body = {
+        "client_key": "one",
+        "template_id": template,
+        "template_version": 1,
+        **at,
+    }
     first = await org.call("POST", "/inspections", body)
     assert (await org.call("POST", "/inspections", body))["id"] == first["id"]
     await org.call("POST", "/inspections", {**body, "client_key": "two"}, status=409)
@@ -405,9 +450,9 @@ async def test_work_order_message_once_and_answers(org: Org) -> None:
 
     other = await Org(org.client, org.db).make()
     with pytest.raises(outbox.TerminalFailure):
-        await outbox_handlers.work_order_changed(org.db, changed(other.id, "done"))
+        await handlers.work_order_changed(org.db, changed(other.id, "done"))
     assert (await org.call("GET", path))["work_order_number"] is None
-    await outbox_handlers.work_order_changed(org.db, changed(org.id, "done"))
+    await handlers.work_order_changed(org.db, changed(org.id, "done"))
     await org.db.commit()
     told = await org.call("GET", path)
     assert told["work_order_number"] == "WO-1"
@@ -419,6 +464,9 @@ async def test_work_order_message_once_and_answers(org: Org) -> None:
     await org.call("POST", f"{path}/accept", {"reason": "No"}, status=409)
 
 
+EVENT = "workorders.order_changed"
+
+
 def _work_order_message(
     organisation_id: str,
     finding: str,
@@ -428,26 +476,28 @@ def _work_order_message(
     version: int | None,
     reason: str | None = None,
     repaired_by: uuid.UUID | None = None,
-) -> outbox.OutboxMessage:
+    order: str = "1",
+) -> integration_events.IntegrationEvent:
     refused = status == "refused"
-    return outbox.OutboxMessage(
+    return integration_events.IntegrationEvent(
         id=uuid.uuid4(),
+        name=EVENT,
+        version=1,
+        publisher="workorders",
         organisation_id=organisation_id,
-        topic="workorders.changed",
-        payload={
-            "organisation_id": organisation_id,
-            "source_kind": "inspections.finding",
-            "source_id": finding,
-            "request_id": request_id,
-            "repaired_by": None if repaired_by is None else str(repaired_by),
-            "order_id": None if refused else "wo_1",
-            "order_number": None if refused else "WO-1",
-            "status": status,
-            "version": version,
-            "reason": reason,
-        },
-        dedupe_key=uuid.uuid4().hex,
-        attempts=0,
+        occurred_at=utc_now(),
+        data=OrderChanged(
+            organisation_id=organisation_id,
+            source_kind="inspections.finding",
+            source_id=finding,
+            request_id=request_id,
+            repaired_by=repaired_by,
+            order_id=None if refused else f"wo_{order}",
+            order_number=None if refused else f"WO-{order}",
+            status=status,
+            version=version,
+            reason=reason,
+        ),
     )
 
 
@@ -476,7 +526,7 @@ async def _hear(
     request_id: str | None = None,
     repaired_by: uuid.UUID | None = None,
 ) -> None:
-    await outbox_handlers.work_order_changed(
+    await handlers.work_order_changed(
         org.db,
         _work_order_message(
             org.id,
@@ -551,6 +601,11 @@ async def test_a_cancelled_order_opens_the_finding_again(org: Org) -> None:
     told = await org.call("GET", path)
     assert told["status"] == "open"
     assert told["work_order_reason"] == "Raised twice"
+    assert told["work_order_id"] is None
+    assert told["work_order_number"] is None
+    # An older message of the same request does not bring the order back.
+    await _hear(org, finding, "open", 1)
+    assert (await org.call("GET", path))["work_order_number"] is None
     again = await org.call("POST", f"{path}/work-order")
     assert again["status"] == "work_ordered"
     assert again["work_order_number"] is None
@@ -568,7 +623,7 @@ async def test_the_person_who_repaired_it_cannot_solve_it(org: Org) -> None:
 
 
 async def test_solve_before(org: Org) -> None:
-    body = {"title": "Light out", "severity": "medium"}
+    body = {"client_key": "light", "title": "Light out", "severity": "medium"}
     raised = await org.call("POST", "/findings", body, by=org.inspector, status=201)
     today = utc_to_local(utc_now(), GRENADA).date()
     assert raised["solve_before"] == (today + timedelta(days=7)).isoformat()
@@ -623,6 +678,7 @@ async def test_history_by_what_was_inspected(org: Org) -> None:
             {
                 "client_key": uuid.uuid4().hex,
                 "template_id": template,
+                "template_version": 1,
                 "subject": subject,
             },
             by=org.inspector,
@@ -639,11 +695,14 @@ async def test_who_may_accept_and_open_list_by_severity(org: Org) -> None:
     low = await org.call(
         "POST",
         "/findings",
-        {"title": "Loose sign", "severity": "low"},
+        {"client_key": "sign", "title": "Loose sign", "severity": "low"},
         by=org.inspector,
     )
     high = await org.call(
-        "POST", "/findings", {"title": "Hole", "severity": "critical"}, by=org.inspector
+        "POST",
+        "/findings",
+        {"client_key": "hole", "title": "Hole", "severity": "critical"},
+        by=org.inspector,
     )
     listed = await org.call("GET", "/findings?open_only=true")
     assert [f["id"] for f in listed["data"]] == [high["id"], low["id"]]
@@ -673,7 +732,7 @@ async def test_failed_of_answered_by_criterion(org: Org) -> None:
         inspection = await org.start(template)
         photos = [await org.photo()]
         await org.answer(inspection, "surface", result=result, photo_ids=photos)
-        await org.answer(inspection, "depth", result="not_applicable")
+        await org.answer(inspection, "depth", result="not_applicable", note="Dry")
         await org.finish(inspection)
     await org.start(template)
     day = utc_to_local(utc_now(), GRENADA).date()
@@ -712,3 +771,370 @@ async def test_another_organisation_sees_nothing(org: Org) -> None:
     await other.start(template, status=404)
     history = await org.call("GET", f"/inspections?template_id={template}")
     assert history["count"] == 1
+
+
+@pytest.mark.parametrize(
+    "role", ["inspections-inspector", "inspections-supervisor", "inspections-viewer"]
+)
+async def test_an_owner_gives_a_role_through_the_team_route(
+    org: Org, role: str
+) -> None:
+    await org.call("GET", "/templates", by=org.plain, status=403)
+    membership = await org.db.scalar(
+        select(Membership.id).where(
+            Membership.organisation_id == org.id, Membership.user_id == org.plain.id
+        )
+    )
+    response = await org.client.post(
+        f"/api/v1/organisations/org/members/{membership}/grants",
+        headers=headers_for(org.owner, org.id),
+        json={"role_key": role},
+    )
+    assert response.is_success, response.text
+    await org.call("GET", "/templates", by=org.plain)
+    body = {"name": f"By {role}", **DRAFT}
+    wanted = 201 if role == "inspections-supervisor" else 403
+    await org.call("POST", "/templates", body, by=org.plain, status=wanted)
+    wanted = 403 if role == "inspections-viewer" else 404
+    await org.call(
+        "POST",
+        "/inspections",
+        {
+            "client_key": role,
+            "template_id": "itp_0000000000000000",
+            "template_version": 1,
+        },
+        by=org.plain,
+        status=wanted,
+    )
+
+
+async def test_a_start_names_the_version_the_phone_showed(org: Org) -> None:
+    template = await org.template()
+    await org.call("PUT", f"/templates/{template}/draft", DRAFT)
+    await org.start(template, template_version=2, status=409)
+    on_the_phone = utc_now()
+    await org.publish(template)
+    at = on_the_phone.isoformat() + "Z"
+    old = await org.start(template, template_version=1, client_started_at=at)
+    assert (await org.call("GET", f"/inspections/{old}"))["version"] == 1
+    # Version 1 was no longer published then.
+    later = (on_the_phone + timedelta(hours=1)).isoformat() + "Z"
+    await org.start(template, template_version=1, client_started_at=later, status=409)
+    await org.start(template, template_version=1, status=409)
+    await org.start(template, template_version=9, status=409)
+
+
+async def test_publish_names_the_draft_that_was_reviewed(org: Org) -> None:
+    template = await org.template()
+    path = f"/templates/{template}"
+    reviewed = (await org.call("PUT", f"{path}/draft", DRAFT))["draft"]
+    await org.call("PUT", f"{path}/draft", DRAFT)
+    named = {"version": reviewed["version"], "revision": reviewed["revision"]}
+    await org.call("POST", f"{path}/publish", named, status=409)
+
+
+async def test_not_applicable_needs_a_reason_and_is_counted(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    await org.answer(inspection, "surface", result="not_applicable", status=422)
+    await org.answer(
+        inspection, "remarks", result="not_applicable", note="No", status=422
+    )
+    for key in ("surface", "depth"):
+        await org.answer(inspection, key, result="not_applicable", note="Closed")
+    done = await org.finish(inspection)
+    assert done["result"] is None
+    assert (done["not_answered"], done["not_applicable"], done["not_checked"]) == (
+        1,
+        2,
+        0,
+    )
+
+
+async def test_a_replaced_answer_and_what_the_signer_saw(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    now = utc_now()
+    await org.answer(inspection, "depth", key="new", at=now, number=2)
+    await org.answer(inspection, "surface", key="ok", result="pass")
+    seen = await org.seen(inspection)
+    earlier = now - timedelta(minutes=5)
+    lost = await org.answer(inspection, "depth", key="old", at=earlier, number=9)
+    assert lost["replaced"] is True
+    won = await org.answer(inspection, "depth", key="newest", number=1)
+    assert won["replaced"] is False
+    await org.finish(inspection, status=409, seen=seen)
+    detail = await org.call("GET", f"/inspections/{inspection}")
+    assert sorted(a["client_key"] for a in detail["replaced_answers"]) == [
+        "new",
+        "old",
+    ]
+    assert (await org.finish(inspection))["status"] == "finished"
+
+
+async def test_missed_and_unfinished_stay_marked(
+    org: Org, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    due = _local(1, time(8))
+    clock = [due - timedelta(hours=1)]
+    for module in (service, execution):
+        monkeypatch.setattr(module, "utc_now", lambda: clock[0])
+    template = await org.template()
+    plan = await org.call(
+        "POST",
+        "/plans",
+        {
+            "template_id": template,
+            "name": "Morning",
+            "location": "Apron",
+            "frequency": "daily",
+            "times": ["08:00"],
+        },
+    )
+    second = due + timedelta(days=1)
+    day = utc_to_local(due, GRENADA).date()
+
+    async def rows(query: str) -> list[dict[str, Any]]:
+        listed = await org.call(
+            "GET",
+            f"/occurrences?date_from={day}&date_to={day + timedelta(days=2)}&{query}",
+        )
+        return list(listed["occurrences"])
+
+    # The first is started after it closed, the second in time and left open.
+    clock[0] = due + timedelta(hours=5)
+    at = {"plan_id": plan["id"], "due_at": due.isoformat() + "Z"}
+    late = await org.start(template, location="Elsewhere", **at)
+    assert (await org.call("GET", f"/inspections/{late}"))["location"] == "Apron"
+    await org.answer(late, "surface", result="pass")
+    await org.answer(late, "depth", number=1)
+    await org.finish(late)
+    clock[0] = second
+    at = {"plan_id": plan["id"], "due_at": second.isoformat() + "Z"}
+    left = await org.start(template, **at)
+    assert await rows("unfinished=true") == []
+    # Started on the phone in time, sent ten hours later.
+    third = second + timedelta(days=1)
+    clock[0] = third + timedelta(hours=10)
+    synced = await org.start(
+        template,
+        plan_id=plan["id"],
+        due_at=third.isoformat() + "Z",
+        client_started_at=third.isoformat() + "Z",
+    )
+    await org.answer(synced, "surface", result="pass")
+    await org.answer(synced, "depth", number=1)
+    await org.finish(synced)
+    clock[0] = second + timedelta(days=30)
+    done_later = [r for r in await rows("state=missed") if r["inspection_id"]]
+    assert [(r["inspection_id"], r["state"], r["missed"]) for r in done_later] == [
+        (late, "done", True)
+    ]
+    assert [r["inspection_id"] for r in await rows("unfinished=true")] == [left]
+    today = (await org.call("GET", "/today"))["occurrences"]
+    assert [r["unfinished"] for r in today if r["inspection_id"] == left] == [True]
+
+
+async def test_two_starts_with_one_key_give_one_inspection(
+    org: Org, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    template = await org.template()
+    first = await org.start(template, client_key="same")
+    real = execution.started_with
+    calls: list[str] = []
+
+    async def not_yet(*args: Any) -> Any:
+        calls.append("look")
+        return None if len(calls) == 1 else await real(*args)
+
+    monkeypatch.setattr(execution, "started_with", not_yet)
+    assert await org.start(template, client_key="same") == first
+
+
+async def test_a_finding_by_hand_is_raised_once(org: Org) -> None:
+    body = {"client_key": "f-1", "title": "Bird nest", "severity": "low"}
+    first = await org.call("POST", "/findings", body, by=org.inspector)
+    again = await org.call("POST", "/findings", body, by=org.inspector)
+    assert again["id"] == first["id"]
+    other = {**body, "title": "Other"}
+    await org.call("POST", "/findings", other, by=org.inspector, status=409)
+    assert (await org.call("GET", "/findings"))["count"] == 1
+
+
+async def test_accepting_and_lowering_a_finding(org: Org) -> None:
+    body = {"client_key": "f-2", "title": "Crack", "severity": "high"}
+    finding = await org.call("POST", "/findings", body)
+    path = f"/findings/{finding['id']}"
+    await org.call("POST", f"{path}/accept", {"reason": "Fine"}, status=403)
+    await org.call("PATCH", path, {"severity": "low"}, status=422)
+    lowered = await org.call(
+        "PATCH", path, {"severity": "low", "severity_reason": "Surface only"}
+    )
+    assert lowered["severity_lowered_from"] == "high"
+    assert lowered["severity_lowered_by"] == str(org.owner.id)
+    assert lowered["severity_lower_reason"] == "Surface only"
+    # Whoever raised it may still solve it.
+    solved = await org.call("POST", f"{path}/solve", {"note": "Sealed"})
+    assert solved["closed_by"] == str(org.owner.id)
+
+
+async def test_work_orders_off_leaves_the_finding_open(org: Org) -> None:
+    finding = await org.failed_finding()
+    await org.db.execute(
+        update(OrganisationApp)
+        .where(
+            OrganisationApp.organisation_id == org.id,
+            OrganisationApp.app_key == "workorders",
+        )
+        .values(enabled=False)
+    )
+    await org.db.commit()
+    told = await org.call("POST", f"/findings/{finding}/work-order")
+    assert told["status"] == "open"
+    assert told["work_order_status"] == "refused"
+    assert told["work_order_reason"]
+    sent = await org.db.scalars(
+        select(outbox.Outbox.id).where(
+            outbox.Outbox.topic == "workorders.open",
+            outbox.Outbox.organisation_id == org.id,
+        )
+    )
+    assert sent.all() == []
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/occurrences?date_from=9999-12-31&date_to=9999-12-31",
+        "/results/by-criterion?template_id=itp_0000000000000000"
+        "&date_from=9999-12-31&date_to=9999-12-31",
+    ],
+)
+async def test_the_last_calendar_date_is_refused(org: Org, path: str) -> None:
+    await org.call("GET", path, status=422)
+
+
+async def test_small_refusals(org: Org) -> None:
+    template = await org.template()
+    at = {"plan_id": "ipl_0000000000000000", "due_at": "9999-12-31T23:00:00-04:00"}
+    await org.start(template, status=422, **at)
+    plan = {"template_id": template, "name": "Twice", "frequency": "daily"}
+    await org.call("POST", "/plans", {**plan, "times": ["08:00", "08:00"]}, status=422)
+    made = await org.call("POST", "/templates", {"name": "New", **DRAFT})
+    await org.call(
+        "POST",
+        "/plans",
+        {**plan, "template_id": made["id"], "times": ["08:00"]},
+        status=409,
+    )
+
+
+async def test_a_plan_paused_after_an_early_start_loses_nothing(
+    org: Org, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    due = _local(1, time(0))
+    clock = [due - timedelta(hours=2)]
+    for module in (service, execution):
+        monkeypatch.setattr(module, "utc_now", lambda: clock[0])
+    template = await org.template()
+    plan = await org.call(
+        "POST",
+        "/plans",
+        {
+            "template_id": template,
+            "name": "Midnight",
+            "frequency": "daily",
+            "times": ["00:00"],
+        },
+    )
+    # A hair early: the plan's own due time is kept.
+    sent = (due - timedelta(microseconds=500_000)).isoformat() + "Z"
+    started = await org.start(template, plan_id=plan["id"], due_at=sent)
+    told = await org.call("GET", f"/inspections/{started}")
+    assert datetime.fromisoformat(told["due_at"]).replace(tzinfo=None) == due
+    await org.call("PATCH", f"/plans/{plan['id']}", {"active": False})
+    today = (await org.call("GET", "/today"))["occurrences"]
+    assert [r["inspection_id"] for r in today] == [started]
+    day = utc_to_local(due, GRENADA).date()
+    listed = await org.call("GET", f"/occurrences?date_from={day}&date_to={day}")
+    assert [r["inspection_id"] for r in listed["occurrences"]] == [started]
+
+
+async def test_a_phone_that_runs_ahead_keeps_its_own_order(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    ahead = utc_now() + timedelta(minutes=10)
+    await org.answer(inspection, "depth", key="second", at=ahead, number=2)
+    earlier = ahead - timedelta(minutes=1)
+    await org.answer(inspection, "depth", key="first", at=earlier, number=9)
+    detail = await org.call("GET", f"/inspections/{inspection}")
+    assert [a["client_key"] for a in detail["answers"]] == ["second"]
+
+
+async def test_photos_are_checked_together(
+    org: Org, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inspection = await org.start(await org.template())
+    photos = [await org.photo(), await org.photo()]
+
+    async def one_at_a_time(*_: Any, **__: Any) -> bool:
+        raise AssertionError("one query for all photos")
+
+    monkeypatch.setattr(uploads, "file_is_usable", one_at_a_time)
+    await org.answer(inspection, "surface", result="fail", photo_ids=photos)
+    foreign = [*photos, str(uuid.uuid4())]
+    await org.answer(
+        inspection, "surface", result="fail", photo_ids=foreign, status=422
+    )
+
+
+async def test_a_late_refusal_and_a_foreign_order_change_nothing(org: Org) -> None:
+    finding, path = await _asked(org)
+    await _hear(org, finding, "open", 1)
+    before = await org.call("GET", path)
+    await _hear(org, finding, "refused", None, "Too late")
+    assert await org.call("GET", path) == before
+    foreign = _work_order_message(
+        org.id,
+        finding,
+        "done",
+        request_id=await _request_id(org, finding),
+        version=7,
+        order="9",
+    )
+    await handlers.work_order_changed(org.db, foreign)
+    await org.db.commit()
+    assert await org.call("GET", path) == before
+
+
+async def test_the_news_arrives_through_the_event(org: Org) -> None:
+    """Work orders declare the event; here a test manifest stands in for them."""
+    events = integration_events.EventCatalogue.from_domains(
+        (
+            Domain(
+                name="workorders",
+                events=(EventDef(EVENT, "tests.inspections.support:OrderChanged"),),
+            ),
+            Domain(
+                name="inspections",
+                consumes=(
+                    EventConsumer(EVENT, "src.inspections.handlers:work_order_changed"),
+                ),
+            ),
+        )
+    )
+    integration_events.install(events)
+    finding, path = await _asked(org)
+    news = _work_order_message(
+        org.id, finding, "open", request_id=await _request_id(org, finding), version=1
+    )
+    await integration_events.publish(
+        org.db,
+        publisher="workorders",
+        event=EVENT,
+        data=news.data,
+        key=f"wo_1:{finding}",
+        organisation_id=org.id,
+        events=events,
+    )
+    await org.db.commit()
+    await outbox.drain(org.db, only_topics={f"event:inspections:{EVENT}"})
+    assert (await org.call("GET", path))["work_order_number"] == "WO-1"

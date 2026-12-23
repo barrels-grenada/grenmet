@@ -43,6 +43,10 @@ export type Criterion = {
    */
   require_note?: Evidence;
   /**
+   * @default false
+   */
+  allow_not_applicable?: boolean;
+  /**
    * @default 'medium'
    */
   severity?: Severity;

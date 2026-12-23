@@ -13,10 +13,11 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { inspectionsPublishTemplate } from "../clients/inspectionsPublishTemplate.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { TemplateDetail } from "../models/TemplateDetail.js";
+import type { TemplatePublish } from "../models/TemplatePublish.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type InspectionsPublishTemplateOptions = {
-  body?: never;
+  body: TemplatePublish;
   path: {
     template_id: string;
   };
@@ -52,10 +53,11 @@ export function inspectionsPublishTemplateMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, headers }) => {
+    mutationFn: async ({ path, body, headers }) => {
       return inspectionsPublishTemplate({
         ...config,
         path,
+        body,
         headers,
         throwOnError: true,
       }).unwrap();

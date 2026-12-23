@@ -6,10 +6,13 @@ from datetime import date, timedelta
 
 from sqlalchemy import case, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
 from src.exceptions import AppValidationError
+from src.idempotency import hash_request
+from src.organisations import service as organisations
 from src.storage import uploads
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, utc_to_local
@@ -17,13 +20,16 @@ from src.utils.timezones import GRENADA, utc_to_local
 from .exceptions import (
     InspectionConflictError,
     InspectionNotFoundError,
+    InspectionRaiserError,
     InspectionRepairerError,
 )
 from .messages import (
     DONE_STATUSES,
     FINDING_KIND,
     PRIORITIES,
+    REFUSED_STATUS,
     WORK_ORDER_OPEN_TOPIC,
+    WORK_ORDERS_APP,
     WorkOrderOpen,
 )
 from .models import Finding, FindingStatus, Inspection, Photo, Severity, new_id
@@ -75,14 +81,13 @@ async def check_photos(
     organisation_id: str, user_id: uuid.UUID, photo_ids: Sequence[uuid.UUID]
 ) -> None:
     """Call before taking a row lock: it opens its own connection."""
-    for file_id in photo_ids:
-        if not await uploads.file_is_usable(
-            file_id,
-            organisation_id=organisation_id,
-            purpose=PHOTO_PURPOSE,
-            uploader_id=user_id,
-        ):
-            raise AppValidationError("A photo is not your finished inspection upload")
+    if not await uploads.files_are_usable(
+        photo_ids,
+        organisation_id=organisation_id,
+        purpose=PHOTO_PURPOSE,
+        uploader_id=user_id,
+    ):
+        raise AppValidationError("A photo is not your finished inspection upload")
 
 
 async def keep_photos(
@@ -129,12 +134,31 @@ async def get_finding(
     return finding
 
 
+async def _raised_with(
+    session: AsyncSession, organisation_id: str, client_key: str, request_hash: str
+) -> Finding | None:
+    finding: Finding | None = await session.scalar(
+        select(Finding).where(
+            Finding.organisation_id == organisation_id,
+            Finding.client_key == client_key,
+        )
+    )
+    if finding is not None and finding.request_hash != request_hash:
+        raise InspectionConflictError("This client_key raised another finding")
+    return finding
+
+
 async def create(
     session: AsyncSession,
     organisation_id: str,
     user_id: uuid.UUID,
     body: FindingCreate,
 ) -> Finding:
+    """The same ``client_key`` again returns the finding it raised."""
+    request_hash = hash_request(body.model_dump(mode="json"))
+    sent = (session, organisation_id, body.client_key, request_hash)
+    if existing := await _raised_with(*sent):
+        return existing
     await check_photos(organisation_id, user_id, body.photo_ids)
     if body.inspection_id is not None:
         found = await session.scalar(
@@ -152,28 +176,53 @@ async def create(
         severity=body.severity.value,
         status=FindingStatus.OPEN.value,
         raised_at=utc_now(),
+        request_hash=request_hash,
         **body.model_dump(
             exclude={"photo_ids", "severity", "solve_before", "solve_within_days"}
         ),
     )
     _choose_due_date(finding, body, _raised_on(finding))
-    session.add(finding)
-    await session.flush()
+    try:
+        async with session.begin_nested():
+            session.add(finding)
+            await session.flush()
+    except IntegrityError as exc:
+        if existing := await _raised_with(*sent):
+            return existing
+        raise InspectionConflictError("This client_key is already in use") from exc
     return finding
+
+
+def _lower(
+    finding: Finding, severity: Severity, user_id: uuid.UUID, reason: str | None
+) -> None:
+    """A severity is lowered only with a reason, and who did it is kept."""
+    order = list(Severity)
+    if order.index(severity) >= order.index(Severity(finding.severity)):
+        return
+    if reason is None:
+        raise AppValidationError("Lowering the severity needs severity_reason")
+    finding.severity_lowered_from = finding.severity
+    finding.severity_lowered_by = user_id
+    finding.severity_lowered_at = utc_now()
+    finding.severity_lower_reason = reason
 
 
 async def update(
     session: AsyncSession,
     organisation_id: str,
     finding_id: str,
+    user_id: uuid.UUID,
     body: FindingUpdate,
 ) -> Finding:
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if finding.status not in UNSOLVED:
         raise InspectionConflictError(f"A {finding.status} finding cannot change")
+    if body.severity is not None:
+        _lower(finding, body.severity, user_id, body.severity_reason)
     changes = body.model_dump(
         exclude_unset=True,
-        exclude={"solve_before", "solve_within_days"},
+        exclude={"solve_before", "solve_within_days", "severity_reason"},
         mode="json",
     )
     _choose_due_date(finding, body, _raised_on(finding))
@@ -191,6 +240,13 @@ async def order_work(
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if finding.status == FindingStatus.WORK_ORDERED.value:
         return finding
+    if not await organisations.is_app_enabled(
+        session, organisation_id=organisation_id, app_key=WORK_ORDERS_APP
+    ):
+        finding.work_order_status = REFUSED_STATUS
+        finding.work_order_reason = "Work orders are not on for this organisation"
+        await session.flush()
+        return finding
     move_finding(finding, FindingStatus.WORK_ORDERED)
     # A new request: nothing said about an earlier one counts any more.
     request_id = new_id("wor")
@@ -200,7 +256,6 @@ async def order_work(
     finding.work_order_status = None
     finding.work_order_reason = None
     finding.work_order_version = None
-    finding.work_order_repaired_by = None
     description = "\n\n".join(
         part for part in (finding.description, finding.immediate_action) if part
     )
@@ -236,6 +291,8 @@ async def close(
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if target is FindingStatus.SOLVED and user_id == finding.work_order_repaired_by:
         raise InspectionRepairerError()
+    if target is FindingStatus.ACCEPTED and user_id == finding.raised_by:
+        raise InspectionRaiserError()
     move_finding(finding, target)
     finding.closed_by = user_id
     finding.closed_at = utc_now()

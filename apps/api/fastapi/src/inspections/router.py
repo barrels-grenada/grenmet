@@ -14,6 +14,7 @@ from src.pagination import PaginationDep
 from . import execution, findings, service, starter
 from .models import FindingStatus, InspectionStatus, Severity, SubjectKind
 from .schemas import (
+    MAX_DATE,
     AnswerPublic,
     AnswerSend,
     CorrectionCreate,
@@ -40,6 +41,7 @@ from .schemas import (
     TemplateDetail,
     TemplateDraftUpdate,
     TemplateList,
+    TemplatePublish,
     Today,
 )
 
@@ -92,6 +94,8 @@ ResultReader = Annotated[
 ]
 
 RecordId = Annotated[str, Path(max_length=40, pattern=r"^[a-z]{3}_[0-9a-f]{16}$")]
+
+ListDate = Annotated[date, Query(ge=date(1900, 1, 1), le=MAX_DATE)]
 
 READ_ERRORS: dict[int | str, dict[str, Any]] = {**AUTHENTICATED, **BAD_REQUEST}
 ITEM_ERRORS: dict[int | str, dict[str, Any]] = {**READ_ERRORS, **NOT_FOUND}
@@ -217,10 +221,14 @@ async def save_template_draft(
     responses=WRITE_ERRORS,
 )
 async def publish_template(
-    *, session: SessionDep, context: TemplatePublisher, template_id: RecordId
+    *,
+    session: SessionDep,
+    context: TemplatePublisher,
+    template_id: RecordId,
+    body: TemplatePublish,
 ) -> TemplateDetail:
     await service.publish(
-        session, context.organisation_id, template_id, context.user.id
+        session, context.organisation_id, template_id, context.user.id, body
     )
     await session.commit()
     return await service.template_detail(session, context.organisation_id, template_id)
@@ -299,12 +307,13 @@ async def list_occurrences(
     *,
     session: SessionDep,
     context: Reader,
-    date_from: date,
-    date_to: date,
+    date_from: ListDate,
+    date_to: ListDate,
     state: OccurrenceState | None = None,
+    unfinished: bool | None = None,
 ) -> OccurrenceList:
     found = await service.occurrence_list(
-        session, context.organisation_id, date_from, date_to, state
+        session, context.organisation_id, date_from, date_to, state, unfinished
     )
     return OccurrenceList(occurrences=list(found))
 
@@ -398,7 +407,9 @@ async def send_answer(
         session, context.organisation_id, inspection_id, context.user.id, body
     )
     await session.commit()
-    return execution.answer_public(row)
+    return execution.answer_public(
+        row, replaced=await execution.is_replaced(session, row)
+    )
 
 
 @router.put(
@@ -444,6 +455,7 @@ async def finish_inspection(
         inspection_id,
         context.user.id,
         body.signature_name,
+        body.answer_keys,
     )
     await session.commit()
     return await _detail(session, context, inspection_id)
@@ -549,7 +561,9 @@ async def update_finding(
     finding_id: RecordId,
     body: FindingUpdate,
 ) -> FindingPublic:
-    finding = await findings.update(session, context.organisation_id, finding_id, body)
+    finding = await findings.update(
+        session, context.organisation_id, finding_id, context.user.id, body
+    )
     await session.commit()
     return findings.public(finding)
 
@@ -621,7 +635,7 @@ async def accept_finding(
     response_model=CriterionResults,
     status_code=status.HTTP_200_OK,
     summary="Failed of answered, by criterion and month",
-    description="Finished inspections of one template; not applicable is left out.",
+    description="Finished inspections; not applicable and not checked are left out.",
     responses=ITEM_ERRORS,
 )
 async def results_by_criterion(
@@ -629,8 +643,8 @@ async def results_by_criterion(
     session: SessionDep,
     context: ResultReader,
     template_id: Annotated[str, Query(max_length=40)],
-    date_from: date,
-    date_to: date,
+    date_from: ListDate,
+    date_to: ListDate,
 ) -> CriterionResults:
     data = await execution.results_by_criterion(
         session, context.organisation_id, template_id, date_from, date_to

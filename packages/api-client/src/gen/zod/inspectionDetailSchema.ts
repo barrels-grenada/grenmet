@@ -83,6 +83,18 @@ export const inspectionDetailSchema = z.object({
   signature_name: z.union([z.string(), z.null().nullable()]),
   result: z.union([answerResultSchema, z.null().nullable()]),
   /**
+   * Not Answered
+   */
+  not_answered: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Not Applicable
+   */
+  not_applicable: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Not Checked
+   */
+  not_checked: z.union([z.int(), z.null().nullable()]),
+  /**
    * Sections
    */
   sections: z.array(sectionSchema),
@@ -90,6 +102,10 @@ export const inspectionDetailSchema = z.object({
    * Answers
    */
   answers: z.array(answerPublicSchema),
+  /**
+   * Replaced Answers
+   */
+  replaced_answers: z.array(answerPublicSchema),
   /**
    * Findings
    */

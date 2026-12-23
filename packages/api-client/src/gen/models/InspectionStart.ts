@@ -15,6 +15,10 @@ export type InspectionStart = {
    * @maxLength 40
    */
   template_id: string;
+  /**
+   * @minimum 1
+   */
+  template_version: number;
   plan_id?: string | null;
   due_at?: string | null;
   client_started_at?: string | null;

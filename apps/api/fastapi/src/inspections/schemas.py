@@ -18,8 +18,13 @@ from .models import (
 )
 from .schedule import MAX_CLOSE_MINUTES
 
+#: Later dates are refused: the arithmetic of due times would pass the calendar.
+MAX_DATE = date(9000, 1, 1)
+
 
 def _naive_utc(value: datetime) -> datetime:
+    if value.year >= MAX_DATE.year or value.year < 1900:
+        raise ValueError("That date is out of range")
     return value.astimezone(UTC).replace(tzinfo=None) if value.tzinfo else value
 
 
@@ -85,6 +90,8 @@ class Criterion(BaseModel):
     choices: list[Choice] = Field(default_factory=list, max_length=30)
     require_photo: Evidence = Evidence.NEVER
     require_note: Evidence = Evidence.NEVER
+    #: Without this the point cannot be answered ``not_applicable``.
+    allow_not_applicable: bool = False
     severity: Severity = Severity.MEDIUM
 
     @model_validator(mode="after")
@@ -135,8 +142,16 @@ class TemplateDraftUpdate(BaseModel):
     sections: Sections
 
 
+class TemplatePublish(BaseModel):
+    """The draft that was reviewed."""
+
+    version: int = Field(ge=1)
+    revision: int = Field(ge=1)
+
+
 class VersionContent(BaseModel):
     version: int
+    revision: int
     sections: list[Section]
     published_at: UtcDateTime | None = None
 
@@ -159,13 +174,21 @@ class TemplateList(BaseModel):
     count: int
 
 
+def _different_times(times: list[str]) -> list[str]:
+    if len(set(times)) != len(times):
+        raise ValueError("A time is entered twice")
+    return times
+
+
 class PlanCreate(BaseModel):
     template_id: str = Field(max_length=40)
     name: Name
     location: Place | None = None
     assignee_user_id: uuid.UUID | None = None
     frequency: PlanFrequency
-    times: list[ClockTime] = Field(min_length=1, max_length=12)
+    times: Annotated[list[ClockTime], AfterValidator(_different_times)] = Field(
+        min_length=1, max_length=12
+    )
     weekdays: list[Annotated[int, Field(ge=0, le=6)]] = Field(
         default_factory=list, max_length=7
     )
@@ -181,7 +204,9 @@ class PlanUpdate(BaseModel):
     location: Place | None = None
     assignee_user_id: uuid.UUID | None = None
     frequency: PlanFrequency | None = None
-    times: list[ClockTime] | None = Field(default=None, min_length=1, max_length=12)
+    times: Annotated[list[ClockTime], AfterValidator(_different_times)] | None = Field(
+        default=None, min_length=1, max_length=12
+    )
     weekdays: list[Annotated[int, Field(ge=0, le=6)]] | None = Field(
         default=None, max_length=7
     )
@@ -225,6 +250,9 @@ class InspectionStart(BaseModel):
     #: The phone's key for this start; sending it again returns the same inspection.
     client_key: ClientKey
     template_id: str = Field(max_length=40)
+    #: The version the phone showed. It must have been published when the phone
+    #: started (``client_started_at``, else now).
+    template_version: int = Field(ge=1)
     plan_id: str | None = Field(default=None, max_length=40)
     due_at: InputTime | None = None
     client_started_at: InputTime | None = None
@@ -256,6 +284,9 @@ class AnswerSend(BaseModel):
 
 class AnswerPublic(BaseModel):
     id: str
+    client_key: str
+    #: A newer answer to the same point wins over this one.
+    replaced: bool
     criterion_key: str
     result: AnswerResult
     number: float | None
@@ -275,6 +306,8 @@ class PauseChange(BaseModel):
 class FinishInspection(BaseModel):
     #: The name the inspector types to sign.
     signature_name: Name
+    #: ``client_key`` of every current answer the signer saw.
+    answer_keys: list[ClientKey] = Field(max_length=3000)
 
 
 class CorrectionCreate(BaseModel):
@@ -305,6 +338,8 @@ class SolveBefore(BaseModel):
 
 
 class FindingCreate(SolveBefore):
+    #: The phone's key; sending it again returns the same finding.
+    client_key: ClientKey
     title: Title
     description: LongText = ""
     severity: Severity
@@ -322,6 +357,8 @@ class FindingUpdate(SolveBefore):
     title: Title | None = None
     description: LongText | None = None
     severity: Severity | None = None
+    #: Needed to lower the severity.
+    severity_reason: Reason | None = None
     location: Place | None = None
     immediate_action: LongText | None = None
 
@@ -361,6 +398,10 @@ class FindingPublic(BaseModel):
     work_order_repaired_by: uuid.UUID | None
     #: The work is reported done and a person has not yet checked it.
     awaiting_check: bool
+    severity_lowered_from: Severity | None
+    severity_lowered_by: uuid.UUID | None
+    severity_lowered_at: UtcDateTime | None
+    severity_lower_reason: str | None
     safety_case_id: str | None
     safety_case_reference: str | None
     closed_by: uuid.UUID | None
@@ -401,12 +442,17 @@ class InspectionPublic(BaseModel):
     finished_at: UtcDateTime | None
     signature_name: str | None
     #: ``pass`` or ``fail``; unset until finished.
+    #: A finished inspection with points not checked, or nothing judged, has none.
     result: AnswerResult | None
+    not_answered: int | None
+    not_applicable: int | None
+    not_checked: int | None
 
 
 class InspectionDetail(InspectionPublic):
     sections: list[Section]
     answers: list[AnswerPublic]
+    replaced_answers: list[AnswerPublic]
     findings: list[FindingPublic]
     corrections: list[CorrectionPublic]
 
@@ -437,6 +483,10 @@ class Occurrence(BaseModel):
     state: OccurrenceState
     #: Under way or done after ``late_after``.
     overdue: bool
+    #: Not started on the phone before ``missed_after``; it stays so.
+    missed: bool
+    #: Started, past ``missed_after`` and never finished.
+    unfinished: bool
     inspection_id: str | None
 
 

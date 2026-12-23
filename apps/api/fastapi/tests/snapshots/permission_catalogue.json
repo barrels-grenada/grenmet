@@ -2088,6 +2088,14 @@
       "audit_reads": false,
       "description": "Inspections: publish a template version"
     },
+    "inspections.team.manage": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: give members roles you hold yourself"
+    },
     "inspections.templates.read": {
       "binding": "organisation",
       "entitlement": "inspections",

@@ -11,6 +11,11 @@ export type FindingCreate = {
   solve_within_days?: FindingCreatePropertiesSolveWithinDaysAnyOfEnum | null;
   /**
    * @minLength 1
+   * @maxLength 100
+   */
+  client_key: string;
+  /**
+   * @minLength 1
    * @maxLength 200
    */
   title: string;

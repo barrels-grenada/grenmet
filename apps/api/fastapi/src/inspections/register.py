@@ -21,7 +21,6 @@ DOMAIN = Domain(
     schemas=("inspections",),
     model_modules=("src.inspections.models",),
     registrations=("src.inspections.audit", "src.inspections.record_links"),
-    worker_modules=("src.inspections.outbox_handlers",),
     upload_references=("src.inspections.models:Photo.file_id",),
     # Organisation keys, one per action (ADR-0067). No API key reaches inspections.
     permissions=(
@@ -41,5 +40,6 @@ DOMAIN = Domain(
         _key("inspections.findings.verify", "record that a finding is solved"),
         _key("inspections.findings.accept", "accept a finding with a reason"),
         _key("inspections.results.read", "read failed results by criterion"),
+        _key("inspections.team.manage", "give members roles you hold yourself"),
     ),
 )

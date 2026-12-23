@@ -9348,6 +9348,7 @@ export type { TemplateDetail } from "./models/TemplateDetail.js";
 export type { TemplateDraftUpdate } from "./models/TemplateDraftUpdate.js";
 export type { TemplateList } from "./models/TemplateList.js";
 export type { TemplatePublic } from "./models/TemplatePublic.js";
+export type { TemplatePublish } from "./models/TemplatePublish.js";
 export type { TerminalAttentionOutcome } from "./models/TerminalAttentionOutcome.js";
 export { terminalAttentionOutcome } from "./models/TerminalAttentionOutcome.js";
 export type { TerminalImportErrorPublic } from "./models/TerminalImportErrorPublic.js";
@@ -20114,6 +20115,7 @@ export {
   inspectionsListOccurrencesQueryDateToSchema,
   inspectionsListOccurrencesQuerySchema,
   inspectionsListOccurrencesQueryStateSchema,
+  inspectionsListOccurrencesQueryUnfinishedSchema,
   inspectionsListOccurrencesResponseSchema,
   inspectionsListOccurrencesStatus200Schema,
   inspectionsListOccurrencesStatus400Schema,
@@ -20165,6 +20167,7 @@ export {
   inspectionsOrderWorkStatus422Schema,
 } from "./zod/inspectionsOrderWorkSchema.js";
 export {
+  inspectionsPublishTemplateBodySchema,
   inspectionsPublishTemplateErrorSchema,
   inspectionsPublishTemplateHeadersSchema,
   inspectionsPublishTemplateHeaderXBarrelsOrganisationSchema,
@@ -24304,6 +24307,7 @@ export { templateDetailSchema } from "./zod/templateDetailSchema.js";
 export { templateDraftUpdateSchema } from "./zod/templateDraftUpdateSchema.js";
 export { templateListSchema } from "./zod/templateListSchema.js";
 export { templatePublicSchema } from "./zod/templatePublicSchema.js";
+export { templatePublishSchema } from "./zod/templatePublishSchema.js";
 export { terminalAttentionOutcomeSchema } from "./zod/terminalAttentionOutcomeSchema.js";
 export { terminalImportErrorPublicSchema } from "./zod/terminalImportErrorPublicSchema.js";
 export { terminalImportPublicSchema } from "./zod/terminalImportPublicSchema.js";

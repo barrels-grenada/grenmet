@@ -23,3 +23,13 @@ class InspectionRepairerError(AppException):
             "The person who did the repair cannot mark it solved",
             status.HTTP_403_FORBIDDEN,
         )
+
+
+class InspectionRaiserError(AppException):
+    """Whoever raised a finding cannot accept it as it is (403)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The person who raised this finding cannot accept it",
+            status.HTTP_403_FORBIDDEN,
+        )

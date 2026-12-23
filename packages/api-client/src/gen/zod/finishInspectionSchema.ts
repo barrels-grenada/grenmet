@@ -13,4 +13,8 @@ export const finishInspectionSchema = z.object({
    * Signature Name
    */
   signature_name: z.string().min(1).max(120),
+  /**
+   * Answer Keys
+   */
+  answer_keys: z.array(z.string().min(1).max(100)).max(3000),
 });

@@ -32,4 +32,7 @@ export type InspectionPublic = {
   finished_at: string | null;
   signature_name: string | null;
   result: AnswerResult | null;
+  not_answered: number | null;
+  not_applicable: number | null;
+  not_checked: number | null;
 };

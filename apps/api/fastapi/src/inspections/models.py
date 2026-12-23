@@ -140,6 +140,8 @@ class TemplateVersion(Base):
     status: Mapped[str] = mapped_column(String(10), default=VersionStatus.DRAFT.value)
     #: ``[{"key", "title", "criteria": [...]}]``, shaped by ``schemas.Section``.
     sections: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    #: Counts the saves of a draft, so publishing names what was reviewed.
+    revision: Mapped[int] = mapped_column(default=1)
     published_by: Mapped[uuid.UUID | None]
     published_at: Mapped[datetime | None]
 
@@ -229,6 +231,7 @@ class Inspection(Base):
     plan_id: Mapped[str | None] = mapped_column(String(40))
     due_at: Mapped[datetime | None]
     late_after: Mapped[datetime | None]
+    missed_after: Mapped[datetime | None]
     status: Mapped[str] = mapped_column(
         String(12), default=InspectionStatus.IN_PROGRESS.value
     )
@@ -246,11 +249,15 @@ class Inspection(Base):
     finished_at: Mapped[datetime | None]
     signature_name: Mapped[str | None] = mapped_column(String(120))
     passed: Mapped[bool | None]
+    #: Points left out, counted at the finish.
+    not_answered: Mapped[int | None]
+    not_applicable: Mapped[int | None]
+    not_checked: Mapped[int | None]
 
 
 class Answer(Base):
     """One thing a phone said. The current answer of a criterion is the newest by
-    ``effective_at`` (the phone's time, never later than the server received it)."""
+    the phone's own time, then by arrival; the others stay readable."""
 
     __tablename__ = "answer"
     __table_args__ = (
@@ -261,7 +268,7 @@ class Answer(Base):
             "inspection_id",
             "organisation_id",
             "criterion_key",
-            "effective_at",
+            "client_time",
         ),
         {"schema": SCHEMA},
     )
@@ -283,7 +290,6 @@ class Answer(Base):
     photo_ids: Mapped[list[str]] = mapped_column(JSONB)
     answered_by: Mapped[uuid.UUID]
     client_time: Mapped[datetime]
-    effective_at: Mapped[datetime]
     received_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
@@ -320,6 +326,7 @@ class Finding(Base):
         _one_of("severity", Severity),
         sa.UniqueConstraint("id", "organisation_id"),
         sa.UniqueConstraint("inspection_id", "criterion_key"),
+        sa.UniqueConstraint("organisation_id", "client_key"),
         sa.Index("finding_open_idx", "organisation_id", "status", "raised_at"),
         sa.Index("finding_inspection_idx", "inspection_id", "organisation_id"),
         {"schema": SCHEMA},
@@ -331,6 +338,13 @@ class Finding(Base):
     organisation_id: Mapped[str] = _organisation()
     inspection_id: Mapped[str | None] = mapped_column(String(40))
     criterion_key: Mapped[str | None] = mapped_column(String(40))
+    #: Of a finding raised by hand, so a phone can send it again.
+    client_key: Mapped[str | None] = mapped_column(String(100))
+    request_hash: Mapped[str | None] = mapped_column(String(64))
+    severity_lowered_from: Mapped[str | None] = mapped_column(String(10))
+    severity_lowered_by: Mapped[uuid.UUID | None]
+    severity_lowered_at: Mapped[datetime | None]
+    severity_lower_reason: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
     severity: Mapped[str] = mapped_column(String(10))

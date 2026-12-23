@@ -10469,6 +10469,7 @@ export {
   inspectionsListOccurrencesQueryDateToSchema,
   inspectionsListOccurrencesQuerySchema,
   inspectionsListOccurrencesQueryStateSchema,
+  inspectionsListOccurrencesQueryUnfinishedSchema,
   inspectionsListOccurrencesResponseSchema,
   inspectionsListOccurrencesStatus200Schema,
   inspectionsListOccurrencesStatus400Schema,
@@ -10520,6 +10521,7 @@ export {
   inspectionsOrderWorkStatus422Schema,
 } from "./inspectionsOrderWorkSchema.js";
 export {
+  inspectionsPublishTemplateBodySchema,
   inspectionsPublishTemplateErrorSchema,
   inspectionsPublishTemplateHeadersSchema,
   inspectionsPublishTemplateHeaderXBarrelsOrganisationSchema,
@@ -14659,6 +14661,7 @@ export { templateDetailSchema } from "./templateDetailSchema.js";
 export { templateDraftUpdateSchema } from "./templateDraftUpdateSchema.js";
 export { templateListSchema } from "./templateListSchema.js";
 export { templatePublicSchema } from "./templatePublicSchema.js";
+export { templatePublishSchema } from "./templatePublishSchema.js";
 export { terminalAttentionOutcomeSchema } from "./terminalAttentionOutcomeSchema.js";
 export { terminalImportErrorPublicSchema } from "./terminalImportErrorPublicSchema.js";
 export { terminalImportPublicSchema } from "./terminalImportPublicSchema.js";

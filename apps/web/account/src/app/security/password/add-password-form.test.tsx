@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { RedirectBoundary } from "next/dist/client/components/redirect-boundary";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { reportError } from "@/lib/report-error";
 import { addAccountPassword, sendAddPasswordCodeAction } from "../actions";
 import { AddPasswordForm } from "./add-password-form";
 
@@ -99,6 +103,26 @@ describe("AddPasswordForm", () => {
     expect(screen.getByLabelText("New password")).toHaveValue(
       "a-brand-new-passphrase-01"
     );
+  });
+
+  it("leaves the redirect to sign-in to the framework when the session ended", async () => {
+    vi.mocked(sendAddPasswordCodeAction).mockImplementationOnce(async () =>
+      redirect("/signin")
+    );
+    const router = { push: vi.fn(), replace: vi.fn() };
+    render(
+      <AppRouterContext value={router as never}>
+        <RedirectBoundary>
+          <AddPasswordForm email="me@example.test" proofFresh={false} />
+        </RedirectBoundary>
+      </AppRouterContext>
+    );
+    fireEvent.click(screen.getByRole("button", { name: CODE_BUTTON }));
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith("/signin", {})
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it("shows the code step when the proof ran out while the form was open", async () => {

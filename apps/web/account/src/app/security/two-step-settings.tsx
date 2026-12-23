@@ -414,6 +414,7 @@ export function TwoStepSettings({
   const [dialog, setDialog] = useState<"replace" | "disable" | null>(null);
   const [newCodes, setNewCodes] = useState<string[]>([]);
   const [changeError, setChangeError] = useState("");
+  const [codesUnsure, setCodesUnsure] = useState(false);
   const [lostApp, setLostApp] = useState(false);
   // Two-step is on once it is enabled: "Confirm it's you" then also asks for the app's code.
   const { drop, gate, locked, run, running } = useConfirmGate({
@@ -433,13 +434,18 @@ export function TwoStepSettings({
   function turnedOff() {
     setEnabled(false);
     setRemaining(0);
+    setCodesUnsure(false);
     showDialog(null);
   }
 
-  /** Run a guarded change; `onOk` runs on success, a failure shows its sentence. */
+  /**
+   * Run a guarded change; `onOk` runs on success, a failure shows its sentence.
+   * `onLateFailure` runs when it fails after its dialog was closed.
+   */
   async function change<T>(
     task: () => Promise<GuardedResult<T>>,
-    onOk: (value: T) => void
+    onOk: (value: T) => void,
+    onLateFailure?: () => void
   ) {
     setChangeError("");
     await run(
@@ -451,6 +457,12 @@ export function TwoStepSettings({
       (error) => {
         reportError(error, "auth-two-step");
         setChangeError("That did not work. Try again in a moment.");
+      },
+      {
+        onLateFailure: (error) => {
+          if (error) reportError(error, "auth-two-step");
+          onLateFailure?.();
+        },
       }
     );
   }
@@ -562,7 +574,14 @@ export function TwoStepSettings({
             : "None yet. Create codes so you can sign in if you lose your phone."
         }
         title="Recovery codes"
-      />
+      >
+        {codesUnsure ? (
+          <p className="text-destructive text-sm" role="alert">
+            We could not confirm your new recovery codes. Your old codes may no
+            longer work. Create new codes.
+          </p>
+        ) : null}
+      </SettingsRow>
 
       <ConfirmDialog
         description="Your old recovery codes stop working."
@@ -570,12 +589,18 @@ export function TwoStepSettings({
         gate={gate}
         locked={locked}
         onConfirm={() =>
-          change(replaceRecoveryCodes, (result) => {
-            // The old codes are gone: show the new ones even if this was closed.
-            showDialog("replace");
-            setNewCodes(result.codes);
-            setRemaining(result.codes.length);
-          })
+          change(
+            replaceRecoveryCodes,
+            (result) => {
+              // The old codes are gone: show the new ones even if this was closed.
+              showDialog("replace");
+              setNewCodes(result.codes);
+              setRemaining(result.codes.length);
+              setCodesUnsure(false);
+            },
+            // The old codes can be gone without new ones to show: say so on the page.
+            () => setCodesUnsure(true)
+          )
         }
         onOpenChange={(open) => {
           // Shown once: the codes stay until "I've saved my codes".

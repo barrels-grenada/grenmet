@@ -27,11 +27,17 @@ function focusBox(box: HTMLElement | null) {
 export function ConfirmItsYou({
   hasPassword,
   message,
+  onAnswer,
+  onCheck,
   onConfirmed,
   twoStep,
 }: {
   readonly hasPassword: boolean;
   readonly message: string;
+  /** Runs when a check has ended, whatever the answer. */
+  readonly onAnswer?: () => void;
+  /** Runs just before a check is sent; `false` stops it. */
+  readonly onCheck?: () => boolean;
   readonly onConfirmed: () => void | Promise<void>;
   readonly twoStep: boolean;
 }) {
@@ -106,9 +112,12 @@ export function ConfirmItsYou({
           // This box can sit inside the form that asked for it: without this, that
           // form would send its change too, before the check is accepted.
           event.stopPropagation();
+          if (onCheck?.() === false) return;
           const data = new FormData(event.currentTarget);
           // run catches failed checks and shows the error here.
-          void run(() => confirmItsYouAction(data), onConfirmed);
+          void run(() => confirmItsYouAction(data), onConfirmed).finally(
+            onAnswer
+          );
         }}
       >
         {hasPassword ? (

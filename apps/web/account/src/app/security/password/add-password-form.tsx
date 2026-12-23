@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { CodeField } from "@/components/code-field";
 import {
@@ -70,6 +71,8 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
         setCodeSent(result.codeSent);
         setError(result.error ?? "");
       } catch (error) {
+        // A session that ended goes to sign-in: that redirect is not a failure.
+        unstable_rethrow(error);
         reportError(error, "account-security-password-code");
         setError("Unable to send a code. Try again.");
       }

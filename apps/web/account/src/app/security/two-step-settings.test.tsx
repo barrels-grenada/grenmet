@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmItsYouAction } from "@/app/delete-account/actions";
 import {
@@ -330,6 +336,7 @@ it("explains the privileged access consequence of turning MFA off", () => {
 });
 
 const CONFIRM = { status: "confirm" as const, message: "Confirm first." };
+const REFUSED = { status: "error" as const, message: "That did not work." };
 const TURN_OFF = "Turn off two-step verification";
 const NEW_CODES = "Create new codes";
 
@@ -357,11 +364,56 @@ function hold<T>() {
 }
 
 describe("one change at a time", () => {
+  let leavePage: () => void = () => undefined;
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(confirmItsYouAction).mockResolvedValue({ ok: true });
-    render(<TwoStepSettings enabled hasPassword recoveryCodesRemaining={8} />);
+    leavePage = render(
+      <TwoStepSettings enabled hasPassword recoveryCodesRemaining={8} />
+    ).unmount;
   });
+
+  it("a check that is accepted after the person left the page makes no codes", async () => {
+    const { answer, held } = hold<{ ok: true }>();
+    vi.mocked(confirmItsYouAction).mockReturnValueOnce(held);
+    vi.mocked(replaceRecoveryCodes).mockResolvedValue(CONFIRM);
+    press("Re-generate");
+    press(NEW_CODES);
+    await acceptBox();
+    expect(confirmItsYouAction).toHaveBeenCalledOnce();
+    leavePage();
+    await act(async () => {
+      answer({ ok: true });
+      await held;
+    });
+    expect(replaceRecoveryCodes).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["is refused", () => Promise.resolve(REFUSED)],
+    ["fails", () => Promise.reject(new Error("offline"))],
+  ])(
+    "says on the page that new codes are unsure when the call %s after closing",
+    async (_how, end) => {
+      const { answer, held } = hold<null>();
+      vi.mocked(replaceRecoveryCodes)
+        .mockImplementationOnce(() => held.then(end))
+        .mockResolvedValueOnce(ok({ codes: ["CODE-ONE"] }));
+      press("Re-generate");
+      press(NEW_CODES);
+      press("Close");
+      answer(null);
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Your old codes may no longer work."
+      );
+      press("Re-generate");
+      press(NEW_CODES);
+      expect(await screen.findByText("CODE-ONE")).toBeInTheDocument();
+      press("I've saved my codes");
+      await waitFor(() => expect(screen.queryByText("CODE-ONE")).toBeNull());
+      expect(screen.queryByRole("alert")).toBeNull();
+    }
+  );
 
   it("a turn-off closed at Confirm it's you never runs from the codes dialog", async () => {
     vi.mocked(disableMfa).mockResolvedValue(CONFIRM);

@@ -11,8 +11,8 @@ from typing import Final
 from .schemas import SynopValidationIssue
 
 CODE: Final = "impossible_date"
-#: The form dates a report keyed just before the hour up to an hour ahead
-#: (``eregister-time.ts``), so the register accepts the same.
+#: A report is keyed just before its hour. The form dates an hour typed up to 12 hours
+#: early (``eregister-time.ts``); the register takes it from one hour before it.
 AHEAD: Final = timedelta(hours=1)
 LONG_PAST: Final = "long_past"
 #: From here on an entry gets a note. A day typed one too low is 23 to 24 hours back;
@@ -56,22 +56,42 @@ def long_past(observed_at: datetime, *, now: datetime) -> list[SynopValidationIs
     """
     if observed_at.tzinfo is None:
         observed_at = observed_at.replace(tzinfo=UTC)
-    ago = now - observed_at
-    if ago < LONG_AGO:
+    if (days := _days_late(observed_at, now)) is None:
         return []
-    days = round(ago / timedelta(days=1))
     return [
-        SynopValidationIssue(
-            field="day",
-            code=LONG_PAST,
-            message=(
-                f"This hour is {days} day{'' if days == 1 else 's'} ago: "
-                f"{_utc_text(observed_at)}. If you are not entering a missed hour, "
-                "check the day and the hour."
-            ),
-            severity="warning",
+        _late(
+            f"This hour is {days} ago: {_utc_text(observed_at)}. If you are not entering "
+            "a missed hour, check the day and the hour."
         )
     ]
+
+
+def entered_late(
+    observed_at: datetime, entered: datetime
+) -> list[SynopValidationIssue]:
+    """The same note for the reviewer of a saved entry, by the time it was entered."""
+    if (days := _days_late(observed_at, entered)) is None:
+        return []
+    return [
+        _late(
+            f"Entered {days} after its hour, {_utc_text(observed_at)}. If it is not a "
+            "missed hour, the day or the hour can be wrong."
+        )
+    ]
+
+
+def _days_late(observed_at: datetime, entered: datetime) -> str | None:
+    late = entered - observed_at
+    if late < LONG_AGO:
+        return None
+    days = round(late / timedelta(days=1))
+    return f"{days} day{'' if days == 1 else 's'}"
+
+
+def _late(message: str) -> SynopValidationIssue:
+    return SynopValidationIssue(
+        field="day", code=LONG_PAST, message=message, severity="warning"
+    )
 
 
 def check(
@@ -86,7 +106,10 @@ def check(
         observed_at = observed_at.replace(tzinfo=UTC)
     earliest = EARLIEST_ARCHIVE if archive else EARLIEST_ENTRY
     if observed_at > now + AHEAD:
-        problem = "is in the future"
+        problem = (
+            "is in the future. It can be saved from "
+            f"{_utc_text(observed_at - AHEAD)}, if it is the right one"
+        )
     elif observed_at < earliest:
         problem = f"is before {earliest.year}, when these records start"
     else:

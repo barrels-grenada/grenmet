@@ -37,15 +37,29 @@ interface AddStaffFormProps {
   email?: string;
   /** The pending registration's user id: the server refuses if the email no longer matches it. */
   expectedUserId?: string;
+  /** The version of the person's row the page shows: an older page is refused with a 409. */
+  expectedVersion?: string | null;
   grades: GradeSetup[];
   /** Called after a successful save with what the server did. */
   onDone?: (result: StaffAddResult) => void;
   /** Called with what to say when the answer never came: it can have been saved all the same. */
   onNotKnown?: (text: string) => void;
+  /** Called with what to say after a 409: the person changed after the page was read, so read it again. The form may start anew with that read, and its own message goes with it. */
+  onStale?: (text: string) => void;
   organisationId?: string;
   submitLabel?: string;
   /** Why nothing can be sent for now. What was chosen stays. */
   waits?: string;
+}
+
+/** True for a 409: the API refused because the stored person is newer than the page. */
+export function isConflict(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    error.status === 409
+  );
 }
 
 /** Why nothing was saved, or null when nobody knows whether it was. */
@@ -71,9 +85,11 @@ export function AddStaffForm({
   defaultGradeId = "",
   email,
   expectedUserId,
+  expectedVersion,
   grades,
   onDone,
   onNotKnown,
+  onStale,
   organisationId,
   submitLabel = "Add staff",
   waits,
@@ -136,6 +152,7 @@ export function AddStaffForm({
         const text =
           why ?? notKnownMessage("this was saved", `the person in ${checkIn}`);
         fail(text, body.email);
+        if (isConflict(error)) onStale?.(`${body.email}: ${text}`);
         if (why === null) {
           reportError(error, "add-staff");
           onNotKnown?.(`${body.email}: ${text}`);
@@ -165,6 +182,7 @@ export function AddStaffForm({
           void send({
             email: email ?? typed,
             expected_user_id: expectedUserId,
+            expected_version: expectedVersion ?? undefined,
             organisation_id: organisationId,
             department_id: grade.department_id,
             grade_id: grade.id,

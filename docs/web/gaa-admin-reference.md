@@ -87,6 +87,10 @@ read again in the background (`hr/setup/staff-setup.tsx`): the form of a grade o
 starts anew only when what it shows has changed, and in the form of a person each field
 does so by itself; the form for approval starts anew when another grade is stored. So what
 is typed stays, and once the page was read again an old grade on it cannot undo a move.
+Both forms of a person send the `version` of the row they show as `expected_version`; a 409
+(somebody changed the person) shows the API's sentence, reads the page again and keeps what
+is typed. An empty grade shows "Choose a grade". On the Users page a saved move says that
+the grade of the old department was cleared and links to HR Setup to choose the new one.
 What was just saved or approved counts as stored even when the page cannot be read after it,
 and until a read succeeds the details of a person can be typed but not saved, and nobody
 can be approved.

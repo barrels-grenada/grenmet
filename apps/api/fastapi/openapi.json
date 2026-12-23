@@ -44578,7 +44578,7 @@
           "organisations"
         ],
         "summary": "Grant a role bundle to a member",
-        "description": "You must hold every permission in the bundle and its product's team-manage permission, you cannot change your own roles (403), and the grant cannot outlast your own access (422). `expires_at` is UTC and must be in the future. 409 when the member already holds the role or another request changed it at the same time.",
+        "description": "Grant-only roles require an owner with two-step sign-in instead of the bundle. Otherwise you must hold every permission in the bundle and its product's team-manage permission, you cannot change your own roles (403), and the grant cannot outlast your own access (422). `expires_at` is UTC and must be in the future. 409 when the member already holds the role or another request changed it at the same time.",
         "operationId": "organisationsGrantMemberRole",
         "security": [
           {
@@ -44814,7 +44814,7 @@
           "organisations"
         ],
         "summary": "Revoke a role grant",
-        "description": "Needs the bundle's permissions and its product's team-manage permission. Nobody can revoke their own grant (403). Revoking an already revoked grant returns it unchanged. Grants that depended on it, through the members it was granted to, are revoked too; ``cascaded_revocations`` counts them. Revoking a team grant can end the grants its holder issued. 409 when the cascade would end more than 200 roles.",
+        "description": "Grant-only roles require an owner with two-step sign-in. Otherwise needs the bundle's permissions and its product's team-manage permission. Nobody can revoke their own grant (403). Revoking an already revoked grant returns it unchanged. Grants that depended on it, through the members it was granted to, are revoked too; ``cascaded_revocations`` counts them. Revoking a team grant can end the grants its holder issued. 409 when the cascade would end more than 200 roles.",
         "operationId": "organisationsRevokeMemberGrant",
         "security": [
           {

@@ -213,6 +213,18 @@ AWKWARD: list[tuple[str, list[str], list[str]]] = [
     ("a.l", ["al", "a-l", "a--l", "a-l-"], ["ali"]),
     ("-a..l-", ["al", "a-l"], ["a-li"]),
     ("josé", ["jose", "jos", "jose-3f9a"], ["joseph"]),
+    # An accented letter, written as its plain letter or left out.
+    ("élise", ["elise", "lise", "lise-3f9a"], ["elis", "lis"]),
+    (
+        "élise.example.of.the.long.road",
+        [
+            "lise-example-of-the",
+            "lise-example-of-the-long-road",
+            "elise-example-of-the",
+            "elise-example-of-the-long-road",
+        ],
+        ["elise", "lise-example"],
+    ),
     # Capitals, digits and signs.
     ("ASHA.E", ["asha-e", "ashae", "asha--e-", "asha-e-3f9a"], ["asha"]),
     ("1987", ["1987", "19-87", "1987-", "1987-3f9a"], ["198", "19870"]),
@@ -273,6 +285,10 @@ def test_an_awkward_address_is_never_said_by_a_handle(
         ("Asha", "Example", "asha.example", "ashaexample"),
         ("X", "Example", "x", "x-member"),
         ("X", "Example", "x+events", "x-"),
+        ("Élise", "Example", "elis", "elise"),
+        ("Élise", "Example", "elis", "lise"),
+        ("Élise", "Example", "elise", "elise"),
+        ("Élise", "Example", "lise", "lise"),
     ],
 )
 def test_an_own_name_stays_readable_beside_an_awkward_address(
@@ -282,6 +298,23 @@ def test_an_own_name_stays_readable_beside_an_awkward_address(
         ID, handle, first, first=first, last=last, email=f"{start}@example.test"
     )
     assert (member.handle, member.name) == (handle, first)
+
+
+@pytest.mark.parametrize(
+    ("first", "start"), [("Élise", "elis"), ("Éléonore", "eleono"), ("Asha", "ash")]
+)
+@pytest.mark.parametrize("ending", ["", "-", "-3f9a"])
+def test_a_part_of_an_own_name_is_not_that_name(first: str, start: str, ending: str):
+    for saved in ("Spice Runner", first, f"{first} Example"):
+        member = member_names.shown_member(
+            ID,
+            start + ending,
+            saved,
+            first=first,
+            last="Example",
+            email=f"{start}@example.test",
+        )
+        assert (member.handle, member.name) == (NEUTRAL, saved)
 
 
 @pytest.mark.parametrize("name", ["Asha.E", "Asha.E+Events"])

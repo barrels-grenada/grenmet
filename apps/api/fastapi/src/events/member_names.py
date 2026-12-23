@@ -113,15 +113,19 @@ def _letters(text: str) -> str:
 
 
 def _spells(handle: str, text: str) -> bool:
-    """Whether an address says this text: all of it, or at least as much of a long one
-    as an address made here holds. What ``handle_base`` adds to a single letter is
-    looked at apart, so it cannot hide that letter."""
+    """Whether an address says this text: all of it, or what an address made here keeps
+    of it. A part says it only when the text is longer than such an address, and then at
+    least as much as one holds, with an accented letter as its plain letter or left out."""
     typed, whole = _letters(handle), _letters(text)
     if not whole:
         return False
-    made = _letters(_in_address_form(text)[:_MADE_LENGTH])
-    return typed == _letters(handle_base(text)) or (
-        len(typed) >= len(made) and whole.startswith(typed)
+    if typed in (whole, _letters(handle_base(text))):
+        return True
+    form = _in_address_form(text)
+    return (
+        len(form) > _MADE_LENGTH
+        and len(typed) >= len(_letters(form[:_MADE_LENGTH]))
+        and (whole.startswith(typed) or _letters(form).startswith(typed))
     )
 
 

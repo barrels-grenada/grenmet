@@ -466,6 +466,8 @@ gmsdash app. Ingestion is off unless `MODELS_GUIDANCE_ENABLED`. See
 Three narrow reads share one gate, `src.gmspro.access.GmsProReader` (same access
 as above; no `org`-zone key): `GET /api/v1/aviationmet/gmspro/tafs/latest`,
 `GET /api/v1/eregister/gmspro/metar/latest` and `GET /api/v1/cap/gmspro/warnings`.
+The TAF read returns the TAF or AMD in force at each aerodrome (since #4768: one issued
+ahead appears when it begins, and an aerodrome whose TAF was cancelled has none).
 The METAR read returns `{ metar: null | { icao, raw_text, observed_at, wind,
 visibility_m, ceiling_ft, flight_category } }` for TGPY: the newest accepted
 observation with a METAR, flight category from NWS/AWC thresholds. The warnings read
@@ -2864,7 +2866,11 @@ than 15 minutes ahead and not older than 7 days,
 decoded into public units: temperature/dew point (°C), relative humidity (Magnus),
 wind (compass, kt, mph; `wind_calm`), MSL pressure (hPa) with 3-hour trend,
 precipitation with its period (trace flagged), 24-hour rainfall, plain-English
-present weather and cloud cover. `status` is `accepted` for an approved hour,
+present weather and cloud cover. `max_temperature_c` and `min_temperature_c` are the
+highest and lowest so far on the Grenada day of the reading: of the maxima read from
+14:00 on (minima from 08:00 on) and that day's air temperatures. Each is null until the
+first of them has been read, because the groups of the earlier main hours repeat those
+of the day before. `status` is `accepted` for an approved hour,
 `provisional` only for an imported hour not yet accepted, and `historical` for an
 imported archive record; weather.gd labels it so. Staff fields
 (actor, QC notes, raw TAC, WIS2 data) never leave `src/eregister/public.py`. No
@@ -2915,8 +2921,9 @@ MBIA SYNOPs that `/public/current` may show (accepted, plus imported hours not y
 of one daily total per UTC date, taken from the 24-hour rainfall group (RRR, trace
 990 counts as 0 mm); a rain day is a daily total of at least 0.2 mm (WMO-No. 100,
 `rain_day_threshold_mm`). Temperature extremes are the highest/lowest of the
-section 3 maximum/minimum groups and decimal air temperatures, with the time of
-each. `provisional` is true while an imported hour in the month is not `accepted`.
+section 3 maximum/minimum groups and the air temperatures, with the time of
+each; a maximum from before 14:00 or a minimum from before 08:00 on the 1st is that of
+the day before and does not count. `provisional` is true while an imported hour in the month is not `accepted`.
 Climpact figures (owner, 1 Nov 2026) come from the same daily totals:
 `heavy_rain_days` counts totals of at least 10 mm (R10mm,
 `heavy_rain_threshold_mm`); `longest_dry_spell_days` with its

@@ -1,4 +1,5 @@
 import type { EmploymentStatus } from "@barrelsgd/api-client";
+import { NotSentError } from "@barrelsgd/ui/lib/not-sent";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 
 /**
@@ -160,6 +161,12 @@ function apiDetail(error: unknown): string | null {
  * the API nobody knows: the change can have been stored all the same.
  */
 export function employmentSaveFailure(error: unknown): EmploymentSaveFailure {
+  if (error instanceof NotSentError) {
+    return {
+      message: `${error.message} This was not saved.`,
+      unexpected: false,
+    };
+  }
   const status = statusOf(error);
   if (status === 400 || status === 403) {
     const fallback =

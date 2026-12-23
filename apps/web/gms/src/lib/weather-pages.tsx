@@ -4,6 +4,7 @@ import type {
 } from "@barrelsgd/api-client";
 import type { ReactNode } from "react";
 import { Measure } from "@/components/measure";
+import { relativeDay } from "@/lib/clock";
 import { currentConditions, localTime } from "@/lib/current-conditions";
 import type { Condition, ForecastDayData } from "@/lib/forecast-data";
 import { UNAVAILABLE_SOURCE } from "@/lib/forecast-selection";
@@ -24,8 +25,6 @@ const GRENADA_WALL_CLOCK = new Intl.DateTimeFormat("sv-SE", {
 
 /** Placeholder for a value the source did not supply. */
 export const NOT_SUPPLIED = "Not supplied";
-
-const DAY_NAMES = ["Today", "Tomorrow"];
 
 const WIND_SPEED_TILE = /^wind speed|^wind$/iu;
 const WIND_DIRECTION_TILE = /^wind direction/iu;
@@ -68,9 +67,10 @@ function windOf(day: ForecastDayData): ReactNode {
   return [direction, speed?.value].filter(Boolean).join(" ") || NOT_SUPPLIED;
 }
 
-function dayLabel(date: string, index: number) {
+/** "Today", "Tomorrow", else the weekday and date: also for yesterday. */
+function dayLabel(date: string, now: Date) {
   return (
-    DAY_NAMES[index] ??
+    relativeDay(date, now) ??
     new Intl.DateTimeFormat("en-GB", {
       timeZone: "UTC",
       weekday: "short",
@@ -96,10 +96,11 @@ export const FORECAST_TABLE_DAYS = 5;
  */
 export function forecastRows(
   days: readonly ForecastDayData[],
-  count: number = FORECAST_TABLE_DAYS
+  count: number = FORECAST_TABLE_DAYS,
+  now: Date = new Date()
 ): ReactNode[][] {
-  return days.slice(0, count).map((day, index) => {
-    const label = dayLabel(day.date, index);
+  return days.slice(0, count).map((day) => {
+    const label = dayLabel(day.date, now);
     if (!isIssued(day))
       return [label, "No published forecast yet", "—", "—", "—", "—"];
     return [

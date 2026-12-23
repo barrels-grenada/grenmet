@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { PublicLaterWarning } from "./PublicLaterWarning.js";
 import type { PublicWarningGroup } from "./PublicWarningGroup.js";
 
 export type PublicWarnings = {
@@ -15,4 +16,9 @@ export type PublicWarnings = {
    * @minimum 0
    */
   activeCount: number;
+  /**
+   * @description Warnings of which nothing is in effect yet, the next one to start first. They are in no group and not in `activeCount`: show them only with their start.
+   * @default []
+   */
+  later?: PublicLaterWarning[];
 };

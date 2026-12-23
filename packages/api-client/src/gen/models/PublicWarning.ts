@@ -6,7 +6,7 @@
 import type { CapProfileDraftRequestPropertiesLevelEnum } from "./CapProfileDraftRequestPropertiesLevelEnum.js";
 import type { CapSeverity } from "./CapSeverity.js";
 import type { CapStatus } from "./CapStatus.js";
-import type { PublicWarningPropertiesColourAnyOfEnum } from "./PublicWarningPropertiesColourAnyOfEnum.js";
+import type { PublicLaterWarningPropertiesColourAnyOfEnum } from "./PublicLaterWarningPropertiesColourAnyOfEnum.js";
 
 export type PublicWarning = {
   identifier: string;
@@ -17,5 +17,5 @@ export type PublicWarning = {
   severity: CapSeverity;
   status: CapStatus;
   product?: CapProfileDraftRequestPropertiesLevelEnum | null;
-  colour?: PublicWarningPropertiesColourAnyOfEnum | null;
+  colour?: PublicLaterWarningPropertiesColourAnyOfEnum | null;
 };

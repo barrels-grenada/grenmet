@@ -4,7 +4,7 @@
  */
 
 import * as z from "zod";
-import { publicWarningPropertiesColourAnyOfEnumSchema } from "./publicWarningPropertiesColourAnyOfEnumSchema.js";
+import { publicLaterWarningPropertiesColourAnyOfEnumSchema } from "./publicLaterWarningPropertiesColourAnyOfEnumSchema.js";
 import { sectorOutlookItemPropertiesNoticeTypeAnyOfEnumSchema } from "./sectorOutlookItemPropertiesNoticeTypeAnyOfEnumSchema.js";
 import { sectorOutlookItemPropertiesSourceEnumSchema } from "./sectorOutlookItemPropertiesSourceEnumSchema.js";
 
@@ -26,7 +26,10 @@ export const sectorOutlookItemSchema = z.object({
    * Colour
    */
   colour: z
-    .union([publicWarningPropertiesColourAnyOfEnumSchema, z.null().nullable()])
+    .union([
+      publicLaterWarningPropertiesColourAnyOfEnumSchema,
+      z.null().nullable(),
+    ])
     .optional(),
   /**
    * Likelihood

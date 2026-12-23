@@ -1,8 +1,26 @@
 import { describe, expect, it } from "vitest";
 import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
-import { alertsDisplayLevel, alertsSummary } from "@/lib/cap-alerts";
+import {
+  alertsDisplayLevel,
+  alertsLevel,
+  alertsSummary,
+  exerciseStatuses,
+  onlyGroups,
+} from "@/lib/cap-alerts";
 
 const NONE: AlertsResult = { status: "ok", activeCount: 0, groups: [] };
+const LATER = {
+  areas: ["South"],
+  event: "Gale Warning",
+  expires: "2026-10-19T04:00:00Z",
+  group: "Wind",
+  headline: "Gales tonight",
+  identifier: "GD-LATER",
+  severity: "Extreme",
+  starts: "2026-10-18T22:00:00Z",
+  status: "Actual",
+} as const;
+const COMING: AlertsResult = { ...NONE, later: [LATER] };
 const green = (
   count: number,
   overrides: Partial<Extract<GreenStatus, { status: "ok" }>> = {}
@@ -102,5 +120,38 @@ describe("alertsDisplayLevel", () => {
     expect(alertsDisplayLevel(NONE, green(3, { complete: false }))).toBe(
       "unknown"
     );
+  });
+});
+
+describe("a warning that starts later", () => {
+  it("is named instead of no active alerts, and gives no level or colour", () => {
+    expect(alertsSummary(COMING)).toBe("1 alert starts later");
+    expect(alertsSummary({ ...NONE, later: [LATER, LATER] }, green(0))).toBe(
+      "2 alerts start later"
+    );
+    expect(alertsLevel(COMING)).toBe("none");
+    // Grey: neither its own red nor the calm colour of an empty list.
+    expect(alertsDisplayLevel(COMING)).toBe("unknown");
+    expect(alertsDisplayLevel(COMING, green(1))).toBe("unknown");
+  });
+
+  it("never hides what is in effect or could not be read", () => {
+    expect(alertsSummary(COMING, green(0, { other: 1 }))).toBe(
+      "GMS alert in effect · 1 alert starts later"
+    );
+    expect(alertsSummary(COMING, { status: "unavailable" })).toBe(
+      "Green alerts unavailable · 1 alert starts later"
+    );
+  });
+
+  it("is not counted when it is a drill, but the drill is labelled", () => {
+    const drill: AlertsResult = {
+      ...NONE,
+      later: [{ ...LATER, status: "Exercise" }],
+    };
+    expect(alertsSummary(drill)).toBe("No active alerts");
+    expect(alertsDisplayLevel(drill)).toBe("none");
+    expect(exerciseStatuses(drill)).toEqual(["Exercise"]);
+    expect(exerciseStatuses(onlyGroups(drill, ["Tsunami"]))).toEqual([]);
   });
 });

@@ -13,7 +13,9 @@ from src.cap.exceptions import (
 )
 from src.cap.leading import (
     SEVERITY_ORDER,
+    has_ended,
     part_in_effect,
+    part_to_tell,
 )
 from src.cap.levels import read_level
 from src.cap.mapping import (
@@ -281,7 +283,11 @@ def select_public_warnings(
 ) -> PublicWarnings:
     import re
 
-    from src.cap.schemas import PublicWarning, PublicWarningGroup
+    from src.cap.schemas import (
+        PublicLaterWarning,
+        PublicWarning,
+        PublicWarningGroup,
+    )
 
     if now.tzinfo is None:
         raise ValueError("An aware selection clock is required")
@@ -290,6 +296,7 @@ def select_public_warnings(
         PublicWarningGroup(name=name, alerts=[]) for name, _ in PUBLIC_HAZARD_GROUPS
     ]
     other = PublicWarningGroup(name="Other warnings", alerts=[])
+    later: list[PublicLaterWarning] = []
     for alert in alerts:
         if (
             alert.scope != CapScope.PUBLIC
@@ -299,8 +306,9 @@ def select_public_warnings(
             or _as_naive(alert.sent) > instant
         ):
             continue
-        info = part_in_effect(alert.info, instant)
-        if info is None:
+        current = part_in_effect(alert.info, instant)
+        info = current or part_to_tell(alert.info, instant)
+        if info is None or has_ended(info, instant):
             continue
         product, colour = read_level(info.parameters)
         warning = PublicWarning(
@@ -323,13 +331,23 @@ def select_public_warnings(
             ),
             other,
         )
-        group.alerts.append(warning)
+        if current:
+            group.alerts.append(warning)
+        elif info.effective:
+            later.append(
+                PublicLaterWarning(
+                    **warning.model_dump(), group=group.name, starts=info.effective
+                )
+            )
     if other.alerts:
         groups.append(other)
     for group in groups:
         group.alerts.sort(
             key=lambda item: (SEVERITY_ORDER[item.severity], item.identifier)
         )
+    later.sort(
+        key=lambda item: (item.starts, SEVERITY_ORDER[item.severity], item.identifier)
+    )
     return PublicWarnings(
         as_of=now,
         groups=groups,
@@ -338,6 +356,7 @@ def select_public_warnings(
             for group in groups
             for alert in group.alerts
         ),
+        later=later,
     )
 
 
@@ -346,14 +365,13 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
     clock = datetime.now(UTC)
     now = clock.replace(tzinfo=None)
     # Published alerts are never moved to EXPIRED by time, so every alert ever
-    # published stays PUBLISHED. Filter to those with an information block in
-    # effect now in SQL; loading the rest (with their areas) made this slow.
+    # published stays PUBLISHED. Filter to those with an information block that
+    # is not over in SQL; loading the rest (with their areas) made this slow.
     # select_public_warnings still applies the same rules and is the authority.
-    in_effect = (
+    not_over = (
         select(CapInfo.id)
         .where(
             CapInfo.alert_id == CapAlert.id,
-            sa.or_(CapInfo.effective.is_(None), CapInfo.effective <= now),
             sa.or_(CapInfo.expires.is_(None), CapInfo.expires > now),
         )
         .exists()
@@ -366,7 +384,7 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
             CapAlert.status.in_(WARNINGS_FEED_STATUSES),
             CapAlert.msg_type.in_({CapMessageType.ALERT, CapMessageType.UPDATE}),
             CapAlert.sent <= now,
-            in_effect,
+            not_over,
         )
         .options(*_alert_selectinload_options())
     )

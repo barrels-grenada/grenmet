@@ -159805,6 +159805,92 @@
         ],
         "title": "PublicHolidaysPublic"
       },
+      "PublicLaterWarning": {
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "title": "Identifier"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "areas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Areas"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/CapSeverity"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CapStatus"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapProfileDraftRequestPropertiesLevelEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicLaterWarningPropertiesColourAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "Name of its hazard group"
+          },
+          "starts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identifier",
+          "event",
+          "headline",
+          "areas",
+          "expires",
+          "severity",
+          "status",
+          "group",
+          "starts"
+        ],
+        "title": "PublicLaterWarning"
+      },
       "PublicMonthSummary": {
         "properties": {
           "station_id": {
@@ -161003,7 +161089,7 @@
           "colour": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicWarningPropertiesColourAnyOfEnum"
+                "$ref": "#/components/schemas/PublicLaterWarningPropertiesColourAnyOfEnum"
               },
               {
                 "type": "null"
@@ -161063,6 +161149,15 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Activecount"
+          },
+          "later": {
+            "items": {
+              "$ref": "#/components/schemas/PublicLaterWarning"
+            },
+            "type": "array",
+            "title": "Later",
+            "description": "Warnings of which nothing is in effect yet, the next one to start first. They are in no group and not in `activeCount`: show them only with their start.",
+            "default": []
           }
         },
         "type": "object",
@@ -168956,7 +169051,7 @@
           "colour": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PublicWarningPropertiesColourAnyOfEnum"
+                "$ref": "#/components/schemas/PublicLaterWarningPropertiesColourAnyOfEnum"
               },
               {
                 "type": "null"
@@ -190101,6 +190196,15 @@
           "blocked"
         ]
       },
+      "PublicLaterWarningPropertiesColourAnyOfEnum": {
+        "type": "string",
+        "enum": [
+          "green",
+          "yellow",
+          "orange",
+          "red"
+        ]
+      },
       "PublicObservationPropertiesStatusEnum": {
         "type": "string",
         "enum": [
@@ -190115,15 +190219,6 @@
           "rising",
           "steady",
           "falling"
-        ]
-      },
-      "PublicWarningPropertiesColourAnyOfEnum": {
-        "type": "string",
-        "enum": [
-          "green",
-          "yellow",
-          "orange",
-          "red"
         ]
       },
       "QmsMetricPropertiesStatusEnum": {

@@ -319,6 +319,68 @@ def test_an_update_shows_the_block_that_has_started_before_a_later_one():
     assert shown(later) == []
 
 
+def test_what_starts_later_is_named_apart_with_its_start_and_never_counted():
+    def starting(hours, **changes):
+        status = changes.pop("status", "Actual")
+        start = NOW + timedelta(hours=hours)
+        block = info(effective=start, expires=start + timedelta(hours=3), **changes)
+        return alert(msg_type="Update", status=status, info=[block])
+
+    tonight = starting(6, severity="Extreme", event="Flash flood")
+    noon = starting(2, severity="Moderate")
+    drill = starting(6, severity="Severe", status="Exercise")
+    running = alert()
+
+    result = service.select_public_warnings([tonight, drill, noon, running], NOW)
+
+    assert result.activeCount == 1
+    assert [a.identifier for g in result.groups for a in g.alerts] == [
+        running.identifier
+    ]
+    assert [(item.group, item.starts) for item in result.later] == [
+        ("Wind", NOW + timedelta(hours=2)),
+        ("Flood / Heavy Rain", NOW + timedelta(hours=6)),
+        ("Wind", NOW + timedelta(hours=6)),
+    ]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"scope": "Restricted"},
+        {"status": "Draft"},
+        {"status": "System"},
+        {"lifecycle_state": "DRAFT"},
+        {"lifecycle_state": "CANCELLED"},
+        {"lifecycle_state": "EXPIRED"},
+        {"msg_type": "Cancel"},
+        {"sent": NOW + timedelta(minutes=1)},
+    ],
+)
+def test_what_is_not_for_the_public_is_not_named_as_coming_either(changes):
+    start = NOW + timedelta(hours=2)
+    coming = [info(effective=start, expires=start + timedelta(hours=1))]
+    assert service.select_public_warnings([alert(info=coming)], NOW).later
+    result = service.select_public_warnings([alert(info=coming, **changes)], NOW)
+    assert result.later == []
+
+
+def test_a_warning_between_two_periods_is_coming_and_one_that_is_over_is_not():
+    morning = info(effective=NOW - timedelta(hours=6), expires=NOW - timedelta(hours=2))
+    evening = info(
+        sequence=1,
+        effective=NOW + timedelta(hours=6),
+        expires=NOW + timedelta(hours=9),
+    )
+
+    def later(*blocks):
+        result = service.select_public_warnings([alert(info=list(blocks))], NOW)
+        return [item.starts for item in result.later]
+
+    assert later(morning, evening) == [evening.effective]
+    assert later(morning) == []
+
+
 @pytest.mark.parametrize("status", ["Actual", "Exercise", "Test"])
 def test_status_is_preserved(status):
     result = service.select_public_warnings([alert(status=status)], NOW)
@@ -676,6 +738,7 @@ async def test_sql_filter_matches_python_selection(
     assert [item[2] for item in _shown(result) if item[1] == identifier] == [
         item[2] for item in _shown(reference) if item[1] == identifier
     ]
+    assert result.later == reference.later
 
 
 async def test_cancel_and_publish_invalidate_the_cached_warnings(
@@ -852,13 +915,19 @@ async def test_an_all_clear_colours_no_area(
 async def test_an_update_counts_and_colours_the_map_only_from_its_start(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    """Whatever it replaced. The list has no field for a start yet (#4753)."""
+    """Whatever it replaced. Until then the list names it apart, with its start."""
     warning = await message(db_async)
     await add_part(db_async, warning, "North, South", CapSeverity.SEVERE, -4, 6)
     update = await message(db_async, CapMessageType.UPDATE)
     await add_part(db_async, update, "South", CapSeverity.EXTREME, 4, 9)
     await refer(db_async, update, warning, hours_ago=1)
 
+    answer = (await async_client.get("/api/cap/warnings")).json()
+    assert answer["activeCount"] == 0
+    assert [
+        (item["headline"], item["areas"], item["starts"] > answer["as_of"])
+        for item in answer["later"]
+    ] == [("Extreme rain in the South", ["South"], True)]
     assert await _listed(async_client) == []
     assert await _map(async_client) == {}
 

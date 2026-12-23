@@ -5,12 +5,17 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
-import { alertsDisplayLevel, alertsSummary } from "@/lib/cap-alerts";
+import {
+  alertsDisplayLevel,
+  alertsSummary,
+  laterWarnings,
+} from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
 
 /**
  * The alert status icon: a check only for a fully read, empty outlook; an
- * information mark for Green alerts in effect; a question mark when a feed
+ * information mark for Green alerts in effect or a warning that starts later; a
+ * question mark when a feed
  * can't be read or is incomplete; the warning triangle when a warning is in
  * effect. Each state has its own shape, so none relies on colour alone.
  */
@@ -28,7 +33,8 @@ export function AlertsIcon({
     Icon = CircleHelpIcon;
   } else if (alerts.activeCount === 0) {
     const level = alertsDisplayLevel(alerts, green);
-    if (level === "unknown") Icon = CircleHelpIcon;
+    if (laterWarnings(alerts).length > 0) Icon = InfoIcon;
+    else if (level === "unknown") Icon = CircleHelpIcon;
     else if (green?.status === "ok" && green.count > 0) Icon = InfoIcon;
     else Icon = CircleCheckIcon;
   }

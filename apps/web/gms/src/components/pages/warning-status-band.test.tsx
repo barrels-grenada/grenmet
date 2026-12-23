@@ -11,6 +11,17 @@ const GREEN_OK = /Green alerts OK/u;
 const GREEN_NOT_RESPONDING = /Green alerts not responding/u;
 const ALL_CLEAR: AlertsResult = { status: "ok", groups: [], activeCount: 0 };
 const UNAVAILABLE: AlertsResult = { status: "unavailable" };
+const LATER = {
+  areas: ["South"],
+  event: "Gale Warning",
+  expires: "2026-10-19T04:00:00Z",
+  group: "Wind",
+  headline: "Gales tonight",
+  identifier: "GD-LATER",
+  severity: "Extreme",
+  starts: "2026-10-18T22:00:00Z",
+  status: "Actual",
+} as const;
 
 describe("WarningStatusBand icon", () => {
   it("uses a shield check only for the all-clear", () => {
@@ -217,3 +228,23 @@ describe("WarningStatusBand with the GMS outlook", () => {
     );
   });
 });
+
+it.each([undefined, NO_GREEN, { status: "unavailable" } as const])(
+  "names a warning that starts later in grey, never as an all-clear",
+  (green) => {
+    const { container } = render(
+      <WarningStatusBand
+        alerts={{ ...ALL_CLEAR, later: [LATER] }}
+        checkedAt={CHECKED}
+        green={green}
+      />
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "1 alert starts later"
+    );
+    expect(screen.getByRole("status")).toHaveClass(
+      ...WARNING_LEVEL_SURFACE.unknown.split(" ")
+    );
+    expect(container.querySelector(".lucide-shield-check")).toBeNull();
+  }
+);

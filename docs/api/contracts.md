@@ -3000,7 +3000,7 @@ docker compose -p grenmet-api \
 
 ### Public CAP warning selection
 
-`GET /api/cap/warnings` returns `{as_of, activeCount, groups}` for GMS. FastAPI
+`GET /api/cap/warnings` returns `{as_of, activeCount, groups, later}` for GMS. FastAPI
 owns eligibility, selection of the information block, hazard grouping and
 severity ordering. It selects Public-scope, PUBLISHED Alert/Update records
 whose sent time is not in the future. Information blocks must be effective
@@ -3008,7 +3008,10 @@ and not expired at the selection clock; an onset in the future does not hide
 an already-effective warning. An active English block
 is preferred, then the most severe one, then sequence/ID order, with one displayed
 warning per alert. An All Clear block for one area comes after the blocks that still
-warn. In the GeoJSON every area carries the text and severity of its own block; blocks
+warn. A warning of which nothing is in effect yet is not in `groups` and not in
+`activeCount`: `later` names it from its publication, with `starts` and its hazard
+`group`, the next one to start first, so a reader without that field never shows it as in
+effect. In the GeoJSON every area carries the text and severity of its own block; blocks
 that are over or still to start, and areas with only an All Clear, are left out. Texts
 that are read once (email, browser alerts, the newsletter, the saved copy, the advisory
 snapshot, the CAP integration events) take the strongest block that is not over, also

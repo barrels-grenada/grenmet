@@ -1,6 +1,7 @@
 import type {
   CapSeverity,
   CapStatus,
+  PublicLaterWarning,
   PublicWarning,
   PublicWarningGroup,
 } from "@barrelsgd/api-client";
@@ -20,6 +21,7 @@ export function severityLevel(severity: CapSeverity): WarningLevel {
 }
 export type PublicAlert = PublicWarning;
 export type HazardGroup = PublicWarningGroup;
+export type LaterWarning = PublicLaterWarning;
 
 /**
  * What the GMS outlook says is in effect beyond the CAP warnings, as the
@@ -34,8 +36,21 @@ export type GreenStatus =
   | { status: "unavailable" };
 
 export type AlertsResult =
-  | { status: "ok"; groups: HazardGroup[]; activeCount: number }
+  | {
+      status: "ok";
+      groups: HazardGroup[];
+      activeCount: number;
+      /** Nothing of these is in effect yet. Name them only with their start. */
+      later?: LaterWarning[];
+    }
   | { status: "unavailable" };
+
+/** Real warnings that start later. They give no level and no number of active alerts. */
+export function laterWarnings(result: AlertsResult): LaterWarning[] {
+  return result.status === "ok"
+    ? (result.later ?? []).filter((alert) => alert.status === "Actual")
+    : [];
+}
 
 /** The result as a page about some hazards shows it: the named groups alone. */
 export function onlyGroups(
@@ -46,6 +61,7 @@ export function onlyGroups(
     ? {
         ...result,
         groups: result.groups.filter((group) => only.includes(group.name)),
+        later: result.later?.filter((alert) => only.includes(alert.group)),
       }
     : result;
 }
@@ -59,15 +75,25 @@ export function exerciseStatuses(result: AlertsResult): CapStatus[] {
   if (result.status !== "ok") {
     return [];
   }
-  const found = new Set<CapStatus>();
-  for (const group of result.groups) {
-    for (const alert of group.alerts) {
-      if (alert.status !== "Actual") {
-        found.add(alert.status);
-      }
-    }
+  const shown = [
+    ...result.groups.flatMap((group) => group.alerts),
+    ...(result.later ?? []),
+  ];
+  return [...new Set(shown.map((alert) => alert.status))].filter(
+    (status) => status !== "Actual"
+  );
+}
+
+const NO_ACTIVE_ALERTS = "No active alerts";
+
+/** The same words as the alert site; they take the place of "No active alerts". */
+function withLater(summary: string, later: number): string {
+  if (later === 0) {
+    return summary;
   }
-  return [...found];
+  const words =
+    later === 1 ? "1 alert starts later" : `${later} alerts start later`;
+  return summary === NO_ACTIVE_ALERTS ? words : `${summary} · ${words}`;
 }
 
 /**
@@ -78,7 +104,7 @@ export function exerciseStatuses(result: AlertsResult): CapStatus[] {
  */
 function noWarningsSummary(green: GreenStatus | undefined): string {
   if (!green) {
-    return "No active alerts";
+    return NO_ACTIVE_ALERTS;
   }
   if (green.status === "unavailable") {
     return "Green alerts unavailable";
@@ -96,7 +122,7 @@ function noWarningsSummary(green: GreenStatus | undefined): string {
     return green.complete ? words : `${words} · may be incomplete`;
   }
   return green.complete
-    ? "No active alerts"
+    ? NO_ACTIVE_ALERTS
     : "Alert information may be incomplete";
 }
 
@@ -115,7 +141,7 @@ export function alertsSummary(
     return "Alerts unavailable";
   }
   if (result.activeCount === 0) {
-    return noWarningsSummary(green);
+    return withLater(noWarningsSummary(green), laterWarnings(result).length);
   }
   const level = alertsLevel(result);
   const count = `${result.activeCount} active`;
@@ -152,8 +178,9 @@ export function alertsLevel(result: AlertsResult): WarningLevel {
 
 /**
  * The level a surface should colour by. The CAP level, except that with no
- * warning in effect, a GMS item in effect or an unread outlook is `unknown`
- * (grey): only a fully read, empty outlook gets the calm colour.
+ * warning in effect, a warning that starts later, a GMS item in effect or an
+ * unread outlook is `unknown` (grey): only a fully read, empty outlook gets the
+ * calm colour.
  */
 export function alertsDisplayLevel(
   result: AlertsResult,
@@ -162,6 +189,9 @@ export function alertsDisplayLevel(
   const level = alertsLevel(result);
   if (level !== "none" || result.status !== "ok" || result.activeCount > 0) {
     return level;
+  }
+  if (laterWarnings(result).length > 0) {
+    return "unknown";
   }
   if (!green) {
     return level;

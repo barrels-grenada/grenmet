@@ -858,10 +858,23 @@ class PublicWarningGroup(BaseModel):
     alerts: list[PublicWarning]
 
 
+class PublicLaterWarning(PublicWarning):
+    group: str = Field(description="Name of its hazard group")
+    starts: UtcDateTime
+
+
 class PublicWarnings(BaseModel):
     as_of: UtcDateTime
     groups: list[PublicWarningGroup]
     activeCount: int = Field(ge=0)
+    later: list[PublicLaterWarning] = Field(
+        default=[],
+        description=(
+            "Warnings of which nothing is in effect yet, the next one to start first. "
+            "They are in no group and not in `activeCount`: show them only with their "
+            "start."
+        ),
+    )
 
 
 class CapEscalationCreate(BaseModel):

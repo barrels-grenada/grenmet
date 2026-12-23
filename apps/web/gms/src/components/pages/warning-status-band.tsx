@@ -1,6 +1,6 @@
 import { ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
 import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
-import { alertsLevel, alertsSummary } from "@/lib/cap-alerts";
+import { alertsLevel, alertsSummary, laterWarnings } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
 import type { WarningLevel } from "@/lib/warning-level";
 import {
@@ -47,6 +47,16 @@ function bandCopy(alerts: AlertsResult, green?: GreenStatus): BandCopy {
       headline: alertsSummary(alerts),
       guidance: WARNING_LEVEL_GUIDANCE["be-aware"],
       level: "be-aware",
+      allClear: false,
+      unavailable: false,
+    };
+  }
+  if (laterWarnings(alerts).length > 0) {
+    return {
+      headline: alertsSummary(alerts, green),
+      guidance:
+        "No warning is in effect yet. Read below where and when it starts.",
+      level: "unknown",
       allClear: false,
       unavailable: false,
     };

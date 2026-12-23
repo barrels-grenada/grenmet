@@ -11,6 +11,24 @@ import {
 
 const OTHER_WARNINGS = /^Other warnings in effect:/u;
 const NOT_LIVE = /Exercise: not a live warning/u;
+const OTHER_LATER = /^Other warnings that start later: Gale Warning\./u;
+const LATER = {
+  areas: ["South"],
+  event: "Gale Warning",
+  expires: "2026-10-19T04:00:00Z",
+  group: "Wind",
+  headline: "Gales tonight",
+  identifier: "GD-LATER",
+  severity: "Extreme",
+  starts: "2026-10-18T22:00:00Z",
+  status: "Actual",
+} as const;
+const COMING: AlertsResult = {
+  activeCount: 0,
+  groups: [],
+  later: [LATER],
+  status: "ok",
+};
 
 function result(status: string): AlertsResult {
   return {
@@ -128,5 +146,47 @@ describe("AlertGroups links", () => {
       "li > div > span:nth-child(2) > span"
     );
     expect(first?.textContent).toBe("Exercise: not a live warning");
+  });
+});
+
+describe("a warning that starts later", () => {
+  it.each([{ only: undefined }, { only: ["Wind"] }])(
+    "is named with its start, never as nothing (only: $only)",
+    ({ only }) => {
+      render(
+        <AlertGroups emptyLabel="No warnings." only={only} result={COMING} />
+      );
+      const list = screen.getByRole("region", {
+        name: "Alerts that start later",
+      });
+      expect(list).toHaveTextContent("StartsSun 18 Oct, 6:00 pm AST");
+      expect(screen.getByRole("link")).toHaveAttribute(
+        "href",
+        "/alerts/GD-LATER"
+      );
+      expect(screen.queryByText("No warnings.")).toBeNull();
+    }
+  );
+
+  it("is named on the page of another hazard", () => {
+    render(
+      <AlertGroups
+        emptyLabel="No flood warning is in effect."
+        only={["Flood / Heavy Rain"]}
+        result={COMING}
+      />
+    );
+    expect(screen.getByText(OTHER_LATER)).toBeVisible();
+    expect(screen.queryByText("No flood warning is in effect.")).toBeNull();
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/alerts");
+  });
+
+  it("stands below what is in effect", () => {
+    render(<AlertGroups result={{ ...result("Actual"), later: [LATER] }} />);
+    expect(
+      screen
+        .getAllByRole("region")
+        .map((part) => part.getAttribute("aria-label"))
+    ).toEqual(["Wind", "Alerts that start later"]);
   });
 });

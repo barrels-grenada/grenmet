@@ -141,8 +141,13 @@ export function CmsAccessControl({
     ]);
 
   /** The person, when the change is stored after all and only its answer was lost. */
-  async function readStored(error: unknown): Promise<UserPublic | null> {
-    const person = isRefusal(error) ? null : await readPerson();
+  async function readStored(
+    error: unknown,
+    before: CmsAccess | null
+  ): Promise<UserPublic | null> {
+    // A value that was stored before says nothing about this change.
+    if (isRefusal(error) || cmsAccess === before) return null;
+    const person = await readPerson();
     return person && (person.cms_access ?? "none") === cmsAccess
       ? person
       : null;
@@ -200,7 +205,7 @@ export function CmsAccessControl({
         return;
       }
       reportError(error, "cms-access");
-      const stored = await readStored(error);
+      const stored = await readStored(error, started.stored);
       if (stored) await finish(started, stored, remember);
       else await sayFailed(error);
     }

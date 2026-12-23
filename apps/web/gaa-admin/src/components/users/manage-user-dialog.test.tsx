@@ -3256,6 +3256,27 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("does not call an unchanged CMS access made when its answer was lost", async () => {
+    const said = vi.spyOn(toast, "success");
+    said.mockClear();
+    server.use(
+      noRecord(),
+      http.patch(
+        `${BASE}/api/v1/auth/users/u-1`,
+        () => new HttpResponse(null, { status: 502 })
+      )
+    );
+    renderManage();
+    await screen.findByRole("combobox", { name: "CMS access" });
+    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    expect(
+      await screen.findByText(
+        "It is not known whether the CMS access of jcharles was changed: something went wrong. Check the account before you try again."
+      )
+    ).toHaveAttribute("role", "alert");
+    expect(said).not.toHaveBeenCalled();
+  });
+
   it("changes no CMS access when the person has become an administrator meanwhile", async () => {
     const said = vi.spyOn(toast, "info");
     said.mockClear();

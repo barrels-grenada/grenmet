@@ -1632,6 +1632,158 @@
       "audit_reads": false,
       "description": "Umbrella key kept for existing roles; the routes check read, write and delete"
     },
+    "fleet.defects.order": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Request a work order"
+    },
+    "fleet.defects.read": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read defects"
+    },
+    "fleet.defects.repair": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record repairs"
+    },
+    "fleet.defects.report": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Report defects"
+    },
+    "fleet.key_places.read": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See what keys open"
+    },
+    "fleet.keys.hand_over": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Hand over a key you hold"
+    },
+    "fleet.keys.read": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read keys and their history"
+    },
+    "fleet.keys.report_lost": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record lost and found keys"
+    },
+    "fleet.keys.retire": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Retire keys"
+    },
+    "fleet.keys.sign_out": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign keys out"
+    },
+    "fleet.keys.take_back": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Take keys back"
+    },
+    "fleet.keys.write": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Register and update keys"
+    },
+    "fleet.team.manage": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Manage key and vehicle roles"
+    },
+    "fleet.vehicles.block": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Block a vehicle"
+    },
+    "fleet.vehicles.check": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a vehicle check"
+    },
+    "fleet.vehicles.read": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read vehicles and their checks"
+    },
+    "fleet.vehicles.release": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Release a vehicle"
+    },
+    "fleet.vehicles.retire": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Retire vehicles"
+    },
+    "fleet.vehicles.write": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Register vehicles and update dates"
+    },
     "gaa-admin.forecast-verification.read": {
       "binding": "organisation",
       "entitlement": "gaa-admin",

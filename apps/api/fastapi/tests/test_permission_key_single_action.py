@@ -131,6 +131,17 @@ POST_VERBS: dict[str, str] = {
     "refunds": "refund",
     "wipay-refunds": "refund",
     "payouts": "refund",
+    "sign-out": "write",
+    "hand-over": "write",
+    "checks": "write",
+    "defects": "write",
+    "work-order": "write",
+    "lost": "close",
+    "found": "close",
+    "retire": "close",
+    "block": "close",
+    "release": "close",
+    "repair": "close",
     "discard": "write",
     "acknowledge": "write",  # records receipt of a handover; approves nothing (#1875)
     "take-back": "write",  # the maker's own unacknowledged handover (#1875)

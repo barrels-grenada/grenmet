@@ -126,6 +126,8 @@ export {
   analyticsOrgSetDashboardSwitchStatus422Schema,
 } from "./analyticsOrgSetDashboardSwitchSchema.js";
 export { announcementPublicSchema } from "./announcementPublicSchema.js";
+export { answerPropertiesAnswerEnumSchema } from "./answerPropertiesAnswerEnumSchema.js";
+export { answerSchema } from "./answerSchema.js";
 export { apiErrorSchema } from "./apiErrorSchema.js";
 export { apiKeyCreatedSchema } from "./apiKeyCreatedSchema.js";
 export { apiKeyCreateSchema } from "./apiKeyCreateSchema.js";
@@ -4858,7 +4860,10 @@ export { challengeStatusSchema } from "./challengeStatusSchema.js";
 export { changeIndicatorSchema } from "./changeIndicatorSchema.js";
 export { checkInCreateSchema } from "./checkInCreateSchema.js";
 export { checkInPublicSchema } from "./checkInPublicSchema.js";
+export { checkListSchema } from "./checkListSchema.js";
 export { checkoutSessionPublicSchema } from "./checkoutSessionPublicSchema.js";
+export { checkPublicSchema } from "./checkPublicSchema.js";
+export { checkSendSchema } from "./checkSendSchema.js";
 export { cleanerAreaSchema } from "./cleanerAreaSchema.js";
 export { cleanerClockInSchema } from "./cleanerClockInSchema.js";
 export { cleanerProblemPropertiesCategoryEnumSchema } from "./cleanerProblemPropertiesCategoryEnumSchema.js";
@@ -5548,6 +5553,9 @@ export { deductionKindSchema } from "./deductionKindSchema.js";
 export { deductionLinePublicSchema } from "./deductionLinePublicSchema.js";
 export { deductionTypeCreateSchema } from "./deductionTypeCreateSchema.js";
 export { deductionTypePublicSchema } from "./deductionTypePublicSchema.js";
+export { defectPublicPropertiesStatusEnumSchema } from "./defectPublicPropertiesStatusEnumSchema.js";
+export { defectPublicSchema } from "./defectPublicSchema.js";
+export { defectReportPublicSchema } from "./defectReportPublicSchema.js";
 export { deliveryAdminListSchema } from "./deliveryAdminListSchema.js";
 export { deliveryAdminPropertiesStatusEnumSchema } from "./deliveryAdminPropertiesStatusEnumSchema.js";
 export { deliveryAdminSchema } from "./deliveryAdminSchema.js";
@@ -5571,6 +5579,8 @@ export { documentCategorySchema } from "./documentCategorySchema.js";
 export { documentEmployeeListPublicSchema } from "./documentEmployeeListPublicSchema.js";
 export { documentEmployeePublicSchema } from "./documentEmployeePublicSchema.js";
 export { documentSensitivitySchema } from "./documentSensitivitySchema.js";
+export { driveReasonSchema } from "./driveReasonSchema.js";
+export { driveSchema } from "./driveSchema.js";
 export { earthquakeEventSchema } from "./earthquakeEventSchema.js";
 export { earthquakesResponseSchema } from "./earthquakesResponseSchema.js";
 export { editionAssetSchema } from "./editionAssetSchema.js";
@@ -7287,6 +7297,469 @@ export { fileAccessSchema } from "./fileAccessSchema.js";
 export { flagPublicSchema } from "./flagPublicSchema.js";
 export { flagReasonSchema } from "./flagReasonSchema.js";
 export { flagResolveSchema } from "./flagResolveSchema.js";
+export {
+  fleetBlockVehicleBodySchema,
+  fleetBlockVehicleErrorSchema,
+  fleetBlockVehicleHeadersSchema,
+  fleetBlockVehicleHeaderXBarrelsOrganisationSchema,
+  fleetBlockVehiclePathSchema,
+  fleetBlockVehiclePathVehicleIdSchema,
+  fleetBlockVehicleResponseSchema,
+  fleetBlockVehicleStatus200Schema,
+  fleetBlockVehicleStatus400Schema,
+  fleetBlockVehicleStatus401Schema,
+  fleetBlockVehicleStatus403Schema,
+  fleetBlockVehicleStatus404Schema,
+  fleetBlockVehicleStatus409Schema,
+  fleetBlockVehicleStatus422Schema,
+} from "./fleetBlockVehicleSchema.js";
+export {
+  fleetCheckListErrorSchema,
+  fleetCheckListHeadersSchema,
+  fleetCheckListHeaderXBarrelsOrganisationSchema,
+  fleetCheckListPathSchema,
+  fleetCheckListPathVehicleIdSchema,
+  fleetCheckListResponseSchema,
+  fleetCheckListStatus200Schema,
+  fleetCheckListStatus400Schema,
+  fleetCheckListStatus401Schema,
+  fleetCheckListStatus403Schema,
+  fleetCheckListStatus404Schema,
+  fleetCheckListStatus422Schema,
+} from "./fleetCheckListSchema.js";
+export {
+  fleetCreateKeyBodySchema,
+  fleetCreateKeyErrorSchema,
+  fleetCreateKeyHeadersSchema,
+  fleetCreateKeyHeaderXBarrelsOrganisationSchema,
+  fleetCreateKeyResponseSchema,
+  fleetCreateKeyStatus201Schema,
+  fleetCreateKeyStatus400Schema,
+  fleetCreateKeyStatus401Schema,
+  fleetCreateKeyStatus403Schema,
+  fleetCreateKeyStatus404Schema,
+  fleetCreateKeyStatus409Schema,
+  fleetCreateKeyStatus422Schema,
+} from "./fleetCreateKeySchema.js";
+export {
+  fleetCreateVehicleBodySchema,
+  fleetCreateVehicleErrorSchema,
+  fleetCreateVehicleHeadersSchema,
+  fleetCreateVehicleHeaderXBarrelsOrganisationSchema,
+  fleetCreateVehicleResponseSchema,
+  fleetCreateVehicleStatus201Schema,
+  fleetCreateVehicleStatus400Schema,
+  fleetCreateVehicleStatus401Schema,
+  fleetCreateVehicleStatus403Schema,
+  fleetCreateVehicleStatus404Schema,
+  fleetCreateVehicleStatus409Schema,
+  fleetCreateVehicleStatus422Schema,
+} from "./fleetCreateVehicleSchema.js";
+export {
+  fleetFoundKeyBodySchema,
+  fleetFoundKeyErrorSchema,
+  fleetFoundKeyHeadersSchema,
+  fleetFoundKeyHeaderXBarrelsOrganisationSchema,
+  fleetFoundKeyPathKeyIdSchema,
+  fleetFoundKeyPathSchema,
+  fleetFoundKeyResponseSchema,
+  fleetFoundKeyStatus200Schema,
+  fleetFoundKeyStatus400Schema,
+  fleetFoundKeyStatus401Schema,
+  fleetFoundKeyStatus403Schema,
+  fleetFoundKeyStatus404Schema,
+  fleetFoundKeyStatus409Schema,
+  fleetFoundKeyStatus422Schema,
+} from "./fleetFoundKeySchema.js";
+export {
+  fleetGetKeyErrorSchema,
+  fleetGetKeyHeadersSchema,
+  fleetGetKeyHeaderXBarrelsOrganisationSchema,
+  fleetGetKeyPathKeyIdSchema,
+  fleetGetKeyPathSchema,
+  fleetGetKeyResponseSchema,
+  fleetGetKeyStatus200Schema,
+  fleetGetKeyStatus400Schema,
+  fleetGetKeyStatus401Schema,
+  fleetGetKeyStatus403Schema,
+  fleetGetKeyStatus404Schema,
+  fleetGetKeyStatus422Schema,
+} from "./fleetGetKeySchema.js";
+export {
+  fleetGetVehicleErrorSchema,
+  fleetGetVehicleHeadersSchema,
+  fleetGetVehicleHeaderXBarrelsOrganisationSchema,
+  fleetGetVehiclePathSchema,
+  fleetGetVehiclePathVehicleIdSchema,
+  fleetGetVehicleResponseSchema,
+  fleetGetVehicleStatus200Schema,
+  fleetGetVehicleStatus400Schema,
+  fleetGetVehicleStatus401Schema,
+  fleetGetVehicleStatus403Schema,
+  fleetGetVehicleStatus404Schema,
+  fleetGetVehicleStatus422Schema,
+} from "./fleetGetVehicleSchema.js";
+export {
+  fleetHandedOverKeyBodySchema,
+  fleetHandedOverKeyErrorSchema,
+  fleetHandedOverKeyHeadersSchema,
+  fleetHandedOverKeyHeaderXBarrelsOrganisationSchema,
+  fleetHandedOverKeyPathKeyIdSchema,
+  fleetHandedOverKeyPathSchema,
+  fleetHandedOverKeyResponseSchema,
+  fleetHandedOverKeyStatus200Schema,
+  fleetHandedOverKeyStatus400Schema,
+  fleetHandedOverKeyStatus401Schema,
+  fleetHandedOverKeyStatus403Schema,
+  fleetHandedOverKeyStatus404Schema,
+  fleetHandedOverKeyStatus409Schema,
+  fleetHandedOverKeyStatus422Schema,
+} from "./fleetHandedOverKeySchema.js";
+export {
+  fleetKeyHistoryErrorSchema,
+  fleetKeyHistoryHeadersSchema,
+  fleetKeyHistoryHeaderXBarrelsOrganisationSchema,
+  fleetKeyHistoryPathKeyIdSchema,
+  fleetKeyHistoryPathSchema,
+  fleetKeyHistoryQueryPageSchema,
+  fleetKeyHistoryQuerySchema,
+  fleetKeyHistoryQuerySizeSchema,
+  fleetKeyHistoryResponseSchema,
+  fleetKeyHistoryStatus200Schema,
+  fleetKeyHistoryStatus400Schema,
+  fleetKeyHistoryStatus401Schema,
+  fleetKeyHistoryStatus403Schema,
+  fleetKeyHistoryStatus404Schema,
+  fleetKeyHistoryStatus422Schema,
+} from "./fleetKeyHistorySchema.js";
+export {
+  fleetListChecksErrorSchema,
+  fleetListChecksHeadersSchema,
+  fleetListChecksHeaderXBarrelsOrganisationSchema,
+  fleetListChecksPathSchema,
+  fleetListChecksPathVehicleIdSchema,
+  fleetListChecksQueryPageSchema,
+  fleetListChecksQuerySchema,
+  fleetListChecksQuerySizeSchema,
+  fleetListChecksResponseSchema,
+  fleetListChecksStatus200Schema,
+  fleetListChecksStatus400Schema,
+  fleetListChecksStatus401Schema,
+  fleetListChecksStatus403Schema,
+  fleetListChecksStatus404Schema,
+  fleetListChecksStatus422Schema,
+} from "./fleetListChecksSchema.js";
+export {
+  fleetListDefectsErrorSchema,
+  fleetListDefectsHeadersSchema,
+  fleetListDefectsHeaderXBarrelsOrganisationSchema,
+  fleetListDefectsQueryOpenSchema,
+  fleetListDefectsQueryPageSchema,
+  fleetListDefectsQuerySafetySchema,
+  fleetListDefectsQuerySchema,
+  fleetListDefectsQuerySizeSchema,
+  fleetListDefectsQueryVehicleIdSchema,
+  fleetListDefectsResponseSchema,
+  fleetListDefectsStatus200Schema,
+  fleetListDefectsStatus400Schema,
+  fleetListDefectsStatus401Schema,
+  fleetListDefectsStatus403Schema,
+  fleetListDefectsStatus404Schema,
+  fleetListDefectsStatus422Schema,
+} from "./fleetListDefectsSchema.js";
+export {
+  fleetListKeysErrorSchema,
+  fleetListKeysHeadersSchema,
+  fleetListKeysHeaderXBarrelsOrganisationSchema,
+  fleetListKeysQueryLeftSchema,
+  fleetListKeysQueryOverdueSchema,
+  fleetListKeysQueryPageSchema,
+  fleetListKeysQueryQSchema,
+  fleetListKeysQuerySchema,
+  fleetListKeysQuerySizeSchema,
+  fleetListKeysQueryStatusSchema,
+  fleetListKeysQueryVehicleIdSchema,
+  fleetListKeysResponseSchema,
+  fleetListKeysStatus200Schema,
+  fleetListKeysStatus400Schema,
+  fleetListKeysStatus401Schema,
+  fleetListKeysStatus403Schema,
+  fleetListKeysStatus404Schema,
+  fleetListKeysStatus422Schema,
+} from "./fleetListKeysSchema.js";
+export {
+  fleetListVehiclesErrorSchema,
+  fleetListVehiclesHeadersSchema,
+  fleetListVehiclesHeaderXBarrelsOrganisationSchema,
+  fleetListVehiclesQueryDriveSchema,
+  fleetListVehiclesQueryKindSchema,
+  fleetListVehiclesQueryPageSchema,
+  fleetListVehiclesQueryQSchema,
+  fleetListVehiclesQuerySchema,
+  fleetListVehiclesQuerySizeSchema,
+  fleetListVehiclesQueryStatusSchema,
+  fleetListVehiclesResponseSchema,
+  fleetListVehiclesStatus200Schema,
+  fleetListVehiclesStatus400Schema,
+  fleetListVehiclesStatus401Schema,
+  fleetListVehiclesStatus403Schema,
+  fleetListVehiclesStatus404Schema,
+  fleetListVehiclesStatus422Schema,
+} from "./fleetListVehiclesSchema.js";
+export {
+  fleetMyKeysErrorSchema,
+  fleetMyKeysHeadersSchema,
+  fleetMyKeysHeaderXBarrelsOrganisationSchema,
+  fleetMyKeysQueryPageSchema,
+  fleetMyKeysQuerySchema,
+  fleetMyKeysQuerySizeSchema,
+  fleetMyKeysResponseSchema,
+  fleetMyKeysStatus200Schema,
+  fleetMyKeysStatus400Schema,
+  fleetMyKeysStatus401Schema,
+  fleetMyKeysStatus403Schema,
+  fleetMyKeysStatus404Schema,
+  fleetMyKeysStatus422Schema,
+} from "./fleetMyKeysSchema.js";
+export {
+  fleetReleaseVehicleBodySchema,
+  fleetReleaseVehicleErrorSchema,
+  fleetReleaseVehicleHeadersSchema,
+  fleetReleaseVehicleHeaderXBarrelsOrganisationSchema,
+  fleetReleaseVehiclePathSchema,
+  fleetReleaseVehiclePathVehicleIdSchema,
+  fleetReleaseVehicleResponseSchema,
+  fleetReleaseVehicleStatus200Schema,
+  fleetReleaseVehicleStatus400Schema,
+  fleetReleaseVehicleStatus401Schema,
+  fleetReleaseVehicleStatus403Schema,
+  fleetReleaseVehicleStatus404Schema,
+  fleetReleaseVehicleStatus409Schema,
+  fleetReleaseVehicleStatus422Schema,
+} from "./fleetReleaseVehicleSchema.js";
+export {
+  fleetRepairDefectBodySchema,
+  fleetRepairDefectErrorSchema,
+  fleetRepairDefectHeadersSchema,
+  fleetRepairDefectHeaderXBarrelsOrganisationSchema,
+  fleetRepairDefectPathDefectIdSchema,
+  fleetRepairDefectPathSchema,
+  fleetRepairDefectResponseSchema,
+  fleetRepairDefectStatus200Schema,
+  fleetRepairDefectStatus400Schema,
+  fleetRepairDefectStatus401Schema,
+  fleetRepairDefectStatus403Schema,
+  fleetRepairDefectStatus404Schema,
+  fleetRepairDefectStatus409Schema,
+  fleetRepairDefectStatus422Schema,
+} from "./fleetRepairDefectSchema.js";
+export {
+  fleetReportDefectBodySchema,
+  fleetReportDefectErrorSchema,
+  fleetReportDefectHeadersSchema,
+  fleetReportDefectHeaderXBarrelsOrganisationSchema,
+  fleetReportDefectPathSchema,
+  fleetReportDefectPathVehicleIdSchema,
+  fleetReportDefectResponseSchema,
+  fleetReportDefectStatus201Schema,
+  fleetReportDefectStatus400Schema,
+  fleetReportDefectStatus401Schema,
+  fleetReportDefectStatus403Schema,
+  fleetReportDefectStatus404Schema,
+  fleetReportDefectStatus409Schema,
+  fleetReportDefectStatus422Schema,
+} from "./fleetReportDefectSchema.js";
+export {
+  fleetReportedLostKeyBodySchema,
+  fleetReportedLostKeyErrorSchema,
+  fleetReportedLostKeyHeadersSchema,
+  fleetReportedLostKeyHeaderXBarrelsOrganisationSchema,
+  fleetReportedLostKeyPathKeyIdSchema,
+  fleetReportedLostKeyPathSchema,
+  fleetReportedLostKeyResponseSchema,
+  fleetReportedLostKeyStatus200Schema,
+  fleetReportedLostKeyStatus400Schema,
+  fleetReportedLostKeyStatus401Schema,
+  fleetReportedLostKeyStatus403Schema,
+  fleetReportedLostKeyStatus404Schema,
+  fleetReportedLostKeyStatus409Schema,
+  fleetReportedLostKeyStatus422Schema,
+} from "./fleetReportedLostKeySchema.js";
+export {
+  fleetRequestOrderErrorSchema,
+  fleetRequestOrderHeadersSchema,
+  fleetRequestOrderHeaderXBarrelsOrganisationSchema,
+  fleetRequestOrderPathDefectIdSchema,
+  fleetRequestOrderPathSchema,
+  fleetRequestOrderResponseSchema,
+  fleetRequestOrderStatus200Schema,
+  fleetRequestOrderStatus400Schema,
+  fleetRequestOrderStatus401Schema,
+  fleetRequestOrderStatus403Schema,
+  fleetRequestOrderStatus404Schema,
+  fleetRequestOrderStatus409Schema,
+  fleetRequestOrderStatus422Schema,
+} from "./fleetRequestOrderSchema.js";
+export {
+  fleetRetiredKeyBodySchema,
+  fleetRetiredKeyErrorSchema,
+  fleetRetiredKeyHeadersSchema,
+  fleetRetiredKeyHeaderXBarrelsOrganisationSchema,
+  fleetRetiredKeyPathKeyIdSchema,
+  fleetRetiredKeyPathSchema,
+  fleetRetiredKeyResponseSchema,
+  fleetRetiredKeyStatus200Schema,
+  fleetRetiredKeyStatus400Schema,
+  fleetRetiredKeyStatus401Schema,
+  fleetRetiredKeyStatus403Schema,
+  fleetRetiredKeyStatus404Schema,
+  fleetRetiredKeyStatus409Schema,
+  fleetRetiredKeyStatus422Schema,
+} from "./fleetRetiredKeySchema.js";
+export {
+  fleetRetireVehicleBodySchema,
+  fleetRetireVehicleErrorSchema,
+  fleetRetireVehicleHeadersSchema,
+  fleetRetireVehicleHeaderXBarrelsOrganisationSchema,
+  fleetRetireVehiclePathSchema,
+  fleetRetireVehiclePathVehicleIdSchema,
+  fleetRetireVehicleResponseSchema,
+  fleetRetireVehicleStatus200Schema,
+  fleetRetireVehicleStatus400Schema,
+  fleetRetireVehicleStatus401Schema,
+  fleetRetireVehicleStatus403Schema,
+  fleetRetireVehicleStatus404Schema,
+  fleetRetireVehicleStatus409Schema,
+  fleetRetireVehicleStatus422Schema,
+} from "./fleetRetireVehicleSchema.js";
+export {
+  fleetSearchPlacesBodySchema,
+  fleetSearchPlacesErrorSchema,
+  fleetSearchPlacesHeadersSchema,
+  fleetSearchPlacesHeaderXBarrelsOrganisationSchema,
+  fleetSearchPlacesQueryPageSchema,
+  fleetSearchPlacesQuerySchema,
+  fleetSearchPlacesQuerySizeSchema,
+  fleetSearchPlacesResponseSchema,
+  fleetSearchPlacesStatus200Schema,
+  fleetSearchPlacesStatus400Schema,
+  fleetSearchPlacesStatus401Schema,
+  fleetSearchPlacesStatus403Schema,
+  fleetSearchPlacesStatus404Schema,
+  fleetSearchPlacesStatus422Schema,
+} from "./fleetSearchPlacesSchema.js";
+export {
+  fleetSignedOutKeyBodySchema,
+  fleetSignedOutKeyErrorSchema,
+  fleetSignedOutKeyHeadersSchema,
+  fleetSignedOutKeyHeaderXBarrelsOrganisationSchema,
+  fleetSignedOutKeyPathKeyIdSchema,
+  fleetSignedOutKeyPathSchema,
+  fleetSignedOutKeyResponseSchema,
+  fleetSignedOutKeyStatus200Schema,
+  fleetSignedOutKeyStatus400Schema,
+  fleetSignedOutKeyStatus401Schema,
+  fleetSignedOutKeyStatus403Schema,
+  fleetSignedOutKeyStatus404Schema,
+  fleetSignedOutKeyStatus409Schema,
+  fleetSignedOutKeyStatus422Schema,
+} from "./fleetSignedOutKeySchema.js";
+export {
+  fleetSubmitCheckBodySchema,
+  fleetSubmitCheckErrorSchema,
+  fleetSubmitCheckHeadersSchema,
+  fleetSubmitCheckHeaderXBarrelsOrganisationSchema,
+  fleetSubmitCheckPathSchema,
+  fleetSubmitCheckPathVehicleIdSchema,
+  fleetSubmitCheckResponseSchema,
+  fleetSubmitCheckStatus201Schema,
+  fleetSubmitCheckStatus400Schema,
+  fleetSubmitCheckStatus401Schema,
+  fleetSubmitCheckStatus403Schema,
+  fleetSubmitCheckStatus404Schema,
+  fleetSubmitCheckStatus409Schema,
+  fleetSubmitCheckStatus422Schema,
+} from "./fleetSubmitCheckSchema.js";
+export {
+  fleetTakenBackKeyBodySchema,
+  fleetTakenBackKeyErrorSchema,
+  fleetTakenBackKeyHeadersSchema,
+  fleetTakenBackKeyHeaderXBarrelsOrganisationSchema,
+  fleetTakenBackKeyPathKeyIdSchema,
+  fleetTakenBackKeyPathSchema,
+  fleetTakenBackKeyResponseSchema,
+  fleetTakenBackKeyStatus200Schema,
+  fleetTakenBackKeyStatus400Schema,
+  fleetTakenBackKeyStatus401Schema,
+  fleetTakenBackKeyStatus403Schema,
+  fleetTakenBackKeyStatus404Schema,
+  fleetTakenBackKeyStatus409Schema,
+  fleetTakenBackKeyStatus422Schema,
+} from "./fleetTakenBackKeySchema.js";
+export {
+  fleetTodayErrorSchema,
+  fleetTodayHeadersSchema,
+  fleetTodayHeaderXBarrelsOrganisationSchema,
+  fleetTodayQueryPageSchema,
+  fleetTodayQuerySchema,
+  fleetTodayQuerySizeSchema,
+  fleetTodayResponseSchema,
+  fleetTodayStatus200Schema,
+  fleetTodayStatus400Schema,
+  fleetTodayStatus401Schema,
+  fleetTodayStatus403Schema,
+  fleetTodayStatus404Schema,
+  fleetTodayStatus422Schema,
+} from "./fleetTodaySchema.js";
+export {
+  fleetUpdateKeyBodySchema,
+  fleetUpdateKeyErrorSchema,
+  fleetUpdateKeyHeadersSchema,
+  fleetUpdateKeyHeaderXBarrelsOrganisationSchema,
+  fleetUpdateKeyPathKeyIdSchema,
+  fleetUpdateKeyPathSchema,
+  fleetUpdateKeyResponseSchema,
+  fleetUpdateKeyStatus200Schema,
+  fleetUpdateKeyStatus400Schema,
+  fleetUpdateKeyStatus401Schema,
+  fleetUpdateKeyStatus403Schema,
+  fleetUpdateKeyStatus404Schema,
+  fleetUpdateKeyStatus409Schema,
+  fleetUpdateKeyStatus422Schema,
+} from "./fleetUpdateKeySchema.js";
+export {
+  fleetUpdateVehicleBodySchema,
+  fleetUpdateVehicleErrorSchema,
+  fleetUpdateVehicleHeadersSchema,
+  fleetUpdateVehicleHeaderXBarrelsOrganisationSchema,
+  fleetUpdateVehiclePathSchema,
+  fleetUpdateVehiclePathVehicleIdSchema,
+  fleetUpdateVehicleResponseSchema,
+  fleetUpdateVehicleStatus200Schema,
+  fleetUpdateVehicleStatus400Schema,
+  fleetUpdateVehicleStatus401Schema,
+  fleetUpdateVehicleStatus403Schema,
+  fleetUpdateVehicleStatus404Schema,
+  fleetUpdateVehicleStatus409Schema,
+  fleetUpdateVehicleStatus422Schema,
+} from "./fleetUpdateVehicleSchema.js";
+export {
+  fleetVehicleHistoryErrorSchema,
+  fleetVehicleHistoryHeadersSchema,
+  fleetVehicleHistoryHeaderXBarrelsOrganisationSchema,
+  fleetVehicleHistoryPathSchema,
+  fleetVehicleHistoryPathVehicleIdSchema,
+  fleetVehicleHistoryQueryPageSchema,
+  fleetVehicleHistoryQuerySchema,
+  fleetVehicleHistoryQuerySizeSchema,
+  fleetVehicleHistoryResponseSchema,
+  fleetVehicleHistoryStatus200Schema,
+  fleetVehicleHistoryStatus400Schema,
+  fleetVehicleHistoryStatus401Schema,
+  fleetVehicleHistoryStatus403Schema,
+  fleetVehicleHistoryStatus404Schema,
+  fleetVehicleHistoryStatus422Schema,
+} from "./fleetVehicleHistorySchema.js";
 export { flightBoardResponsePropertiesBoardEnumSchema } from "./flightBoardResponsePropertiesBoardEnumSchema.js";
 export { flightBoardResponseSchema } from "./flightBoardResponseSchema.js";
 export { flightRowSchema } from "./flightRowSchema.js";
@@ -10272,6 +10745,7 @@ export { invoiceStatusSchema } from "./invoiceStatusSchema.js";
 export { invoiceSummaryPublicSchema } from "./invoiceSummaryPublicSchema.js";
 export { invoiceVoidSchema } from "./invoiceVoidSchema.js";
 export { issuedProductsSchema } from "./issuedProductsSchema.js";
+export { issueSchema } from "./issueSchema.js";
 export { itemCreateSchema } from "./itemCreateSchema.js";
 export { itemListPublicSchema } from "./itemListPublicSchema.js";
 export { itemPublicSchema } from "./itemPublicSchema.js";
@@ -10868,6 +11342,14 @@ export {
 export { janitorialZoneSchema } from "./janitorialZoneSchema.js";
 export { jobFreshnessSchema } from "./jobFreshnessSchema.js";
 export { jsonValueSchema } from "./jsonValueSchema.js";
+export { keyChangeSchema } from "./keyChangeSchema.js";
+export { keyCreateSchema } from "./keyCreateSchema.js";
+export { keyEventPublicPropertiesActionEnumSchema } from "./keyEventPublicPropertiesActionEnumSchema.js";
+export { keyEventPublicSchema } from "./keyEventPublicSchema.js";
+export { keyPublicSchema } from "./keyPublicSchema.js";
+export { keyStatusSchema } from "./keyStatusSchema.js";
+export { keyStepSchema } from "./keyStepSchema.js";
+export { kindSchema } from "./kindSchema.js";
 export { leavePublicSchema } from "./leavePublicSchema.js";
 export { leaveRequestActionSchema } from "./leaveRequestActionSchema.js";
 export { leaveRequestCreateSchema } from "./leaveRequestCreateSchema.js";
@@ -12273,6 +12755,10 @@ export { paginatedResponseAdminPersonPublicSchema } from "./paginatedResponseAdm
 export { paginatedResponseAdminRoleHolderSchema } from "./paginatedResponseAdminRoleHolderSchema.js";
 export { paginatedResponseAdminRolePublicSchema } from "./paginatedResponseAdminRolePublicSchema.js";
 export { paginatedResponseAuditEntryPublicSchema } from "./paginatedResponseAuditEntryPublicSchema.js";
+export { paginatedResponseCheckPublicSchema } from "./paginatedResponseCheckPublicSchema.js";
+export { paginatedResponseDefectPublicSchema } from "./paginatedResponseDefectPublicSchema.js";
+export { paginatedResponseKeyEventPublicSchema } from "./paginatedResponseKeyEventPublicSchema.js";
+export { paginatedResponseKeyPublicSchema } from "./paginatedResponseKeyPublicSchema.js";
 export { paginatedResponseNotificationPublicSchema } from "./paginatedResponseNotificationPublicSchema.js";
 export { paginatedResponseOrgAttendeeSchema } from "./paginatedResponseOrgAttendeeSchema.js";
 export { paginatedResponseOrgOrderRowSchema } from "./paginatedResponseOrgOrderRowSchema.js";
@@ -12287,6 +12773,8 @@ export { paginatedResponseScanLogEntrySchema } from "./paginatedResponseScanLogE
 export { paginatedResponseStaffEventRowSchema } from "./paginatedResponseStaffEventRowSchema.js";
 export { paginatedResponseStaffOrganiserRowSchema } from "./paginatedResponseStaffOrganiserRowSchema.js";
 export { paginatedResponseUserPublicSchema } from "./paginatedResponseUserPublicSchema.js";
+export { paginatedResponseVehicleEventPublicSchema } from "./paginatedResponseVehicleEventPublicSchema.js";
+export { paginatedResponseVehiclePublicSchema } from "./paginatedResponseVehiclePublicSchema.js";
 export { parishSchema } from "./parishSchema.js";
 export { parkingActionSchema } from "./parkingActionSchema.js";
 export { parkingPermitCreateSchema } from "./parkingPermitCreateSchema.js";
@@ -12658,11 +13146,14 @@ export { personChipSchema } from "./personChipSchema.js";
 export { personnelStatusSchema } from "./personnelStatusSchema.js";
 export { personSuggestionSchema } from "./personSuggestionSchema.js";
 export { phenomenonSchema } from "./phenomenonSchema.js";
+export { phoneReasonSchema } from "./phoneReasonSchema.js";
+export { phoneSchema } from "./phoneSchema.js";
 export { photoAttachSchema } from "./photoAttachSchema.js";
 export { photoLinkSchema } from "./photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./photoUploadSetupSchema.js";
 export { pictureItemPublicSchema } from "./pictureItemPublicSchema.js";
 export { pictureSectionSchema } from "./pictureSectionSchema.js";
+export { placeSearchSchema } from "./placeSearchSchema.js";
 export { plainSummarySchema } from "./plainSummarySchema.js";
 export { plansPublicSchema } from "./plansPublicSchema.js";
 export { platformMemberAddSchema } from "./platformMemberAddSchema.js";
@@ -12670,6 +13161,7 @@ export { platformMemberRemoveSchema } from "./platformMemberRemoveSchema.js";
 export { platformMemberRoleUpdateSchema } from "./platformMemberRoleUpdateSchema.js";
 export { platformOrganisationCreateSchema } from "./platformOrganisationCreateSchema.js";
 export { platformOrganisationUpdateSchema } from "./platformOrganisationUpdateSchema.js";
+export { pointSchema } from "./pointSchema.js";
 export { policyInputSchema } from "./policyInputSchema.js";
 export { policyPublicSchema } from "./policyPublicSchema.js";
 export { positionSpecSchema } from "./positionSpecSchema.js";
@@ -12867,6 +13359,7 @@ export { qmsMetricsSchema } from "./qmsMetricsSchema.js";
 export { rainOutcomeSchema } from "./rainOutcomeSchema.js";
 export { rateKindSchema } from "./rateKindSchema.js";
 export { readinessUnavailableSchema } from "./readinessUnavailableSchema.js";
+export { reasonSchema } from "./reasonSchema.js";
 export { receivableRowPublicSchema } from "./receivableRowPublicSchema.js";
 export { receivablesPublicSchema } from "./receivablesPublicSchema.js";
 export { receiverAlertResultSchema } from "./receiverAlertResultSchema.js";
@@ -12891,10 +13384,12 @@ export { registerObservationListSchema } from "./registerObservationListSchema.j
 export { registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema } from "./registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema.js";
 export { registerObservationReadPropertiesStateEnumSchema } from "./registerObservationReadPropertiesStateEnumSchema.js";
 export { registerObservationReadSchema } from "./registerObservationReadSchema.js";
+export { repairSchema } from "./repairSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./reportCreatePropertiesSubjectTypeEnumSchema.js";
 export { reportCreateSchema } from "./reportCreateSchema.js";
 export { reportPublicPropertiesStatusEnumSchema } from "./reportPublicPropertiesStatusEnumSchema.js";
 export { reportPublicSchema } from "./reportPublicSchema.js";
+export { reportSchema } from "./reportSchema.js";
 export { reportUpdatePropertiesStatusEnumSchema } from "./reportUpdatePropertiesStatusEnumSchema.js";
 export { reportUpdateSchema } from "./reportUpdateSchema.js";
 export { requestStatusSchema } from "./requestStatusSchema.js";
@@ -12908,6 +13403,7 @@ export { requisitionPublicSchema } from "./requisitionPublicSchema.js";
 export { requisitionRejectSchema } from "./requisitionRejectSchema.js";
 export { requisitionStatusSchema } from "./requisitionStatusSchema.js";
 export { requisitionUpdateSchema } from "./requisitionUpdateSchema.js";
+export { resultSchema } from "./resultSchema.js";
 export { reviewAssignmentSchema } from "./reviewAssignmentSchema.js";
 export { reviewDayRequestSchema } from "./reviewDayRequestSchema.js";
 export { reviewDayResultSchema } from "./reviewDayResultSchema.js";
@@ -15118,6 +15614,12 @@ export { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export { vapidPublicKeySchema } from "./vapidPublicKeySchema.js";
 export { vatSettingsPublicSchema } from "./vatSettingsPublicSchema.js";
 export { vatSettingsUpdateSchema } from "./vatSettingsUpdateSchema.js";
+export { vehicleChangeSchema } from "./vehicleChangeSchema.js";
+export { vehicleCreateSchema } from "./vehicleCreateSchema.js";
+export { vehicleEventPublicPropertiesActionEnumSchema } from "./vehicleEventPublicPropertiesActionEnumSchema.js";
+export { vehicleEventPublicSchema } from "./vehicleEventPublicSchema.js";
+export { vehiclePublicSchema } from "./vehiclePublicSchema.js";
+export { vehicleStatusSchema } from "./vehicleStatusSchema.js";
 export { verificationApprovalSchema } from "./verificationApprovalSchema.js";
 export { verificationCaseDetailSchema } from "./verificationCaseDetailSchema.js";
 export { verificationCaseEventSchema } from "./verificationCaseEventSchema.js";

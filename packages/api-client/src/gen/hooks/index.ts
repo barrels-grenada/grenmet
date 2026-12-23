@@ -2922,6 +2922,162 @@ export {
   feedbackSendPageFeedbackMutationOptions,
   useFeedbackSendPageFeedback,
 } from "./useFeedbackSendPageFeedback.js";
+export {
+  fleetBlockVehicleMutationKey,
+  fleetBlockVehicleMutationOptions,
+  useFleetBlockVehicle,
+} from "./useFleetBlockVehicle.js";
+export type { FleetCheckListQueryKey } from "./useFleetCheckList.js";
+export {
+  fleetCheckListQueryKey,
+  fleetCheckListQueryOptions,
+  useFleetCheckList,
+} from "./useFleetCheckList.js";
+export {
+  fleetCreateKeyMutationKey,
+  fleetCreateKeyMutationOptions,
+  useFleetCreateKey,
+} from "./useFleetCreateKey.js";
+export {
+  fleetCreateVehicleMutationKey,
+  fleetCreateVehicleMutationOptions,
+  useFleetCreateVehicle,
+} from "./useFleetCreateVehicle.js";
+export {
+  fleetFoundKeyMutationKey,
+  fleetFoundKeyMutationOptions,
+  useFleetFoundKey,
+} from "./useFleetFoundKey.js";
+export type { FleetGetKeyQueryKey } from "./useFleetGetKey.js";
+export {
+  fleetGetKeyQueryKey,
+  fleetGetKeyQueryOptions,
+  useFleetGetKey,
+} from "./useFleetGetKey.js";
+export type { FleetGetVehicleQueryKey } from "./useFleetGetVehicle.js";
+export {
+  fleetGetVehicleQueryKey,
+  fleetGetVehicleQueryOptions,
+  useFleetGetVehicle,
+} from "./useFleetGetVehicle.js";
+export {
+  fleetHandedOverKeyMutationKey,
+  fleetHandedOverKeyMutationOptions,
+  useFleetHandedOverKey,
+} from "./useFleetHandedOverKey.js";
+export type { FleetKeyHistoryQueryKey } from "./useFleetKeyHistory.js";
+export {
+  fleetKeyHistoryQueryKey,
+  fleetKeyHistoryQueryOptions,
+  useFleetKeyHistory,
+} from "./useFleetKeyHistory.js";
+export type { FleetListChecksQueryKey } from "./useFleetListChecks.js";
+export {
+  fleetListChecksQueryKey,
+  fleetListChecksQueryOptions,
+  useFleetListChecks,
+} from "./useFleetListChecks.js";
+export type { FleetListDefectsQueryKey } from "./useFleetListDefects.js";
+export {
+  fleetListDefectsQueryKey,
+  fleetListDefectsQueryOptions,
+  useFleetListDefects,
+} from "./useFleetListDefects.js";
+export type { FleetListKeysQueryKey } from "./useFleetListKeys.js";
+export {
+  fleetListKeysQueryKey,
+  fleetListKeysQueryOptions,
+  useFleetListKeys,
+} from "./useFleetListKeys.js";
+export type { FleetListVehiclesQueryKey } from "./useFleetListVehicles.js";
+export {
+  fleetListVehiclesQueryKey,
+  fleetListVehiclesQueryOptions,
+  useFleetListVehicles,
+} from "./useFleetListVehicles.js";
+export type { FleetMyKeysQueryKey } from "./useFleetMyKeys.js";
+export {
+  fleetMyKeysQueryKey,
+  fleetMyKeysQueryOptions,
+  useFleetMyKeys,
+} from "./useFleetMyKeys.js";
+export {
+  fleetReleaseVehicleMutationKey,
+  fleetReleaseVehicleMutationOptions,
+  useFleetReleaseVehicle,
+} from "./useFleetReleaseVehicle.js";
+export {
+  fleetRepairDefectMutationKey,
+  fleetRepairDefectMutationOptions,
+  useFleetRepairDefect,
+} from "./useFleetRepairDefect.js";
+export {
+  fleetReportDefectMutationKey,
+  fleetReportDefectMutationOptions,
+  useFleetReportDefect,
+} from "./useFleetReportDefect.js";
+export {
+  fleetReportedLostKeyMutationKey,
+  fleetReportedLostKeyMutationOptions,
+  useFleetReportedLostKey,
+} from "./useFleetReportedLostKey.js";
+export {
+  fleetRequestOrderMutationKey,
+  fleetRequestOrderMutationOptions,
+  useFleetRequestOrder,
+} from "./useFleetRequestOrder.js";
+export {
+  fleetRetiredKeyMutationKey,
+  fleetRetiredKeyMutationOptions,
+  useFleetRetiredKey,
+} from "./useFleetRetiredKey.js";
+export {
+  fleetRetireVehicleMutationKey,
+  fleetRetireVehicleMutationOptions,
+  useFleetRetireVehicle,
+} from "./useFleetRetireVehicle.js";
+export {
+  fleetSearchPlacesMutationKey,
+  fleetSearchPlacesMutationOptions,
+  useFleetSearchPlaces,
+} from "./useFleetSearchPlaces.js";
+export {
+  fleetSignedOutKeyMutationKey,
+  fleetSignedOutKeyMutationOptions,
+  useFleetSignedOutKey,
+} from "./useFleetSignedOutKey.js";
+export {
+  fleetSubmitCheckMutationKey,
+  fleetSubmitCheckMutationOptions,
+  useFleetSubmitCheck,
+} from "./useFleetSubmitCheck.js";
+export {
+  fleetTakenBackKeyMutationKey,
+  fleetTakenBackKeyMutationOptions,
+  useFleetTakenBackKey,
+} from "./useFleetTakenBackKey.js";
+export type { FleetTodayQueryKey } from "./useFleetToday.js";
+export {
+  fleetTodayQueryKey,
+  fleetTodayQueryOptions,
+  useFleetToday,
+} from "./useFleetToday.js";
+export {
+  fleetUpdateKeyMutationKey,
+  fleetUpdateKeyMutationOptions,
+  useFleetUpdateKey,
+} from "./useFleetUpdateKey.js";
+export {
+  fleetUpdateVehicleMutationKey,
+  fleetUpdateVehicleMutationOptions,
+  useFleetUpdateVehicle,
+} from "./useFleetUpdateVehicle.js";
+export type { FleetVehicleHistoryQueryKey } from "./useFleetVehicleHistory.js";
+export {
+  fleetVehicleHistoryQueryKey,
+  fleetVehicleHistoryQueryOptions,
+  useFleetVehicleHistory,
+} from "./useFleetVehicleHistory.js";
 export type { FlightsGetFlightBoardQueryKey } from "./useFlightsGetFlightBoard.js";
 export {
   flightsGetFlightBoardQueryKey,

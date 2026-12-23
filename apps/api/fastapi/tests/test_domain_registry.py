@@ -412,6 +412,7 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
     from src.bookings import owner_leaves
     from src.domains import account_deletion_steps
     from src.events import account_deletion as events_deletion
+    from src.fleet import account_deletion as fleet_deletion
     from src.hr import account_deletion as hr_deletion
     from src.ticketing import account_deletion as ticketing_deletion
     from src.wxproducts import account_deletion as wxproducts_deletion
@@ -424,6 +425,7 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
         owner_leaves.on_account_deleted,
         events_deletion.on_account_deleted,
         hr_deletion.on_account_deleted,
+        fleet_deletion.on_account_deleted,
         wxproducts_deletion.on_account_deleted,
     ]
 

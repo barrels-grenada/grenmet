@@ -1,0 +1,205 @@
+import asyncio
+from datetime import datetime, timedelta
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import select
+
+from src.fleet import check_lists
+from src.organisations import entitlements, service
+from src.outbox import Outbox
+from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
+
+from .support import World, phone
+
+
+async def test_complete_answers_and_versions(w: World) -> None:
+    path = await w.vehicle(kind="trailer")
+    body = await w.check(path)
+    answers = body["answers"]
+    assert "fuel" not in {a["key"] for a in answers}
+    for invalid in (
+        answers[:-1],
+        answers + answers[:1],
+        [{"key": "unknown", "answer": "ok"}, *answers[1:]],
+    ):
+        await w.call(path + "/checks", body | {"answers": invalid}, code=422)
+    for value in ("not_applicable", "fault"):
+        answers[0]["answer"] = value
+        await w.call(path + "/checks", body, code=422)
+    answers[0].update(answer="not_applicable", remark="Skip")
+    await w.call(path + "/checks", body, code=422)
+    body = await w.check(path)
+    body["answers"][-1]["answer"] = "not_applicable"
+    await w.call(path + "/checks", body, code=422)
+    body["answers"][-1]["remark"] = "Not fitted"
+    await w.call(path + "/checks", body | {"list_version": 3}, code=422)
+    result = await w.call(path + "/checks", body, code=201)
+    assert result["answers"] == [{"remark": None, **a} for a in body["answers"]]
+    assert result["list_version"] == 1
+    assert "first_aid" in {a["key"] for a in answers}
+    await w.call(path + "/checks", await w.check(path, list_version=2), code=422)
+
+
+async def test_versions_and_safety_upgrade(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=True
+    )
+    await w.db.commit()
+    path = await w.vehicle()
+    (original,) = check_lists.LISTS["car"]
+    old = original.model_copy(deep=True)
+    next(p for p in old.points if p.key == "brakes").safety = False
+    current = original.model_copy(update={"version": 2})
+    monkeypatch.setitem(check_lists.LISTS, "car", (old, current))
+    body = await w.check(path, list_version=1)
+    brake = next(a for a in body["answers"] if a["key"] == "brakes")
+    brake.update(answer="fault", remark="Pedal sticks")
+    assert (await w.call(path + "/checks", body, code=201))["result"] == "faults"
+    first = (await w.call("/defects"))["data"][0]
+    assert not first["safety"]
+    assert first["request_id"] is None
+    assert (await w.call(path))["status"] == "in_service"
+
+    brake["remark"] = "Brakes do not engage"
+    for _ in range(2):
+        failed = phone(list_version=2, answers=body["answers"])
+        assert (await w.call(path + "/checks", failed, code=201))["result"] == "failed"
+        assert (await w.call(path))["status"] == "blocked"
+    defects = await w.call("/defects")
+    assert defects["count"] == 1
+    upgraded = defects["data"][0]
+    assert upgraded["id"] == first["id"]
+    assert upgraded["safety"]
+    assert upgraded["request_id"]
+    assert (await w.call(path + "/history"))["count"] == 1
+    message = (
+        await w.db.scalars(
+            select(Outbox.payload).where(Outbox.topic == "workorders.open")
+        )
+    ).one()
+    assert message["title"] == "Vehicle 3: Brakes"
+    assert message["description"] == "Brakes do not engage"
+    assert message["priority"] == "urgent"
+    third = original.model_copy(update={"version": 3})
+    monkeypatch.setitem(check_lists.LISTS, "car", (old, current, third))
+    await w.call(path + "/checks", await w.check(path, list_version=1), code=422)
+
+
+async def test_equipment_depends_on_kind(w: World) -> None:
+    for kind, optional in (
+        ("tractor", {"windscreen", "belts", "mirrors", "horn"}),
+        ("other", {"windscreen", "belts", "mirrors", "horn"}),
+        ("trailer", {"brakes", "lights"}),
+    ):
+        path = await w.vehicle(kind=kind, number=kind)
+        checklist = await w.call(path + "/check-list")
+        assert checklist["version"] == 1
+        points = {p["key"]: p for p in checklist["points"]}
+        assert "first_aid" in points
+        if kind != "trailer":
+            assert points["fuel"]["label"] == "Fuel or charge"
+        body = await w.check(path)
+        for key in optional:
+            assert points[key]["may_not_apply"]
+            answer = next(a for a in body["answers"] if a["key"] == key)
+            answer.update(answer="not_applicable", remark="Not fitted")
+        await w.call(path + "/checks", body, code=201)
+    car = await w.vehicle()
+    for point in (await w.call(car + "/check-list"))["points"]:
+        if point["safety"]:
+            assert not point["may_not_apply"]
+
+
+async def test_release_invalidates_the_failure_without_reviving_a_pass(
+    w: World,
+) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/checks", await w.check(path), code=201)
+    body = await w.check(path)
+    body["answers"][0].update(answer="fault", remark="Flat tyre")
+    await w.call(path + "/checks", body, code=201)
+    assert "failed_today" in (await w.call(path))["reasons"]
+    defect = (await w.call("/defects"))["data"][0]
+    await w.call("/defects/" + defect["id"] + "/repair", {"note": "Replaced"})
+    await w.call(path + "/release", phone(), by=w.manager)
+    row = await w.call(path)
+    assert row["drive"] == "check_first"
+    assert row["reasons"] == ["not_checked_today"]
+    assert row["checked_by"] is None
+    assert row["result"] is None
+    assert (await w.call("/vehicles/today"))["data"] == [row]
+    assert (await w.call("/vehicles?drive=check_first"))["data"] == [row]
+    assert (await w.call(path + "/checks"))["count"] == 2
+    await w.call(path + "/checks", await w.check(path), code=201)
+    assert (await w.call(path))["drive"] == "yes"
+
+
+async def test_replay_and_odometer(w: World) -> None:
+    path = await w.vehicle()
+    body = await w.check(path, odometer_km=999999)
+    a, b = await asyncio.gather(
+        w.call(path + "/checks", body, code=201),
+        w.call(path + "/checks", body, code=201),
+    )
+    assert a == b
+    assert (await w.call(path + "/checks"))["count"] == 1
+    await w.call(path + "/checks", body | {"note": "Changed"}, code=409)
+    low = await w.check(path, odometer_km=99)
+    await w.call(path + "/checks", low, code=422)
+    await w.call(path + "/checks", low | {"odometer_corrected": True}, code=201)
+    # A late upload and a check without a reading cannot displace the correction.
+    late = await w.check(
+        path,
+        odometer_km=999998,
+        client_time=(utc_now() - timedelta(hours=1)).isoformat(),
+    )
+    await w.call(path + "/checks", late, code=201)
+    await w.call(path + "/checks", await w.check(path), code=201)
+    await w.call(path + "/checks", await w.check(path, odometer_km=98), code=422)
+    await w.call(path + "/checks", await w.check(path, odometer_km=100), code=201)
+
+
+async def test_late_failure_and_repeat(w: World) -> None:
+    path = await w.vehicle()
+    body = await w.check(
+        path, client_time=(utc_now() - timedelta(hours=49)).isoformat()
+    )
+    body["answers"][0].update(answer="fault", remark="Private remark")
+    result = await w.call(path + "/checks", body, code=201)
+    assert result["result"] == "failed"
+    assert result["check_day"] is None
+    today = (await w.call("/vehicles/today"))["data"][0]
+    assert today["checked_by"] is None
+    assert today["drive"] == "no"
+    assert today["status"] == "blocked"
+    await w.call(
+        path + "/checks",
+        body | {"client_time": utc_now().isoformat(), "client_key": str(uuid4())},
+        code=201,
+    )
+    assert "failed_today" in (await w.call(path))["reasons"]
+    assert (await w.call("/defects?open=true&safety=true"))["count"] == 1
+    assert (await w.call(path + "/history"))["count"] == 1
+
+
+async def test_day_border_and_non_safety_fault(w: World) -> None:
+    path = await w.vehicle()
+    today = local_today()
+    border = datetime.combine(today, datetime.min.time()).replace(minute=30)
+    body = await w.check(path, client_time=border.isoformat())
+    result = await w.call(path + "/checks", body, code=201)
+    assert result["check_day"] == (today - timedelta(days=1)).isoformat()
+    assert (await w.call(path))["drive"] == "check_first"
+    body = await w.check(path, client_time=(utc_now() + timedelta(days=2)).isoformat())
+    body["answers"][-1].update(answer="fault", remark="Restock")
+    result = await w.call(path + "/checks", body, code=201)
+    assert result["result"] == "faults"
+    assert result["effective_at"] == result["received_at"]
+    assert result["check_day"] == today.isoformat()
+    assert (await w.call(path))["drive"] == "yes"
+    assert (await w.call("/defects?open=true&safety=false"))["count"] == 1

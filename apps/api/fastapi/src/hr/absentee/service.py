@@ -4,19 +4,24 @@ import uuid
 from datetime import date, datetime, time, timedelta
 
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.auth.policy import can_act_on_user, require_permission
+from src.hr import organisations
 from src.hr.constants import (
     ERROR_ABSENTEE_FILE_FOR_USER_NOT_ALLOWED,
     ERROR_ABSENTEE_REASON_REQUIRES_NOTES,
     ERROR_ABSENTEE_REPORT_ACTION_NOT_ALLOWED,
     ERROR_ABSENTEE_REPORT_NOT_DRAFT,
 )
-from src.hr.dependencies import get_absentee_report_or_404
-from src.hr.exceptions import HRPermissionDeniedError, HRValidationError
+from src.hr.dependencies import lock_form
+from src.hr.exceptions import (
+    AbsenteeReportNotFoundError,
+    HRPermissionDeniedError,
+    HRValidationError,
+)
 from src.hr.models import EDITABLE_STATUSES, RequestStatus
 from src.hr.roster.expansion import expand_shift
 from src.hr.roster.models import (
@@ -237,6 +242,17 @@ async def create_absentee_report(
     return report
 
 
+async def _own_report_to_change(
+    session: AsyncSession, current_user: User, report_id: uuid.UUID
+) -> AbsenteeReport:
+    report = await lock_form(
+        session, AbsenteeReport, report_id, AbsenteeReportNotFoundError
+    )
+    if report.submitted_by_user_id != current_user.id:
+        raise HRPermissionDeniedError(ERROR_ABSENTEE_REPORT_ACTION_NOT_ALLOWED)
+    return report
+
+
 async def submit_absentee_report(
     *,
     session: AsyncSession,
@@ -248,11 +264,7 @@ async def submit_absentee_report(
     require_permission(
         current_user=current_user, permission_key="absentee.report.create"
     )
-    report = await get_absentee_report_or_404(
-        session=session, report_id=absentee_report_id
-    )
-    if report.submitted_by_user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_ABSENTEE_REPORT_ACTION_NOT_ALLOWED)
+    report = await _own_report_to_change(session, current_user, absentee_report_id)
     if report.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_ABSENTEE_REPORT_NOT_DRAFT)
 
@@ -319,11 +331,7 @@ async def update_absentee_report(
     require_permission(
         current_user=current_user, permission_key="absentee.report.create"
     )
-    report = await get_absentee_report_or_404(
-        session=session, report_id=absentee_report_id
-    )
-    if report.submitted_by_user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_ABSENTEE_REPORT_ACTION_NOT_ALLOWED)
+    report = await _own_report_to_change(session, current_user, absentee_report_id)
     if report.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_ABSENTEE_REPORT_NOT_DRAFT)
 
@@ -367,11 +375,7 @@ async def delete_absentee_report(
     require_permission(
         current_user=current_user, permission_key="absentee.report.create"
     )
-    report = await get_absentee_report_or_404(
-        session=session, report_id=absentee_report_id
-    )
-    if report.submitted_by_user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_ABSENTEE_REPORT_ACTION_NOT_ALLOWED)
+    report = await _own_report_to_change(session, current_user, absentee_report_id)
     if report.status != RequestStatus.DRAFT:
         raise HRValidationError(ERROR_ABSENTEE_REPORT_NOT_DRAFT)
 
@@ -406,8 +410,6 @@ async def list_absentee_reports(
             current_user=current_user,
             permission_key="absentee.report.read.department",
         )
-        from src.hr import organisations
-
         department = await organisations.department_for(session, department_id)
         await organisations.require_organisation_permission(
             session,
@@ -421,7 +423,12 @@ async def list_absentee_reports(
         statement = statement.where(
             or_(
                 AbsenteeReport.user_id == current_user.id,
-                AbsenteeReport.submitted_by_user_id == current_user.id,
+                and_(
+                    AbsenteeReport.submitted_by_user_id == current_user.id,
+                    organisations.works_where_filed(
+                        current_user, AbsenteeReport.department_id
+                    ),
+                ),
             )
         )
     total = await session.scalar(select(func.count()).select_from(statement.subquery()))

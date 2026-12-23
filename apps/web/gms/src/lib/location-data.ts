@@ -45,5 +45,8 @@ export function alertsForLocation(
     status: "ok",
     groups,
     activeCount: groups.reduce((sum, group) => sum + group.alerts.length, 0),
+    later: alerts.later?.filter((alert) =>
+      alertCoversLocation(alert.areas, location)
+    ),
   };
 }

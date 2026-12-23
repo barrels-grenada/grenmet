@@ -54,6 +54,11 @@ export const wxproductsPreviewProductStatus403Schema = authoringErrorSchema;
  */
 export const wxproductsPreviewProductStatus422Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
+export const wxproductsPreviewProductStatus503Schema = authoringErrorSchema;
+
 export const wxproductsPreviewProductResponseSchema =
   wxproductsPreviewProductStatus200Schema;
 
@@ -61,6 +66,7 @@ export const wxproductsPreviewProductErrorSchema = z.union([
   wxproductsPreviewProductStatus401Schema,
   wxproductsPreviewProductStatus403Schema,
   wxproductsPreviewProductStatus422Schema,
+  wxproductsPreviewProductStatus503Schema,
 ]);
 
 /**

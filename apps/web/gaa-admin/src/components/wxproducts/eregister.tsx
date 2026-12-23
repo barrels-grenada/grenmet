@@ -17,6 +17,8 @@ import {
 } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import { isOffline } from "@barrelsgd/ui/lib/not-sent";
+import { onlineManager } from "@tanstack/react-query";
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -39,6 +41,7 @@ import {
 } from "./eregister-send";
 import type { SendingResult, SendingState } from "./eregister-sending-switch";
 import { SendingSwitchCard, toSendingState } from "./eregister-sending-switch";
+import type { SettingsSaveResult } from "./eregister-station-settings";
 import { observationTime } from "./eregister-time";
 import {
   PendingSettingsNote,
@@ -405,9 +408,25 @@ export function ERegister() {
     };
   }, []);
 
+  // A save with no answer may have been written: the station is read again
+  // before anything more is written over it.
+  const saveUnanswered = useRef(false);
+
   async function saveStationSettings(
     next: StationSettings
-  ): Promise<"saved" | "forbidden" | "error"> {
+  ): Promise<SettingsSaveResult> {
+    const path = { station_id: STATION.number };
+    if (saveUnanswered.current) {
+      const read = await eregisterGetStationSettings({
+        path,
+        throwOnError: false,
+      });
+      if (!read.data) return "unknown";
+      saveUnanswered.current = false;
+      setStationSettings(toSettings(read.data));
+      return "read";
+    }
+    saveUnanswered.current = true; // A call that rejects leaves it set.
     const result = await eregisterPutStationSettings({
       body: {
         qfe_offset_hpa: next.qfeOffsetHpa,
@@ -415,9 +434,14 @@ export function ERegister() {
         sea_level_offset_hpa: next.seaLevelOffsetHpa,
         total_correction_hpa: next.totalCorrectionHpa,
       },
-      path: { station_id: STATION.number },
+      path,
       throwOnError: false,
     });
+    // A gateway's error says as little as no answer.
+    if (!result.data && (result.response?.status ?? 500) >= 500) {
+      return "unknown";
+    }
+    saveUnanswered.current = false;
     if (result.data) {
       setStationSettings(toSettings(result.data));
       return "saved";
@@ -799,13 +823,24 @@ export function ERegister() {
     return { kind: "saved", record: saved };
   }
 
+  // These calls are no mutations, so nothing else looks at the signal before a press.
+  function noSignal(): boolean {
+    const offline = isOffline(onlineManager.isOnline());
+    setSaveState((current) => {
+      if (offline) return "offline";
+      return current === "offline" ? "idle" : current;
+    });
+    return offline;
+  }
+
   // A call that throws (offline) must not leave the form on "saving".
   async function persistDraft(
     action: SaveAction,
     confirmed?: RegisterObservationRead
   ): Promise<SaveOutcome> {
-    setSaving(true);
     if (action === "draft") closeApprovalQuestion();
+    if (noSignal()) return null;
+    setSaving(true);
     try {
       const result = await saveObservation(confirmed);
       if (result?.kind === "confirm") {
@@ -967,6 +1002,13 @@ export function ERegister() {
 
   async function acceptSaved(saved: RegisterObservationRead) {
     const { id } = saved;
+    if (isOffline(onlineManager.isOnline())) {
+      setApprovalStatus("error");
+      setApprovalMessage(
+        "Saved as a draft. You are offline: the approval was not sent and will not be sent later. Press again when the signal is back."
+      );
+      return;
+    }
     const pending = { body: saved.body, id, iso, key: formKey };
     // Until the register answers clearly, the outcome is not known.
     unconfirmedRef.current = pending;
@@ -1045,7 +1087,7 @@ export function ERegister() {
   // form stuck on "Approving…". The lock is the ref and the busy flag, not the
   // visible status, which moves while a run is still going.
   async function guardedApproval(work: () => Promise<void>) {
-    if (approvingRef.current) return;
+    if (approvingRef.current || noSignal()) return;
     approvingRef.current = true;
     setApprovalBusy(true);
     setApprovalStatus("working");

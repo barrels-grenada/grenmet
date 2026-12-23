@@ -1,3 +1,5 @@
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
+import { onlineManager } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -19,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   settings: vi.fn(),
   putSending: vi.fn(),
+  putSettings: vi.fn(),
   validate: vi.fn(),
 }));
 
@@ -37,7 +40,7 @@ vi.mock("@barrelsgd/api-client", () => ({
   eregisterReviewRegisterObservation: vi.fn(),
   eregisterCorrectRegisterObservation: mocks.correct,
   eregisterGetStationSettings: mocks.settings,
-  eregisterPutStationSettings: vi.fn(),
+  eregisterPutStationSettings: mocks.putSettings,
   eregisterPutStationSending: mocks.putSending,
   useAuthGetEffectiveAccess: () => mocks.access(),
 }));
@@ -72,6 +75,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-11-08T12:10:00Z"));
   mocks.list.mockReset();
   mocks.settings.mockReset();
+  mocks.putSettings.mockReset();
   mocks.validate.mockReset();
   mocks.create.mockReset();
   mocks.accept.mockReset();
@@ -1014,6 +1018,12 @@ it("closes the replacement question on Escape or an edit", async () => {
   await openHeldHour(ACCEPTED);
   approve();
   await screen.findByRole("alertdialog");
+  // The question takes the focus once it listens to the keyboard.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Go back" })
+    )
+  );
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("alertdialog")).toBeNull();
   approve();
@@ -1516,6 +1526,8 @@ const AIR = "Air Temperature (TTT)";
 const HOUR_BOX = "Date-Time GMT (YYGG)";
 const NOT_SAVED_YET = /The observation of 2026-11-08 12:00 UTC is not saved/u;
 const OTHER_HOUR = /These readings are from 2026-11-08 12:00 UTC/u;
+const APPROVAL_NOT_SENT =
+  /Saved as a draft\. You are offline: the approval was not sent/u;
 const NOT_STORED = /Draft could not be saved/u;
 const NOT_CHECKED =
   "Not saved: the checks could not run. What you typed is still here. Try again.";
@@ -2243,6 +2255,50 @@ describe("a new observation", () => {
     expect(mocks.correct).not.toHaveBeenCalled();
   });
 
+  function setSignal(online: boolean) {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+    onlineManager.setOnline(online);
+  }
+
+  it("says that a save without signal was not sent, and sends it only when pressed again", async () => {
+    mocks.create.mockResolvedValue({ data: SAVED });
+    await keyAir();
+    setSignal(false);
+    try {
+      press("Save draft");
+      await screen.findByText(NOT_SENT);
+      expect(screen.queryByText(NOT_STORED)).toBeNull();
+      expect(boxValue(AIR)).toBe("284");
+      const checks = mocks.validate.mock.calls.length;
+      approve();
+      expect(screen.getAllByText(NOT_SENT)).toHaveLength(1);
+      expect(mocks.validate).toHaveBeenCalledTimes(checks);
+    } finally {
+      setSignal(true);
+    }
+    expect(mocks.create).not.toHaveBeenCalled();
+    await waitFor(() => expect(isDisabled("Save draft")).toBe(false));
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(NOT_SENT)).toBeNull();
+  });
+
+  it("does not send an approval when the signal goes after the save", async () => {
+    mocks.create.mockImplementation(() => {
+      setSignal(false);
+      return Promise.resolve({ data: SAVED });
+    });
+    try {
+      await keyAir();
+      approve();
+      await screen.findByText(APPROVAL_NOT_SENT);
+    } finally {
+      setSignal(true);
+    }
+    expect(mocks.accept).not.toHaveBeenCalled();
+  });
+
   it("saves nothing while the register cannot say who holds the hour", async () => {
     await keyAir();
     mocks.list.mockResolvedValue({ error: {}, response: { status: 503 } });
@@ -2662,5 +2718,64 @@ describe("a new observation", () => {
     expect(boxValue(AIR)).toBe("");
     expect(boxValue(HOUR_BOX)).toBe("0813");
     expect(screen.queryByText(OTHER_HOUR)).toBeNull();
+  });
+});
+
+const NOT_CERTAIN_SAVED = /not certain that the settings were saved/u;
+const AMOUNTS_NOW = /amounts the station has now/u;
+
+it("reads the station's amounts after a save with no answer, before writing again", async () => {
+  const amounts = (qfe: number) => ({
+    data: {
+      pending: [],
+      qfe_offset_hpa: qfe,
+      qnh_offset_hpa: 0.1,
+      sea_level_offset_hpa: 1,
+      station_id: "78958",
+      total_correction_hpa: 0,
+    },
+  });
+  mocks.settings.mockResolvedValue(amounts(0.3));
+  mocks.putSettings.mockRejectedValue(new TypeError("Failed"));
+  await openNewObservation();
+  const box = () => screen.getByLabelText<HTMLInputElement>("QFE amount (hPa)");
+  const save = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+  await waitFor(() => expect(box().value).toBe("0.3"));
+  fireEvent.change(box(), { target: { value: "0.4" } });
+  save();
+  expect(await screen.findByText(NOT_CERTAIN_SAVED)).toBeTruthy();
+
+  // A colleague's change reached the station in the meantime.
+  mocks.settings.mockResolvedValue(amounts(0.6));
+  save();
+  expect(await screen.findByText(AMOUNTS_NOW)).toBeTruthy();
+  expect(box().value).toBe("0.6");
+  expect(mocks.putSettings).toHaveBeenCalledTimes(1);
+});
+
+it("writes back an amount with two decimals as stored", async () => {
+  mocks.settings.mockResolvedValue({
+    data: {
+      pending: [],
+      qfe_offset_hpa: 0.35,
+      qnh_offset_hpa: 0.1,
+      sea_level_offset_hpa: 1,
+      station_id: "78958",
+      total_correction_hpa: 0,
+    },
+  });
+  mocks.putSettings.mockReturnValue(new Promise(() => undefined));
+  await openNewObservation();
+  const box = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+  await waitFor(() => expect(box("QNH amount (hPa)").value).not.toBe(""));
+  fireEvent.change(box("QNH amount (hPa)"), { target: { value: "0.2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+  await waitFor(() => expect(mocks.putSettings).toHaveBeenCalled());
+  expect(mocks.putSettings.mock.calls[0]?.[0].body).toEqual({
+    qfe_offset_hpa: 0.35,
+    qnh_offset_hpa: 0.2,
+    sea_level_offset_hpa: 1,
+    total_correction_hpa: 0,
   });
 });

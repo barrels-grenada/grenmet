@@ -19,7 +19,7 @@ from src.feature_flags import service as flag_service
 from src.feature_flags.keys import AVIATIONMET_PLAIN_SUMMARY
 from src.feature_flags.models import FeatureFlag
 from src.utils.datetime import utc_now
-from tests.aviationmet.test_gmspro_tafs import _issuer_is
+from tests.aviationmet.test_gmspro_tafs import _begin, _issuer_is
 from tests.aviationmet.test_taf import _issued
 from tests.aviationmet.test_warning_routes import _world
 
@@ -96,6 +96,7 @@ async def test_off_by_default_returns_the_raw_reports_and_no_summary(
     world = await _world(db_async)
     _issuer_is(monkeypatch, world)
     await _issued(async_client, world)
+    await _begin(db_async)
 
     response = await async_client.get(URL)  # no authentication
 
@@ -122,6 +123,7 @@ async def test_flag_on_without_a_key_stays_off(
     world = await _world(db_async)
     _issuer_is(monkeypatch, world)
     await _issued(async_client, world)
+    await _begin(db_async)
     body = (await async_client.get(URL)).json()
     assert body["summary"] is None
     assert body["summary_status"] == "off"
@@ -143,6 +145,7 @@ async def test_on_returns_the_summary_beside_the_official_reports(
     world = await _world(db_async)
     _issuer_is(monkeypatch, world)
     await _issued(async_client, world)
+    await _begin(db_async)
 
     # The read returns the reports at once and queues the summary: no model call.
     pending = (await async_client.get(URL)).json()
@@ -222,6 +225,7 @@ async def test_a_fault_in_the_summary_never_hides_the_reports(
     world = await _world(db_async)
     _issuer_is(monkeypatch, world)
     await _issued(async_client, world)
+    await _begin(db_async)
     response = await async_client.get(URL)
     assert response.status_code == 200
     body = response.json()

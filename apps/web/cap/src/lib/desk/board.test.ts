@@ -164,6 +164,31 @@ describe("alerts awaiting review that are older than the lists", () => {
     }
   });
 
+  it("leave out a Cancel message that is approved but not published", () => {
+    const approved = {
+      ...cancel,
+      lifecycle_state: "APPROVED" as const,
+      published_at: null,
+    };
+    const inForce = deskAlert({
+      id: "id-live",
+      identifier: "gms-old",
+      lifecycle_state: "PUBLISHED",
+    });
+    // In the list of its stage, or older than that list: one card under Approved.
+    for (const list of [[approved], []]) {
+      const sections = boardSections(
+        [[[]], [[]], [list], [[inForce]], [[], []]],
+        NOW,
+        undefined,
+        [approved]
+      );
+      expect(sections[2]?.alerts).toEqual([approved]);
+      expect(sections[4]?.alerts).toEqual([]);
+      expect(sections[4]?.marks).toEqual({});
+    }
+  });
+
   it("leave the other stages alone", () => {
     const draft = deskAlert({ id: "id-draft", review_pending: true });
     const sections = boardSections([], NOW, undefined, [draft]);
@@ -273,6 +298,41 @@ describe("cardSeverity", () => {
       words: "Severity not stated",
     });
     expect(cardSeverity(deskAlert({ info: [] })).level).toBe("not-stated");
+  });
+
+  it("does not name a part that is over beside an All Clear", () => {
+    const now = new Date("2026-11-01T18:00:00Z");
+    const clear = deskInfo({ response_types: ["AllClear"] });
+    const over = deskInfo({
+      expires: "2026-11-01T17:00:00Z",
+      id: "i2",
+      severity: "Extreme",
+    });
+    const words = (...info: ReturnType<typeof deskInfo>[]) =>
+      cardSeverity(deskAlert({ info }), now).words;
+    expect(words(clear, over)).toBe("All clear");
+    const runs = deskInfo({ id: "i3", severity: "Moderate" });
+    expect(words(clear, over, runs)).toBe(
+      "All clear; another part: Yellow · Be aware"
+    );
+  });
+
+  it("never names the colour of an All Clear, which warns of nothing", () => {
+    // The fixture's parts run until the next day.
+    const now = new Date("2026-11-01T18:00:00Z");
+    const clear = deskInfo({ response_types: ["AllClear"] });
+    expect(cardSeverity(deskAlert({ info: [clear] }))).toEqual({
+      level: "all-clear",
+      words: "All clear",
+    });
+    const warns = deskInfo({ id: "i2", severity: "Severe" });
+    expect(cardSeverity(deskAlert({ info: [clear, warns] }), now)).toEqual({
+      level: "be-prepared",
+      words: "All clear; another part: Orange · Be prepared",
+    });
+    expect(cardSeverity(deskAlert({ info: [warns, clear] })).words).toBe(
+      "Orange · Be prepared"
+    );
   });
 });
 

@@ -228,12 +228,12 @@ def render_leave_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes:
             ),
         ),
         (
-            "TYPE OF LEAVE OF ABSENCE",
+            "Type of leave",
             forms.fields(
                 ("Type of leave (tick one)", leave_type, 6),
                 (
                     "Professional appointment (Bank / Medical / Legal / Dental)",
-                    value("professional_appointment_subtype"),
+                    forms.plain(form.get("professional_appointment_subtype")),
                     3,
                 ),
                 (
@@ -251,7 +251,7 @@ def render_leave_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes:
             ),
         ),
         (
-            "APPROVAL",
+            "Approval",
             forms.fields(
                 (
                     "Acting appointment required",
@@ -259,8 +259,9 @@ def render_leave_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes:
                     2,
                 ),
                 ("Acting officer", value("acting_officer_name"), 2),
-                ("Decision", "" if blank else "See approval workflow", 2),
+                ("Decision", forms.yes_no(None) if blank else forms.NOT_HERE, 2),
                 ("Comments", value("head_of_dept_comments"), 6),
+                *((("Reasons", "", 6),) if blank else ()),
             )
             + forms.signatures(
                 forms.signed_row(
@@ -277,7 +278,7 @@ def render_leave_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes:
             ),
         ),
         (
-            "HUMAN RESOURCES DEPT. OFFICIAL ONLY",
+            "For Human Resources only",
             forms.fields(
                 (
                     "Previous balance / Days requested / New balance",
@@ -338,7 +339,7 @@ def render_absentee_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> byte
             ),
         ),
         (
-            "CHECK REASON",
+            "Reason",
             forms.note(
                 "The above employee was absent from work on the above date for the reason checked:"
             )
@@ -370,9 +371,10 @@ def render_absentee_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> byte
                 ),
                 (
                     "Review status",
-                    "Approval is recorded separately in the workflow.",
+                    forms.yes_no(None) if blank else forms.NOT_HERE,
                     3,
                 ),
+                *((("Reasons", "", 6),) if blank else ()),
             )
             + forms.note(
                 "Please note: A reason must be provided by the employee for uncertified sick or illness on the job and documented on the form. Complete one report for each date of absence and submit it for supervisor review."
@@ -448,16 +450,26 @@ def render_shift_exchange_pdf(snapshot: DocumentSnapshot, image: bytes | None) -
             ),
         ),
         (
-            "Supervisor’s Recommendation",
-            forms.note("Yes / No and reasons are recorded in the approval workflow.")
+            "Supervisor’s recommendation",
+            (
+                forms.fields(("Recommended", forms.yes_no(None), 6), ("Reasons", "", 6))
+                if blank
+                else forms.note(
+                    "Yes / No and reasons are recorded in the approval workflow."
+                )
+            )
             + forms.signatures(
                 forms.other_row("Supervisor", form.get("supervisor_name"), blank=blank)
             ),
         ),
         (
-            "For Official Use Only",
-            forms.note(
-                "Approved: Yes / No · If No, reasons are recorded in the workflow."
+            "For official use only",
+            (
+                forms.fields(("Approved", forms.yes_no(None), 6), ("Reasons", "", 6))
+                if blank
+                else forms.note(
+                    "Approved: Yes / No · If No, reasons are recorded in the workflow."
+                )
             )
             + forms.signatures(
                 forms.other_row("Signature: Manager of Department", blank=blank),
@@ -517,6 +529,16 @@ def _sheet(
 
 
 _HIDDEN = {"workflow_instance_id", "created_at", "updated_at"}
+# Fields of a record that hold stored codes rather than what somebody typed.
+_CODES = {
+    "status",
+    "leave_type",
+    "swap_type",
+    "action_requested",
+    "personnel_status",
+    "professional_appointment_subtype",
+    "submission_mode",
+}
 
 
 def _label(key: str) -> str:
@@ -530,6 +552,8 @@ def _shown(key: str, value: object) -> str:
         return forms.day(value)
     if key.endswith("_at"):
         return forms.moment(value)
+    if key in _CODES:
+        return forms.plain(value)
     return forms.text(value)
 
 
@@ -602,7 +626,7 @@ def render_record_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes:
         snapshot,
         image,
         title=TITLES[snapshot["entity_type"]],
-        form_name="GAA form",
+        form_name=f"GAA {TITLES[snapshot['entity_type']].lower()}",
         sections=sections,
         organisation=snapshot["organisation"],
         reference_label="Document reference",

@@ -55,7 +55,7 @@ FORMS: dict[str, tuple[dict[str, object], list[str]]] = {
             "Employee Name",
             "Employee request for leave (days)",
             "1 February 2027 / 12 February 2027",
-            "TYPE OF LEAVE OF ABSENCE",
+            "Type of leave",
             "X Annual Vacation",
             "Maternity Leave",
             "Professional Appointment",
@@ -64,7 +64,7 @@ FORMS: dict[str, tuple[dict[str, object], list[str]]] = {
             "Jury Duty (provisional)",
             "Other",
             "Professional appointment (Bank / Medical / Legal / Dental)",
-            "DENTAL",
+            "Dental",
             "Other / jury duty — state reason or summons reference",
             "Family visit",
             "Salary in advance",
@@ -74,13 +74,13 @@ FORMS: dict[str, tuple[dict[str, object], list[str]]] = {
             "Acting appointment required",
             "Sample Colleague",
             "Decision",
-            "See approval workflow",
+            "Not on this copy",
             "Cover arranged",
             "Sample Supervisor",
             "Department Manager",
             "Divisional Director of Operations",
             "CEO",
-            "HUMAN RESOURCES DEPT. OFFICIAL ONLY",
+            "For Human Resources only",
             "Previous balance / Days requested / New balance",
             "Expected return to work",
             "15 February 2027",
@@ -109,9 +109,9 @@ FORMS: dict[str, tuple[dict[str, object], list[str]]] = {
             "Name / signature of requesting employee",
             "Name of employee agreeing to the change",
             "Submitted (Grenada local time)",
-            "Supervisor’s Recommendation",
+            "Supervisor’s recommendation",
             "Yes / No and reasons are recorded in the approval workflow.",
-            "For Official Use Only",
+            "For official use only",
             "Approved: Yes / No · If No, reasons are recorded in the workflow.",
             "Signature: Manager of Department",
             "Human Resource Department: Signature",
@@ -133,7 +133,7 @@ FORMS: dict[str, tuple[dict[str, object], list[str]]] = {
             "Expected shift / Absence from — to",
             "M / 06:00 — 14:00",
             "The above employee was absent from work on the above date for the reason checked:",
-            "CHECK REASON",
+            "2. Reason",
             "X Uncertified Sick",
             "Illness (family member)",
             "Illness on the Job",
@@ -143,7 +143,6 @@ FORMS: dict[str, tuple[dict[str, object], list[str]]] = {
             "Reported by",
             "Submitted (Grenada local time)",
             "Review status",
-            "Approval is recorded separately in the workflow.",
             "Supervisor",
             "Department Manager",
             "Please note: A reason must be provided by the employee for uncertified sick or illness on the job and documented on the form. Complete one report for each date of absence and submit it for supervisor review.",
@@ -168,7 +167,7 @@ FORMS: dict[str, tuple[dict[str, object], list[str]]] = {
         },
         [
             "PARKING ACCESS APPLICATION",
-            "AIRPORT SECURITY",
+            "Airport security",
             "Application date: 1 February 2027",
             "Company name",
             "Employee name",
@@ -187,13 +186,13 @@ FORMS: dict[str, tuple[dict[str, object], list[str]]] = {
             "Other",
             "Applicant / reporter",
             "Company authorizing / department head",
-            "DECAL ISSUANCE",
+            "Decal issuance",
             "Decal number",
             "Received by (print name)",
             "Valid from",
             "Valid to",
             "Date issued",
-            "AIRPORT USE ONLY",
+            "Airport use only",
             "Authorizing Security Manager: recorded through the configured approval workflow.",
             "Request processed by / date: recorded with decal issuance. No recipient signature is implied by a printed name.",
         ],
@@ -227,27 +226,27 @@ FORMS: dict[str, tuple[dict[str, object], list[str]]] = {
             "DAILY AIRPORT STATUS REPORT",
             "Absenteeism",
             "Comments on operational areas which may affect the status or efficiency of the airport. Dates refer to the local shift start; scheduled staffing is not proof of attendance.",
-            "PERSONNEL",
+            "Personnel",
             "Have all persons scheduled for the shift reported on time?",
             "Has this affected the status / efficiency of your operations?",
-            "EQUIPMENT",
+            "Equipment",
             "Is all equipment under your jurisdiction operational?",
             "Unconfirmed",
             "Action taken to remedy the situation:",
             "Technician called",
             "Have all incident / accident reports been prepared and submitted to management?",
             "Operational status comments:",
-            "SHIFT PERSONNEL",
+            "Shift personnel",
             "Reported status",
             "Arrival",
             "Departure",
-            "ON_TIME",
+            "On time",
             "Tower",
             "Report submitted by:",
             "Submission date:",
             "Supervisor’s signature / date",
             "Manager’s signature / date",
-            "Signed submissions preserve the submitted values. Approval evidence is retained in the workflow.",
+            "Signed submissions preserve the submitted values.",
         ],
     ),
     "timesheet": (
@@ -271,7 +270,7 @@ FORMS: dict[str, tuple[dict[str, object], list[str]]] = {
             ],
         },
         [
-            "Official Time Sheet",
+            "OFFICIAL TIME SHEET",
             "Period start",
             "14 February 2027",
             "Roster hours",
@@ -357,16 +356,48 @@ def test_filled_form_is_one_page_with_every_field_and_statement(sheets, kind, si
     assert ("Signed in Barrels HR" in whole(document)) is signed
 
 
+# The form's own questions, statements and headings; none reports a decision.
+PRINTED = (
+    "Approved: Yes / No · If No, reasons are recorded in the workflow.",
+    "Yes / No and reasons are recorded in the approval workflow.",
+    "Authorizing Security Manager: recorded through the configured approval workflow.",
+    "Request processed by / date: recorded with decal issuance.",
+    "3. Approval",
+    "Recorded fee",
+    "Recorded work h",
+)
+
+CODE = r"\b[A-Z]+_[A-Z_]+\b"
+
+
+@pytest.mark.parametrize("kind", list(FORMS))
+def test_no_form_prints_a_stored_code(sheets, kind):
+    codes = {"status": "IN_REVIEW", "action_requested": "ANNUAL_RENEWAL"}
+    form = {**codes, **FORMS[kind][0]}
+    service.render_pdf(snapshot(kind, form, signed=True), signature())
+
+    assert not re.search(CODE, whole(sheets[-1]))
+
+
+def test_weekly_timesheet_prints_no_stored_code(sheets):
+    render_week_pdf(week(1))
+
+    assert not re.search(CODE, whole(sheets[-1]))
+    assert "NOT SUBMITTED" not in whole(sheets[-1])
+
+
 @pytest.mark.parametrize("kind", list(FORMS))
 def test_no_wording_claims_an_approval_that_the_copy_does_not_hold(sheets, kind):
     form, _ = FORMS[kind]
     service.render_pdf(snapshot(kind, form, signed=True), signature())
 
     words = whole(sheets[-1])
-    words = words.replace("Approved: Yes / No", "")  # the form's own question
-    assert not re.search(r"\b(approved|agreed|authorised)\b", words, re.IGNORECASE)
+    for printed_on_the_form in PRINTED:
+        words = words.replace(printed_on_the_form, "")
+    suggests = r"\b(approved|approval|agreed|accepted|granted|recorded|see)\b"
+    assert not re.search(suggests, words, re.IGNORECASE)
     if kind != "timesheet":
-        assert "Recorded in Barrels HR" in words
+        assert "Not on this copy" in words
 
 
 def test_a_stored_agreement_is_shown(sheets):
@@ -392,11 +423,15 @@ def test_blank_form_is_one_page_to_write_on(sheets, kind):
         "Sample",
         "Draft",
         "Signed in Barrels HR",
-        "Recorded in Barrels HR",
+        "Not on this copy",
+        "workflow",
         "Unconfirmed",
     ):
         assert claim not in words
     assert not re.search(r"\bX\b", words), "a blank form has no ticked box"
+    if kind in {"leave_request", "shift_swap", "absentee_report", "parking_permit"}:
+        assert "Yes No" in words
+        assert "Reasons" in words
 
 
 @pytest.mark.parametrize("kind", list(FORMS))
@@ -477,14 +512,14 @@ def test_weekly_timesheet_is_one_landscape_page_with_its_pay_notes(sheets):
     assert document.pages[0].width > document.pages[0].height
     words = squeezed(whole(document))
     for wording in (
-        "Weekly Shift Timesheet",
+        "WEEKLY SHIFT TIMESHEET",
         "Sunday 31 January 2027 through Saturday 6 February 2027",
         "Grenada local time",
         "Sample <Employee>",
         "1 February 2027",
         "06:00",
         "14:00",
-        "NOT SUBMITTED",
+        "Not submitted",
         "Supervisor-approved work: 0 hours. All recorded work: 37.50 hours.",
         "Each shift is reviewed separately. Pending, returned, rejected or cancelled records are excluded from the approved total.",
         "Overnight shifts remain with their scheduled start date; D attendance is counted once.",

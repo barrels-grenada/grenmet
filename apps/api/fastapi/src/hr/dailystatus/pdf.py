@@ -25,7 +25,7 @@ def render_status_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes:
         rows = [
             [
                 forms.text(entry.get("employee_name") or entry.get("user_id")),
-                forms.text(entry.get("personnel_status")),
+                forms.plain(entry.get("personnel_status")),
                 forms.text(entry.get("arrival_time")),
                 forms.text(entry.get("departure_time")),
                 forms.text(entry.get("notes")),
@@ -50,7 +50,7 @@ def render_status_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes:
             ),
         ),
         (
-            "PERSONNEL",
+            "Personnel",
             forms.fields(
                 question(
                     "Have all persons scheduled for the shift reported on time?",
@@ -65,7 +65,7 @@ def render_status_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes:
             ),
         ),
         (
-            "EQUIPMENT",
+            "Equipment",
             forms.fields(
                 question(
                     "Is all equipment under your jurisdiction operational?",
@@ -86,7 +86,7 @@ def render_status_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes:
             ),
         ),
         (
-            "SHIFT PERSONNEL",
+            "Shift personnel",
             forms.table(
                 ("Employee", "Reported status", "Arrival", "Departure", "Notes"),
                 rows,
@@ -112,9 +112,7 @@ def render_status_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes:
                 ),
                 forms.other_row("Manager’s signature / date", blank=blank),
             )
-            + forms.note(
-                "Signed submissions preserve the submitted values. Approval evidence is retained in the workflow."
-            ),
+            + forms.note("Signed submissions preserve the submitted values."),
         ),
     )
     return _sheet(

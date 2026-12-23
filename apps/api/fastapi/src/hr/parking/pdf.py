@@ -44,7 +44,7 @@ def render_parking_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes
         )
     sections = (
         (
-            "AIRPORT SECURITY",
+            "Airport security",
             forms.fields(
                 ("Company name", value("company_name"), 3),
                 ("Department", value("department_name"), 3),
@@ -85,7 +85,7 @@ def render_parking_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes
             ),
         ),
         (
-            "DECAL ISSUANCE",
+            "Decal issuance",
             forms.fields(
                 ("Decal number", value("decal_number"), 3),
                 ("Received by (print name)", value("received_by"), 3),
@@ -95,12 +95,17 @@ def render_parking_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes
             ),
         ),
         (
-            "AIRPORT USE ONLY",
-            forms.note(
-                "Authorizing Security Manager: recorded through the configured approval workflow."
-            )
-            + forms.note(
-                "Request processed by / date: recorded with decal issuance. No recipient signature is implied by a printed name."
+            "Airport use only",
+            (
+                forms.fields(("Approved", forms.yes_no(None), 6), ("Reasons", "", 6))
+                + forms.note("No recipient signature is implied by a printed name.")
+                if blank
+                else forms.note(
+                    "Authorizing Security Manager: recorded through the configured approval workflow."
+                )
+                + forms.note(
+                    "Request processed by / date: recorded with decal issuance. No recipient signature is implied by a printed name."
+                )
             )
             + forms.signatures(
                 forms.other_row("Authorizing Security Manager", blank=blank),
@@ -113,7 +118,7 @@ def render_parking_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes
         snapshot,
         image,
         title="PARKING ACCESS APPLICATION",
-        form_name="GAA • Parking access application",
+        form_name="GAA parking access application",
         date_label="Application date",
         date_value=form.get("created_at")
         or snapshot["signed_at"]

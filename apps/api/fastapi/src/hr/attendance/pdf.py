@@ -25,13 +25,15 @@ def _row(shift: AttendanceShiftPublic) -> list[str]:
         return forms.moment(value) or "—"
 
     availability = (
-        shift.availability.value.replace("_", " ")
+        forms.plain(shift.availability.value)
         if shift.availability.value != "SCHEDULED"
         else ""
     )
     review = "<br>".join(
         (
-            shift.review_status.value if shift.review_status else "NOT SUBMITTED",
+            forms.plain(shift.review_status.value)
+            if shift.review_status
+            else "Not submitted",
             forms.text(shift.reviewer_name),
             forms.moment(shift.reviewed_at),
         )
@@ -87,7 +89,10 @@ def render_week_pdf(week: AttendanceWeekPublic | None) -> bytes:
         form_name="GAA weekly timesheet",
         state="Recorded in Barrels HR" if week else "Blank form",
         meta=(
-            ("Week", f"Sunday {start} through Saturday {end}"),
+            (
+                "Week",
+                f"Sunday {start or forms.WRITE_HERE} through Saturday {end or forms.WRITE_HERE}",
+            ),
             ("Time", "Grenada local time"),
         ),
         sections=sections,

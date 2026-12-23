@@ -25,6 +25,18 @@ SignatureRow = tuple[str, str, str, str]
 """Role (plain), name, signature or decision, date (all three escaped HTML)."""
 
 
+NOT_HERE = "Not on this copy"
+"""Printed where this copy holds no decision."""
+_LATER = "Decisions made after this was sent in are kept in Barrels HR."
+_LATER_HERE = "<!--later-decisions-->"
+WRITE_HERE = '<span class="write-line"></span>'
+
+
+def plain(code: object) -> str:
+    """A stored code in plain words: ON_TIME reads "On time"."""
+    return text(code).replace("_", " ").capitalize()
+
+
 def text(value: object) -> str:
     return "" if value is None or value == "" else escape(str(value))
 
@@ -143,15 +155,17 @@ def other_row(
     """Somebody who has not signed this copy. Only a stored decision is shown."""
     if blank:
         return (role, "", "", "")
-    return (role, text(name), decision or "Recorded in Barrels HR", day(when))
+    return (role, text(name), decision or NOT_HERE, day(when))
 
 
 def signatures(*rows: SignatureRow) -> str:
-    return table(
+    later = _LATER_HERE if any(row[2] == NOT_HERE for row in rows) else ""
+    ruled = table(
         ("Role", "Name", "Signature or decision", "Date (Grenada)"),
         [(escape(role), name, mark, when) for role, name, mark, when in rows],
         widths=(28, 24, 28, 20),
     ).replace('class="data"', 'class="data sign"')
+    return ruled + later
 
 
 def note(statement: str) -> str:
@@ -181,6 +195,7 @@ def _style(size: float, space: float, landscape: bool, footer: tuple[str, str]) 
     header strong {{ display: block; font-size: 11pt; color: #1b2a4a; }}
     h1 {{ font-size: {10.5 + 3 * space}pt; color: #1b2a4a; margin: {space}mm 0 0; }}
     .meta {{ font-size: 7.5pt; color: #374151; }} .meta span {{ margin-right: 8mm; }}
+    .write-line {{ display: inline-block; width: 45mm; height: 4mm; border-bottom: 0.25mm solid #111827; }}
     .draft {{ font-size: 11pt; font-weight: 700; text-align: center; border: 0.5mm solid #111827; }}
     h2 {{ break-after: avoid; font-size: 8.5pt; color: #fff; background: #1b2a4a; padding: {0.4 + 0.6 * space}mm 2.4mm; margin: {0.5 + 4 * space}mm 0 0; }}
     table {{ border-collapse: collapse; width: 100%; table-layout: fixed; }}
@@ -227,14 +242,20 @@ def render(
     <td class="logo"><img alt="Maurice Bishop International Airport" src="{airport}"></td>
     <td><strong>GRENADA AIRPORTS AUTHORITY</strong>
     <div>Maurice Bishop International Airport · St. George’s, Grenada, West Indies · (Established 1985)</div>
-    {subtitle}<h1>{escape(title)}</h1></td>
+    {subtitle}<h1>{escape(title.upper())}</h1></td>
     <td class="logo"><img alt="Grenada coat of arms" src="{crest}"></td></tr></table></header>"""
-    line = "".join(f"<span>{escape(label)}: {value}</span> " for label, value in meta)
+    line = "".join(
+        f"<span>{escape(label)}: {value or WRITE_HERE}</span> " for label, value in meta
+    )
     banner = '<p class="draft">Draft, not signed</p>' if draft else ""
     body = "".join(
         f"<h2>{number}. {escape(heading)}</h2>{content}"
         for number, (heading, content) in enumerate(sections, 1)
     )
+    # Said once, under the last table that has an open row.
+    before, found, after = body.rpartition(_LATER_HERE)
+    if found:
+        body = before.replace(_LATER_HERE, "") + note(_LATER) + after
     for size, space in _SIZES:
         style = _style(size, space, landscape, (form_name, state))
         document = HTML(

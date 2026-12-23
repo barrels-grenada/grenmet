@@ -46,8 +46,6 @@ export type Criterion = {
    * @default false
    */
   allow_not_applicable?: boolean;
-  /**
-   * @default 'medium'
-   */
-  severity?: Severity;
+  severity?: Severity | null;
+  fault_label?: string | null;
 };

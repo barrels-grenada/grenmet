@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { inspectionConflictSchema } from "./inspectionConflictSchema.js";
 import { planCreateSchema } from "./planCreateSchema.js";
 import { planPublicSchema } from "./planPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -47,10 +48,10 @@ export const inspectionsCreatePlanStatus403Schema = apiErrorSchema;
 export const inspectionsCreatePlanStatus404Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * InspectionConflict
+ * A 409. ``code`` says which; the other fields belong to that code.
  */
-export const inspectionsCreatePlanStatus409Schema = apiErrorSchema;
+export const inspectionsCreatePlanStatus409Schema = inspectionConflictSchema;
 
 /**
  * ValidationErrorResponse

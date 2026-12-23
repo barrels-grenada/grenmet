@@ -4,6 +4,11 @@
  */
 
 export type CorrectionCreate = {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  client_key: string;
   criterion_key?: string | null;
   /**
    * @minLength 1

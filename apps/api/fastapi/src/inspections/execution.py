@@ -28,9 +28,11 @@ from .models import (
     InspectionStatus,
     Plan,
     PlanPeriod,
+    Severity,
     SubjectKind,
     Template,
     TemplateVersion,
+    VersionStatus,
 )
 from .schedule import occurrences
 from .schemas import (
@@ -46,6 +48,7 @@ from .schemas import (
     InspectionDetail,
     InspectionPublic,
     InspectionStart,
+    OpenFinding,
     Section,
     Subject,
 )
@@ -144,8 +147,26 @@ async def _shown_version(
     if began < version.published_at - slack or (
         retired_at is not None and began >= retired_at + slack
     ):
-        raise InspectionConflictError("This version was not published at that time")
+        raise await _version_changed(session, template_id, version)
     return version
+
+
+async def _version_changed(
+    session: AsyncSession, template_id: str, shown: TemplateVersion
+) -> InspectionConflictError:
+    current = await service.version_of(session, template_id, VersionStatus.PUBLISHED)
+    assert current is not None  # a retired version has a successor
+
+    def points(version: TemplateVersion) -> set[str]:
+        return {c["key"] for s in version.sections for c in s["criteria"]}
+
+    return InspectionConflictError(
+        "This version was not published at that time",
+        "version_changed",
+        version=current.number,
+        points_added=len(points(current) - points(shown)),
+        points_removed=len(points(shown) - points(current)),
+    )
 
 
 async def started_with(
@@ -193,10 +214,13 @@ async def start(
     version = await _shown_version(session, template.id, body)
     subject = body.subject
     values = body.model_dump(exclude={"subject", "template_version"})
+    now = utc_now()
+    earliest = None
     if body.plan_id:
         plan, (due, late_after, missed_after) = await _plan_due(
             session, organisation_id, body
         )
+        earliest = due - EARLY_START
         values.update(
             due_at=due,
             late_after=late_after,
@@ -207,7 +231,8 @@ async def start(
         organisation_id=organisation_id,
         template_version_id=version.id,
         started_by=user_id,
-        started_at=utc_now(),
+        started_at=now,
+        began_at=_plausible(body.client_started_at, earliest, now) or now,
         status=InspectionStatus.IN_PROGRESS.value,
         subject_kind=subject.kind.value if subject else None,
         subject_reference=subject.reference if subject else None,
@@ -222,10 +247,31 @@ async def start(
         # The same key arrived twice at once, or another start took the due time.
         if existing := await started_with(session, organisation_id, body.client_key):
             return await _same_start(session, existing, body)
+        taken = await session.scalar(
+            select(Inspection).where(
+                Inspection.organisation_id == organisation_id,
+                Inspection.plan_id == inspection.plan_id,
+                Inspection.due_at == inspection.due_at,
+            )
+        )
         raise InspectionConflictError(
-            "That inspection has already been started"
+            "That inspection has already been started",
+            "already_started",
+            inspection_id=taken.id if taken else None,
+            started_by=str(taken.started_by) if taken else None,
         ) from exc
     return inspection
+
+
+def _plausible(
+    claimed: datetime | None, earliest: datetime | None, now: datetime
+) -> datetime | None:
+    """The phone's time, unless it is in the future or before ``earliest``."""
+    if claimed is None or claimed > now + CLOCK_SLACK:
+        return None
+    if earliest is not None and claimed < earliest:
+        return None
+    return min(claimed, now)
 
 
 def _evaluate(criterion: Criterion, body: AnswerSend) -> AnswerResult:
@@ -305,11 +351,12 @@ async def answer(
             raise InspectionConflictError("This client_key sent a different answer")
         return sent
     if inspection.status == InspectionStatus.FINISHED.value:
-        raise InspectionConflictError("This inspection is finished")
+        raise InspectionConflictError("This inspection is finished", "finished")
     criterion = (await _criteria(session, inspection)).get(body.criterion_key)
     if criterion is None:
         raise AppValidationError("The checklist has no such criterion")
     result = _evaluate(criterion, body)
+    await _check_fault(session, organisation_id, criterion, result, body)
     now = utc_now()
     row = Answer(
         organisation_id=organisation_id,
@@ -319,7 +366,8 @@ async def answer(
         photo_ids=await findings.keep_photos(session, organisation_id, body.photo_ids),
         answered_by=user_id,
         received_at=now,
-        **body.model_dump(exclude={"result", "photo_ids"}),
+        severity=body.severity.value if body.severity else None,
+        **body.model_dump(exclude={"result", "photo_ids", "severity"}),
     )
     session.add(row)
     try:
@@ -327,7 +375,113 @@ async def answer(
     except IntegrityError as exc:
         # The same key raced to another inspection.
         raise InspectionConflictError("This client_key is already in use") from exc
+    if result is AnswerResult.FAIL and row.known_finding_id is None:
+        await _raise_at_once(session, inspection, criterion, row)
     return row
+
+
+async def _check_fault(
+    session: AsyncSession,
+    organisation_id: str,
+    criterion: Criterion,
+    result: AnswerResult,
+    body: AnswerSend,
+) -> None:
+    extras = (body.severity, body.immediate_action, body.location, body.latitude)
+    if result is not AnswerResult.FAIL:
+        if (
+            body.raise_now
+            or body.known_finding_id
+            or any(v is not None for v in extras)
+        ):
+            raise AppValidationError("Only a failing answer describes a fault")
+        return
+    if (
+        body.severity is not None
+        and criterion.severity is not None
+        and _below(body.severity, criterion.severity)
+        and body.severity_reason is None
+    ):
+        raise AppValidationError(
+            f"A level below {criterion.severity.value} needs severity_reason"
+        )
+    if body.known_finding_id is not None:
+        await findings.get_finding(session, organisation_id, body.known_finding_id)
+
+
+def _below(one: Severity, other: Severity) -> bool:
+    order = list(Severity)
+    return order.index(one) < order.index(other)
+
+
+def _level(criterion: Criterion, row: Answer) -> Severity:
+    if row.severity is not None:
+        return Severity(row.severity)
+    return criterion.severity or Severity.MEDIUM
+
+
+async def _finding_of(
+    session: AsyncSession, inspection_id: str, criterion_key: str
+) -> Finding | None:
+    found: Finding | None = await session.scalar(
+        select(Finding).where(
+            Finding.inspection_id == inspection_id,
+            Finding.criterion_key == criterion_key,
+        )
+    )
+    return found
+
+
+def _add_finding(
+    session: AsyncSession,
+    inspection: Inspection,
+    criterion: Criterion,
+    row: Answer,
+) -> None:
+    level = _level(criterion, row)
+    finding = Finding(
+        organisation_id=inspection.organisation_id,
+        inspection_id=inspection.id,
+        criterion_key=criterion.key,
+        title=criterion.fault_label or criterion.label,
+        description=row.note or "",
+        severity=level.value,
+        location=row.location or inspection.location,
+        latitude=row.latitude if row.latitude is not None else inspection.latitude,
+        longitude=row.longitude if row.longitude is not None else inspection.longitude,
+        immediate_action=row.immediate_action,
+        photo_ids=row.photo_ids,
+        status=FindingStatus.OPEN.value,
+        raised_by=row.answered_by,
+    )
+    if criterion.severity is not None and _below(level, criterion.severity):
+        finding.severity_lowered_from = criterion.severity.value
+        finding.severity_lowered_by = row.answered_by
+        finding.severity_lowered_at = utc_now()
+        finding.severity_lower_reason = row.severity_reason
+    session.add(finding)
+
+
+def _add_photos(finding: Finding, photo_ids: list[str]) -> None:
+    finding.photo_ids = list(dict.fromkeys([*finding.photo_ids, *photo_ids]))
+
+
+async def _raise_at_once(
+    session: AsyncSession,
+    inspection: Inspection,
+    criterion: Criterion,
+    row: Answer,
+) -> None:
+    """An urgent fault does not wait for the signature. One finding a point."""
+    existing = await _finding_of(session, inspection.id, criterion.key)
+    if existing is not None:
+        _add_photos(existing, row.photo_ids)
+        level = _level(criterion, row)
+        if _below(Severity(existing.severity), level):
+            existing.severity = level.value
+    elif row.raise_now or _level(criterion, row) is Severity.CRITICAL:
+        _add_finding(session, inspection, criterion, row)
+    await session.flush()
 
 
 async def current_answers(
@@ -364,13 +518,15 @@ async def set_paused(
         await session.flush()
 
 
-def _missing(criteria: dict[str, Criterion], given: dict[str, Answer]) -> list[str]:
+def _missing(
+    criteria: dict[str, Criterion], given: dict[str, Answer]
+) -> list[tuple[str, str]]:
     missing = []
     for key, criterion in criteria.items():
         row = given.get(key)
         if row is None:
             if criterion.required:
-                missing.append(f"{key} (answer)")
+                missing.append((key, "answer"))
             continue
         if row.result in _NOT_JUDGED:
             continue
@@ -382,7 +538,7 @@ def _missing(criteria: dict[str, Criterion], given: dict[str, Answer]) -> list[s
                 evidence is Evidence.ON_FAIL and row.result == AnswerResult.FAIL.value
             )
             if needed and not present:
-                missing.append(f"{key} ({what})")
+                missing.append((key, what))
     return missing
 
 
@@ -393,6 +549,7 @@ async def finish(
     user_id: uuid.UUID,
     signature_name: str,
     answer_keys: Sequence[str],
+    client_finished_at: datetime | None = None,
 ) -> None:
     """Sign and lock; each failed criterion becomes a finding. Again is a no-op.
 
@@ -405,9 +562,15 @@ async def finish(
     criteria = await _criteria(session, inspection)
     given = {a.criterion_key: a for a in await current_answers(session, inspection.id)}
     if {a.client_key for a in given.values()} != set(answer_keys):
-        raise InspectionConflictError("The answers are not the ones that were seen")
+        raise InspectionConflictError(
+            "The answers are not the ones that were seen", "answers_changed"
+        )
     if missing := _missing(criteria, given):
-        raise InspectionConflictError(f"Still needed: {', '.join(missing)}")
+        raise InspectionConflictError(
+            f"Still needed: {', '.join(f'{k} ({w})' for k, w in missing)}",
+            "still_needed",
+            needed=[{"criterion_key": k, "needs": w} for k, w in missing],
+        )
     failed = [
         key
         for key in criteria
@@ -415,34 +578,30 @@ async def finish(
     ]
     move_inspection(inspection, InspectionStatus.FINISHED)
     inspection.finished_by = user_id
-    inspection.finished_at = utc_now()
+    now = utc_now()
+    inspection.finished_at = now
+    inspection.client_finished_at = client_finished_at
+    inspection.ended_at = (
+        _plausible(client_finished_at, inspection.began_at, now) or now
+    )
     inspection.signature_name = signature_name
     results = [row.result for row in given.values()]
     inspection.not_answered = len(criteria) - len(results)
     inspection.not_applicable = results.count(AnswerResult.NOT_APPLICABLE.value)
     inspection.not_checked = results.count(AnswerResult.NOT_CHECKED.value)
+    inspection.failed_count = len(failed)
     judged = any(result not in _NOT_JUDGED for result in results)
     if failed:
         inspection.passed = False
     else:
         inspection.passed = True if judged and not inspection.not_checked else None
     for key in failed:
-        session.add(
-            Finding(
-                organisation_id=organisation_id,
-                inspection_id=inspection.id,
-                criterion_key=key,
-                title=criteria[key].label,
-                description=given[key].note or "",
-                severity=criteria[key].severity.value,
-                location=inspection.location,
-                latitude=inspection.latitude,
-                longitude=inspection.longitude,
-                photo_ids=given[key].photo_ids,
-                status=FindingStatus.OPEN.value,
-                raised_by=user_id,
-            )
-        )
+        row = given[key]
+        existing = await _finding_of(session, inspection.id, key)
+        if existing is not None:
+            _add_photos(existing, row.photo_ids)
+        elif row.known_finding_id is None:
+            _add_finding(session, inspection, criteria[key], row)
     await session.flush()
 
 
@@ -453,7 +612,20 @@ async def add_correction(
     user_id: uuid.UUID,
     body: CorrectionCreate,
 ) -> Correction:
-    inspection = await get_inspection(session, organisation_id, inspection_id)
+    inspection = await get_inspection(
+        session, organisation_id, inspection_id, lock=True
+    )
+    sent: Correction | None = await session.scalar(
+        select(Correction).where(
+            Correction.organisation_id == organisation_id,
+            Correction.client_key == body.client_key,
+        )
+    )
+    if sent is not None:
+        same = (sent.inspection_id, sent.criterion_key, sent.text)
+        if same != (inspection.id, body.criterion_key, body.text):
+            raise InspectionConflictError("This client_key sent another correction")
+        return sent
     if inspection.status != InspectionStatus.FINISHED.value:
         raise InspectionConflictError("Only a finished inspection takes a correction")
     if body.criterion_key is not None and body.criterion_key not in (
@@ -464,6 +636,7 @@ async def add_correction(
         organisation_id=organisation_id,
         inspection_id=inspection.id,
         criterion_key=body.criterion_key,
+        client_key=body.client_key,
         text=body.text,
         created_by=user_id,
     )
@@ -502,7 +675,7 @@ def public(
     result = None
     if inspection.passed is not None:
         result = AnswerResult.PASS if inspection.passed else AnswerResult.FAIL
-    computed = {"subject", "result", "template_name", "version"}
+    computed = {"subject", "result", "template_name", "version", "received_late"}
     return InspectionPublic.model_validate(
         {
             **{
@@ -514,7 +687,18 @@ def public(
             "result": result,
             "template_name": template_name,
             "version": version,
+            "received_late": _received_late(inspection),
         }
+    )
+
+
+def _received_late(inspection: Inspection) -> bool:
+    late = inspection.late_after
+    return bool(
+        late
+        and inspection.finished_at
+        and inspection.ended_at
+        and inspection.ended_at <= late < inspection.finished_at
     )
 
 
@@ -566,7 +750,40 @@ async def detail(
         replaced_answers=[answer_public(a, replaced=True) for a in replaced],
         findings=[findings.public(f) for f in raised],
         corrections=[correction_public(c) for c in corrections],
+        open_findings=await _open_findings(session, inspection),
     )
+
+
+async def _open_findings(
+    session: AsyncSession, inspection: Inspection
+) -> list[OpenFinding]:
+    rows = await session.scalars(
+        select(Finding)
+        .join(Inspection, Inspection.id == Finding.inspection_id)
+        .where(
+            Finding.organisation_id == inspection.organisation_id,
+            Finding.status.in_(findings.UNSOLVED),
+            Finding.criterion_key.is_not(None),
+            Inspection.template_id == inspection.template_id,
+            Inspection.id != inspection.id,
+            Inspection.location.is_not_distinct_from(inspection.location),
+            Inspection.subject_reference.is_not_distinct_from(
+                inspection.subject_reference
+            ),
+        )
+        .order_by(Finding.raised_at, Finding.id)
+        .limit(200)
+    )
+    return [
+        OpenFinding(
+            criterion_key=f.criterion_key or "",
+            finding_id=f.id,
+            title=f.title,
+            raised_at=f.raised_at,
+            work_order_number=f.work_order_number,
+        )
+        for f in rows
+    ]
 
 
 async def history(
@@ -578,6 +795,9 @@ async def history(
     status: InspectionStatus | None,
     subject_kind: SubjectKind | None,
     subject_reference: str | None,
+    date_from: date | None,
+    date_to: date | None,
+    started_by: uuid.UUID | None,
     viewer_id: uuid.UUID,
     sees_persons: bool,
     skip: int,
@@ -590,6 +810,13 @@ async def history(
         where.append(func.lower(Inspection.location) == location.strip().lower())
     if status is not None:
         where.append(Inspection.status == status.value)
+    if date_from is not None:
+        where.append(Inspection.began_at >= local_to_utc(date_from, time(0), GRENADA))
+    if date_to is not None:
+        end = local_to_utc(date_to + timedelta(days=1), time(0), GRENADA)
+        where.append(Inspection.began_at < end)
+    if started_by is not None:
+        where.append(Inspection.started_by == started_by)
     if subject_kind is not None:
         where.append(Inspection.subject_kind == subject_kind.value)
     if subject_reference is not None:

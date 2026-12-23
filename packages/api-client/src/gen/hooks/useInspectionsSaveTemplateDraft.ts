@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { inspectionsSaveTemplateDraft } from "../clients/inspectionsSaveTemplateDraft.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { TemplateDetail } from "../models/TemplateDetail.js";
 import type { TemplateDraftUpdate } from "../models/TemplateDraftUpdate.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -46,7 +47,7 @@ export function inspectionsSaveTemplateDraftMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsSaveTemplateDraftOptions,
@@ -79,7 +80,7 @@ export function useInspectionsSaveTemplateDraft<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | InspectionConflict
         | ValidationErrorResponse
       >,
       InspectionsSaveTemplateDraftOptions,
@@ -113,7 +114,7 @@ export function useInspectionsSaveTemplateDraft<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsSaveTemplateDraftOptions,
@@ -127,7 +128,7 @@ export function useInspectionsSaveTemplateDraft<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsSaveTemplateDraftOptions,
@@ -146,7 +147,7 @@ export function useInspectionsSaveTemplateDraft<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsSaveTemplateDraftOptions,

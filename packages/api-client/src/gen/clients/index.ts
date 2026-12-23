@@ -788,6 +788,7 @@ export { inspectionsListPlans } from "./inspectionsListPlans.js";
 export { inspectionsListTemplates } from "./inspectionsListTemplates.js";
 export { inspectionsOrderWork } from "./inspectionsOrderWork.js";
 export { inspectionsPublishTemplate } from "./inspectionsPublishTemplate.js";
+export { inspectionsReopenFinding } from "./inspectionsReopenFinding.js";
 export { inspectionsResultsByCriterion } from "./inspectionsResultsByCriterion.js";
 export { inspectionsSaveTemplateDraft } from "./inspectionsSaveTemplateDraft.js";
 export { inspectionsSendAnswer } from "./inspectionsSendAnswer.js";

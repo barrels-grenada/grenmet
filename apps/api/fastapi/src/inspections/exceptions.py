@@ -11,8 +11,10 @@ class InspectionNotFoundError(AppException):
 class InspectionConflictError(AppException):
     """A change the record's state refuses (409)."""
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, code: str | None = None, **data: object) -> None:
         super().__init__(message, status.HTTP_409_CONFLICT)
+        if code is not None:
+            self.extra = {"code": code, **data}
 
 
 class InspectionRepairerError(AppException):
@@ -23,6 +25,7 @@ class InspectionRepairerError(AppException):
             "The person who did the repair cannot mark it solved",
             status.HTTP_403_FORBIDDEN,
         )
+        self.extra = {"code": "repaired_by_you"}
 
 
 class InspectionRaiserError(AppException):

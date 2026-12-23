@@ -14,6 +14,7 @@ import { inspectionsSendAnswer } from "../clients/inspectionsSendAnswer.js";
 import type { AnswerPublic } from "../models/AnswerPublic.js";
 import type { AnswerSend } from "../models/AnswerSend.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type InspectionsSendAnswerOptions = {
@@ -48,7 +49,7 @@ export function inspectionsSendAnswerMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsSendAnswerOptions,
@@ -81,7 +82,7 @@ export function useInspectionsSendAnswer<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | InspectionConflict
         | ValidationErrorResponse
       >,
       InspectionsSendAnswerOptions,
@@ -115,7 +116,7 @@ export function useInspectionsSendAnswer<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsSendAnswerOptions,
@@ -129,7 +130,7 @@ export function useInspectionsSendAnswer<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsSendAnswerOptions,
@@ -148,7 +149,7 @@ export function useInspectionsSendAnswer<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsSendAnswerOptions,

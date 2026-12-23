@@ -253,6 +253,11 @@ class Inspection(Base):
     not_answered: Mapped[int | None]
     not_applicable: Mapped[int | None]
     not_checked: Mapped[int | None]
+    failed_count: Mapped[int | None]
+    #: The times lateness is judged by: the phone's when plausible, else arrival.
+    began_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+    client_finished_at: Mapped[datetime | None]
 
 
 class Answer(Base):
@@ -288,6 +293,14 @@ class Answer(Base):
     choice: Mapped[str | None] = mapped_column(String(80))
     note: Mapped[str | None] = mapped_column(Text)
     photo_ids: Mapped[list[str]] = mapped_column(JSONB)
+    severity: Mapped[str | None] = mapped_column(String(10))
+    severity_reason: Mapped[str | None] = mapped_column(Text)
+    immediate_action: Mapped[str | None] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(String(200))
+    latitude: Mapped[float | None]
+    longitude: Mapped[float | None]
+    raise_now: Mapped[bool] = mapped_column(default=False)
+    known_finding_id: Mapped[str | None] = mapped_column(String(40))
     answered_by: Mapped[uuid.UUID]
     client_time: Mapped[datetime]
     received_at: Mapped[datetime] = mapped_column(default=utc_now)
@@ -297,6 +310,7 @@ class Correction(Base):
     __tablename__ = "correction"
     __table_args__ = (
         _parent("inspection_id", "inspection"),
+        sa.UniqueConstraint("organisation_id", "client_key"),
         sa.Index(
             "correction_inspection_idx",
             "inspection_id",
@@ -313,6 +327,7 @@ class Correction(Base):
     organisation_id: Mapped[str] = _organisation()
     inspection_id: Mapped[str] = mapped_column(String(40))
     criterion_key: Mapped[str | None] = mapped_column(String(40))
+    client_key: Mapped[str] = mapped_column(String(100))
     text: Mapped[str] = mapped_column(Text)
     created_by: Mapped[uuid.UUID]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)

@@ -110884,11 +110884,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -111012,11 +111012,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -111242,11 +111242,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -111370,11 +111370,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -111706,6 +111706,57 @@
             }
           },
           {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "name": "started_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Started By"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -111909,11 +111960,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -112145,11 +112196,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -112273,11 +112324,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -112401,11 +112452,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -112529,11 +112580,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -113025,11 +113076,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -113143,11 +113194,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -113271,11 +113322,139 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionConflict"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inspections/org/findings/{finding_id}/not-solved": {
+      "post": {
+        "tags": [
+          "inspections"
+        ],
+        "summary": "Record that a repair did not solve the fault",
+        "description": "The finding is open again and work can be asked for anew.",
+        "operationId": "inspectionsReopenFinding",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "finding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[a-z]{3}_[0-9a-f]{16}$",
+              "title": "Finding Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindingNotSolved"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record's state refuses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -113399,11 +113578,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The record's state refuses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -116242,6 +116421,86 @@
             "type": "array",
             "title": "Photo Ids"
           },
+          "severity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Severity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "severity_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity Reason"
+          },
+          "immediate_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Immediate Action"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "raise_now": {
+            "type": "boolean",
+            "title": "Raise Now"
+          },
+          "known_finding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Finding Id"
+          },
           "answered_by": {
             "type": "string",
             "format": "uuid",
@@ -116270,6 +116529,14 @@
           "choice",
           "note",
           "photo_ids",
+          "severity",
+          "severity_reason",
+          "immediate_action",
+          "location",
+          "latitude",
+          "longitude",
+          "raise_now",
+          "known_finding_id",
           "answered_by",
           "client_time",
           "received_at"
@@ -116371,6 +116638,96 @@
             "type": "array",
             "maxItems": 10,
             "title": "Photo Ids"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Severity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "severity_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity Reason"
+          },
+          "immediate_action": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Immediate Action"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "raise_now": {
+            "type": "boolean",
+            "title": "Raise Now",
+            "default": false
+          },
+          "known_finding_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Finding Id"
           }
         },
         "type": "object",
@@ -135849,6 +136206,12 @@
       },
       "CorrectionCreate": {
         "properties": {
+          "client_key": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Client Key"
+          },
           "criterion_key": {
             "anyOf": [
               {
@@ -135870,6 +136233,7 @@
         },
         "type": "object",
         "required": [
+          "client_key",
           "text"
         ],
         "title": "CorrectionCreate"
@@ -136003,8 +136367,27 @@
             "default": false
           },
           "severity": {
-            "$ref": "#/components/schemas/Severity",
-            "default": "medium"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Severity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fault_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fault Label"
           }
         },
         "type": "object",
@@ -140675,6 +141058,21 @@
         ],
         "title": "FindingCreate"
       },
+      "FindingNotSolved": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note"
+        ],
+        "title": "FindingNotSolved"
+      },
       "FindingPage": {
         "properties": {
           "data": {
@@ -141109,6 +141507,22 @@
             ],
             "title": "Severity Reason"
           },
+          "photo_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Ids"
+          },
           "location": {
             "anyOf": [
               {
@@ -141155,6 +141569,18 @@
             "type": "array",
             "maxItems": 3000,
             "title": "Answer Keys"
+          },
+          "client_finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Finished At"
           }
         },
         "type": "object",
@@ -145726,6 +146152,101 @@
         "title": "IncidentWeatherSet",
         "description": "Leave ``report`` out to look the report up from Met Service observations\n(the METAR or SPECI nearest the incident's time). Send it to type one in."
       },
+      "InspectionConflict": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "inspection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inspection Id"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By"
+          },
+          "needed": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Needed"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "points_added": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points Added"
+          },
+          "points_removed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points Removed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "InspectionConflict",
+        "description": "A 409. ``code`` says which; the other fields belong to that code."
+      },
       "InspectionDetail": {
         "properties": {
           "id": {
@@ -145913,6 +146434,33 @@
             ],
             "title": "Not Checked"
           },
+          "failed_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed Count"
+          },
+          "client_finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Finished At"
+          },
+          "received_late": {
+            "type": "boolean",
+            "title": "Received Late"
+          },
           "sections": {
             "items": {
               "$ref": "#/components/schemas/Section"
@@ -145947,6 +146495,13 @@
             },
             "type": "array",
             "title": "Corrections"
+          },
+          "open_findings": {
+            "items": {
+              "$ref": "#/components/schemas/OpenFinding"
+            },
+            "type": "array",
+            "title": "Open Findings"
           }
         },
         "type": "object",
@@ -145972,11 +146527,15 @@
           "not_answered",
           "not_applicable",
           "not_checked",
+          "failed_count",
+          "client_finished_at",
+          "received_late",
           "sections",
           "answers",
           "replaced_answers",
           "findings",
-          "corrections"
+          "corrections",
+          "open_findings"
         ],
         "title": "InspectionDetail"
       },
@@ -146187,6 +146746,33 @@
               }
             ],
             "title": "Not Checked"
+          },
+          "failed_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed Count"
+          },
+          "client_finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Finished At"
+          },
+          "received_late": {
+            "type": "boolean",
+            "title": "Received Late"
           }
         },
         "type": "object",
@@ -146211,7 +146797,10 @@
           "result",
           "not_answered",
           "not_applicable",
-          "not_checked"
+          "not_checked",
+          "failed_count",
+          "client_finished_at",
+          "received_late"
         ],
         "title": "InspectionPublic"
       },
@@ -152000,6 +152589,23 @@
         "title": "NaturalEventsResponse",
         "description": "Recent natural events near Grenada, newest first. Never an official warning."
       },
+      "Needed": {
+        "properties": {
+          "criterion_key": {
+            "type": "string",
+            "title": "Criterion Key"
+          },
+          "needs": {
+            "$ref": "#/components/schemas/NeededPropertiesNeedsEnum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "criterion_key",
+          "needs"
+        ],
+        "title": "Needed"
+      },
       "NetworkPublic": {
         "properties": {
           "connections": {
@@ -153858,6 +154464,10 @@
             "type": "boolean",
             "title": "Unfinished"
           },
+          "received_late": {
+            "type": "boolean",
+            "title": "Received Late"
+          },
           "inspection_id": {
             "anyOf": [
               {
@@ -153884,6 +154494,7 @@
           "overdue",
           "missed",
           "unfinished",
+          "received_late",
           "inspection_id"
         ],
         "title": "Occurrence"
@@ -153962,6 +154573,47 @@
           "apps"
         ],
         "title": "OnboardingStatus"
+      },
+      "OpenFinding": {
+        "properties": {
+          "criterion_key": {
+            "type": "string",
+            "title": "Criterion Key"
+          },
+          "finding_id": {
+            "type": "string",
+            "title": "Finding Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "raised_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Raised At"
+          },
+          "work_order_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "criterion_key",
+          "finding_id",
+          "title",
+          "raised_at",
+          "work_order_number"
+        ],
+        "title": "OpenFinding"
       },
       "OpsLogAttachmentCreate": {
         "properties": {
@@ -195695,6 +196347,14 @@
         "enum": [
           "public",
           "connections"
+        ]
+      },
+      "NeededPropertiesNeedsEnum": {
+        "type": "string",
+        "enum": [
+          "answer",
+          "photo",
+          "note"
         ]
       },
       "NewsletterStatusPropertiesStatusEnum": {

@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { answerResultSchema } from "./answerResultSchema.js";
+import { severitySchema } from "./severitySchema.js";
 
 /**
  * AnswerSend
@@ -48,4 +49,43 @@ export const answerSendSchema = z.object({
    * Photo Ids
    */
   photo_ids: z.array(z.uuid()).max(10).optional(),
+  severity: z.union([severitySchema, z.null().nullable()]).optional(),
+  /**
+   * Severity Reason
+   */
+  severity_reason: z
+    .union([z.string().min(1).max(2000), z.null().nullable()])
+    .optional(),
+  /**
+   * Immediate Action
+   */
+  immediate_action: z
+    .union([z.string().max(4000), z.null().nullable()])
+    .optional(),
+  /**
+   * Location
+   */
+  location: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  /**
+   * Latitude
+   */
+  latitude: z
+    .union([z.number().min(-90).max(90), z.null().nullable()])
+    .optional(),
+  /**
+   * Longitude
+   */
+  longitude: z
+    .union([z.number().min(-180).max(180), z.null().nullable()])
+    .optional(),
+  /**
+   * Raise Now
+   */
+  raise_now: z.boolean().optional().default(false),
+  /**
+   * Known Finding Id
+   */
+  known_finding_id: z
+    .union([z.string().max(40), z.null().nullable()])
+    .optional(),
 });

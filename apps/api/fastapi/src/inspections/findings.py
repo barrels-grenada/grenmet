@@ -9,7 +9,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import integration_events, outbox
 from src.exceptions import AppValidationError
 from src.idempotency import hash_request
 from src.organisations import service as organisations
@@ -26,10 +26,12 @@ from .exceptions import (
 from .messages import (
     DONE_STATUSES,
     FINDING_KIND,
+    FINDING_SOLVED_EVENT,
     PRIORITIES,
     REFUSED_STATUS,
     WORK_ORDER_OPEN_TOPIC,
     WORK_ORDERS_APP,
+    FindingSolved,
     WorkOrderOpen,
 )
 from .models import Finding, FindingStatus, Inspection, Photo, Severity, new_id
@@ -215,14 +217,19 @@ async def update(
     user_id: uuid.UUID,
     body: FindingUpdate,
 ) -> Finding:
+    if body.photo_ids:
+        await check_photos(organisation_id, user_id, body.photo_ids)
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if finding.status not in UNSOLVED:
         raise InspectionConflictError(f"A {finding.status} finding cannot change")
+    if body.photo_ids:
+        added = await keep_photos(session, organisation_id, body.photo_ids)
+        finding.photo_ids = list(dict.fromkeys([*finding.photo_ids, *added]))
     if body.severity is not None:
         _lower(finding, body.severity, user_id, body.severity_reason)
     changes = body.model_dump(
         exclude_unset=True,
-        exclude={"solve_before", "solve_within_days", "severity_reason"},
+        exclude={"solve_before", "solve_within_days", "severity_reason", "photo_ids"},
         mode="json",
     )
     _choose_due_date(finding, body, _raised_on(finding))
@@ -274,6 +281,9 @@ async def order_work(
             place=finding.location,
             priority=PRIORITIES[finding.severity],
             solve_before=due_date(finding).isoformat(),
+            photo_ids=finding.photo_ids,
+            latitude=finding.latitude,
+            longitude=finding.longitude,
         ).model_dump(),
     )
     await session.flush()
@@ -297,6 +307,40 @@ async def close(
     finding.closed_by = user_id
     finding.closed_at = utc_now()
     finding.closing_note = note
+    await session.flush()
+    if target is FindingStatus.SOLVED:
+        await integration_events.publish(
+            session,
+            publisher="inspections",
+            event=FINDING_SOLVED_EVENT,
+            organisation_id=organisation_id,
+            key=finding.id,
+            data=FindingSolved(
+                organisation_id=organisation_id,
+                finding_id=finding.id,
+                order_id=finding.work_order_id,
+                request_id=finding.work_order_request_id,
+                solved_by=user_id,
+            ),
+        )
+    return finding
+
+
+async def not_solved(
+    session: AsyncSession, organisation_id: str, finding_id: str, note: str
+) -> Finding:
+    """The job is reported done and the fault is still there: open it again."""
+    finding = await get_finding(session, organisation_id, finding_id, lock=True)
+    if finding.status != FindingStatus.WORK_ORDERED.value:
+        raise InspectionConflictError("Only an ordered finding can be not solved")
+    move_finding(finding, FindingStatus.OPEN)
+    # Nothing more about the old request counts.
+    finding.work_order_request_id = None
+    finding.work_order_id = None
+    finding.work_order_number = None
+    finding.work_order_version = None
+    finding.work_order_status = "not_solved"
+    finding.work_order_reason = note
     await session.flush()
     return finding
 

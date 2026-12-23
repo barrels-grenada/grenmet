@@ -41,6 +41,12 @@ export const findingUpdateSchema = z.object({
     .union([z.string().min(1).max(2000), z.null().nullable()])
     .optional(),
   /**
+   * Photo Ids
+   */
+  photo_ids: z
+    .union([z.array(z.uuid()).max(10), z.null().nullable()])
+    .optional(),
+  /**
    * Location
    */
   location: z.union([z.string().max(200), z.null().nullable()]).optional(),

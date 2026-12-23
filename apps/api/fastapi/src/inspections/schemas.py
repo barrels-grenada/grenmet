@@ -92,7 +92,18 @@ class Criterion(BaseModel):
     require_note: Evidence = Evidence.NEVER
     #: Without this the point cannot be answered ``not_applicable``.
     allow_not_applicable: bool = False
-    severity: Severity = Severity.MEDIUM
+    #: Needed at publishing on every point that can fail; no level is assumed.
+    severity: Severity | None = None
+    #: What the finding is called, said as the fault. Needed at publishing too.
+    fault_label: Title | None = None
+
+    @property
+    def can_fail(self) -> bool:
+        if self.kind is AnswerKind.NUMBER:
+            return self.min_value is not None or self.max_value is not None
+        if self.kind is AnswerKind.CHOICE:
+            return any(choice.fails for choice in self.choices)
+        return self.kind is AnswerKind.PASS_FAIL
 
     @model_validator(mode="after")
     def _fits_its_kind(self) -> Self:
@@ -280,6 +291,18 @@ class AnswerSend(BaseModel):
     choice: str | None = Field(default=None, max_length=80)
     note: LongText | None = None
     photo_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
+    #: The rest belongs to a failing answer only.
+    severity: Severity | None = None
+    #: Needed when ``severity`` is below the level of the point.
+    severity_reason: Reason | None = None
+    immediate_action: LongText | None = None
+    location: Place | None = None
+    latitude: Latitude | None = None
+    longitude: Longitude | None = None
+    #: Make the finding now. A critical fault does so without it.
+    raise_now: bool = False
+    #: The fault is one already recorded: no new finding.
+    known_finding_id: str | None = Field(default=None, max_length=40)
 
 
 class AnswerPublic(BaseModel):
@@ -294,6 +317,14 @@ class AnswerPublic(BaseModel):
     choice: str | None
     note: str | None
     photo_ids: list[str]
+    severity: Severity | None
+    severity_reason: str | None
+    immediate_action: str | None
+    location: str | None
+    latitude: float | None
+    longitude: float | None
+    raise_now: bool
+    known_finding_id: str | None
     answered_by: uuid.UUID
     client_time: UtcDateTime
     received_at: UtcDateTime
@@ -308,9 +339,11 @@ class FinishInspection(BaseModel):
     signature_name: Name
     #: ``client_key`` of every current answer the signer saw.
     answer_keys: list[ClientKey] = Field(max_length=3000)
+    client_finished_at: InputTime | None = None
 
 
 class CorrectionCreate(BaseModel):
+    client_key: ClientKey
     criterion_key: Key | None = None
     text: Reason
 
@@ -359,8 +392,14 @@ class FindingUpdate(SolveBefore):
     severity: Severity | None = None
     #: Needed to lower the severity.
     severity_reason: Reason | None = None
+    #: Added to what the finding has; nothing is taken away.
+    photo_ids: list[uuid.UUID] | None = Field(default=None, max_length=10)
     location: Place | None = None
     immediate_action: LongText | None = None
+
+
+class FindingNotSolved(BaseModel):
+    note: Reason
 
 
 class FindingSolve(BaseModel):
@@ -447,6 +486,18 @@ class InspectionPublic(BaseModel):
     not_answered: int | None
     not_applicable: int | None
     not_checked: int | None
+    failed_count: int | None
+    client_finished_at: UtcDateTime | None
+    #: Done in time by the phone, arrived after ``late_after``.
+    received_late: bool
+
+
+class OpenFinding(BaseModel):
+    criterion_key: str
+    finding_id: str
+    title: str
+    raised_at: UtcDateTime
+    work_order_number: str | None
 
 
 class InspectionDetail(InspectionPublic):
@@ -455,6 +506,8 @@ class InspectionDetail(InspectionPublic):
     replaced_answers: list[AnswerPublic]
     findings: list[FindingPublic]
     corrections: list[CorrectionPublic]
+    #: Unsolved faults of this checklist at this place, from earlier rounds.
+    open_findings: list[OpenFinding]
 
 
 class InspectionPage(BaseModel):
@@ -487,6 +540,7 @@ class Occurrence(BaseModel):
     missed: bool
     #: Started, past ``missed_after`` and never finished.
     unfinished: bool
+    received_late: bool
     inspection_id: str | None
 
 
@@ -518,3 +572,24 @@ class CriterionResult(BaseModel):
 class CriterionResults(BaseModel):
     template_id: str
     data: list[CriterionResult]
+
+
+class Needed(BaseModel):
+    criterion_key: str
+    needs: Literal["answer", "photo", "note"]
+
+
+class InspectionConflict(BaseModel):
+    """A 409. ``code`` says which; the other fields belong to that code."""
+
+    detail: str
+    code: str | None = None
+    #: ``already_started``
+    inspection_id: str | None = None
+    started_by: uuid.UUID | None = None
+    #: ``still_needed``
+    needed: list[Needed] | None = None
+    #: ``version_changed``
+    version: int | None = None
+    points_added: int | None = None
+    points_removed: int | None = None

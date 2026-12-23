@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { PlanCreate } from "../models/PlanCreate.js";
 import type { PlanPublic } from "../models/PlanPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -21,7 +22,7 @@ type InspectionsCreatePlanResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": InspectionConflict;
   "422": ValidationErrorResponse;
 };
 

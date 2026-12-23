@@ -17,4 +17,10 @@ export const finishInspectionSchema = z.object({
    * Answer Keys
    */
   answer_keys: z.array(z.string().min(1).max(100)).max(3000),
+  /**
+   * Client Finished At
+   */
+  client_finished_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
 });

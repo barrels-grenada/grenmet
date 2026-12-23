@@ -40,6 +40,9 @@ export function inspectionsListInspections<ThrowOnError extends boolean = true>(
         status?: InspectionStatus | null;
         subject_kind?: SubjectKind | null;
         subject_reference?: string | null;
+        date_from?: string | null;
+        date_to?: string | null;
+        started_by?: string | null;
         page?: number;
         size?: number;
       };

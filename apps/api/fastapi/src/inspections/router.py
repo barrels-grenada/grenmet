@@ -1,12 +1,13 @@
 """Inspection routes (#1881, ADR-0025 zone ``org``). Routers commit; services flush."""
 
+import uuid
 from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Query, status
 
 from src.dependencies import SessionDep
-from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, NOT_FOUND
 from src.organisations import grants
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
@@ -22,11 +23,13 @@ from .schemas import (
     CriterionResults,
     FindingAccept,
     FindingCreate,
+    FindingNotSolved,
     FindingPage,
     FindingPublic,
     FindingSolve,
     FindingUpdate,
     FinishInspection,
+    InspectionConflict,
     InspectionDetail,
     InspectionPage,
     InspectionStart,
@@ -99,7 +102,10 @@ ListDate = Annotated[date, Query(ge=date(1900, 1, 1), le=MAX_DATE)]
 
 READ_ERRORS: dict[int | str, dict[str, Any]] = {**AUTHENTICATED, **BAD_REQUEST}
 ITEM_ERRORS: dict[int | str, dict[str, Any]] = {**READ_ERRORS, **NOT_FOUND}
-WRITE_ERRORS: dict[int | str, dict[str, Any]] = {**ITEM_ERRORS, **CONFLICT}
+WRITE_ERRORS: dict[int | str, dict[str, Any]] = {
+    **ITEM_ERRORS,
+    409: {"model": InspectionConflict, "description": "The record's state refuses"},
+}
 
 
 async def _can_view_persons(session: SessionDep, context: OrgContext) -> bool:
@@ -336,6 +342,9 @@ async def list_inspections(
     status_filter: Annotated[InspectionStatus | None, Query(alias="status")] = None,
     subject_kind: SubjectKind | None = None,
     subject_reference: Annotated[str | None, Query(max_length=80)] = None,
+    date_from: ListDate | None = None,
+    date_to: ListDate | None = None,
+    started_by: uuid.UUID | None = None,
 ) -> InspectionPage:
     data, count = await execution.history(
         session,
@@ -345,6 +354,9 @@ async def list_inspections(
         status=status_filter,
         subject_kind=subject_kind,
         subject_reference=subject_reference,
+        date_from=date_from,
+        date_to=date_to,
+        started_by=started_by,
         viewer_id=context.user.id,
         sees_persons=await _can_view_persons(session, context),
         skip=page.skip,
@@ -456,6 +468,7 @@ async def finish_inspection(
         context.user.id,
         body.signature_name,
         body.answer_keys,
+        body.client_finished_at,
     )
     await session.commit()
     return await _detail(session, context, inspection_id)
@@ -602,6 +615,28 @@ async def solve_finding(
         context.user.id,
         FindingStatus.SOLVED,
         body.note,
+    )
+    await session.commit()
+    return findings.public(finding)
+
+
+@router.post(
+    "/findings/{finding_id}/not-solved",
+    response_model=FindingPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Record that a repair did not solve the fault",
+    description="The finding is open again and work can be asked for anew.",
+    responses=WRITE_ERRORS,
+)
+async def reopen_finding(
+    *,
+    session: SessionDep,
+    context: Checker,
+    finding_id: RecordId,
+    body: FindingNotSolved,
+) -> FindingPublic:
+    finding = await findings.not_solved(
+        session, context.organisation_id, finding_id, body.note
     )
     await session.commit()
     return findings.public(finding)

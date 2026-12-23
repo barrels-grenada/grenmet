@@ -46,6 +46,27 @@ export const inspectionsListInspectionsQuerySubjectReferenceSchema = z
   .optional();
 
 /**
+ * Date From
+ */
+export const inspectionsListInspectionsQueryDateFromSchema = z
+  .union([z.iso.date(), z.null().nullable()])
+  .optional();
+
+/**
+ * Date To
+ */
+export const inspectionsListInspectionsQueryDateToSchema = z
+  .union([z.iso.date(), z.null().nullable()])
+  .optional();
+
+/**
+ * Started By
+ */
+export const inspectionsListInspectionsQueryStartedBySchema = z
+  .union([z.uuid(), z.null().nullable()])
+  .optional();
+
+/**
  * Page
  * Page number (1-indexed)
  */
@@ -121,6 +142,9 @@ export const inspectionsListInspectionsQuerySchema = z.object({
   status: inspectionsListInspectionsQueryStatusSchema,
   subject_kind: inspectionsListInspectionsQuerySubjectKindSchema,
   subject_reference: inspectionsListInspectionsQuerySubjectReferenceSchema,
+  date_from: inspectionsListInspectionsQueryDateFromSchema,
+  date_to: inspectionsListInspectionsQueryDateToSchema,
+  started_by: inspectionsListInspectionsQueryStartedBySchema,
   page: inspectionsListInspectionsQueryPageSchema,
   size: inspectionsListInspectionsQuerySizeSchema,
 });

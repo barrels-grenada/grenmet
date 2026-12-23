@@ -35,4 +35,7 @@ export type InspectionPublic = {
   not_answered: number | null;
   not_applicable: number | null;
   not_checked: number | null;
+  failed_count: number | null;
+  client_finished_at: string | null;
+  received_late: boolean;
 };

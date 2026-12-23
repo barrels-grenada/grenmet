@@ -13,6 +13,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { inspectionsFinishInspection } from "../clients/inspectionsFinishInspection.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { FinishInspection } from "../models/FinishInspection.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { InspectionDetail } from "../models/InspectionDetail.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -48,7 +49,7 @@ export function inspectionsFinishInspectionMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsFinishInspectionOptions,
@@ -81,7 +82,7 @@ export function useInspectionsFinishInspection<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | InspectionConflict
         | ValidationErrorResponse
       >,
       InspectionsFinishInspectionOptions,
@@ -115,7 +116,7 @@ export function useInspectionsFinishInspection<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsFinishInspectionOptions,
@@ -129,7 +130,7 @@ export function useInspectionsFinishInspection<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsFinishInspectionOptions,
@@ -148,7 +149,7 @@ export function useInspectionsFinishInspection<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsFinishInspectionOptions,

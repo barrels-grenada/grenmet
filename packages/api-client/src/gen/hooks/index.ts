@@ -4268,6 +4268,11 @@ export {
   inspectionsPublishTemplateMutationOptions,
   useInspectionsPublishTemplate,
 } from "./useInspectionsPublishTemplate.js";
+export {
+  inspectionsReopenFindingMutationKey,
+  inspectionsReopenFindingMutationOptions,
+  useInspectionsReopenFinding,
+} from "./useInspectionsReopenFinding.js";
 export type { InspectionsResultsByCriterionQueryKey } from "./useInspectionsResultsByCriterion.js";
 export {
   inspectionsResultsByCriterionQueryKey,

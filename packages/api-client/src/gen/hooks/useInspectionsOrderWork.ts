@@ -13,6 +13,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { inspectionsOrderWork } from "../clients/inspectionsOrderWork.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { FindingPublic } from "../models/FindingPublic.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type InspectionsOrderWorkOptions = {
@@ -45,7 +46,7 @@ export function inspectionsOrderWorkMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsOrderWorkOptions,
@@ -77,7 +78,7 @@ export function useInspectionsOrderWork<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | InspectionConflict
         | ValidationErrorResponse
       >,
       InspectionsOrderWorkOptions,
@@ -111,7 +112,7 @@ export function useInspectionsOrderWork<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsOrderWorkOptions,
@@ -125,7 +126,7 @@ export function useInspectionsOrderWork<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsOrderWorkOptions,
@@ -144,7 +145,7 @@ export function useInspectionsOrderWork<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsOrderWorkOptions,

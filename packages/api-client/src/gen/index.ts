@@ -801,6 +801,7 @@ export { inspectionsListPlans } from "./clients/inspectionsListPlans.js";
 export { inspectionsListTemplates } from "./clients/inspectionsListTemplates.js";
 export { inspectionsOrderWork } from "./clients/inspectionsOrderWork.js";
 export { inspectionsPublishTemplate } from "./clients/inspectionsPublishTemplate.js";
+export { inspectionsReopenFinding } from "./clients/inspectionsReopenFinding.js";
 export { inspectionsResultsByCriterion } from "./clients/inspectionsResultsByCriterion.js";
 export { inspectionsSaveTemplateDraft } from "./clients/inspectionsSaveTemplateDraft.js";
 export { inspectionsSendAnswer } from "./clients/inspectionsSendAnswer.js";
@@ -5442,6 +5443,11 @@ export {
   inspectionsPublishTemplateMutationOptions,
   useInspectionsPublishTemplate,
 } from "./hooks/useInspectionsPublishTemplate.js";
+export {
+  inspectionsReopenFindingMutationKey,
+  inspectionsReopenFindingMutationOptions,
+  useInspectionsReopenFinding,
+} from "./hooks/useInspectionsReopenFinding.js";
 export type { InspectionsResultsByCriterionQueryKey } from "./hooks/useInspectionsResultsByCriterion.js";
 export {
   inspectionsResultsByCriterionQueryKey,
@@ -8218,6 +8224,7 @@ export type { FindingAccept } from "./models/FindingAccept.js";
 export type { FindingCreate } from "./models/FindingCreate.js";
 export type { FindingCreatePropertiesSolveWithinDaysAnyOfEnum } from "./models/FindingCreatePropertiesSolveWithinDaysAnyOfEnum.js";
 export { findingCreatePropertiesSolveWithinDaysAnyOfEnum } from "./models/FindingCreatePropertiesSolveWithinDaysAnyOfEnum.js";
+export type { FindingNotSolved } from "./models/FindingNotSolved.js";
 export type { FindingPage } from "./models/FindingPage.js";
 export type { FindingPublic } from "./models/FindingPublic.js";
 export type { FindingSolve } from "./models/FindingSolve.js";
@@ -8358,6 +8365,7 @@ export type { IncidentTimelinePublic } from "./models/IncidentTimelinePublic.js"
 export type { IncidentUpdate } from "./models/IncidentUpdate.js";
 export type { IncidentWeather } from "./models/IncidentWeather.js";
 export type { IncidentWeatherSet } from "./models/IncidentWeatherSet.js";
+export type { InspectionConflict } from "./models/InspectionConflict.js";
 export type { InspectionDetail } from "./models/InspectionDetail.js";
 export type { InspectionPage } from "./models/InspectionPage.js";
 export type { InspectionPublic } from "./models/InspectionPublic.js";
@@ -8517,6 +8525,9 @@ export type { MyProfilePropertiesVisibilityEnum } from "./models/MyProfileProper
 export { myProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
 export type { NaturalEventItem } from "./models/NaturalEventItem.js";
 export type { NaturalEventsResponse } from "./models/NaturalEventsResponse.js";
+export type { Needed } from "./models/Needed.js";
+export type { NeededPropertiesNeedsEnum } from "./models/NeededPropertiesNeedsEnum.js";
+export { neededPropertiesNeedsEnum } from "./models/NeededPropertiesNeedsEnum.js";
 export type { NetworkPublic } from "./models/NetworkPublic.js";
 export type { NewPassword } from "./models/NewPassword.js";
 export type { NewsletterChoice } from "./models/NewsletterChoice.js";
@@ -8587,6 +8598,7 @@ export type { OccurrenceList } from "./models/OccurrenceList.js";
 export type { OccurrenceState } from "./models/OccurrenceState.js";
 export { occurrenceState } from "./models/OccurrenceState.js";
 export type { OnboardingStatus } from "./models/OnboardingStatus.js";
+export type { OpenFinding } from "./models/OpenFinding.js";
 export type { OpsLogAttachmentCreate } from "./models/OpsLogAttachmentCreate.js";
 export type { OpsLogAttachmentPublic } from "./models/OpsLogAttachmentPublic.js";
 export type { OpsLogCategoryCreate } from "./models/OpsLogCategoryCreate.js";
@@ -16943,6 +16955,7 @@ export { fileAccessSchema } from "./zod/fileAccessSchema.js";
 export { findingAcceptSchema } from "./zod/findingAcceptSchema.js";
 export { findingCreatePropertiesSolveWithinDaysAnyOfEnumSchema } from "./zod/findingCreatePropertiesSolveWithinDaysAnyOfEnumSchema.js";
 export { findingCreateSchema } from "./zod/findingCreateSchema.js";
+export { findingNotSolvedSchema } from "./zod/findingNotSolvedSchema.js";
 export { findingPageSchema } from "./zod/findingPageSchema.js";
 export { findingPublicSchema } from "./zod/findingPublicSchema.js";
 export { findingSolveSchema } from "./zod/findingSolveSchema.js";
@@ -19915,6 +19928,7 @@ export { incidentTimelinePublicSchema } from "./zod/incidentTimelinePublicSchema
 export { incidentUpdateSchema } from "./zod/incidentUpdateSchema.js";
 export { incidentWeatherSchema } from "./zod/incidentWeatherSchema.js";
 export { incidentWeatherSetSchema } from "./zod/incidentWeatherSetSchema.js";
+export { inspectionConflictSchema } from "./zod/inspectionConflictSchema.js";
 export { inspectionDetailSchema } from "./zod/inspectionDetailSchema.js";
 export { inspectionPageSchema } from "./zod/inspectionPageSchema.js";
 export { inspectionPublicSchema } from "./zod/inspectionPublicSchema.js";
@@ -20092,10 +20106,13 @@ export {
   inspectionsListInspectionsErrorSchema,
   inspectionsListInspectionsHeadersSchema,
   inspectionsListInspectionsHeaderXBarrelsOrganisationSchema,
+  inspectionsListInspectionsQueryDateFromSchema,
+  inspectionsListInspectionsQueryDateToSchema,
   inspectionsListInspectionsQueryLocationSchema,
   inspectionsListInspectionsQueryPageSchema,
   inspectionsListInspectionsQuerySchema,
   inspectionsListInspectionsQuerySizeSchema,
+  inspectionsListInspectionsQueryStartedBySchema,
   inspectionsListInspectionsQueryStatusSchema,
   inspectionsListInspectionsQuerySubjectKindSchema,
   inspectionsListInspectionsQuerySubjectReferenceSchema,
@@ -20182,6 +20199,22 @@ export {
   inspectionsPublishTemplateStatus409Schema,
   inspectionsPublishTemplateStatus422Schema,
 } from "./zod/inspectionsPublishTemplateSchema.js";
+export {
+  inspectionsReopenFindingBodySchema,
+  inspectionsReopenFindingErrorSchema,
+  inspectionsReopenFindingHeadersSchema,
+  inspectionsReopenFindingHeaderXBarrelsOrganisationSchema,
+  inspectionsReopenFindingPathFindingIdSchema,
+  inspectionsReopenFindingPathSchema,
+  inspectionsReopenFindingResponseSchema,
+  inspectionsReopenFindingStatus200Schema,
+  inspectionsReopenFindingStatus400Schema,
+  inspectionsReopenFindingStatus401Schema,
+  inspectionsReopenFindingStatus403Schema,
+  inspectionsReopenFindingStatus404Schema,
+  inspectionsReopenFindingStatus409Schema,
+  inspectionsReopenFindingStatus422Schema,
+} from "./zod/inspectionsReopenFindingSchema.js";
 export {
   inspectionsResultsByCriterionErrorSchema,
   inspectionsResultsByCriterionHeadersSchema,
@@ -21112,6 +21145,8 @@ export { myProfilePropertiesVisibilityEnumSchema } from "./zod/myProfileProperti
 export { myProfileSchema } from "./zod/myProfileSchema.js";
 export { naturalEventItemSchema } from "./zod/naturalEventItemSchema.js";
 export { naturalEventsResponseSchema } from "./zod/naturalEventsResponseSchema.js";
+export { neededPropertiesNeedsEnumSchema } from "./zod/neededPropertiesNeedsEnumSchema.js";
+export { neededSchema } from "./zod/neededSchema.js";
 export { networkPublicSchema } from "./zod/networkPublicSchema.js";
 export { newPasswordSchema } from "./zod/newPasswordSchema.js";
 export { newsletterChoiceSchema } from "./zod/newsletterChoiceSchema.js";
@@ -21315,6 +21350,7 @@ export { occurrenceListSchema } from "./zod/occurrenceListSchema.js";
 export { occurrenceSchema } from "./zod/occurrenceSchema.js";
 export { occurrenceStateSchema } from "./zod/occurrenceStateSchema.js";
 export { onboardingStatusSchema } from "./zod/onboardingStatusSchema.js";
+export { openFindingSchema } from "./zod/openFindingSchema.js";
 export { opsLogAttachmentCreateSchema } from "./zod/opsLogAttachmentCreateSchema.js";
 export { opsLogAttachmentPublicSchema } from "./zod/opsLogAttachmentPublicSchema.js";
 export { opsLogCategoryCreateSchema } from "./zod/opsLogCategoryCreateSchema.js";

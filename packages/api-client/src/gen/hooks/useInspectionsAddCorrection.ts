@@ -14,6 +14,7 @@ import { inspectionsAddCorrection } from "../clients/inspectionsAddCorrection.js
 import type { ApiError } from "../models/ApiError.js";
 import type { CorrectionCreate } from "../models/CorrectionCreate.js";
 import type { CorrectionPublic } from "../models/CorrectionPublic.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type InspectionsAddCorrectionOptions = {
@@ -48,7 +49,7 @@ export function inspectionsAddCorrectionMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsAddCorrectionOptions,
@@ -81,7 +82,7 @@ export function useInspectionsAddCorrection<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | InspectionConflict
         | ValidationErrorResponse
       >,
       InspectionsAddCorrectionOptions,
@@ -115,7 +116,7 @@ export function useInspectionsAddCorrection<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsAddCorrectionOptions,
@@ -129,7 +130,7 @@ export function useInspectionsAddCorrection<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsAddCorrectionOptions,
@@ -148,7 +149,7 @@ export function useInspectionsAddCorrection<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsAddCorrectionOptions,

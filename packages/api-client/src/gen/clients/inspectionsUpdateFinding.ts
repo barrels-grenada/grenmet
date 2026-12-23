@@ -13,6 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { FindingPublic } from "../models/FindingPublic.js";
 import type { FindingUpdate } from "../models/FindingUpdate.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type InspectionsUpdateFindingResponses = {
@@ -21,7 +22,7 @@ type InspectionsUpdateFindingResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": InspectionConflict;
   "422": ValidationErrorResponse;
 };
 

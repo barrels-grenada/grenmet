@@ -4,6 +4,7 @@
  */
 
 import type { AnswerResult } from "./AnswerResult.js";
+import type { Severity } from "./Severity.js";
 
 export type AnswerPublic = {
   id: string;
@@ -16,6 +17,14 @@ export type AnswerPublic = {
   choice: string | null;
   note: string | null;
   photo_ids: string[];
+  severity: Severity | null;
+  severity_reason: string | null;
+  immediate_action: string | null;
+  location: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  raise_now: boolean;
+  known_finding_id: string | null;
   /**
    * Format: `uuid`
    */

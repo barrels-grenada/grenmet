@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { inspectionsSetInspectionPaused } from "../clients/inspectionsSetInspectionPaused.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { InspectionDetail } from "../models/InspectionDetail.js";
 import type { PauseChange } from "../models/PauseChange.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -50,7 +51,7 @@ export function inspectionsSetInspectionPausedMutationOptions<
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsSetInspectionPausedOptions,
@@ -83,7 +84,7 @@ export function useInspectionsSetInspectionPaused<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | InspectionConflict
         | ValidationErrorResponse
       >,
       InspectionsSetInspectionPausedOptions,
@@ -117,7 +118,7 @@ export function useInspectionsSetInspectionPaused<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsSetInspectionPausedOptions,
@@ -131,7 +132,7 @@ export function useInspectionsSetInspectionPaused<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsSetInspectionPausedOptions,
@@ -150,7 +151,7 @@ export function useInspectionsSetInspectionPaused<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsSetInspectionPausedOptions,

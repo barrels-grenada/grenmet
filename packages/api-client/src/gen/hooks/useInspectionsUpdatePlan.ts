@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { inspectionsUpdatePlan } from "../clients/inspectionsUpdatePlan.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { PlanPublic } from "../models/PlanPublic.js";
 import type { PlanUpdate } from "../models/PlanUpdate.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -46,7 +47,7 @@ export function inspectionsUpdatePlanMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsUpdatePlanOptions,
@@ -79,7 +80,7 @@ export function useInspectionsUpdatePlan<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | InspectionConflict
         | ValidationErrorResponse
       >,
       InspectionsUpdatePlanOptions,
@@ -113,7 +114,7 @@ export function useInspectionsUpdatePlan<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsUpdatePlanOptions,
@@ -127,7 +128,7 @@ export function useInspectionsUpdatePlan<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsUpdatePlanOptions,
@@ -146,7 +147,7 @@ export function useInspectionsUpdatePlan<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsUpdatePlanOptions,

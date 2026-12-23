@@ -73,8 +73,11 @@ export const criterionSchema = z.object({
    * Allow Not Applicable
    */
   allow_not_applicable: z.boolean().optional().default(false),
+  severity: z.union([severitySchema, z.null().nullable()]).optional(),
   /**
-   * Severity
+   * Fault Label
    */
-  severity: severitySchema.optional().default("medium"),
+  fault_label: z
+    .union([z.string().min(1).max(200), z.null().nullable()])
+    .optional(),
 });

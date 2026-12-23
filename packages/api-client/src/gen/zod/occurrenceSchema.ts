@@ -59,6 +59,10 @@ export const occurrenceSchema = z.object({
    */
   unfinished: z.boolean(),
   /**
+   * Received Late
+   */
+  received_late: z.boolean(),
+  /**
    * Inspection Id
    */
   inspection_id: z.union([z.string(), z.null().nullable()]),

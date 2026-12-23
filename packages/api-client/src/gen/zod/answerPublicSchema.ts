@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { answerResultSchema } from "./answerResultSchema.js";
+import { severitySchema } from "./severitySchema.js";
 
 /**
  * AnswerPublic
@@ -50,6 +51,35 @@ export const answerPublicSchema = z.object({
    * Photo Ids
    */
   photo_ids: z.array(z.string()),
+  severity: z.union([severitySchema, z.null().nullable()]),
+  /**
+   * Severity Reason
+   */
+  severity_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Immediate Action
+   */
+  immediate_action: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Location
+   */
+  location: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Latitude
+   */
+  latitude: z.union([z.number(), z.null().nullable()]),
+  /**
+   * Longitude
+   */
+  longitude: z.union([z.number(), z.null().nullable()]),
+  /**
+   * Raise Now
+   */
+  raise_now: z.boolean(),
+  /**
+   * Known Finding Id
+   */
+  known_finding_id: z.union([z.string(), z.null().nullable()]),
   /**
    * Answered By
    */

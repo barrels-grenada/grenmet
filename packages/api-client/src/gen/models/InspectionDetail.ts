@@ -8,6 +8,7 @@ import type { AnswerResult } from "./AnswerResult.js";
 import type { CorrectionPublic } from "./CorrectionPublic.js";
 import type { FindingPublic } from "./FindingPublic.js";
 import type { InspectionStatus } from "./InspectionStatus.js";
+import type { OpenFinding } from "./OpenFinding.js";
 import type { Section } from "./Section.js";
 import type { Subject } from "./Subject.js";
 
@@ -39,9 +40,13 @@ export type InspectionDetail = {
   not_answered: number | null;
   not_applicable: number | null;
   not_checked: number | null;
+  failed_count: number | null;
+  client_finished_at: string | null;
+  received_late: boolean;
   sections: Section[];
   answers: AnswerPublic[];
   replaced_answers: AnswerPublic[];
   findings: FindingPublic[];
   corrections: CorrectionPublic[];
+  open_findings: OpenFinding[];
 };

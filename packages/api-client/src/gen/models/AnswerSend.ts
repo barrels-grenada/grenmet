@@ -4,6 +4,7 @@
  */
 
 import type { AnswerResult } from "./AnswerResult.js";
+import type { Severity } from "./Severity.js";
 
 export type AnswerSend = {
   /**
@@ -25,4 +26,15 @@ export type AnswerSend = {
   choice?: string | null;
   note?: string | null;
   photo_ids?: string[];
+  severity?: Severity | null;
+  severity_reason?: string | null;
+  immediate_action?: string | null;
+  location?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  /**
+   * @default false
+   */
+  raise_now?: boolean;
+  known_finding_id?: string | null;
 };

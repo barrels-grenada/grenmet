@@ -10,6 +10,10 @@ import * as z from "zod";
  */
 export const correctionCreateSchema = z.object({
   /**
+   * Client Key
+   */
+  client_key: z.string().min(1).max(100),
+  /**
    * Criterion Key
    */
   criterion_key: z

@@ -222,6 +222,10 @@ def upgrade() -> None:
         sa.Column("not_answered", sa.Integer(), nullable=True),
         sa.Column("not_applicable", sa.Integer(), nullable=True),
         sa.Column("not_checked", sa.Integer(), nullable=True),
+        sa.Column("failed_count", sa.Integer(), nullable=True),
+        sa.Column("began_at", sa.DateTime(), nullable=False),
+        sa.Column("ended_at", sa.DateTime(), nullable=True),
+        sa.Column("client_finished_at", sa.DateTime(), nullable=True),
         sa.ForeignKeyConstraint(
             ["template_id", "organisation_id"],
             ["inspections.template.id", "inspections.template.organisation_id"],
@@ -315,6 +319,14 @@ def upgrade() -> None:
         sa.Column("choice", sa.String(80), nullable=True),
         sa.Column("note", sa.Text(), nullable=True),
         sa.Column("photo_ids", postgresql.JSONB(), nullable=False),
+        sa.Column("severity", sa.String(10), nullable=True),
+        sa.Column("severity_reason", sa.Text(), nullable=True),
+        sa.Column("immediate_action", sa.Text(), nullable=True),
+        sa.Column("location", sa.String(200), nullable=True),
+        sa.Column("latitude", sa.Float(), nullable=True),
+        sa.Column("longitude", sa.Float(), nullable=True),
+        sa.Column("raise_now", sa.Boolean(), nullable=False),
+        sa.Column("known_finding_id", sa.String(40), nullable=True),
         sa.Column("answered_by", sa.Uuid(), nullable=False),
         sa.Column("client_time", sa.DateTime(), nullable=False),
         sa.Column("received_at", sa.DateTime(), nullable=False),
@@ -348,8 +360,12 @@ def upgrade() -> None:
         ),
         sa.Column("inspection_id", sa.String(40), nullable=False),
         sa.Column("criterion_key", sa.String(40), nullable=True),
+        sa.Column("client_key", sa.String(100), nullable=False),
         sa.Column("text", sa.Text(), nullable=False),
         sa.Column("created_by", sa.Uuid(), nullable=False),
+        sa.UniqueConstraint(
+            "organisation_id", "client_key", name="correction_organisation_id_key"
+        ),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
             ["inspection_id", "organisation_id"],

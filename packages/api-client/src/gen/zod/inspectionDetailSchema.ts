@@ -9,6 +9,7 @@ import { answerResultSchema } from "./answerResultSchema.js";
 import { correctionPublicSchema } from "./correctionPublicSchema.js";
 import { findingPublicSchema } from "./findingPublicSchema.js";
 import { inspectionStatusSchema } from "./inspectionStatusSchema.js";
+import { openFindingSchema } from "./openFindingSchema.js";
 import { sectionSchema } from "./sectionSchema.js";
 import { subjectSchema } from "./subjectSchema.js";
 
@@ -95,6 +96,18 @@ export const inspectionDetailSchema = z.object({
    */
   not_checked: z.union([z.int(), z.null().nullable()]),
   /**
+   * Failed Count
+   */
+  failed_count: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Client Finished At
+   */
+  client_finished_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Received Late
+   */
+  received_late: z.boolean(),
+  /**
    * Sections
    */
   sections: z.array(sectionSchema),
@@ -114,4 +127,8 @@ export const inspectionDetailSchema = z.object({
    * Corrections
    */
   corrections: z.array(correctionPublicSchema),
+  /**
+   * Open Findings
+   */
+  open_findings: z.array(openFindingSchema),
 });

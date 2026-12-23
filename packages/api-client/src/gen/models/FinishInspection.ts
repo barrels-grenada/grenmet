@@ -10,4 +10,5 @@ export type FinishInspection = {
    */
   signature_name: string;
   answer_keys: string[];
+  client_finished_at?: string | null;
 };

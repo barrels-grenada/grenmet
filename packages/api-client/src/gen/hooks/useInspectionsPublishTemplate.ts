@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { inspectionsPublishTemplate } from "../clients/inspectionsPublishTemplate.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { TemplateDetail } from "../models/TemplateDetail.js";
 import type { TemplatePublish } from "../models/TemplatePublish.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -46,7 +47,7 @@ export function inspectionsPublishTemplateMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsPublishTemplateOptions,
@@ -79,7 +80,7 @@ export function useInspectionsPublishTemplate<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | InspectionConflict
         | ValidationErrorResponse
       >,
       InspectionsPublishTemplateOptions,
@@ -113,7 +114,7 @@ export function useInspectionsPublishTemplate<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsPublishTemplateOptions,
@@ -127,7 +128,7 @@ export function useInspectionsPublishTemplate<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsPublishTemplateOptions,
@@ -146,7 +147,7 @@ export function useInspectionsPublishTemplate<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsPublishTemplateOptions,

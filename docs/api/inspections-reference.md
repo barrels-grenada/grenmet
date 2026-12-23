@@ -126,6 +126,22 @@ opening and at each change of status.
 Later: fault wording per point; tower told and last heard; open findings sent
 with a section; a reason for a missed inspection; vehicles on a plan.
 
+## Faults on a round
+
+- A failing answer takes `severity`, `immediate_action`, `location`,
+  `latitude`, `longitude`. A level below the point's needs `severity_reason`.
+- `raise_now`, or a critical level, makes the finding at once; finish adds none
+  for that point. `known_finding_id` makes none at all, and an inspection lists
+  `open_findings` of earlier rounds.
+- Publishing needs `severity` and `fault_label` on every point that can fail.
+- `client_started_at` and `client_finished_at` judge `missed` and `overdue` when
+  plausible; `received_late` marks a round that arrived after `late_after`.
+- `POST /findings/{id}/not-solved` with a `note` opens an ordered finding again.
+- Solving publishes `inspections.finding_solved`.
+- Every 409 of a change carries `code` where the phone must act:
+  `already_started`, `still_needed`, `answers_changed`, `finished`,
+  `version_changed`.
+
 ## The starter checklist
 
 A DRAFT written in our own words from the subjects of public ICAO guidance:

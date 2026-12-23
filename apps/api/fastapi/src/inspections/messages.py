@@ -16,6 +16,8 @@ from src.models import BaseModel
 
 WORK_ORDER_OPEN_TOPIC = "workorders.open"
 WORK_ORDER_CHANGED_EVENT = "workorders.order_changed"
+#: Published here when a person finds a finding solved.
+FINDING_SOLVED_EVENT = "inspections.finding_solved"
 #: The product that has to be on for a request to be sent.
 WORK_ORDERS_APP = "workorders"
 FINDING_KIND = "inspections.finding"
@@ -40,6 +42,10 @@ class WorkOrderOpen(BaseModel):
     priority: str
     #: ISO date, Grenada.
     solve_before: str
+    #: The receiver copies the files: nobody gains a right to these.
+    photo_ids: list[str]
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 class WorkOrderChanged(BaseModel):
@@ -62,3 +68,11 @@ class WorkOrderChanged(BaseModel):
         ):
             raise ValueError("a work order needs order_id and version")
         return self
+
+
+class FindingSolved(BaseModel):
+    organisation_id: str
+    finding_id: str
+    order_id: str | None = None
+    request_id: str | None = None
+    solved_by: uuid.UUID

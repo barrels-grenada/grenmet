@@ -112,6 +112,7 @@ POST_VERBS: dict[str, str] = {
     "admin-activate": "close",
     "erase": "delete",
     "solve": "approve",  # a person's check that a finding is solved
+    "not-solved": "approve",  # the same check, with the other answer
     "deliver": "close",  # mark a requisition delivered: a lifecycle step
     "submission": "publish",  # payroll submission
     "approval": "approve",

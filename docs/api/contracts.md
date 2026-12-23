@@ -1500,6 +1500,8 @@ record names what the sender saw: publishing names the draft's `version` and
 `revision`, a start names `template_version`, a finish names `answer_keys`, and
 a finding raised by hand or a correction carries a `client_key`. A 409 of a
 change may carry `code` and data beside `detail`.
+Publishing needs `severity` and `fault_label` on every point that can fail,
+and solving a finding publishes `inspections.finding_solved`.
 
 ## Pagination
 

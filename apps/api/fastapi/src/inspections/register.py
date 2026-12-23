@@ -3,7 +3,7 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
 
 
 def _key(key: str, what: str) -> PermissionDef:
@@ -22,6 +22,11 @@ DOMAIN = Domain(
     model_modules=("src.inspections.models",),
     registrations=("src.inspections.audit", "src.inspections.record_links"),
     upload_references=("src.inspections.models:Photo.file_id",),
+    events=(
+        EventDef(
+            "inspections.finding_solved", "src.inspections.messages:FindingSolved"
+        ),
+    ),
     # Organisation keys, one per action (ADR-0067). No API key reaches inspections.
     permissions=(
         _key("inspections.templates.read", "read checklist templates"),

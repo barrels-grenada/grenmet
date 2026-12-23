@@ -218,6 +218,16 @@ async def publish(
         raise InspectionConflictError("There is no draft to publish")
     if (draft.number, draft.revision) != (reviewed.version, reviewed.revision):
         raise InspectionConflictError("The draft has changed since it was reviewed")
+    lacking = [
+        c.key
+        for s in draft.sections
+        for c in Section.model_validate(s).criteria
+        if c.can_fail and (c.severity is None or c.fault_label is None)
+    ]
+    if lacking:
+        raise AppValidationError(
+            f"Give severity and fault_label to: {', '.join(lacking)}"
+        )
     old = await version_of(session, template.id, VersionStatus.PUBLISHED)
     if old is not None:
         move_version(old, VersionStatus.RETIRED)
@@ -365,21 +375,20 @@ def _occurrence(
     inspection: Inspection | None,
     now: datetime,
 ) -> Occurrence:
-    overdue = missed = unfinished = False
+    overdue = missed = unfinished = received_late = False
     if inspection is None:
         state = OccurrenceState(state_at(now, due, late_after, missed_after))
         missed = state is OccurrenceState.MISSED
     else:
         # A phone that started in time and synced late is late, not missed.
-        began = min(
-            inspection.client_started_at or inspection.started_at,
-            inspection.started_at,
-        )
-        missed = began > missed_after
+        missed = inspection.began_at > missed_after
         if inspection.status == InspectionStatus.FINISHED.value:
             state = OccurrenceState.DONE
-            overdue = bool(
-                inspection.finished_at and inspection.finished_at > late_after
+            overdue = bool(inspection.ended_at and inspection.ended_at > late_after)
+            received_late = bool(
+                not overdue
+                and inspection.finished_at
+                and inspection.finished_at > late_after
             )
         else:
             state = OccurrenceState.UNDER_WAY
@@ -398,6 +407,7 @@ def _occurrence(
         overdue=overdue,
         missed=missed,
         unfinished=unfinished,
+        received_late=received_late,
         inspection_id=inspection.id if inspection else None,
     )
 

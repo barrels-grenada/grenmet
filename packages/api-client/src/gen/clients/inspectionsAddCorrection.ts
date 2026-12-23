@@ -13,6 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { CorrectionCreate } from "../models/CorrectionCreate.js";
 import type { CorrectionPublic } from "../models/CorrectionPublic.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type InspectionsAddCorrectionResponses = {
@@ -21,7 +22,7 @@ type InspectionsAddCorrectionResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": InspectionConflict;
   "422": ValidationErrorResponse;
 };
 

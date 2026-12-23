@@ -14,6 +14,7 @@ import { inspectionsAcceptFinding } from "../clients/inspectionsAcceptFinding.js
 import type { ApiError } from "../models/ApiError.js";
 import type { FindingAccept } from "../models/FindingAccept.js";
 import type { FindingPublic } from "../models/FindingPublic.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type InspectionsAcceptFindingOptions = {
@@ -46,7 +47,7 @@ export function inspectionsAcceptFindingMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsAcceptFindingOptions,
@@ -79,7 +80,7 @@ export function useInspectionsAcceptFinding<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | InspectionConflict
         | ValidationErrorResponse
       >,
       InspectionsAcceptFindingOptions,
@@ -113,7 +114,7 @@ export function useInspectionsAcceptFinding<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsAcceptFindingOptions,
@@ -127,7 +128,7 @@ export function useInspectionsAcceptFinding<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsAcceptFindingOptions,
@@ -146,7 +147,7 @@ export function useInspectionsAcceptFinding<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsAcceptFindingOptions,

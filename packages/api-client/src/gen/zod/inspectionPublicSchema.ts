@@ -90,4 +90,16 @@ export const inspectionPublicSchema = z.object({
    * Not Checked
    */
   not_checked: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Failed Count
+   */
+  failed_count: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Client Finished At
+   */
+  client_finished_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Received Late
+   */
+  received_late: z.boolean(),
 });

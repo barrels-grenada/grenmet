@@ -15,8 +15,12 @@ _SECTIONS = (
         "runway",
         "Runway and runway strip",
         (
-            ("rwy_fod", "Runway clear of loose objects and debris", "high"),
-            ("rwy_surface", "Pavement free of cracks, holes, loose material", "high"),
+            ("rwy_fod", "Runway clear of loose objects and debris", "critical"),
+            (
+                "rwy_surface",
+                "Pavement free of cracks, holes, loose material",
+                "critical",
+            ),
             ("rwy_water", "No standing water; drains clear", "medium"),
             ("rwy_rubber", "No build-up of rubber or other contaminant", "medium"),
             ("rwy_strip", "Strip and end safety area even and free of hazards", "high"),
@@ -88,6 +92,7 @@ def daily_airfield_inspection() -> TemplateCreate:
                             "kind": "pass_fail",
                             "require_note": "on_fail",
                             "severity": severity,
+                            "fault_label": f"Fault: {label}",
                         }
                         for criterion, label, severity in criteria
                     ],

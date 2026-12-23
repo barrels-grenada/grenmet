@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { inspectionsStartInspection } from "../clients/inspectionsStartInspection.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { InspectionDetail } from "../models/InspectionDetail.js";
 import type { InspectionStart } from "../models/InspectionStart.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -44,7 +45,7 @@ export function inspectionsStartInspectionMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsStartInspectionOptions,
@@ -76,7 +77,7 @@ export function useInspectionsStartInspection<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | InspectionConflict
         | ValidationErrorResponse
       >,
       InspectionsStartInspectionOptions,
@@ -110,7 +111,7 @@ export function useInspectionsStartInspection<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsStartInspectionOptions,
@@ -124,7 +125,7 @@ export function useInspectionsStartInspection<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsStartInspectionOptions,
@@ -143,7 +144,7 @@ export function useInspectionsStartInspection<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | InspectionConflict
       | ValidationErrorResponse
     >,
     InspectionsStartInspectionOptions,

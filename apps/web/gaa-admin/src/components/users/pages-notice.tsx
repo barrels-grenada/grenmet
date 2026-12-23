@@ -19,18 +19,45 @@ export function PagesNotice({
   gaps: ["roles" | "staff", PageGap | null][];
   onRetry: () => void;
 }) {
+  const message = gaps
+    .map(([list, gap]) => gap && sentence(list, gap))
+    .join(" ")
+    .trim();
+  const canRetry = gaps.some(([, gap]) => gap && gap !== "capped");
+  return (
+    <RetryNotice
+      busy={busy && canRetry}
+      message={message}
+      onRetry={canRetry ? onRetry : undefined}
+    />
+  );
+}
+
+export function RetryNotice({
+  busy,
+  message,
+  onRetry,
+}: {
+  busy: boolean;
+  message: string;
+  onRetry?: () => void;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <p role="alert">
-        {gaps
-          .map(([list, gap]) => gap && sentence(list, gap))
-          .join(" ")
-          .trim()}
+      {/* Clear the live region so even an identical result is announced. */}
+      <p aria-atomic="true" role="alert">
+        {busy ? null : message}
       </p>
-      {gaps.some(([, gap]) => gap && gap !== "capped") && (
+      {busy ? (
+        <span className="text-muted-foreground">Loading the list again.</span>
+      ) : null}
+      {onRetry && (
         <Button
-          disabled={busy}
-          onClick={onRetry}
+          aria-disabled={busy}
+          className="aria-disabled:opacity-50"
+          onClick={() => {
+            if (!busy) onRetry();
+          }}
           size="sm"
           type="button"
           variant="outline"

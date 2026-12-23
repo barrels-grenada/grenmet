@@ -854,12 +854,36 @@ describe("ManageUserDialog — last day of employment", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save employment" }));
     expect(
       await screen.findByText(
-        "Something went wrong and nothing was saved. Try again."
+        "It is not known whether this was saved: something went wrong. Check the record before you try again."
       )
     ).toBeInTheDocument();
     expect(reportError).toHaveBeenCalledWith(
       expect.anything(),
       "hr-employment"
+    );
+  });
+
+  it("offers the stored record when the answer of a save is missing", async () => {
+    let position = "Observer";
+    server.use(
+      http.get(`${BASE}/api/v1/hr/employment/u-1`, () =>
+        HttpResponse.json({ ...RECORD, position })
+      ),
+      http.patch(`${BASE}/api/v1/hr/employment/u-1`, () => {
+        // Stored all the same.
+        position = "Forecaster";
+        return new HttpResponse(null, { status: 502 });
+      })
+    );
+    renderDialog();
+    const field = await screen.findByLabelText("Position");
+    fireEvent.change(field, { target: { value: "Senior forecaster" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save employment" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Load latest values" })
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("Position")).toHaveValue("Forecaster")
     );
   });
 
@@ -1150,7 +1174,7 @@ describe("ManageUserDialog — assigning roles", () => {
     await assignStaff();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "staff was not assigned. Something went wrong; try again shortly."
+      "It is not known whether staff was assigned: something went wrong. Check the person's roles before you try again."
     );
     expect(reportError).toHaveBeenCalledWith(
       expect.anything(),
@@ -2018,9 +2042,14 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     given.mockClear();
     not.mockClear();
     const { held, answer } = holdResponse();
+    const looks = vi.fn();
     const posts = vi.fn();
     server.use(
       recordWith({}),
+      http.get(ASSIGN_URL, () => {
+        looks();
+        return HttpResponse.json({ data: [], count: 0 });
+      }),
       http.post(ASSIGN_URL, async () => {
         posts();
         await held;
@@ -2033,6 +2062,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "guide" }));
     fireEvent.click(await readyAssign());
     await waitFor(() => expect(posts).toHaveBeenCalledOnce());
+    const looked = looks.mock.calls.length;
     show(false);
     answer();
     await waitFor(() =>
@@ -2043,6 +2073,161 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     expect(given).toHaveBeenCalledExactlyOnceWith("Assigned staff to jcharles");
     await settle();
     expect(posts).toHaveBeenCalledOnce();
+    // Nobody needs to know the roles any more either.
+    expect(looks).toHaveBeenCalledTimes(looked);
+  });
+
+  it.each([
+    ["Revoke guide", "jcharles (revoke guide)"],
+    ["Deactivate account", "jcharles"],
+    ["Assign", "jcharles (staff)"],
+    ["Save CMS access", "jcharles"],
+    ["Create setup link", "jcharles@example.com"],
+  ])(
+    "says that nothing was made when Manage is closed while %s waits for its code",
+    async (action, whom) => {
+      const said = vi.spyOn(toast, "info");
+      said.mockClear();
+      server.use(
+        recordWith({}),
+        http.get(ASSIGN_URL, () =>
+          HttpResponse.json({
+            data: [{ id: "a-1", role_id: "r-guide", scope: "SELF" }],
+            count: 1,
+          })
+        ),
+        http.post(ASSIGN_URL, needsCode),
+        http.delete(`${ASSIGN_URL}/:id`, needsCode),
+        http.patch(`${BASE}/api/v1/auth/users/u-1`, needsCode),
+        http.post(`${BASE}/api/v1/auth/onboarding/u-1/sign-in-setup`, needsCode)
+      );
+      const { show } = renderManage();
+      await screen.findByRole("button", { name: "Revoke guide" });
+      await screen.findByRole("button", { name: "Save employment" });
+      fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+      if (action === "Create setup link") {
+        fireEvent.click(
+          screen.getByRole("button", { name: "Set up sign-in for this person" })
+        );
+        fireEvent.click(
+          screen.getByRole("checkbox", { name: IDENTITY_CONFIRMED })
+        );
+        fireEvent.change(screen.getByLabelText(SETUP_REASON), {
+          target: { value: "Their work mailbox is not live yet." },
+        });
+      }
+      fireEvent.click(screen.getByRole("button", { name: action }));
+      await screen.findByLabelText("Authenticator code");
+      expect(said).not.toHaveBeenCalled();
+      show(false);
+      await settle();
+      expect(said).toHaveBeenCalledExactlyOnceWith(
+        `A change for ${whom} was not made: it needs a fresh two-step check. Open the person again to make it.`
+      );
+    }
+  );
+
+  it("names the role that was given when Manage is closed while the next one waits for its code", async () => {
+    const said = vi.spyOn(toast, "info");
+    said.mockClear();
+    const posts = vi.fn();
+    server.use(
+      recordWith({}),
+      http.post(ASSIGN_URL, () => {
+        posts();
+        return posts.mock.calls.length === 1
+          ? HttpResponse.json({ id: "a-2" }, { status: 201 })
+          : needsCode();
+      })
+    );
+    const { show } = renderManage();
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "guide" }));
+    fireEvent.click(await readyAssign());
+    await screen.findByLabelText("Authenticator code");
+    show(false);
+    await settle();
+    expect(said).toHaveBeenCalledExactlyOnceWith(
+      "Assigned staff to jcharles. A change for jcharles (guide) was not made: it needs a fresh two-step check. Open the person again to make it."
+    );
+  });
+
+  it("reads the roles again when the answer about one is missing", async () => {
+    let given: unknown[] = [];
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, () =>
+        HttpResponse.json({ data: given, count: given.length })
+      ),
+      http.post(ASSIGN_URL, () => {
+        // Stored all the same.
+        given = [GIVEN];
+        return new HttpResponse(null, { status: 502 });
+      })
+    );
+    renderDialog();
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+    fireEvent.click(await readyAssign());
+    expect(
+      await screen.findByRole("button", { name: "Revoke staff" })
+    ).toBeVisible();
+    expect(
+      screen.getByText("It is not known whether staff was assigned", {
+        exact: false,
+      })
+    ).toBeVisible();
+  });
+
+  it("says in a toast that employment was not saved when Manage was closed before the answer", async () => {
+    const said = vi.spyOn(toast, "error");
+    said.mockClear();
+    const { held, answer } = holdResponse();
+    const started = vi.fn();
+    server.use(
+      recordWith({}),
+      http.patch(`${BASE}/api/v1/hr/employment/u-1`, async () => {
+        started();
+        await held;
+        return HttpResponse.json(
+          { detail: "Outside your department" },
+          { status: 403 }
+        );
+      })
+    );
+    const { show } = renderManage();
+    fireEvent.change(await screen.findByLabelText("Position"), {
+      target: { value: "Forecaster" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save employment" }));
+    await waitFor(() => expect(started).toHaveBeenCalledOnce());
+    show(false);
+    answer();
+    await waitFor(() =>
+      expect(said).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("jcharles: ")
+      )
+    );
+  });
+
+  it("starts the employment of the next person from their own record", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/hr/employment/:userId`, ({ params }) =>
+        HttpResponse.json({
+          ...RECORD,
+          position: params.userId === "u-1" ? "Observer" : "Driver",
+        })
+      )
+    );
+    const { showUser } = renderDialog();
+    fireEvent.change(await screen.findByLabelText("Position"), {
+      target: { value: "Typed for the first person" },
+    });
+    showUser({ ...USER, id: "u-2" });
+    await waitFor(() =>
+      expect(screen.getByLabelText("Position")).toHaveValue("Driver")
+    );
   });
 
   it("does not send a role after the code that lost its tick meanwhile", async () => {
@@ -2076,7 +2261,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     verifyCode();
     expect(
       await screen.findByText(
-        "staff was not assigned: it is not ticked any more."
+        "staff was not assigned: it is no longer ticked, or no longer on the list of roles."
       )
     ).toBeVisible();
     expect(posts).toHaveBeenCalledOnce();
@@ -2185,6 +2370,183 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     expect(await screen.findByText("staff · SELF")).toBeInTheDocument();
   });
 
+  it("shows no roles from before the change when they were still loading", async () => {
+    const { held, answer } = holdResponse();
+    let active = true;
+    let lists = 0;
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, async () => {
+        lists += 1;
+        // The first answer was made before the change, and arrives after it.
+        const data = [active ? GIVEN : PAUSED];
+        if (lists === 1) await held;
+        return HttpResponse.json({ data, count: 1 });
+      }),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+        active = false;
+        return HttpResponse.json({ ...USER, is_active: false });
+      })
+    );
+    renderDialog();
+    await waitFor(() => expect(lists).toBe(1));
+    fireEvent.click(screen.getByRole("button", { name: "Deactivate account" }));
+    // Both lists are there: the one of this person, read anew.
+    expect(
+      await screen.findByText("staff · SELF · inactive")
+    ).toBeInTheDocument();
+    answer();
+    await settle();
+    expect(screen.getByText("staff · SELF · inactive")).toBeInTheDocument();
+    expect(lists).toBe(2);
+  });
+
+  it("does not say that a person has no roles when they could not be read", async () => {
+    let broken = true;
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, () =>
+        broken
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({
+              data: [{ id: "a-1", role_id: "r-gone", scope: "SELF" }],
+              count: 1,
+            })
+      )
+    );
+    renderDialog();
+    expect(
+      await screen.findByText("The roles this person has could not be loaded.")
+    ).toBeVisible();
+    expect(screen.queryByText("No roles assigned.")).toBeNull();
+    broken = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByRole("button", { name: "Revoke Unknown role r-gone" })
+    ).toBeVisible();
+  });
+
+  it("keeps the keyboard on Try again, and tells two unknown roles apart", async () => {
+    // Two ids with one start.
+    const unknown = ["1", "2"].map(
+      (end) => `3f2b9c1a-0000-4000-8000-00000000000${end}`
+    );
+    let broken = true;
+    const { held, answer } = holdResponse();
+    const revoked = vi.fn();
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, async () => {
+        if (broken) return new HttpResponse(null, { status: 500 });
+        await held;
+        const data = unknown.map((role_id, index) => ({
+          id: `a-${index + 1}`,
+          role_id,
+          scope: "SELF",
+        }));
+        return HttpResponse.json({ data, count: data.length });
+      }),
+      http.delete(`${ASSIGN_URL}/:id`, ({ params }) => {
+        revoked(params.id);
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    renderDialog();
+    const again = await screen.findByRole("button", { name: "Try again" });
+    broken = false;
+    again.focus();
+    fireEvent.click(again);
+    expect(
+      await screen.findByRole("button", { name: "Loading…" })
+    ).toHaveFocus();
+    answer();
+    await screen.findByRole("button", {
+      name: `Revoke Unknown role ${unknown[0]}`,
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: `Revoke Unknown role ${unknown[1]}` })
+    );
+    await waitFor(() => expect(revoked).toHaveBeenCalledExactlyOnceWith("a-2"));
+  });
+
+  it.each([
+    ["refused", 409, "Could not revoke staff from jcharles. Try again."],
+    [
+      "without an answer",
+      502,
+      "It is not known whether staff was revoked from jcharles: something went wrong. Check the person's roles before you try again.",
+    ],
+  ])("reads the roles again when a revoke is %s", async (_, status, words) => {
+    const said = vi.spyOn(toast, "error");
+    said.mockClear();
+    let given: unknown[] = [GIVEN];
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, () =>
+        HttpResponse.json({ data: given, count: given.length })
+      ),
+      http.delete(`${ASSIGN_URL}/:id`, () => {
+        // Somebody else was faster, or it was stored and the answer got lost.
+        given = [];
+        return HttpResponse.json({}, { status });
+      })
+    );
+    renderDialog();
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Revoke staff" })
+    );
+    expect(await screen.findByText("No roles assigned.")).toBeVisible();
+    expect(said).toHaveBeenCalledExactlyOnceWith(words);
+  });
+
+  it("does not say that an account was not changed when the answer is missing", async () => {
+    const said = vi.spyOn(toast, "error");
+    said.mockClear();
+    let given: unknown[] = [];
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, () =>
+        HttpResponse.json({ data: given, count: given.length })
+      ),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+        given = [GIVEN];
+        return new HttpResponse(null, { status: 502 });
+      })
+    );
+    renderDialog();
+    await screen.findByRole("button", { name: "Save employment" });
+    await screen.findByText("No roles assigned.");
+    fireEvent.click(screen.getByRole("button", { name: "Deactivate account" }));
+    // What depends on the account is read again.
+    expect(
+      await screen.findByRole("button", { name: "Revoke staff" })
+    ).toBeVisible();
+    expect(said).toHaveBeenCalledExactlyOnceWith(
+      "It is not known whether jcharles was deactivated: something went wrong. Check the account before you try again."
+    );
+  });
+
+  it("names the person whose CMS access was changed", async () => {
+    const said = vi.spyOn(toast, "success");
+    said.mockClear();
+    server.use(
+      recordWith({}),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, () => HttpResponse.json(USER))
+    );
+    renderDialog();
+    fireEvent.change(
+      await screen.findByRole("combobox", { name: "CMS access" }),
+      { target: { value: "writer" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    await waitFor(() =>
+      expect(said).toHaveBeenCalledExactlyOnceWith(
+        "CMS access of jcharles updated. They must sign in to the CMS again."
+      )
+    );
+  });
+
   it("waits for a new list when Manage is opened again", async () => {
     const { held, answer } = holdResponse();
     let lists = 0;
@@ -2210,6 +2572,30 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       await screen.findByRole("button", { name: "Revoke staff" })
     ).toBeVisible();
     expect(screen.queryByRole("checkbox", { name: "staff" })).toBeNull();
+  });
+
+  it("revokes nothing from the old list when Manage is opened again", async () => {
+    const { held, answer } = holdResponse();
+    let lists = 0;
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, async () => {
+        lists += 1;
+        if (lists > 1) await held;
+        const data = lists > 1 ? [] : [GIVEN];
+        return HttpResponse.json({ data, count: data.length });
+      })
+    );
+    const { show } = renderManage();
+    const revoke = () => screen.queryByRole("button", { name: "Revoke staff" });
+    await waitFor(() => expect(revoke()).toBeEnabled());
+    show(false);
+    show(true);
+    await waitFor(() => expect(lists).toBe(2));
+    expect(revoke()).toBeDisabled();
+    answer();
+    await waitFor(() => expect(revoke()).toBeNull());
+    expect(screen.getByText("No roles assigned.")).toBeVisible();
   });
 
   it("takes no expiry that is not a date", async () => {
@@ -2356,7 +2742,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
 
   it.each([
     [200, "Checking which roles this person has already."],
-    [500, "The roles this person has could not be loaded."],
+    [500, "Load them again first."],
   ])(
     "offers Assign only when the roles of the person are known (answer %i)",
     async (status, hint) => {
@@ -2674,6 +3060,46 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     }
   );
 
+  it("sends no CMS access when Manage changes to somebody else during its look", async () => {
+    const said = vi.spyOn(toast, "info");
+    said.mockClear();
+    const { held, answer } = holdResponse();
+    const looks = vi.fn();
+    const saves = vi.fn();
+    server.use(
+      http.get(
+        `${BASE}/api/v1/hr/employment/:userId`,
+        () => new HttpResponse(null, { status: 404 })
+      ),
+      http.get(`${BASE}/api/v1/auth/users/u-1`, async () => {
+        looks();
+        await held;
+        return HttpResponse.json(USER);
+      }),
+      http.patch(`${BASE}/api/v1/auth/users/:userId`, ({ params }) => {
+        saves(params.userId);
+        return HttpResponse.json(USER);
+      })
+    );
+    const { showUser } = renderDialog();
+    fireEvent.change(
+      await screen.findByRole("combobox", { name: "CMS access" }),
+      { target: { value: "publisher" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    await waitFor(() => expect(looks).toHaveBeenCalledOnce());
+    showUser({ ...USER, id: "u-2", username: "next" });
+    answer();
+    await settle();
+    expect(saves).not.toHaveBeenCalled();
+    expect(said).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("jcharles")
+    );
+    expect(screen.getByRole("combobox", { name: "CMS access" })).toHaveValue(
+      "none"
+    );
+  });
+
   it("believes the list when that is newer than its own look at the CMS access", async () => {
     const writer = { ...USER, cms_access: "writer" as const };
     const { held, answer } = holdResponse();
@@ -2758,31 +3184,97 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     }
   );
 
-  it("says that a CMS change failed when Manage was closed before the answer", async () => {
-    const said = vi.spyOn(toast, "error");
+  it.each([
+    [
+      "has no answer",
+      502,
+      "It is not known whether the CMS access of jcharles was changed: something went wrong. Check the account before you try again.",
+    ],
+    [
+      "is refused",
+      422,
+      "The CMS access of jcharles was not changed: the server refused it.",
+    ],
+  ])(
+    "says in the field, and in a toast once Manage is closed, that a CMS change %s",
+    async (_, status, words) => {
+      const said = vi.spyOn(toast, "error");
+      said.mockClear();
+      const { held, answer } = holdResponse();
+      const started = vi.fn();
+      server.use(
+        noRecord(),
+        http.patch(`${BASE}/api/v1/auth/users/u-1`, async () => {
+          started();
+          if (started.mock.calls.length > 1) await held;
+          return new HttpResponse(null, { status });
+        })
+      );
+      const { show } = renderManage();
+      const access = await screen.findByRole("combobox", {
+        name: "CMS access",
+      });
+      fireEvent.change(access, { target: { value: "writer" } });
+      const save = screen.getByRole("button", { name: "Save CMS access" });
+      fireEvent.click(save);
+      expect(await screen.findByText(words)).toHaveAttribute("role", "alert");
+      expect(said).not.toHaveBeenCalled();
+      await waitFor(() => expect(save).toBeEnabled());
+      fireEvent.click(save);
+      await waitFor(() => expect(started).toHaveBeenCalledTimes(2));
+      show(false);
+      answer();
+      await waitFor(() => expect(said).toHaveBeenCalledExactlyOnceWith(words));
+    }
+  );
+
+  it("can change CMS access again after an answer was lost, with no list to tell what is stored", async () => {
+    const said = vi.spyOn(toast, "success");
     said.mockClear();
-    const { held, answer } = holdResponse();
-    const started = vi.fn();
+    let answers = false;
     server.use(
       noRecord(),
-      http.patch(`${BASE}/api/v1/auth/users/u-1`, async () => {
-        started();
-        await held;
-        return new HttpResponse(null, { status: 503 });
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, async ({ request }) => {
+        storedUser = { ...USER, ...((await request.json()) as object) };
+        return answers
+          ? HttpResponse.json(storedUser)
+          : new HttpResponse(null, { status: 502 });
       })
     );
-    const { show } = renderManage();
+    renderManage();
     const access = await screen.findByRole("combobox", { name: "CMS access" });
+    const save = screen.getByRole("button", { name: "Save CMS access" });
     fireEvent.change(access, { target: { value: "writer" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
-    await waitFor(() => expect(started).toHaveBeenCalledOnce());
-    show(false);
-    answer();
-    await waitFor(() =>
-      expect(said).toHaveBeenCalledExactlyOnceWith(
-        "Changing the CMS access of jcharles failed. Open the person again and look at it."
+    fireEvent.click(save);
+    await waitFor(() => expect(said).toHaveBeenCalledOnce());
+    await waitFor(() => expect(save).toBeEnabled());
+    answers = true;
+    fireEvent.change(access, { target: { value: "publisher" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(said).toHaveBeenCalledTimes(2));
+    expect(storedUser.cms_access).toBe("publisher");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("does not call an unchanged CMS access made when its answer was lost", async () => {
+    const said = vi.spyOn(toast, "success");
+    said.mockClear();
+    server.use(
+      noRecord(),
+      http.patch(
+        `${BASE}/api/v1/auth/users/u-1`,
+        () => new HttpResponse(null, { status: 502 })
       )
     );
+    renderManage();
+    await screen.findByRole("combobox", { name: "CMS access" });
+    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    expect(
+      await screen.findByText(
+        "It is not known whether the CMS access of jcharles was changed: something went wrong. Check the account before you try again."
+      )
+    ).toHaveAttribute("role", "alert");
+    expect(said).not.toHaveBeenCalled();
   });
 
   it("changes no CMS access when the person has become an administrator meanwhile", async () => {

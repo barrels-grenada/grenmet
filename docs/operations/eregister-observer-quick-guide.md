@@ -52,9 +52,11 @@ This guide names no person and no contact: your GMS lead gives you those.
    For the next hour go back to **Observation archive** and press **New observation**: the form is
    empty again. Do not just change the hour. If the button says **Continue** with an hour, that hour is
    not saved yet.
-   Before you save, look at the date under **Observation hour**. You can key the coming hour from one
-   hour before it, also when a new day or month starts. If a yellow note says that the hour is a day
-   or more ago and you are not entering a missed hour, correct the day and the hour.
+   Before you save, look at the date under **Observation hour**. You can save the coming hour from one
+   hour before it, also when a new day or month starts. Before that, the check says that the date is
+   in the future and nothing is saved: press the button again when it is time. If a yellow note says
+   that the hour is a day or more ago and you are not entering a missed hour, correct the day and the
+   hour.
 2. Keying a value in the upper cell of a column (for example gust, over wind
    speed) is part of the same column; fill it only when the paper register would.
 3. Fill the time marks and the METAR/SPECI box only when you have them for that
@@ -93,8 +95,8 @@ This guide names no person and no contact: your GMS lead gives you those.
   so reload it first and wait a few seconds. If the banner is missing, or a yellow banner
   says that the switch **could not be read**, approve nothing: save the hour as a draft, go on with
   everything else you do for the hour today, and call your GMS lead at once, also at night. Do the
-  same if you see that eRegister has sent something. Approve the draft when your GMS lead tells you so
-  in a call.
+  same if you see that eRegister has sent something. Approve the draft only after you have called your
+  GMS lead on the number you already have and they say so.
 - The **Send last obs** and **Email observation** buttons are hidden if your role
   does not allow them. Only the email button explains why it is blocked, and only
   before the hour is approved.
@@ -115,7 +117,9 @@ This guide names no person and no contact: your GMS lead gives you those.
   report has gone out, check the report that was sent. If that was wrong too, whoever sent it sends the
   corrected report, the way you do today, and tells the GMS lead. **If that person is off duty, or you
   find the mistake later, call your GMS lead at once, at night too:** they have the corrected report
-  sent. Correct the same mistake in the paper register and the Excel sheet too.
+  sent. If you cannot reach them, leave a message with the hour and the right values, and keep trying.
+  Send a corrected report for somebody else only after you have called your GMS lead on the number you
+  already have and they say so. Correct the same mistake in the paper register and the Excel sheet too.
 - If the hour was recorded by someone else, the same rule applies: your save is a
   correction, and the original stays listed. **The form asks first**, there and for every hour that
   is already approved. Check the name, the hour in UTC and the state it shows. If your readings

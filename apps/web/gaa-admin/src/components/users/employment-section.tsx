@@ -27,7 +27,7 @@ import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { grenadaToday } from "@/components/hr/expiry";
 import type { EmploymentChangeReview } from "@/lib/employment-end";
@@ -38,7 +38,10 @@ import {
   lastDayError,
   reviewEmploymentChange,
 } from "@/lib/employment-end";
-import { invalidateAfterEmploymentChange } from "@/lib/hr-invalidation";
+import {
+  invalidateAfterEmploymentChange,
+  invalidateKeys,
+} from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
 import { useDateField } from "./use-date-field";
@@ -247,6 +250,14 @@ export function EmploymentSection({
   // "Load latest values" removes its own button, so focus moves here instead of
   // falling back to the page.
   const departmentRef = useRef<HTMLSelectElement>(null);
+  // False once the dialog closes: nobody reads what is written on the form then.
+  const isShown = useRef(open);
+  useLayoutEffect(() => {
+    isShown.current = open;
+    return () => {
+      isShown.current = false;
+    };
+  }, [open]);
   // The fetched record the snapshot was last set against (at load or save). Only
   // a record fetched after that can show a change made elsewhere; the stale
   // cached record right after this form's own save is not one.
@@ -351,15 +362,23 @@ export function EmploymentSection({
     return { fields, hasChanges, next };
   }
 
-  /** Runs one save request. On failure the plain reason goes on the form and this returns false. */
+  /**
+   * Runs one save request. On failure this returns false, and the plain reason goes on the
+   * form, or into a toast when the dialog was closed meanwhile.
+   */
   async function attempt(request: () => Promise<unknown>): Promise<boolean> {
     try {
       await request();
       return true;
     } catch (error) {
       const failure = employmentSaveFailure(error);
-      if (failure.unexpected) reportError(error, "hr-employment");
-      setSaveError(failure.message);
+      if (isShown.current) setSaveError(failure.message);
+      else toast.error(`${user.username}: ${failure.message}`);
+      if (failure.unexpected) {
+        reportError(error, "hr-employment");
+        // If it was stored after all, the form says that the record is a newer one.
+        await readAgain(saved?.departmentId, emp.department_id);
+      }
       return false;
     }
   }
@@ -427,20 +446,22 @@ export function EmploymentSection({
     await createRecord();
   }
 
-  async function refreshAfterSave(
-    previousDepartmentId: string,
-    nextDepartmentId: string
-  ) {
+  async function readAgain(...departmentIds: (string | undefined)[]) {
     // Refresh this user's employment, the users table, and the roster member
     // lists for both the old and new department (moving a person shows in both).
     await invalidateAfterEmploymentChange(queryClient, {
       userId: user.id,
-      departmentIds: [previousDepartmentId, nextDepartmentId],
+      departmentIds,
     });
     // A transfer, a status change or a last day ends roles, so the role list changes too.
-    await queryClient.invalidateQueries({
-      queryKey: authGetRoleAssignmentsQueryKey({ query: { user_id: user.id } }),
-    });
+    await invalidateKeys(queryClient, [authGetRoleAssignmentsQueryKey({})]);
+  }
+
+  async function refreshAfterSave(
+    previousDepartmentId: string,
+    nextDepartmentId: string
+  ) {
+    await readAgain(previousDepartmentId, nextDepartmentId);
     toast.success(`Updated employment for ${user.username}`);
   }
 

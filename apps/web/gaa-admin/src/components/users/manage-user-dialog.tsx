@@ -8,10 +8,8 @@ import type {
   UserRoleAssignmentsPublic,
 } from "@barrelsgd/api-client";
 import {
-  authGetOnboardingStatusQueryKey,
   authGetRoleAssignments,
   authGetRoleAssignmentsQueryKey,
-  authGetUsersQueryKey,
   useAuthCreateRoleAssignment,
   useAuthDeleteRoleAssignment,
   useAuthGetRoleAssignments,
@@ -38,23 +36,37 @@ import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { Separator } from "@barrelsgd/ui/components/ui/separator";
 import { useQueryClient } from "@tanstack/react-query";
 import { ShieldMinus, UserRoundCog, X } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
+import {
+  invalidateAfterAccountChange,
+  invalidateKeys,
+} from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 
 import { AccountActivation } from "./account-activation";
 import { CmsAccessControl } from "./cms-access-control";
 import { EmploymentSection } from "./employment-section";
 import { OneChangeAtATime, useOneChange } from "./one-change";
+import { RetryNotice } from "./pages-notice";
 import { SignInSetup } from "./sign-in-setup";
 import {
+  isRefusal,
   isStepUpRequired,
+  notKnownMessage,
   notMadeMessage,
   REACTIVATE_STEP_UP_MESSAGE,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
+import type { Refusal } from "./use-all-pages";
+import {
+  ONLY_ON_SCREEN,
+  onceMoreUnlessRefused,
+  refusalOf,
+  rememberUser,
+} from "./use-all-pages";
 import { useDateField } from "./use-date-field";
 import { useStepUpRetry } from "./use-step-up-retry";
 
@@ -102,7 +114,7 @@ function assignHintFor({
     return "Checking which roles this person has already.";
   }
   if (heldRoles === "error") {
-    return "The roles this person has could not be loaded. Close this and open it again.";
+    return "The roles this person has could not be loaded. Load them again first.";
   }
   if (!expiryIsDate)
     return "Finish the expiry with a valid date and time, or clear it.";
@@ -139,15 +151,14 @@ function assignFailure(
   error: unknown,
   roleName: string
 ): { message: string; unexpected: boolean } {
-  const status = statusOf(error);
-  if (status !== undefined && status >= 400 && status < 500) {
+  if (isRefusal(error)) {
     return {
       message: `${roleName} was not assigned: ${hrApiErrorMessage(error)}`,
       unexpected: false,
     };
   }
   return {
-    message: `${roleName} was not assigned. Something went wrong; try again shortly.`,
+    message: notKnownMessage(`${roleName} was assigned`, "the person's roles"),
     unexpected: true,
   };
 }
@@ -187,6 +198,19 @@ function forgetHeldTicks(
   setTicked((current) => current.filter((id) => !held.has(id)));
 }
 
+/** The answer is missing: the role can have been assigned all the same. */
+function isUnknown(outcome: RoleOutcome): boolean {
+  return !outcome.assigned && outcome.unknown === true;
+}
+
+/** Says which roles went through, or null when none did. */
+function givenLine(outcomes: RoleOutcome[], username: string): string | null {
+  const given = outcomes.filter((o) => o.assigned).map((o) => o.roleName);
+  return given.length > 0
+    ? `Assigned ${given.join(", ")} to ${username}`
+    : null;
+}
+
 /** Why a role that the list calls inactive is not among the roles to add. */
 function InactiveRoleNote({ assignments }: { assignments: Assignments }) {
   const waits = assignments.some(
@@ -206,6 +230,15 @@ function heldRolesState(query: {
   status: "error" | "pending" | "success";
 }) {
   return query.isFetching ? "pending" : query.status;
+}
+
+/** A retry without an earlier list is pending again: its notice and its button stay. */
+function couldNotRead(query: {
+  isError: boolean;
+  isFetched: boolean;
+  isPending: boolean;
+}): boolean {
+  return query.isError || (query.isPending && query.isFetched);
 }
 
 /** The expiry field is in UTC, and null is "no end": a value that is no date throws. */
@@ -237,7 +270,28 @@ type RoleOutcome =
       assigned: false;
       done?: boolean;
       message: string;
+      unknown?: boolean;
     };
+
+/** Never says that no role is left when some roles were not loaded. */
+function RoleListState({
+  empty,
+  incomplete,
+}: {
+  empty: boolean;
+  incomplete?: boolean;
+}) {
+  if (incomplete) {
+    return (
+      <p className="text-sm" role="alert">
+        Some roles may be missing.
+      </p>
+    );
+  }
+  return empty ? (
+    <span className="text-muted-foreground text-sm">No roles left to add.</span>
+  ) : null;
+}
 
 /**
  * Per-role result of a batch. Successes and refusals are shown together, so a
@@ -303,10 +357,15 @@ function useDialogSession(
 }
 
 interface ManageUserDialogProps {
+  /** What the page behind this dialog has to say while nobody can reach it. */
+  notices?: ReactNode;
   onOpenChange?: (open: boolean) => void;
+  /** The look before a role is sent was refused. The page hears of every other read itself. */
+  onRefusal?: (refusal: Refusal) => void;
   /** Controlled open state. When provided, the built-in trigger is hidden. */
   open?: boolean;
   roles: RolePublic[];
+  rolesIncomplete?: boolean;
   user: UserPublic;
 }
 
@@ -319,10 +378,13 @@ export function ManageUserDialog(props: ManageUserDialogProps) {
 }
 
 function ManageUser({
+  notices,
   user,
   roles,
+  rolesIncomplete,
   open: controlledOpen,
   onOpenChange,
+  onRefusal,
 }: ManageUserDialogProps) {
   const actor = useSessionUser();
   const isSuperuser = actor?.is_superuser === true;
@@ -360,13 +422,13 @@ function ManageUser({
       expiryField.reset();
       setRoleResults(null);
     },
-    stepUp.cancel
+    stepUp.leave
   );
 
   /**
    * A change was refused for want of a fresh code. Asks for one, once. The dialog can
-   * have closed, or show somebody else, while the request was on its way: then a toast
-   * says for whom it was not made, and `what` it was where that needs saying.
+   * close, or show somebody else, while the request is on its way or waits for its code:
+   * then a toast says for whom it was not made, and `what` it was where that needs saying.
    */
   function refused(
     session: typeof sessionRef.current,
@@ -374,22 +436,38 @@ function ManageUser({
     {
       afterStepUp,
       again = STEP_UP_AGAIN_MESSAGE,
+      given = null,
       what,
-    }: { afterStepUp: boolean; again?: string; what?: string }
+    }: {
+      afterStepUp: boolean;
+      again?: string;
+      /** What went through before it. The line that says so closes with the dialog. */
+      given?: string | null;
+      what?: string;
+    }
   ) {
-    if (session !== sessionRef.current) {
-      const whom = what ? `${user.username} (${what})` : user.username;
-      toast.info(notMadeMessage(whom));
-    } else if (afterStepUp) toast.error(again);
+    const notMade = notMadeMessage(
+      what ? `${user.username} (${what})` : user.username
+    );
+    if (session !== sessionRef.current) toast.info(notMade);
+    else if (afterStepUp) toast.error(again);
     else {
-      stepUp.ask(() => (session === sessionRef.current ? retry() : undefined));
+      stepUp.ask(() => (session === sessionRef.current ? retry() : undefined), {
+        notMade: given ? `${given}. ${notMade}` : notMade,
+      });
     }
   }
 
   // Read again each time Manage is opened: the table can be a minute old.
   const assignmentsQuery = useAuthGetRoleAssignments(
     { query: { user_id: user.id } },
-    { query: { enabled: open, staleTime: 0 } }
+    {
+      query: {
+        ...ONLY_ON_SCREEN,
+        enabled: open,
+        retry: onceMoreUnlessRefused,
+      },
+    }
   );
   const assignments = assignmentsQuery.data?.data ?? [];
   const rolesById = new Map(roles.map((r) => [r.id, r]));
@@ -444,13 +522,8 @@ function ManageUser({
   });
 
   async function refresh() {
-    await queryClient.invalidateQueries({
-      queryKey: authGetRoleAssignmentsQueryKey({
-        query: {
-          user_id: user.id,
-        },
-      }),
-    });
+    // The table uses the base key. The dialog adds the user filter to it.
+    await invalidateKeys(queryClient, [authGetRoleAssignmentsQueryKey({})]);
   }
 
   function toggleRole(roleId: string, checked: boolean) {
@@ -487,7 +560,14 @@ function ManageUser({
       }).unwrap();
       return data;
     } catch (error) {
-      reportError(error, "hr-role-assign-check");
+      const refusal = refusalOf(error);
+      if (refusal) {
+        // The page ends, and this session at once: no role after this one is looked at.
+        sessionRef.current = { key: null };
+        onRefusal?.(refusal);
+      } else {
+        reportError(error, "hr-role-assign-check");
+      }
       return null;
     }
   }
@@ -503,10 +583,14 @@ function ManageUser({
     role: RolePublic,
     session: typeof sessionRef.current
   ): Promise<{ done: boolean; why: string } | null> {
+    // Not `done`: nothing was sent, so there is nothing to read again either.
+    const closed = {
+      done: false,
+      why: "Manage was closed before it was sent.",
+    };
+    if (session !== sessionRef.current) return closed;
     const now = await readAssignments();
-    if (session !== sessionRef.current) {
-      return { done: true, why: "Manage was closed before it was sent." };
-    }
+    if (session !== sessionRef.current) return closed;
     if (!now) {
       return {
         done: false,
@@ -518,7 +602,10 @@ function ManageUser({
     }
     return tickedIds.current.includes(role.id)
       ? null
-      : { done: true, why: "it is not ticked any more." };
+      : {
+          done: true,
+          why: "it is no longer ticked, or no longer on the list of roles.",
+        };
   }
 
   /** Looks again, sends one role and returns its outcome. */
@@ -549,6 +636,7 @@ function ManageUser({
         roleName: role.name,
         assigned: false,
         message: failure.message,
+        unknown: failure.unexpected,
       };
     }
   }
@@ -580,11 +668,10 @@ function ManageUser({
     settled: RoleOutcome[],
     waiting: boolean
   ) {
-    const given = all.filter((o) => o.assigned).map((o) => o.roleName);
-    const praise = `Assigned ${given.join(", ")} to ${user.username}`;
+    const given = givenLine(all, user.username);
     if (session !== sessionRef.current) {
       const problems = all.flatMap((o) => (o.assigned ? [] : [o.message]));
-      if (given.length > 0) toast.success(praise);
+      if (given) toast.success(given);
       if (problems.length > 0) {
         toast.error(`${user.username}: ${problems.join(" ")}`);
       }
@@ -592,10 +679,10 @@ function ManageUser({
     }
     const gone = new Set(settled.map((outcome) => outcome.roleId));
     setSelectedRoleIds((current) => current.filter((id) => !gone.has(id)));
-    if (!waiting && all.every((outcome) => outcome.assigned)) {
+    if (given && !waiting && all.every((outcome) => outcome.assigned)) {
       // Full success: one toast, no inline copy.
       setRoleResults(null);
-      toast.success(praise);
+      toast.success(given);
     } else if (all.length > 0) {
       // Partial failure: the successes stay visible beside the refusals.
       setRoleResults(all);
@@ -623,11 +710,13 @@ function ManageUser({
       const what = waiting.map(({ role }) => role.name).join(", ");
       refused(session, () => sendRoles(waiting, all, true), {
         afterStepUp,
+        given: givenLine(all, user.username),
         what,
       });
     }
-    // Also when a role was left out: the list on the screen is older than that.
-    if (settled.length > 0) {
+    // Also when a role was left out, or its answer is missing: the list on the screen
+    // is older than that.
+    if (settled.length > 0 || outcomes.some(isUnknown)) {
       try {
         await refresh();
       } catch (error) {
@@ -655,7 +744,16 @@ function ManageUser({
         return;
       }
       reportError(error, "hr-role-revoke");
-      toast.error(`Could not revoke ${roleName}. Try again.`);
+      toast.error(
+        isRefusal(error)
+          ? `Could not revoke ${roleName} from ${user.username}. Try again.`
+          : notKnownMessage(
+              `${roleName} was revoked from ${user.username}`,
+              "the person's roles"
+            )
+      );
+      // The list on the screen can be older than what is stored, also after a refusal.
+      await refresh();
       return;
     }
     await refresh();
@@ -664,11 +762,14 @@ function ManageUser({
 
   async function toggleActive(afterStepUp = false) {
     const session = sessionRef.current;
+    const done = user.is_active ? "deactivated" : "reactivated";
+    const remember = rememberUser(queryClient);
     try {
-      await updateUserMutation.mutateAsync({
+      const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
         body: { is_active: !user.is_active },
       });
+      remember(changed, "is_active");
     } catch (error) {
       if (isStepUpRequired(error)) {
         // A second refusal after a good code is the console-only case (#3453).
@@ -679,20 +780,16 @@ function ManageUser({
         return;
       }
       reportError(error, "hr-account-toggle");
-      toast.error("Could not change the account. Try again.");
+      toast.error(
+        isRefusal(error)
+          ? `Could not change the account of ${user.username}. Try again.`
+          : notKnownMessage(`${user.username} was ${done}`, "the account")
+      );
+      await invalidateAfterAccountChange(queryClient, user.id);
       return;
     }
-    await queryClient.invalidateQueries({
-      queryKey: authGetUsersQueryKey({}),
-    });
-    await queryClient.invalidateQueries({
-      queryKey: authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
-    });
-    // The account decides which of the roles count.
-    await refresh();
-    toast.success(
-      `${user.username} ${user.is_active ? "deactivated" : "reactivated"}`
-    );
+    await invalidateAfterAccountChange(queryClient, user.id);
+    toast.success(`${user.username} ${done}`);
   }
 
   return (
@@ -714,6 +811,7 @@ function ManageUser({
             @{user.username} — roles and account access.
           </DialogDescription>
         </DialogHeader>
+        <div className="flex flex-col gap-4 empty:hidden">{notices}</div>
 
         {/* One column on phones; md and up, two columns in reading order
             (account | CMS, then employment | roles), so tab order matches.
@@ -737,6 +835,7 @@ function ManageUser({
               isFetching={
                 employmentQuery.isFetching || departmentsQuery.isFetching
               }
+              key={user.id}
               open={open}
               user={user}
             />
@@ -759,21 +858,33 @@ function ManageUser({
                 your authority ends.
               </p>
             )}
-            {assignments.length === 0 && !assignmentsQuery.isLoading ? (
+            {couldNotRead(assignmentsQuery) ? (
+              <RetryNotice
+                busy={assignmentsQuery.isFetching}
+                message="The roles this person has could not be loaded."
+                onRetry={() => {
+                  assignmentsQuery.refetch({ cancelRefetch: false });
+                }}
+              />
+            ) : null}
+            {assignments.length === 0 && assignmentsQuery.isSuccess ? (
               <span className="text-muted-foreground text-sm">
                 No roles assigned.
               </span>
             ) : null}
             <div className="flex flex-wrap gap-2">
               {assignments.map((assignment) => {
-                const role = rolesById.get(assignment.role_id);
+                // With the id, so that nobody revokes one unknown role for another.
+                const name =
+                  rolesById.get(assignment.role_id)?.name ??
+                  `Unknown role ${assignment.role_id}`;
                 return (
                   <Badge
                     className="h-auto max-w-full min-w-0 text-left break-words whitespace-normal"
                     key={assignment.id}
                     variant="secondary"
                   >
-                    {role?.name ?? assignment.role_id} · {assignment.scope}
+                    {name} · {assignment.scope}
                     {assignment.is_effective === false ? " · inactive" : ""}
                     {assignment.authority_assignment_id ? " · delegated" : ""}
                     {assignment.department_id
@@ -783,12 +894,10 @@ function ManageUser({
                       ? ` · ends ${assignment.effective_to}`
                       : ""}
                     <button
-                      aria-label={`Revoke ${role?.name ?? "role"}`}
+                      aria-label={`Revoke ${name}`}
                       className="hover:text-destructive ml-1 rounded-sm"
-                      disabled={locked}
-                      onClick={() =>
-                        start(() => revoke(assignment.id, role?.name ?? "role"))
-                      }
+                      disabled={locked || assignmentsQuery.isFetching}
+                      onClick={() => start(() => revoke(assignment.id, name))}
                       type="button"
                     >
                       <X className="size-3" />
@@ -871,11 +980,10 @@ function ManageUser({
               tabIndex={-1}
             >
               <legend className="text-sm font-medium">Roles to add</legend>
-              {assignableRoles.length === 0 ? (
-                <span className="text-muted-foreground text-sm">
-                  No roles left to add.
-                </span>
-              ) : null}
+              <RoleListState
+                empty={assignableRoles.length === 0}
+                incomplete={rolesIncomplete}
+              />
               {assignableRoles.map((r) => (
                 <label className="flex items-center gap-2 text-sm" key={r.id}>
                   <Checkbox

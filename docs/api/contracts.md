@@ -3306,7 +3306,10 @@ subject starts `COR` and the text carries the BBB indicator, `CCA` for the first
 correction, `CCB` for the next, as `ObservationSend.correction_indicator`). Each
 correction is audited on both rows (`correct`). `POST .../validate-synop` also takes an
 optional `observed_at` to run the same time check, and `is_correction` to get
-`expected_metar` with the `COR` modifier. `.../publish` (WIS2) answers
+`expected_metar` with the `COR` modifier. An `observed_at` of 20 hours ago or more gets the
+warning `long_past` on `day`, except for a correction: the form takes the month from its
+clock, so a mistyped day can land a month back. It is never refused, because missed hours
+are keyed late from paper. `.../publish` (WIS2) answers
 `409` unless the observation is `accepted`; `.../email` also answers `409` unless the
 observation is `accepted` (`EREGISTER_SEND_REQUIRE_ACCEPTED`, default true; false lets a validated
 draft be emailed). Every decision and review

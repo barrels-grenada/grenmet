@@ -1826,6 +1826,40 @@ describe("a new observation", () => {
     expect(mocks.accept).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["0100", "2027-01-01T00:00:00.000Z"],
+    ["3123", "2026-12-31T23:00:00.000Z"],
+  ])(
+    "approves the draft of %s saved before the new year after it",
+    async (typed, iso) => {
+      vi.setSystemTime(new Date("2026-12-31T23:50:00Z"));
+      const draft = { ...SAVED, observed_at: iso };
+      mocks.create.mockImplementation(() => {
+        registerHolds(draft);
+        return Promise.resolve({ data: draft });
+      });
+      mocks.accept.mockResolvedValue({ data: { ...draft, state: "accepted" } });
+      await keyAir();
+      fireEvent.change(screen.getByLabelText(HOUR_BOX), {
+        target: { value: typed },
+      });
+      press("Save draft");
+      await screen.findByText(DRAFT_SAVED);
+      vi.setSystemTime(new Date("2027-01-01T00:05:00Z"));
+      approve();
+      await screen.findByText(APPROVED_TEXT);
+      const hours = mocks.create.mock.calls.map(
+        ([call]) => call.body.observed_at
+      );
+      expect(new Set(hours)).toEqual(new Set([iso]));
+      expect(mocks.correct).not.toHaveBeenCalled();
+      expect(mocks.accept).toHaveBeenCalledTimes(1);
+      expect(mocks.accept.mock.calls[0]?.[0]).toMatchObject({
+        path: { observation_id: draft.id },
+      });
+    }
+  );
+
   it("says so when the hour changes under saved readings, and asks before approving", async () => {
     await keyAir();
     press("Save draft");

@@ -73,7 +73,7 @@ def upgrade() -> None:
     )
     for column in ("organisation_id", "created_by", "ended_by"):
         op.create_index(
-            op.f(f"ix_hr_training_requirement_{column}"),
+            op.f(f"hr_training_requirement_{column}_idx"),
             "training_requirement",
             [column],
             schema=SCHEMA,
@@ -119,7 +119,7 @@ def upgrade() -> None:
     )
     for column in ("organisation_id", "created_by", "withdrawn_by"):
         op.create_index(
-            op.f(f"ix_hr_read_sign_document_{column}"),
+            op.f(f"hr_read_sign_document_{column}_idx"),
             "read_sign_document",
             [column],
             schema=SCHEMA,
@@ -130,7 +130,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), primary_key=True),
         sa.Column("document_id", sa.Uuid(), nullable=False),
         sa.Column("number", sa.Integer(), nullable=False),
-        sa.Column("file_id", sa.Uuid(), nullable=False),
+        sa.Column("employee_document_id", sa.Uuid(), nullable=False),
         sa.Column("change_note", sa.String(1000), nullable=True),
         sa.Column("due_on", sa.Date(), nullable=False),
         sa.Column("everyone", sa.Boolean(), nullable=False),
@@ -142,9 +142,9 @@ def upgrade() -> None:
             name=op.f("read_sign_version_document_id_fkey"),
         ),
         sa.ForeignKeyConstraint(
-            ["file_id"],
+            ["employee_document_id"],
             ["hr.employee_document.id"],
-            name=op.f("read_sign_version_file_id_fkey"),
+            name=op.f("read_sign_version_employee_document_id_fkey"),
         ),
         sa.ForeignKeyConstraint(
             ["published_by"],
@@ -154,11 +154,14 @@ def upgrade() -> None:
         sa.UniqueConstraint(
             "document_id", "number", name="uq_read_sign_version_document_number"
         ),
-        sa.UniqueConstraint("file_id", name=op.f("read_sign_version_file_id_key")),
+        sa.UniqueConstraint(
+            "employee_document_id",
+            name=op.f("read_sign_version_employee_document_id_key"),
+        ),
         schema=SCHEMA,
     )
     op.create_index(
-        op.f("ix_hr_read_sign_version_published_by"),
+        op.f("hr_read_sign_version_published_by_idx"),
         "read_sign_version",
         ["published_by"],
         schema=SCHEMA,
@@ -181,7 +184,7 @@ def upgrade() -> None:
         schema=SCHEMA,
     )
     op.create_index(
-        op.f("ix_hr_read_sign_audience_department_id"),
+        op.f("hr_read_sign_audience_department_id_idx"),
         "read_sign_audience",
         ["department_id"],
         schema=SCHEMA,
@@ -213,7 +216,7 @@ def upgrade() -> None:
         schema=SCHEMA,
     )
     op.create_index(
-        op.f("ix_hr_read_sign_receipt_user_id"),
+        op.f("hr_read_sign_receipt_user_id_idx"),
         "read_sign_receipt",
         ["user_id"],
         schema=SCHEMA,

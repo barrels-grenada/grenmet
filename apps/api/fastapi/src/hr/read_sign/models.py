@@ -50,7 +50,7 @@ class ReadSignVersion(Base):
         ForeignKey("hr.read_sign_document.id")
     )
     number: Mapped[int]
-    file_id: Mapped[uuid.UUID] = mapped_column(
+    employee_document_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("hr.employee_document.id"), unique=True
     )
     change_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)

@@ -333,7 +333,7 @@ async def _store_version(
         id=version_id,
         document_id=document.id,
         number=number,
-        file_id=file.id,
+        employee_document_id=file.id,
         change_note=(payload.change_note or "").strip() or None,
         due_on=payload.due_on,
         everyone=payload.everyone,
@@ -697,7 +697,7 @@ async def read_file_url(
 async def _file_url(
     session: AsyncSession, version: ReadSignVersion, actor: User
 ) -> str:
-    file = await session.get(EmployeeDocument, version.file_id)
+    file = await session.get(EmployeeDocument, version.employee_document_id)
     if file is None:
         raise _not_found()
     return documents_service.issue_download(session, file, actor.id)

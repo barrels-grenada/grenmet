@@ -754,7 +754,7 @@ async def hr_read_sign(w: World) -> Params:
         version = ReadSignVersion(
             document_id=document.id,
             number=1,
-            file_id=file.id,
+            employee_document_id=file.id,
             due_on=datetime.now(UTC).date(),
             everyone=True,
             published_by=person.id,

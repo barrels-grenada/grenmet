@@ -205,16 +205,24 @@ export async function previewProductAction(raw: unknown) {
     const session = browserSessionSchema.parse(
       await request("/_backend/browser-session")
     );
-    const preview = productPreviewSchema.parse(
-      await request("/_backend/weather/products/preview", {
+    const ask = (body: typeof input) =>
+      request("/_backend/weather/products/preview", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "X-CSRF-Token": session.csrfToken,
         },
-        body: JSON.stringify(input),
-      })
-    );
+        body: JSON.stringify(body),
+      });
+    // An API without `id` refuses the whole preview, and without a preview no
+    // alert can go out. A preview saves nothing, so ask once more without it.
+    const answer = await ask(input).catch((error: unknown) => {
+      const { id, ...rest } = input;
+      if (id && error instanceof ProductApiError && error.status === 422)
+        return ask(rest);
+      throw error;
+    });
+    const preview = productPreviewSchema.parse(answer);
     return {
       ok: true as const,
       preview: {

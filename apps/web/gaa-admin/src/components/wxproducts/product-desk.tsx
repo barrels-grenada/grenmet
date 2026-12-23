@@ -329,6 +329,7 @@ function ProductEditor({
   // issue time, or at the time the form opened (in Grenada) while that is empty.
   // One opened from the archive, or published, keeps the number it has.
   const issuedAt = useStore(form.store, (state) => state.values.issuedAt ?? "");
+  const validTo = useStore(form.store, (state) => state.values.validTo ?? "");
   const [openedAt] = useState(() =>
     new Date(Date.now() - 4 * 3_600_000).toISOString().slice(0, 16)
   );
@@ -338,11 +339,13 @@ function ProductEditor({
           kind,
           Number.isFinite(localDateTime(issuedAt)) ? issuedAt : openedAt,
           issuedProducts,
-          id
+          id,
+          validTo
         )
       : "";
   const lastOffer = useRef({ number: "", issuedAt: "" });
   const lastWritten = useRef("");
+  const numberTyped = useRef(false);
   useEffect(() => {
     const last = lastOffer.current;
     if (!proposedNumber) return;
@@ -350,8 +353,10 @@ function ProductEditor({
     if (proposedNumber === last.number && issuedAt === last.issuedAt) return;
     lastOffer.current = { number: proposedNumber, issuedAt };
     const current = form.getFieldValue("bulletinNumber") ?? "";
-    // A skipped offer never makes a typed number replaceable.
-    if (current && current !== lastWritten.current) return;
+    // A typed number stays until the forecaster empties the field, also when it
+    // equals an offer. Any other number is replaced only if the desk wrote it.
+    if (current && (numberTyped.current || current !== lastWritten.current))
+      return;
     if (current === proposedNumber) return;
     lastWritten.current = proposedNumber;
     // Only an untouched new form takes the number as its starting point. In any
@@ -671,6 +676,8 @@ function ProductEditor({
                   kind={kind}
                   onChange={(next) => {
                     if (WEATHER_TYPE.test(f.key)) changeWeather(f.key, next);
+                    if (f.key === "bulletinNumber")
+                      numberTyped.current = next !== "";
                     input.handleChange(next);
                   }}
                   value={input.state.value}
@@ -1331,7 +1338,8 @@ export function ProductDesk({
   const [kind, setKind] = useState(initialKind ?? kinds[0]);
   const [discard, setDiscard] = useState<(() => void) | null>(null);
   const [products, setProducts] = useState<StoredProduct[]>([]);
-  // Keep the newest page while browsing older ones. A failed refresh invalidates it.
+  // Keep the newest page while browsing older ones. A save empties it: until the
+  // list is there again, no number is offered from before.
   const [newest, setNewest] = useState<StoredProduct[] | null>(null);
   const [selected, setSelected] = useState<StoredProduct | null>(null);
   const [editorKey, setEditorKey] = useState(0);
@@ -1478,6 +1486,7 @@ export function ProductDesk({
         onBusy={setSaving}
         onDirty={setDirty}
         onSaved={() => {
+          setNewest(null);
           setArchivePage(0);
           setReload((value) => value + 1);
         }}

@@ -7,7 +7,7 @@
     "expected": 1
   },
   {
-    "name": "Newest earlier issue wins even with a later issue on file",
+    "name": "The next number of the newest earlier issue is taken by a later one",
     "kind": "flood",
     "issuedAt": "2026-11-09T12:00",
     "published": [
@@ -30,7 +30,7 @@
         "notice": "Advisory"
       }
     ],
-    "expected": 5
+    "expected": 6
   },
   {
     "name": "Same issue time counts",
@@ -206,6 +206,172 @@
         "validTo": "2026-11-09T15:00",
         "bulletinNumber": "",
         "notice": "Advisory"
+      }
+    ],
+    "expected": 1
+  },
+  {
+    "name": "Same minute: the All clear saved last ends the event, whatever the ids",
+    "kind": "flood",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "4",
+        "notice": "Advisory",
+        "updatedAt": "2026-11-09T15:01:00Z",
+        "id": "f0000000-0000-4000-8000-000000000001"
+      },
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "5",
+        "notice": "All clear",
+        "updatedAt": "2026-11-09T15:02:00Z",
+        "id": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "expected": 1
+  },
+  {
+    "name": "Same minute: the alert saved last goes on, whatever the ids",
+    "kind": "flood",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "4",
+        "notice": "Advisory",
+        "updatedAt": "2026-11-09T15:02:00Z",
+        "id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "9",
+        "notice": "All clear",
+        "updatedAt": "2026-11-09T15:01:00Z",
+        "id": "f0000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "expected": 5
+  },
+  {
+    "name": "Same minute, saved together: the greater id is the later one",
+    "kind": "flood",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "4",
+        "notice": "Advisory",
+        "updatedAt": "2026-11-09T15:01:00Z",
+        "id": "f0000000-0000-4000-8000-000000000001"
+      },
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "7",
+        "notice": "Advisory",
+        "updatedAt": "2026-11-09T15:01:00Z",
+        "id": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "expected": 5
+  },
+  {
+    "name": "Numbers of later issues are skipped until one is free",
+    "kind": "flood",
+    "issuedAt": "2026-11-09T11:30",
+    "validTo": "2026-11-09T15:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "4",
+        "notice": "Advisory"
+      },
+      {
+        "issuedAt": "2026-11-09T12:00",
+        "validTo": "2026-11-09T16:00",
+        "bulletinNumber": "5",
+        "notice": "Advisory"
+      },
+      {
+        "issuedAt": "2026-11-09T15:30",
+        "validTo": "2026-11-09T18:00",
+        "bulletinNumber": "6",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 7
+  },
+  {
+    "name": "A later event does not take numbers",
+    "kind": "flood",
+    "issuedAt": "2026-11-09T11:30",
+    "validTo": "2026-11-09T15:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "4",
+        "notice": "Advisory"
+      },
+      {
+        "issuedAt": "2026-11-20T12:00",
+        "validTo": "2026-11-21T12:00",
+        "bulletinNumber": "5",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 5
+  },
+  {
+    "name": "The next All clear closes the event: the alerts after it do not count",
+    "kind": "flood",
+    "issuedAt": "2026-11-09T11:30",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "4",
+        "notice": "Advisory"
+      },
+      {
+        "issuedAt": "2026-11-09T12:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "5",
+        "notice": "All clear"
+      },
+      {
+        "issuedAt": "2026-11-09T13:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "6",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 6
+  },
+  {
+    "name": "An alert from before the All clear does not count",
+    "kind": "flood",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T09:00",
+        "validTo": "2026-11-09T18:00",
+        "bulletinNumber": "1",
+        "notice": "Advisory"
+      },
+      {
+        "issuedAt": "2026-11-09T10:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "2",
+        "notice": "All clear"
       }
     ],
     "expected": 1

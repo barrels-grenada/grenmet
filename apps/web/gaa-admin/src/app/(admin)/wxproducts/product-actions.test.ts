@@ -150,6 +150,65 @@ it("sends the alert id and keeps number warnings", async () => {
   expect(await previewProductAction(request)).toEqual({ ok: true, preview });
   expect(JSON.parse(fetcher.mock.calls[1]?.[1]?.body)).toEqual(request);
 });
+it("previews without the alert id when the API refuses it", async () => {
+  const request = {
+    id,
+    kind: "flood",
+    values: { bulletinNumber: "3" },
+    expectedRevision: 1,
+    changeSummary: "",
+  };
+  const { id: _id, ...withoutId } = request;
+  // An API from before the number check: `id` is an unknown field.
+  fetcher.mockImplementation((path: string, init?: RequestInit) => {
+    if (path.endsWith("browser-session"))
+      return Promise.resolve(Response.json({ userId: id, csrfToken: "proof" }));
+    const body = JSON.parse(String(init?.body));
+    return Promise.resolve(
+      "id" in body
+        ? Response.json(
+            { detail: [{ type: "extra_forbidden", loc: ["body", "id"] }] },
+            { status: 422 }
+          )
+        : Response.json({
+            kind: body.kind,
+            values: body.values,
+            errors: [],
+            checked_at: "2026-11-09T16:00:00Z",
+          })
+    );
+  });
+  expect(await previewProductAction(request)).toMatchObject({
+    ok: true,
+    preview: { values: { bulletinNumber: "3" }, warnings: [] },
+  });
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(JSON.parse(fetcher.mock.calls[2]?.[1]?.body)).toEqual(withoutId);
+});
+it.each([
+  [422, 3],
+  [503, 2],
+])(
+  "reports a preview refused with %i after %i requests",
+  async (status, calls) => {
+    fetcher.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith("browser-session")
+          ? Response.json({ userId: id, csrfToken: "proof" })
+          : Response.json({ detail: "No" }, { status })
+      )
+    );
+    const result = await previewProductAction({
+      id,
+      kind: "flood",
+      values: {},
+      expectedRevision: 0,
+      changeSummary: "",
+    });
+    expect(result.ok).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(calls);
+  }
+);
 it("does not provide a valid preview during an outage", async () => {
   fetcher.mockRejectedValue(new Error("offline"));
   expect(

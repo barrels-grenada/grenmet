@@ -3028,6 +3028,8 @@ and product-kind permissions as authoring. It returns normalized `values`,
 publication-readiness `errors`, and UTC `checked_at`, with `Cache-Control: no-store`.
 An optional `id` excludes the alert itself from the check against published alerts of the same kind.
 The `warnings` list is empty by default and flags unexpected or reused bulletin numbers without blocking publication.
+If the numbers cannot be compared, the answer is still 200 and `warnings` says so.
+Publishing does not repeat this check: two forecasters who preview at the same time both get no warning.
 It does not save, issue, reserve a revision, or grant publication approval.
 Content errors return 200 with a nonempty errors list; malformed input returns
 422 and unauthorized requests return 401/403. The editor requires a successful

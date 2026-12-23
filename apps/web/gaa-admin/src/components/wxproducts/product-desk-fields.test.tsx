@@ -195,11 +195,12 @@ it("updates the Small Craft number and keeps the text, focus and discard guard",
   const issue = screen.getByLabelText(ISSUE_DATE);
   const number = screen.getByLabelText("Bulletin number");
   expect(issue).toHaveValue("2026-11-09T05:00");
-  expect(number).toHaveValue("2");
+  // 2 is taken by the later issue of 11:00.
+  expect(number).toHaveValue("3");
   await user.type(screen.getByLabelText("Synopsis *"), "High seas");
   await user.click(issue);
-  fireEvent.change(issue, { target: { value: "2026-11-09T12:00" } });
-  expect(number).toHaveValue("3");
+  fireEvent.change(issue, { target: { value: "2026-11-09T16:00" } });
+  expect(number).toHaveValue("1");
   expect(issue).toHaveFocus();
   expect(screen.getByLabelText("Synopsis *")).toHaveValue("High seas");
   expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
@@ -218,7 +219,7 @@ it("starts at 1 after an All clear even before its expiry", async () => {
     ]
   );
   const number = screen.getByLabelText("Bulletin number");
-  expect(number).toHaveValue("2");
+  expect(number).toHaveValue("3");
   fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
     target: { value: "2026-11-09T12:00" },
   });
@@ -260,6 +261,54 @@ it("keeps a typed number that matches an offer the desk skipped", async () => {
   fireEvent.change(issue, { target: { value: "2026-11-09T16:00" } });
   fireEvent.change(issue, { target: { value: "2026-11-09T12:00" } });
   expect(number).toHaveValue("1");
+});
+
+it("keeps a typed number that equals the one the desk wrote last", async () => {
+  await open(["flood"], [bulletin("flood", "4", "11:00")]);
+  const issue = screen.getByLabelText(ISSUE_DATE);
+  const number = screen.getByLabelText("Bulletin number");
+  expect(number).toHaveValue("5");
+  fireEvent.change(number, { target: { value: "7" } });
+  fireEvent.change(issue, { target: { value: "2026-11-09T16:00" } });
+  fireEvent.change(number, { target: { value: "5" } });
+  fireEvent.change(issue, { target: { value: "2026-11-09T16:01" } });
+  expect(number).toHaveValue("5");
+  fireEvent.change(number, { target: { value: "" } });
+  fireEvent.change(issue, { target: { value: "2026-11-09T16:02" } });
+  expect(number).toHaveValue("1");
+});
+
+it("offers no number from before while the list loads after a publication", async () => {
+  saveProducts();
+  actions.previewProductAction.mockImplementation(async ({ values }) => ({
+    ok: true,
+    preview: { values, errors: [], warnings: [] },
+  }));
+  await open(["flood"], [bulletin("flood", "4", "11:00")]);
+  let loaded: (result: unknown) => void = () => undefined;
+  actions.loadProductsAction.mockReturnValueOnce(
+    new Promise((resolve) => {
+      loaded = resolve;
+    })
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Validate and preview" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: CONFIRM }));
+  fireEvent.click(screen.getByRole("button", { name: "Publish to GMS" }));
+  await waitFor(() =>
+    expect(actions.loadProductsAction).toHaveBeenCalledTimes(2)
+  );
+  fireEvent.click(screen.getByRole("button", { name: NEW_FLOOD }));
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue("");
+  loaded({
+    ok: true,
+    products: [
+      bulletin("flood", "5", "11:59"),
+      bulletin("flood", "4", "11:00"),
+    ],
+  });
+  await waitFor(() =>
+    expect(screen.getByLabelText("Bulletin number")).toHaveValue("6")
+  );
 });
 
 it("shows the number warning before confirmation until the alert changes", async () => {
@@ -314,16 +363,16 @@ it("follows the time in a saved draft and shows the new number as unsaved", asyn
     ["marine"],
     [bulletin("marine", "2", "11:00"), bulletin("marine", "1", "01:00")]
   );
-  expect(screen.getByLabelText("Bulletin number")).toHaveValue("2");
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue("3");
   await user.click(screen.getByRole("button", { name: "Save draft" }));
   expect(await screen.findByText("Draft saved.")).toBeInTheDocument();
   await waitFor(() => expect(screen.getByLabelText(ISSUE_DATE)).toBeEnabled());
   expect(screen.queryByText("Unsaved changes")).toBeNull();
 
   fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
-    target: { value: "2026-11-09T12:00" },
+    target: { value: "2026-11-09T16:00" },
   });
-  expect(screen.getByLabelText("Bulletin number")).toHaveValue("3");
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue("1");
   expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
 });
 

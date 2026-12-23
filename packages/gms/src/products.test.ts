@@ -18,18 +18,37 @@ import {
 
 const KINDS = Object.keys(PRODUCT_KINDS) as ProductKind[];
 
+interface BulletinCase {
+  expected: number;
+  issuedAt: string;
+  kind: string;
+  name: string;
+  published: {
+    bulletinNumber: string;
+    id?: string;
+    issuedAt: string;
+    notice: string;
+    updatedAt?: string;
+    validTo: string;
+  }[];
+  validTo?: string;
+}
+
 describe("bulletin numbers", () => {
-  it.each(bulletinCases)("$name", ({ kind, issuedAt, published, expected }) => {
+  it.each<BulletinCase>(bulletinCases)("$name", (bulletinCase) => {
+    const { kind, issuedAt, published, expected } = bulletinCase;
     if (!isProductKind(kind)) throw new Error("Unknown bulletin kind");
-    const products = published.map((values, index) => ({
-      id: String(index),
+    const products = published.map(({ id, updatedAt, ...values }, index) => ({
+      id: id ?? String(index),
       kind,
       publishedRevision: 1,
+      updatedAt,
       values,
     }));
-    expect(proposeBulletinNumber(kind, issuedAt, products)).toBe(
-      String(expected)
-    );
+    const validTo = bulletinCase.validTo ?? "2026-11-10T15:00";
+    expect(
+      proposeBulletinNumber(kind, issuedAt, products, undefined, validTo)
+    ).toBe(String(expected));
   });
 });
 

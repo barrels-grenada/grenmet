@@ -2045,6 +2045,16 @@
               }
             }
           },
+          "409": {
+            "description": "The password was changed meanwhile (during the breach check); sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too many attempts; try again later",
             "content": {

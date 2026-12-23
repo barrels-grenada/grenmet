@@ -724,6 +724,10 @@ async def add_password_me(
             "model": ApiError,
             "description": "Current password incorrect or new password unchanged",
         },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The password was changed meanwhile (during the breach check); sign in again",
+        },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": RateLimitedBody,
             "description": "Too many attempts; try again later",

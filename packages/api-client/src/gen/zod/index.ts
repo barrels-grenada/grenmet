@@ -1676,6 +1676,7 @@ export {
   authUpdatePasswordMeStatus400Schema,
   authUpdatePasswordMeStatus401Schema,
   authUpdatePasswordMeStatus403Schema,
+  authUpdatePasswordMeStatus409Schema,
   authUpdatePasswordMeStatus422Schema,
   authUpdatePasswordMeStatus429Schema,
 } from "./authUpdatePasswordMeSchema.js";

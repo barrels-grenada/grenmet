@@ -24,6 +24,7 @@ type TransportGetSavedStopResponses = {
 
 /**
  * `GET /api/v1/transport/me/saved-stop`
+ * @description The signed-in rider's stop and direction; nulls when none is saved.
  * @summary My saved stop
  */
 export function transportGetSavedStop<ThrowOnError extends boolean = true>(

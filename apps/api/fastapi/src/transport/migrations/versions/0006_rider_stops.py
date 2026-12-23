@@ -17,6 +17,9 @@ def upgrade() -> None:
           saved_at TIMESTAMPTZ NOT NULL
         )
     """)
+    op.execute(  # migration-safety: the table is created here and holds no rows
+        "CREATE INDEX rider_stops_stop_idx ON rider_stops (stop_id)"
+    )
 
 
 def downgrade() -> None:

@@ -61,6 +61,7 @@ export function transportSetSavedStopMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/transport/me/saved-stop`
+ * @description Both values save the stop; both null forget it.
  * @summary Save or forget my stop
  */
 export function useTransportSetSavedStop<TContext>(

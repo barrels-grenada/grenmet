@@ -24,6 +24,7 @@ type TransportGetMyAccessResponses = {
 
 /**
  * `GET /api/v1/transport/me/access`
+ * @description Which of driving, riding and the office the signed-in person has.
  * @summary What I can do on the staff bus
  */
 export function transportGetMyAccess<ThrowOnError extends boolean = true>(

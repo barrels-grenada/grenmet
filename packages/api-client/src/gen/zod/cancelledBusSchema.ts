@@ -40,6 +40,11 @@ export const cancelledBusSchema = z.object({
    */
   scheduledAt: z.iso.datetime(),
   /**
+   * Departsat
+   * When it would have left its first stop.
+   */
+  departsAt: z.iso.datetime(),
+  /**
    * Reason
    */
   reason: z.string(),

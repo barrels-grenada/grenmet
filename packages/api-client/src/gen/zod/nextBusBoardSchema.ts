@@ -28,6 +28,11 @@ export const nextBusBoardSchema = z.object({
    */
   publicHoliday: z.boolean(),
   /**
+   * Publicholidaytomorrow
+   * From the holidays HR has entered; false when none is entered.
+   */
+  publicHolidayTomorrow: z.boolean(),
+  /**
    * Officephone
    */
   officePhone: z.union([z.string(), z.null().nullable()]),

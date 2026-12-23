@@ -54,6 +54,7 @@ export function transportListStopsQueryOptions(
 
 /**
  * `GET /api/v1/transport/me/stops`
+ * @description Stops of the timetable published for today, with directions.
  * @summary List the bus stops
  */
 export function useTransportListStops<

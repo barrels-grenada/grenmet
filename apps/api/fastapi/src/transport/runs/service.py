@@ -10,7 +10,7 @@ import logging
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -44,6 +44,7 @@ from src.transport.models import (
 )
 from src.transport.timetable import schemas as timetable_schemas
 from src.transport.timetable import service as timetable
+from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
 
 from . import schemas, transitions
@@ -304,6 +305,9 @@ def _view(item: DayRun) -> schemas.RunView:
         status=item.status,
         startedAt=run.started_at if run else None,
         endedAt=run.ended_at if run else None,
+        startedPressedAt=run.start_pressed_at if run else None,
+        endedPressedAt=run.end_pressed_at if run else None,
+        cancelledAt=run.cancelled_at if run else None,
         cancelReason=run.cancel_reason if run else None,
         undoStopSequence=item.last_mark if item.undo_stop_until else None,
         undoStopUntil=item.undo_stop_until,
@@ -362,6 +366,7 @@ async def list_my_runs(
     require_permission(current_user=user, permission_key="transport.drive")
     return schemas.DriverRuns(
         day=_today(),
+        checkedAt=now(),
         officePhone=transport_settings.OFFICE_PHONE,
         runs=[
             _view(item)
@@ -482,8 +487,11 @@ async def _apply(
         return False
     if before is RunStatus.SCHEDULED and move != "end":
         run.started_at = moment
+    if move == "start":
+        run.start_pressed_at = _believable(item, payload.deviceTime, moment)
     if move == "end":
         run.ended_at = moment
+        run.end_pressed_at = _believable(item, payload.deviceTime, moment)
     if payload.stopSequence is not None:
         session.add(
             RunStopArrival(
@@ -533,6 +541,7 @@ async def _undo_stop(
         return False
     if move == "unstart":
         run.started_at = None
+        run.start_pressed_at = None
     await session.execute(
         delete(RunStopArrival).where(
             RunStopArrival.run_id == run.id,
@@ -552,6 +561,7 @@ def _reopen(run: Run, item: DayRun, moment: datetime) -> bool:
     transitions.move_run(run, "reopen" if started else "reopen_unstarted")
     run.started_at = started
     run.ended_at = None
+    run.end_pressed_at = None
     return True
 
 
@@ -696,7 +706,7 @@ async def set_handler(
 async def list_drivers(main: AsyncSession) -> schemas.DriverList:
     """The router has checked ``transport.view``. Holders of the driver role;
     the staff bus has no organisation of its own."""
-    moment = datetime.now(UTC)
+    moment = utc_now()
     linked = (
         select(UserRoleLink.user_id)
         .join(Role, Role.id == UserRoleLink.role_id)
@@ -897,6 +907,7 @@ def _cancelled_calls(items: list[DayRun], stop_id: int) -> list[schemas.Cancelle
                         direction=item.trip.direction,
                         shiftName=item.shift_name,
                         scheduledAt=_at(item.day, known),
+                        departsAt=item.departs,
                         reason=run.cancel_reason or "",
                     )
                 )
@@ -930,6 +941,9 @@ async def list_next_buses(
         stopName=stop.name,
         checkedAt=now(),
         publicHoliday=await public_holidays.is_holiday(main, _today()),
+        publicHolidayTomorrow=await public_holidays.is_holiday(
+            main, _today() + timedelta(days=1)
+        ),
         officePhone=transport_settings.OFFICE_PHONE,
         buses=buses,
         cancelled=_cancelled_calls(current, stop_id),

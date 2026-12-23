@@ -10,6 +10,12 @@ export type DriverRuns = {
    * Format: `date`
    */
   day: string;
+  /**
+   * @description The server's time of this answer.
+   *
+   * Format: `date-time`
+   */
+  checkedAt: string;
   officePhone: string | null;
   runs: RunView[];
 };

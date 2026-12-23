@@ -85,7 +85,7 @@ describe.each([
     expect(request.bodyUsed).toBe(false);
     expect(response.cookies.get("ops_lost.gaa.incidents.inc_1")).toMatchObject({
       value: "signed-out.post",
-      path: "/gaa/incidents/inc_1",
+      path: "/",
       maxAge: 600,
       httpOnly: true,
     });

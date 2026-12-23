@@ -58,7 +58,7 @@ export function signInAfterPost(request: Request) {
     response.cookies.set(lostCookie(page), SIGNED_OUT_FLASH, {
       httpOnly: true,
       maxAge: SIGN_IN_MAX_AGE,
-      path: page,
+      path: "/",
       sameSite: "lax",
       secure: env.NODE_ENV === "production",
     });

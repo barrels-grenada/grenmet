@@ -100,11 +100,16 @@ function spendFlash(request: NextRequest, response: NextResponse) {
   if (!(HANDOVER_LIST_PATH.test(pathname) || FORM_PAGE.test(pathname))) {
     return;
   }
-  for (const name of [FLASH_COOKIE, lostCookie(pathname)]) {
+  // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
+  const secure = env.NODE_ENV === "production" ? "; Secure" : "";
+  for (const [name, path, flag] of [
+    [FLASH_COOKIE, pathname, ""],
+    [lostCookie(pathname), "/", secure],
+  ] as const) {
     if (!request.cookies.has(name)) continue;
     response.headers.append(
       "set-cookie",
-      `${name}=; Path=${pathname}; Max-Age=0; HttpOnly; SameSite=Lax`
+      `${name}=; Path=${path}; Max-Age=0; HttpOnly; SameSite=Lax${flag}`
     );
   }
 }

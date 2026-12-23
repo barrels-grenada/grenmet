@@ -204,6 +204,30 @@ describe("the incident page", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Note added.");
   });
 
+  it.each([
+    "failed.action",
+    "conflict.action",
+    "failed.note",
+    "conflict.note",
+    "failed.reopen",
+    "conflict.reopen",
+  ])("says that the typed text is not kept after %s", async (code) => {
+    flash.mockReturnValue({ value: code });
+    await show();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The text you typed was not kept."
+    );
+  });
+
+  it.each(["failed.check", "conflict.close"])(
+    "says nothing about typed text after %s",
+    async (code) => {
+      flash.mockReturnValue({ value: code });
+      await show();
+      expect(screen.getByRole("alert")).not.toHaveTextContent("typed");
+    }
+  );
+
   it("ticks a checklist item and shows it done", async () => {
     await show();
     expect(screen.getByText("To do (required)")).toBeVisible();

@@ -53,7 +53,7 @@ describe("POST /api/org/<org>/incident", () => {
     expect(location.searchParams.get("returnTo")).toBe("/gaa");
     expect(response.cookies.get("ops_lost.gaa")).toMatchObject({
       value: "signed-out.post",
-      path: "/gaa",
+      path: "/",
       maxAge: 600,
     });
   });

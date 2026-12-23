@@ -91,7 +91,7 @@ describe("posts without a session cookie", () => {
       expect(flash).toMatchObject({
         httpOnly: true,
         maxAge: 600,
-        path: page,
+        path: "/",
         sameSite: "lax",
         value: "signed-out.post",
       });
@@ -102,7 +102,7 @@ describe("posts without a session cookie", () => {
       const cookies = `ops_session=abc; ${name}=${flash?.value}`;
       const returned = proxy(request(page, cookies));
       expect(returned.headers.get("set-cookie")).toContain(
-        `${name}=; Path=${page}; Max-Age=0`
+        `${name}=; Path=/; Max-Age=0`
       );
       expect(returned.headers.get("x-middleware-set-cookie")).toBeNull();
     });
@@ -122,11 +122,18 @@ describe("posts without a session cookie", () => {
     });
   });
 
-  it("marks the lost post cookie Secure in production", () => {
+  it("gives the lost post cookie a __Host- name in production", () => {
     mode.nodeEnv = "production";
     try {
-      const response = post("gaa/incident");
-      expect(response.cookies.get("ops_lost.gaa")?.secure).toBe(true);
+      const name = "__Host-ops_lost.gaa";
+      const cookie = post("gaa/incident").cookies.get(name);
+      expect(cookie).toMatchObject({ path: "/", secure: true });
+      const returned = proxy(
+        request("/gaa", `ops_session=abc; ${name}=signed-out.post`)
+      );
+      expect(returned.headers.get("set-cookie")).toContain(
+        `${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`
+      );
     } finally {
       mode.nodeEnv = "test";
     }

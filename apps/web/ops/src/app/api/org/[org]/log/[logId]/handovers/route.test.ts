@@ -72,7 +72,7 @@ describe("POST .../log/<logId>/handovers", () => {
     expect(location.searchParams.get("returnTo")).toBe("/gaa/log/handovers");
     expect(response.cookies.get("ops_lost.gaa.log.handovers")).toMatchObject({
       value: "signed-out.post",
-      path: "/gaa/log/handovers",
+      path: "/",
     });
     expect(draftOf(response)).toMatchObject({
       fields: typed,

@@ -6,6 +6,7 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { FlashNotice } from "@/components/flash-notice";
 import { Shell } from "@/components/shell";
 import { loadIncident } from "@/lib/actions";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
@@ -187,28 +188,34 @@ export default async function IncidentPage({
   if (result.kind === "not-found") notFound();
   const base = `/${encodeURIComponent(org)}`;
   const api = `/api/org/${encodeURIComponent(org)}/incidents/${encodeURIComponent(id)}`;
+  // A failed read shows no list, so the notice must not point at one.
+  const loaded = result.kind === "ok";
+  const checkList = loaded
+    ? "Check the list below before you try again."
+    : "Check the incident when it loads, before you try again.";
   const notice = noticeFromFlash(flash, {
     action: {
       conflict: "This incident is locked. The action was not recorded.",
-      failed:
-        "We could not confirm whether the action was recorded. Check the list below before you try again.",
+      failed: `We could not confirm whether the action was recorded. ${checkList}`,
     },
     check: {
       conflict: "Only an open incident can have its checklist changed.",
-      failed: "We could not confirm the change. Check the list below.",
+      failed: loaded
+        ? "We could not confirm the change. Check the list below."
+        : `We could not confirm the change. ${checkList}`,
     },
     note: {
       invalid: "Enter a note of up to 5,000 characters.",
       forbidden: "Your role does not allow this note. It was not added.",
       conflict: "This incident is locked. The note was not added.",
-      failed:
-        "We could not confirm whether the note was added. Check the list below before you try again.",
+      failed: `We could not confirm whether the note was added. ${checkList}`,
     },
     reopen: {
       invalid: "Enter a reason for reopening in 1,000 characters or fewer.",
       conflict: "Only a closed incident can be reopened.",
-      failed:
-        "We could not confirm whether the incident was reopened. Check the timeline below.",
+      failed: loaded
+        ? "We could not confirm whether the incident was reopened. Check the timeline below."
+        : `We could not confirm whether the incident was reopened. ${checkList}`,
     },
   });
 
@@ -220,6 +227,7 @@ export default async function IncidentPage({
         org={org}
         title="Incident"
       >
+        <FlashNotice notice={notice} />
         <p role="alert">
           {result.kind === "no-access"
             ? "Incidents are not switched on for this organisation, or your role does not include them."
@@ -244,16 +252,7 @@ export default async function IncidentPage({
       >
         All incidents
       </a>
-      {notice ? (
-        <p
-          className={`rounded-md border px-4 py-2 text-sm ${
-            notice.good ? "border-primary" : "border-destructive"
-          }`}
-          role={notice.good ? "status" : "alert"}
-        >
-          {notice.text}
-        </p>
-      ) : null}
+      <FlashNotice notice={notice} />
       <section aria-label="Incident" className={CARD}>
         <h1 className="text-xl font-semibold">{incident.title}</h1>
         <p className="text-muted-foreground text-sm">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { FlashNotice } from "@/components/flash-notice";
 import { NowView } from "@/components/now-view";
 import { Shell } from "@/components/shell";
 import { loadFormChoices } from "@/lib/actions";
@@ -25,6 +26,13 @@ export default async function NowPage({
   const wall = wallParam === "1";
   // The notice comes only from a cookie a real form post just set.
   const flash = flashOn(await cookies(), `/${org}`);
+  // Here "entry" is only the quick log entry, whose text a redirect loses.
+  const notice = noticeFromFlash(flash, {
+    entry: {
+      conflict: "The log entry was not added. The text you typed was not kept.",
+      failed: "That did not go through. The text you typed was not kept.",
+    },
+  });
   const session = await requireSession(`/${org}`);
   const result = await loadPicture(session.accessToken, org);
 
@@ -47,17 +55,20 @@ export default async function NowPage({
       {result.kind === "ok" ? (
         <NowView
           choices={choices}
-          initialNotice={wall ? null : noticeFromFlash(flash)}
+          initialNotice={wall ? null : notice}
           initialPicture={wall ? redactForWall(result.picture) : result.picture}
           org={org}
           wall={wall}
         />
       ) : (
-        <p role="alert">
-          {result.kind === "no-access"
-            ? "The operations picture is not switched on for this organisation, or your role does not include it."
-            : "The operations picture could not be loaded. Try again in a moment."}
-        </p>
+        <>
+          <FlashNotice notice={wall ? null : notice} />
+          <p role="alert">
+            {result.kind === "no-access"
+              ? "The operations picture is not switched on for this organisation, or your role does not include it."
+              : "The operations picture could not be loaded. Try again in a moment."}
+          </p>
+        </>
       )}
     </Shell>
   );

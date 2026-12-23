@@ -4,13 +4,11 @@ import { expect, it } from "vitest";
 
 // React Query holds a read without signal and goes on with it when the signal is back.
 // Code that waits for such a read and then sends something sends it later by itself.
-// So every read that is waited for stands here, with the reason why nothing goes out
-// late. In front of a write it has to go through `useReadBeforeSending`.
+// So these stand here, with the reason why nothing goes out late: `await` or `.then` on
+// refetch, fetchQuery, fetchInfiniteQuery or ensureQueryData. The test sees no other
+// spelling, and no read that comes through another function. In front of a write, call
+// the API client directly, through `useReadBeforeSending`.
 const KNOWN: Record<string, { reads: number; why: string }> = {
-  "components/aviationmet/taf-desk.tsx": {
-    reads: 1,
-    why: "`readAgain` is only called through useReadBeforeSending (taf-detail.tsx)",
-  },
   "components/users/account-activation.tsx": {
     reads: 2,
     why: "after the write; nothing is sent after it",
@@ -45,7 +43,7 @@ it("finds a read that is waited for, in the usual ways to write it", () => {
   expect(waitedFor("onClick={() => list.refetch()}")).toBe(0);
 });
 
-it("knows every read of the portal that is waited for", () => {
+it("knows every read of the portal that is waited for in these ways", () => {
   const found: Record<string, number> = {};
   for (const name of readdirSync(src, { encoding: "utf8", recursive: true })) {
     if (!SOURCE.test(name) || TEST.test(name)) continue;

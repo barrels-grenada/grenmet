@@ -25,6 +25,7 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import type { TafAccess, TafPlace, TafPlaces } from "@/lib/aviationmet/taf";
 import {
   amendRule,
@@ -45,12 +46,26 @@ import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
 import { BACKGROUND_READ } from "@/lib/background-request";
 import { useReadBeforeSending } from "@/lib/read-before-sending";
 import { CodingFindings } from "./coding-findings";
-import { useInView } from "./use-in-view";
+import { showAnswer, useInView } from "./use-in-view";
 import { useSecondPerson } from "./use-second-person";
 import { who } from "./warning-detail";
 
+/** What a press sends, in the words of the page. */
+const PRESSES = {
+  amendment: {
+    reading: "Reading the TAFs again before the amendment is started…",
+    rule: amendRule,
+  },
+  cancellation: {
+    reading: "Reading the TAFs again before the TAF is cancelled…",
+    rule: cancelRule,
+  },
+} as const;
+type Press = keyof typeof PRESSES;
+
 /** Why a press ended before anything was sent. */
 const NOTHING_SENT = {
+  failed: "Nothing was sent: the TAFs could not be read again.",
   late: "Nothing was sent: reading the TAFs again took too long. Press again.",
   lost: "Nothing was sent: the signal went away. Press again when it is back.",
   offline: NOT_SENT,
@@ -501,10 +516,20 @@ export interface TafPanelProps {
   onOpen: (id: string) => void;
   organisationId: string;
   places: TafPlaces;
-  /** The places as they are now, or null when they cannot be read. */
-  readAgain: () => Promise<TafPlaces>;
+  /** The places as they are now, straight from the API. */
+  readAgain: (signal: AbortSignal) => Promise<TafPlaces>;
   renderEditor: (taf: TafPublic, done: () => void) => React.ReactNode;
   tafId: string;
+}
+
+/** So that nobody leaves in the belief that it is done. */
+function StillReading({ press }: { press: Press | null }) {
+  if (press === null) return null;
+  return (
+    <p className="text-muted-foreground text-sm" ref={showAnswer} role="status">
+      {PRESSES[press].reading}
+    </p>
+  );
 }
 
 export function TafPanel({
@@ -528,7 +553,7 @@ export function TafPanel({
   const [message, setMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState<Press | null>(null);
   const readFirst = useReadBeforeSending();
   const taf = query.data;
   const panel = useInView(taf !== undefined);
@@ -568,25 +593,34 @@ export function TafPanel({
   };
 
   /** Someone else may have issued a TAF since the lists were read. */
-  async function send(rule: typeof amendRule, action: () => void) {
+  async function send(press: Press, action: () => void) {
+    const closedToast = `closed-${shown.id}`;
     // What an earlier press was told is not said about this one.
+    toast.dismiss(closedToast);
     setMessage(null);
     setConflict(false);
-    setReading(true);
+    setReading(press);
     const read = await readFirst(readAgain);
-    if (read.end === "closed") return;
-    setReading(false);
+    if (read.end === "closed") {
+      // Its panel is gone, so only a toast can still say it.
+      toast.error(
+        `Nothing was sent: the TAF for ${shown.aerodrome} was closed before the ${press} could go out.`,
+        { duration: 15_000, id: closedToast }
+      );
+      return;
+    }
+    setReading(null);
     if (read.end !== "read") {
       setMessage(NOTHING_SENT[read.end]);
       return;
     }
     const latest = read.value;
-    if (rule(shown, latest)) {
+    if (PRESSES[press].rule(shown, latest)) {
       action();
       return;
     }
     if (latest === null) {
-      setMessage("Nothing was sent: the TAFs could not be read again.");
+      setMessage(NOTHING_SENT.failed);
       return;
     }
     setConflict(true);
@@ -633,29 +667,30 @@ export function TafPanel({
       {access.canAmend && showAmend ? (
         <AmendControls
           blocked={canAmend ? null : reason}
-          busy={reading}
+          busy={reading !== null}
           headers={headers}
           onAmended={(id) => {
             onChanged();
             onOpen(id);
           }}
           options={options}
-          send={(action) => send(amendRule, action)}
+          send={(action) => send("amendment", action)}
           taf={taf}
         />
       ) : null}
       {access.canCancel && showCancel ? (
         <CancelControls
           blocked={canCancel ? null : reason}
-          busy={reading}
+          busy={reading !== null}
           headers={headers}
           options={options}
-          send={(action) => send(cancelRule, action)}
+          send={(action) => send("cancellation", action)}
           taf={taf}
         />
       ) : null}
+      <StillReading press={reading} />
       {message ? (
-        <div className="text-destructive text-sm" role="alert">
+        <div className="text-destructive text-sm" ref={showAnswer} role="alert">
           <p>{message}</p>
           {conflict ? (
             <Button onClick={reload} type="button" variant="outline">

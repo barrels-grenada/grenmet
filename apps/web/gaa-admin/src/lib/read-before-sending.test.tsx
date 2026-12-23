@@ -1,6 +1,7 @@
 import { onlineManager } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
-import { StrictMode } from "react";
+import { StrictMode, startTransition, useEffect, useLayoutEffect } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PRESS_LASTS_MS, useReadBeforeSending } from "./read-before-sending";
 
@@ -18,6 +19,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   onlineManager.setOnline(true);
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -69,9 +71,47 @@ it("ends when its component goes, and starts nothing after that", async () => {
   expect(read).not.toHaveBeenCalled();
 });
 
-it("passes on the error of a reading that fails", async () => {
+it("is over before the answer that comes while the page goes", async () => {
+  // As in a browser: outside act, and left in a transition as the router does.
+  vi.useRealTimers();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+  const held = Promise.withResolvers<string>();
+  const press = vi.fn();
+  function Page() {
+    const readFirst = useReadBeforeSending();
+    useEffect(() => {
+      readFirst(() => held.promise).then(press);
+    }, [readFirst]);
+    // Runs as the page goes, before the clean-up of any useEffect.
+    useLayoutEffect(() => () => held.resolve("read"), []);
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  root.render(<Page />);
+  await vi.waitFor(() => expect(onlineManager.hasListeners()).toBe(true));
+  startTransition(() => root.render(null));
+  await vi.waitFor(() => expect(press).toHaveBeenCalled());
+  expect(press).toHaveBeenCalledWith({ end: "closed" });
+});
+
+it("says that a reading failed", async () => {
   const { readFirst } = setup();
-  const failed = new Error("no answer");
-  await expect(readFirst(() => Promise.reject(failed))).rejects.toBe(failed);
+  await expect(
+    readFirst(() => Promise.reject(new Error("no answer")))
+  ).resolves.toEqual({ end: "failed" });
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it("stops the reading when the press ends, and not after an answer", async () => {
+  const { readFirst } = setup();
+  const signals: AbortSignal[] = [];
+  const read = (answer: Promise<string>) => (signal: AbortSignal) => {
+    signals.push(signal);
+    return answer;
+  };
+  await readFirst(read(Promise.resolve("read")));
+  const press = readFirst(read(never()));
+  onlineManager.setOnline(false);
+  await press;
+  expect(signals.map((signal) => signal.aborted)).toEqual([false, true]);
 });

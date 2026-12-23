@@ -10,6 +10,7 @@ applied at the time, without a live join. The snapshot is JSON in the
 import json
 import logging
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Literal, cast, get_args
 from uuid import UUID
 
@@ -71,9 +72,11 @@ def _colour(value: str) -> str:
     return colour if colour in COLOURS else ""
 
 
-async def _cap_items(session: AsyncSession) -> list[dict[str, str]]:
+async def _cap_items(
+    session: AsyncSession, until: datetime | None = None
+) -> list[dict[str, str]]:
     items = []
-    for alert in await advisory_sources.active_warnings(session):
+    for alert in await advisory_sources.active_warnings(session, until):
         awareness = alert.parameters.get("awareness_level", "").split(";")
         product = alert.parameters.get("GMS:product") or "Alert"
         items.append(
@@ -199,7 +202,7 @@ async def sector_outlook(
     items: list[dict[str, str]] = []
     complete = True
     for loader, session in (
-        (_cap_items, cap_session),
+        (partial(_cap_items, until=end), cap_session),
         (_bulletin_items, weather_session),
     ):
         if session is None:

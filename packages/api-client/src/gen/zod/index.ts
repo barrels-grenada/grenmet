@@ -5689,6 +5689,8 @@ export {
   eregisterCorrectRegisterObservationErrorSchema,
   eregisterCorrectRegisterObservationPathObservationIdSchema,
   eregisterCorrectRegisterObservationPathSchema,
+  eregisterCorrectRegisterObservationQuerySchema,
+  eregisterCorrectRegisterObservationQueryUpdatedAtSchema,
   eregisterCorrectRegisterObservationResponseSchema,
   eregisterCorrectRegisterObservationStatus201Schema,
   eregisterCorrectRegisterObservationStatus401Schema,
@@ -5700,6 +5702,9 @@ export {
 export {
   eregisterCreateRegisterObservationBodySchema,
   eregisterCreateRegisterObservationErrorSchema,
+  eregisterCreateRegisterObservationQueryExpectEmptySchema,
+  eregisterCreateRegisterObservationQuerySchema,
+  eregisterCreateRegisterObservationQueryUpdatedAtSchema,
   eregisterCreateRegisterObservationResponseSchema,
   eregisterCreateRegisterObservationStatus200Schema,
   eregisterCreateRegisterObservationStatus201Schema,

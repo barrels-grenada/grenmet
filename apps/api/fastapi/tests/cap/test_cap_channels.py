@@ -1,6 +1,7 @@
 """CAP dissemination channels: email fan-out and browser push worker jobs."""
 
 import asyncio
+import json
 import threading
 import uuid
 from datetime import timedelta
@@ -22,18 +23,27 @@ from src.cap import public_queries
 from src.cap import service as cap_service
 from src.cap.models import (
     CapAlert,
+    CapArea,
+    CapCertainty,
     CapInfo,
     CapJobEvent,
     CapJobStatus,
     CapLifecycleState,
     CapMessageType,
+    CapReference,
+    CapScope,
+    CapStatus,
+    CapUrgency,
 )
 from src.cap.publish import dispatch as publish_dispatch
+from src.cap.publish.content import format_time
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.schemas import CapAlertAction
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS, PUBLISH_JOB_KINDS
 from src.email_config import email_settings
+from src.hazard_library.cap_codes import CapSeverity
 from src.notifications import service as notification_service
+from src.notifications.dispatch import _render_outbound
 from src.notifications.models import OutboundEmail, SuppressionReason
 from src.push import service as push_service
 from src.push.config import push_settings
@@ -43,6 +53,7 @@ from src.storage.service import storage_service
 from src.subscriptions import list_hooks
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
+from tests.cap.parts import add_part, message, now_and_later, refer
 from tests.cap.test_cap_lineage import (
     cancel_message_for,
     publish_new,
@@ -152,6 +163,31 @@ async def test_email_fans_out_to_confirmed_subscribers_only(
     assert mail.props["alertLink"].endswith(f"/alerts/{quote(ident, safe='')}")
     assert mail.props["capLink"].endswith(f"/api/cap/{quote(ident, safe='')}.xml")
     assert "/subscriptions/unsubscribe?token=" in mail.props["unsubscribeLink"]
+
+
+async def test_email_carries_the_most_severe_block(db_async: AsyncSession) -> None:
+    alert = await _add_published_alert(db_async)
+    ident = alert.identifier
+    db_async.add(
+        CapInfo(
+            alert_id=alert.id,
+            sequence=1,
+            event="Heavy rain",
+            urgency=CapUrgency.EXPECTED,
+            severity=CapSeverity.EXTREME,
+            certainty=CapCertainty.LIKELY,
+            headline="Red heavy rain warning",
+            description="Dangerous flooding expected.",
+        )
+    )
+    await db_async.commit()
+    await _subscriber(db_async)
+
+    await _run(db_async, alert, "publish.email")
+
+    (mail,) = await _mails(db_async, ident)
+    assert mail.subject == "Weather alert: Red heavy rain warning"
+    assert mail.props["severity"] == "Extreme"
 
 
 @pytest.mark.parametrize("kind", ["publish.pdf", "publish.last_known_good"])
@@ -302,6 +338,334 @@ async def test_push_success_updates_state_and_payload(
     await db_async.refresh(browser)
     assert browser.last_success_at is not None
     assert browser.failure_count == 0
+
+
+OLD_INSTRUCTION = "Leave the low ground now."
+OWN_TEXT = {
+    "headline": "Flood warning for the south lifted",
+    "event": "Flooding is over",
+    "instruction": "You can go home. Keep away from the river.",
+    "areas": "Carriacou",
+}
+
+
+async def _set_text(db: AsyncSession, alert: CapAlert, text: dict[str, str]) -> None:
+    info = (await db.scalars(select(CapInfo).where(CapInfo.alert_id == alert.id))).one()
+    area = (await db.scalars(select(CapArea).where(CapArea.info_id == info.id))).one()
+    info.headline = text.get("headline", info.headline)
+    info.event = text.get("event", info.event)
+    info.instruction = text["instruction"]
+    area.area_desc = text.get("areas", area.area_desc)
+
+
+@pytest.mark.usefixtures("push_on")
+@pytest.mark.parametrize("own_text", [False, True])
+async def test_a_cancellation_is_sent_with_its_own_text_and_never_the_old_instructions(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, own_text: bool
+) -> None:
+    warning = await _add_published_alert(db_async)
+    await _set_text(db_async, warning, {"instruction": OLD_INSTRUCTION})
+    cancel = await _add_published_alert(db_async, with_info=own_text)
+    if own_text:
+        await _set_text(db_async, cancel, OWN_TEXT)
+    cancel.msg_type = CapMessageType.CANCEL
+    cancel.note = "Issued in error"
+    db_async.add(
+        CapReference(
+            alert_id=cancel.id,
+            sender=warning.sender,
+            identifier=warning.identifier,
+            sent=warning.sent,
+        )
+    )
+    # Its own page when it has a text; else that of the warning, which says cancelled.
+    shown = cancel if own_text else warning
+    page = f"/alerts/{quote(shown.identifier, safe='')}"
+    own_xml = f"/api/cap/{quote(cancel.identifier, safe='')}.xml"
+    cancel_identifier = cancel.identifier
+    await db_async.commit()
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, "publish.push")
+    await _run(db_async, cancel, "publish.email")
+
+    pushed = json.loads(sent[0]["data"])
+    (mail,) = await _mails(db_async, cancel_identifier)
+    assert pushed["url"].endswith(page)
+    assert mail.props["alertLink"].endswith(page)
+    assert mail.props["capLink"].endswith(own_xml)
+    assert mail.props["reason"] == "Issued in error"
+    text = {key: mail.props[key] for key in OWN_TEXT}
+    if own_text:
+        assert text == OWN_TEXT
+        assert pushed["title"] == OWN_TEXT["headline"]
+        assert pushed["body"] == "Cancelled. Carriacou"
+    else:
+        assert text == {
+            "headline": "Yellow heavy rain warning",
+            "event": "Heavy rain",
+            "instruction": None,
+            "areas": "Grenada",
+        }
+
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    _subject, html, _text = await _render_outbound(mail)
+    assert "<strong>Reason:</strong> Issued in error" in html
+    assert OLD_INSTRUCTION not in html
+    assert (OWN_TEXT["instruction"] in html) is own_text
+
+
+@pytest.mark.parametrize(
+    ("msg_type", "starts", "ends", "words"),
+    [
+        (CapMessageType.CANCEL, -5, -1, "What the message said to do"),
+        (CapMessageType.CANCEL, -1, 6, "What to do until {end}"),
+        (CapMessageType.CANCEL, 4, 9, "What to do from {start} until {end}"),
+        # An Alert that is over is not sent any more; an Update is.
+        (CapMessageType.UPDATE, -5, -1, "What the warning said to do"),
+        # Its times stand in the email; what to do before it starts counts now.
+        (CapMessageType.ALERT, 4, 9, "What to do"),
+    ],
+)
+async def test_an_email_that_goes_out_late_gives_no_advice_that_is_over(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    msg_type: CapMessageType,
+    starts: int,
+    ends: int,
+    words: str,
+) -> None:
+    row = await message(db_async, msg_type)
+    start = await add_part(db_async, row, "North", CapSeverity.SEVERE, starts, ends)
+    info = (await db_async.scalars(select(CapInfo).filter_by(alert_id=row.id))).one()
+    info.instruction = "Keep away from the river."
+    end = start + timedelta(hours=ends - starts)
+    identifier = row.identifier
+    await db_async.commit()
+    await _subscriber(db_async)
+
+    await _run(db_async, row, "publish.email")
+
+    (mail,) = await _mails(db_async, identifier)
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    _subject, html, _text = await _render_outbound(mail)
+    advice = words.format(start=format_time(start), end=format_time(end))
+    assert f"<strong>{advice}:</strong> Keep away from the river." in html
+
+
+async def test_a_cancellation_that_the_desk_ended_gives_no_advice_for_now(
+    db_async: AsyncSession,
+) -> None:
+    """Ended by hand before its email left; by its own times the text still counts."""
+    cancel = await message(
+        db_async, CapMessageType.CANCEL, lifecycle_state=CapLifecycleState.EXPIRED
+    )
+    await add_part(db_async, cancel, "North", CapSeverity.SEVERE, -1, 6)
+    identifier = cancel.identifier
+    await _subscriber(db_async)
+
+    await _run(db_async, cancel, "publish.email")
+
+    (mail,) = await _mails(db_async, identifier)
+    assert mail.props["advice"] == "What the message said to do"
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_an_all_clear_is_never_sent_with_a_severity(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    update = await message(db_async, CapMessageType.UPDATE)
+    await add_part(
+        db_async, update, "North", CapSeverity.EXTREME, -1, 6, all_clear=True
+    )
+    identifier = update.identifier
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, update, "publish.push")
+    await _run(db_async, update, "publish.email")
+
+    assert json.loads(sent[0]["data"])["body"] == "All clear: North"
+    (mail,) = await _mails(db_async, identifier)
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    _subject, html, _text = await _render_outbound(mail)
+    assert "Severity: All clear." in html
+
+
+async def test_only_a_cancellation_has_a_reason(db_async: AsyncSession) -> None:
+    """The note of a warning is for the CAP file: the email does not repeat it."""
+    alert = await _add_published_alert(db_async)
+    alert.note = "Issued after the morning sounding"
+    identifier = alert.identifier
+    await db_async.commit()
+    await _subscriber(db_async)
+
+    await _run(db_async, alert, "publish.email")
+
+    (mail,) = await _mails(db_async, identifier)
+    assert mail.props["reason"] is None
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_message_sent_once_tells_the_strongest_part_also_before_its_start(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Moderate in the north now, Extreme in the south this evening: nobody writes again
+    when the evening comes."""
+    warning, start = await now_and_later(db_async)
+    identifier = warning.identifier
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, warning, "publish.push")
+    await _run(db_async, warning, "publish.email")
+
+    more = "Other parts have their own area, level or time. Read the full warning."
+    (mail,) = await _mails(db_async, identifier)
+    assert mail.subject == "Weather alert: Extreme rain in the South"
+    assert mail.props["severity"] == "Extreme"
+    assert mail.props["areas"] == "South"
+    assert mail.props["effective"] == format_time(start)
+    assert mail.props["otherParts"] == more
+    pushed = json.loads(sent[0]["data"])
+    assert pushed["title"] == "Extreme rain in the South"
+    assert pushed["body"] == f"Extreme from {format_time(start)}: South. {more}"
+
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    _subject, html, _text = await _render_outbound(mail)
+    assert more in html
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_long_list_of_areas_never_hides_that_there_are_other_parts(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    warning = await message(db_async)
+    names = ", ".join(f"Made-up place {number}" for number in range(12))
+    await add_part(db_async, warning, names, CapSeverity.EXTREME, 4, 9)
+    await add_part(db_async, warning, "North", CapSeverity.MODERATE, -1, 6)
+    await _browser(db_async, "ok")
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, warning, "publish.push")
+
+    body = json.loads(sent[0]["data"])["body"]
+    assert len(body) <= 140
+    assert body.startswith("Extreme from ")
+    assert body.endswith(
+        "Other parts have their own area, level or time. Read the full warning."
+    )
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_an_all_clear_for_one_area_does_not_hide_a_later_warning(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    warning = await message(db_async)
+    await add_part(db_async, warning, "North", CapSeverity.MINOR, -1, 6, all_clear=True)
+    await add_part(db_async, warning, "South", CapSeverity.SEVERE, 4, 9)
+    await _browser(db_async, "ok")
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, warning, "publish.push")
+
+    assert json.loads(sent[0]["data"])["title"] == "Severe rain in the South"
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_late_cancellation_names_what_was_in_effect_when_it_was_cancelled(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cancelled two hours ago, while the north had its warning; that of the south would
+    have started since."""
+    warning = await message(db_async)
+    await add_part(db_async, warning, "North", CapSeverity.SEVERE, -4, -1)
+    await add_part(db_async, warning, "South", CapSeverity.SEVERE, -1, 6)
+    cancel = await message(db_async, CapMessageType.CANCEL, note="Issued in error")
+    await refer(db_async, cancel, warning, hours_ago=2)
+    identifier = cancel.identifier
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, "publish.push")
+    await _run(db_async, cancel, "publish.email")
+
+    (mail,) = await _mails(db_async, identifier)
+    assert mail.props["headline"] == "Severe rain in the North"
+    assert mail.props["areas"] == "North"
+    assert mail.props["effective"] is None
+    whole = "The warning is cancelled for all its areas."
+    assert mail.props["otherParts"] == whole
+    assert json.loads(sent[0]["data"])["body"] == f"Cancelled. North. {whole}"
+
+
+NOT_PUBLIC = [
+    pytest.param({"scope": CapScope.RESTRICTED}, id="restricted"),
+    pytest.param({"scope": CapScope.PRIVATE}, id="private"),
+    pytest.param({"status": CapStatus.EXERCISE}, id="practice"),
+    pytest.param({"lifecycle_state": CapLifecycleState.APPROVED}, id="not published"),
+]
+
+
+@pytest.mark.usefixtures("push_on")
+@pytest.mark.parametrize("kind", ["publish.email", "publish.push"])
+@pytest.mark.parametrize("hidden", NOT_PUBLIC)
+async def test_a_cancel_never_borrows_a_text_that_the_public_could_not_read(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    hidden: dict[str, object],
+) -> None:
+    secret = await message(db_async)
+    await add_part(db_async, secret, "South", CapSeverity.SEVERE, -1, 6)
+    cancel = await message(db_async, CapMessageType.CANCEL, note="Issued in error")
+    await refer(db_async, cancel, secret, hours_ago=0)
+    for name, value in hidden.items():
+        setattr(secret, name, value)
+    identifier = cancel.identifier
+    await db_async.commit()
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, kind)
+
+    assert sent == []
+    assert await _mails(db_async, identifier) == []
+
+
+@pytest.mark.usefixtures("push_on")
+@pytest.mark.parametrize("kind", ["publish.email", "publish.push"])
+@pytest.mark.parametrize("msg_type", [CapMessageType.ACK, CapMessageType.ERROR])
+@pytest.mark.parametrize("scope", [CapScope.PUBLIC, CapScope.RESTRICTED])
+async def test_an_ack_or_error_without_a_text_tells_the_public_nothing(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    msg_type: CapMessageType,
+    scope: CapScope,
+) -> None:
+    """Its reference is not checked when it is published, and it warns nobody."""
+    named = await message(db_async, scope=scope)
+    await add_part(db_async, named, "South", CapSeverity.SEVERE, -1, 6)
+    answer = await message(db_async, msg_type)
+    await refer(db_async, answer, named, hours_ago=0, state=CapLifecycleState.PUBLISHED)
+    identifier = answer.identifier
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    job = await _run(db_async, answer, kind)
+
+    assert sent == []
+    assert await _mails(db_async, identifier) == []
+    # Not a failed delivery either: nobody is called for it.
+    assert job.status == CapJobStatus.SKIPPED
 
 
 @pytest.mark.usefixtures("push_on")

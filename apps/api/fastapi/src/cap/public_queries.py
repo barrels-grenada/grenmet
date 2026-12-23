@@ -11,6 +11,11 @@ from src.cap.exceptions import (
     CapAlertNotFoundError,
     CapSnapshotNotFoundError,
 )
+from src.cap.leading import (
+    SEVERITY_ORDER,
+    is_all_clear,
+    part_in_effect,
+)
 from src.cap.levels import read_level
 from src.cap.mapping import (
     _alert_selectinload_options,
@@ -243,17 +248,25 @@ async def _attach_public_replacements(
         alert.cancellation_reason = cancellations.get(key)
 
 
-# Existing public-site display groups, not authoritative CAP event codes.
+# Existing public-site display groups, not authoritative CAP event codes. An event
+# is typed freely, so the first group whose words it holds is taken; a hyphen counts
+# as a space. Short words match whole: "Surface Water Flood" is no surf and "Heatwave"
+# no wave at sea. A test names the group of every event of the GMS catalogue.
 PUBLIC_HAZARD_GROUPS = (
-    ("Tropical Cyclone", r"cyclone|hurricane|tropical storm|depression"),
-    ("Marine / Small Craft", r"marine|small craft|sea|swell|surf|wave"),
-    ("Flood / Heavy Rain", r"flood|rain|flash"),
-    ("Thunderstorm", r"thunder|lightning|storm(?! surge)"),
-    ("Wind", r"wind|gale|gust"),
-    ("Heat", r"heat|high temperature"),
-    ("Dust / Haze", r"dust|haze|saharan|smoke"),
-    ("Coastal Hazard", r"coastal|storm surge|rip current|inundation"),
+    # First, because its warnings also speak of waves, the sea, the coast and floods.
     ("Tsunami", r"tsunami|seismic sea wave"),
+    ("Tropical Cyclone", r"cyclone|hurricane|tropical storm|depression"),
+    (
+        "Marine / Small Craft",
+        r"\bmarin(?:e|ers?)\b|small craft|\bsea(?:s|water)?\b|swells?\b"
+        r"|\bsurf(?:ing)?\b|(?<!heat )(?<!tropical )\bwaves?\b|^storm warning\b",
+    ),
+    ("Flood / Heavy Rain", r"flood|\brain|\bflash"),
+    ("Thunderstorm", r"thunder|lightning|storm(?! surge)"),
+    ("Wind", r"wind(?!ow|ing|ward)|\bgales?\b|\bgust"),
+    ("Heat", r"\bheat|high temperature"),
+    ("Dust / Haze", r"\bdust|\bhaz[ey]\b|saharan|smoke"),
+    ("Coastal Hazard", r"coastal|storm surge|rip current|inundation"),
 )
 
 
@@ -278,7 +291,6 @@ def select_public_warnings(
         PublicWarningGroup(name=name, alerts=[]) for name, _ in PUBLIC_HAZARD_GROUPS
     ]
     other = PublicWarningGroup(name="Other warnings", alerts=[])
-    order = {"Extreme": 0, "Severe": 1, "Moderate": 2, "Minor": 3, "Unknown": 4}
     for alert in alerts:
         if (
             alert.scope != CapScope.PUBLIC
@@ -288,22 +300,10 @@ def select_public_warnings(
             or _as_naive(alert.sent) > instant
         ):
             continue
-        candidates = [
-            info
-            for info in alert.info
-            if (info.effective is None or _as_naive(info.effective) <= instant)
-            and (info.expires is None or _as_naive(info.expires) > instant)
-        ]
-        if not candidates:
+        info = part_in_effect(alert.info, instant)
+        # An All Clear comes last, so then no part that warns is in effect.
+        if info is None or is_all_clear(info):
             continue
-        info = min(
-            candidates,
-            key=lambda item: (
-                not item.language.lower().startswith("en"),
-                item.sequence,
-                str(item.id),
-            ),
-        )
         product, colour = read_level(info.parameters)
         warning = PublicWarning(
             identifier=alert.identifier,
@@ -316,11 +316,12 @@ def select_public_warnings(
             product=product.value if product else None,
             colour=colour.value if colour else None,
         )
+        words = re.sub(r"[\s\u2010-\u2013-]+", " ", info.event.strip())
         group = next(
             (
                 groups[index]
                 for index, (_, pattern) in enumerate(PUBLIC_HAZARD_GROUPS)
-                if re.search(pattern, info.event, re.IGNORECASE)
+                if re.search(pattern, words, re.IGNORECASE)
             ),
             other,
         )
@@ -329,7 +330,7 @@ def select_public_warnings(
         groups.append(other)
     for group in groups:
         group.alerts.sort(
-            key=lambda item: (order[item.severity.value], item.identifier)
+            key=lambda item: (SEVERITY_ORDER[item.severity], item.identifier)
         )
     return PublicWarnings(
         as_of=now,

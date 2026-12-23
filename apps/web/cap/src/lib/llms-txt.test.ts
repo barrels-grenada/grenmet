@@ -26,6 +26,22 @@ describe("cap llms.txt", () => {
     );
   });
 
+  it("names an alert that starts later apart from those in force, with its start", () => {
+    const later = {
+      ...alert,
+      effective: "2026-11-28T22:00:00Z",
+      startsLater: true,
+    };
+    const text = buildLlmsText(SITE, { active: [], later: [later], past: [] });
+    const [, section] = text.split("## Alerts that start later");
+    expect(section).toContain(
+      "Issued 2026-11-28T10:00:00-04:00. Starts 2026-11-28T22:00:00Z. Grenada coastal waters"
+    );
+    expect(buildLlmsText(SITE, { active: [alert], past: [] })).not.toContain(
+      "start later"
+    );
+  });
+
   it("says when no alert is in force, and never says so when the feed failed", () => {
     expect(buildLlmsText(SITE, { active: [], past: [] })).toContain(
       "No alert is in force right now."

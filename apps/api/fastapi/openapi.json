@@ -62016,7 +62016,7 @@
           "eregister"
         ],
         "summary": "Create a register observation",
-        "description": "Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint). Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted.",
+        "description": "Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint), and so is one that is not what `expect_empty` or `updated_at` says you saw, or that was rejected since. Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted.",
         "operationId": "eregisterCreateRegisterObservation",
         "security": [
           {
@@ -62024,6 +62024,39 @@
           },
           {
             "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "expect_empty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Save only when nothing holds the hour yet: any live observation is refused with 409, also your own draft.",
+              "default": false,
+              "title": "Expect Empty"
+            },
+            "description": "Save only when nothing holds the hour yet: any live observation is refused with 409, also your own draft."
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`updated_at` of your own draft, exactly as you received it. When it changed or was rejected since, the save is refused with 409.",
+              "title": "Updated At"
+            },
+            "description": "`updated_at` of your own draft, exactly as you received it. When it changed or was rejected since, the save is refused with 409."
           }
         ],
         "requestBody": {
@@ -62096,7 +62129,7 @@
             }
           },
           "409": {
-            "description": "A live observation for this station and time exists",
+            "description": "A live observation for this station and time exists, or the one you saw no longer stands",
             "content": {
               "application/json": {
                 "schema": {
@@ -62114,7 +62147,7 @@
           "eregister"
         ],
         "summary": "Validate a SYNOP observation",
-        "description": "Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field). A typed wind or temperature that is not possible, or a group before any trend or remark that no report can have, is an error on that field.",
+        "description": "Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings), and an hour of about a day ago or more gets a note, except for a correction. Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field). A typed wind or temperature that is not possible, or a group before any trend or remark that no report can have, is an error on that field.",
         "operationId": "eregisterValidateSynopObservation",
         "requestBody": {
           "content": {
@@ -62184,7 +62217,7 @@
           "eregister"
         ],
         "summary": "Correct a register observation",
-        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
+        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded, or changed since the `updated_at` you send; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
         "operationId": "eregisterCorrectRegisterObservation",
         "security": [
           {
@@ -62204,6 +62237,25 @@
               "format": "uuid",
               "title": "Observation Id"
             }
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`updated_at` of the observation you chose to replace, exactly as you received it. When it changed since, the correction is refused with 409.",
+              "title": "Updated At"
+            },
+            "description": "`updated_at` of the observation you chose to replace, exactly as you received it. When it changed since, the correction is refused with 409."
           }
         ],
         "requestBody": {
@@ -62276,7 +62328,7 @@
             }
           },
           "409": {
-            "description": "The observation is rejected or already superseded",
+            "description": "The observation is rejected, already superseded or changed since it was opened",
             "content": {
               "application/json": {
                 "schema": {
@@ -62603,7 +62655,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -62699,7 +62751,7 @@
           "eregister"
         ],
         "summary": "Record a review of a register observation",
-        "description": "Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (changes within the same second are not detected). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observations.review`.",
+        "description": "Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (a time in whole seconds, as an older page sends it, is compared to the second). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observations.review`.",
         "operationId": "eregisterReviewRegisterObservation",
         "security": [
           {
@@ -62791,7 +62843,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -62900,7 +62952,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -63010,7 +63062,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -63119,7 +63171,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -161423,6 +161475,19 @@
             ],
             "title": "Reason",
             "description": "Required to reject or reopen; optional note when accepting."
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At",
+            "description": "`updated_at` of the record the reviewer opened. When sent and the record changed since, the decision is refused with 409."
           }
         },
         "type": "object",

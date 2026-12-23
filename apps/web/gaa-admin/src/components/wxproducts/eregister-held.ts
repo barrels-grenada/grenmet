@@ -35,3 +35,12 @@ export function holdsValues(
       shown[name] === value
   );
 }
+
+/** Whether two copies of a record hold the same values; a blank is no value. */
+export function sameBody(
+  a: RegisterObservationRead["body"],
+  b: RegisterObservationRead["body"]
+): boolean {
+  const names = new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})]);
+  return [...names].every((name) => (a?.[name] ?? "") === (b?.[name] ?? ""));
+}

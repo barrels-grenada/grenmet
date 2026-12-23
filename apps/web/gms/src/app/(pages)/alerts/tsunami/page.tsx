@@ -27,7 +27,7 @@ export default async function TsunamiPage() {
         description="Threat levels, how a warning reaches you, and what to do."
         title="Tsunami information"
       />
-      <ExerciseBanner result={alerts} />
+      <ExerciseBanner only={["Tsunami"]} result={alerts} />
       <PageSection heading="In effect now">
         <LiveAlertGroups
           emptyLabel="No tsunami message is in effect for Grenada, Carriacou or Petite Martinique."

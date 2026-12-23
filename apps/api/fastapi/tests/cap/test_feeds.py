@@ -6,6 +6,7 @@ exercises it directly.
 """
 
 import logging
+from typing import Any
 
 import httpx
 import pytest
@@ -17,6 +18,7 @@ from src.cap import validation
 from src.cap.exceptions import CapImportError
 from src.cap.models import CapAlert, CapFeedImport, CapIntegrationStatus
 from src.cap.schemas import CapFeedImportCreate
+from src.db_io import assert_no_open_transaction
 from src.exceptions import AuthorizationError
 from tests.factories import make_user
 
@@ -114,6 +116,34 @@ async def test_ingest_feed_creates_then_dedupes(db_async: AsyncSession) -> None:
     assert stored.import_source == "feed"
 
 
+async def test_the_feed_and_its_entries_are_fetched_with_no_transaction_open(
+    db_async: AsyncSession,
+) -> None:
+    await make_user(db_async, superuser=True)
+    db_async.add(
+        CapFeedImport(name="GD peer", url=FEED_URL, status=CapIntegrationStatus.ACTIVE)
+    )
+    await db_async.commit()
+    entries = ["https://feeds.test/a.xml", "https://feeds.test/b.xml"]
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert_no_open_transaction(db_async)
+        url = str(request.url)
+        asked.append(url)
+        if url == FEED_URL:
+            return httpx.Response(200, content=_rss(entries))
+        name = b"FEED-A" if url.endswith("a.xml") else b"FEED-B"
+        return httpx.Response(200, content=_ENTRY_XML.replace(b"FEED-001", name))
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        await cap_service.ingest_all_active_feeds(session=db_async, http_client=client)
+
+    assert asked == [FEED_URL, *entries]
+    stored = await db_async.scalars(select(CapAlert.identifier))
+    assert sorted(stored) == ["FEED-A", "FEED-B"]
+
+
 async def test_ingest_all_active_feeds_uses_seeded_superuser(
     db_async: AsyncSession,
 ) -> None:
@@ -162,6 +192,83 @@ async def test_a_poison_entry_is_skipped_and_the_feed_carries_on(
     assert result == {"created": 1, "skipped": 1}
     assert feed.last_etag == "etag-9"
     assert feed.last_error is None
+
+
+async def test_an_entry_that_fails_half_way_leaves_nothing_and_stops_nothing(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The alert is in the database already when one of its parts fails."""
+    su = await make_user(db_async, superuser=True)
+    feed = await _feed_row(db_async)
+    names = [b"FEED-BEFORE", b"FEED-BAD", b"FEED-AFTER"]
+    bodies = {
+        f"https://feeds.test/{name.decode()}.xml": _ENTRY_XML.replace(b"FEED-001", name)
+        for name in names
+    }
+    create = cap_service._create_children
+
+    async def fails_for_one(**parts: Any) -> None:
+        if parts["payload"].identifier == "FEED-BAD":
+            raise ValueError("a shape that cannot be stored")
+        await create(**parts)
+
+    monkeypatch.setattr(cap_service, "_create_children", fails_for_one)
+    async with httpx.AsyncClient(
+        transport=_feed_handler(list(bodies), bodies)
+    ) as client:
+        result = await cap_service.ingest_feed(
+            session=db_async, feed=feed, system_user=su, http_client=client
+        )
+    await db_async.rollback()
+    stored = await db_async.scalars(
+        select(CapAlert.identifier).order_by(CapAlert.identifier)
+    )
+    assert stored.all() == ["FEED-AFTER", "FEED-BEFORE"]
+    assert result == {"created": 2, "skipped": 1}
+
+
+async def test_a_feed_that_the_database_refuses_does_not_stop_the_next_one(
+    db_async: AsyncSession,
+) -> None:
+    """A peer can send an etag that is longer than the column for it."""
+    await make_user(db_async, superuser=True)
+    urls = ["https://a.feeds.test/cap.rss", "https://b.feeds.test/cap.rss"]
+    db_async.add_all(
+        CapFeedImport(name=url, url=url, status=CapIntegrationStatus.ACTIVE)
+        for url in urls
+    )
+    await db_async.commit()
+    etags = dict(zip(urls, ["e" * 300, "short"], strict=True))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url in etags:
+            entry = url.replace("cap.rss", "entry.xml")
+            return httpx.Response(
+                200, content=_rss([entry]), headers={"etag": etags[url]}
+            )
+        name = b"FEED-A" if url.startswith("https://a.") else b"FEED-B"
+        return httpx.Response(200, content=_ENTRY_XML.replace(b"FEED-001", name))
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        read = await cap_service.ingest_all_active_feeds(
+            session=db_async, http_client=client
+        )
+
+    assert read == 2
+    await db_async.rollback()
+    rows = await db_async.execute(
+        select(CapFeedImport.url, CapFeedImport.last_error, CapFeedImport.last_etag)
+    )
+    assert {url: (error, etag) for url, error, etag in rows} == {
+        urls[0]: ("ingest failed", None),
+        urls[1]: (None, "short"),
+    }
+    # Each entry is a unit of its own: the first feed keeps what it brought.
+    stored = await db_async.scalars(
+        select(CapAlert.identifier).order_by(CapAlert.identifier)
+    )
+    assert stored.all() == ["FEED-A", "FEED-B"]
 
 
 async def test_an_oversized_entry_is_skipped(db_async: AsyncSession) -> None:

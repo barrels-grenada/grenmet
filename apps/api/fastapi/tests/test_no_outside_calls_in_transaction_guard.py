@@ -47,7 +47,8 @@ BILLING_GATEWAY = {
     "create_billing_portal_session",
 }
 SENDS = {"pinned_post", "pinned_fetch", "send_ping", "webpush", "_siteverify"}
-FETCHES = {"_fetch_document", "fetch_cams", "fetch_marine"}
+#: ``_read_import`` has no session and fetches a CAP document: its callers have one.
+FETCHES = {"_fetch_document", "_read_import", "fetch_cams", "fetch_marine"}
 #: End the transaction themselves when given ``session=``.
 SELF_ENDING = {"check_turnstile", "require_turnstile", "refuse_if_breached"}
 HTTP_VERBS = {"get", "post", "put", "patch", "delete", "head", "request", "stream"}

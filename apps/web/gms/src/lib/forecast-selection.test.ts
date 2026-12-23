@@ -194,6 +194,11 @@ describe("conditionFor", () => {
 
   it("falls back to the words for issues saved without a choice", () => {
     expect(conditionFor("Partly cloudy and breezy.")).toBe("partly-cloudy");
+    // A few light showers on a fair day keep the sun; steady rain does not.
+    expect(conditionFor("Mostly fair with a brief light shower or two.")).toBe(
+      "passing-showers"
+    );
+    expect(conditionFor("Cloudy with periods of rain.")).toBe("showers");
     expect(conditionFor("Fair and sunny.")).toBe("sunny");
     expect(conditionFor("Mostly cloudy.", "Unknown")).toBe("cloudy");
   });

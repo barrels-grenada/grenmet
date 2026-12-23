@@ -46,6 +46,10 @@ export type StaffRecord = {
   service_details_source?: string | null;
   supervisor_id?: string | null;
   status: string;
+  /**
+   * @description Opaque version of the stored state this row shows. Send it back as expected_version; a save made on an older state is refused with 409.
+   */
+  version?: string | null;
   department_name?: string | null;
   grade_label?: string | null;
   supervisor_name?: string | null;

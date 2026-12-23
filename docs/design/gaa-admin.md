@@ -3,20 +3,20 @@ version: alpha
 name: GMS Admin
 description: Dense, calm operations console — semantic tokens only, so presets and dark mode re-skin everything.
 colors:
-  primary: "#0b132b"
-  primary-accent: "#0b63ee"
-  accent: "#37a3ef"
-  highlight: "#b9ee63"
+  primary: "#150578"
+  primary-accent: "#1565e6"
+  accent: "#33a1fd"
+  highlight: "#a2d6f9"
   background: "#ffffff"
-  surface: "#f3f8fc"
-  primary-soft: "#eaf3fb"
-  secondary: "#eaf2fb"
-  muted: "#e4eef7"
+  surface: "#f5fafe"
+  primary-soft: "#ecf6fe"
+  secondary: "#ecf6fe"
+  muted: "#e6f2fd"
   foreground: "#111827"
   foreground-secondary: "#4b5563"
-  muted-foreground: "#6b7280"
+  muted-foreground: "#5d6472"
   inverse: "#ffffff"
-  border: "#d0d5dd"
+  border: "#cfe0f3"
   success: "#00843d"
   warning: "#ff9900"
   warning-soft: "#ffe923"
@@ -189,18 +189,18 @@ and are re-mapped by presets and `.dark`.
 | Page | `bg-background` | `#ffffff` | `#0b1020` | |
 | Card / popover | `bg-card` | `#ffffff` | `#11182b` | |
 | Text | `text-foreground` | `#111827` | `#e6eaf2` | 15.70:1 dark |
-| Secondary text | `text-muted-foreground` | `#6b7280` | `#9aa4b8` | 4.83:1 light — on `bg-background`/`bg-card` only |
+| Secondary text | `text-muted-foreground` | `#5d6472` | `#9aa4b8` | 4.83:1 light — on `bg-background`/`bg-card` only |
 | Primary action | `bg-primary text-primary-foreground` | navy / white | `#39a9f5` / `#07111f` | 7.36:1 dark |
-| Links, info | `text-info`, `bg-info` | `#0b63ee` | — | GMS blue ink |
+| Links, info | `text-info`, `bg-info` | `#1565e6` | — | GMS blue ink |
 | Soft selection | `bg-primary-soft text-primary-soft-foreground` | panel / navy | — | active nav, selected rows |
-| Secondary / muted fill | `bg-secondary`, `bg-muted` | `#eaf2fb`, `#e4eef7` | `#1b2336` | |
+| Secondary / muted fill | `bg-secondary`, `bg-muted` | `#ecf6fe`, `#e6f2fd` | `#1b2336` | |
 | Success | `bg-success text-success-foreground` | `#00843d` / white | — | 4.81:1 |
 | Warning | `bg-warning text-warning-foreground` | `#ff9900` / dark | — | 8.29:1 |
 | Caution | `bg-warning-soft text-warning-soft-foreground` | `#ffe923` / dark | — | |
 | Destructive | `bg-destructive` | `#cc0033` | `#ff5a5f` | 6.20:1 dark on page |
-| Borders | `border` (default) | `#d0d5dd` | 10% white | decorative only |
+| Borders | `border` (default) | `#cfe0f3` | 10% white | decorative only |
 | Input outline | `border-input` | `#85888d` (`--gm-border-input`) | 15% white | light passes 3:1; dark still below |
-| Charts | `var(--chart-1…5)` | blue-ink, sky, navy, lime, green | own set | |
+| Charts | `var(--chart-1…5)` | blue-ink, sky, navy, cloud, green | own set | |
 
 **Hazard exception.** CAP/wxwatch surfaces that render public severity use the
 `gm-warning-*` pairs exactly as the [GMS spec](./gms.md#colors) defines — those

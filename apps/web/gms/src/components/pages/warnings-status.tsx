@@ -106,6 +106,7 @@ export function nothingInEffect(
     alerts.status === "ok" &&
     alerts.activeCount === 0 &&
     alerts.groups.every((group) => group.alerts.length === 0) &&
+    !alerts.later?.length &&
     status !== undefined &&
     status.status !== "unavailable" &&
     status.complete &&
@@ -134,7 +135,7 @@ export async function AlertLists({
     return (
       <dl
         aria-label="Alerts checked"
-        className="rounded-gm-card border-gm-border text-body-base leading-body-base flex flex-col gap-1 border p-4"
+        className="ui-card text-body-base leading-body-base flex flex-col gap-1 p-4"
       >
         <div className={CHECKLIST_ROW}>
           <dt className="text-gm-heading font-bold">Warnings and watches:</dt>

@@ -1,6 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import SeaConditionsPage from "./page";
+
+vi.mock("@/lib/satellite", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/satellite")>()),
+  fetchSatelliteLatest: vi.fn(async () => ({ images: [], status: "ok" })),
+}));
 
 /** The wave-height cell of a sea-state row, as the table shows it in both systems. */
 function heightCell(description: string) {
@@ -10,8 +15,8 @@ function heightCell(description: string) {
   return within(row).getAllByRole("cell")[1];
 }
 
-it("shows each wave-height band in metres and in feet", () => {
-  render(<SeaConditionsPage />);
+it("shows each wave-height band in metres and in feet", async () => {
+  render(await SeaConditionsPage());
   const metric = (description: string) =>
     heightCell(description)?.querySelector('[data-units-only="metric"]')
       ?.textContent;

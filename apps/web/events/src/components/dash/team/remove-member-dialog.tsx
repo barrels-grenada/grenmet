@@ -81,7 +81,8 @@ export function RemoveMemberDialog({
     setOpen(next);
     if (next) {
       setError(null);
-      load();
+      // load() shows its own failure, and removal stays off until it is read.
+      void load();
     }
   }
 

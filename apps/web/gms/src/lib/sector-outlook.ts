@@ -202,11 +202,14 @@ export function allClearSentence(): string {
  * The compact card's bold line and short text, written from the week's
  * published alerts and warnings only (owner, 8 Nov 2026): the highest level and
  * the sectors at it, then the first item there and when it applies. With
- * nothing published it says so; it never invents an all-clear.
+ * nothing published it says so; it never invents an all-clear. "Can plan as
+ * normal" is said only while a GMS forecast is in force: having no alert is not
+ * a forecast of quiet weather.
  */
 export function weekSummary(
   tiles: SectorTile[],
-  complete = true
+  complete: boolean,
+  forecastInForce: boolean
 ): {
   headline: string;
   text: string;
@@ -214,13 +217,20 @@ export function weekSummary(
   const withItems = tiles.filter((tile) => tile.items.length > 0);
   if (withItems.length === 0) {
     // A partly read feed never reads as an all-clear.
-    return complete
+    if (!complete) {
+      return { headline: "This week's alerts and warnings", text: "" };
+    }
+    return forecastInForce
       ? {
           headline: "No alerts or warnings this week",
           // One plain sentence naming who can plan as normal (owner, 10 Nov 2026).
           text: allClearSentence(),
         }
-      : { headline: "This week's alerts and warnings", text: "" };
+      : {
+          headline: "No alerts or warnings this week",
+          // Also true when the forecasts could not be read.
+          text: "There is no current public forecast to show.",
+        };
   }
   const label = (tile: SectorTile) =>
     SECTORS.find(({ value }) => value === tile.sector)?.label ?? tile.sector;

@@ -191,56 +191,43 @@ components. Only GMS surfaces import it:
 dependency direction is one-way: `@barrelsgd/ui` must never reference `--gm-*`,
 and a component needing a brand colour belongs in that brand's package.
 
-### GMS palette (Mini Brand Presentation 2026)
+### GMS palette (2026 identity)
 
-The official kit. `packages/gms/src/styles/foundation.css` carries these values
-verbatim — do not round or re-derive them.
+The new logo and colours replace the old ones (owner, 23 Dec 2026). Values live in
+`packages/gms/src/styles/foundation.css`.
 
 | Token | Value | Role |
 |---|---|---|
-| `--gm-navy` | `#0b132b` | Authority. Primary dark surface, ink on light. |
-| `--gm-blue` | `#2878f5` | Primary brand blue. Fills, borders, large display type. |
-| `--gm-sky` | `#37a3ef` | Atmosphere. Secondary fills and chart series. |
-| `--gm-lime` | `#b9ee63` | Nutmeg accent. **Fill only** — never ink on light. |
+| `--gm-navy` | `#150578` | Primary dark surface, ink on light. 15.85:1 on white. |
+| `--gm-blue` | `#2076ff` | Large areas and large white text only (4.1:1). |
+| `--gm-blue-ink` | `#1565e6` | Links, buttons, small blue text. 5.2:1. |
+| `--gm-sky` | `#33a1fd` | Fills and chart series. Navy text on top. |
+| `--gm-sky-ink` | `#0b6bbd` | Small sky-hued text. 5.45:1. |
+| `--gm-cloud` | `#a2d6f9` | Soft fills. |
+| `--gm-pale` | `#f5fafe` | Quiet page bands. |
+| `--gm-night` | `#0c0344` | Dark page. |
+| `--gm-orange` | `#fe9920` | Logo and weather icons only. |
 
-**Lime follows the artwork, not the brand document.** The Mini Brand
-Presentation specifies `#ccf5ab`, but every icon file in the 2026 logo delivery
-paints the leaf `#b9ee63`, and the artwork is what a reader actually sees. The
-token moved to match it on 11 Sep 2026. The change is contrast-neutral: dark
-text on lime went 14.54:1 → 13.07:1, and lime on white 1.22:1 → 1.36:1, so it
-remains a fill-only colour. `--gm-lime-ink` is unaffected — it is a separate
-green, not a derivative. **Pending the designer's confirmation** that the deeper
-green is deliberate rather than a stale export; revert here and in
-`packages/gms/src/styles/foundation.css` if it is not.
+**Roles.** `--gm-accent` (cloud) is the highlight on navy and sky grounds and a
+fill with navy text. `--gm-icon-sun` (orange) colours sun and sunrise icons.
+`--gm-font-heading` (Cabin) is the heading face. A later theme swaps roles, not
+brand colours.
 
-**The ink rule.** The kit hues do not clear WCAG AA (4.5:1) against white as
-small text — blue is 4.12:1, sky 2.75:1, lime 1.36:1. Each therefore carries a
-darkened, hue-preserving ink at the ~5.2:1 headroom the shift ramp already uses:
+**Orange is not an accent.** `#fe9920` and the amber warning `#ff9900` cannot be
+told apart, so apps never use orange for buttons, links, banners or chips. Hazard
+colours follow the CAP risk scale and do not follow the brand.
 
-| Token | Value | On white |
-|---|---|---|
-| `--gm-blue-ink` | `#0b63ee` | 5.21:1 |
-| `--gm-sky-ink` | `#0f70b5` | 5.24:1 |
-| `--gm-lime-ink` | `#3f7a0f` | 5.25:1 |
+**The ink rule.** Text under 24px regular or 18.66px bold, and icons under about
+24px, use an ink. Small **white** text sits on `bg-gm-blue-ink` or navy, never on
+`bg-gm-blue`. `apps/web/gms/src/lib/theme-contrast.test.ts` checks every token
+pair in light and dark.
 
-Contrast is symmetric, so an ink is also the fill to use when small **white**
-text sits on it — a `bg-gm-blue` button with a 14px white label must be
-`bg-gm-blue-ink`. `--gm-navy` needs no ink: it clears white at 18.38:1.
+**Input border.** `--gm-border` (`#cfe0f3`) is a decorative hairline. Controls
+identified by their outline need 3:1 (WCAG 1.4.11), so the GMS brand layer maps
+`--input` to `--gm-border-input` (`#85888d`).
 
-Pick by size, not by habit:
-
-- Text under 24px regular / 18.66px bold, and icons under ~24px → **ink**.
-- Larger display type, decorative fills, borders and focus rings → **brand hue**.
-- `--gm-lime-ink` is a green in the lime hue, not the kit colour. Use it only
-  where lime must read as ink; prefer lime as a fill on navy (13.55:1).
-
-**Input border.** `--gm-border` (`#d0d5dd`, 1.47:1 on white) is a decorative
-hairline. Controls identified by their outline need ≥3:1 (WCAG 1.4.11), so the
-GMS brand layer maps `--input` to `--gm-border-input` (`#85888d`, 3.56:1 on
-white, ≥3.17:1 on every `--gm-surface*` tint). Added 24 Sep 2026.
-
-**Retired.** `--gm-sun` (`#ff981e`) is gone — the 2026 kit has no warm tone.
-Former uses now take the lime accent.
+**Emails and printed products** still carry the earlier colours and logo; they
+change separately.
 
 ### How a GMS surface picks up the brand
 
@@ -283,62 +270,35 @@ unaffected.
 
 ### Logo
 
-`@barrelsgd/gms/components/logo` renders the 2026 artwork in five variants.
-The three full lockups pair a raster asset for light surfaces with one for dark;
-the two marks are inline vectors:
+`@barrelsgd/gms/components/logo` renders the official GMS artwork in five
+variants, from PNG files in `packages/gms/src/assets/logo`. No vector files exist
+yet. That folder and the table in `components/logo.tsx` are the one place to swap
+them. Never redraw, trace or recolour the artwork.
 
 | Variant | Ratio | Light surface | Dark surface |
 |---|---|---|---|
-| `primary` | 2.99:1 | `logo-primary-navy` | `logo-primary-white` |
-| `wordmark` | 2.51:1 | `logo-wordmark-navy` | `logo-wordmark-white` |
-| `submark` | 1.01:1 | `logo-submark-navy` | `logo-submark-blue` |
-| `monogram` | 2.41:1 | vector, `--gm-navy` | vector, white |
-| `icon` | 0.61:1 | vector, `--gm-blue` | vector, white |
+| `primary` | 4.19:1 | `primary-navy` | `primary-white` |
+| `monogram` | 4.19:1 | as `primary` | as `primary` |
+| `wordmark` | 2.73:1 | `wordmark-navy` | `wordmark-white` |
+| `submark` | 1:1 | `submark-navyblue` | `submark-white` |
+| `icon` | 1:1 | `icon` | `icon` |
 
-`primary` and `wordmark` are one geometry in two inks, so a theme flip never
-shifts layout. `submark` is the badge, which carries its own field — the navy
-badge on light, the blue badge on dark, because the navy badge's outer ring
-disappears against `--gm-navy`.
+`monogram` is the compact slot in headers and tight bars. It shows the full
+lockup until the designer delivers a short "mark plus GMS" version. Keep the full
+lockup at least 120px wide (`h-7` is 117px, so prefer `h-8` or more) and the
+icon at least 24px.
 
-**Vector marks.** `icon` (the bare mark) and `monogram` (the mark plus "GMS" —
-at `h-9` about 87px wide, between the ~122px lockup and the ~22px icon) are the
-kit's outlined paths inlined in `packages/gms/src/components/logo-marks.tsx`.
-A `.svg` static import is not used because `gaa-admin` runs `@svgr/webpack`, so
-the same import would be a component there and a URL elsewhere. Inline paths
-are bundler-independent, fill with `currentColor`, and take their ink from the
-`.gm-logo` rule in `packages/gms/src/styles/foundation.css` — one element, no
-image request, no light/dark pair. (The kit's `GMS navy.svg` droplet declares no
-fill; inlining with `currentColor` sidesteps that defect.)
+The caller constrains the size (`className="h-9 w-auto"` for a lockup,
+`className="size-7"` for the icon); never set `width`/`height` on it.
 
-**Lockups stay raster until the kit is fixed.** The kit's primary-lockup SVGs
-set "GRENADA METEOROLOGICAL SERVICE" as live `<text>` in Corbel, which ships
-only with Windows — elsewhere it falls back to a generic sans. Ask the designer
-for the lockups with text converted to outlines; then they can move to
-`logo-marks.tsx` the same way.
+Favicons and home-screen icons are made from the icon file: `favicon.ico`
+(16, 32, 48), `favicon-16x16`/`32x32` and a 180px `apple-icon.png` on white. A
+simpler mark for 16px is wanted from the designer.
 
-**Where each variant goes.** The owner prefers the kit's secondary logos (the
-`monogram`). Use it in headers and other tight bars: the `gms`, `docs`,
-`cap` and `gmsdash` headers. Keep the
-`primary` lockup where the full name earns its space: the `gms` footer, the
-`gaa-admin` sidebar and official documents. `auth` no longer shows the GMS logo. Use
-`icon` below ~32px, and the `submark` badge only at 180px and above.
-
-The caller constrains the size — `className="h-9 w-auto"` for a lockup,
-`className="size-7"` for the icon (the vector keeps its ratio inside the box).
-Never set `width`/`height` on it: every variant is a fixed ratio (see the table)
-and hardcoded dimensions distort them.
-
-Three further lockups ship in `packages/gms/src/assets/logo` for design use and
-are deliberately not exposed as variants: `logo-primary-color` (the kit's
-full-colour white-background lockup), `logo-stacked-white` (the kit's stacked
-hero lockup) and `logo-icon-navy`. `logo-icon-color` and `logo-icon-white`
-were retired when `icon` became a vector.
-
-Favicons derive from the mark, not the badge: at 16-48px the badge's ring text
-degrades into noise, so `favicon.ico` and `favicon-16/32` are a navy disc with
-the white mark, which also holds contrast on light and dark browser tabs. The
-real badge is used at 180px and above (`apple-touch-icon`, `android-chrome-*`),
-where the ring text is legible.
+`docs` is a Barrels product: it keeps the earlier mark and colours, frozen in
+`apps/web/docs` (`components/logo-marks.tsx`,
+`styles/gms-before-2026-logo.css`), until the Barrels look is designed.
+`auth` shows no GMS logo.
 
 **Open item.** `--gm-shift-day` (`#a35c00`) still derives from the retired
 orange. The duty-roster ramp needs a replacement tone that stays
@@ -355,7 +315,8 @@ combination — `--muted-foreground` on `--background` is 5.0:1.
 |---|---|
 | Standard UI elements | Import from `@barrelsgd/ui/components/ui/<name>` |
 | Colour | Semantic tokens — `bg-primary`, `text-muted-foreground`, `bg-success` |
-| Spacing and radius | Tailwind's own scale — `px-6`, `gap-4`, `rounded-lg` |
+| Spacing and radius | Tailwind's own scale — `px-6`, `gap-4`, `rounded-lg`; the steps are in [Layout](#layout-every-app) |
+| Page column, card, note, small capitals, press answer | `ui-column`, `ui-card`, `ui-note`, `ui-kicker`, `ui-press` from `@barrelsgd/ui/styles/layout` |
 | Type scale | `text-body`, `text-caption`, `text-heading-md` and their `leading-*` pairs |
 | Official document typography | `font-document`; keep fixed document sizes inside document templates |
 | GMS hazard colours | `--gm-risk-*` and `--gm-warning-*`, on GMS surfaces only |
@@ -372,6 +333,119 @@ pnpm design-system:audit
 `AccountMenu` (`@barrelsgd/ui/components/account-menu`) is the corner control every Barrels app shows: a "Sign in" link when signed out, and when signed in a 44 px avatar button that opens the person's name and email, "Manage your Barrels account" (the account app), an optional "Your apps" list and "Sign out". It is presentational: the app reads its own session and env and passes the values and its own `/auth/logout` (or a Server Action) in. Colours come only from semantic tokens, so each lane's theme applies. Bookings is the first app to use it.
 
 ---
+
+## Layout (every app)
+
+The mechanism is the same everywhere; only colours, fonts, radius and shadow belong to a brand.
+It lives in `packages/ui/src/styles/layout.css`. The public weather site uses it since December
+2026; another app takes it by importing `@barrelsgd/ui/styles/layout` after Tailwind and setting its
+own tokens.
+
+**Space.** Tailwind's unit is 4px (`p-1`). Lay out in steps of 8px: 8, 16, 24, 32, 48
+(`2 4 6 8 12`). 4, 12 and 20px (`1 3 5`) are half steps, for parts that belong together and
+the inside of a card. 2px and 6px
+(`0.5 1.5`) only inside a small part, such as an icon beside its label. 10px and 14px (`2.5 3.5`)
+sit on no step: do not use them. Never `p-[13px]`.
+
+**Columns.** Eight is a step of space, not a number of columns, and Tailwind sets no number of
+columns. Use the smallest tool that does the job:
+
+| Job | Tool |
+|---|---|
+| Things in a row that size themselves (buttons, chips, a label and its icon) | `flex` with `gap-*` |
+| A set of equal cards | `grid` with the count per screen: 1 or 2 on a phone, 2 or 3 on a tablet, 3 or 4 on a desktop |
+| A set whose number is not known | `grid-cols-[repeat(auto-fill,minmax(16rem,1fr))]` |
+| A row that goes sideways | `SwipeRow` (`@barrelsgd/ui/components/swipe-row`): finger and trackpad swipe, a mouse and the keyboard get arrows. Never a bare `overflow-x-auto` row |
+| A page with a main part and a side part | `grid-cols-[minmax(0,1fr)_20rem]`; twelve columns (`grid-cols-12`) only when several rows must share edges |
+
+Counts come from 1, 2, 3, 4 and 6, which all divide twelve, so the edges of different rows meet.
+Use fixed columns where the reading order or a comparison matters (a forecast by day, a calendar);
+let the row decide by itself (`auto-fill`) where the items could swap places. Choose the change of
+columns from the smallest width at which the content still reads well, not from a device.
+
+**Screen sizes.** Write the phone first, without a prefix; a prefix means "from this width and up".
+
+| Name | From | Use |
+|---|---|---|
+| (none) | 0 | Phone |
+| `2xs`, `xs`, `phone` | 304, 360, 390px | Only what a narrow phone needs: one column, a smaller logo |
+| `sm` | 640px | Tablet starts |
+| `md` | 768px | Two columns of text |
+| `lg` | 1024px | Desktop starts: the menu bar opens |
+| `xl` | 1280px | Wider edges |
+
+Name sizes in `rem`, like Tailwind's own: mixed units sort in the wrong order. Never write a width
+by hand (`min-[400px]:`); if a size comes back, name it here.
+
+**Page or part.** The page asks for the screen (`lg:`). A shared part that can sit in a wide or a
+narrow place asks for its own room: `@container` on the parent, `@md:` on the part. A part in
+`packages/ui` never uses `lg:` for its own inside.
+
+**Test sizes.** 280, 320, 360, 390, 412, 540, 640, 768, 820, 1024, 1280, 1440, 1920 and 2560px, plus
+a phone on its side (844 by 390), light and dark. The page never scrolls sideways; 320px is the
+width the accessibility rules ask for (a desktop page enlarged to 400%).
+
+## Tailwind, shadcn and Base UI: our rules
+
+Read on 23 December 2026 against the sources beside each rule.
+
+**Tailwind v4**
+
+- Repetition is solved by a component first. A named utility (`@utility`) is for one element used
+  in many components, like `ui-card`. `@apply` is for styling a library we cannot give classes
+  ([styling](https://tailwindcss.com/docs/styling-with-utility-classes),
+  [custom styles](https://tailwindcss.com/docs/adding-custom-styles)).
+- `@theme` holds a token that makes classes; `:root` holds a variable that does not. A token that
+  points at another variable needs `@theme inline`. Shared tokens are a CSS file that each app
+  imports ([theme](https://tailwindcss.com/docs/theme)).
+- Whole class names only: `` `bg-${tone}` `` is never found. Map a prop to full names, as
+  `SIGN_TONE` does. A shared package is scanned with `@source`
+  ([sources](https://tailwindcss.com/docs/detecting-classes-in-source-files)).
+- Never two classes for the same property on one element: the order in the stylesheet decides, not
+  the order you wrote. Give the component a prop instead.
+- Not any more: `bg-gradient-to-*` (`bg-linear-to-*`), `flex-shrink-*` (`shrink-*`), `bg-opacity-*`
+  (`bg-black/50`), `bg-[--x]` (`bg-(--x)`), `!flex` (`flex!`), `theme()`, `tailwind.config.js`
+  ([upgrade guide](https://tailwindcss.com/docs/upgrade-guide)).
+- `gap-*` on a `flex` or `grid` parent for new work; `space-y-*` only for running text.
+- `hover:` does nothing on a touch screen, so nothing may depend on it.
+
+**shadcn** ([monorepo](https://ui.shadcn.com/docs/monorepo),
+[theming](https://ui.shadcn.com/docs/theming))
+
+- The code is ours: components live in `packages/ui/src/components/ui`, compositions of one app stay
+  in the app. Look at a new version with `shadcn add <name> --diff` before taking it over.
+- A brand changes token values, never the classes of a component.
+- A link that looks like a button is a link with `buttonVariants()`, not a `Button` that renders a
+  link: that would announce it as a button
+  ([button](https://ui.shadcn.com/docs/components/button)).
+
+**Base UI** ([styling](https://base-ui.com/react/handbook/styling),
+[composition](https://base-ui.com/react/handbook/composition),
+[animation](https://base-ui.com/react/handbook/animation))
+
+- Base UI gives behaviour, keyboard and roles. Names, visible focus and contrast are ours.
+- `render` swaps the element; a component passed to it takes the `ref` and spreads every prop.
+- Style a state by its attribute (`data-open:`, `data-checked:`), not by a second piece of state.
+- Popups open with a transition between `data-starting-style:` and `data-ending-style:` and grow
+  from `origin-(--transform-origin)`, so they can be stopped halfway.
+
+## Tokens, and working with AI agents
+
+A **variable** is any named CSS value. A **token** is a variable that carries a decision ("the
+ground of a card"), so changing it changes every place that made the same decision. Agents get
+design right when they choose from named decisions and a check refuses the rest:
+
+1. **Names by purpose**, not by look: `--card`, `--border`, `bg-primary`. A brand gives the values.
+2. **One written guide per app** in the [DESIGN.md format](https://github.com/google-labs-code/design.md):
+   tokens on top for machines, reasons below for people (`docs/design/<lane>.md`).
+   `scripts/docs/design-md.test.mjs` fails when a colour there is not in the CSS.
+3. **Parts with names**, found in one place (`packages/ui`), so nothing is drawn twice.
+4. **Checks, not reminders.** A correction made twice becomes a test, like
+   `apps/web/gms/src/lib/parts.test.ts`.
+5. **Pictures.** A change of a page is looked at in the sizes above before it is called done.
+
+CSS is the source. The [Design Tokens format](https://www.designtokens.org/tr/2025.10/) (JSON) is
+for passing tokens to other tools; we add an export when a tool needs one, not before.
 
 ## Lanes
 

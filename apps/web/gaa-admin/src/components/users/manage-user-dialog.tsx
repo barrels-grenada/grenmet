@@ -57,9 +57,10 @@ import {
   REACTIVATE_STEP_UP_MESSAGE,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
+import type { Refusal } from "./use-all-pages";
 import {
+  ONLY_ON_SCREEN,
   onceMoreUnlessRefused,
-  readStaffAnew,
   refusalOf,
   rememberUser,
 } from "./use-all-pages";
@@ -356,6 +357,8 @@ interface ManageUserDialogProps {
   /** What the page behind this dialog has to say while nobody can reach it. */
   notices?: ReactNode;
   onOpenChange?: (open: boolean) => void;
+  /** The look before a role is sent was refused. The page hears of every other read itself. */
+  onRefusal?: (refusal: Refusal) => void;
   /** Controlled open state. When provided, the built-in trigger is hidden. */
   open?: boolean;
   roles: RolePublic[];
@@ -378,6 +381,7 @@ function ManageUser({
   rolesIncomplete,
   open: controlledOpen,
   onOpenChange,
+  onRefusal,
 }: ManageUserDialogProps) {
   const actor = useSessionUser();
   const isSuperuser = actor?.is_superuser === true;
@@ -454,7 +458,14 @@ function ManageUser({
   // Read again each time Manage is opened: the table can be a minute old.
   const assignmentsQuery = useAuthGetRoleAssignments(
     { query: { user_id: user.id } },
-    { query: { enabled: open, retry: onceMoreUnlessRefused, staleTime: 0 } }
+    {
+      query: {
+        ...ONLY_ON_SCREEN,
+        enabled: open,
+        retry: onceMoreUnlessRefused,
+        staleTime: 0,
+      },
+    }
   );
   const assignments = assignmentsQuery.data?.data ?? [];
   const rolesById = new Map(roles.map((r) => [r.id, r]));
@@ -549,11 +560,11 @@ function ManageUser({
       }).unwrap();
       return data;
     } catch (error) {
-      if (refusalOf(error)) {
-        // No role after this one is looked at. The lists were read with the same right, so
-        // they go too, and when reading them anew is refused as well, the page ends.
+      const refusal = refusalOf(error);
+      if (refusal) {
+        // The page ends, and this session at once: no role after this one is looked at.
         sessionRef.current = { key: null };
-        readStaffAnew(queryClient);
+        onRefusal?.(refusal);
       } else {
         reportError(error, "hr-role-assign-check");
       }

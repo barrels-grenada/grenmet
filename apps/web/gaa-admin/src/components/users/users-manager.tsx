@@ -57,6 +57,7 @@ import { ManageUserDialog } from "./manage-user-dialog";
 import { PagesNotice, RetryNotice } from "./pages-notice";
 import type { Refusal } from "./use-all-pages";
 import {
+  ONLY_ON_SCREEN,
   onceMoreUnlessRefused,
   useAllRoles,
   useAllUsers,
@@ -186,11 +187,13 @@ function ListNotices({
 function useManage({
   list,
   notices,
+  onRefusal,
   roles,
   rolesIncomplete,
 }: {
   list: Pages<UserPublic> | undefined;
   notices: ReactNode;
+  onRefusal: (refusal: Refusal) => void;
   roles: RolePublic[];
   rolesIncomplete: boolean;
 }) {
@@ -214,6 +217,7 @@ function useManage({
         key={person.id}
         notices={notices}
         onOpenChange={setOpen}
+        onRefusal={onRefusal}
         open={open && !lost}
         roles={roles}
         rolesIncomplete={rolesIncomplete}
@@ -227,13 +231,13 @@ function useManage({
   };
 }
 
-function StaffList() {
+function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
   const actor = useSessionUser();
   const usersQuery = useAllUsers();
   const rolesQuery = useAllRoles();
   const assignmentsQuery = useAuthGetRoleAssignments(
     {},
-    { query: { retry: onceMoreUnlessRefused } }
+    { query: { ...ONLY_ON_SCREEN, retry: onceMoreUnlessRefused } }
   );
 
   const roles = useMemo(() => rolesQuery.data?.items ?? [], [rolesQuery.data]);
@@ -261,6 +265,7 @@ function StaffList() {
   const manage = useManage({
     list: usersQuery.data,
     notices,
+    onRefusal,
     roles,
     rolesIncomplete,
   });
@@ -490,8 +495,9 @@ function StaffList() {
 
 /**
  * The first staff list that is refused, for the table or for one person, ends the page as
- * a whole: the table, an open Manage and every other dialog go, and so do the lists that
- * were read. That is one rule here, and none in each of them. The next visit starts anew.
+ * a whole: the table, an open Manage and every other dialog go, and the lists with them
+ * (`ONLY_ON_SCREEN`). That is one rule here, and none in each of them. The next visit
+ * starts anew.
  */
 export function UsersManager() {
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -501,6 +507,6 @@ export function UsersManager() {
       <p role="alert">{REFUSED[refusal]}</p>
     </WithoutList>
   ) : (
-    <StaffList />
+    <StaffList onRefusal={setRefusal} />
   );
 }

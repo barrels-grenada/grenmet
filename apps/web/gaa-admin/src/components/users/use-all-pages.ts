@@ -35,6 +35,12 @@ export function onceMoreUnlessRefused(
   return !refusalOf(error) && failures < 1;
 }
 
+/**
+ * The staff lists are kept only while a screen shows them. Every visit reads them anew, so
+ * nobody comes back to rows that they may not see any more, whatever happened in between.
+ */
+export const ONLY_ON_SCREEN = { gcTime: 0 } as const;
+
 const ALL_USERS = [...authGetUsersQueryKey({}), "all-pages"];
 const ALL_ROLES = [...authGetRolesQueryKey({}), "all-pages"];
 
@@ -47,9 +53,8 @@ const STAFF_LISTS = [
 ];
 
 /**
- * Tells when one of the staff lists is refused, whoever on the page read it. By then all
- * of them are dropped. The cache says it here before it tells the screens, so no old row is
- * drawn beside the refusal.
+ * Tells when one of the staff lists is refused, whoever on the page read it. The cache
+ * says it here before it tells the screens, so no old row is drawn beside the refusal.
  */
 export function useStaffRefusal(onRefusal: (refusal: Refusal) => void) {
   const queryClient = useQueryClient();
@@ -60,29 +65,14 @@ export function useStaffRefusal(onRefusal: (refusal: Refusal) => void) {
         const refusal = refusalOf(event.action.error);
         const { query } = event;
         if (
-          !(
-            refusal &&
-            STAFF_LISTS.some((queryKey) => matchQuery({ queryKey }, query))
-          )
+          refusal &&
+          STAFF_LISTS.some((queryKey) => matchQuery({ queryKey }, query))
         ) {
-          return;
+          onRefusal(refusal);
         }
-        for (const queryKey of STAFF_LISTS) {
-          queryClient.removeQueries({ queryKey });
-        }
-        onRefusal(refusal);
       }),
     [queryClient, onRefusal]
   );
-}
-
-/**
- * For a read past the cache that was refused, also when it ends after the page was left:
- * drops all staff lists. Those on the screen are read anew, and the page hears of it when
- * that is refused as well.
- */
-export function readStaffAnew(queryClient: QueryClient) {
-  for (const queryKey of STAFF_LISTS) queryClient.resetQueries({ queryKey });
 }
 
 /**
@@ -103,6 +93,7 @@ export function rememberUser(queryClient: QueryClient, changed: UserPublic) {
 
 export function useAllUsers() {
   return useQuery<Pages<UserPublic>, ResponseError>({
+    ...ONLY_ON_SCREEN,
     queryKey: ALL_USERS,
     retry: false,
     queryFn: ({ signal }) =>
@@ -118,6 +109,7 @@ export function useAllUsers() {
 
 export function useAllRoles() {
   return useQuery<Pages<RolePublic>, ResponseError>({
+    ...ONLY_ON_SCREEN,
     queryKey: ALL_ROLES,
     retry: false,
     queryFn: ({ signal }) =>

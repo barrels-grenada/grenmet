@@ -29,7 +29,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { rememberUser, useStaffRefusal } from "./use-all-pages";
+import { rememberUser, useAllRoles } from "./use-all-pages";
 import { UsersManager } from "./users-manager";
 import {
   roleFilterOptions,
@@ -1008,6 +1008,29 @@ it("asks once for the roles that people have when that is refused", async () => 
 const NO_RIGHT = "You do not have permission to manage users.";
 const SIGNED_OUT = "Your sign-in has ended. Sign in again to manage users.";
 
+const STAFF_LISTS = [
+  authGetUsersQueryKey({}),
+  authGetRolesQueryKey({}),
+  authGetRoleAssignmentsQueryKey({}),
+];
+
+/** The query library as the portal sets it: what was read counts as new for a minute. */
+function portal() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+  });
+  return {
+    client,
+    /** The staff lists that the cache still holds, for the table and for each person. */
+    kept: () =>
+      STAFF_LISTS.flatMap((queryKey) =>
+        client.getQueriesData({ queryKey })
+      ).filter(([, data]) => data !== undefined),
+    visit: (page: ReactElement) =>
+      render(<QueryClientProvider client={client}>{page}</QueryClientProvider>),
+  };
+}
+
 it.each([
   ["users", 403, NO_RIGHT],
   ["roles", 403, NO_RIGHT],
@@ -1016,53 +1039,77 @@ it.each([
   ["roles", 401, SIGNED_OUT],
   ["role-assignments", 401, SIGNED_OUT],
 ])(
-  "never shows the old rows again after the %s were refused with %i, also on the next visit",
+  "ends the page when the %s are refused with %i, and keeps none of its lists",
   async (list, refusal, words) => {
-    let status = 200;
+    let refused = false;
     server.use(
       http.get(`${BASE}/api/v1/auth/${list}`, () => {
-        if (status !== 200) {
-          return HttpResponse.json({ detail: "No" }, { status });
+        if (refused) {
+          return HttpResponse.json({ detail: "No" }, { status: refusal });
         }
         const lists = { "role-assignments": ROLE_ASSIGNMENTS, roles: ROLES };
         return HttpResponse.json(lists[list as keyof typeof lists] ?? USERS);
       })
     );
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: 0, retryDelay: 0 } },
-    });
-    const page = (
-      <QueryClientProvider client={client}>
-        <UsersManager />
-      </QueryClientProvider>
-    );
-    async function readAgain(next: number) {
-      status = next;
-      await act(async () => {
-        await client.invalidateQueries();
-        // The library tells the page a moment after the answer.
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      });
-    }
-    const visit = render(page);
+    const { client, kept, visit } = portal();
+    visit(<UsersManager />);
     await screen.findAllByText("Grove Example07");
-    await readAgain(refusal);
-    expect(screen.getByRole("alert")).toHaveTextContent(words);
-    await readAgain(503);
+    expect(kept()).toHaveLength(3);
+    refused = true;
+    await act(() => client.invalidateQueries());
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(words)
+    );
     expect(screen.queryByText("Grove Example07")).toBeNull();
+    await waitFor(() => expect(kept()).toEqual([]));
     // A change that ends only now does not bring them back either.
     act(() => rememberUser(client, USERS.data[0] as unknown as UserPublic));
-    expect(screen.queryByText("Grove Example07")).toBeNull();
-    visit.unmount();
-    render(page);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(screen.queryByText("Grove Example07")).toBeNull();
-    await readAgain(200);
-    expect(
-      (await screen.findAllByText("Grove Example07")).at(0)
-    ).toBeInTheDocument();
+    expect(kept()).toEqual([]);
   }
 );
+
+it("reads the lists anew on every visit, whatever was refused in between", async () => {
+  let roles = 200;
+  let people = 200;
+  server.use(
+    http.get(`${BASE}/api/v1/auth/roles`, () =>
+      HttpResponse.json(ROLES, { status: roles })
+    ),
+    http.get(`${BASE}/api/v1/auth/users`, () =>
+      HttpResponse.json(USERS, { status: people })
+    )
+  );
+  const { kept, visit } = portal();
+  const first = visit(<UsersManager />);
+  const manage = await openManageDialog(await screen.findByRole("table"));
+  await manage.findByRole("button", { name: "Revoke staff" });
+  expect(kept()).toHaveLength(4);
+  first.unmount();
+  await waitFor(() => expect(kept()).toEqual([]));
+
+  // HR setup reads the roles as well, and may not any more.
+  function HrSetup() {
+    return <p>roles: {useAllRoles().error?.status}</p>;
+  }
+  roles = 403;
+  const other = visit(<HrSetup />);
+  await screen.findByText("roles: 403");
+  other.unmount();
+
+  // Back on the page, nobody can say who may be seen: so nobody is.
+  roles = 200;
+  people = 503;
+  visit(<UsersManager />);
+  expect(screen.queryByText("Grove Example07")).toBeNull();
+  await waitFor(
+    () =>
+      expect(screen.queryByRole("alert")).toHaveTextContent(
+        "Unable to load user management."
+      ),
+    { timeout: 3000 }
+  );
+  expect(screen.queryByText("Grove Example07")).toBeNull();
+});
 
 it("takes the table away too when the roles of the person in Manage are refused", async () => {
   let refused = false;
@@ -1091,179 +1138,75 @@ it("takes the table away too when the roles of the person in Manage are refused"
   expect(screen.queryByText("Grove Example07")).toBeNull();
 });
 
-const NOT_SENT =
-  "staff was not assigned: Manage was closed before it was sent. hr-supervisor was not assigned: Manage was closed before it was sent.";
-
-/**
- * Two roles are ticked and Assign is pressed. From then on every read of the staff lists
- * waits, and is refused after `answer`. The settings are those of the portal.
- */
-async function assignWithAHeldLook() {
-  let holding = false;
-  let answer: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => {
-    answer = resolve;
-  });
-  const looked = vi.fn();
+it("ends the page when only the look before a role is given is refused, and sends no role", async () => {
+  let refuseNext = false;
   const given = vi.fn();
-  async function orRefused(list: object) {
-    if (!holding) return HttpResponse.json(list);
-    looked();
-    await held;
-    return HttpResponse.json({ detail: "No" }, { status: 403 });
-  }
   server.use(
-    http.get(`${BASE}/api/v1/auth/users`, () => orRefused(USERS)),
-    http.get(`${BASE}/api/v1/auth/roles`, () => orRefused(ROLES)),
-    http.get(ASSIGNMENTS, () => orRefused({ data: [], count: 0 })),
+    http.get(ASSIGNMENTS, () => {
+      if (!refuseNext) return HttpResponse.json({ data: [], count: 0 });
+      refuseNext = false;
+      return HttpResponse.json({ detail: "No" }, { status: 403 });
+    }),
     http.post(ASSIGNMENTS, () => {
       given();
       return HttpResponse.json({ id: "a-9" }, { status: 201 });
     })
   );
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
-  });
-  const page = (
-    <QueryClientProvider client={client}>
-      <UsersManager />
-    </QueryClientProvider>
-  );
-  const visit = render(page);
+  const error = vi.spyOn(toast, "error");
+  const { kept, visit } = portal();
+  visit(<UsersManager />);
   const manage = await openManageDialog(await screen.findByRole("table"));
   fireEvent.click(await manage.findByRole("checkbox", { name: "staff" }));
   fireEvent.click(manage.getByRole("checkbox", { name: "hr-supervisor" }));
   const assign = manage.getByRole("button", { name: "Assign" });
   await waitFor(() => expect(assign).toBeEnabled());
-  holding = true;
+  refuseNext = true;
   fireEvent.click(assign);
-  await waitFor(() => expect(looked).toHaveBeenCalledOnce());
-  return { answer, given, looked, page, visit };
-}
-
-it("ends the page when the look before a role is given is refused, and sends no role", async () => {
-  const error = vi.spyOn(toast, "error");
-  const { answer, given } = await assignWithAHeldLook();
-  answer();
   await waitFor(() =>
     expect(screen.queryByRole("alert")).toHaveTextContent(NO_RIGHT)
   );
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByText("Grove Example07")).toBeNull();
+  await waitFor(() => expect(kept()).toEqual([]));
   await waitFor(() =>
-    expect(error).toHaveBeenCalledWith(expect.stringContaining(NOT_SENT))
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "staff was not assigned: Manage was closed before it was sent. hr-supervisor was not assigned: Manage was closed before it was sent."
+      )
+    )
   );
   expect(given).not.toHaveBeenCalled();
   error.mockRestore();
 });
 
-it("shows nothing old on the next visit when that look is refused after the page was left", async () => {
-  const error = vi.spyOn(toast, "error");
-  const { answer, looked, page, visit } = await assignWithAHeldLook();
-  visit.unmount();
-  answer();
-  await waitFor(() =>
-    expect(error).toHaveBeenCalledWith(expect.stringContaining(NOT_SENT))
-  );
-  expect(looked).toHaveBeenCalledOnce();
-  render(page);
-  expect(screen.queryByText("Grove Example07")).toBeNull();
-  await waitFor(() =>
-    expect(screen.queryByRole("alert")).toHaveTextContent(NO_RIGHT)
-  );
-  error.mockRestore();
-});
-
-it("ends the next visit too when that look is refused only then", async () => {
-  const { answer, page, visit } = await assignWithAHeldLook();
-  visit.unmount();
-  render(page);
-  await screen.findByRole("table");
-  answer();
-  await waitFor(() =>
-    expect(screen.queryByRole("alert")).toHaveTextContent(NO_RIGHT)
-  );
-  expect(screen.queryByText("Grove Example07")).toBeNull();
-});
-
-it("keeps nothing about one person when the table is refused", async () => {
-  let answer: "all" | "none" | "table" = "all";
+it("shows the saved CMS access again although the list could not be read since", async () => {
+  let broken = false;
+  const [person] = USERS.data;
   server.use(
-    http.get(ASSIGNMENTS, ({ request }) => {
-      const forOne = new URL(request.url).searchParams.has("user_id");
-      if (answer === "none") {
-        return HttpResponse.json({ detail: "No" }, { status: 403 });
-      }
-      return answer === "table" && forOne
-        ? HttpResponse.json({ detail: "Unavailable" }, { status: 503 })
-        : HttpResponse.json(ROLE_ASSIGNMENTS);
+    http.get(`${BASE}/api/v1/auth/users`, () =>
+      HttpResponse.json(USERS, { status: broken ? 503 : 200 })
+    ),
+    http.get(`${BASE}/api/v1/auth/users/u-1`, () => HttpResponse.json(person)),
+    http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+      broken = true;
+      return HttpResponse.json({ ...person, cms_access: "writer" });
     })
   );
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
-  });
-  const page = (
-    <QueryClientProvider client={client}>
-      <UsersManager />
-    </QueryClientProvider>
+  renderUsers();
+  const table = await screen.findByRole("table");
+  const manage = await openManageDialog(table);
+  fireEvent.change(
+    await manage.findByRole("combobox", { name: "CMS access" }),
+    { target: { value: "writer" } }
   );
-  const visit = render(page);
-  const manage = await openManageDialog(await screen.findByRole("table"));
-  await manage.findByRole("button", { name: "Revoke staff" });
+  fireEvent.click(manage.getByRole("button", { name: "Save CMS access" }));
+  await manage.findByText(OUT_OF_DATE, undefined, { timeout: 3000 });
   fireEvent.click(manage.getByRole("button", { name: "Close" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  client.setQueryData(["another page"], "kept");
-  answer = "none";
-  await act(() => client.invalidateQueries());
-  await waitFor(() =>
-    expect(screen.getByRole("alert")).toHaveTextContent(NO_RIGHT)
-  );
-  expect(client.getQueryData(["another page"])).toBe("kept");
-  visit.unmount();
-
-  // The right is back, and the roles of this person cannot be read.
-  answer = "table";
-  render(page);
-  const again = await openManageDialog(await screen.findByRole("table"));
+  const again = await openManageDialog(table);
   expect(
-    await again.findByText("The roles this person has could not be loaded.")
-  ).toBeVisible();
-  expect(again.queryByRole("button", { name: "Revoke staff" })).toBeNull();
-});
-
-it("has dropped every staff list already when the page hears of a refusal", async () => {
-  const client = new QueryClient();
-  client.setQueryData(authGetUsersQueryKey({}), USERS);
-  client.setQueryData(
-    authGetRoleAssignmentsQueryKey({ query: { user_id: "u-1" } }),
-    ROLE_ASSIGNMENTS
-  );
-  client.setQueryData(["another page"], "kept");
-  const heard = vi.fn();
-  function Page() {
-    useStaffRefusal((refusal) => {
-      const left = client.getQueryCache().getAll();
-      heard(
-        refusal,
-        left.map(({ queryKey }) => queryKey)
-      );
-    });
-    return null;
-  }
-  render(
-    <QueryClientProvider client={client}>
-      <Page />
-    </QueryClientProvider>
-  );
-  await expect(
-    client.fetchQuery({
-      queryKey: authGetRolesQueryKey({}),
-      queryFn: () =>
-        Promise.reject(Object.assign(new Error("No"), { status: 403 })),
-      retry: false,
-    })
-  ).rejects.toThrow("No");
-  expect(heard.mock.calls).toEqual([[403, [["another page"]]]]);
+    await again.findByRole("combobox", { name: "CMS access" })
+  ).toHaveValue("writer");
 });
 
 it("warns in New user when the roles could not be read again", async () => {

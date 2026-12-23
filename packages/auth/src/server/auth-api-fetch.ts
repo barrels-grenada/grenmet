@@ -46,12 +46,12 @@ function isTimeoutError(error: unknown): boolean {
  * AuthApiError — so callers route it through their existing "auth service
  * unavailable / retry" branch instead of mistaking it for an expired session.
  */
-async function fetchAuthApi(
+export async function fetchAuthApi(
   config: AuthConfig,
   url: string,
-  init: RequestInit
+  init: RequestInit,
+  timeoutMs = config.authApiTimeoutMs ?? DEFAULT_AUTH_API_TIMEOUT_MS
 ): Promise<Response> {
-  const timeoutMs = config.authApiTimeoutMs ?? DEFAULT_AUTH_API_TIMEOUT_MS;
   try {
     return await fetch(url, {
       ...init,
@@ -128,7 +128,7 @@ export async function clearSessionCookie(config: AuthConfig): Promise<void> {
   });
 }
 
-async function getForwardHeaders(config: AuthConfig): Promise<Headers> {
+export async function getForwardHeaders(config: AuthConfig): Promise<Headers> {
   const incomingHeaders = await headers();
   const forwardedHeaders = new Headers({
     accept: "application/json",
@@ -251,6 +251,17 @@ async function readErrorBody(
   return { code: undefined, detail: detail || fallbackMessage, errors: [] };
 }
 
+/** The `AuthApiError` for an answer outside 2xx. */
+export async function authApiErrorFrom(
+  response: Response
+): Promise<AuthApiError> {
+  const { body, code, detail, errors } = await readErrorBody(
+    response,
+    `Auth request failed (${response.status})`
+  );
+  return new AuthApiError(response.status, detail, errors, code, body);
+}
+
 /**
  * Like authApiFetch but sends application/x-www-form-urlencoded body.
  * Used for OAuth2 /auth/token which requires form encoding.
@@ -276,14 +287,7 @@ export async function authApiFormFetch<T>(
     }
   );
 
-  if (!response.ok) {
-    const fallbackMessage = `Auth request failed (${response.status})`;
-    const { body, code, detail, errors } = await readErrorBody(
-      response,
-      fallbackMessage
-    );
-    throw new AuthApiError(response.status, detail, errors, code, body);
-  }
+  if (!response.ok) throw await authApiErrorFrom(response);
 
   return parser.parse(await response.json());
 }
@@ -319,14 +323,7 @@ export async function authApiFetchResponse(
     }
   );
 
-  if (!response.ok) {
-    const fallbackMessage = `Auth request failed (${response.status})`;
-    const { body, code, detail, errors } = await readErrorBody(
-      response,
-      fallbackMessage
-    );
-    throw new AuthApiError(response.status, detail, errors, code, body);
-  }
+  if (!response.ok) throw await authApiErrorFrom(response);
 
   return response;
 }

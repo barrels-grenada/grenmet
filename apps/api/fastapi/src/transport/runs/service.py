@@ -36,6 +36,7 @@ from src.transport.models import (
     Stop,
     TimetableStopTime,
     TimetableTrip,
+    TransportDirection,
 )
 from src.transport.timetable import schemas as timetable_schemas
 from src.transport.timetable import service as timetable
@@ -739,18 +740,26 @@ def _cancelled_calls(items: list[DayRun], stop_id: int) -> list[schemas.Cancelle
 
 
 async def list_next_buses(
-    session: AsyncSession, main: AsyncSession, user: User, stop_id: int
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    stop_id: int,
+    direction: TransportDirection | None = None,
 ) -> schemas.NextBusBoard:
     require_permission(current_user=user, permission_key="transport.ride")
     stop = await session.get(Stop, stop_id)
     if stop is None:
         raise NotFoundError("Stop not found")
-    current = await _current_runs(session, main)
+
+    def towards(items: list[DayRun]) -> list[DayRun]:
+        return [i for i in items if direction in (None, i.trip.direction)]
+
+    current = towards(await _current_runs(session, main))
     buses = _calls(current, stop_id)[:3]
     tomorrow = None
     if not buses:
         later = await _day_runs(session, main, _today() + timedelta(days=1))
-        tomorrow = next(iter(_calls(later, stop_id)), None)
+        tomorrow = next(iter(_calls(towards(later), stop_id)), None)
     return schemas.NextBusBoard(
         stopId=stop.id,
         stopName=stop.name,

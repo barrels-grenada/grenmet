@@ -1081,15 +1081,19 @@ export { transportDiscardTimetableDraft } from "./clients/transportDiscardTimeta
 export { transportGetAccess } from "./clients/transportGetAccess.js";
 export { transportGetCatalogue } from "./clients/transportGetCatalogue.js";
 export { transportGetCurrentTimetable } from "./clients/transportGetCurrentTimetable.js";
+export { transportGetSavedStop } from "./clients/transportGetSavedStop.js";
+export { transportGetStopTimetable } from "./clients/transportGetStopTimetable.js";
 export { transportGetTimetableVersion } from "./clients/transportGetTimetableVersion.js";
 export { transportListMyRuns } from "./clients/transportListMyRuns.js";
 export { transportListNextBuses } from "./clients/transportListNextBuses.js";
 export { transportListRunBoard } from "./clients/transportListRunBoard.js";
+export { transportListStops } from "./clients/transportListStops.js";
 export { transportListTimetableVersions } from "./clients/transportListTimetableVersions.js";
 export { transportPublishTimetableDraft } from "./clients/transportPublishTimetableDraft.js";
 export { transportReplaceTimetableTrip } from "./clients/transportReplaceTimetableTrip.js";
 export { transportSetCancellation } from "./clients/transportSetCancellation.js";
 export { transportSetCheckInOff } from "./clients/transportSetCheckInOff.js";
+export { transportSetSavedStop } from "./clients/transportSetSavedStop.js";
 export { transportSpec } from "./clients/transportSpec.js";
 export { transportUpdateRouteEntry } from "./clients/transportUpdateRouteEntry.js";
 export { transportUpdateStop } from "./clients/transportUpdateStop.js";
@@ -6947,6 +6951,18 @@ export {
   transportGetCurrentTimetableQueryOptions,
   useTransportGetCurrentTimetable,
 } from "./hooks/useTransportGetCurrentTimetable.js";
+export type { TransportGetSavedStopQueryKey } from "./hooks/useTransportGetSavedStop.js";
+export {
+  transportGetSavedStopQueryKey,
+  transportGetSavedStopQueryOptions,
+  useTransportGetSavedStop,
+} from "./hooks/useTransportGetSavedStop.js";
+export type { TransportGetStopTimetableQueryKey } from "./hooks/useTransportGetStopTimetable.js";
+export {
+  transportGetStopTimetableQueryKey,
+  transportGetStopTimetableQueryOptions,
+  useTransportGetStopTimetable,
+} from "./hooks/useTransportGetStopTimetable.js";
 export type { TransportGetTimetableVersionQueryKey } from "./hooks/useTransportGetTimetableVersion.js";
 export {
   transportGetTimetableVersionQueryKey,
@@ -6971,6 +6987,12 @@ export {
   transportListRunBoardQueryOptions,
   useTransportListRunBoard,
 } from "./hooks/useTransportListRunBoard.js";
+export type { TransportListStopsQueryKey } from "./hooks/useTransportListStops.js";
+export {
+  transportListStopsQueryKey,
+  transportListStopsQueryOptions,
+  useTransportListStops,
+} from "./hooks/useTransportListStops.js";
 export type { TransportListTimetableVersionsQueryKey } from "./hooks/useTransportListTimetableVersions.js";
 export {
   transportListTimetableVersionsQueryKey,
@@ -6997,6 +7019,11 @@ export {
   transportSetCheckInOffMutationOptions,
   useTransportSetCheckInOff,
 } from "./hooks/useTransportSetCheckInOff.js";
+export {
+  transportSetSavedStopMutationKey,
+  transportSetSavedStopMutationOptions,
+  useTransportSetSavedStop,
+} from "./hooks/useTransportSetSavedStop.js";
 export type { TransportSpecQueryKey } from "./hooks/useTransportSpec.js";
 export {
   transportSpecQueryKey,
@@ -8872,6 +8899,8 @@ export type { RewardsTrailStopPublic } from "./models/RewardsTrailStopPublic.js"
 export type { RewardsTrailUpdate } from "./models/RewardsTrailUpdate.js";
 export type { RewardsVenueCreate } from "./models/RewardsVenueCreate.js";
 export type { RewardsVenuePublic } from "./models/RewardsVenuePublic.js";
+export type { RiderStopList } from "./models/RiderStopList.js";
+export type { RiderStopOption } from "./models/RiderStopOption.js";
 export type { RoleAssignmentScope } from "./models/RoleAssignmentScope.js";
 export { roleAssignmentScope } from "./models/RoleAssignmentScope.js";
 export type { RoleBundlePublic } from "./models/RoleBundlePublic.js";
@@ -8967,6 +8996,8 @@ export type { SalesbusVisitLineCreate } from "./models/SalesbusVisitLineCreate.j
 export type { SalesbusVisitLinePublic } from "./models/SalesbusVisitLinePublic.js";
 export type { SalesbusVisitPublic } from "./models/SalesbusVisitPublic.js";
 export type { SaleVoidCreate } from "./models/SaleVoidCreate.js";
+export type { SavedStop } from "./models/SavedStop.js";
+export type { SavedStopInput } from "./models/SavedStopInput.js";
 export type { ScanGrantRedeem } from "./models/ScanGrantRedeem.js";
 export type { ScanJobCreated } from "./models/ScanJobCreated.js";
 export type { ScanJobCreatedPropertiesStateEnum } from "./models/ScanJobCreatedPropertiesStateEnum.js";
@@ -9110,6 +9141,9 @@ export type { StockLevelPublic } from "./models/StockLevelPublic.js";
 export type { StockMovementCreate } from "./models/StockMovementCreate.js";
 export type { StockMovementListPublic } from "./models/StockMovementListPublic.js";
 export type { StockMovementPublic } from "./models/StockMovementPublic.js";
+export type { StopDayType } from "./models/StopDayType.js";
+export type { StopTime } from "./models/StopTime.js";
+export type { StopTimetable } from "./models/StopTimetable.js";
 export type { StopView } from "./models/StopView.js";
 export type { StoredFile } from "./models/StoredFile.js";
 export type { StoredFilePropertiesStatusEnum } from "./models/StoredFilePropertiesStatusEnum.js";
@@ -23023,6 +23057,8 @@ export {
   rewardsWithdrawFromLeaderboardStatus404Schema,
   rewardsWithdrawFromLeaderboardStatus422Schema,
 } from "./zod/rewardsWithdrawFromLeaderboardSchema.js";
+export { riderStopListSchema } from "./zod/riderStopListSchema.js";
+export { riderStopOptionSchema } from "./zod/riderStopOptionSchema.js";
 export { roleAssignmentScopeSchema } from "./zod/roleAssignmentScopeSchema.js";
 export { roleBundlePublicSchema } from "./zod/roleBundlePublicSchema.js";
 export { roleConfigurationSchema } from "./zod/roleConfigurationSchema.js";
@@ -23105,6 +23141,8 @@ export { salesbusVisitLineCreateSchema } from "./zod/salesbusVisitLineCreateSche
 export { salesbusVisitLinePublicSchema } from "./zod/salesbusVisitLinePublicSchema.js";
 export { salesbusVisitPublicSchema } from "./zod/salesbusVisitPublicSchema.js";
 export { saleVoidCreateSchema } from "./zod/saleVoidCreateSchema.js";
+export { savedStopInputSchema } from "./zod/savedStopInputSchema.js";
+export { savedStopSchema } from "./zod/savedStopSchema.js";
 export { scanGrantRedeemSchema } from "./zod/scanGrantRedeemSchema.js";
 export { scanJobCreatedPropertiesStateEnumSchema } from "./zod/scanJobCreatedPropertiesStateEnumSchema.js";
 export { scanJobCreatedSchema } from "./zod/scanJobCreatedSchema.js";
@@ -23231,6 +23269,9 @@ export { stockLevelPublicSchema } from "./zod/stockLevelPublicSchema.js";
 export { stockMovementCreateSchema } from "./zod/stockMovementCreateSchema.js";
 export { stockMovementListPublicSchema } from "./zod/stockMovementListPublicSchema.js";
 export { stockMovementPublicSchema } from "./zod/stockMovementPublicSchema.js";
+export { stopDayTypeSchema } from "./zod/stopDayTypeSchema.js";
+export { stopTimeSchema } from "./zod/stopTimeSchema.js";
+export { stopTimetableSchema } from "./zod/stopTimetableSchema.js";
 export { stopViewSchema } from "./zod/stopViewSchema.js";
 export {
   storageCompleteUploadErrorSchema,
@@ -24487,6 +24528,29 @@ export {
   transportGetCurrentTimetableStatus503Schema,
 } from "./zod/transportGetCurrentTimetableSchema.js";
 export {
+  transportGetSavedStopErrorSchema,
+  transportGetSavedStopResponseSchema,
+  transportGetSavedStopStatus200Schema,
+  transportGetSavedStopStatus401Schema,
+  transportGetSavedStopStatus403Schema,
+  transportGetSavedStopStatus422Schema,
+  transportGetSavedStopStatus503Schema,
+} from "./zod/transportGetSavedStopSchema.js";
+export {
+  transportGetStopTimetableErrorSchema,
+  transportGetStopTimetablePathSchema,
+  transportGetStopTimetablePathStopIdSchema,
+  transportGetStopTimetableQueryDirectionSchema,
+  transportGetStopTimetableQuerySchema,
+  transportGetStopTimetableResponseSchema,
+  transportGetStopTimetableStatus200Schema,
+  transportGetStopTimetableStatus401Schema,
+  transportGetStopTimetableStatus403Schema,
+  transportGetStopTimetableStatus404Schema,
+  transportGetStopTimetableStatus422Schema,
+  transportGetStopTimetableStatus503Schema,
+} from "./zod/transportGetStopTimetableSchema.js";
+export {
   transportGetTimetableVersionErrorSchema,
   transportGetTimetableVersionPathSchema,
   transportGetTimetableVersionPathVersionIdSchema,
@@ -24511,6 +24575,8 @@ export {
   transportListNextBusesErrorSchema,
   transportListNextBusesPathSchema,
   transportListNextBusesPathStopIdSchema,
+  transportListNextBusesQueryDirectionSchema,
+  transportListNextBusesQuerySchema,
   transportListNextBusesResponseSchema,
   transportListNextBusesStatus200Schema,
   transportListNextBusesStatus401Schema,
@@ -24530,6 +24596,15 @@ export {
   transportListRunBoardStatus422Schema,
   transportListRunBoardStatus503Schema,
 } from "./zod/transportListRunBoardSchema.js";
+export {
+  transportListStopsErrorSchema,
+  transportListStopsResponseSchema,
+  transportListStopsStatus200Schema,
+  transportListStopsStatus401Schema,
+  transportListStopsStatus403Schema,
+  transportListStopsStatus422Schema,
+  transportListStopsStatus503Schema,
+} from "./zod/transportListStopsSchema.js";
 export {
   transportListTimetableVersionsErrorSchema,
   transportListTimetableVersionsResponseSchema,
@@ -24594,6 +24669,18 @@ export {
   transportSetCheckInOffStatus422Schema,
   transportSetCheckInOffStatus503Schema,
 } from "./zod/transportSetCheckInOffSchema.js";
+export {
+  transportSetSavedStopBodySchema,
+  transportSetSavedStopErrorSchema,
+  transportSetSavedStopResponseSchema,
+  transportSetSavedStopStatus200Schema,
+  transportSetSavedStopStatus401Schema,
+  transportSetSavedStopStatus403Schema,
+  transportSetSavedStopStatus404Schema,
+  transportSetSavedStopStatus409Schema,
+  transportSetSavedStopStatus422Schema,
+  transportSetSavedStopStatus503Schema,
+} from "./zod/transportSetSavedStopSchema.js";
 export { transportShiftSchema } from "./zod/transportShiftSchema.js";
 export {
   transportSpecErrorSchema,

@@ -13,6 +13,7 @@ from src.transport.models import (
     TransportDirection,
     TransportTripStatus,
 )
+from src.transport.timetable.schemas import ServiceTime, TransportWeekday
 
 
 class RunStanding(str, Enum):
@@ -205,3 +206,59 @@ class NextBusBoard(BaseModel):
         description="Given when no bus is left today."
     )
     message: str | None
+
+
+class RiderStopOption(BaseModel):
+    stopId: int
+    stopName: str
+    landmark: str | None
+    directions: list[TransportDirection]
+
+
+class RiderStopList(BaseModel):
+    stops: list[RiderStopOption] = Field(
+        description="Stops of the timetable published for today."
+    )
+
+
+class SavedStop(BaseModel):
+    stopId: int | None
+    stopName: str | None
+    direction: TransportDirection | None
+
+
+class SavedStopInput(BaseModel):
+    """Both set to save a stop, both null to forget it."""
+
+    stopId: int | None = Field(ge=1, le=2_147_483_647)
+    direction: TransportDirection | None
+
+    @model_validator(mode="after")
+    def _both_or_neither(self) -> SavedStopInput:
+        if (self.stopId is None) != (self.direction is None):
+            raise ValueError("stopId and direction go together")
+        return self
+
+
+class StopTime(BaseModel):
+    time: ServiceTime
+    timeApproximate: bool
+    routeNumber: int
+    routeName: str
+    direction: TransportDirection
+    shiftName: str
+    towards: str = Field(description="The run's last stop.")
+    timetableStatus: TransportTripStatus
+
+
+class StopDayType(BaseModel):
+    name: str
+    days: list[TransportWeekday]
+    publicHolidays: bool
+    times: list[StopTime]
+
+
+class StopTimetable(BaseModel):
+    stopId: int
+    stopName: str
+    dayTypes: list[StopDayType]

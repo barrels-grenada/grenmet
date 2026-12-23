@@ -12,6 +12,7 @@ import {
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { NextBusBoard } from "../models/NextBusBoard.js";
+import type { TransportDirection } from "../models/TransportDirection.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type TransportListNextBusesResponses = {
@@ -35,7 +36,9 @@ export function transportListNextBuses<ThrowOnError extends boolean = true>(
       path: {
         stop_id: number;
       };
-      query?: never;
+      query?: {
+        direction?: TransportDirection | null;
+      };
       headers?: never;
     },
     ThrowOnError

@@ -13526,6 +13526,8 @@ export {
   rewardsWithdrawFromLeaderboardStatus404Schema,
   rewardsWithdrawFromLeaderboardStatus422Schema,
 } from "./rewardsWithdrawFromLeaderboardSchema.js";
+export { riderStopListSchema } from "./riderStopListSchema.js";
+export { riderStopOptionSchema } from "./riderStopOptionSchema.js";
 export { roleAssignmentScopeSchema } from "./roleAssignmentScopeSchema.js";
 export { roleBundlePublicSchema } from "./roleBundlePublicSchema.js";
 export { roleConfigurationSchema } from "./roleConfigurationSchema.js";
@@ -13608,6 +13610,8 @@ export { salesbusVisitLineCreateSchema } from "./salesbusVisitLineCreateSchema.j
 export { salesbusVisitLinePublicSchema } from "./salesbusVisitLinePublicSchema.js";
 export { salesbusVisitPublicSchema } from "./salesbusVisitPublicSchema.js";
 export { saleVoidCreateSchema } from "./saleVoidCreateSchema.js";
+export { savedStopInputSchema } from "./savedStopInputSchema.js";
+export { savedStopSchema } from "./savedStopSchema.js";
 export { scanGrantRedeemSchema } from "./scanGrantRedeemSchema.js";
 export { scanJobCreatedPropertiesStateEnumSchema } from "./scanJobCreatedPropertiesStateEnumSchema.js";
 export { scanJobCreatedSchema } from "./scanJobCreatedSchema.js";
@@ -13734,6 +13738,9 @@ export { stockLevelPublicSchema } from "./stockLevelPublicSchema.js";
 export { stockMovementCreateSchema } from "./stockMovementCreateSchema.js";
 export { stockMovementListPublicSchema } from "./stockMovementListPublicSchema.js";
 export { stockMovementPublicSchema } from "./stockMovementPublicSchema.js";
+export { stopDayTypeSchema } from "./stopDayTypeSchema.js";
+export { stopTimeSchema } from "./stopTimeSchema.js";
+export { stopTimetableSchema } from "./stopTimetableSchema.js";
 export { stopViewSchema } from "./stopViewSchema.js";
 export {
   storageCompleteUploadErrorSchema,
@@ -14990,6 +14997,29 @@ export {
   transportGetCurrentTimetableStatus503Schema,
 } from "./transportGetCurrentTimetableSchema.js";
 export {
+  transportGetSavedStopErrorSchema,
+  transportGetSavedStopResponseSchema,
+  transportGetSavedStopStatus200Schema,
+  transportGetSavedStopStatus401Schema,
+  transportGetSavedStopStatus403Schema,
+  transportGetSavedStopStatus422Schema,
+  transportGetSavedStopStatus503Schema,
+} from "./transportGetSavedStopSchema.js";
+export {
+  transportGetStopTimetableErrorSchema,
+  transportGetStopTimetablePathSchema,
+  transportGetStopTimetablePathStopIdSchema,
+  transportGetStopTimetableQueryDirectionSchema,
+  transportGetStopTimetableQuerySchema,
+  transportGetStopTimetableResponseSchema,
+  transportGetStopTimetableStatus200Schema,
+  transportGetStopTimetableStatus401Schema,
+  transportGetStopTimetableStatus403Schema,
+  transportGetStopTimetableStatus404Schema,
+  transportGetStopTimetableStatus422Schema,
+  transportGetStopTimetableStatus503Schema,
+} from "./transportGetStopTimetableSchema.js";
+export {
   transportGetTimetableVersionErrorSchema,
   transportGetTimetableVersionPathSchema,
   transportGetTimetableVersionPathVersionIdSchema,
@@ -15014,6 +15044,8 @@ export {
   transportListNextBusesErrorSchema,
   transportListNextBusesPathSchema,
   transportListNextBusesPathStopIdSchema,
+  transportListNextBusesQueryDirectionSchema,
+  transportListNextBusesQuerySchema,
   transportListNextBusesResponseSchema,
   transportListNextBusesStatus200Schema,
   transportListNextBusesStatus401Schema,
@@ -15033,6 +15065,15 @@ export {
   transportListRunBoardStatus422Schema,
   transportListRunBoardStatus503Schema,
 } from "./transportListRunBoardSchema.js";
+export {
+  transportListStopsErrorSchema,
+  transportListStopsResponseSchema,
+  transportListStopsStatus200Schema,
+  transportListStopsStatus401Schema,
+  transportListStopsStatus403Schema,
+  transportListStopsStatus422Schema,
+  transportListStopsStatus503Schema,
+} from "./transportListStopsSchema.js";
 export {
   transportListTimetableVersionsErrorSchema,
   transportListTimetableVersionsResponseSchema,
@@ -15097,6 +15138,18 @@ export {
   transportSetCheckInOffStatus422Schema,
   transportSetCheckInOffStatus503Schema,
 } from "./transportSetCheckInOffSchema.js";
+export {
+  transportSetSavedStopBodySchema,
+  transportSetSavedStopErrorSchema,
+  transportSetSavedStopResponseSchema,
+  transportSetSavedStopStatus200Schema,
+  transportSetSavedStopStatus401Schema,
+  transportSetSavedStopStatus403Schema,
+  transportSetSavedStopStatus404Schema,
+  transportSetSavedStopStatus409Schema,
+  transportSetSavedStopStatus422Schema,
+  transportSetSavedStopStatus503Schema,
+} from "./transportSetSavedStopSchema.js";
 export { transportShiftSchema } from "./transportShiftSchema.js";
 export {
   transportSpecErrorSchema,

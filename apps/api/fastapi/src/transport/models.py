@@ -242,3 +242,15 @@ class CheckIn(TransportModel):
     rider_user_id: Mapped[UUID] = mapped_column(primary_key=True)
     stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
     checked_in_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class RiderStop(TransportModel):
+    """Personal data: where a rider catches the bus. The rider can clear it."""
+
+    __tablename__ = "rider_stops"
+    rider_user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
+    direction: Mapped[TransportDirection] = mapped_column(
+        _pg_enum(TransportDirection, "transport_direction")
+    )
+    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -832,3 +832,78 @@ async def test_a_rider_takes_a_check_in_back_for_a_short_time(
     clock["now"] = at(f"{TUESDAY}T10:51")
     assert (await take_back(world.rider)).status_code == 409
     assert (await world.board())[1]["checkIns"] == 1
+
+
+async def test_a_rider_saves_one_stop_with_its_direction(
+    world: World, db_async: AsyncSession
+) -> None:
+    client = world.client
+    rider = headers_for(world.rider)
+
+    async def save(stop: int | None, direction: str | None) -> httpx.Response:
+        return await client.put(
+            f"{ME}/saved-stop",
+            json={"stopId": stop, "direction": direction},
+            headers=rider,
+        )
+
+    nothing = {"stopId": None, "stopName": None, "direction": None}
+    assert (await client.get(f"{ME}/saved-stop", headers=rider)).json() == nothing
+    assert (await save(1, "inbound")).status_code == 200
+    saved = await save(2, "outbound")
+    assert saved.json() == {"stopId": 2, "stopName": "Market", "direction": "outbound"}
+    assert (await client.get(f"{ME}/saved-stop", headers=rider)).json() == saved.json()
+    # Another person's saved stop is their own.
+    await _bus_member(db_async, world.driver)
+    other = await client.get(f"{ME}/saved-stop", headers=app_headers(world.driver))
+    assert other.status_code == 403
+    assert (await save(4, "inbound")).status_code == 404
+    assert (await save(1, None)).status_code == 422
+    assert (await save(None, None)).json() == nothing
+    for method, path in (("get", "saved-stop"), ("get", "stops")):
+        response = await client.request(
+            method, f"{ME}/{path}", headers=headers_for(world.plain)
+        )
+        assert response.status_code == 403
+    refused = await client.put(
+        f"{ME}/saved-stop",
+        json={"stopId": 1, "direction": "inbound"},
+        headers=headers_for(world.plain),
+    )
+    assert refused.status_code == 403
+
+
+async def test_the_stop_list_and_all_times_of_a_stop(world: World) -> None:
+    client = world.client
+    rider = headers_for(world.rider)
+    listed = (await client.get(f"{ME}/stops", headers=rider)).json()["stops"]
+    # Only stops of the published timetable, by name.
+    assert [s["stopName"] for s in listed] == ["Gate", "Market", "School"]
+    assert listed[0]["directions"] == ["inbound", "outbound"]
+
+    board = (await client.get(f"{ME}/stops/2/timetable", headers=rider)).json()
+    by_type = [[t["time"] for t in day["times"]] for day in board["dayTypes"]]
+    assert by_type == [["11:20", "24:15"], ["16:20"], ["08:20"]]
+    assert board["dayTypes"][2]["publicHolidays"] is True
+    assert "sunday" in board["dayTypes"][2]["days"]
+    assert board["dayTypes"][0]["times"][0]["towards"] == "School"
+
+    inbound = await client.get(
+        f"{ME}/stops/2/timetable", params={"direction": "inbound"}, headers=rider
+    )
+    assert [len(day["times"]) for day in inbound.json()["dayTypes"]] == [1, 1]
+    missing = await client.get(f"{ME}/stops/99/timetable", headers=rider)
+    assert missing.status_code == 404
+    refused = await client.get(
+        f"{ME}/stops/2/timetable", headers=headers_for(world.driver)
+    )
+    assert refused.status_code == 403
+
+
+async def test_next_bus_in_one_direction(world: World) -> None:
+    response = await world.client.get(
+        f"{ME}/stops/2/next-bus",
+        params={"direction": "outbound"},
+        headers=headers_for(world.rider),
+    )
+    assert [bus["tripId"] for bus in response.json()["buses"]] == [2, 4]

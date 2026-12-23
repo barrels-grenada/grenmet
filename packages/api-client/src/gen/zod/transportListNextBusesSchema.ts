@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { nextBusBoardSchema } from "./nextBusBoardSchema.js";
+import { transportDirectionSchema } from "./transportDirectionSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -15,6 +16,13 @@ export const transportListNextBusesPathStopIdSchema = z
   .int()
   .min(1)
   .max(2147483647);
+
+/**
+ * Direction
+ */
+export const transportListNextBusesQueryDirectionSchema = z
+  .union([transportDirectionSchema, z.null().nullable()])
+  .optional();
 
 /**
  * NextBusBoard
@@ -65,4 +73,8 @@ export const transportListNextBusesErrorSchema = z.union([
 
 export const transportListNextBusesPathSchema = z.object({
   stop_id: transportListNextBusesPathStopIdSchema,
+});
+
+export const transportListNextBusesQuerySchema = z.object({
+  direction: transportListNextBusesQueryDirectionSchema,
 });

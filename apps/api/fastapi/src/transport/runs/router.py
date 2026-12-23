@@ -18,8 +18,9 @@ from src.dependencies import SessionDep
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.transport.dependencies import BusUser, TransportSession
+from src.transport.models import TransportDirection
 
-from . import events, schemas, service
+from . import events, schemas, service, stops
 
 router = APIRouter(tags=["transport"])
 
@@ -47,6 +48,7 @@ def set_driver_dispatcher(user: BrowserUser) -> User:
 
 BoardReader = Annotated[User, Depends(require_board_reader)]
 DriverDispatcher = Annotated[User, Depends(set_driver_dispatcher)]
+StopId = Annotated[int, Path(ge=1, le=2_147_483_647)]
 
 
 @router.get(
@@ -124,6 +126,57 @@ async def add_run_step(
 
 
 @router.get(
+    "/me/stops",
+    response_model=schemas.RiderStopList,
+    summary="List the bus stops",
+    responses=READ,
+)
+async def list_stops(*, user: BusUser, session: TransportSession) -> Any:
+    return await stops.list_stops(session, user)
+
+
+@router.get(
+    "/me/stops/{stop_id}/timetable",
+    response_model=schemas.StopTimetable,
+    summary="All times at a stop",
+    description="Planned times of the published timetable, by day type.",
+    responses={**READ, **NOT_FOUND},
+)
+async def get_stop_timetable(
+    *,
+    user: BusUser,
+    session: TransportSession,
+    stop_id: StopId,
+    direction: TransportDirection | None = None,
+) -> Any:
+    return await stops.get_stop_timetable(session, user, stop_id, direction)
+
+
+@router.get(
+    "/me/saved-stop",
+    response_model=schemas.SavedStop,
+    summary="My saved stop",
+    responses=READ,
+)
+async def get_saved_stop(*, user: BusUser, session: TransportSession) -> Any:
+    return await stops.get_saved_stop(session, user)
+
+
+@router.put(
+    "/me/saved-stop",
+    response_model=schemas.SavedStop,
+    summary="Save or forget my stop",
+    responses=WRITE,
+)
+async def set_saved_stop(
+    *, user: BusUser, session: TransportSession, payload: schemas.SavedStopInput
+) -> Any:
+    view = await stops.set_saved_stop(session, user, payload)
+    await session.commit()
+    return view
+
+
+@router.get(
     "/me/stops/{stop_id}/next-bus",
     response_model=schemas.NextBusBoard,
     summary="Next bus at a stop",
@@ -140,9 +193,10 @@ async def list_next_buses(
     user: BusUser,
     session: TransportSession,
     main: SessionDep,
-    stop_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
+    stop_id: StopId,
+    direction: TransportDirection | None = None,
 ) -> Any:
-    return await service.list_next_buses(session, main, user, stop_id)
+    return await service.list_next_buses(session, main, user, stop_id, direction)
 
 
 @router.post(

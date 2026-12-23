@@ -15,6 +15,7 @@ import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { transportListNextBuses } from "../clients/transportListNextBuses.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { NextBusBoard } from "../models/NextBusBoard.js";
+import type { TransportDirection } from "../models/TransportDirection.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type TransportListNextBusesOptions = {
@@ -22,15 +23,19 @@ type TransportListNextBusesOptions = {
   path: {
     stop_id: number;
   };
-  query?: never;
+  query?: {
+    direction?: TransportDirection | null;
+  };
   headers?: never;
 };
 
 export const transportListNextBusesQueryKey = ({
   path,
+  query,
 }: Omit<TransportListNextBusesOptions, "headers">) =>
   [
     { url: "/api/v1/transport/me/stops/:stop_id/next-bus", params: path },
+    ...(query ? [query] : []),
   ] as const;
 
 export type TransportListNextBusesQueryKey = ReturnType<
@@ -38,7 +43,7 @@ export type TransportListNextBusesQueryKey = ReturnType<
 >;
 
 export function transportListNextBusesQueryOptions(
-  { path }: TransportListNextBusesOptions,
+  { path, query }: TransportListNextBusesOptions,
   config: Partial<
     Omit<
       RequestConfig,
@@ -46,7 +51,7 @@ export function transportListNextBusesQueryOptions(
     >
   > = {}
 ) {
-  const queryKey = transportListNextBusesQueryKey({ path });
+  const queryKey = transportListNextBusesQueryKey({ path, query });
   return queryOptions<
     NextBusBoard,
     ResponseErrorConfig<
@@ -60,6 +65,7 @@ export function transportListNextBusesQueryOptions(
       return transportListNextBuses({
         ...config,
         path,
+        query,
         signal: config.signal ?? signal,
         throwOnError: true,
       }).unwrap();
@@ -79,10 +85,14 @@ export function useTransportListNextBuses<
 >(
   {
     path,
+    query,
   }: {
     path:
       | TransportListNextBusesOptions["path"]
       | (() => TransportListNextBusesOptions["path"]);
+    query?:
+      | TransportListNextBusesOptions["query"]
+      | (() => TransportListNextBusesOptions["query"]);
   },
   options: {
     query?: Partial<
@@ -112,7 +122,10 @@ export function useTransportListNextBuses<
 ) {
   const { query: queryConfig = {}, client: config = {} } = options ?? {};
   const { client: queryClient, ...resolvedOptions } = queryConfig;
-  const resolvedParams = { path: typeof path === "function" ? path() : path };
+  const resolvedParams = {
+    path: typeof path === "function" ? path() : path,
+    query: typeof query === "function" ? query() : query,
+  };
   const queryKey =
     resolvedOptions?.queryKey ?? transportListNextBusesQueryKey(resolvedParams);
 

@@ -73168,6 +73168,354 @@
         }
       }
     },
+    "/api/v1/transport/me/stops": {
+      "get": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "List the bus stops",
+        "operationId": "transportListStops",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderStopList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/transport/me/stops/{stop_id}/timetable": {
+      "get": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "All times at a stop",
+        "description": "Planned times of the published timetable, by day type.",
+        "operationId": "transportGetStopTimetable",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "stop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Stop Id"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TransportDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Direction"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopTimetable"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transport/me/saved-stop": {
+      "get": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "My saved stop",
+        "operationId": "transportGetSavedStop",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedStop"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "Save or forget my stop",
+        "operationId": "transportSetSavedStop",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedStopInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedStop"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/transport/me/stops/{stop_id}/next-bus": {
       "get": {
         "tags": [
@@ -73195,6 +73543,22 @@
               "maximum": 2147483647,
               "minimum": 1,
               "title": "Stop Id"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TransportDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Direction"
             }
           }
         ],
@@ -166798,6 +167162,61 @@
         "title": "RewardsVenuePublic",
         "description": "A venue. The signing secret is never returned."
       },
+      "RiderStopList": {
+        "properties": {
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/RiderStopOption"
+            },
+            "type": "array",
+            "title": "Stops",
+            "description": "Stops of the timetable published for today."
+          }
+        },
+        "type": "object",
+        "required": [
+          "stops"
+        ],
+        "title": "RiderStopList"
+      },
+      "RiderStopOption": {
+        "properties": {
+          "stopId": {
+            "type": "integer",
+            "title": "Stopid"
+          },
+          "stopName": {
+            "type": "string",
+            "title": "Stopname"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
+          },
+          "directions": {
+            "items": {
+              "$ref": "#/components/schemas/TransportDirection"
+            },
+            "type": "array",
+            "title": "Directions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stopId",
+          "stopName",
+          "landmark",
+          "directions"
+        ],
+        "title": "RiderStopOption"
+      },
       "RoleAssignmentScope": {
         "type": "string",
         "enum": [
@@ -170191,6 +170610,83 @@
           "created_at"
         ],
         "title": "SalesbusVisitPublic"
+      },
+      "SavedStop": {
+        "properties": {
+          "stopId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopid"
+          },
+          "stopName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopname"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransportDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "stopId",
+          "stopName",
+          "direction"
+        ],
+        "title": "SavedStop"
+      },
+      "SavedStopInput": {
+        "properties": {
+          "stopId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopid"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransportDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "stopId",
+          "direction"
+        ],
+        "title": "SavedStopInput",
+        "description": "Both set to save a stop, both null to forget it."
       },
       "ScanGrantRedeem": {
         "properties": {
@@ -176441,6 +176937,119 @@
           "created_at"
         ],
         "title": "StockMovementPublic"
+      },
+      "StopDayType": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/TransportWeekday"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "publicHolidays": {
+            "type": "boolean",
+            "title": "Publicholidays"
+          },
+          "times": {
+            "items": {
+              "$ref": "#/components/schemas/StopTime"
+            },
+            "type": "array",
+            "title": "Times"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "days",
+          "publicHolidays",
+          "times"
+        ],
+        "title": "StopDayType"
+      },
+      "StopTime": {
+        "properties": {
+          "time": {
+            "type": "string",
+            "pattern": "^([0-3]\\d|4[0-7]):[0-5]\\d$",
+            "title": "Time",
+            "description": "HH:MM after service-day midnight; may exceed 24:00",
+            "examples": [
+              "05:30",
+              "24:15"
+            ]
+          },
+          "timeApproximate": {
+            "type": "boolean",
+            "title": "Timeapproximate"
+          },
+          "routeNumber": {
+            "type": "integer",
+            "title": "Routenumber"
+          },
+          "routeName": {
+            "type": "string",
+            "title": "Routename"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/TransportDirection"
+          },
+          "shiftName": {
+            "type": "string",
+            "title": "Shiftname"
+          },
+          "towards": {
+            "type": "string",
+            "title": "Towards",
+            "description": "The run's last stop."
+          },
+          "timetableStatus": {
+            "$ref": "#/components/schemas/TransportTripStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "timeApproximate",
+          "routeNumber",
+          "routeName",
+          "direction",
+          "shiftName",
+          "towards",
+          "timetableStatus"
+        ],
+        "title": "StopTime"
+      },
+      "StopTimetable": {
+        "properties": {
+          "stopId": {
+            "type": "integer",
+            "title": "Stopid"
+          },
+          "stopName": {
+            "type": "string",
+            "title": "Stopname"
+          },
+          "dayTypes": {
+            "items": {
+              "$ref": "#/components/schemas/StopDayType"
+            },
+            "type": "array",
+            "title": "Daytypes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stopId",
+          "stopName",
+          "dayTypes"
+        ],
+        "title": "StopTimetable"
       },
       "StopView": {
         "properties": {

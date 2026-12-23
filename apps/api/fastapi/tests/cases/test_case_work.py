@@ -1,7 +1,7 @@
 """Checks nobody can turn around, the urgent order over pages, and what waits for whom."""
 
 import asyncio
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from types import MappingProxyType
 
 import httpx
@@ -10,7 +10,7 @@ from sqlalchemy import event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.cases import work
+from src.cases import service, work
 from src.cases.models import CaseAction
 from src.database import async_engine
 from src.organisations import grants, role_bundles
@@ -21,7 +21,9 @@ from src.organisations.models import (
     MembershipStatus,
 )
 from src.organisations.service import add_member
+from src.utils import timezones
 from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 from tests.cases.test_cases_investigation import _fill, _to_investigating
 from tests.cases.test_cases_safety import (
     API,
@@ -51,7 +53,7 @@ async def _action(
         json={
             "title": title,
             "owner_user_id": str(owner.id),
-            "due_date": (utc_now().date() + timedelta(days=days)).isoformat(),
+            "due_date": (local_today() + timedelta(days=days)).isoformat(),
         },
     )
     assert made.status_code == 201, made.text
@@ -561,3 +563,76 @@ async def test_a_grant_only_key_is_not_held_by_being_owner(
     assert await owner_can_open() is False
     await _grant(db_async, world.org_id, world.owner, "safety-officer")
     assert await owner_can_open() is True
+
+
+async def test_late_follows_the_date_in_grenada(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = await _world(db_async)
+    officer = world.h(world.officer)
+    ids = [str((await _case(async_client, world))["id"]) for _ in range(2)]
+    paths = [await _action(async_client, world, i, world.officer) for i in ids]
+    for path, due in zip(paths, ("2027-03-01", "2027-02-28"), strict=True):
+        changed = await async_client.patch(
+            path, headers=officer, json={"due_date": due}
+        )
+        assert changed.status_code == 200, changed.text
+
+    # 21:00 on 1 March in Grenada, already 2 March in UTC.
+    def evening() -> datetime:
+        return service.naive_utc(datetime(2027, 3, 2, 1, tzinfo=UTC))
+
+    monkeypatch.setattr(service, "utc_now", evening)
+    monkeypatch.setattr(timezones, "utc_now", evening)
+    listed = await async_client.get(
+        f"{API}/cases", headers=officer, params={"order": "urgent"}
+    )
+    assert [(c["id"], c["overdue_actions"]) for c in listed.json()["data"]] == [
+        (ids[1], 1),
+        (ids[0], 0),
+    ]
+    assert (await _work(async_client, world, world.officer))["late_actions"] == 1
+    for case_id, late in zip(ids, (False, True), strict=True):
+        detail = (
+            await async_client.get(f"{API}/cases/{case_id}", headers=officer)
+        ).json()
+        assert detail["overdue_actions"] == int(late)
+        assert detail["actions"][0]["overdue"] is late
+
+
+async def test_a_newer_rating_before_measures_keeps_the_case_open(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    for square, accepted, newer in (
+        ((1, "E"), False, (3, "C")),
+        ((3, "C"), True, (5, "A")),
+    ):
+        case_id = str((await _case(async_client, world))["id"])
+        await _status(async_client, world, world.officer, case_id, status="assessing")
+        left = await _assess(async_client, world, case_id, "residual", *square)
+        if accepted:
+            answer = await async_client.post(
+                f"{API}/cases/{case_id}/risk-assessments/{left['id']}/acceptance",
+                headers=world.h(world.manager),
+                json={"note": "Watched"},
+            )
+            assert answer.status_code == 200, answer.text
+        await _assess(async_client, world, case_id, "initial", *newer)
+        refused = await _status(
+            async_client, world, world.manager, case_id, status="closed"
+        )
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["detail"] == (
+            "The risk was assessed again since: assess the residual risk again "
+            "before closing"
+        )
+        # Acceptable again, whichever kind says so: nothing is left to accept.
+        kind = "residual" if accepted else "initial"
+        await _assess(async_client, world, case_id, kind, 1, "E")
+        closed = await _status(
+            async_client, world, world.manager, case_id, status="closed"
+        )
+        assert closed.status_code == 200, closed.text

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import async_engine
 from src.organisations.models import Membership, MembershipStatus
-from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 from tests.cases.test_cases_safety import API, _assess, _case, _status, _world
 from tests.factories import drop_name
 from tests.organisations.support import headers_for
@@ -129,7 +129,7 @@ async def test_page_summaries_use_constant_queries(
     assert empty["next_due_date"] is None
     assert empty["investigation_status"] is None
 
-    today = utc_now().date()
+    today = local_today()
 
     async def action(days: int) -> str:
         result = await async_client.post(

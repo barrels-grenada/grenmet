@@ -24,6 +24,8 @@ const RE_8 = /letters, digits/u;
 const RE_9 = /Queued, not confirmed sent/u;
 const RE_10 = /Failed to send/u;
 
+const RE_NO_ANSWER = /may or may not have arrived/u;
+const RE_STALE = /could not be read again and may be out of date/u;
 const RE_MORE = /More warnings exist/u;
 const RE_TGZZ = /TGZZ thunderstorm/u;
 const RE_ACCESS_FAILED = /could not check what you may do/u;
@@ -355,6 +357,43 @@ describe("WarningsDesk states", () => {
     expect(
       screen.getByRole("button", { name: "Draft a warning" })
     ).toBeTruthy();
+  });
+});
+
+describe("WarningsDesk without an answer to a save", () => {
+  async function saveWithoutAnswer(arrive: () => void) {
+    server.use(
+      serve([]),
+      http.post(LIST, () => {
+        arrive();
+        return HttpResponse.error();
+      })
+    );
+    renderDesk();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Draft a warning" })
+    );
+    fireEvent.change(screen.getByLabelText("Aerodrome (ICAO)"), {
+      target: { value: "TGPY" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText(RE_NO_ANSWER);
+  }
+  const aerodrome = () =>
+    (screen.getByLabelText("Aerodrome (ICAO)") as HTMLInputElement).value;
+
+  it("reads the lists again, so the draft that arrived is there to see", async () => {
+    await saveWithoutAnswer(() => server.use(serve([warning()])));
+    expect((await screen.findAllByText(RE_4)).length).toBeGreaterThan(0);
+    expect(aerodrome()).toBe("TGPY");
+  });
+
+  it("keeps the form and says so when the lists cannot be read again", async () => {
+    await saveWithoutAnswer(() =>
+      server.use(http.get(LIST, () => HttpResponse.error()))
+    );
+    expect(await screen.findByText(RE_STALE)).toBeTruthy();
+    expect(aerodrome()).toBe("TGPY");
   });
 });
 

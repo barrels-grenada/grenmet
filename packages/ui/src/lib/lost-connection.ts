@@ -23,16 +23,22 @@ export class NotSentError extends Error {
   }
 }
 
-/** Throws before anything is sent when the browser says that it is offline. */
-export function refuseWhenOffline(): void {
-  if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    throw new NotSentError();
-  }
+/**
+ * Throws before anything is sent when the signal went away. Pass
+ * `onlineManager.isOnline()`: it follows the browser's events, so a browser that
+ * wrongly calls itself offline from the start does not block every save.
+ */
+export function refuseWhenOffline(online: boolean): void {
+  if (!online) throw new NotSentError();
+}
+
+/** `fetch` rejects with a TypeError when the network fails under way. */
+export function gotNoAnswer(error: unknown): boolean {
+  return error instanceof TypeError;
 }
 
 /** The words for a failed press, or null when the server did answer. */
 export function lostConnectionMessage(error: unknown): string | null {
   if (error instanceof NotSentError) return NOT_SENT;
-  // `fetch` rejects with a TypeError when the network fails under way.
-  return error instanceof TypeError ? NO_ANSWER : null;
+  return gotNoAnswer(error) ? NO_ANSWER : null;
 }

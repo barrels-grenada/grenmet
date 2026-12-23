@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   lostConnectionMessage,
   NO_ANSWER,
@@ -7,16 +7,10 @@ import {
   refuseWhenOffline,
 } from "./lost-connection";
 
-afterEach(() => vi.unstubAllGlobals());
-
 describe("refuseWhenOffline", () => {
-  it("refuses only when the browser says that it is offline", () => {
-    vi.stubGlobal("navigator", { onLine: false });
-    expect(refuseWhenOffline).toThrow(NOT_SENT);
-    vi.stubGlobal("navigator", { onLine: true });
-    expect(refuseWhenOffline).not.toThrow();
-    vi.stubGlobal("navigator", {});
-    expect(refuseWhenOffline).not.toThrow();
+  it("refuses only without signal", () => {
+    expect(() => refuseWhenOffline(false)).toThrow(NOT_SENT);
+    expect(() => refuseWhenOffline(true)).not.toThrow();
   });
 });
 

@@ -8,6 +8,7 @@ import {
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
+import { gotNoAnswer } from "@barrelsgd/ui/lib/lost-connection";
 import { useState } from "react";
 import type {
   ChangeValues,
@@ -273,6 +274,8 @@ interface TafFormProps {
   mode: TafMode;
   now: () => Date;
   onCancel: () => void;
+  /** The save may have arrived: the desk reads its lists again. */
+  onNoAnswer?: () => void;
   onSaved: (id: string) => void;
   organisationId: string;
   /** The next routine window, used to start a new TAF's validity. */
@@ -291,7 +294,8 @@ function initialValues(props: TafFormProps): TafFormValues {
 }
 
 export function TafForm(props: TafFormProps) {
-  const { draft, mode, now, onCancel, onSaved, organisationId } = props;
+  const { draft, mode, now, onCancel, onNoAnswer, onSaved, organisationId } =
+    props;
   const [values, setValues] = useState(() => initialValues(props));
   const [errors, setErrors] = useState<TafFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -320,7 +324,10 @@ export function TafForm(props: TafFormProps) {
     setErrors(result.errors);
     if (!result.payload) return;
     const options = {
-      onError: (error: unknown) => setFormError(tafActionError(error)),
+      onError: (error: unknown) => {
+        setFormError(tafActionError(error));
+        if (gotNoAnswer(error)) onNoAnswer?.();
+      },
       onSuccess: (saved: TafPublic) => onSaved(saved.id),
     };
     if (draft) {

@@ -2,7 +2,12 @@ import {
   lostConnectionMessage,
   refuseWhenOffline,
 } from "@barrelsgd/ui/lib/lost-connection";
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import {
+  MutationCache,
+  onlineManager,
+  QueryCache,
+  QueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
 
@@ -60,14 +65,25 @@ const queryCache = new QueryCache({
   },
 });
 
+const LOST_TOAST = "lost-connection";
+
+/** Mutation `meta` of a page that says a lost connection in its own words. */
+export const SAYS_LOST_ITSELF = { saysLostItself: true };
+
 const mutationCache = new MutationCache({
   // Runs before the call of every mutation: what it throws ends the press.
-  onMutate: refuseWhenOffline,
-  onError: (error) => {
+  onMutate: () => refuseWhenOffline(onlineManager.isOnline()),
+  // A press that went through ends the message about the one that did not.
+  onSuccess: () => {
+    toast.dismiss(LOST_TOAST);
+  },
+  onError: (error, _variables, _result, mutation) => {
     if (isAuthFailure(error)) handleAuthFailure();
     // Said here for every page; one toast also for many presses.
     const lost = lostConnectionMessage(error);
-    if (lost) toast.error(lost, { duration: 15_000, id: "lost-connection" });
+    if (lost && !mutation.meta?.saysLostItself) {
+      toast.error(lost, { duration: 15_000, id: LOST_TOAST });
+    }
   },
 });
 

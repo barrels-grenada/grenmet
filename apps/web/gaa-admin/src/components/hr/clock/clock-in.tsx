@@ -9,13 +9,43 @@ import {
   FieldLabel,
 } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import { lostConnectionMessage } from "@barrelsgd/ui/lib/lost-connection";
-import { useState } from "react";
+import {
+  gotNoAnswer,
+  lostConnectionMessage,
+} from "@barrelsgd/ui/lib/lost-connection";
+import { useRef, useState } from "react";
+import { SAYS_LOST_ITSELF } from "@/lib/query-client";
 import { reportError } from "@/lib/report-error";
 
 interface ClockInProps {
   /** Code from the QR link or NFC tag; empty when typed by hand. */
   initialCode?: string;
+}
+
+/** One intended punch: the API counts a repeated key once, for 48 hours. */
+interface Press {
+  key: string;
+  token: string;
+}
+
+const PRESS_STORE = "hr-clock-press";
+
+/** The press of this tab that has no answer yet, also after a reload. */
+function storedPress(): Press | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(PRESS_STORE) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+function storePress(press: Press | null) {
+  try {
+    if (press) sessionStorage.setItem(PRESS_STORE, JSON.stringify(press));
+    else sessionStorage.removeItem(PRESS_STORE);
+  } catch {
+    // Without storage the key lives as long as the page.
+  }
 }
 
 function timeLabel(value: string | null | undefined): string {
@@ -28,7 +58,16 @@ function timeLabel(value: string | null | undefined): string {
 }
 
 function errorMessage(error: unknown): string {
-  const status = (error as { status?: number } | null)?.status;
+  const { data, status } = (error ?? {}) as {
+    data?: { code?: string };
+    status?: number;
+  };
+  if (gotNoAnswer(error)) {
+    return "We could not tell if it arrived. Press again on this page, it will not count twice.";
+  }
+  if (data?.code === "clocked_elsewhere_recently") {
+    return "You clocked at another clock point a moment ago. Wait a minute, then press again.";
+  }
   if (status === 409) return "You have no rostered shift to clock in to now.";
   if (status === 403) return "This clock point belongs to another department.";
   if (status === 404)
@@ -68,6 +107,12 @@ function Outcome({ result }: { result: ClockResult }) {
       <p className="font-medium">
         {headline} at {timeLabel(when)}
       </p>
+      {result.duplicate ? (
+        <p>
+          Your earlier press had arrived, so nothing was added. Press again only
+          for your next arrival or departure.
+        </p>
+      ) : null}
       {status === "PENDING" ? (
         <p className="text-muted-foreground">
           Your supervisor needs to approve this before it counts as attendance.
@@ -99,14 +144,26 @@ export function ClockIn({ initialCode = "" }: ClockInProps) {
   const [code, setCode] = useState(initialCode);
   const [result, setResult] = useState<ClockResult>();
   const [error, setError] = useState<string>();
-  const clockMutation = useHrClock();
+  const clockMutation = useHrClock({ mutation: { meta: SAYS_LOST_ITSELF } });
+  const pressRef = useRef<Press | null>(null);
 
   async function submit() {
     setError(undefined);
+    const token = code.trim();
+    // Only a recorded punch ends a key. A refusal records nothing, and it can also
+    // come after a press without an answer (signed out meanwhile, for example).
+    let press = pressRef.current ?? storedPress();
+    if (press?.token !== token) press = { key: crypto.randomUUID(), token };
+    pressRef.current = press;
+    storePress(press);
     try {
       setResult(
-        await clockMutation.mutateAsync({ body: { token: code.trim() } })
+        await clockMutation.mutateAsync({
+          body: { idempotency_key: press.key, token },
+        })
       );
+      pressRef.current = null;
+      storePress(null);
     } catch (caught) {
       reportError(caught, "hr-clock");
       setResult(undefined);

@@ -3,11 +3,11 @@ import { MutationObserver, onlineManager } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth", () => ({ signOut: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { dismiss: vi.fn(), error: vi.fn() } }));
 
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
-import { queryClient } from "./query-client";
+import { queryClient, SAYS_LOST_ITSELF } from "./query-client";
 
 afterEach(() => {
   queryClient.clear();
@@ -65,10 +65,29 @@ describe("a press without signal", () => {
     await queryClient.resumePausedMutations();
     expect(send).not.toHaveBeenCalled();
 
-    // Only a new press sends.
+    // Only a new press sends, and it takes the message away.
+    expect(toast.dismiss).not.toHaveBeenCalled();
     await expect(press.mutate(undefined)).resolves.toBe("sent");
     expect(send).toHaveBeenCalledTimes(1);
+    expect(toast.dismiss).toHaveBeenCalledWith("lost-connection");
     queryClient.unmount();
+  });
+
+  it("sends when the browser called itself offline from the start", async () => {
+    // No "offline" event ever came: the network was never seen to go.
+    vi.stubGlobal("navigator", { onLine: false });
+    const send = vi.fn().mockResolvedValue("sent");
+    const press = new MutationObserver(queryClient, { mutationFn: send });
+    await expect(press.mutate(undefined)).resolves.toBe("sent");
+  });
+
+  it("leaves the words to a page that has its own", async () => {
+    const press = new MutationObserver(queryClient, {
+      meta: SAYS_LOST_ITSELF,
+      mutationFn: () => Promise.reject(new TypeError("Failed to fetch")),
+    });
+    await expect(press.mutate(undefined)).rejects.toThrow("Failed to fetch");
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("does not claim that when the answer was lost, and never tries twice", async () => {

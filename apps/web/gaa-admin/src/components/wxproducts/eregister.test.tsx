@@ -1015,6 +1015,12 @@ it("closes the replacement question on Escape or an edit", async () => {
   await openHeldHour(ACCEPTED);
   approve();
   await screen.findByRole("alertdialog");
+  // The question takes the focus once it listens to the keyboard.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Go back" })
+    )
+  );
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("alertdialog")).toBeNull();
   approve();
@@ -1517,6 +1523,10 @@ const AIR = "Air Temperature (TTT)";
 const HOUR_BOX = "Date-Time GMT (YYGG)";
 const NOT_SAVED_YET = /The observation of 2026-11-08 12:00 UTC is not saved/u;
 const OTHER_HOUR = /These readings are from 2026-11-08 12:00 UTC/u;
+const MAYBE_SAVED =
+  /The observation of 2026-11-08 12:00 UTC may or may not be saved/u;
+const REMOVE_IT = "Remove it and start empty";
+const SEND_NOT_SAVED = /the observation is not saved/u;
 const NOT_STORED = /Draft could not be saved/u;
 const NOT_CHECKED =
   "Not saved: the checks could not run. What you typed is still here. Try again.";
@@ -2237,15 +2247,34 @@ describe("a new observation", () => {
     });
     await keyAir();
     press("Save draft");
-    await screen.findByText(NOT_STORED);
-    press("Save draft");
+    // The register is asked at once, so nothing is called unsaved.
     await screen.findByText(DRAFT_SAVED);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(mocks.correct).not.toHaveBeenCalled();
+    press("Observation archive");
+    expect(screen.queryByText(NOT_SAVED_YET)).toBeNull();
+    expect(screen.queryByRole("button", { name: REMOVE_IT })).toBeNull();
   });
 
-  it("does not call a save without an answer unsaved", async () => {
+  it("says that nothing was saved when the register holds nothing after a lost answer", async () => {
     mocks.create.mockRejectedValue(new TypeError("Failed to fetch"));
+    await keyAir();
+    press("Save draft");
+    await screen.findByText(NOT_STORED);
+    expect(screen.queryByText(NO_ANSWER)).toBeNull();
+  });
+
+  /** The network goes with the save, so nobody can say whether it arrived. */
+  function networkGoesWithTheSave() {
+    mocks.create.mockImplementation(() => {
+      mocks.list.mockRejectedValue(new TypeError("Failed to fetch"));
+      return Promise.reject(new TypeError("Failed to fetch"));
+    });
+  }
+
+  it("does not call a save without an answer unsaved", async () => {
+    networkGoesWithTheSave();
     await keyAir();
     press("Save draft");
     await screen.findByText(NO_ANSWER);
@@ -2254,6 +2283,40 @@ describe("a new observation", () => {
     expect(isDisabled("Save draft")).toBe(false);
     approve();
     await screen.findByText("Not approved: the save got no answer.");
+
+    // Not known is not unsaved: the archive does not offer to remove it.
+    press("Observation archive");
+    expect(screen.getByText(MAYBE_SAVED)).toBeTruthy();
+    expect(screen.queryByText(NOT_SAVED_YET)).toBeNull();
+    expect(screen.queryByRole("button", { name: REMOVE_IT })).toBeNull();
+
+    // The register answers again and holds these values.
+    registerHoldsAsSaved({ ...SAVED, actor_id: "user-me" });
+    mocks.create.mockResolvedValue({ data: SAVED });
+    fireEvent.click(screen.getByRole("button", { name: CONTINUE_ENTRY }));
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    expect(screen.queryByText(NO_ANSWER)).toBeNull();
+  });
+
+  it("says one thing when the save before a send got no answer", async () => {
+    networkGoesWithTheSave();
+    await keyAir();
+    press("Send last obs");
+    press("Confirm");
+    await screen.findByText(NO_ANSWER);
+    await waitFor(() => expect(isDisabled("Save draft")).toBe(false));
+    expect(screen.queryByText(SEND_NOT_SAVED)).toBeNull();
+    expect(mocks.publish).not.toHaveBeenCalled();
+  });
+
+  it("does not say that it may have arrived when the network goes before the save", async () => {
+    await keyAir();
+    mocks.list.mockRejectedValue(new TypeError("Failed to fetch"));
+    press("Save draft");
+    await screen.findByText(NOT_STORED);
+    expect(screen.queryByText(NO_ANSWER)).toBeNull();
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 
   it("saves nothing while the register cannot say who holds the hour", async () => {

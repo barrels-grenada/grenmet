@@ -36,9 +36,13 @@ export type PublicReportForm = {
   /**
    * @default null
    */
-  photo?: Blob | null;
+  photo?: string | null;
   /**
    * @default null
    */
   turnstile_token?: string | null;
+  /**
+   * @default null
+   */
+  submission_id?: string | null;
 };

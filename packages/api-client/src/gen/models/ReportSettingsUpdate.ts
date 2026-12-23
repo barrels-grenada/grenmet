@@ -6,4 +6,5 @@
 export type ReportSettingsUpdate = {
   allow_public: boolean;
   allow_anonymous: boolean;
+  contact_kept_months?: number | null;
 };

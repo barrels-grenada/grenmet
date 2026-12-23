@@ -353,7 +353,9 @@ async def get_hazard(
 
 def require_open(hazard: Hazard) -> None:
     if hazard.status == HazardStatus.RETIRED.value:
-        raise CaseConflictError("This hazard is retired; reopen it to change it")
+        raise CaseConflictError(
+            "This hazard is retired. Reopen it first, then change it."
+        )
 
 
 async def _add_assessment(
@@ -498,7 +500,9 @@ async def update_hazard(
         hazard.class_id = payload.class_id
     if "owner_user_id" in sent:
         if payload.owner_user_id is None:
-            raise AppValidationError("A hazard needs a responsible person")
+            raise AppValidationError(
+                "A hazard needs a responsible person. Choose one from the team."
+            )
         if payload.owner_user_id != hazard.owner_user_id:
             await case_service.require_active_member(
                 session, organisation_id=organisation_id, user_id=payload.owner_user_id
@@ -506,7 +510,9 @@ async def update_hazard(
             hazard.owner_user_id = payload.owner_user_id
     if "review_date" in sent:
         if payload.review_date is None:
-            raise AppValidationError("A hazard needs a review date")
+            raise AppValidationError(
+                "A hazard needs a review date. Pick the day it should be looked at again."
+            )
         if payload.review_date != hazard.review_date:
             require_not_past(payload.review_date, "The review date")
             hazard.review_date = payload.review_date
@@ -561,7 +567,7 @@ async def review_hazard(
         earlier = await latest_assessment(session, hazard)
         if earlier is None:
             raise AppValidationError(
-                "This hazard has no assessment to copy forward; give new values"
+                "This hazard has no earlier risk rating to copy. Enter the likelihood and severity."
             )
         values = HazardRiskInput(
             likelihood=earlier.likelihood, severity=earlier.severity
@@ -570,7 +576,7 @@ async def review_hazard(
             grid.rate(values.likelihood, values.severity)
         except AppValidationError as error:
             raise AppValidationError(
-                "The present grid no longer has the earlier level; give new values"
+                "The risk grid no longer has the earlier level. Enter the likelihood and severity again."
             ) from error
     assessment = await _add_assessment(
         session,

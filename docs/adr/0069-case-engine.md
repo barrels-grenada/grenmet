@@ -29,12 +29,26 @@ Note 23 December 2026 (first slice of #1878, API only, decisions 3, 7 and 9 buil
   Reports wait as `to_sort`; a person with the sort key makes a case, links an incident
   they may see, or closes the report with a reason.
 - **Keys.** `safety.hazards.read|write|retire`, `safety.report_places.manage`,
-  `safety.reports.read|sort|contact`. Owners and admins hold all of them; the contact
-  key is declared `grant_only`, but the resolver does not read that flag yet, so owners
-  and admins do hold it. Reading a name or contact writes an audit entry.
-- **Open.** How long a report's name, contact and photo are kept (the time it was sorted
-  is stored for a rule); whether someone is told when a report arrives; an unlink route
-  for hazard links.
+  `safety.reports.read|sort|delete|contact`. Owners and admins hold all of them except
+  the contact key, which is `grant_only`: an owner with a two-step session gives it to a
+  colleague, never to themselves, and neither an admin nor a team manager can give it.
+  Its bundle holds that key alone. Reading a name or contact writes an audit entry.
+- **Keeping and removing what a stranger left.** The name, contact and photo of a report
+  are kept for a number of months after it is sorted (1 to 60, 12 until the organisation
+  sets it). The form shows the number, and the report stores it when it is saved: the job
+  uses the smaller of that promise and the present setting, so a longer setting later
+  never lengthens what somebody was told. A report nobody sorted keeps everything. The
+  words, place, time and state stay. A daily job does it; `safety.reports.delete` lets
+  staff remove the whole content of one report at once (the reason is kept, the text is
+  not), and a report still waiting is closed in the same step. Both use one function.
+- **Bells.** Those who may sort get one bell when a report arrives (ten an hour, then one
+  "more are waiting"), and one bell when a place passes 60 saved reports in a clock hour.
+  The number saved never closes a form: the limits are per address (20 a minute before
+  the bot check; 60 an hour counting only what passed it).
+- **Trail.** A case made from a report carries the stranger's words and place detail;
+  the case trail records that `description` and `location` changed, never their values.
+- **Open.** An unlink route for hazard links; a tolerable hazard does not yet need a
+  recorded acceptance.
 
 ## Context
 

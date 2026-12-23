@@ -9,5 +9,6 @@
 export type ReportSettingsPublic = {
   allow_public: boolean;
   allow_anonymous: boolean;
+  contact_kept_months: number;
   updated_at: string | null;
 };

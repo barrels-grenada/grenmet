@@ -183,6 +183,13 @@ class Case(Base):
         sa.CheckConstraint(
             "(source_kind IS NULL) = (source_id IS NULL)", name="source_ref"
         ),
+        # One report becomes one case only, also when a case names its report as source.
+        sa.Index(
+            "case_report_source_uq",
+            "source_id",
+            unique=True,
+            postgresql_where=sa.text("source_kind = 'cases.public_report'"),
+        ),
         sa.Index(
             "case_organisation_programme_created_idx",
             "organisation_id",

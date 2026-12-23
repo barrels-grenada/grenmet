@@ -17,4 +17,10 @@ export const reportSettingsUpdateSchema = z.object({
    * Allow Anonymous
    */
   allow_anonymous: z.boolean(),
+  /**
+   * Contact Kept Months
+   */
+  contact_kept_months: z
+    .union([z.int().min(1).max(60), z.null().nullable()])
+    .optional(),
 });

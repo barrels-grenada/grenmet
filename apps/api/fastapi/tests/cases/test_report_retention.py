@@ -240,10 +240,7 @@ async def test_a_row_that_is_no_longer_past_its_period_is_not_cleared(
     crew = await make_crew(db_async)
     code = await open_place(async_client, crew)
     recent = await report_sorted(async_client, db_async, crew, code, months_ago=1)
-    row = await fresh(db_async, recent)
-    cleared = await report_retention._clear(
-        db_async, [(recent, row.photo_file_id, False)], utc_now()
-    )
+    cleared = await report_retention._clear_batch(db_async, [recent], utc_now())
     assert cleared == 0
     assert (await fresh(db_async, recent)).reporter_name == "Test Person"
     assert len(shelf.objects) == 1

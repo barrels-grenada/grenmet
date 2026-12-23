@@ -4738,6 +4738,24 @@ export {
   casesEndHazardControlStatus422Schema,
 } from "./casesEndHazardControlSchema.js";
 export {
+  casesEraseReportBodySchema,
+  casesEraseReportErrorSchema,
+  casesEraseReportHeadersSchema,
+  casesEraseReportHeaderXBarrelsOrganisationSchema,
+  casesEraseReportPathProgrammeSchema,
+  casesEraseReportPathReportIdSchema,
+  casesEraseReportPathSchema,
+  casesEraseReportResponseSchema,
+  casesEraseReportStatus200Schema,
+  casesEraseReportStatus400Schema,
+  casesEraseReportStatus401Schema,
+  casesEraseReportStatus403Schema,
+  casesEraseReportStatus404Schema,
+  casesEraseReportStatus409Schema,
+  casesEraseReportStatus422Schema,
+  casesEraseReportStatus503Schema,
+} from "./casesEraseReportSchema.js";
+export {
   casesGetCaseErrorSchema,
   casesGetCaseHeadersSchema,
   casesGetCaseHeaderXBarrelsOrganisationSchema,
@@ -13419,6 +13437,8 @@ export { registerObservationReadSchema } from "./registerObservationReadSchema.j
 export { reportContactSchema } from "./reportContactSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./reportCreatePropertiesSubjectTypeEnumSchema.js";
 export { reportCreateSchema } from "./reportCreateSchema.js";
+export { reportErasedSchema } from "./reportErasedSchema.js";
+export { reportEraseSchema } from "./reportEraseSchema.js";
 export { reportOutcomeSchema } from "./reportOutcomeSchema.js";
 export { reportPageSchema } from "./reportPageSchema.js";
 export { reportPlaceCreateSchema } from "./reportPlaceCreateSchema.js";

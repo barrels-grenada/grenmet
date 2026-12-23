@@ -65,7 +65,9 @@ async def get_control(
 
 def _require_in_use(control: HazardControl) -> None:
     if control.status == ControlStatus.ENDED.value:
-        raise CaseConflictError("This control has ended and is locked")
+        raise CaseConflictError(
+            "This control has ended and cannot be changed. Add a new control to the hazard instead."
+        )
 
 
 async def _writable_hazard(
@@ -163,7 +165,9 @@ async def update_control(
         )
     if "owner_user_id" in sent:
         if payload.owner_user_id is None:
-            raise AppValidationError("A control needs a responsible person")
+            raise AppValidationError(
+                "A control needs a responsible person. Choose one from the team."
+            )
         if payload.owner_user_id != control.owner_user_id:
             await case_service.require_active_member(
                 session, organisation_id=organisation_id, user_id=payload.owner_user_id
@@ -171,7 +175,9 @@ async def update_control(
             control.owner_user_id = payload.owner_user_id
     if "next_check_date" in sent:
         if payload.next_check_date is None:
-            raise AppValidationError("A control needs a next check date")
+            raise AppValidationError(
+                "A control needs a next check date. Pick the day it should be checked."
+            )
         if payload.next_check_date != control.next_check_date:
             hazards.require_not_past(payload.next_check_date, "The next check date")
             control.next_check_date = payload.next_check_date

@@ -117,4 +117,4 @@ async def test_other_fields_keep_their_values(db_async: AsyncSession) -> None:
     assert (name["old"], name["new"]) == ("Ann Example", "Anne Example")
     tracked = registry.tracked(IncidentParty)
     assert tracked is not None
-    assert tracked.without_values == {"treatment", "treated_by"}
+    assert tracked.without_values == {"injury_notes", "treatment", "treated_by"}

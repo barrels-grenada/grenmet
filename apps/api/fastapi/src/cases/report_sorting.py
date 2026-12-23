@@ -147,14 +147,20 @@ async def sort_report(
         lock=True,
     )
     report = row.report
+    if report.words is None:
+        raise CaseConflictError(
+            "The content of this report was removed, so it cannot be sorted. Nothing more can be done with it."
+        )
     if report.status != ReportStatus.TO_SORT.value:
-        raise CaseConflictError("This report has already been sorted")
+        raise CaseConflictError(
+            "This report is already sorted. Open the case or incident it became."
+        )
     if payload.outcome is ReportOutcome.CASE:
         title = report_public.plain_text(
             payload.title or "", "title", limit=200, multiline=False
         )
         if not title:
-            raise AppValidationError("A case needs a title")
+            raise AppValidationError("A case needs a title. Type one and try again.")
         case = await service.create_case(
             session,
             organisation_id=organisation_id,
@@ -190,7 +196,9 @@ async def sort_report(
             refs=[(INCIDENT_KIND, incident_id)] if incident_id else [],
         )
         if (INCIDENT_KIND, incident_id) not in found:
-            raise AppValidationError("The incident is not available to you")
+            raise AppValidationError(
+                "You cannot open that incident. Pick one you can see, or ask for access."
+            )
         transitions.move_report(
             report,
             ReportStatus.LINKED_INCIDENT,
@@ -203,7 +211,9 @@ async def sort_report(
         payload.reason or "", "reason", limit=1000, multiline=True
     )
     if not reason:
-        raise AppValidationError("Closing a report needs a reason")
+        raise AppValidationError(
+            "Closing a report needs a reason. Write one and try again."
+        )
     transitions.move_report(
         report, ReportStatus.CLOSED, actor_id=sorter.id, reason=reason
     )

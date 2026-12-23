@@ -68,7 +68,7 @@ export function casesPublicReportSendMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/cases/public/report-places/{code}/reports`
- * @description Public, no sign-in, multipart form: words (required, up to 5000 characters, plain text), where, when, anonymous, name, contact, photo (one picture) and turnstile_token. The words are a stranger's text: HTML is refused. A person who chose anonymous keeps no name or contact. The answer is only {received: true}. Turnstile is checked; each visitor may send 10 a minute and 60 an hour, and one place takes 60 saved reports an hour (429). A photo that cannot be stored gives 503; send the report without it. The same 404 as the form's page for every unavailable place.
+ * @description Public, no sign-in, multipart form: words (required, up to 5000 characters, plain text), where, when, anonymous, name, contact, photo (one picture) and turnstile_token. The words are a stranger's text: HTML is refused. A person who chose anonymous keeps no name or contact. The answer is only {received: true}. Turnstile is checked; each address may try 20 a minute, and 60 an hour of those that passed the check (429). An optional submission_id makes a repeat of the same form answer the same and save once. A photo that cannot be stored gives 503; send the report without it. The same 404 as the form's page for every unavailable place.
  * @summary Send a report without signing in
  */
 export function useCasesPublicReportSend<TContext>(

@@ -155,7 +155,9 @@ async def test_a_report_becomes_a_case_with_its_words_and_place(
     assert report["place_name"]
     assert detail["location"] == f"{report['place_name']}, Near gate 4"
     assert detail["source"]["kind"] == "cases.public_report"
+    assert detail["source"]["id"] == report["id"]
     assert detail["source"]["available"] is True
+    assert detail["source"]["title"] == "Report without sign-in"
     again = await async_client.post(
         f"{REPORTS}/{report['id']}/sort",
         headers=crew.h(sorter),

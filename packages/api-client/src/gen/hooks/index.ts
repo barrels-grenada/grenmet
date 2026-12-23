@@ -1919,6 +1919,11 @@ export {
   casesEndHazardControlMutationOptions,
   useCasesEndHazardControl,
 } from "./useCasesEndHazardControl.js";
+export {
+  casesEraseReportMutationKey,
+  casesEraseReportMutationOptions,
+  useCasesEraseReport,
+} from "./useCasesEraseReport.js";
 export type { CasesGetCaseQueryKey } from "./useCasesGetCase.js";
 export {
   casesGetCaseQueryKey,

@@ -369,6 +369,7 @@ export { casesCreateHazardControl } from "./clients/casesCreateHazardControl.js"
 export { casesCreateReportPlace } from "./clients/casesCreateReportPlace.js";
 export { casesCreateRiskAssessment } from "./clients/casesCreateRiskAssessment.js";
 export { casesEndHazardControl } from "./clients/casesEndHazardControl.js";
+export { casesEraseReport } from "./clients/casesEraseReport.js";
 export { casesGetCase } from "./clients/casesGetCase.js";
 export { casesGetHazard } from "./clients/casesGetHazard.js";
 export { casesGetInvestigation } from "./clients/casesGetInvestigation.js";
@@ -3097,6 +3098,11 @@ export {
   casesEndHazardControlMutationOptions,
   useCasesEndHazardControl,
 } from "./hooks/useCasesEndHazardControl.js";
+export {
+  casesEraseReportMutationKey,
+  casesEraseReportMutationOptions,
+  useCasesEraseReport,
+} from "./hooks/useCasesEraseReport.js";
 export type { CasesGetCaseQueryKey } from "./hooks/useCasesGetCase.js";
 export {
   casesGetCaseQueryKey,
@@ -8991,6 +8997,8 @@ export type { ReportContact } from "./models/ReportContact.js";
 export type { ReportCreate } from "./models/ReportCreate.js";
 export type { ReportCreatePropertiesSubjectTypeEnum } from "./models/ReportCreatePropertiesSubjectTypeEnum.js";
 export { reportCreatePropertiesSubjectTypeEnum } from "./models/ReportCreatePropertiesSubjectTypeEnum.js";
+export type { ReportErase } from "./models/ReportErase.js";
+export type { ReportErased } from "./models/ReportErased.js";
 export type { ReportOutcome } from "./models/ReportOutcome.js";
 export { reportOutcome } from "./models/ReportOutcome.js";
 export type { ReportPage } from "./models/ReportPage.js";
@@ -14406,6 +14414,24 @@ export {
   casesEndHazardControlStatus409Schema,
   casesEndHazardControlStatus422Schema,
 } from "./zod/casesEndHazardControlSchema.js";
+export {
+  casesEraseReportBodySchema,
+  casesEraseReportErrorSchema,
+  casesEraseReportHeadersSchema,
+  casesEraseReportHeaderXBarrelsOrganisationSchema,
+  casesEraseReportPathProgrammeSchema,
+  casesEraseReportPathReportIdSchema,
+  casesEraseReportPathSchema,
+  casesEraseReportResponseSchema,
+  casesEraseReportStatus200Schema,
+  casesEraseReportStatus400Schema,
+  casesEraseReportStatus401Schema,
+  casesEraseReportStatus403Schema,
+  casesEraseReportStatus404Schema,
+  casesEraseReportStatus409Schema,
+  casesEraseReportStatus422Schema,
+  casesEraseReportStatus503Schema,
+} from "./zod/casesEraseReportSchema.js";
 export {
   casesGetCaseErrorSchema,
   casesGetCaseHeadersSchema,
@@ -23088,6 +23114,8 @@ export { registerObservationReadSchema } from "./zod/registerObservationReadSche
 export { reportContactSchema } from "./zod/reportContactSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./zod/reportCreatePropertiesSubjectTypeEnumSchema.js";
 export { reportCreateSchema } from "./zod/reportCreateSchema.js";
+export { reportErasedSchema } from "./zod/reportErasedSchema.js";
+export { reportEraseSchema } from "./zod/reportEraseSchema.js";
 export { reportOutcomeSchema } from "./zod/reportOutcomeSchema.js";
 export { reportPageSchema } from "./zod/reportPageSchema.js";
 export { reportPlaceCreateSchema } from "./zod/reportPlaceCreateSchema.js";

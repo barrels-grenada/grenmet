@@ -11,6 +11,7 @@ ACTION_OVERDUE = "cases.action_overdue"
 ACTION_OVERDUE_APPROVERS = "cases.action_overdue_approvers"
 REPORT_ARRIVED = "cases.report_arrived"
 REPORTS_WAITING = "cases.reports_waiting"
+PLACE_BUSY = "cases.place_busy"
 
 
 def register() -> None:
@@ -77,6 +78,19 @@ def register() -> None:
             title="More reports are waiting",
             body="More reports sent without sign-in are waiting to be sorted.",
             variables=(),
+            receivers=events.ORGANISATION_MEMBERS,
+            default_email=False,
+        )
+    )
+    events.register(
+        EventDef(
+            key=PLACE_BUSY,
+            label="Many reports from one place",
+            description="A place saved more than sixty reports in one clock hour. One notice for the place and the hour; nobody is stopped from reporting.",
+            audience="Members who may sort reports",
+            title="Many reports from one place",
+            body="Many reports were sent in this hour from {{ place }}.",
+            variables=("place",),
             receivers=events.ORGANISATION_MEMBERS,
             default_email=False,
         )

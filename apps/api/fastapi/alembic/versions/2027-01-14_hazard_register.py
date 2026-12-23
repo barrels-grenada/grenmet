@@ -173,7 +173,12 @@ def upgrade() -> None:
         ["organisation_id", "programme", "status", "review_date"],
         schema=SCHEMA,
     )
-    op.create_index("hazard_class_idx", "hazard", ["class_id"], schema=SCHEMA)
+    op.create_index(
+        "hazard_class_idx",
+        "hazard",
+        ["class_id", "organisation_id", "programme"],
+        schema=SCHEMA,
+    )
     op.create_index("hazard_owner_idx", "hazard", ["owner_user_id"], schema=SCHEMA)
 
     # --- assessments, controls, checks, links --------------------------------------
@@ -222,7 +227,7 @@ def upgrade() -> None:
     op.create_index(
         "hazard_assessment_hazard_created_idx",
         "hazard_assessment",
-        ["hazard_id", "created_at"],
+        ["hazard_id", "organisation_id", "programme", "created_at"],
         schema=SCHEMA,
     )
     op.create_index(
@@ -298,7 +303,10 @@ def upgrade() -> None:
         schema=SCHEMA,
     )
     op.create_index(
-        "hazard_control_hazard_idx", "hazard_control", ["hazard_id"], schema=SCHEMA
+        "hazard_control_hazard_idx",
+        "hazard_control",
+        ["hazard_id", "organisation_id", "programme"],
+        schema=SCHEMA,
     )
     op.create_index(
         "hazard_control_organisation_idx",
@@ -344,7 +352,7 @@ def upgrade() -> None:
     op.create_index(
         "hazard_control_check_control_idx",
         "hazard_control_check",
-        ["control_id", "checked_at"],
+        ["control_id", "organisation_id", "programme", "checked_at"],
         schema=SCHEMA,
     )
     op.create_index(
@@ -390,7 +398,16 @@ def upgrade() -> None:
         schema=SCHEMA,
     )
     op.create_index(
-        "hazard_case_link_case_idx", "hazard_case_link", ["case_id"], schema=SCHEMA
+        "hazard_case_link_case_idx",
+        "hazard_case_link",
+        ["case_id", "organisation_id", "programme"],
+        schema=SCHEMA,
+    )
+    op.create_index(
+        "hazard_case_link_hazard_idx",
+        "hazard_case_link",
+        ["hazard_id", "organisation_id", "programme"],
+        schema=SCHEMA,
     )
     op.create_index(
         "hazard_case_link_organisation_idx",
@@ -475,7 +492,7 @@ def upgrade() -> None:
         sa.Column("organisation_id", sa.String(100), nullable=False),
         sa.Column("programme", sa.String(30), nullable=False),
         sa.Column("place_id", sa.String(100), nullable=False),
-        sa.Column("words", sa.Text(), nullable=False),
+        sa.Column("words", sa.Text(), nullable=True),
         sa.Column("where_detail", sa.String(200), nullable=True),
         sa.Column("occurred_at", sa.DateTime(), nullable=True),
         sa.Column("reporter_name", sa.String(120), nullable=True),
@@ -488,6 +505,16 @@ def upgrade() -> None:
         sa.Column("sorted_by", sa.Uuid(), nullable=True),
         sa.Column("sorted_at", sa.DateTime(), nullable=True),
         sa.Column("contact_removed_at", sa.DateTime(), nullable=True),
+        sa.Column("words_removed_at", sa.DateTime(), nullable=True),
+        sa.Column("erased_by", sa.Uuid(), nullable=True),
+        sa.Column("erase_reason", sa.String(1000), nullable=True),
+        sa.Column(
+            "contact_kept_months",
+            sa.Integer(),
+            nullable=False,
+            server_default="12",
+        ),
+        sa.Column("submission_id", sa.Uuid(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
             ["organisation_id"],
@@ -549,9 +576,21 @@ def upgrade() -> None:
             name=op.f("public_report_close_state_check"),
         ),
         sa.CheckConstraint(
+            "(words IS NULL) = (words_removed_at IS NOT NULL)",
+            name=op.f("public_report_words_removed_check"),
+        ),
+        sa.CheckConstraint(
+            "(erased_by IS NULL) = (words_removed_at IS NULL)",
+            name=op.f("public_report_erased_pair_check"),
+        ),
+        sa.CheckConstraint(
             "contact_removed_at IS NULL OR (reporter_name IS NULL "
             "AND reporter_contact IS NULL AND photo_file_id IS NULL)",
             name=op.f("public_report_removed_state_check"),
+        ),
+        sa.CheckConstraint(
+            "contact_kept_months BETWEEN 1 AND 60",
+            name=op.f("public_report_contact_kept_months_check"),
         ),
         schema=SCHEMA,
     )
@@ -568,13 +607,44 @@ def upgrade() -> None:
         schema=SCHEMA,
     )
     op.create_index(
-        "public_report_place_idx", "public_report", ["place_id"], schema=SCHEMA
+        "public_report_place_idx",
+        "public_report",
+        ["place_id", "organisation_id", "programme"],
+        schema=SCHEMA,
     )
     op.create_index(
-        "public_report_case_idx", "public_report", ["case_id"], schema=SCHEMA
+        "public_report_case_idx",
+        "public_report",
+        ["case_id", "organisation_id", "programme"],
+        schema=SCHEMA,
+    )
+    op.create_index(
+        "public_report_submission_uq",
+        "public_report",
+        ["place_id", "submission_id"],
+        unique=True,
+        schema=SCHEMA,
+        postgresql_where=sa.text("submission_id IS NOT NULL"),
     )
     op.create_index(
         "public_report_photo_idx", "public_report", ["photo_file_id"], schema=SCHEMA
+    )
+    op.create_index(
+        "public_report_case_uq",
+        "public_report",
+        ["case_id"],
+        unique=True,
+        schema=SCHEMA,
+        postgresql_where=sa.text("case_id IS NOT NULL"),
+    )
+    op.create_index(
+        # migration-safety: partial index on a source kind no case has before this release
+        "case_report_source_uq",
+        "case",
+        ["source_id"],
+        unique=True,
+        schema=SCHEMA,
+        postgresql_where=sa.text("source_kind = 'cases.public_report'"),
     )
     op.create_index(
         "public_report_retention_idx",
@@ -588,6 +658,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # The one index this revision puts on a table that was there before.
+    op.drop_index("case_report_source_uq", table_name="case", schema=SCHEMA)
     for table in (
         "public_report",
         "report_place",

@@ -26,4 +26,8 @@ export const publicReportPlaceInfoSchema = z.object({
    * Photo Accepted
    */
   photo_accepted: z.boolean(),
+  /**
+   * Contact Kept Months
+   */
+  contact_kept_months: z.int(),
 });

@@ -1494,6 +1494,8 @@ export type { ReportContact } from "./ReportContact.js";
 export type { ReportCreate } from "./ReportCreate.js";
 export type { ReportCreatePropertiesSubjectTypeEnum } from "./ReportCreatePropertiesSubjectTypeEnum.js";
 export { reportCreatePropertiesSubjectTypeEnum } from "./ReportCreatePropertiesSubjectTypeEnum.js";
+export type { ReportErase } from "./ReportErase.js";
+export type { ReportErased } from "./ReportErased.js";
 export type { ReportOutcome } from "./ReportOutcome.js";
 export { reportOutcome } from "./ReportOutcome.js";
 export type { ReportPage } from "./ReportPage.js";

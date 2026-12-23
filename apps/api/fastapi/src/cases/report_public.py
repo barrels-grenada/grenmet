@@ -17,12 +17,13 @@ import unicodedata
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi.concurrency import run_in_threadpool
 from pydantic import ValidationError
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import AppValidationError
@@ -38,12 +39,9 @@ from src.storage.models import OrgUpload, UploadStatus
 from src.utils.datetime import utc_now
 
 from . import report_alerts
-from .exceptions import (
-    PublicNotAvailableError,
-    PublicPhotoUnavailableError,
-    PublicPlaceBusyError,
-)
+from .exceptions import PublicNotAvailableError, PublicPhotoUnavailableError
 from .hazard_models import PublicReport, ReportPlace, ReportSettings
+from .report_places import DEFAULT_KEPT_MONTHS
 from .report_schemas import PublicReportInput
 from .service import naive_utc
 
@@ -58,13 +56,18 @@ MAX_BODY_BYTES = MAX_PHOTO_BYTES + 128 * 1024
 MAX_FIELD_BYTES = 64 * 1024
 #: The longest the form's time may lie in the future (clock differences).
 FUTURE_SLACK = timedelta(minutes=5)
-#: What one place takes, counted among reports that were saved.
-PLACE_SAVED_PER_HOUR = 60
+#: A place that saves more reports than this in one clock hour tells the people who sort
+#: (once for the place and the hour). It never stops anybody from reporting.
+PLACE_BUSY_AFTER = 60
+#: Earliest time the form's "when" may name.
+EARLIEST_WHEN = datetime(2000, 1, 1, tzinfo=UTC).replace(tzinfo=None)
 
-_HTML_TAG = re.compile(r"<\s*/?\s*[A-Za-z!?][^>]*>")
+# Where a tag could start. One search, then one look for a closing ">" after it, so the
+# time stays linear in the length of the text.
+_TAG_START = re.compile(r"<[/\s]*[A-Za-z!?]")
 _EMAIL = re.compile(r"^[^@\s<>]{1,64}@[^@\s<>]{1,190}\.[^@\s<>.]{2,}$")
 _PHONE = re.compile(r"^\+?[0-9][0-9 ()\-.]{5,29}$")
-_FIELDS = ("words", "where", "when", "anonymous", "name", "contact")
+_FIELDS = ("words", "where", "when", "anonymous", "name", "contact", "submission_id")
 
 
 @dataclass(frozen=True)
@@ -75,6 +78,7 @@ class Submission:
     anonymous: bool
     name: str | None
     contact: str | None
+    submission_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -87,6 +91,13 @@ class PlaceView:
     place_name: str
     organisation_name: str
     name_required: bool
+    #: Months name, contact and photo are kept after sorting, as told on the form.
+    kept_months: int
+
+
+def looks_like_html(text: str) -> bool:
+    start = _TAG_START.search(text)
+    return start is not None and ">" in text[start.end() :]
 
 
 def plain_text(value: str, field: str, *, limit: int, multiline: bool) -> str:
@@ -99,7 +110,7 @@ def plain_text(value: str, field: str, *, limit: int, multiline: bool) -> str:
     ).strip()
     if len(text) > limit:
         raise AppValidationError(f"The field {field} is too long")
-    if _HTML_TAG.search(text):
+    if looks_like_html(text):
         raise AppValidationError(f"The field {field} must be plain text, no HTML")
     return text
 
@@ -126,7 +137,12 @@ def parse(fields: Mapping[str, str]) -> Submission:
         raise AppValidationError("Say what you saw in the field words")
     when = None
     if raw.when is not None:
-        when = naive_utc(raw.when)
+        try:
+            when = naive_utc(raw.when)
+        except OverflowError, ValueError:
+            raise AppValidationError("The field when is not a usable time") from None
+        if when < EARLIEST_WHEN:
+            raise AppValidationError("The field when is too long ago")
         if when > naive_utc(utc_now()) + FUTURE_SLACK:
             raise AppValidationError("The field when cannot be in the future")
     contact = _optional(raw.contact, "contact", limit=200)
@@ -141,6 +157,7 @@ def parse(fields: Mapping[str, str]) -> Submission:
         anonymous=raw.anonymous,
         name=_optional(raw.name, "name", limit=120),
         contact=contact,
+        submission_id=raw.submission_id,
     )
 
 
@@ -174,6 +191,7 @@ async def find_place(session: AsyncSession, code: str) -> PlaceView:
                 PlatformOrganisation.status.label("organisation_status"),
                 ReportSettings.allow_public,
                 ReportSettings.allow_anonymous,
+                ReportSettings.contact_kept_months,
                 OrganisationApp.enabled.label("entitled"),
             )
             .join(
@@ -210,6 +228,7 @@ async def find_place(session: AsyncSession, code: str) -> PlaceView:
         place_name=row.name,
         organisation_name=row.organisation_name,
         name_required=not bool(row.allow_anonymous),
+        kept_months=row.contact_kept_months or DEFAULT_KEPT_MONTHS,
     )
 
 
@@ -277,21 +296,16 @@ async def save_report(
     name: str | None,
     contact: str | None,
     photo: StoredPhoto | None,
-) -> None:
-    """Write the report (and the photo's row) in the caller's short transaction. A place
-    takes ``PLACE_SAVED_PER_HOUR`` saved reports an hour; only saved ones are counted, so
-    refused checks never use it up."""
+) -> bool:
+    """Write the report (and the photo's row) in the caller's short transaction. False
+    when the same ``submission_id`` was already saved for this place: nothing is written
+    and the caller treats it as done. The number saved never stops anybody; the 61st in a
+    clock hour only tells the people who sort, once for the place and the hour."""
     now = utc_now()
-    saved = await session.scalar(
-        select(func.count())
-        .select_from(PublicReport)
-        .where(
-            PublicReport.place_id == place.place_id,
-            PublicReport.created_at >= naive_utc(now) - timedelta(hours=1),
-        )
-    )
-    if int(saved or 0) >= PLACE_SAVED_PER_HOUR:
-        raise PublicPlaceBusyError()
+    if submission.submission_id is not None and await submission_known(
+        session, place.place_id, submission.submission_id
+    ):
+        return False
     if photo is not None:
         session.add(
             OrgUpload(
@@ -320,8 +334,42 @@ async def save_report(
         reporter_name=name,
         reporter_contact=contact,
         photo_file_id=photo.upload_id if photo else None,
+        contact_kept_months=place.kept_months,
+        submission_id=submission.submission_id,
     )
-    session.add(report)
-    await session.flush()
-    # The bell is the worker's work: one message, written with the report.
+    try:
+        # A savepoint: two presses at the same moment meet at the unique rule, and the
+        # second one is "already saved", not an error.
+        async with session.begin_nested():
+            session.add(report)
+            await session.flush()
+    except IntegrityError:
+        if submission.submission_id is not None and await submission_known(
+            session, place.place_id, submission.submission_id
+        ):
+            return False
+        raise
+    # The bells are the worker's work: messages written with the report.
     await report_alerts.enqueue_arrival(session, report)
+    hour = naive_utc(now).replace(minute=0, second=0, microsecond=0)
+    in_hour = await session.scalar(
+        select(func.count())
+        .select_from(PublicReport)
+        .where(PublicReport.place_id == place.place_id, PublicReport.created_at >= hour)
+    )
+    if int(in_hour or 0) > PLACE_BUSY_AFTER:
+        await report_alerts.enqueue_place_busy(session, report, hour)
+    return True
+
+
+async def submission_known(
+    session: AsyncSession, place_id: str, submission_id: uuid.UUID
+) -> bool:
+    """Was a report with this id already saved for this place?"""
+    found = await session.scalar(
+        select(PublicReport.id).where(
+            PublicReport.place_id == place_id,
+            PublicReport.submission_id == submission_id,
+        )
+    )
+    return found is not None

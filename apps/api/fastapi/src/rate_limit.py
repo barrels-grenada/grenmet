@@ -19,6 +19,7 @@ from typing import Any, cast
 
 import sentry_sdk
 from fastapi import Request
+from limits import parse
 from limits.storage import MemoryStorage
 from sentry_sdk.integrations.logging import ignore_logger
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -554,6 +555,25 @@ class DefaultRateLimitMiddleware:
                 await response(scope, receive, send)
                 return
         await self.app(scope, receive, send)
+
+
+async def hit_within(limit: str, scope: str, key: str) -> bool:
+    """Count one event against ``limit`` (for example ``"60/hour"``) from inside a route
+    and say whether it is still within it.
+
+    For a limit that must count only some requests, such as those that passed a bot
+    check, which a decorator cannot do: it counts before the route runs. The check runs
+    in a worker thread. A store failure, or limits switched off, allows the event (fail
+    open, like the decorators). ``key`` must not hold a secret."""
+    if not limiter.enabled:
+        return True
+    try:
+        return bool(
+            await asyncio.to_thread(limiter.limiter.hit, parse(limit), scope, key)
+        )
+    except Exception:
+        logger.warning("rate limit check failed (scope=%s)", scope)
+        return True
 
 
 def remember_account(request: Request, account_id: object) -> None:

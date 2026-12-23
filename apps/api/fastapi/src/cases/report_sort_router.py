@@ -10,13 +10,22 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Path, Query
 
 from src.dependencies import SessionDep
+from src.exceptions import AppValidationError
+from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 
-from . import report_sorting
+from . import report_public, report_retention, report_sorting
 from .dependencies import CaseContext, require_case_permission
 from .hazard_models import ReportStatus
-from .report_schemas import PublicReportEntry, ReportContact, ReportPage, ReportSort
+from .report_schemas import (
+    PublicReportEntry,
+    ReportContact,
+    ReportErase,
+    ReportErased,
+    ReportPage,
+    ReportSort,
+)
 
 router = APIRouter(tags=["cases"])
 
@@ -24,6 +33,10 @@ ReportReader = Annotated[CaseContext, Depends(require_case_permission("reports.r
 ReportSorter = Annotated[CaseContext, Depends(require_case_permission("reports.sort"))]
 ReportContactReader = Annotated[
     CaseContext, Depends(require_case_permission("reports.contact"))
+]
+
+ReportEraser = Annotated[
+    CaseContext, Depends(require_case_permission("reports.delete"))
 ]
 
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
@@ -42,6 +55,7 @@ def _report(row: report_sorting.Row) -> PublicReportEntry:
         id=report.id,
         status=report.status,
         words=report.words,
+        words_removed_at=report.words_removed_at,
         where=report.where_detail,
         occurred_at=report.occurred_at,
         received_at=report.created_at,
@@ -173,3 +187,51 @@ async def sort_report(
     )
     await session.commit()
     return _report(row)
+
+
+@router.post(
+    "/reports/{report_id}/erase",
+    response_model=ReportErased,
+    summary="Remove the whole content of a report",
+    description=(
+        "Removes the words, place detail, name, contact and photo at once; the reason "
+        "is written to the audit trail, the removed text is not. A report still waiting "
+        "is closed in the same step. A case already made from the report keeps its own "
+        "text, and the answer names it. Removing twice is a 409; a picture that cannot "
+        "be removed from storage is a 503 and nothing changes."
+    ),
+    operation_id="casesEraseReport",
+    responses={**WRITE_ERRORS, 503: {"model": ApiError, "description": "Storage"}},
+)
+async def erase_report(
+    *,
+    session: SessionDep,
+    context: ReportEraser,
+    report_id: ReportId,
+    payload: ReportErase,
+) -> Any:
+    reason = report_public.plain_text(
+        payload.reason, "reason", limit=1000, multiline=True
+    )
+    if not reason:
+        raise AppValidationError("A reason is needed")
+    await report_retention.erase(
+        session,
+        organisation_id=context.organisation_id,
+        programme=context.programme,
+        report_id=report_id,
+        actor_id=context.org.user.id,
+        reason=reason,
+    )
+    row = await report_sorting.get_report(
+        session,
+        organisation_id=context.organisation_id,
+        programme=context.programme,
+        report_id=report_id,
+    )
+    await session.commit()
+    return ReportErased(
+        report=_report(row),
+        case_id=row.report.case_id,
+        case_reference=row.case_reference,
+    )

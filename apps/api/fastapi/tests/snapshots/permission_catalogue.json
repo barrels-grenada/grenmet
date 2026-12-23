@@ -1902,7 +1902,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Incidents: write the department's comment on an incident"
+      "description": "Can write the department's comment on an incident"
     },
     "incidents.incidents.close": {
       "binding": "organisation",
@@ -1966,7 +1966,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Incidents: write the safety office's comment on an incident"
+      "description": "Can write the safety office's comment on an incident"
     },
     "incidents.settings.manage": {
       "binding": "organisation",
@@ -2726,7 +2726,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: read the hazard register, its classes, risk history, controls and overdue reviews"
+      "description": "Can see the hazard register"
     },
     "safety.hazards.retire": {
       "binding": "organisation",
@@ -2734,7 +2734,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: retire a hazard, reopen a retired one, and end a hazard's control"
+      "description": "Can retire and reopen a hazard, and end a control"
     },
     "safety.hazards.write": {
       "binding": "organisation",
@@ -2742,7 +2742,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: enter and change hazards, review them, and keep their controls and links to cases"
+      "description": "Can add and change hazards, reviews and controls"
     },
     "safety.investigation.approve": {
       "binding": "organisation",
@@ -2766,7 +2766,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: set up the places and the settings for reports without sign-in, and replace a place's code"
+      "description": "Can set up places and settings for public reports"
     },
     "safety.reports.contact": {
       "binding": "organisation",
@@ -2774,7 +2774,15 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Safety: see the name and contact a person left on a report; each reading is recorded"
+      "description": "Can see who sent a public report"
+    },
+    "safety.reports.delete": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can remove the content of a public report"
     },
     "safety.reports.read": {
       "binding": "organisation",
@@ -2782,7 +2790,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: read the reports sent without sign-in and their photos (not the name or contact)"
+      "description": "Can read reports from the public form"
     },
     "safety.reports.sort": {
       "binding": "organisation",
@@ -2790,7 +2798,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: sort a report sent without sign-in: make it a case, link an incident, or close it"
+      "description": "Can sort reports from the public form"
     },
     "safety.risk.accept": {
       "binding": "organisation",

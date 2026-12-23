@@ -356,6 +356,7 @@ export { casesCreateHazardControl } from "./casesCreateHazardControl.js";
 export { casesCreateReportPlace } from "./casesCreateReportPlace.js";
 export { casesCreateRiskAssessment } from "./casesCreateRiskAssessment.js";
 export { casesEndHazardControl } from "./casesEndHazardControl.js";
+export { casesEraseReport } from "./casesEraseReport.js";
 export { casesGetCase } from "./casesGetCase.js";
 export { casesGetHazard } from "./casesGetHazard.js";
 export { casesGetInvestigation } from "./casesGetInvestigation.js";

@@ -22,7 +22,11 @@ export const publicReportEntrySchema = z.object({
   /**
    * Words
    */
-  words: z.string(),
+  words: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Words Removed At
+   */
+  words_removed_at: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
    * Where
    */
@@ -47,6 +51,10 @@ export const publicReportEntrySchema = z.object({
    * Has Contact
    */
   has_contact: z.boolean(),
+  /**
+   * Contact Removed At
+   */
+  contact_removed_at: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
    * Photo File Id
    */

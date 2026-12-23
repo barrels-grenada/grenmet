@@ -159,9 +159,6 @@ class HazardClassSeed(Base):
     __tablename__ = "hazard_class_seed"
     __table_args__ = (
         sa.CheckConstraint(_PROGRAMME_CHECK, name="programme"),
-        sa.CheckConstraint(
-            "contact_kept_months BETWEEN 1 AND 60", name="contact_kept_months"
-        ),
         {"schema": SCHEMA},
     )
 
@@ -228,7 +225,7 @@ class Hazard(Base):
             "status",
             "review_date",
         ),
-        sa.Index("hazard_class_idx", "class_id"),
+        sa.Index("hazard_class_idx", "class_id", "organisation_id", "programme"),
         sa.Index("hazard_owner_idx", "owner_user_id"),
         {"schema": SCHEMA},
     )
@@ -282,7 +279,13 @@ class HazardAssessment(Base):
         sa.CheckConstraint(
             "band IN ('acceptable', 'tolerable', 'intolerable')", name="band"
         ),
-        sa.Index("hazard_assessment_hazard_created_idx", "hazard_id", "created_at"),
+        sa.Index(
+            "hazard_assessment_hazard_created_idx",
+            "hazard_id",
+            "organisation_id",
+            "programme",
+            "created_at",
+        ),
         sa.Index("hazard_assessment_organisation_idx", "organisation_id"),
         {"schema": SCHEMA},
     )
@@ -341,7 +344,9 @@ class HazardControl(Base):
         sa.CheckConstraint(
             "status <> 'ended' OR end_reason IS NOT NULL", name="ended_reason"
         ),
-        sa.Index("hazard_control_hazard_idx", "hazard_id"),
+        sa.Index(
+            "hazard_control_hazard_idx", "hazard_id", "organisation_id", "programme"
+        ),
         sa.Index("hazard_control_organisation_idx", "organisation_id"),
         sa.Index("hazard_control_owner_idx", "owner_user_id"),
         {"schema": SCHEMA},
@@ -384,7 +389,13 @@ class HazardControlCheck(Base):
             "hazard_control_check_control_fkey",
         ),
         sa.CheckConstraint(_PROGRAMME_CHECK, name="programme"),
-        sa.Index("hazard_control_check_control_idx", "control_id", "checked_at"),
+        sa.Index(
+            "hazard_control_check_control_idx",
+            "control_id",
+            "organisation_id",
+            "programme",
+            "checked_at",
+        ),
         sa.Index("hazard_control_check_organisation_idx", "organisation_id"),
         {"schema": SCHEMA},
     )
@@ -419,7 +430,12 @@ class HazardCaseLink(Base):
             "hazard_case_link_case_fkey",
         ),
         sa.CheckConstraint(_PROGRAMME_CHECK, name="programme"),
-        sa.Index("hazard_case_link_case_idx", "case_id"),
+        sa.Index(
+            "hazard_case_link_case_idx", "case_id", "organisation_id", "programme"
+        ),
+        sa.Index(
+            "hazard_case_link_hazard_idx", "hazard_id", "organisation_id", "programme"
+        ),
         sa.Index("hazard_case_link_organisation_idx", "organisation_id"),
         {"schema": SCHEMA},
     )
@@ -441,6 +457,9 @@ class ReportSettings(Base):
     __tablename__ = "report_settings"
     __table_args__ = (
         sa.CheckConstraint(_PROGRAMME_CHECK, name="programme"),
+        sa.CheckConstraint(
+            "contact_kept_months BETWEEN 1 AND 60", name="contact_kept_months"
+        ),
         {"schema": SCHEMA},
     )
 
@@ -514,6 +533,18 @@ class PublicReport(Base):
         sa.CheckConstraint(f"status IN ({_values(ReportStatus)})", name="status"),
         sa.CheckConstraint("char_length(words) BETWEEN 1 AND 5000", name="words"),
         sa.CheckConstraint(
+            "(words IS NULL) = (words_removed_at IS NOT NULL)", name="words_removed"
+        ),
+        sa.CheckConstraint(
+            "(erased_by IS NULL) = (words_removed_at IS NULL)", name="erased_pair"
+        ),
+        sa.Index(
+            "public_report_case_uq",
+            "case_id",
+            unique=True,
+            postgresql_where=sa.text("case_id IS NOT NULL"),
+        ),
+        sa.CheckConstraint(
             "(reporter_name IS NULL) = (reporter_contact IS NULL)", name="reporter_pair"
         ),
         sa.CheckConstraint(
@@ -539,8 +570,18 @@ class PublicReport(Base):
             "status",
             "created_at",
         ),
-        sa.Index("public_report_place_idx", "place_id"),
-        sa.Index("public_report_case_idx", "case_id"),
+        sa.Index("public_report_place_idx", "place_id", "organisation_id", "programme"),
+        sa.Index("public_report_case_idx", "case_id", "organisation_id", "programme"),
+        sa.CheckConstraint(
+            "contact_kept_months BETWEEN 1 AND 60", name="contact_kept_months"
+        ),
+        sa.Index(
+            "public_report_submission_uq",
+            "place_id",
+            "submission_id",
+            unique=True,
+            postgresql_where=sa.text("submission_id IS NOT NULL"),
+        ),
         sa.CheckConstraint(
             "contact_removed_at IS NULL OR (reporter_name IS NULL "
             "AND reporter_contact IS NULL AND photo_file_id IS NULL)",
@@ -565,7 +606,8 @@ class PublicReport(Base):
     )
     programme: Mapped[str] = mapped_column(String(30))
     place_id: Mapped[str] = mapped_column(String(100))
-    words: Mapped[str] = mapped_column(Text)
+    #: Null only after staff removed the content (``words_removed_at``).
+    words: Mapped[str | None] = mapped_column(Text)
     where_detail: Mapped[str | None] = mapped_column(String(200))
     occurred_at: Mapped[datetime | None]
     reporter_name: Mapped[str | None] = mapped_column(String(120))
@@ -581,6 +623,15 @@ class PublicReport(Base):
     close_reason: Mapped[str | None] = mapped_column(String(1000))
     sorted_by: Mapped[uuid.UUID | None]
     sorted_at: Mapped[datetime | None]
-    #: When the retention job removed the name, contact and photo.
+    #: When the retention job (or staff) removed the name, contact and photo.
     contact_removed_at: Mapped[datetime | None]
+    #: When staff removed the words too, who, and why (staff's own text).
+    words_removed_at: Mapped[datetime | None]
+    erased_by: Mapped[uuid.UUID | None]
+    erase_reason: Mapped[str | None] = mapped_column(String(1000))
+    #: Months name, contact and photo are kept after sorting, as told on the form when the
+    #: report was saved. The job takes the smaller of this and the present setting.
+    contact_kept_months: Mapped[int] = mapped_column(default=12, server_default="12")
+    #: A random id the page made, so pressing twice saves once. Nobody's data.
+    submission_id: Mapped[uuid.UUID | None]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)

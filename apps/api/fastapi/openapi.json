@@ -106897,6 +106897,160 @@
         }
       }
     },
+    "/api/v1/cases/org/{programme}/reports/{report_id}/erase": {
+      "post": {
+        "tags": [
+          "cases",
+          "cases"
+        ],
+        "summary": "Remove the whole content of a report",
+        "description": "Removes the words, place detail, name, contact and photo at once; the reason is written to the audit trail, the removed text is not. A report still waiting is closed in the same step. A case already made from the report keeps its own text, and the answer names it. Removing twice is a 409; a picture that cannot be removed from storage is a 503 and nothing changes.",
+        "operationId": "casesEraseReport",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^rpt_[0-9a-f]{16}$",
+              "description": "A report id.",
+              "title": "Report Id"
+            },
+            "description": "A report id."
+          },
+          {
+            "name": "programme",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[a-z]+(-[a-z]+)*$",
+              "description": "The programme: safety.",
+              "title": "Programme"
+            },
+            "description": "The programme: safety."
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportErase"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErased"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cases/public/report-places/{code}": {
       "get": {
         "tags": [
@@ -106977,7 +107131,7 @@
           "cases"
         ],
         "summary": "Send a report without signing in",
-        "description": "Public, no sign-in, multipart form: words (required, up to 5000 characters, plain text), where, when, anonymous, name, contact, photo (one picture) and turnstile_token. The words are a stranger's text: HTML is refused. A person who chose anonymous keeps no name or contact. The answer is only {received: true}. Turnstile is checked; each visitor may send 10 a minute and 60 an hour, and one place takes 60 saved reports an hour (429). A photo that cannot be stored gives 503; send the report without it. The same 404 as the form's page for every unavailable place.",
+        "description": "Public, no sign-in, multipart form: words (required, up to 5000 characters, plain text), where, when, anonymous, name, contact, photo (one picture) and turnstile_token. The words are a stranger's text: HTML is refused. A person who chose anonymous keeps no name or contact. The answer is only {received: true}. Turnstile is checked; each address may try 20 a minute, and 60 an hour of those that passed the check (429). An optional submission_id makes a repeat of the same form answer the same and save once. A photo that cannot be stored gives 503; send the report without it. The same 404 as the form's page for every unavailable place.",
         "operationId": "casesPublicReportSend",
         "parameters": [
           {
@@ -166675,8 +166829,27 @@
             "title": "Status"
           },
           "words": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Words"
+          },
+          "words_removed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words Removed At"
           },
           "where": {
             "anyOf": [
@@ -166717,6 +166890,18 @@
           "has_contact": {
             "type": "boolean",
             "title": "Has Contact"
+          },
+          "contact_removed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Removed At"
           },
           "photo_file_id": {
             "anyOf": [
@@ -166791,12 +166976,14 @@
           "id",
           "status",
           "words",
+          "words_removed_at",
           "where",
           "occurred_at",
           "received_at",
           "place_id",
           "place_name",
           "has_contact",
+          "contact_removed_at",
           "photo_file_id",
           "case_id",
           "case_reference",
@@ -166824,6 +167011,10 @@
           "photo_accepted": {
             "type": "boolean",
             "title": "Photo Accepted"
+          },
+          "contact_kept_months": {
+            "type": "integer",
+            "title": "Contact Kept Months"
           }
         },
         "type": "object",
@@ -166831,7 +167022,8 @@
           "organisation_name",
           "place_name",
           "name_required",
-          "photo_accepted"
+          "photo_accepted",
+          "contact_kept_months"
         ],
         "title": "PublicReportPlaceInfo",
         "description": "What the form needs and nothing else."
@@ -169651,6 +169843,59 @@
         ],
         "title": "ReportCreate"
       },
+      "ReportErase": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ReportErase",
+        "description": "Remove the whole content of one report (words, place detail, name, contact,\nphoto). The reason is kept in the trail; the content is not."
+      },
+      "ReportErased": {
+        "properties": {
+          "report": {
+            "$ref": "#/components/schemas/PublicReportEntry"
+          },
+          "case_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Id"
+          },
+          "case_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Reference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "report",
+          "case_id",
+          "case_reference"
+        ],
+        "title": "ReportErased",
+        "description": "The report after removal; ``case_id`` names a case already made from it, whose\nown text is not touched."
+      },
       "ReportOutcome": {
         "type": "string",
         "enum": [
@@ -169835,6 +170080,10 @@
             "type": "boolean",
             "title": "Allow Anonymous"
           },
+          "contact_kept_months": {
+            "type": "integer",
+            "title": "Contact Kept Months"
+          },
           "updated_at": {
             "anyOf": [
               {
@@ -169852,6 +170101,7 @@
         "required": [
           "allow_public",
           "allow_anonymous",
+          "contact_kept_months",
           "updated_at"
         ],
         "title": "ReportSettingsPublic",
@@ -169866,6 +170116,19 @@
           "allow_anonymous": {
             "type": "boolean",
             "title": "Allow Anonymous"
+          },
+          "contact_kept_months": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Kept Months"
           }
         },
         "type": "object",
@@ -197286,19 +197549,21 @@
           "photo": {
             "anyOf": [
               {
-                "format": "binary",
+                "maxLength": 8000000,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
+            "contentMediaType": "image/*",
             "default": null,
             "title": "Photo"
           },
           "turnstile_token": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
@@ -197307,6 +197572,19 @@
             ],
             "default": null,
             "title": "Turnstile Token"
+          },
+          "submission_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Submission Id"
           }
         },
         "required": [

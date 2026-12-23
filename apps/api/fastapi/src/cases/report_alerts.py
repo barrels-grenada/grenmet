@@ -27,13 +27,14 @@ from src.notifications import service as notification_service
 from src.organisations import grants
 from src.organisations.models import Membership, MembershipStatus
 
-from .hazard_models import PublicReport, ReportStatus
+from .hazard_models import PublicReport, ReportPlace, ReportStatus
 from .models import Programme
-from .notifications import REPORT_ARRIVED, REPORTS_WAITING
+from .notifications import PLACE_BUSY, REPORT_ARRIVED, REPORTS_WAITING
 
 logger = logging.getLogger(__name__)
 
 TOPIC = "cases.report_arrived"
+BUSY_TOPIC = "cases.place_busy"
 SORT_KEY_SUFFIX = "reports.sort"
 #: Reports of one clock hour that each get their own bell.
 BELLS_PER_HOUR = 10
@@ -51,6 +52,26 @@ async def enqueue_arrival(session: AsyncSession, report: PublicReport) -> None:
         organisation_id=report.organisation_id,
         dedupe_key=f"cases.report:{report.id}",
         payload={"report_id": report.id},
+    )
+
+
+class BusyPayload(BaseModel):
+    place_id: str
+    hour: str
+
+
+async def enqueue_place_busy(
+    session: AsyncSession, report: PublicReport, hour: datetime
+) -> None:
+    """Many saved reports from one place in one clock hour: one message for the place and
+    the hour (a repeat is ignored). In the caller's transaction; ids and the hour only."""
+    stamp = _hour_start(hour)
+    await outbox.enqueue(
+        session,
+        topic=BUSY_TOPIC,
+        organisation_id=report.organisation_id,
+        dedupe_key=f"cases.place-busy:{report.place_id}:{stamp}",
+        payload={"place_id": report.place_id, "hour": stamp},
     )
 
 
@@ -138,4 +159,31 @@ async def report_arrived(session: AsyncSession, message: outbox.OutboxMessage) -
         entity_type="public_report",
         entity_id=report.id,
         dedupe_key=dedupe,
+    )
+
+
+@outbox.handler(BUSY_TOPIC)
+async def place_busy(session: AsyncSession, message: outbox.OutboxMessage) -> None:
+    """One bell for a place and a clock hour: the place's name (written by staff), no
+    word of any report."""
+    try:
+        payload = BusyPayload.model_validate(message.payload)
+    except ValidationError as exc:
+        raise outbox.TerminalFailure("cases.place_busy payload is not valid") from exc
+    place = await session.get(ReportPlace, payload.place_id)
+    if place is None:
+        return
+    recipients = await _sorters(session, place.organisation_id, place.programme)
+    if not recipients:
+        return
+    await notification_service.notify(
+        session,
+        event_key=PLACE_BUSY,
+        organisation_id=place.organisation_id,
+        recipients=recipients,
+        context={"place": place.name},
+        link_path=f"/cases/{place.programme}/reports",
+        entity_type="report_place",
+        entity_id=place.id,
+        dedupe_key=f"cases:place-busy:{place.id}:{payload.hour}",
     )

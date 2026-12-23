@@ -44,8 +44,9 @@ async def _resolve_report(
     membership: Membership,
     ids: list[str],
 ) -> dict[str, record_links.RecordLink]:
-    """A report sent without sign-in: its words are shown only to those who may read
-    reports of its programme."""
+    """Where a case came from, for those who may read reports of its programme. The
+    words of the report are not in it. A report cannot be named as the source of a new
+    case (``service.create_case``): it becomes one by being sorted."""
     if membership.organisation_id != organisation_id:
         return {}
     held = await grants.effective_keys(session, membership=membership)

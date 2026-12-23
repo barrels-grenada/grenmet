@@ -24,12 +24,12 @@ from src.dependencies import SessionDep
 from src.exceptions import AppValidationError
 from src.models import ApiError
 from src.openapi_responses import BAD_REQUEST, NOT_FOUND, RateLimitedBody
-from src.rate_limit import limiter
+from src.rate_limit import hit_within, limiter, visitor_address
 from src.storage import service as storage
 from src.turnstile import require_turnstile
 
 from . import report_public
-from .exceptions import PublicBodyError
+from .exceptions import PublicBodyError, PublicLimitError
 from .report_schemas import PublicReportAccepted, PublicReportPlaceInfo
 
 logger = logging.getLogger(__name__)
@@ -47,8 +47,11 @@ _PART_NAMES = {*report_public._FIELDS, "photo", "turnstile_token", HONEYPOT}
 _MAX_FIELDS = len(_PART_NAMES) + 2
 
 READ_LIMIT = "60/minute"
-MINUTE_LIMIT = "10/minute"
+#: Before the bot check: attempts, passed or not.
+MINUTE_LIMIT = "20/minute"
+#: After the bot check: only what passed it (``hit_within``).
 HOUR_LIMIT = "60/hour"
+MAX_TOKEN_CHARS = 4096
 
 
 async def bounded_body(request: Request) -> None:
@@ -120,6 +123,7 @@ async def place_info(
         place_name=place.place_name,
         name_required=place.name_required,
         photo_accepted=storage.storage_service.is_configured,
+        contact_kept_months=place.kept_months,
     )
 
 
@@ -134,8 +138,9 @@ async def place_info(
         "plain text), where, when, anonymous, name, contact, photo (one picture) and "
         "turnstile_token. The words are a stranger's text: HTML is refused. A person "
         "who chose anonymous keeps no name or contact. The answer is only "
-        "{received: true}. Turnstile is checked; each visitor may send 10 a minute and "
-        "60 an hour, and one place takes 60 saved reports an hour (429). A photo that "
+        "{received: true}. Turnstile is checked; each address may try 20 a minute, and "
+        "60 an hour of those that passed the check (429). An optional submission_id "
+        "makes a repeat of the same form answer the same and save once. A photo that "
         "cannot be stored gives 503; send the report without it. "
         "The same 404 as the form's page for every unavailable place."
     ),
@@ -144,7 +149,6 @@ async def place_info(
     dependencies=[Depends(bounded_body)],
 )
 @limiter.limit(MINUTE_LIMIT, scope="cases-public-report-minute")
-@limiter.limit(HOUR_LIMIT, scope="cases-public-report-hour")
 async def send_report(*, request: Request, session: SessionDep, code: CodePath) -> Any:
     try:
         form = await request.form(
@@ -171,6 +175,8 @@ async def send_report(*, request: Request, session: SessionDep, code: CodePath) 
         submission = report_public.parse(text)
         token = form.get("turnstile_token")
         token = token if isinstance(token, str) else None
+        if len(token or "") > MAX_TOKEN_CHARS:
+            raise AppValidationError("The form could not be read")
         upload = form.get("photo")
         raw: bytes | None = None
         if isinstance(upload, UploadFile):
@@ -183,9 +189,24 @@ async def send_report(*, request: Request, session: SessionDep, code: CodePath) 
         # Decide everything from one place row, then check what the visitor claims.
         place = await report_public.find_place(session, code)
         report_public.identity(submission, name_required=place.name_required)
+        # A form sent twice (a second tap, a retry) gets the same answer and is saved
+        # once; no bot check and no limit is spent on it.
+        if (
+            submission.submission_id is not None
+            and await report_public.submission_known(
+                session, place.place_id, submission.submission_id
+            )
+        ):
+            return PublicReportAccepted(received=True)
         # No transaction is open while Cloudflare is asked.
         await end_transaction(session)
         await require_turnstile(request, token, session=session)
+        # The hour counts only what passed the bot check, so a flood of refused
+        # attempts cannot use up a visitor's hour.
+        if not await hit_within(
+            HOUR_LIMIT, "cases-public-report-hour", visitor_address(request)
+        ):
+            raise PublicLimitError
         stored = None
         if raw is not None:
             stored = await report_public.store_photo(place.organisation_id, raw)
@@ -196,7 +217,7 @@ async def send_report(*, request: Request, session: SessionDep, code: CodePath) 
             name, contact = report_public.identity(
                 submission, name_required=fresh.name_required
             )
-            await report_public.save_report(
+            saved = await report_public.save_report(
                 session,
                 place=fresh,
                 submission=submission,
@@ -204,7 +225,13 @@ async def send_report(*, request: Request, session: SessionDep, code: CodePath) 
                 contact=contact,
                 photo=stored,
             )
-            await session.commit()
+            if saved:
+                await session.commit()
+            else:
+                # The same form arrived at once from two sides: one is kept.
+                await session.rollback()
+                if stored is not None:
+                    await report_public.discard_photo(stored)
         except BaseException:
             await session.rollback()
             if stored is not None:

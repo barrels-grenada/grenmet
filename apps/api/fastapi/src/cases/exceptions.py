@@ -41,22 +41,25 @@ class PublicBodyError(AppException):
         super().__init__(message, status_code)
 
 
-class PublicPlaceBusyError(AppException):
-    """The place has taken as many saved reports this hour as it takes (429)."""
+class PublicLimitError(AppException):
+    """This address has sent as many reports this hour as it may (429)."""
 
     def __init__(self) -> None:
         super().__init__(
-            "Too many reports from this place. Try again in a while.",
+            "Too many reports from this address. Try again in a while.",
             status.HTTP_429_TOO_MANY_REQUESTS,
         )
 
 
 class PublicPhotoUnavailableError(AppException):
-    """The photo could not be stored; the report was not saved (503)."""
+    """The photo could not be stored (or removed); nothing was saved (or changed) (503)."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, removal: bool = False) -> None:
         super().__init__(
-            "The photo could not be saved. Send the report without it, or try again "
-            "in a few minutes.",
+            "The photo could not be removed. Nothing was changed; try again in a few "
+            "minutes."
+            if removal
+            else "The photo could not be saved. Send the report without it, or try "
+            "again in a few minutes.",
             status.HTTP_503_SERVICE_UNAVAILABLE,
         )

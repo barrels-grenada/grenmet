@@ -10,7 +10,8 @@
 export type PublicReportEntry = {
   id: string;
   status: string;
-  words: string;
+  words: string | null;
+  words_removed_at: string | null;
   where: string | null;
   occurred_at: string | null;
   /**
@@ -20,6 +21,7 @@ export type PublicReportEntry = {
   place_id: string;
   place_name: string;
   has_contact: boolean;
+  contact_removed_at: string | null;
   photo_file_id: string | null;
   case_id: string | null;
   case_reference: string | null;

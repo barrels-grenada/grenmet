@@ -19,6 +19,10 @@ export const reportSettingsPublicSchema = z.object({
    */
   allow_anonymous: z.boolean(),
   /**
+   * Contact Kept Months
+   */
+  contact_kept_months: z.int(),
+  /**
    * Updated At
    */
   updated_at: z.union([z.iso.datetime(), z.null().nullable()]),

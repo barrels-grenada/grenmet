@@ -42,6 +42,7 @@ All need a build. Smallest proposed change for each is in "Needs a build".
 | `POST /auth/newsletter/subscribe`, `POST /subscriptions`, `POST /subscriptions/public/{site_key}`     | GMS site (newsletter, email alerts), Signal | Mailing-list sign-up by email address only (double opt-in).                                                 |
 | `POST /subscriptions/public/apps/{app_id}/notify`                                                     | Store "notify me when open"                 | Waitlist by email address only. No in-repo web caller found.                                                |
 | `POST /events/scan-volunteer/open`                                                                    | Events Scanner PWA (`/volunteer#invite=`)   | A volunteer scans tickets at the door with an invite link and a device id, no account.                      |
+| `GET /cases/public/report-places/{code}`, `POST /cases/public/report-places/{code}/reports` | Safety report form (a printed label's code, no web screen yet) | Send a safety or hazard report with words, a place detail, a time and an optional photo, with or without a name and contact. Off until the organisation turns it on; Turnstile, limits per address, one 404 for every unavailable place; ADR-0069 decision 9. |
 
 ## (c) Decided (lead, 19 Dec 2026)
 

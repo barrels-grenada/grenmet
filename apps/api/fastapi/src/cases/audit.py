@@ -51,7 +51,6 @@ def register() -> None:
         (HazardCaseLink, "hazard_case_link", "Hazard and case link"),
         (HazardClass, "hazard_class", "Hazard class"),
         (HazardClassSeed, "hazard_class_seed", "Hazard class list seed"),
-        (Case, "case", "Case"),
         (CaseRiskAssessment, "case_risk_assessment", "Case risk assessment"),
         (CaseAction, "case_action", "Corrective action"),
     ):
@@ -62,6 +61,19 @@ def register() -> None:
             entity_id_attr="organisation_id",
             label=label,
         )
+    # A case made from a report without sign-in carries a stranger's words (description)
+    # and place detail (location) from it. The trail says that they changed, never what
+    # they were, so removing the report's content later leaves no copy here. Only the
+    # staff-written title is recorded with its value.
+    registry.track(
+        Case,
+        record_type="case",
+        entity_type=SUBJECT,
+        entity_id_attr="organisation_id",
+        sensitive=("description", "location"),
+        without_values=("description", "location"),
+        label="Case",
+    )
     # The name of the person who took an action is personal data: masked for readers
     # without ``audit.view_sensitive``, like the other names of people.
     registry.track(
@@ -105,6 +117,7 @@ def register() -> None:
             "reporter_name",
             "reporter_contact",
             "photo_file_id",
+            "submission_id",
         ),
         record_create=False,
         label="Report without sign-in",

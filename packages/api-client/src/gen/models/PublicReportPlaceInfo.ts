@@ -11,4 +11,5 @@ export type PublicReportPlaceInfo = {
   place_name: string;
   name_required: boolean;
   photo_accepted: boolean;
+  contact_kept_months: number;
 };

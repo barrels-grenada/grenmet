@@ -165,7 +165,9 @@ def move_report(
 ) -> None:
     """Sort a public report: into a case, onto an incident, or closed with a reason."""
     if target.value not in REPORT_TRANSITIONS.get(report.status, frozenset()):
-        raise CaseConflictError("This report has already been sorted")
+        raise CaseConflictError(
+            "This report is already sorted. Open the case or incident it became."
+        )
     report.status = target.value
     report.case_id = case_id
     report.incident_id = incident_id

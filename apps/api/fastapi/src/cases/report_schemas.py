@@ -1,5 +1,6 @@
 """Request and response bodies of reports without sign-in (ADR-0069 decisions 3 and 9)."""
 
+import uuid
 from enum import StrEnum
 
 from pydantic import Field, field_validator
@@ -67,8 +68,9 @@ class PublicReportInput(BaseModel):
     anonymous: bool = False
     name: str | None = Field(default=None, max_length=2000)
     contact: str | None = Field(default=None, max_length=2000)
+    submission_id: uuid.UUID | None = None
 
-    @field_validator("where", "when", "name", "contact", mode="before")
+    @field_validator("where", "when", "name", "contact", "submission_id", mode="before")
     @classmethod
     def _empty_is_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
@@ -94,8 +96,19 @@ class PublicReportForm(BaseModel):
     anonymous: bool = False
     name: str | None = Field(default=None, max_length=120)
     contact: str | None = Field(default=None, max_length=200)
-    photo: bytes | None = None
-    turnstile_token: str | None = None
+    #: One picture, sent as a file part. Shown as a bounded media-typed string (OpenAPI
+    #: 3.1) and not as ``format: binary``, which cannot carry a size: the bound is the
+    #: photo limit, ``report_public.MAX_PHOTO_BYTES``; a longer body is refused (413)
+    #: before it is read. Nothing validates the form through this model.
+    photo: str | None = Field(
+        default=None,
+        max_length=8_000_000,
+        json_schema_extra={"contentMediaType": "image/*"},
+    )
+    turnstile_token: str | None = Field(default=None, max_length=4096)
+    #: One per opening of the form: a repeat of the same value is answered the same and
+    #: saved once.
+    submission_id: uuid.UUID | None = None
 
 
 class PublicReportPlaceInfo(BaseModel):
@@ -108,6 +121,8 @@ class PublicReportPlaceInfo(BaseModel):
     name_required: bool
     #: Whether a photo is taken.
     photo_accepted: bool
+    #: Months after sorting that a name, contact and photo are kept.
+    contact_kept_months: int
 
 
 class PublicReportAccepted(BaseModel):
@@ -141,7 +156,9 @@ class PublicReportEntry(BaseModel):
 
     id: str
     status: str
-    words: str
+    #: Null once the content was removed (``words_removed_at`` says when).
+    words: str | None
+    words_removed_at: UtcDateTime | None
     where: str | None
     occurred_at: UtcDateTime | None
     received_at: UtcDateTime
@@ -164,6 +181,22 @@ class ReportPage(BaseModel):
     page: int
     size: int
     total_pages: int
+
+
+class ReportErase(BaseModel):
+    """Remove the whole content of one report (words, place detail, name, contact,
+    photo). The reason is kept in the trail; the content is not."""
+
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class ReportErased(BaseModel):
+    """The report after removal; ``case_id`` names a case already made from it, whose
+    own text is not touched."""
+
+    report: PublicReportEntry
+    case_id: str | None
+    case_reference: str | None
 
 
 class ReportContact(BaseModel):

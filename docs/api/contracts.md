@@ -235,18 +235,25 @@ suppressed addresses; transactional mail does not.
 
 **Reports without sign-in (#1878, additive).** `GET /api/v1/cases/public/report-places/{code}`
 (`casesPublicReportPlaceInfo`, 60 a minute per visitor) answers the organisation and place
-names, whether a name and contact are required, and whether a photo is taken.
+names, whether a name and contact are required, whether a photo is taken, and
+`contact_kept_months` (how long a name, contact and photo are kept after the report is
+sorted; the report stores it when it is saved).
 `POST /api/v1/cases/public/report-places/{code}/reports` (`casesPublicReportSend`) takes a
 multipart form (`words`, `where`, `when`, `anonymous`, `name`, `contact`, `photo`,
-`turnstile_token`) and answers 202 `{received: true}` and nothing else. The length of the
-request is required (411) and bounded (413). Each visitor may send 10 a minute and 60 an
-hour; a place takes 60 saved reports an hour (429). A photo that cannot be stored is a 503
-and nothing is saved. Every reason the form is unavailable (unknown code, place off,
+`turnstile_token`, and an optional `submission_id`: a repeat of the same id at the same place
+is answered the same and saved once) and answers 202 `{received: true}` and nothing else. The
+length of the request is required (411) and bounded (413). Each address may try 20 a minute
+before the bot check, and 60 an hour counting only what passed it (429). The number of reports
+a place has saved never refuses one: the 61st in a clock hour rings one bell for the people
+who sort. A photo that cannot be stored is a 503 and nothing is saved. Every reason the form is unavailable (unknown code, place off,
 reports off, suspended organisation, programme not held) is the same 404. Neither route
 looks at who is signed in. Staff routes under `/api/v1/cases/org/{programme}`: hazards,
 controls, hazard classes, `report-places`, `report-settings` and `reports` (list, read,
 `/contact`, `/sort`); keys `<programme>.hazards.*`, `.report_places.manage` and
-`.reports.read|sort|contact`.
+`.reports.read|sort|delete|contact` (`.contact` is grant-only: owners and admins hold it
+only by a grant). `POST .../reports/{id}/erase` (`casesEraseReport`, key `.reports.delete`)
+removes the words, name, contact and photo at once with a reason, closes a waiting report, and
+names a case already made from it; a second removal is a 409 and a storage failure a 503.
 
 Anonymous, rate-limited (per IP) endpoints back public site forms. They
 never read existing data and return a fixed acknowledgement. Since PF1

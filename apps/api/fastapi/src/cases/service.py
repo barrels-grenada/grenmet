@@ -51,6 +51,7 @@ from .models import (
     Programme,
     new_factor_id,
 )
+from .record_links import REPORT_KIND
 from .schemas import (
     CaseActionCreate,
     CaseActionUpdate,
@@ -275,6 +276,11 @@ async def create_case(
 ) -> Case:
     source_kind = source_id = None
     if payload.source is not None:
+        if payload.source.kind == REPORT_KIND:
+            raise AppValidationError(
+                "A report from the public form becomes an issue by sorting it. "
+                "Open the report and sort it."
+            )
         # The reporter must be able to see the record the case is raised from.
         found = await record_links.resolve(
             session,

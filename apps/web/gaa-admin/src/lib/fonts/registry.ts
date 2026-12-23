@@ -1,9 +1,9 @@
 import {
+  Cabin,
   Geist,
   Geist_Mono,
   Inter,
   JetBrains_Mono,
-  Cabin,
   Noto_Sans,
   Schibsted_Grotesk,
 } from "next/font/google";

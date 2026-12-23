@@ -34,6 +34,7 @@ export interface StepChoice {
 
 const COLLEAGUE_MUST_APPROVE =
   "You wrote or edited this warning, so a colleague must approve it.";
+const COLLEAGUE_CAN_APPROVE = "A colleague who can approve opens this warning.";
 
 /** The creator and everyone who saved an edit: the server treats them all as authors. */
 export function isAuthorOf(alert: CapAlertPublic, userId: string): boolean {
@@ -56,13 +57,20 @@ function choice(
   return { blocked, label, steps };
 }
 
+/** The reason says what stops it and what to do about it. */
 function publishBlocked(reason: string): StepChoice {
   return choice("Publish", ["publish"], reason);
 }
 
 function draftChoices(all: boolean, permissions: DeskPermissions) {
   if (!permissions.submit) {
-    return permissions.publish ? [publishBlocked("Needs approval first")] : [];
+    return permissions.publish
+      ? [
+          publishBlocked(
+            "Needs approval first. Ask a colleague who can request review to send it."
+          ),
+        ]
+      : [];
   }
   const ask = choice("Request review", ["submit"]);
   return all
@@ -84,9 +92,9 @@ function submittedChoices(
         ]
       : [choice("Approve", ["approve"])];
   }
-  const why = colleague ? ` ${COLLEAGUE_MUST_APPROVE}` : "";
   if (permissions.publish) {
-    return [publishBlocked(`Needs approval first.${why}`)];
+    const why = colleague ? COLLEAGUE_MUST_APPROVE : COLLEAGUE_CAN_APPROVE;
+    return [publishBlocked(`Needs approval first. ${why}`)];
   }
   return permissions.approve
     ? [choice("Approve", ["approve"], COLLEAGUE_MUST_APPROVE)]
@@ -121,11 +129,19 @@ export function stepChoices(
   }
   if (first !== "publish" || !permissions.publish) return [];
   if (!can(alert, "publish")) {
-    return [publishBlocked("This warning cannot be published now")];
+    return [
+      publishBlocked(
+        "This warning cannot be published now. Reload the page to see where it stands."
+      ),
+    ];
   }
   return mayPublish
     ? [choice("Publish", ["publish"])]
-    : [publishBlocked("Publishing a cancellation also needs the cancel right")];
+    : [
+        publishBlocked(
+          "Publishing a cancellation also needs the cancel right. A colleague who has it can publish this."
+        ),
+      ];
 }
 
 export interface StepFailure {

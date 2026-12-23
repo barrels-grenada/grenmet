@@ -82,9 +82,17 @@ or failure that arrives after that: the code prompt says it by itself (`notMade`
 answer to a change of roles, of the employment or of CMS access, to deactivating or
 reactivating the account, or to Add staff never comes, it can have been stored all the
 same. The text then says that this is not known (`notKnownMessage`), and what is stored is
-read again. HR Setup does not read by itself, because that ends what is typed for others:
-its text names the button. The private links only say that it failed: a new one can be
-made, within the hourly limit.
+read again. For CMS access the text also names the value that is stored now. HR Setup is
+read again in the background (`hr/setup/staff-setup.tsx`): the form of a grade or a policy
+starts anew only when what it shows has changed, and in the form of a person each field
+does so by itself; the form for approval starts anew when another grade is stored. So what
+is typed stays, and once the page was read again an old grade on it cannot undo a move.
+What was just saved or approved counts as stored even when the page cannot be read after it,
+and until a read succeeds the details of a person can be typed but not saved, and nobody
+can be approved.
+The private links only say that it failed: a new one can be made. A sign-in setup link counts towards 20 per
+administrator and 5 per person in an hour, an activation link towards 5 requests in a
+minute.
 The stored CMS access is read again in the same way. If it is not what the screen
 showed, nothing is sent, the field shows the new value and an alert says that the
 change was cancelled.
@@ -119,6 +127,7 @@ focuses the error message after a failed submission. The API checks the content.
 - **Notifications + change history (shared across modules):** the header bell (`components/notifications/notification-bell.tsx`, polls unread count every 60s) is passed to the shared `AdminShell` as its `notifications` slot (`components/layout/gms-admin-shell.tsx`); inbox at `/notifications`, email opt-outs under Profile → Notifications, organisation settings in HR Setup → Notifications. `components/audit/record-history.tsx` (`RecordHistory` / `RecordHistoryButton`) shows `/api/v1/audit/{entity_type}/{entity_id}`; the API applies record access and masks sensitive values — never re-derive either client-side.
 - **Send a notice (#3454)** at `/notifications/send` needs scripts and the organisation-wide `notifications.notice.send` key. The inbox checks the key before showing the link and the API enforces it on `POST /api/v1/notifications/notices`. Choose one department or role. The count can include people with roles set in notification settings. The form and server action limit messages to 792 characters to leave room for the longest sender prefix in the default template. Back to notifications asks before discarding typed text and is disabled while a send is running. Sending cannot be undone and people may also get email. If delivery is uncertain, the draft and warning stay on screen and the warning repeats at confirmation; it is announced again after each further unconfirmed send. Check with a recipient before sending again because the API does not prevent duplicate sends.
 - **wxRegister layout (`/wxproducts/hourly`):** the tables copy the top of the paper register, columns 1 to 65 (`eregister-layout.ts`: names, WMO codes, paper column numbers; Section 0, 1 and 3 as separate tables). Every column has two cells: the upper is a plain reading calculated from the code (`eregister-readings.ts`, display only, no units) or an entry (Gust above Wind Speed, Wet Bulb above Dew Point); the lower is the coded entry. Indicator digits are grey fixed cells in the lower layer; `1Sn`/`2Sn`/`5j1` are separate cells beside their values (`cellValue`/`cellUpdates`); the form prints the indicator there and takes the sign digit alone (`signDigit`). Until the digits are complete a gap keeps the sign apart (`1 05`), which the register refuses, so half an entry never reads as another temperature. A new observation starts without any measurement, also after the last one (`startEmpty` in `eregister.tsx`): never give one a start value. Readings nobody saved are offered again with their hour. A save over an approved hour, or over an entry this visit did not save, asks first (`replacement`) and corrects exactly the entry named in the question; the same values as the approved entry save nothing. Rules and decoding live in FastAPI (`src/eregister/rules.py`).
+- The marine forecast fills the moon name from the Grenada day row and the next principal phase date from the first event on or after that day (`lib/wxproducts/almanac-fill.ts`).
 - **Weather ownership:** authored products and wxproducts migrations belong to FastAPI; do not introduce weather Drizzle writers or migrations.
 - **DB conventions:** keep separate domain databases (never merged). FastAPI owns every module's schema and migrations (e.g. `src/wxproducts/alembic.ini`, `src/wxwatch/alembic.ini`). gaa-admin has no ORM and no database access (no Drizzle). Types come from `@barrelsgd/api-client`.
 - **Fonts:** `Noto_Sans` is loaded in the root layout to back the `--brand-font-document`

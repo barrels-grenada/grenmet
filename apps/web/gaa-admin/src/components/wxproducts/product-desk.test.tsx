@@ -2,6 +2,7 @@ import { SessionUserProvider } from "@barrelsgd/auth";
 import type { StoredProduct } from "@barrelsgd/gms/products";
 import { emptyProduct, grenadaDate } from "@barrelsgd/gms/products";
 import {
+  act,
   render as baseRender,
   fireEvent,
   screen,
@@ -490,6 +491,187 @@ it("pages through the archive without filtering by the active editor", async () 
   await screen.findByText("No saved products on this page.");
   expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Previous" })).toBeEnabled();
+});
+
+const FULL_PAGE: StoredProduct[] = Array.from({ length: 50 }, (_, index) => ({
+  id: `product-${index}`,
+  kind: "marine",
+  values: { issuedAt: "2026-01-01T05:00" },
+  revision: 1,
+  publishedRevision: null,
+  updatedAt: "2026-01-01T09:00:00Z",
+}));
+const NO_PRODUCTS = "No saved products on this page.";
+const OPEN_ROW = /^Open /u;
+
+it("offers a retry after a failed later read, and brings the products back when it works", async () => {
+  actions.loadProductsAction
+    .mockResolvedValueOnce({ ok: true, products: FULL_PAGE })
+    .mockResolvedValueOnce({
+      ok: false,
+      refused: false,
+      error: "Could not load saved products. Try again.",
+    })
+    .mockResolvedValueOnce({ ok: true, products: FULL_PAGE });
+  await openEditor();
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(
+    await screen.findByText("Could not load saved products. Try again.")
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(
+    await screen.findAllByRole("button", { name: OPEN_ROW })
+  ).not.toHaveLength(0);
+});
+
+it("says why the products cannot be seen after a refusal, and shows none", async () => {
+  actions.loadProductsAction
+    .mockResolvedValueOnce({ ok: true, products: FULL_PAGE })
+    .mockResolvedValueOnce({
+      ok: false,
+      refused: true,
+      error: "You may not see these products.",
+    })
+    .mockResolvedValueOnce({ ok: true, products: [] });
+  await openEditor();
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(
+    await screen.findByText("You may not see these products.")
+  ).toBeInTheDocument();
+  expect(screen.queryAllByRole("button", { name: OPEN_ROW })).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText(NO_PRODUCTS)).toBeInTheDocument();
+});
+
+it.each([
+  ["an unchanged product leaves the editor", null, ""],
+  ["what was typed and not saved stays", "Typed today", "Typed today"],
+])("after a refusal %s", async (_rule, typed, left) => {
+  const saved = "Showers over the northern parishes.";
+  actions.loadProductsAction
+    .mockResolvedValueOnce({
+      ok: true,
+      products: [
+        {
+          ...(FULL_PAGE[0] as StoredProduct),
+          kind: "morning",
+          values: { ...emptyProduct("morning", "2026-01-01"), summary: saved },
+        },
+        ...FULL_PAGE.slice(1),
+      ],
+    })
+    .mockResolvedValueOnce({
+      ok: false,
+      refused: true,
+      error: "You may not see these products.",
+    });
+  await openEditor();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Open Morning Forecast 2026-01-01T07:00",
+    })
+  );
+  expect(screen.getByLabelText(WEATHER_SUMMARY_LABEL)).toHaveValue(saved);
+  if (typed)
+    fireEvent.change(screen.getByLabelText(WEATHER_SUMMARY_LABEL), {
+      target: { value: typed },
+    });
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(
+    await screen.findByText("You may not see these products.")
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText(WEATHER_SUMMARY_LABEL)).toHaveValue(left);
+});
+
+/** Opens a saved morning forecast from a full first page; the next page is refused. */
+async function openSavedMorning() {
+  actions.loadProductsAction
+    .mockResolvedValueOnce({
+      ok: true,
+      products: [
+        {
+          ...(FULL_PAGE[0] as StoredProduct),
+          kind: "morning",
+          values: {
+            ...emptyProduct("morning", "2026-01-01"),
+            summary: "Showers over the northern parishes.",
+          },
+        },
+        ...FULL_PAGE.slice(1),
+      ],
+    })
+    .mockResolvedValueOnce({
+      ok: false,
+      refused: true,
+      error: "You may not see these products.",
+    });
+  await openEditor();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Open Morning Forecast 2026-01-01T07:00",
+    })
+  );
+}
+
+async function refuseTheNextPage() {
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await screen.findByText("You may not see these products.");
+}
+
+it("a changed product that stays open after a refusal loses its history and previews", async () => {
+  const revision = {
+    revision: 1,
+    action: "save",
+    actorName: "Ann Forecaster",
+    createdAt: "2026-01-01T11:00:00Z",
+    changeSummary: "First wording",
+  };
+  let answerLate: () => void = () => undefined;
+  actions.loadProductHistoryAction
+    .mockResolvedValueOnce({ ok: true, history: [revision] })
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerLate = () => resolve({ ok: true, history: [revision] });
+        })
+    );
+  actions.previewProductAction.mockImplementation(async ({ values }) => ({
+    ok: true,
+    preview: { values, errors: [], checked_at: "2026-01-01T12:00:00Z" },
+  }));
+  await openSavedMorning();
+  const load = screen.getByRole("button", { name: "View revision history" });
+  fireEvent.click(load);
+  await screen.findByText("First wording");
+  fireEvent.change(screen.getByLabelText(WEATHER_SUMMARY_LABEL), {
+    target: { value: "Typed today" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Validate and preview" }));
+  await screen.findByRole("region", { name: "Publication preview" });
+  await waitFor(() => expect(load).toBeEnabled());
+  // Asked before the refusal, answered after it.
+  fireEvent.click(load);
+
+  await refuseTheNextPage();
+  await act(async () => answerLate());
+  expect(screen.queryByText("First wording")).toBeNull();
+  expect(
+    screen.queryByRole("region", { name: "Publication preview" })
+  ).toBeNull();
+  expect(screen.getByLabelText(WEATHER_SUMMARY_LABEL)).toHaveValue(
+    "Typed today"
+  );
+});
+
+it("a typed change note alone is unsaved work and stays after a refusal", async () => {
+  await openSavedMorning();
+  fireEvent.change(screen.getByLabelText("Issue / revision note"), {
+    target: { value: "Corrected the wind" },
+  });
+  await refuseTheNextPage();
+  expect(screen.getByLabelText("Issue / revision note")).toHaveValue(
+    "Corrected the wind"
+  );
 });
 
 it("opens older products across kinds from the shared archive and starts new forecasts today", async () => {

@@ -131,8 +131,8 @@ def _scope_for(
     role: Role, workflow_role_ids: frozenset[uuid.UUID] = frozenset()
 ) -> RoleAssignmentScope:
     """Where a role works: ordinary staff roles on the person's own records, every
-    other role in the department being set up, as the create-user dialog does (a
-    self-scope grant of an administrator role would carry no authority). A role with
+    other role in the department being set up (a self-scope grant of an
+    administrator role would carry no authority). A role with
     no scope-bounded key is purely organisation-wide, so department scoping means
     nothing for it and it is granted at ALL scope (#4255); otherwise add staff never
     grants organisation-wide scope (#3284)."""

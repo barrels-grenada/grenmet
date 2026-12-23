@@ -1,5 +1,5 @@
-"""Shared set-up for the hazard register tests: an organisation, people with the new
-hazard roles, and small request helpers."""
+"""Shared set-up for the hazard register and public report tests: an organisation,
+people with the new roles, and small request helpers."""
 
 import uuid
 from datetime import date, timedelta
@@ -27,18 +27,27 @@ def in_days(days: int) -> str:
 
 class Crew:
     """One organisation: an owner (holds every key), a reader, an officer, a manager
-    (each through a hazard role) and a plain member with no grant."""
+    (each through a hazard role), a plain member with no grant, and a place manager
+    (through the report place role)."""
 
     def __init__(self, org_id: str, users: list[User]) -> None:
         self.org_id = org_id
-        self.owner, self.reader, self.officer, self.manager, self.plain = users
+        (
+            self.owner,
+            self.reader,
+            self.officer,
+            self.manager,
+            self.plain,
+            self.placer,
+        ) = users[:6]
+        self.extra = users[6:]
 
     def h(self, user: User) -> dict[str, str]:
         return headers_for(user, self.org_id)
 
 
 async def make_crew(db: AsyncSession) -> Crew:
-    users = [await make_user(db) for _ in range(5)]
+    users = [await make_user(db) for _ in range(6)]
     org = await make_org(
         db,
         f"Airport {uuid.uuid4().hex[:6]}",
@@ -51,6 +60,7 @@ async def make_crew(db: AsyncSession) -> Crew:
     await _grant(db, org.id, users[1], "safety-hazard-reader")
     await _grant(db, org.id, users[2], "safety-hazard-officer")
     await _grant(db, org.id, users[3], "safety-hazard-manager")
+    await _grant(db, org.id, users[5], "safety-report-places")
     return Crew(org.id, users)
 
 

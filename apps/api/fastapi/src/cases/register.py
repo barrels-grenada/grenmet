@@ -105,6 +105,12 @@ DOMAIN = Domain(
             entitlement="safety",
         ),
         PermissionDef(
+            "safety.report_places.manage",
+            "Safety: set up the places and the settings for reports without sign-in, and replace a place's code",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
             "safety.team.manage",
             "Give organisation members safety roles you hold yourself",
             binding="organisation",

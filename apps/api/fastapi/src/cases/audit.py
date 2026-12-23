@@ -16,6 +16,8 @@ from .hazard_models import (
     HazardClassSeed,
     HazardControl,
     HazardControlCheck,
+    ReportPlace,
+    ReportSettings,
 )
 from .models import (
     Case,
@@ -68,6 +70,23 @@ def register() -> None:
         entity_id_attr="organisation_id",
         sensitive=("taken_by",),
         label="Hazard control",
+    )
+    registry.track(
+        ReportSettings,
+        record_type="report_settings",
+        entity_type=SUBJECT,
+        entity_id_attr="organisation_id",
+        label="Settings for reports without sign-in",
+    )
+    # The code is the secret of the address and the printed label: masked for readers
+    # without ``audit.view_sensitive``.
+    registry.track(
+        ReportPlace,
+        record_type="report_place",
+        entity_type=SUBJECT,
+        entity_id_attr="organisation_id",
+        sensitive=("code",),
+        label="Report place",
     )
     registry.track(
         CaseRiskGrid,

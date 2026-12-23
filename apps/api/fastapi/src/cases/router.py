@@ -24,6 +24,7 @@ from . import (
     hazard_link_router,
     hazard_links,
     hazard_router,
+    report_place_router,
     service,
 )
 from .dependencies import CaseContext, has_key, require_case_permission
@@ -898,3 +899,4 @@ async def waive_investigation(
 router.include_router(hazard_link_router.router)
 router.include_router(hazard_router.router)
 router.include_router(hazard_control_router.router)
+router.include_router(report_place_router.router)

@@ -201,6 +201,8 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         "safety-officer": frozenset({"safety.cases.read", "safety.cases.write"}),
         # Hazard register (ADR-0069 decision 7): three steps, none held by the roles above.
         "safety-hazard-reader": frozenset({"safety.hazards.read"}),
+        # Reports without sign-in (ADR-0069 decisions 3 and 9).
+        "safety-report-places": frozenset({"safety.report_places.manage"}),
         "safety-hazard-officer": frozenset(
             {"safety.hazards.read", "safety.hazards.write"}
         ),
@@ -522,6 +524,10 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "safety-officer": (
             "Safety officer",
             "Report and work safety cases, assess risk and manage corrective actions.",
+        ),
+        "safety-report-places": (
+            "Report places",
+            "Set up the places and settings for reports without sign-in and replace a place's code.",
         ),
         "safety-hazard-reader": (
             "Hazard register reader",

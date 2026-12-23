@@ -2744,6 +2744,14 @@
       "audit_reads": false,
       "description": "API key: read Barrels Safety data"
     },
+    "safety.report_places.manage": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: set up the places and the settings for reports without sign-in, and replace a place's code"
+    },
     "safety.risk.accept": {
       "binding": "organisation",
       "entitlement": "safety",

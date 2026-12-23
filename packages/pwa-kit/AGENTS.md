@@ -56,6 +56,9 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   with the wrong one for its branch. Tests: `scripts/pages-headers.test.mjs`
   (`node --test`, part of this package's `test`). Printix (Vite) keeps its own
   `src/headers/csp-headers.ts`.
+- `scripts/build-service-worker.mjs` (bin `pwa-kit-service-worker`, Janitor only,
+  #2584): writes `out/sw.js`, which keeps the listed public shell files only,
+  never API answers, sign-in returns or queued work. No app registers it yet.
 
 ## Install hint
 

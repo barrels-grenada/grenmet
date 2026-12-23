@@ -12,6 +12,7 @@ import sqlalchemy as sa
 from fastapi.concurrency import run_in_threadpool
 from lxml import etree
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -2341,6 +2342,7 @@ async def ingest_feed(
         links = links[:MAX_FEED_ENTRIES]
     created = 0
     skipped = 0
+    unread = False
     for link in links:
         try:
             payload, import_problem = await _read_import(
@@ -2355,6 +2357,15 @@ async def ingest_feed(
                 )
         except CapImportError:  # malformed, a DTD, or a duplicate: skip, keep going
             skipped += 1
+        except OperationalError as exc:
+            # The database could not do it just now (deadlock, lock or statement
+            # timeout): the entry is valid, so this look must not count as complete.
+            skipped += 1
+            unread = True
+            logger.warning(
+                "CAP feed entry could not be stored now",
+                extra={"feed_id": str(feed.id), "error_type": type(exc).__name__},
+            )
         except Exception as exc:  # refused by the database, for example: the same
             skipped += 1
             logger.warning(
@@ -2368,7 +2379,10 @@ async def ingest_feed(
 
     feed.last_checked_at = utc_now()
     feed.last_error = None
-    feed.last_etag = response_headers.get("etag") or feed.last_etag
+    if not unread:
+        # Kept when an entry failed for a reason of the database: the next look then
+        # reads the feed again (what is stored counts as a duplicate), not a 304.
+        feed.last_etag = response_headers.get("etag") or feed.last_etag
     session.add(feed)
     await session.commit()
     return {"created": created, "skipped": skipped}

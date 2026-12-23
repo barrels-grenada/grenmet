@@ -2313,6 +2313,15 @@ async def create_public_booking(
         )
     )
 
+    # Before the claim: an ended sign-in is revoked and committed here, and that commit
+    # must not take an unfinished claim with it (a claim without an answer blocks every
+    # retry with this key for a day).
+    payer = (
+        await optional_account(request, session, app="bookings")
+        if stored is None
+        else None
+    )
+
     async def create_once() -> tuple[int, dict[str, Any]]:
         if outcome is TurnstileOutcome.REJECTED or outcome is None:
             # None cannot happen (the key had an answer and the claim won anyway): refuse
@@ -2323,7 +2332,6 @@ async def create_public_booking(
         if unreachable and not payload.email_proof:
             # Cloudflare is down: only a verified emailed code stands in for it.
             raise VerificationRetryError
-        payer = await optional_account(request, session, app="bookings")
         return await public.create_booking(
             session, profile, payload, payer=payer, email_only=unreachable
         )

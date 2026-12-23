@@ -382,3 +382,57 @@ async def test_cloudflare_out_of_reach_refuses_a_sign_up_and_stores_nothing(
     assert response.status_code == 400, response.text
     assert await _claims(db_async) == 0
     assert await _businesses(db_async) == before
+
+
+async def test_an_ended_sign_in_leaves_no_claim_behind_when_the_booking_fails(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    cloudflare_on: Callable[..., Cloudflare],
+) -> None:
+    """Resolving the account revokes an ended session and commits. That must happen
+    before the claim, or the claim is committed without an answer and every retry with
+    the key is told 'still being processed' for a day (#2842)."""
+    from datetime import timedelta
+
+    from src.auth import service as auth_service
+    from src.auth.models import Session as LoginSession
+    from src.utils.datetime import utc_now
+    from tests.factories import make_user
+
+    studio = await _studio(db_async, async_client)
+    cloudflare_on(True)
+    person = await make_user(db_async)
+    login, _ = await auth_service.create_session(
+        session=db_async,
+        user=person,
+        client_type="web",
+        app_name="bookings",
+        enforce_approval=False,
+    )
+    token, _ = auth_service.issue_access_token_for_user(
+        user=person,
+        expires_delta=auth_service.get_session_access_token_expires_delta(),
+        db_session=login,
+    )
+    login.expires_at = utc_now() - timedelta(minutes=1)
+    db_async.add(login)
+    await db_async.commit()
+    assert isinstance(login, LoginSession)
+
+    response = await async_client.post(
+        f"/api/v1/bookings/public/{studio.slug}/bookings",
+        headers={
+            "Idempotency-Key": uuid.uuid4().hex,
+            "Authorization": f"Bearer {token}",
+        },
+        json={
+            "service_id": studio.service_id,
+            "starts_at": "2000-01-01T10:00:00Z",  # no such slot: the booking fails
+            "customer_name": "Ada Lovelace",
+            "customer_email": f"ada-{uuid.uuid4().hex[:8]}@example.com",
+            "customer_phone": "+1 473 555 0100",
+            "turnstile_token": "t",
+        },
+    )
+    assert response.status_code >= 400, response.text
+    assert await _claims(db_async) == 0

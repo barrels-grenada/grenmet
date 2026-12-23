@@ -394,3 +394,40 @@ async def test_only_the_first_entries_of_a_poll_are_read(
     record = next(r for r in caplog.records if "more entries" in r.getMessage())
     assert record.__dict__["skipped"] == 3
     assert record.__dict__["feed_id"] == str(feed.id)
+
+
+async def test_an_entry_the_database_could_not_store_keeps_the_old_etag(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A deadlock or a timeout is not the entry's fault: the new etag is not stored, so
+    the next look reads the feed again instead of getting 304 and never seeing it."""
+    from sqlalchemy.exc import OperationalError
+
+    su = await make_user(db_async, superuser=True)
+    feed = await _feed_row(db_async)
+    feed.last_etag = "old"
+    await db_async.commit()
+    names = [b"FEED-ONE", b"FEED-LOCKED"]
+    bodies = {
+        f"https://feeds.test/{name.decode()}.xml": _ENTRY_XML.replace(b"FEED-001", name)
+        for name in names
+    }
+    create = cap_service._create_children
+
+    async def fails_for_one(**parts: Any) -> None:
+        if parts["payload"].identifier == "FEED-LOCKED":
+            raise OperationalError("insert", {}, Exception("deadlock detected"))
+        await create(**parts)
+
+    monkeypatch.setattr(cap_service, "_create_children", fails_for_one)
+    handler = _feed_handler(list(bodies), bodies, etag="new")
+    async with httpx.AsyncClient(transport=handler) as client:
+        result = await cap_service.ingest_feed(
+            session=db_async, feed=feed, system_user=su, http_client=client
+        )
+    assert result == {"created": 1, "skipped": 1}
+    await db_async.rollback()
+    etag = await db_async.scalar(
+        select(CapFeedImport.last_etag).where(CapFeedImport.id == feed.id)
+    )
+    assert etag == "old"

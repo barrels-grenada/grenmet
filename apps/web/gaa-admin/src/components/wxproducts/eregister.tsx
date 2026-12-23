@@ -41,6 +41,7 @@ import {
 } from "./eregister-send";
 import type { SendingResult, SendingState } from "./eregister-sending-switch";
 import { SendingSwitchCard, toSendingState } from "./eregister-sending-switch";
+import type { SettingsSaveResult } from "./eregister-station-settings";
 import { observationTime } from "./eregister-time";
 import {
   PendingSettingsNote,
@@ -431,9 +432,25 @@ export function ERegister() {
     };
   }, []);
 
+  // A save with no answer may have been written: the station is read again
+  // before anything more is written over it.
+  const saveUnanswered = useRef(false);
+
   async function saveStationSettings(
     next: StationSettings
-  ): Promise<"saved" | "forbidden" | "error"> {
+  ): Promise<SettingsSaveResult> {
+    const path = { station_id: STATION.number };
+    if (saveUnanswered.current) {
+      const read = await eregisterGetStationSettings({
+        path,
+        throwOnError: false,
+      });
+      if (!read.data) return "unknown";
+      saveUnanswered.current = false;
+      setStationSettings(toSettings(read.data));
+      return "read";
+    }
+    saveUnanswered.current = true; // A call that rejects leaves it set.
     const result = await eregisterPutStationSettings({
       body: {
         qfe_offset_hpa: next.qfeOffsetHpa,
@@ -441,9 +458,14 @@ export function ERegister() {
         sea_level_offset_hpa: next.seaLevelOffsetHpa,
         total_correction_hpa: next.totalCorrectionHpa,
       },
-      path: { station_id: STATION.number },
+      path,
       throwOnError: false,
     });
+    // A gateway's error says as little as no answer.
+    if (!result.data && (result.response?.status ?? 500) >= 500) {
+      return "unknown";
+    }
+    saveUnanswered.current = false;
     if (result.data) {
       // The register works the values out anew: its earlier copies no longer count.
       storedRef.current.clear();

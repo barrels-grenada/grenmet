@@ -135,6 +135,21 @@ describe("the start page and the text list", () => {
     expect(text).toContain("Starts 2099-10-18T18:00:00Z");
   });
 
+  it("list an All Clear to come, and count it as no alert", async () => {
+    list({
+      ...later,
+      info: later.info?.map((part) => ({
+        ...part,
+        response_types: ["AllClear"],
+      })),
+    } as CapAlertPublicView);
+    render(await HomePage());
+    expect(screen.getByText("No active alerts")).toBeVisible();
+    expect(screen.getByText(NOTHING)).toBeVisible();
+    expect(screen.queryByText(WHERE)).toBeNull();
+    expect(screen.getByRole("link", { name: "Wind later" })).toBeVisible();
+  });
+
   it("name an Update that starts later from the moment it is out", async () => {
     // It ended the warning before it, so the list holds nothing else.
     list(

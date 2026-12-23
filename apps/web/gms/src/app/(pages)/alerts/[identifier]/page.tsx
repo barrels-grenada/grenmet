@@ -130,8 +130,11 @@ function whenItCounts(
       ["Until", detail.expires],
     ];
   }
+  // Without a start it counts since it was issued. Beside the time from which the
+  // weather is expected, "In effect now" reads as if that had begun.
+  const sinceIssued = detail.expectedFrom ? null : "In effect now";
   return [
-    ["Starts", detail.starts ?? "In effect now"],
+    ["Starts", detail.starts ?? sinceIssued],
     ["Expected from", detail.expectedFrom],
     ["Until", detail.expires ?? "Until further notice"],
     ["How likely", detail.certainty],

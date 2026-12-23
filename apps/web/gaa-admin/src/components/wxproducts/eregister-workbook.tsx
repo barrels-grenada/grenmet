@@ -732,7 +732,6 @@ export function ERegisterWorkbook({
           disabled={approval?.busy}
         >
           <StationSettingsCard
-            key={JSON.stringify(stationSettings)}
             onSave={onSaveStationSettings}
             settings={stationSettings}
           />

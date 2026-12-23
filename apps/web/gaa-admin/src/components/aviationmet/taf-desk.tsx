@@ -91,13 +91,14 @@ function useTimedReads(organisationId: string) {
     const timer = setInterval(() => {
       if (document.visibilityState === "hidden") return;
       for (const query of Object.values(LISTS)) {
-        client.prefetchQuery({
+        // prefetchQuery never rejects: the next tick reads again.
+        void client.prefetchQuery({
           ...aviationmetListTafsQueryOptions({ headers, query }),
           ...now,
           queryKey: listKey(organisationId, query),
         });
       }
-      client.prefetchQuery({
+      void client.prefetchQuery({
         ...aviationmetNextTafWindowQueryOptions({ headers }),
         ...now,
         queryKey: nextWindowKey(organisationId),

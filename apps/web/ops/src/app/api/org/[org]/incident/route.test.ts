@@ -42,6 +42,22 @@ describe("POST /api/org/<org>/incident", () => {
     expect((await POST(post("{}", json), { params })).status).toBe(401);
   });
 
+  it("returns to Now through sign-in after an API 401", async () => {
+    reportIncident.mockResolvedValue({ kind: "signed-out" });
+    const body = new URLSearchParams({ title: "Debris" });
+    const request = post(body, { origin: json.origin });
+    const response = await POST(request, { params });
+    expect(response.status).toBe(303);
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/signin");
+    expect(location.searchParams.get("returnTo")).toBe("/gaa");
+    expect(response.cookies.get("ops_lost.gaa")).toMatchObject({
+      value: "signed-out.post",
+      path: "/",
+      maxAge: 600,
+    });
+  });
+
   it("rejects a missing title with 422 and calls nothing", async () => {
     const response = await POST(post(JSON.stringify({ title: " " }), json), {
       params,

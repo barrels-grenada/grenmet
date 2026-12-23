@@ -16,6 +16,11 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import { SITE_METADATA } from "@/lib/site-metadata";
 
+// `fallback` in both faces: the size-adjusted fallback is a local Arial, and a device
+// without Arial (Android phones) falls through it. Without a general family at the
+// end the first view showed the browser's serif. Written out twice, because next/font
+// takes literal values only.
+//
 // `optional`, not `swap`: body text reflows when a late font swaps in (wrapped table
 // rows moved the page by 0.4 CLS on /alerts/tsunami). The face is preloaded, so it
 // is used whenever it arrives within the first moments; otherwise this view keeps
@@ -24,6 +29,7 @@ const notoSans = Noto_Sans({
   subsets: ["latin"],
   variable: "--font-noto-sans",
   display: "optional",
+  fallback: ["system-ui", "sans-serif"],
 });
 
 // Bold sky display face: large numerals and home section headings only.
@@ -32,6 +38,7 @@ const barlowCondensed = Barlow_Condensed({
   weight: ["600", "700"],
   variable: "--font-barlow-condensed",
   display: "swap",
+  fallback: ["system-ui", "sans-serif"],
 });
 
 /** The public site opens in light until a visitor switches to dark (#1001). */

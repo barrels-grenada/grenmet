@@ -58,7 +58,7 @@ const FULL_SHA_HINT = /40-character/u;
 const FORK = /fork PR/u;
 const MERGED = /already merged/u;
 const INCOMPLETE = /incomplete/u;
-const ADVISORY = /advisory/u;
+const BY_HAND = /not checked here; the lead checks it by hand/u;
 const HAS_FINDINGS = /has findings/u;
 const NO_CROSS = /no cross-family review/u;
 const NO_ARGV = /no script path/u;
@@ -144,6 +144,7 @@ function data(overrides = {}) {
       run("Build Web Apps"),
       CODERABBIT_RUN,
     ],
+    ownersOf: () => [],
     commitFiles: (sha) => (sha === FIX ? new Set([PATH]) : new Set()),
     head: HEAD,
     issueComments: [fresh()],
@@ -456,10 +457,10 @@ test("high risk fails on a stale security sha", () => {
   assert.match(outcome.details[0], SECURITY_LINE);
 });
 
-test("high risk: a missing or old cross-family record is advisory and never fails", () => {
+test("high risk: a missing or old cross-family record is left to the lead and never fails", () => {
   const noCross = checkHighRisk(high({ issueComments: [cross("Codex", OLD)] }));
   assert.equal(noCross.status, "PASS");
-  assert.match(noCross.details.join(" "), ADVISORY);
+  assert.match(noCross.details.join(" "), BY_HAND);
   const none = checkHighRisk(high({}));
   assert.equal(none.status, "PASS");
 });
@@ -586,6 +587,9 @@ function pagesFor(overrides = {}) {
     [`commits/${HEAD}/check-runs`]: d.checkRuns,
     [`commits/${HEAD}/status`]: { statuses: [] },
     [`commits/${FIX}`]: { files: [{ filename: PATH }] },
+    "contents/.github/CODEOWNERS": {
+      content: Buffer.from("/infra/ @team\n/infra/open/").toString("base64"),
+    },
     "branches/dev": { commit: { sha: BASE_SHA } },
     "contents/infra/github/rulesets.json": {
       content: Buffer.from(JSON.stringify(RULESETS)).toString("base64"),
@@ -887,6 +891,48 @@ test("a verdict that names another head blocks (CodeRabbit 4749790344)", () => {
 });
 
 // Round 6: hidden lines, base sha, CI-finished CodeRabbit, fixes elsewhere.
+test("the gate checks both rename paths against base CODEOWNERS", () => {
+  const calls = [];
+  const owned = "infra/postgres/config.sql";
+  for (const file of [
+    { filename: PATH, previous_filename: owned },
+    { filename: owned, previous_filename: PATH },
+  ]) {
+    const api = fakeApi(pagesFor({ "pulls/7/files": [file] }), calls);
+    assert.equal(runGate(7, { api }).exitCode, EXIT_OWNER_MERGE);
+  }
+  assert.ok(
+    calls.some(({ path }) => path.endsWith(`CODEOWNERS?ref=${BASE_SHA}`))
+  );
+});
+
+test("the last base rule can grant or clear ownership of an ordinary path", () => {
+  for (const [suffix, expected] of [
+    ["", "owner-merge"],
+    [`\n/${PATH}`, "merge-ok"],
+  ]) {
+    const api = fakeApi(
+      pagesFor({
+        "contents/.github/CODEOWNERS": {
+          content: Buffer.from(`/apps/ @team${suffix}`).toString("base64"),
+        },
+      })
+    );
+    assert.equal(runGate(7, { api }).verdict, expected);
+  }
+});
+
+test("missing or malformed base CODEOWNERS blocks the gate", () => {
+  for (const policy of [null, "", "/infra/ bad", "[invalid @team"]) {
+    const pages = pagesFor();
+    pages["contents/.github/CODEOWNERS"] =
+      policy === null
+        ? null
+        : { content: Buffer.from(policy).toString("base64") };
+    assert.equal(runGate(7, { api: fakeApi(pages) }).verdict, "blocked");
+  }
+});
+
 test("policy files are read at the base branch's resolved sha", () => {
   const pages = pagesFor();
   const { "branches/dev": _branch, ...withoutBranch } = pages;

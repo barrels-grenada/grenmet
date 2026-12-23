@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-395 variables.
+396 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -312,6 +312,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `PUBLIC_CLIENT_EMAIL_CODE_ENABLED` | api: auth | no | no | `true` |
 | `REDIS_URL` | api: redis_config | no | no | unset |
 | `RESEND_API_KEY` | api: email_config; web: cms, gaa-admin | yes | always (web: gaa-admin); deploy (render-env.py) | hidden (secret) |
+| `RESEND_SENDS_PER_SECOND` | api: email_config | no | no | `5` |
 | `RESEND_WEBHOOK_SECRET` | api: email_config | yes | no | hidden (secret) |
 | `REWARDS_GIFTING_ENABLED` | api: rewards | no | no | `false` |
 | `REWARDS_GIFT_DAILY_CAP_PER_SENDER` | api: rewards | no | no | `3` |

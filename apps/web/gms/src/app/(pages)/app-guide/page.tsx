@@ -24,7 +24,7 @@ export default function AppGuidePage() {
             "Push notification the moment a warning is issued for your parish.",
             "Current conditions and the daily forecast.",
             "Radar and satellite imagery.",
-            "Marine forecast and small craft advisories.",
+            "Marine forecast and marine warnings.",
             "Preparedness checklists that work offline.",
           ]}
         />

@@ -66,3 +66,46 @@ describe("MeteogramPanel", () => {
     expect(screen.getByText(NO_VALUES)).toBeTruthy();
   });
 });
+
+function line(values: (number | null)[]) {
+  const { container } = render(
+    <MeteogramPanel
+      series={[{ kind: "line", label: "p", tone: "primary", values }]}
+      times={times.slice(0, values.length)}
+      title="Pressure"
+      unit="hPa"
+    />
+  );
+  return container;
+}
+
+/** The y of every point of the drawn line; SVG y grows downwards. */
+function heights(container: HTMLElement) {
+  const path = container.querySelector("path")?.getAttribute("d") ?? "";
+  return [...path.matchAll(/[ML][\d.]+ ([\d.]+)/gu)].map((m) => Number(m[1]));
+}
+
+describe("MeteogramPanel signs and zero", () => {
+  it("draws a falling trend going down the screen", () => {
+    const [first = 0, second = 0, third = 0] = heights(
+      line([1015, 1012, 1008])
+    );
+    expect(second).toBeGreaterThan(first);
+    expect(third).toBeGreaterThan(second);
+  });
+
+  it("charts a series of zeros as data, not as no values", () => {
+    const container = line([0, 0, 0]);
+    expect(heights(container)).toHaveLength(3);
+    expect(screen.queryByText(NO_VALUES)).toBeNull();
+  });
+
+  it("shows the unit it was given", () => {
+    line([1014, 1015]);
+    expect(
+      screen.getByRole("img", {
+        name: "Pressure (hPa) over the forecast period",
+      })
+    ).toBeTruthy();
+  });
+});

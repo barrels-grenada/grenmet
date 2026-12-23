@@ -52,6 +52,11 @@ export interface WeatherSnapshot {
   lastIssuedAt?: string | null;
   /** Midday product temperature; the fallback when no register reading. */
   observation: { temperature: number; observedAt: string } | null;
+  /**
+   * When the forecast shown for today was issued (`days[0]`), also when it is
+   * the outlook of an earlier issue. Absent when the feed gives no time.
+   */
+  todayIssuedAt?: string;
   /** Today's issues, oldest first; the last is `days[0]`. */
   todayIssues: TodayIssue[];
 }

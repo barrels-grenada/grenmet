@@ -431,6 +431,14 @@ def test_portal_access_reads_declare_the_refused_account_403() -> None:
         }, path
 
 
+def test_a_leave_decision_declares_its_refusal_400() -> None:
+    path = "/api/v1/hr/leave-requests/{leave_request_id}/action"
+    refused = app.openapi()["paths"][path]["patch"]["responses"]["400"]
+    assert refused["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ApiError"
+    }
+
+
 def test_declared_shared_errors_have_the_error_body() -> None:
     from src.openapi_responses import declare_shared_errors
 

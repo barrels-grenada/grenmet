@@ -33,7 +33,9 @@ export default async function HistoryPage({
   const hasData = result.status === "ok" || result.status === "stale";
 
   const views = hasData
-    ? sortNewestFirst(result.data.flatMap((alert) => toAlertView(alert) ?? []))
+    ? sortNewestFirst(
+        result.data.flatMap((alert) => toAlertView(alert, now) ?? [])
+      )
     : [];
   const paging = paginate(
     views,

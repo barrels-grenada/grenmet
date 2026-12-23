@@ -60,7 +60,7 @@ function TideTables({ days, result }: { days: string[]; result: TidesResult }) {
                 {dayHeading(day)}
               </caption>
               <thead>
-                <tr className="text-gm-text-secondary border-b">
+                <tr className="border-gm-border text-gm-text-secondary border-b">
                   <th className="py-1.5 font-semibold" scope="col">
                     Tide
                   </th>
@@ -74,7 +74,10 @@ function TideTables({ days, result }: { days: string[]; result: TidesResult }) {
               </thead>
               <tbody>
                 {dayEvents.map((event) => (
-                  <tr className="border-b" key={event.time_utc}>
+                  <tr
+                    className="border-gm-border border-b"
+                    key={event.time_utc}
+                  >
                     <td className="py-1.5">
                       {event.event_type === "HIGH" ? "High" : "Low"}
                     </td>

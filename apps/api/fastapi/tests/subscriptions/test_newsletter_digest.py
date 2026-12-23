@@ -380,6 +380,20 @@ async def test_public_alerts_link_to_the_alert_page_in_grenada_time(
     assert "/alerts/" in ours[0].link
 
 
+async def test_the_digest_tells_the_strongest_part_with_its_start(
+    db_async: AsyncSession,
+) -> None:
+    from tests.cap.parts import now_and_later
+
+    warning, start = await now_and_later(db_async)
+    alerts = await cap_newsletter.public_alerts(db_async)
+    encoded = quote(warning.identifier, safe="")
+    (ours,) = [a for a in alerts if a.link.endswith(f"/alerts/{encoded}")]
+    local = start.replace(tzinfo=UTC).astimezone(newsletter.GRENADA)
+    assert ours.headline == f"Extreme rain in the South (from {local:%d %b %Y, %H:%M})"
+    assert ours.areas == "South (other areas have their own level)"
+
+
 def test_cap_and_wxproducts_install_the_digest_sources() -> None:
     # src.database ran every manifest's registrations when the app was imported.
     assert newsletter.alerts_source() is cap_newsletter.public_alerts

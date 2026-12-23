@@ -4,10 +4,14 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import * as words from "./app-words.ts";
+import { stripComments } from "./strip-comments.mjs";
 
 const { APP_WORDS } = words;
 const exported = Object.fromEntries(Object.entries(words));
 const ENDS_IN_SOURCE = /["'`<{]$/u;
+const FIRST_WORDS = /^[\w ]+/u;
+const ESCAPE = /[.*+?^$()|[\]\\{}]/gu;
+const TEMPLATE_HOLE = /\$\{/u;
 
 // The words the staging journeys look for are tied to the app source that
 // writes them (#1634). The table is tests/staging/app-words.ts.
@@ -17,17 +21,6 @@ const root = join(here, "..", "..");
 const FIX = "change it in tests/staging/app-words.ts in the same pull request";
 
 const squash = (text) => text.replace(/\s+/gu, " ").trim();
-
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
-// A line comment starts a line or follows a space, so a URL is not cut.
-const LINE_COMMENT = /(^|\s)\/\/.*$/gmu;
-const CODE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
-
-/** The file's code, without its comments (comments are not shown to anyone). */
-function stripComments(file, text) {
-  if (!CODE_FILE.test(file)) return text;
-  return text.replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-}
 
 const sourceCache = new Map();
 function sourceOf(file) {
@@ -138,6 +131,34 @@ test("a pattern that ends the text ends it in the source too", () => {
   assert.deepEqual(problems, []);
 });
 
+/** True when the text has what starts the pattern's first words right before them. */
+function startsInSource(pattern, text) {
+  const first = FIRST_WORDS.exec(pattern.source.slice(1))?.[0].trim();
+  // A pattern put together from several sources has no text that holds it whole.
+  if (!(first && text.toLowerCase().includes(first.toLowerCase()))) return true;
+  const escaped = first.replace(ESCAPE, "\\$&");
+  return new RegExp(`["'\`>}]\\s*${escaped}`, "iu").test(text);
+}
+
+test("a pattern that starts the text starts it in the source too", () => {
+  // A pattern starting with `^` matches from the first character, so the tied
+  // text must include what starts it in the source (a quote, a backtick, `>` or
+  // `}`): "Add New warning" would otherwise still pass.
+  const problems = [];
+  for (const word of APP_WORDS) {
+    if (!(word.pattern instanceof RegExp)) continue;
+    if (!word.pattern.source.startsWith("^")) continue;
+    for (const { file, text } of word.sources) {
+      if (!startsInSource(word.pattern, text)) {
+        problems.push(
+          `${sentence(word)} to start the text, but the text tied in ${file} ("${text}") does not include what starts it in the source (a quote, a backtick, ">" or "}"); ${FIX}.`
+        );
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
 test("every pattern matches what its page shows", () => {
   const problems = [];
   for (const word of APP_WORDS) {
@@ -199,10 +220,21 @@ const PLAIN_STRINGS = [
   new RegExp(`to(?:Have|Contain)Text\\(\\s*${QUOTE}`, "gu"),
 ];
 
-function countOwnWords(code) {
+/** True for a template literal with a `${` hole: its words are built at run time. */
+function isTemplateWithHole(code, match) {
+  if (!match[0].endsWith("`")) return false;
+  const from = match.index + match[0].length;
+  const close = code.indexOf("`", from);
+  return TEMPLATE_HOLE.test(code.slice(from, close < 0 ? undefined : close));
+}
+
+export function countOwnWords(code) {
   let count = (code.match(WORD_PATTERN) ?? []).length;
   for (const plain of PLAIN_STRINGS) {
-    count += (code.match(plain) ?? []).length;
+    for (const match of code.matchAll(plain)) {
+      // A template with a hole (`Exercise ${runId}`) cannot live in the table.
+      if (!isTemplateWithHole(code, match)) count += 1;
+    }
   }
   return count;
 }
@@ -233,4 +265,34 @@ test("a staging journey defines no word of its own", () => {
     }
   }
   assert.deepEqual(problems, []);
+});
+
+test("comments are removed, but a string that holds a comment opener is kept", () => {
+  const code = [
+    'const glob = "**/*";',
+    'const word = "kept after the glob";',
+    "// a line comment",
+    "/* a block",
+    "comment */ const after = 1;",
+    'const url = "http://example.test";',
+  ].join("\n");
+  assert.equal(
+    stripComments("x.ts", code),
+    [
+      'const glob = "**/*";',
+      'const word = "kept after the glob";',
+      "",
+      "  const after = 1;",
+      'const url = "http://example.test";',
+    ].join("\n")
+  );
+  // A file that is not code is left as it is.
+  assert.equal(stripComments("x.md", "/* kept */"), "/* kept */");
+});
+
+test("a template with a hole is not an own word, a plain template is", () => {
+  const hole = ["$", "{runId}"].join("");
+  assert.equal(countOwnWords(`await page.getByText(\`Exercise ${hole}\`);`), 0);
+  assert.equal(countOwnWords("await page.getByText(`Exercise alert`);"), 1);
+  assert.equal(countOwnWords('await page.getByText("Exercise alert");'), 1);
 });

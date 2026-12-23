@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 import { Overview, WindBars } from "@/components/overview";
 import type { OverviewSummary } from "@/lib/overview";
 
+const A_GUST = /^Gusts/u;
+const A_PEAK_TIME = /^At /u;
+
 const HOUR = 3_600_000;
 const T0 = Date.UTC(2026, 11, 19, 14);
 const TAF_TEXT = /TAF TGPY 190440Z/u;
@@ -128,5 +131,111 @@ describe("WindBars", () => {
     render(<WindBars hours={summary.hours} />);
     expect(screen.getByTestId("wind-bars").children).toHaveLength(3);
     expect(screen.getAllByRole("row")).toHaveLength(4);
+  });
+});
+
+function tiles(over: Partial<OverviewSummary>) {
+  render(<Overview {...base} summary={{ ...summary, ...over }} />);
+}
+
+describe("model tiles", () => {
+  it("shows measured zeros as zeros", () => {
+    tiles({
+      peak: { kt: 0, time: T0 },
+      rainMm: 0,
+      start: {
+        directionDeg: 0,
+        gustKt: 0,
+        temperatureC: 0,
+        time: T0,
+        windKt: 0,
+      },
+    });
+    expect(screen.getByText("Calm")).toBeInTheDocument();
+    expect(screen.getByText("Gusts 0 kt")).toBeInTheDocument();
+    expect(screen.getByText("0 kt")).toBeInTheDocument();
+    expect(screen.getByText("0 mm")).toBeInTheDocument();
+    expect(screen.getByText("0 °C")).toBeInTheDocument();
+    expect(screen.queryByText("No value")).toBeNull();
+  });
+
+  it("says no value, not zero, for what the model lacks", () => {
+    tiles({
+      peak: null,
+      rainMm: null,
+      start: {
+        directionDeg: null,
+        gustKt: null,
+        temperatureC: null,
+        time: T0,
+        windKt: null,
+      },
+    });
+    expect(screen.getAllByText("No value")).toHaveLength(4);
+    expect(screen.queryByText(A_GUST)).toBeNull();
+    expect(screen.queryByText(A_PEAK_TIME)).toBeNull();
+  });
+
+  it("gives a speed without a compass point when direction is missing", () => {
+    tiles({
+      start: {
+        directionDeg: null,
+        gustKt: null,
+        temperatureC: 27.4,
+        time: T0,
+        windKt: 9,
+      },
+    });
+    expect(screen.getByText("9 kt")).toBeInTheDocument();
+    expect(screen.getByText("27 °C")).toBeInTheDocument();
+  });
+});
+
+describe("WindBars table", () => {
+  it("writes zero as 0 and a missing value as none", () => {
+    render(
+      <WindBars
+        hours={[
+          { gustKt: 0, hour: "23", time: T0, windKt: 0 },
+          { gustKt: null, hour: "00", time: T0 + HOUR, windKt: null },
+        ]}
+      />
+    );
+    const [, calm, missing] = screen.getAllByRole("row");
+    expect(calm).toHaveTextContent("2300");
+    expect(missing).toHaveTextContent("00nonenone");
+  });
+});
+
+describe("WindBars picture", () => {
+  const calm = { gustKt: 0, hour: "23", time: T0, windKt: 0 };
+  const missing = { gustKt: null, hour: "00", time: T0 + HOUR, windKt: null };
+  const DASH_NOTE = "A dash marks an hour with no model wind.";
+
+  it.each([
+    ["wind without a gust", 14, null, false],
+    ["a gust without wind", null, 20, true],
+    ["neither wind nor gust", null, null, true],
+    ["zero wind and zero gust", 0, 0, false],
+  ])("marks a missing wind only: %s", (_case, windKt, gustKt, marked) => {
+    render(<WindBars hours={[{ ...calm, gustKt, windKt }]} />);
+    const [column] = screen.getByTestId("wind-bars").children;
+    expect(column?.textContent).toBe(marked ? "–" : "");
+    expect(screen.queryByText(DASH_NOTE, { exact: false }) !== null).toBe(
+      marked
+    );
+  });
+
+  it("keeps the dash out of the bars' layout so a gust keeps its height", () => {
+    render(<WindBars hours={[{ ...missing, gustKt: 20 }]} />);
+    expect(screen.getByText("–")).toHaveClass("absolute");
+  });
+
+  it("keeps a calm hour and a missing one apart side by side", () => {
+    render(<WindBars hours={[calm, missing]} />);
+    const [calmColumn, missingColumn] =
+      screen.getByTestId("wind-bars").children;
+    expect(calmColumn?.textContent).toBe("");
+    expect(missingColumn).toHaveTextContent("–");
   });
 });

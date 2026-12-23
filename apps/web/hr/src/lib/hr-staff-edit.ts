@@ -69,8 +69,7 @@ export function changeEmploymentStatus(
         getAuthConfig(),
         `/hr/employment/${encodeURIComponent(userId)}`,
         {
-          // The reply is the person's whole profile; only success matters, so
-          // none of it is read or kept.
+          // Only success matters, so none of the reply is read or kept.
           parse: () => null,
         },
         { accessToken, method: "PATCH", body }

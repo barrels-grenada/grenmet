@@ -352,6 +352,16 @@ async def _no_longer_wanted(session: AsyncSession, row: OutboundEmail) -> bool:
     return not await list_hooks.mail_still_wanted(session, key)
 
 
+async def _withdrawn_reason(session: AsyncSession, row: OutboundEmail) -> str | None:
+    """Why a mail held in the queue must no longer go out, e.g. its warning ended."""
+    key = getattr(row, "dedupe_key", None)
+    if not key:
+        return None
+    from src.subscriptions import list_hooks
+
+    return await list_hooks.mail_withdrawn(session, key)
+
+
 async def send_outbound_row(
     session: AsyncSession,
     row: OutboundEmail,
@@ -388,6 +398,8 @@ async def send_outbound_row(
         skip_reason = "Address is on the suppression list"
     elif await _no_longer_wanted(session, row):
         skip_reason = "No longer subscribed to this list"
+    elif withdrawn := await _withdrawn_reason(session, row):
+        skip_reason = withdrawn
     elif not email_settings.emails_enabled:
         skip_reason = "Email is not configured"
     if skip_reason:
@@ -441,6 +453,8 @@ async def _deliver_outbound(
         skip_reason = "Address is on the suppression list"
     elif await _no_longer_wanted(session, row):
         skip_reason = "No longer subscribed to this list"
+    elif withdrawn := await _withdrawn_reason(session, row):
+        skip_reason = withdrawn
     elif not email_settings.emails_enabled:
         skip_reason = "Email is not configured"
     if skip_reason:

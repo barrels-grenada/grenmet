@@ -19,7 +19,7 @@ This file holds the rules in short form. The route-by-route map (every page, its
 - Own documents: each Download link asks `GET /hr/documents/{id}/download` with the session token and redirects to the short-lived storage link (404 for every refusal, never a standing link).
 - Payroll is read only here; prepare, approve, export and every rate/table change stay in the portal.
 - Approval policies (#3905): making a policy weaker (self-approval on, distinct approvers off) also needs `hr.approval_policy.weaken` and a fresh step-up, both the API's call: its sentence is shown for the missing key, a 403 `step_up_required` asks for the authenticator code, and a code typed in the form is checked first on the session (`confirmStepUp`) and never kept.
-- Public holidays and shift types are shared catalogues, not this organisation's: the slug is checked, then the API decides (`roster.view` to read, global `roster.manage` to write). The pages say so; a retired shift type keeps its past rosters.
+- Public holidays and shift types are shared catalogues, not this organisation's: the slug is checked, then the API decides (global `roster.holidays.manage` or `roster.shift_types.manage` to write). The pages say so; a retired shift type keeps its past rosters.
 - Union membership is sensitive: shown only when the API allows the read, never logged, and `lib/hr-setup-union-coverage.ts` reports only the area and HTTP status to Sentry, never the caught error.
 - Terminal: only device IDs and punch times are shown, never fingerprints. No terminal credentials or pairing codes exist in the API.
 - Clock in or out posts with a server-made idempotency key so a double submit cannot toggle arrival into departure.

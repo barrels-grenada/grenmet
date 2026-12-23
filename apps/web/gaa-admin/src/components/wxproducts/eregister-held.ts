@@ -1,4 +1,6 @@
 import type { RegisterObservationRead } from "@barrelsgd/api-client";
+import type { StationSettings } from "./eregister-derived";
+import { withDerived } from "./eregister-derived";
 
 /** The record's own bookkeeping keys, never part of the observer's values. */
 const BOOKKEEPING_KEYS = new Set(["source", "validation"]);
@@ -11,10 +13,16 @@ const BOOKKEEPING_KEYS = new Set(["source", "validation"]);
  */
 export function holdsValues(
   body: RegisterObservationRead["body"],
-  values: Record<string, string>
+  values: Record<string, string>,
+  settings?: StationSettings | null
 ): boolean {
   if (!body) return false;
-  const formHasEach = Object.entries(values).every(
+  const shown = withDerived(values, settings);
+  // A calculation may fill a blank, but must never hide an explicit change.
+  for (const [name, value] of Object.entries(values)) {
+    if (value !== "") shown[name] = value;
+  }
+  const formHasEach = Object.entries(shown).every(
     ([name, value]) => body[name] === value
   );
   if (!formHasEach) return false;
@@ -24,6 +32,6 @@ export function holdsValues(
       value === null ||
       value === undefined ||
       value === "" ||
-      values[name] === value
+      shown[name] === value
   );
 }

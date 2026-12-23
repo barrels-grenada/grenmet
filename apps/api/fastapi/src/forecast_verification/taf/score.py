@@ -12,7 +12,7 @@ from src.iwxxm import taf as taf_reader
 from src.verification_sources import IssuedTaf
 
 from . import conditions, groups
-from .accuracy import Accuracy, Within, measure
+from .accuracy import Accuracy, AccuracyElement, Within, measure, states
 from .conditions import Conditions, TafPhenomenon, scored_weather
 from .groups import (
     GroupTallies,
@@ -185,6 +185,11 @@ class Result:
     contributors: defaultdict[int, Counter[tuple[object, ...]]] = field(
         default_factory=lambda: defaultdict(Counter)
     )
+    #: The same for the TAFs with a TEMPO or PROB group that speaks for the count, in a
+    #: score without those groups.
+    groups_left_out: defaultdict[int, Counter[tuple[object, ...]]] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
 
     def counted(self) -> dict[tuple[object, ...], int]:
         """Slots behind each result that is shown, and behind each rate that is taken
@@ -212,18 +217,21 @@ class Result:
 
     def withhold(self, least: int, *, each_start: bool = False) -> None:
         """Empty every result that fewer than ``least`` TAFs stand behind, or with
-        ``each_start`` fewer than that of any start hour that was used.
+        ``each_start`` fewer than that of any start hour that was used. The same holds
+        for the groups that a score leaves out, where there are any.
 
         The whole TAF is the sum of its projections, so what is withheld from one is
         not in the sum either."""
 
         def few(*key: object) -> bool:
-            behind = [
-                self.contributors[hour][key]
-                for hour, tafs in self.tafs_by_start.items()
-                if tafs
-            ]
-            return (min(behind, default=0) if each_start else sum(behind)) < least
+            hours = [hour for hour, tafs in self.tafs_by_start.items() if tafs]
+            behind = [self.contributors[hour][key] for hour in hours]
+            left_out = [self.groups_left_out[hour][key] for hour in hours]
+            if not each_start:
+                behind, left_out = [sum(behind)], [sum(left_out)]
+            return min(behind, default=0) < least or any(
+                0 < tafs < least for tafs in left_out
+            )
 
         for span, tally in self.projections.items():
             for name in _MEASURES:
@@ -491,6 +499,39 @@ def _score_one(
             _against_last_report(result, seen, forecast, known)
 
 
+def _spoken_for(
+    plan: _Plan, timeline: Timeline, *, first: int, last: int
+) -> set[tuple[object, ...]]:
+    """The counts of ``Result.counted`` for which a TEMPO or PROB group of the TAF says
+    something while there is a report."""
+    found: set[tuple[object, ...]] = set()
+    for overlay in plan.overlays:
+        seen = [
+            slot
+            for slot in range(max(overlay.start, first), min(overlay.end, last))
+            if timeline.observed.get(slot) is not None
+        ]
+        if overlay.becoming or not seen:
+            continue
+        group = overlay.group
+        measures: set[str] = set()
+        if group.ceiling is not None:
+            measures |= {"ceiling", "flight"}
+        if group.visibility is not None:
+            # Fog and mist count as weather by the visibility.
+            measures |= {"visibility", "flight", "weather"}
+        if group.weather is not None:
+            measures.add("weather")
+        if group.wind is not None:
+            measures |= {"direction", "speed", "wind", "gust_speed"}
+        spans = {_projection(slot - plan.start) for slot in seen}
+        found |= {("projection", span, name) for span in spans for name in measures}
+        skill = {"flight_category" if name == "flight" else name for name in measures}
+        found |= {("skill", name) for name in skill}
+        found |= {("accuracy", e) for e in AccuracyElement if states(e, group)}
+    return found
+
+
 def read_tafs(
     issued: Iterable[IssuedTaf],
 ) -> tuple[list[tuple[datetime, taf_reader.Taf]], int]:
@@ -575,6 +616,9 @@ def score(
             key for key in now if now[key] > counted[asked][key]
         )
         counted[asked] = now
+        result.groups_left_out[begins].update(
+            () if use_groups else _spoken_for(plan, timeline, first=first, last=last)
+        )
     return result
 
 

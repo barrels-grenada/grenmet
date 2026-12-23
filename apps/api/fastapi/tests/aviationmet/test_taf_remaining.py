@@ -1,0 +1,141 @@
+"""What an amendment keeps of the forecast it amends (#4102)."""
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+
+from src.aviationmet.rendering_taf import render_forecast
+from src.aviationmet.schemas_taf import TafForecast
+from src.aviationmet.taf_remaining import remaining
+from src.iwxxm import taf as taf_reader
+from src.iwxxm.aviation_rules import validate_aviation
+
+#: The TAF of 06Z is amended at 10:37.
+BEGIN = datetime(2026, 12, 23, 6, tzinfo=UTC)
+AMENDED = datetime(2026, 12, 23, 10, 37, tzinfo=UTC)
+#: As the table stores it.
+STORED_START = AMENDED.replace(tzinfo=None)
+FEW = [{"amount": "FEW", "height_ft": 2000}]
+LOW = [{"amount": "BKN", "height_ft": 800}]
+FAIR = {
+    "wind_direction_deg": 90,
+    "wind_speed_kt": 12,
+    "gust_kt": 24,
+    "visibility_m": 9999,
+    "clouds": FEW,
+}
+SHOWER = {"visibility_m": 4000, "weather": ["SHRA"]}
+TURN = {"wind_direction_deg": 130, "wind_speed_kt": 18}
+
+
+def _group(kind: str, begins: float, ends: float | None, **says: Any) -> dict[str, Any]:
+    """A change group, its times in hours UTC of the 23rd."""
+    day = BEGIN.replace(hour=0)
+    times = {"from_time": day + timedelta(hours=begins)}
+    if ends is not None:
+        times["to_time"] = day + timedelta(hours=ends)
+    return {"indicator": kind, **times, **says}
+
+
+def _stored(base: dict[str, Any], *changes: dict[str, Any]) -> dict[str, Any]:
+    whole = TafForecast.model_validate({"base": base, "changes": list(changes)})
+    return whole.model_dump(mode="json")
+
+
+@pytest.mark.parametrize(
+    ("base", "changes", "left"),
+    [
+        pytest.param(
+            FAIR,
+            [
+                _group("TEMPO", 7, 9, **SHOWER),
+                _group("PROB30", 8, 10, **SHOWER),
+                _group("TEMPO", 13, 15, **SHOWER),
+            ],
+            "09012G24KT 9999 FEW020 TEMPO 2313/2315 4000 SHRA",
+            id="a TEMPO or PROB that is over is left out",
+        ),
+        pytest.param(
+            FAIR,
+            [_group("TEMPO", 8, 12, **SHOWER), _group("BECMG", 10, 11, **TURN)],
+            "09012G24KT 9999 FEW020 TEMPO 2310/2312 4000 SHRA BECMG 2310/2311 13018KT",
+            id="a group under way begins with the amendment",
+        ),
+        pytest.param(
+            FAIR,
+            [
+                _group("BECMG", 7, 8, **SHOWER, clouds=LOW),
+                _group("BECMG", 8, 10, **TURN, weather=["NSW"]),
+            ],
+            "13018KT 4000 BKN008",
+            id="a BECMG that is complete is the prevailing forecast",
+        ),
+        pytest.param(
+            {**FAIR, **SHOWER},
+            [
+                _group("TEMPO", 8, 14, visibility_m=1500),
+                _group("PROB30", 10, 14, visibility_m=800),
+                _group("FM", 10, None, **TURN, visibility_m=9999, clouds=FEW),
+                _group("TEMPO", 12, 14, **SHOWER),
+                _group("FM", 11, None, **FAIR),
+            ],
+            "13018KT 9999 FEW020 TEMPO 2312/2314 4000 SHRA FM231100 09012G24KT 9999 FEW020",
+            id="an FM that has begun ends what is written before it",
+        ),
+        pytest.param(
+            {"wind_speed_kt": 3, "cavok": True},
+            [_group("BECMG", 7, 8, **TURN), _group("BECMG", 8, 9, visibility_m=6000)],
+            "13018KT 6000 NSC",
+            id="CAVOK ends where a part of it changes",
+        ),
+        pytest.param(
+            {**FAIR, **SHOWER, "clouds": LOW},
+            [_group("BECMG", 7, 8, weather=["NSC"])],
+            "09012G24KT 4000 SHRA NSC",
+            id="NSC speaks of the cloud and not of the weather",
+        ),
+        pytest.param(
+            {**FAIR, **SHOWER},
+            [_group("BECMG", 7, 8, cavok=True)],
+            "09012G24KT CAVOK",
+            id="CAVOK ends weather and cloud",
+        ),
+        pytest.param(
+            {**FAIR, "weather": ["NSC"], "clouds": []},
+            [_group("BECMG", 7, 8, weather=["-RA", "BR", "FU"])],
+            "09012G24KT 9999 -RA BR FU",
+            id="never more than three codes, or the TAF could not be read again",
+        ),
+    ],
+)
+def test_the_copy_says_what_the_taf_said_for_the_hours_left(
+    base: dict[str, Any], changes: list[dict[str, Any]], left: str
+) -> None:
+    copy = TafForecast.model_validate(remaining(_stored(base, *changes), STORED_START))
+    text = " ".join(render_forecast(copy))
+    assert text == left
+    # The reader behind the IWXXM document takes it.
+    taf_reader.parse(f"TAF AMD TGPY 231037Z 2310/2406 {text}=", AMENDED)
+
+
+def test_a_forecast_with_nothing_over_stays_as_it_was_stored() -> None:
+    stored = _stored(FAIR, _group("TEMPO", 10, 12, **SHOWER))
+    assert remaining(stored, STORED_START) is stored
+    assert remaining(stored, BEGIN.replace(tzinfo=None)) is stored
+
+
+def test_the_coding_check_names_a_group_that_is_over() -> None:
+    """For a draft that was made before the copy left such a group out."""
+    found = validate_aviation(
+        "TAF",
+        "TGPY",
+        "TAF AMD TGPY 231037Z 2310/2406 09012KT 9999 FEW020 TEMPO 2307/2309 4000 SHRA=",
+        issued_at=AMENDED,
+        valid_from=AMENDED,
+        valid_to=AMENDED.replace(day=24, hour=6, minute=0),
+    )
+    outside = [issue for issue in found if issue.code == "change_outside"]
+    assert [(issue.severity, issue.group) for issue in outside] == [
+        ("error", "2307/2309")
+    ]

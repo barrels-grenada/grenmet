@@ -36,7 +36,7 @@ forecaster. The route gives one whole calendar month, once its last TAF has ende
 scores of December are there from 06 UTC on 2 January. A month needs at least 10 TAFs that a
 report can be held against, one start hour needs as many of every start hour that was used,
 and an element with fewer than 10 TAFs behind it has no result (0 hours, no rates). The least
-of 10 holds for each element and start hour. The gust
+of 10 holds for each element, start hour and choice of groups. The gust
 speed, and what became of the hours in which a TEMPO was justified or the weather of a PROB was
 seen, need 10 TAFs of their own.
 Anything else is refused (422). The owner decides whether anyone may see more than that,

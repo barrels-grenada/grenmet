@@ -89,6 +89,12 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
   and archives the CNL row. A cancelled TAF that has not ended can be amended: the AMD supersedes
   the CNL and has no `delta`. No expiry job, no integration events.
+- **What an amendment takes over** (`taf_remaining.py`): the forecast for the hours that are left. A
+  TEMPO or PROB that is over is left out, a complete BECMG or FM goes into the base, a group under
+  way begins with the amendment; the IWXXM reader refuses a group that begins before its message.
+- **Never past a newer TAF** (`taf_in_force.stands`): issuing an AMD, amending and cancelling are 409
+  once another TAF for that aerodrome and end of validity was issued later. The three take one
+  advisory lock per organisation before any row (`_one_at_a_time`); keep that order.
 - **In force** (`taf_in_force.py`, the only place that decides it): messages with one `valid_to` are one TAF in its versions, begun 24 h before that end; in force is the begun one that ends last, in the version issued last, and a CNL there means none. The desk has the same rule (`placesOf`); both read the cases in `tests/fixtures/taf_in_force.json`, so change the table first.
 - **Coding findings** (`service_taf.findings_of`, #4102): a draft or checked TAF carries `findings`, what the platform's coding rules say about its text; null for any other TAF. Advice only: no finding, and no fault in the rules, may stop a check or an issue.
 - **Text form**: a period that ends at midnight ends at hour 24 (`1800/1824`); TEMPO, BECMG and PROB times are whole hours, checked on input only so that a stored TAF stays readable; a cancellation reads `TAF AMD <icao> ... CNL` (rows issued before 23 Dec 2026 read `TAF CNL <icao> ...`).

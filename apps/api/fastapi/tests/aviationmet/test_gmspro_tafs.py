@@ -45,8 +45,9 @@ async def _reader(db: AsyncSession) -> tuple[User, str]:
 
 
 async def _begin(db: AsyncSession) -> None:
-    """Six hours on: the routine TAF issued for the next start has begun."""
-    earlier = timedelta(hours=6)
+    """Seven hours on: the routine TAF issued for the next start has begun. That start is
+    up to six hours and a minute ahead (``_routine_start``), so six would not do."""
+    earlier = timedelta(hours=7)
     await db.execute(
         update(Taf).values(
             valid_from=Taf.valid_from - earlier, valid_to=Taf.valid_to - earlier

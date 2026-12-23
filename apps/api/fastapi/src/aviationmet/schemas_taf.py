@@ -33,7 +33,7 @@ def _is_weather(code: str) -> bool:
     return code in {"NSW", "NSC"} or is_weather(code)
 
 
-def _hour(moment: datetime) -> datetime:
+def hour_of(moment: datetime) -> datetime:
     """The hour a time lies in, UTC: a zone can be half an hour out."""
     if moment.tzinfo is not None:
         moment = moment.astimezone(UTC)
@@ -162,8 +162,11 @@ class TafFields(BaseModel):
             begins, ends = self.valid_from, change.to_time or change.from_time
             if change.to_time is not None:
                 # Its text gives hours only, so it may begin in the hour the TAF begins.
-                begins = _hour(begins)
-                if (_hour(change.from_time), _hour(ends)) != (change.from_time, ends):
+                begins = hour_of(begins)
+                if (hour_of(change.from_time), hour_of(ends)) != (
+                    change.from_time,
+                    ends,
+                ):
                     raise ValueError("TEMPO, BECMG and PROB times are whole hours")
             if not begins <= change.from_time < self.valid_to or ends > self.valid_to:
                 raise ValueError("A change group must lie inside the TAF's validity")

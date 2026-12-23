@@ -234,7 +234,7 @@ def measure(
                 (
                     i
                     for i, group in enumerate(changes)
-                    if group.start <= slot < group.end and _states(element, group.group)
+                    if group.start <= slot < group.end and states(element, group.group)
                 ),
                 None,
             )
@@ -258,7 +258,8 @@ def measure(
             total.right += time.credit()
 
 
-def _states(element: AccuracyElement, group: Group) -> bool:
+def states(element: AccuracyElement, group: Group) -> bool:
+    """Whether a group says something about an element."""
     exact: Exact = group.exact
     if element in (AccuracyElement.WIND_DIRECTION, AccuracyElement.WIND_SPEED):
         return group.wind is not None

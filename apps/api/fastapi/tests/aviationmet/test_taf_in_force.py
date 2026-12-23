@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import aerodrome_reports
@@ -21,7 +21,15 @@ from src.database import async_session_factory
 from src.utils.datetime import utc_now
 from tests.auth.test_session_reuse import wait_until_blocked_by
 from tests.aviationmet.test_gmspro_tafs import _get
-from tests.aviationmet.test_taf import TAFS, _body, _check, _issue
+from tests.aviationmet.test_taf import (
+    TAFS,
+    _body,
+    _check,
+    _draft,
+    _issue,
+    _issued,
+    _routine_start,
+)
 from tests.aviationmet.test_warning_routes import World, _world
 
 pytestmark = pytest.mark.asyncio
@@ -108,16 +116,27 @@ async def test_gms_pro_and_the_public_page_show_the_taf_in_force(
 
 
 async def _running(db: AsyncSession, world: World) -> Taf:
-    """An issued TAF whose validity began two hours ago."""
+    """An issued TAF whose validity began two hours ago. Of its two TEMPO groups one is
+    over and one is still to come."""
     now = utc_now().replace(minute=0, second=0, microsecond=0)
-    forecast = TafForecast.model_validate(_body()["forecast"])
+    body = _body()["forecast"]
+    tempo = body["changes"][0]
+    body["changes"] = [
+        {
+            **tempo,
+            "from_time": f"{now + timedelta(hours=begins):%Y-%m-%dT%H}:00:00Z",
+            "to_time": f"{now + timedelta(hours=begins + 2):%Y-%m-%dT%H}:00:00Z",
+        }
+        for begins in (-2, 6)
+    ]
+    forecast = TafForecast.model_validate(body)
     taf = Taf(
         organisation_id=world.org_id,
         message_type="TAF",
         aerodrome="TGPY",
         valid_from=now - timedelta(hours=2),
         valid_to=now + timedelta(hours=22),
-        forecast=forecast.model_copy(update={"changes": []}).model_dump(mode="json"),
+        forecast=forecast.model_dump(mode="json"),
         status="issued",
         drafted_by=world.forecaster.id,
         checked_by=world.checker.id,
@@ -156,6 +175,8 @@ async def test_a_cancelled_taf_can_be_amended_and_is_in_force_again(
     assert (draft["message_type"], draft["status"]) == ("AMD", "draft")
     assert draft["supersedes_id"] == cnl.json()["id"]
     assert draft["forecast"]["base"]["wind_speed_kt"] == 12
+    # The TEMPO that is over is not taken along, the one still to come is.
+    assert draft["forecast"]["changes"] == taf.forecast["changes"][1:]
     # One at a time, as for every TAF, and nothing changes before it is issued.
     again = await async_client.post(
         f"{TAFS}/{taf.id}/amend", headers=forecaster, json=reason
@@ -170,6 +191,10 @@ async def test_a_cancelled_taf_can_be_amended_and_is_in_force_again(
     assert issued.json()["delta"] is None
     assert issued.json()["text"].startswith("TAF AMD TGPY ")
     assert await in_force() == [draft["id"]]
+    document = await async_client.get(
+        f"{TAFS}/{draft['id']}/iwxxm", headers=world.h(world.forecaster)
+    )
+    assert document.json()["xml"], document.json()["errors"]
     # The cancellation is history now, and so is the TAF it cancelled.
     late = await async_client.post(
         f"{TAFS}/{taf.id}/amend", headers=forecaster, json=reason
@@ -215,3 +240,92 @@ async def test_two_forecasters_amend_a_cancelled_taf_at_once_and_one_wins(
         select(Taf.id, Taf.supersedes_id).where(Taf.message_type == "AMD")
     )
     assert drafts.all() == [(made.id, cnl.json()["id"])]
+
+
+NEWER = "A newer TAF was issued for this period"
+
+
+@pytest.mark.parametrize("cancelled", [True, False])
+async def test_a_taf_issued_since_is_not_replaced_by_an_older_one(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, cancelled: bool
+) -> None:
+    """The first TAF is cancelled or not and its amendment is drafted; then another person
+    issues a new TAF for the same period."""
+    world = await _world(db_async)
+    forecaster, reason = world.h(world.forecaster), {"reason": "Runway open"}
+    old = await _issued(async_client, world)
+    if cancelled:
+        cnl = await async_client.post(
+            f"{TAFS}/{old}/cancel", headers=forecaster, json=reason
+        )
+        assert cnl.status_code == 201, cnl.text
+    draft = await async_client.post(
+        f"{TAFS}/{old}/amend", headers=forecaster, json=reason
+    )
+    assert draft.status_code == 201, draft.text
+    assert (await _check(async_client, world, draft.json()["id"])).status_code == 200
+    new = await _issued(async_client, world)
+
+    async def refused(action: str, taf_id: str) -> None:
+        answer = await async_client.post(
+            f"{TAFS}/{taf_id}/{action}", headers=forecaster, json=reason
+        )
+        assert answer.status_code == 409, answer.text
+        assert NEWER in answer.json()["detail"]
+
+    await refused("issue", draft.json()["id"])
+    if not cancelled:
+        # A cancellation would be the newest message, and no TAF in force.
+        await refused("cancel", old)
+    begun = _routine_start() + timedelta(hours=1)
+
+    async def in_force() -> list[str]:
+        found = await taf_in_force.in_force(
+            db_async, organisation_id=world.org_id, now=begun
+        )
+        return [taf.id for taf in found]
+
+    assert await in_force() == [new]
+    # The new one can be amended, and then no amendment of the old one can be begun.
+    amended = await async_client.post(
+        f"{TAFS}/{new}/amend", headers=forecaster, json=reason
+    )
+    assert amended.status_code == 201, amended.text
+    await db_async.execute(
+        update(Taf).where(Taf.id == draft.json()["id"]).values(status="discarded")
+    )
+    await db_async.commit()
+    await refused("amend", old)
+    assert await in_force() == [new]
+
+
+async def test_an_amendment_waits_for_a_new_taf_that_is_being_issued(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Two people press Issue at the same moment. The new TAF is a row that the amendment
+    does not know, so the row locks alone would let both pass."""
+    world = await _world(db_async)
+    old = await _issued(async_client, world)
+    draft = await async_client.post(
+        f"{TAFS}/{old}/amend",
+        headers=world.h(world.forecaster),
+        json={"reason": "Wind stronger"},
+    )
+    new = str((await _draft(async_client, world))["id"])
+    for taf_id in (draft.json()["id"], new):
+        assert (await _check(async_client, world, taf_id)).status_code == 200
+    async with async_session_factory() as first:
+        await service_taf.issue_taf(
+            first,
+            organisation_id=world.org_id,
+            taf_id=new,
+            actor=world.other_forecaster,
+        )
+        pid = await first.scalar(select(func.pg_backend_pid()))
+        assert pid is not None
+        second = asyncio.create_task(_issue(async_client, world, draft.json()["id"]))
+        await asyncio.wait_for(wait_until_blocked_by(db_async, pid), timeout=15)
+        await first.commit()
+    refused = await asyncio.wait_for(second, timeout=15)
+    assert refused.status_code == 409, refused.text
+    assert NEWER in refused.json()["detail"]

@@ -108242,7 +108242,7 @@
           "aviationmet"
         ],
         "summary": "Issue a checked TAF",
-        "description": "Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta.",
+        "description": "Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta. An AMD is refused (409) once a newer TAF was issued for the same aerodrome and period.",
         "operationId": "aviationmetIssueTaf",
         "security": [
           {
@@ -108358,7 +108358,7 @@
           "aviationmet"
         ],
         "summary": "Amend an issued TAF (AMD)",
-        "description": "Creates an AMD draft copied from the issued TAF, owned by the caller, with the reason. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued or cancelled TAF that has not ended. The amendment of a cancelled TAF replaces the cancellation.",
+        "description": "Creates an AMD draft from the issued TAF for the hours that are left, owned by the caller, with the reason: a TEMPO or PROB that is over is left out, a BECMG or FM that is complete is part of the base forecast, and a group under way begins with the amendment. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued or cancelled TAF that has not ended and that no newer TAF for the same period follows. The amendment of a cancelled TAF replaces the cancellation.",
         "operationId": "aviationmetAmendTaf",
         "security": [
           {
@@ -108484,7 +108484,7 @@
           "aviationmet"
         ],
         "summary": "Cancel an issued TAF (CNL)",
-        "description": "Withdraws an issued TAF that has not ended. Returns the CNL message, issued at once and archived; the TAF becomes `cancelled`.",
+        "description": "Withdraws an issued TAF that has not ended and that no newer TAF for the same period follows (409). Returns the CNL message, issued at once and archived; the TAF becomes `cancelled`.",
         "operationId": "aviationmetCancelTaf",
         "security": [
           {
@@ -109176,7 +109176,7 @@
           "forecast-verification"
         ],
         "summary": "TAF scores at an aerodrome",
-        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. The period is one whole calendar month by the UTC day on which validity began, by default the last whose TAFs have all ended. Amendments are not scored. A rate is null when there was nothing to count. The scores describe a month and not a single TAF: a month with fewer than 10 TAFs that a report can be held against is refused (422), one start hour is given only in a month with at least 10 TAFs of every start hour that was used, and an element with fewer than 10 TAFs behind it counts as nothing to count. More than 1000 TAFs, 20,000 METARs or 20,000 SPECIs are refused too.",
+        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. The period is one whole calendar month by the UTC day on which validity began, by default the last whose TAFs have all ended. Amendments are not scored. A rate is null when there was nothing to count. The scores describe a month and not a single TAF: a month with fewer than 10 TAFs that a report can be held against is refused (422), one start hour is given only in a month with at least 10 TAFs of every start hour that was used, and an element with fewer than 10 TAFs behind it counts as nothing to count, whichever filter is used. More than 1000 TAFs, 20,000 METARs or 20,000 SPECIs are refused too.",
         "operationId": "forecastVerificationOrgTafs",
         "security": [
           {

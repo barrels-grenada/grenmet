@@ -22,6 +22,9 @@ from src.utils.datetime import utc_now
 from .models import Taf, TafMessageType, TafStatus
 from .taf_schedule import VALIDITY
 
+#: Of the versions of one TAF the one that stands comes first.
+_STANDING_FIRST = (Taf.issued_at.desc(), Taf.id)
+
 
 async def in_force(
     session: AsyncSession,
@@ -42,9 +45,27 @@ async def in_force(
             Taf.valid_to <= now + VALIDITY,
         )
         .distinct(Taf.aerodrome)
-        .order_by(Taf.aerodrome, Taf.valid_to.desc(), Taf.issued_at.desc(), Taf.id)
+        .order_by(Taf.aerodrome, Taf.valid_to.desc(), *_STANDING_FIRST)
     )
     if aerodrome is not None:
         query = query.where(Taf.aerodrome == aerodrome)
     cnl = TafMessageType.CANCELLATION.value
     return [taf for taf in await session.scalars(query) if taf.message_type != cnl]
+
+
+async def stands(session: AsyncSession, taf: Taf) -> bool:
+    """Whether an issued message is the version that counts for its TAF. It no longer is
+    once another one for the same aerodrome and end of validity was issued after it."""
+    newest = await session.scalar(
+        select(Taf.id)
+        .where(
+            Taf.organisation_id == taf.organisation_id,
+            Taf.aerodrome == taf.aerodrome,
+            Taf.valid_to == taf.valid_to,
+            Taf.status == TafStatus.ISSUED.value,
+            Taf.issued_at.is_not(None),
+        )
+        .order_by(*_STANDING_FIRST)
+        .limit(1)
+    )
+    return newest == taf.id

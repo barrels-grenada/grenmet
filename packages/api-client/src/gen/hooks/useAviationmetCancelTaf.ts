@@ -67,7 +67,7 @@ export function aviationmetCancelTafMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/aviationmet/org/tafs/{taf_id}/cancel`
- * @description Withdraws an issued TAF that has not ended. Returns the CNL message, issued at once and archived; the TAF becomes `cancelled`.
+ * @description Withdraws an issued TAF that has not ended and that no newer TAF for the same period follows (409). Returns the CNL message, issued at once and archived; the TAF becomes `cancelled`.
  * @summary Cancel an issued TAF (CNL)
  */
 export function useAviationmetCancelTaf<TContext>(

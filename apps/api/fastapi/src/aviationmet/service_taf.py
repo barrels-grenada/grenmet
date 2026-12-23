@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -24,7 +24,7 @@ from src.iwxxm.aviation_rules import AviationIssue, validate_aviation
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
-from . import rendering_taf, taf_in_force, transitions
+from . import rendering_taf, taf_in_force, taf_remaining, transitions
 from .config import aviationmet_settings
 from .exceptions import SecondPersonError, TafNotFoundError, WarningConflictError
 from .models import Taf, TafMessageType, TafStatus
@@ -67,6 +67,24 @@ async def _require_schedule(
 def _require_not_ended(taf: Taf) -> None:
     if taf.valid_to <= utc_now():
         raise WarningConflictError("The validity period has ended")
+
+
+async def _one_at_a_time(session: AsyncSession, organisation_id: str) -> None:
+    """Issue, amend and cancel follow each other within an organisation, so that each
+    sees what stands after the one before. Taken before any row: a new TAF for the same
+    period is another row, and no row lock would hold it."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"aviationmet:taf:{organisation_id}"},
+    )
+
+
+async def _require_standing(session: AsyncSession, taf: Taf) -> None:
+    """Else the message made now, as the newest, would replace a TAF issued since."""
+    if not await taf_in_force.stands(session, taf):
+        raise WarningConflictError(
+            "A newer TAF was issued for this period. Amend or cancel that one."
+        )
 
 
 def _apply(taf: Taf, payload: TafCreate | TafUpdate) -> None:
@@ -270,6 +288,7 @@ async def check_taf(
 async def issue_taf(
     session: AsyncSession, *, organisation_id: str, taf_id: str, actor: User
 ) -> Taf:
+    await _one_at_a_time(session, organisation_id)
     taf = await get_taf(
         session, organisation_id=organisation_id, taf_id=taf_id, lock=True
     )
@@ -287,6 +306,7 @@ async def issue_taf(
             if superseded.status != TafStatus.ISSUED.value:
                 raise WarningConflictError("The TAF this amends is no longer issued")
             _require_not_ended(superseded)
+            await _require_standing(session, superseded)
     transitions.issue_taf(
         taf,
         actor_id=actor.id,
@@ -310,11 +330,13 @@ async def amend_taf(
     actor: User,
     reason: str,
 ) -> Taf:
-    """Draft an AMD of an issued TAF: a copy that supersedes it once issued. The
-    copy goes through the check and issue like any draft (two-person rule).
+    """Draft an AMD of an issued TAF: a copy, for the hours that are left, that
+    supersedes it once issued. The copy goes through the check and issue like any draft
+    (two-person rule).
 
     A cancelled TAF too, or its aerodrome would have none until the next routine one:
     the copy then supersedes the cancellation."""
+    await _one_at_a_time(session, organisation_id)
     old = await get_taf(
         session, organisation_id=organisation_id, taf_id=taf_id, lock=True
     )
@@ -326,6 +348,7 @@ async def amend_taf(
     if old.status != TafStatus.ISSUED.value:
         raise WarningConflictError("Only an issued TAF can be amended")
     _require_not_ended(old)
+    await _require_standing(session, old)
     open_one = await session.scalar(
         select(Taf.id).where(
             Taf.supersedes_id == old.id,
@@ -346,7 +369,7 @@ async def amend_taf(
         aerodrome=old.aerodrome,
         valid_from=start,
         valid_to=old.valid_to,
-        forecast=forecast,
+        forecast=taf_remaining.remaining(forecast, start),
     )
     _require_window(taf)
     session.add(taf)
@@ -377,6 +400,7 @@ async def cancel_taf(
     reason: str,
 ) -> Taf:
     """Withdraw an issued TAF. Returns the CNL message (issued, archived)."""
+    await _one_at_a_time(session, organisation_id)
     old = await get_taf(
         session, organisation_id=organisation_id, taf_id=taf_id, lock=True
     )
@@ -384,6 +408,7 @@ async def cancel_taf(
         raise WarningConflictError("A cancellation cannot be cancelled")
     if old.status == TafStatus.ISSUED.value:
         _require_not_ended(old)
+        await _require_standing(session, old)
     cnl = transitions.cancel_taf(old, actor_id=actor.id, reason=reason)
     session.add(cnl)
     await session.flush()

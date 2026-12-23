@@ -91,6 +91,13 @@ export function AdminAccountActions({
     else setFailure(described);
   }
 
+  /** The result, in the section or, when that is gone, in a toast. */
+  function tell(text: string, warning = false) {
+    if (!stepUp.isGone()) setNotice({ text, warning });
+    else if (warning) toast.error(`${user.email}: ${text}`);
+    else toast.success(`${user.email}: ${text}`);
+  }
+
   async function submitActivate(afterStepUp = false) {
     setFailure(null);
     try {
@@ -103,13 +110,11 @@ export function AdminAccountActions({
           path: { user_id: user.id },
         }),
       });
-      setNotice({
-        text:
-          result.admin_activated || result.email_verified
-            ? "Account is activated: staff roles and organisation membership can be granted. If it already was, nothing changed. This use was recorded."
-            : "The request was accepted, but the account does not show as activated yet. Refresh and check its state.",
-        warning: false,
-      });
+      tell(
+        result.admin_activated || result.email_verified
+          ? "Account is activated: staff roles and organisation membership can be granted. If it already was, nothing changed. This use was recorded."
+          : "The request was accepted, but the account does not show as activated yet. Refresh and check its state."
+      );
       setMode(null);
     } catch (error) {
       if (isStepUpRequired(error)) {
@@ -139,17 +144,13 @@ export function AdminAccountActions({
         path: { user_id: user.id },
         body: { reason: trimmed },
       });
-      setNotice(
-        result.delivered
-          ? {
-              text: `Verification email sent to ${user.email}.`,
-              warning: false,
-            }
-          : {
-              text: "The mail could not be sent. Check the mail settings, then try again.",
-              warning: true,
-            }
-      );
+      if (result.delivered) tell(`Verification email sent to ${user.email}.`);
+      else {
+        tell(
+          "The mail could not be sent. Check the mail settings, then try again.",
+          true
+        );
+      }
       setMode(null);
     } catch (error) {
       fail(error);

@@ -47,7 +47,9 @@ import {
 import { Search } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { TableSkeleton } from "@/components/data-table/table-skeleton";
+import type { Pages } from "@/lib/read-pages";
 import { AddStaffDialog } from "./add-staff-dialog";
 import { CreateAccountDialog } from "./create-account-dialog";
 import { CreateUserDialog } from "./create-user-dialog";
@@ -137,28 +139,38 @@ function UsersLoadError({
 /**
  * Manage for one person, started from a row. A row can leave the table meanwhile: by a
  * filter, by another page, or when the list is read again only in part. The dialog belongs
- * to the page, so it stays open, and what it says stays too.
+ * to the page, so it stays open, and what it says stays too. It closes when the whole list
+ * comes without the person: they are gone, or not in the care of this manager any more.
  */
 function useManage({
+  list,
   roles,
   rolesIncomplete,
-  users,
 }: {
+  list: Pages<UserPublic> | undefined;
   roles: RolePublic[];
   rolesIncomplete: boolean;
-  users: UserPublic[] | undefined;
 }) {
   const [person, setPerson] = useState<UserPublic | null>(null);
   const [open, setOpen] = useState(false);
   // What the list says now, or what it said last.
-  const listed = person && users?.find((user) => user.id === person.id);
+  const listed = person && list?.items.find((user) => user.id === person.id);
   if (listed && listed !== person) setPerson(listed);
+  const lost = open && list?.gap === null && !listed ? person : null;
+  useEffect(() => {
+    if (!lost) return;
+    setOpen(false);
+    toast.info(
+      `${lost.username} is not in your staff list any more, so Manage was closed.`,
+      { id: "manage-closed" }
+    );
+  }, [lost]);
   return {
     dialog: person && (
       <ManageUserDialog
         key={person.id}
         onOpenChange={setOpen}
-        open={open}
+        open={open && !lost}
         roles={roles}
         rolesIncomplete={rolesIncomplete}
         user={person}
@@ -190,11 +202,7 @@ export function UsersManager() {
     [usersQuery.data, roles, assignmentsQuery.data]
   );
 
-  const manage = useManage({
-    roles,
-    rolesIncomplete,
-    users: usersQuery.data?.items,
-  });
+  const manage = useManage({ list: usersQuery.data, roles, rolesIncomplete });
 
   const [rowSelection, setRowSelection] = useState({});
   const [sorting, setSorting] = useState<SortingState>([

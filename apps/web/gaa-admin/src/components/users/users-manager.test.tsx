@@ -895,6 +895,39 @@ it("shows the new state of an account when the list cannot be read again", async
   expect(within(table).getAllByText("Deactivated")).toHaveLength(2);
 });
 
+it("closes Manage, and says why, when the whole list comes without its person", async () => {
+  const said = vi.spyOn(toast, "info");
+  said.mockClear();
+  let moved = false;
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, () =>
+      HttpResponse.json(
+        moved ? { ...USERS, count: 2, data: USERS.data.slice(1) } : USERS
+      )
+    ),
+    http.patch(`${BASE}/api/v1/hr/employment/:id`, () => {
+      // Into a department that this manager does not have.
+      moved = true;
+      return HttpResponse.json({});
+    })
+  );
+  renderUsers();
+  const table = await screen.findByRole("table");
+  const manage = await openManageDialog(table);
+  fireEvent.change(await manage.findByLabelText("Position"), {
+    target: { value: "Forecaster" },
+  });
+  fireEvent.click(manage.getByRole("button", { name: "Save employment" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(said).toHaveBeenCalledExactlyOnceWith(
+    "gexample07 is not in your staff list any more, so Manage was closed.",
+    { id: "manage-closed" }
+  );
+  // The next person can be opened as always.
+  const next = await openManageDialog(table);
+  expect(await next.findByLabelText("Position")).toBeVisible();
+});
+
 it("shows the new state of an account that the list does not bring any more", async () => {
   let working = true;
   serveMany(() => working);

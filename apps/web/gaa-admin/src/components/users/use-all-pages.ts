@@ -31,7 +31,7 @@ export function rememberUser(queryClient: QueryClient, changed: UserPublic) {
       user.id === changed.id ? changed : user
     );
     if (!items.includes(changed)) items.push(changed);
-    return { ...list, items };
+    return { ...list, items, total: Math.max(list.total, items.length) };
   });
 }
 

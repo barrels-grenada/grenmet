@@ -54,12 +54,15 @@ class RunStatus(str, Enum):
     SCHEDULED = "scheduled"
     UNDER_WAY = "under_way"
     ENDED = "ended"
+    CANCELLED = "cancelled"
 
 
 class RunStepKind(str, Enum):
     START = "start"
     STOP = "stop"
     END = "end"
+    UNDO = "undo"
+    REOPEN = "reopen"
 
 
 def _pg_enum(enum: type[Enum], name: str) -> ENUM:
@@ -197,6 +200,11 @@ class Run(TransportModel):
     assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_by: Mapped[UUID | None]
+    cancel_reason: Mapped[str | None] = mapped_column(Text)
+    handled_by: Mapped[UUID | None]
+    handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RunStep(TransportModel):
@@ -225,7 +233,9 @@ class RunStopArrival(TransportModel):
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"), primary_key=True)
     stop_sequence: Mapped[int] = mapped_column(primary_key=True)
     stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
+    #: The server's time. ``pressed_at`` is the phone's, kept when believable.
     reached_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    pressed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class CheckIn(TransportModel):
@@ -236,3 +246,15 @@ class CheckIn(TransportModel):
     rider_user_id: Mapped[UUID] = mapped_column(primary_key=True)
     stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
     checked_in_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class RiderStop(TransportModel):
+    """Personal data: where a rider catches the bus. The rider can clear it."""
+
+    __tablename__ = "rider_stops"
+    rider_user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
+    direction: Mapped[TransportDirection] = mapped_column(
+        _pg_enum(TransportDirection, "bus_direction")
+    )
+    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

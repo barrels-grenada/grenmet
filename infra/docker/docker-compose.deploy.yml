@@ -286,6 +286,8 @@ services:
       # Janitor cleaners' app (ADR-0079, #2891): janitor.barrels.gd in production,
       # janitor.staging.barrels.gd on staging (the organisation is a path on it).
       JANITOR_APP_URL: https://janitor.${BASE_DOMAIN}
+      # Bus app for drivers and riders (ADR-0079, #2894).
+      BUS_APP_URL: https://bus.${BASE_DOMAIN}
       RESEND_API_KEY: ${RESEND_API_KEY}
       # Optional integrations (2026-10-18); empty values fall back to defaults.
       MBIA_CONTACT_RECIPIENT: ${MBIA_CONTACT_RECIPIENT:-}

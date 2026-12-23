@@ -25,4 +25,8 @@ export const checkInViewSchema = z.object({
    * Checkedinat
    */
   checkedInAt: z.iso.datetime(),
+  /**
+   * Undountil
+   */
+  undoUntil: z.iso.datetime(),
 });

@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,8 +19,10 @@ from alembic import command
 from src import integration_events
 from src.auth.models import Role, User
 from src.auth.permissions import seed_permissions_and_roles_async
+from src.auth.utils import create_access_token
 from src.hr.roster.models import PublicHoliday
 from src.main import app
+from src.transport import database, jobs
 from src.transport.config import transport_settings
 from src.transport.dependencies import get_session
 from src.transport.runs import service, transitions
@@ -262,6 +264,12 @@ def test_the_state_table() -> None:
         "mark_stop": (["scheduled", "under_way"], "under_way"),
         "record_late_stop": (["ended"], "ended"),
         "end": (["scheduled", "under_way"], "ended"),
+        "unmark_stop": (["under_way"], "under_way"),
+        "unmark_late_stop": (["ended"], "ended"),
+        "unstart": (["under_way"], "scheduled"),
+        "reopen": (["ended"], "under_way"),
+        "reopen_unstarted": (["ended"], "scheduled"),
+        "cancel": (["scheduled", "under_way"], "cancelled"),
     }
 
 
@@ -449,6 +457,9 @@ async def test_a_night_run_past_midnight_in_grenada_time(
     ).json()["runs"]
     assert (run, TUESDAY) in [(r["runId"], r["serviceDate"]) for r in open_runs]
     assert (await world.step(run, "end")).json()["run"]["status"] == "ended"
+    # Listed while it can still be opened again, then gone.
+    assert [r["runId"] for r in await world.mine()] == [run]
+    clock["now"] = at("2026-03-11T00:26")
     assert await world.mine() == []
 
     # Two days on, the run can no longer be marked.
@@ -598,3 +609,466 @@ async def test_an_unavailable_transport_database_is_503(
     monkeypatch.setattr("src.transport.database.create_session", lambda: None)
     response = await world.client.get(f"{ME}/runs", headers=headers_for(world.driver))
     assert response.status_code == 503
+
+
+def app_headers(user: User, app_key: str = "bus") -> dict[str, str]:
+    token = create_access_token(user.id, timedelta(minutes=5), app=app_key)
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def _bus_member(db: AsyncSession, user: User) -> None:
+    role = await db.scalar(select(Role).where(Role.name == "bus-member"))
+    assert role is not None
+    await db.refresh(user, ["roles"])
+    user.roles.append(role)
+    await db.commit()
+
+
+async def test_the_bus_app_sign_in_reaches_the_driver_and_rider_routes(
+    world: World, clock: dict[str, datetime], db_async: AsyncSession
+) -> None:
+    run = await world.run(1)
+    await _bus_member(db_async, world.driver)
+    await _bus_member(db_async, world.rider)
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    client = world.client
+
+    mine = await client.get(f"{ME}/runs", headers=app_headers(world.driver))
+    assert [r["runId"] for r in mine.json()["runs"]] == [run]
+    step = await client.post(
+        f"{ME}/run-steps",
+        json={"runId": run, "step": "start", "deviceTime": "2026-03-10T14:45:00Z"},
+        headers=app_headers(world.driver) | {"Idempotency-Key": "app-start"},
+    )
+    assert step.status_code == 200, step.text
+    rider = app_headers(world.rider)
+    assert (
+        await client.get(f"{ME}/stops/1/next-bus", headers=rider)
+    ).status_code == 200
+    checked = await client.post(
+        f"{ME}/check-ins",
+        json={"tripId": 1, "serviceDate": TUESDAY, "stopId": 1},
+        headers=rider,
+    )
+    assert checked.status_code == 200, checked.text
+    # The app's sign-in adds no permission: a rider is not a driver.
+    assert (await client.get(f"{ME}/runs", headers=rider)).status_code == 403
+
+
+async def test_the_bus_app_sign_in_reaches_nothing_else(
+    world: World, db_async: AsyncSession
+) -> None:
+    for user in (world.office, world.driver, world.viewer):
+        await _bus_member(db_async, user)
+    client = world.client
+    office = app_headers(world.office)
+    for path in (f"{ADMIN}/runs", "/api/v1/transport/access"):
+        assert (await client.get(path, headers=office)).status_code == 401
+    assignment = await client.put(
+        f"{ADMIN}/run-drivers",
+        json={
+            "tripId": 1,
+            "serviceDate": TUESDAY,
+            "driverUserId": str(world.driver.id),
+        },
+        headers=office,
+    )
+    assert assignment.status_code == 401
+    # Another app's session, and a member who lost the app, are refused.
+    other = app_headers(world.driver, "janitor")
+    assert (await client.get(f"{ME}/runs", headers=other)).status_code == 401
+    stranger = app_headers(world.rider)
+    assert (
+        await client.get(f"{ME}/stops/1/next-bus", headers=stranger)
+    ).status_code == 401
+
+
+async def test_only_the_last_stop_mark_is_undone_and_only_for_a_short_time(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+    clock["now"] = at(f"{TUESDAY}T11:00")
+    first = (await world.step(run, "stop", 1)).json()["run"]
+    assert (first["status"], first["undoStopSequence"]) == ("under_way", 1)
+    assert instant(first["undoStopUntil"]) == at(f"{TUESDAY}T11:05")
+    clock["now"] = at(f"{TUESDAY}T11:01")
+    await world.step(run, "stop", 2)
+    assert (await world.step(run, "undo", 1)).status_code == 409
+    assert (await world.step(run, "undo", 3)).json()["applied"] is False
+    theirs = await world.step(run, "undo", 2, user=world.other_driver)
+    assert theirs.status_code == 404
+
+    undone = (await world.step(run, "undo", 2)).json()
+    assert undone["applied"] is True
+    assert undone["run"]["status"] == "under_way"
+    assert undone["run"]["stops"][1]["reachedAt"] is None
+
+    clock["now"] = at(f"{TUESDAY}T11:06")
+    assert (await world.step(run, "undo", 1)).status_code == 409
+    clock["now"] = at(f"{TUESDAY}T11:05")
+    # The mark had started the run, so undoing it takes the start back too.
+    back = (await world.step(run, "undo", 1)).json()["run"]
+    assert (back["status"], back["startedAt"]) == ("scheduled", None)
+    assert (await world.step(run, "undo", 1)).json()["applied"] is False
+
+
+async def test_undoing_a_mark_keeps_a_run_that_was_started(world: World) -> None:
+    run = await world.run(1)
+    await world.step(run, "start")
+    await world.step(run, "stop", 1)
+    back = (await world.step(run, "undo", 1)).json()["run"]
+    assert back["status"] == "under_way"
+    assert back["startedAt"] is not None
+
+
+async def test_an_ended_run_opens_again_for_a_short_time(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+    clock["now"] = at(f"{TUESDAY}T11:00")
+    assert (await world.step(run, "reopen")).json()["applied"] is False
+    await world.step(run, "start")
+    ended = (await world.step(run, "end")).json()["run"]
+    assert instant(ended["reopenUntil"]) == at(f"{TUESDAY}T11:05")
+    refused = await world.step(run, "reopen", user=world.rider)
+    assert refused.status_code == 403
+    opened = (await world.step(run, "reopen")).json()["run"]
+    assert (opened["status"], opened["endedAt"]) == ("under_way", None)
+    assert opened["startedAt"] == ended["startedAt"]
+
+    await world.step(run, "end")
+    clock["now"] = at(f"{TUESDAY}T11:06")
+    assert (await world.step(run, "reopen")).status_code == 409
+    assert (await world.board())[1]["status"] == "ended"
+
+
+async def test_a_run_ended_before_it_started_opens_as_scheduled(world: World) -> None:
+    run = await world.run(1)
+    await world.step(run, "end")
+    opened = (await world.step(run, "reopen")).json()["run"]
+    assert (opened["status"], opened["startedAt"]) == ("scheduled", None)
+
+
+async def test_a_night_run_ended_just_before_midnight_can_be_opened_after_it(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(4)
+    clock["now"] = at(f"{TUESDAY}T23:58")
+    await world.step(run, "end")
+    clock["now"] = at("2026-03-11T00:01")
+    assert [r["runId"] for r in await world.mine()] == [run]
+    assert (await world.step(run, "reopen")).json()["applied"] is True
+
+
+async def _cancel(
+    world: World, trip: int, user: User | None = None, **body: Any
+) -> httpx.Response:
+    return await world.client.put(
+        f"{ADMIN}/run-cancellations",
+        json={
+            "tripId": trip,
+            "serviceDate": TUESDAY,
+            "reason": "Bus broke down",
+            **body,
+        },
+        headers=headers_for(user or world.office),
+    )
+
+
+async def test_the_office_cancels_a_run_with_a_reason(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+    for user in (world.driver, world.viewer, world.plain):
+        assert (await _cancel(world, 1, user=user)).status_code == 403
+    assert (await _cancel(world, 1, reason="")).status_code == 422
+    assert (await _cancel(world, 9)).status_code == 404
+    assert (await _cancel(world, 1, serviceDate="2026-06-09")).status_code == 409
+
+    cancelled = await _cancel(world, 1)
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["standing"] == "cancelled"
+    again = await _cancel(world, 1, reason="Another")
+    assert again.json()["cancelReason"] == "Bus broke down"
+
+    [mine] = await world.mine()
+    assert (mine["status"], mine["cancelReason"]) == ("cancelled", "Bus broke down")
+    for step in ("start", "end", "reopen"):
+        late = await world.step(run, step)
+        assert (late.status_code, late.json()["applied"]) == (200, False)
+    assert (await world.assign(1, driver=world.other_driver)).status_code == 409
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    assert (await world.check_in(1)).status_code == 409
+    board = await world.next_bus(2)
+    assert 1 not in [bus["tripId"] for bus in board["buses"]]
+    [gone] = board["cancelled"]
+    assert (gone["tripId"], gone["reason"]) == (1, "Bus broke down")
+
+
+async def test_an_ended_run_is_not_cancelled(world: World) -> None:
+    run = await world.run(1)
+    await world.step(run, "end")
+    assert (await _cancel(world, 1)).status_code == 409
+
+
+async def test_a_rider_takes_a_check_in_back_for_a_short_time(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    async def take_back(user: User) -> httpx.Response:
+        return await world.client.post(
+            f"{ME}/check-in-undos",
+            json={"tripId": 1, "serviceDate": TUESDAY},
+            headers=headers_for(user),
+        )
+
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    first = await world.check_in(1)
+    assert instant(first.json()["undoUntil"]) == at(f"{TUESDAY}T10:50")
+    assert (await take_back(world.plain)).status_code == 403
+    assert (await take_back(world.rider)).json()["removed"] is True
+    assert (await take_back(world.rider)).json()["removed"] is False
+    assert (await world.board())[1]["checkIns"] == 0
+
+    await world.check_in(1)
+    clock["now"] = at(f"{TUESDAY}T10:51")
+    assert (await take_back(world.rider)).status_code == 409
+    assert (await world.board())[1]["checkIns"] == 1
+
+
+async def test_a_rider_saves_one_stop_with_its_direction(
+    world: World, db_async: AsyncSession
+) -> None:
+    client = world.client
+    rider = headers_for(world.rider)
+
+    async def save(stop: int | None, direction: str | None) -> httpx.Response:
+        return await client.put(
+            f"{ME}/saved-stop",
+            json={"stopId": stop, "direction": direction},
+            headers=rider,
+        )
+
+    nothing = {"stopId": None, "stopName": None, "direction": None}
+    assert (await client.get(f"{ME}/saved-stop", headers=rider)).json() == nothing
+    assert (await save(1, "inbound")).status_code == 200
+    saved = await save(2, "outbound")
+    assert saved.json() == {"stopId": 2, "stopName": "Market", "direction": "outbound"}
+    assert (await client.get(f"{ME}/saved-stop", headers=rider)).json() == saved.json()
+    # Another person's saved stop is their own.
+    await _bus_member(db_async, world.driver)
+    other = await client.get(f"{ME}/saved-stop", headers=app_headers(world.driver))
+    assert other.status_code == 403
+    assert (await save(4, "inbound")).status_code == 404
+    assert (await save(1, None)).status_code == 422
+    assert (await save(None, None)).json() == nothing
+    for method, path in (("get", "saved-stop"), ("get", "stops")):
+        response = await client.request(
+            method, f"{ME}/{path}", headers=headers_for(world.plain)
+        )
+        assert response.status_code == 403
+    refused = await client.put(
+        f"{ME}/saved-stop",
+        json={"stopId": 1, "direction": "inbound"},
+        headers=headers_for(world.plain),
+    )
+    assert refused.status_code == 403
+
+
+async def test_the_stop_list_and_all_times_of_a_stop(world: World) -> None:
+    client = world.client
+    rider = headers_for(world.rider)
+    listed = (await client.get(f"{ME}/stops", headers=rider)).json()["stops"]
+    # Only stops of the published timetable, by name.
+    assert [s["stopName"] for s in listed] == ["Gate", "Market", "School"]
+    assert listed[0]["directions"] == ["inbound", "outbound"]
+
+    board = (await client.get(f"{ME}/stops/2/timetable", headers=rider)).json()
+    by_type = [[t["time"] for t in day["times"]] for day in board["dayTypes"]]
+    assert by_type == [["11:20", "24:15"], ["16:20"], ["08:20"]]
+    assert board["dayTypes"][2]["publicHolidays"] is True
+    assert "sunday" in board["dayTypes"][2]["days"]
+    assert board["dayTypes"][0]["times"][0]["towards"] == "School"
+
+    inbound = await client.get(
+        f"{ME}/stops/2/timetable", params={"direction": "inbound"}, headers=rider
+    )
+    assert [len(day["times"]) for day in inbound.json()["dayTypes"]] == [1, 1]
+    missing = await client.get(f"{ME}/stops/99/timetable", headers=rider)
+    assert missing.status_code == 404
+    refused = await client.get(
+        f"{ME}/stops/2/timetable", headers=headers_for(world.driver)
+    )
+    assert refused.status_code == 403
+
+
+async def test_next_bus_in_one_direction(world: World) -> None:
+    response = await world.client.get(
+        f"{ME}/stops/2/next-bus",
+        params={"direction": "outbound"},
+        headers=headers_for(world.rider),
+    )
+    assert [bus["tripId"] for bus in response.json()["buses"]] == [2, 4]
+
+
+async def test_the_office_says_who_deals_with_a_late_run(
+    world: World, clock: dict[str, datetime], db_async: AsyncSession
+) -> None:
+    second = await _person(db_async, "transport-duty-manager")
+
+    async def handle(user: User, handling: bool = True) -> httpx.Response:
+        return await world.client.put(
+            f"{ADMIN}/run-handlers",
+            json={"tripId": 1, "serviceDate": TUESDAY, "handling": handling},
+            headers=headers_for(user),
+        )
+
+    clock["now"] = at(f"{TUESDAY}T11:15")
+    for user in (world.viewer, world.driver, world.plain):
+        assert (await handle(user)).status_code == 403
+    taken = (await handle(world.office)).json()
+    assert (taken["standing"], taken["handlerUserId"]) == ("late", str(world.office.id))
+    assert instant(taken["handledAt"]) == at(f"{TUESDAY}T11:15")
+    # Someone else cannot take another's name off, but can take the run over.
+    kept = (await handle(second, False)).json()
+    assert kept["handlerUserId"] == str(world.office.id)
+    assert (await handle(second)).json()["handlerUserId"] == str(second.id)
+    assert (await handle(second, False)).json()["handlerUserId"] is None
+    assert (await world.board())[1]["handlerName"] is None
+
+
+async def test_the_drivers_to_choose_from(world: World, db_async: AsyncSession) -> None:
+    gone = await _person(db_async, "transport-driver")
+    gone.is_active = False
+    db_async.add(gone)
+    await db_async.commit()
+    response = await world.client.get(
+        f"{ADMIN}/drivers", headers=headers_for(world.viewer)
+    )
+    assert response.status_code == 200, response.text
+    listed = {d["userId"] for d in response.json()["drivers"]}
+    assert listed == {str(world.driver.id), str(world.other_driver.id)}
+    for user in (world.driver, world.rider, world.plain):
+        refused = await world.client.get(f"{ADMIN}/drivers", headers=headers_for(user))
+        assert refused.status_code == 403
+
+
+async def test_one_driver_for_several_days(world: World) -> None:
+    async def series(user: User | None = None, **body: Any) -> httpx.Response:
+        return await world.client.put(
+            f"{ADMIN}/run-driver-series",
+            json={
+                "tripId": 2,
+                "fromDate": TUESDAY,
+                "toDate": "2026-03-16",
+                "driverUserId": str(world.driver.id),
+                **body,
+            },
+            headers=headers_for(user or world.office),
+        )
+
+    assert (await series(user=world.viewer)).status_code == 403
+    assert (await series(toDate="2026-03-09")).status_code == 422
+    assert (await series(toDate="2026-06-09")).status_code == 409
+    assert (await series(driverUserId=str(world.rider.id))).status_code == 404
+
+    every = (await series()).json()
+    # Trip 2 runs Monday to Saturday, and not on the holiday.
+    assert every["assigned"] == [
+        "2026-03-10",
+        "2026-03-11",
+        "2026-03-13",
+        "2026-03-14",
+        "2026-03-16",
+    ]
+    assert [d["serviceDate"] for d in every["skipped"]] == [HOLIDAY, SUNDAY]
+    some = (await series(weekdays=["monday"])).json()
+    assert (some["assigned"], some["skipped"]) == (["2026-03-16"], [])
+
+
+async def test_old_check_ins_are_deleted_only_when_switched_on(
+    world: World, clock: dict[str, datetime], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(database, "create_session", world.transport)
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    assert (await world.check_in(1)).status_code == 200
+
+    async def kept() -> int:
+        async with world.transport() as session:
+            return len((await session.execute(text("SELECT 1 FROM check_ins"))).all())
+
+    # 90 days after 10 March is 8 June: that day it is still kept.
+    clock["now"] = at("2026-06-09T04:20")
+    assert await jobs.purge_check_ins({}) == 0
+    assert await kept() == 1
+    monkeypatch.setattr(transport_settings, "CHECK_IN_PURGE_ENABLED", True)
+    clock["now"] = at("2026-06-08T04:20")
+    assert await jobs.purge_check_ins({}) == 0
+    clock["now"] = at("2026-06-09T04:20")
+    assert await jobs.purge_check_ins({}) == 1
+    assert await kept() == 0
+
+
+async def test_riders_see_the_time_the_driver_pressed_when_it_is_believable(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+
+    async def mark(stop: int, pressed: str) -> dict[str, Any]:
+        response = await world.client.post(
+            f"{ME}/run-steps",
+            json={
+                "runId": run,
+                "step": "stop",
+                "stopSequence": stop,
+                "deviceTime": f"{TUESDAY}T{pressed}:00-04:00",
+            },
+            headers=headers_for(world.driver) | {"Idempotency-Key": f"mark-{stop}"},
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["run"]["stops"][stop - 1]
+
+    # Sent ten minutes after the press, from a place without signal.
+    clock["now"] = at(f"{TUESDAY}T11:12")
+    first = await mark(1, "11:02")
+    assert instant(first["reachedAt"]) == at(f"{TUESDAY}T11:02")
+    assert first["reachedLate"] is True
+    bus = (await world.next_bus(2))["buses"][0]
+    assert instant(bus["lastStopReachedAt"]) == at(f"{TUESDAY}T11:02")
+    assert (bus["minutesLateAtLastStop"], bus["lastStopReportedLate"]) == (2, True)
+    # A phone clock running ahead is not believed.
+    second = await mark(2, "11:40")
+    assert instant(second["reachedAt"]) == at(f"{TUESDAY}T11:12")
+    assert second["reachedLate"] is False
+
+
+async def test_the_app_learns_the_roles_and_reads_the_timetable(
+    world: World, db_async: AsyncSession
+) -> None:
+    await _bus_member(db_async, world.driver)
+    await _bus_member(db_async, world.rider)
+    client = world.client
+
+    async def access(user: User) -> dict[str, bool]:
+        response = await client.get(f"{ME}/access", headers=app_headers(user))
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    nothing = {"canDrive": False, "canRide": False, "canUseOffice": False}
+    assert await access(world.driver) == nothing | {"canDrive": True}
+    assert await access(world.rider) == nothing | {"canRide": True}
+    rider = app_headers(world.rider)
+    for path in ("catalogue", "timetable/current"):
+        url = f"/api/v1/transport/{path}"
+        assert (await client.get(url, headers=rider)).status_code == 200
+        other = app_headers(world.rider, "janitor")
+        assert (await client.get(url, headers=other)).status_code == 401
+    assert (await client.get(f"{ME}/access")).status_code == 401
+
+
+async def test_the_board_says_when_it_was_read(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    response = await world.client.get(
+        f"{ADMIN}/runs", headers=headers_for(world.viewer)
+    )
+    assert instant(response.json()["checkedAt"]) == clock["now"]

@@ -24,7 +24,7 @@ type TransportListMyRunsResponses = {
 
 /**
  * `GET /api/v1/transport/me/runs`
- * @description The runs assigned to the signed-in driver today (Grenada), in order, with yesterday's runs that are still open past midnight.
+ * @description The runs assigned to the signed-in driver today (Grenada), in order, with yesterday's runs that are still open past midnight. Takes the account sign-in or the Bus app's.
  * @summary List my bus runs today
  */
 export function transportListMyRuns<ThrowOnError extends boolean = true>(

@@ -75,6 +75,24 @@ export const officeRunViewSchema = z.object({
    */
   endedAt: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Cancelreason
+   */
+  cancelReason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Undostopsequence
+   * The stop mark that step undo can still take back.
+   */
+  undoStopSequence: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Undostopuntil
+   */
+  undoStopUntil: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Reopenuntil
+   * Until when step reopen can open this ended run again.
+   */
+  reopenUntil: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
    * Stops
    */
   stops: z.array(runStopViewSchema),
@@ -99,4 +117,17 @@ export const officeRunViewSchema = z.object({
    * Checkins
    */
   checkIns: z.int(),
+  /**
+   * Handleruserid
+   * Who in the office is dealing with the run.
+   */
+  handlerUserId: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Handlername
+   */
+  handlerName: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Handledat
+   */
+  handledAt: z.union([z.iso.datetime(), z.null().nullable()]),
 });

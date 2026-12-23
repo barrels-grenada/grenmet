@@ -13,6 +13,7 @@ from src.transport.models import (
     TransportDirection,
     TransportTripStatus,
 )
+from src.transport.timetable.schemas import ServiceTime, TransportWeekday
 
 
 class RunStanding(str, Enum):
@@ -23,6 +24,7 @@ class RunStanding(str, Enum):
     UNDER_WAY = "under_way"
     ENDED = "ended"
     MISSED = "missed"
+    CANCELLED = "cancelled"
 
 
 class NextBusBasis(str, Enum):
@@ -36,7 +38,10 @@ class RunStopView(BaseModel):
     stopName: str
     scheduledAt: UtcDateTime | None
     timepoint: bool
-    reachedAt: UtcDateTime | None
+    reachedAt: UtcDateTime | None = Field(
+        description="When the driver pressed, or when the server got it."
+    )
+    reachedLate: bool = Field(description="The mark arrived well after it was pressed.")
 
 
 class RunView(BaseModel):
@@ -55,6 +60,14 @@ class RunView(BaseModel):
     status: RunStatus
     startedAt: UtcDateTime | None
     endedAt: UtcDateTime | None
+    cancelReason: str | None
+    undoStopSequence: int | None = Field(
+        description="The stop mark that step undo can still take back."
+    )
+    undoStopUntil: UtcDateTime | None
+    reopenUntil: UtcDateTime | None = Field(
+        description="Until when step reopen can open this ended run again."
+    )
     stops: list[RunStopView]
 
 
@@ -64,6 +77,11 @@ class OfficeRunView(RunView):
     driverUserId: UUID | None
     driverName: str | None
     checkIns: int
+    handlerUserId: UUID | None = Field(
+        description="Who in the office is dealing with the run."
+    )
+    handlerName: str | None
+    handledAt: UtcDateTime | None
 
 
 class DriverRuns(BaseModel):
@@ -74,6 +92,7 @@ class DriverRuns(BaseModel):
 
 class RunBoard(BaseModel):
     day: date
+    checkedAt: UtcDateTime
     runs: list[OfficeRunView]
 
 
@@ -81,7 +100,7 @@ class RunStepInput(BaseModel):
     runId: int = Field(ge=1, le=2_147_483_647)
     step: RunStepKind
     stopSequence: int | None = Field(
-        default=None, ge=1, le=500, description="Required when step is stop."
+        default=None, ge=1, le=500, description="Required when step is stop or undo."
     )
     deviceTime: AwareDatetime = Field(
         description="The phone's time of the mark, kept as evidence only."
@@ -89,8 +108,9 @@ class RunStepInput(BaseModel):
 
     @model_validator(mode="after")
     def _stop_names_a_sequence(self) -> RunStepInput:
-        if (self.step is RunStepKind.STOP) != (self.stopSequence is not None):
-            raise ValueError("stopSequence goes with step stop, and only with it")
+        names_a_stop = self.step in (RunStepKind.STOP, RunStepKind.UNDO)
+        if names_a_stop != (self.stopSequence is not None):
+            raise ValueError("stopSequence goes with step stop or undo, and only then")
         return self
 
 
@@ -110,6 +130,27 @@ class RunDriverInput(BaseModel):
     )
 
 
+class RunCancellationInput(BaseModel):
+    tripId: int = Field(ge=1, le=2_147_483_647)
+    serviceDate: date
+    reason: str = Field(
+        min_length=1,
+        max_length=200,
+        description="Shown to riders and the driver. No personal details.",
+    )
+
+
+class CheckInUndoInput(BaseModel):
+    tripId: int = Field(ge=1, le=2_147_483_647)
+    serviceDate: date
+
+
+class CheckInUndoView(BaseModel):
+    tripId: int
+    serviceDate: date
+    removed: bool = Field(description="False when there was no check-in to remove.")
+
+
 class CheckInInput(BaseModel):
     tripId: int = Field(ge=1, le=2_147_483_647)
     serviceDate: date
@@ -121,6 +162,18 @@ class CheckInView(BaseModel):
     serviceDate: date
     stopId: int
     checkedInAt: UtcDateTime
+    undoUntil: UtcDateTime
+
+
+class CancelledBus(BaseModel):
+    tripId: int
+    serviceDate: date
+    routeNumber: int
+    routeName: str
+    direction: TransportDirection
+    shiftName: str
+    scheduledAt: UtcDateTime = Field(description="The planned time at this stop.")
+    reason: str
 
 
 class NextBus(BaseModel):
@@ -144,6 +197,7 @@ class NextBus(BaseModel):
     )
     lastStopName: str | None
     lastStopReachedAt: UtcDateTime | None
+    lastStopReportedLate: bool
     minutesLateAtLastStop: int | None = Field(description="Negative when early.")
     stopsBefore: int = Field(description="Stops still to pass before this one.")
 
@@ -155,7 +209,121 @@ class NextBusBoard(BaseModel):
     publicHoliday: bool
     officePhone: str | None
     buses: list[NextBus]
+    cancelled: list[CancelledBus] = Field(
+        description="Buses still due at this stop today that will not run."
+    )
     firstBusTomorrow: NextBus | None = Field(
         description="Given when no bus is left today."
     )
     message: str | None
+
+
+class RiderStopOption(BaseModel):
+    stopId: int
+    stopName: str
+    landmark: str | None
+    directions: list[TransportDirection]
+
+
+class RiderStopList(BaseModel):
+    stops: list[RiderStopOption] = Field(
+        description="Stops of the timetable published for today."
+    )
+
+
+class SavedStop(BaseModel):
+    stopId: int | None
+    stopName: str | None
+    direction: TransportDirection | None
+
+
+class SavedStopInput(BaseModel):
+    """Both set to save a stop, both null to forget it."""
+
+    stopId: int | None = Field(ge=1, le=2_147_483_647)
+    direction: TransportDirection | None
+
+    @model_validator(mode="after")
+    def _both_or_neither(self) -> SavedStopInput:
+        if (self.stopId is None) != (self.direction is None):
+            raise ValueError("stopId and direction go together")
+        return self
+
+
+class StopTime(BaseModel):
+    time: ServiceTime
+    timeApproximate: bool
+    routeNumber: int
+    routeName: str
+    direction: TransportDirection
+    shiftName: str
+    towards: str = Field(description="The run's last stop.")
+    timetableStatus: TransportTripStatus
+
+
+class StopDayType(BaseModel):
+    name: str
+    days: list[TransportWeekday]
+    publicHolidays: bool
+    times: list[StopTime]
+
+
+class StopTimetable(BaseModel):
+    stopId: int
+    stopName: str
+    dayTypes: list[StopDayType]
+
+
+class RunHandlerInput(BaseModel):
+    tripId: int = Field(ge=1, le=2_147_483_647)
+    serviceDate: date
+    handling: bool = Field(description="True: I am dealing with it. False: I am not.")
+
+
+class DriverOption(BaseModel):
+    userId: UUID
+    name: str | None
+
+
+class DriverList(BaseModel):
+    drivers: list[DriverOption]
+
+
+class RunDriverSeriesInput(BaseModel):
+    """One driver for the same trip on several days."""
+
+    tripId: int = Field(ge=1, le=2_147_483_647)
+    fromDate: date
+    toDate: date
+    weekdays: list[TransportWeekday] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=7,
+        description="Only these days of the week; every day without it.",
+    )
+    driverUserId: UUID
+    busLabel: str | None = Field(default=None, max_length=40)
+
+    @model_validator(mode="after")
+    def _in_order(self) -> RunDriverSeriesInput:
+        if self.toDate < self.fromDate:
+            raise ValueError("toDate is before fromDate")
+        return self
+
+
+class SkippedDay(BaseModel):
+    serviceDate: date
+    reason: str
+
+
+class RunDriverSeries(BaseModel):
+    assigned: list[date]
+    skipped: list[SkippedDay]
+
+
+class MyAccess(BaseModel):
+    """What to show this person. Every route still checks its own key."""
+
+    canDrive: bool
+    canRide: bool
+    canUseOffice: bool

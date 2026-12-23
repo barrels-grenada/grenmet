@@ -31,6 +31,12 @@ export const runStopViewSchema = z.object({
   timepoint: z.boolean(),
   /**
    * Reachedat
+   * When the driver pressed, or when the server got it.
    */
   reachedAt: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Reachedlate
+   * The mark arrived well after it was pressed.
+   */
+  reachedLate: z.boolean(),
 });

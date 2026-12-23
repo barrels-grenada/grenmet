@@ -13,7 +13,7 @@ export type RunStepInput = {
   runId: number;
   step: RunStepKind;
   /**
-   * @description Required when step is stop.
+   * @description Required when step is stop or undo.
    */
   stopSequence?: number | null;
   /**

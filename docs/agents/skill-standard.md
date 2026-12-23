@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-19
+**Last updated:** 2026-12-22
 
 How skills in `.claude/skills/` (shared with Codex through `.agents/skills`)
 are written, tested and maintained. `scripts/guardrails/skill-lint.test.mjs`
@@ -11,9 +11,7 @@ enforces every rule marked **(linted)**. Sources: Anthropic's
 and [Claude Code skills](https://code.claude.com/docs/en/skills), OpenAI's
 [Codex skills](https://learn.chatgpt.com/docs/build-skills) and
 [best practices](https://learn.chatgpt.com/guides/best-practices), and the
-[Agent Skills specification](https://agentskills.io/specification). For
-writing craft (leading words, completion criteria, pruning) see the vendored
-[`writing-great-skills`](../../.claude/skills/writing-great-skills/SKILL.md).
+[Agent Skills specification](https://agentskills.io/specification).
 
 ## Choose the right layer
 
@@ -33,8 +31,9 @@ Keep each skill to one job.
   equal to the folder name, without "anthropic" or "claude". **(linted)**
 - `description`: 1–1,024 characters, no XML tags, quoted when it contains
   `: `. **(linted)** Third person ("Diagnoses…", not "I can…" or "You
-  can…"). State what the skill does, then when to use it, with the words a user
-  would actually type, key use first. Claude truncates the listing at 1,536
+  can…"). Open with "Use when…", in the words a user would actually type, key
+  use first, then state what the skill does; one trigger per distinct use, not a list
+  of synonyms. Claude truncates the listing at 1,536
   characters and Codex shortens descriptions when many skills are installed.
 - Model-invoked skills include a "Use when…" clause. **(linted, repo-owned
   skills)**
@@ -127,7 +126,8 @@ from `CLAUDE_BIN` and `CODEX_BIN` when set.
 ## Vendored skills
 
 Skills listed in `skills-lock.json` come from upstream repositories. Do not
-edit their `SKILL.md`; add only `agents/openai.yaml` and `evals/` files, and
+edit their `SKILL.md`, except to repair a reference to something this
+repository removed or to put the trigger first in the description; add only `agents/openai.yaml` and `evals/` files, and
 send other improvements upstream or fork the skill under a new name.
 
 ### Consolidation (#3276)
@@ -139,9 +139,5 @@ steps live on as linked files, so no rule is dropped.
 | --- | --- |
 | land / attest / pre-merge | One `land` skill: `SKILL.md` (verdict and merge), `attest.md` (review line), `pre-merge.md` (local checklist). `commit` stays separate: it authors and pushes the change. |
 | design-critique / ui-check | One `ui-check` skill: reference mode in `SKILL.md`, no-reference critique in `critique.md`. `refactoring-ui` stays the reference library both load. |
-| triage / to-issues / to-prd | Vendored upstream (`skills-lock.json`); kept as is. Their `SKILL.md` cannot be edited here. |
-| implement / tdd / factory-run | `implement` and `tdd` are vendored and kept; `factory-run` is the repo's unattended loop that calls them. |
-| codebase-design / improve-codebase-architecture | Both vendored and kept upstream. |
-| handoff / session-log | `handoff` is vendored and kept; `session-log` is a personal skill outside this repository. |
 
 Merge a vendored skill only by forking it under a new name; until then keep it.

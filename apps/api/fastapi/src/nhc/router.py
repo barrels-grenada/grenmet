@@ -7,11 +7,10 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Response
 
 from src.auth.browser import BrowserUser
-from src.exceptions import AuthorizationError
+from src.baseline.product_author import AuthorDep, ProductAuthor
+from src.exceptions import AuthorizationError, ProductValidationError
 from src.models import ApiError
 from src.utils.query_types import SqlText
-from src.wxproducts.dependencies import AuthorDep, ProductAuthor
-from src.wxproducts.exceptions import ProductValidationError
 from src.wxwatch.dependencies import ImageSession
 
 from . import service as nhc_service

@@ -8,7 +8,7 @@ wrote, so "ours" is recognised in the same bytes that wis2box would publish.
 import base64
 import csv
 import io
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -23,9 +23,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User
 from src.eregister import database as register_database
-from src.eregister import network_seen, wis2_replay
-from src.eregister.encoders import bufr
-from src.eregister.models import TARGET_WIS2, ERegisterSend
+from src.eregister import jobs, network_seen, rules, sends, wis2_replay
+from src.eregister.encoders import bufr, encode
+from src.eregister.models import STATUS_FAILED, TARGET_WIS2, ERegisterSend
 from src.feature_flags import service as flag_service
 from src.feature_flags.models import FeatureFlag
 from src.notifications import gms
@@ -55,23 +55,42 @@ OTHER_POSITION = {"latitude": "12.0", "longitude": "-61.7833"}
 Client = tuple[httpx.AsyncClient, User]
 
 
+def _iso(moment: datetime) -> str:
+    return moment.isoformat().replace("+00:00", "Z")
+
+
 class Network:
-    """A Global Replay with the messages a test puts in it."""
+    """A Global Replay with the messages a test puts in it.
+
+    It filters as the real one does: ``datetime`` on the time of publication, and the
+    topic and the station by equality.
+    """
 
     def __init__(self) -> None:
         self.features: list[dict[str, Any]] = []
-        self.pulse = 5000
+        self.pulse_topic = "cache/a/wis2/another-centre/data/core/weather"
         self.answer: Callable[[], httpx.Response] | None = None
+        #: ``answer`` replaces the answer about the station only.
+        self.answer_reports_only = False
+        #: Runs while a look is under way.
+        self.during: Callable[[], Awaitable[None]] | None = None
         self.requests: list[httpx.Request] = []
 
-    def add(self, content: bytes | None, **properties: Any) -> None:
+    def add(
+        self,
+        content: bytes | None,
+        *,
+        published: datetime = SENT + timedelta(minutes=2),
+        **properties: Any,
+    ) -> None:
         self.features.append(
             {
                 "type": "Feature",
                 "properties": {
                     "topic": TOPIC,
                     "wigos_station_identifier": WIGOS,
-                    "datetime": OBSERVED.isoformat().replace("+00:00", "Z"),
+                    "datetime": _iso(OBSERVED),
+                    "pubtime": _iso(published),
                     **(
                         {
                             "content": {
@@ -87,16 +106,33 @@ class Network:
             }
         )
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:
-        self.requests.append(request)
-        if self.answer is not None:
-            return self.answer()
-        if "topic" not in request.url.params:
-            return httpx.Response(
-                200, json={"numberMatched": self.pulse, "features": []}
+    def _found(self, params: httpx.QueryParams) -> list[dict[str, Any]]:
+        start, end = params["datetime"].split("/")
+        assert end == ".."
+        return [
+            feature
+            for feature in self.features
+            if datetime.fromisoformat(feature["properties"]["pubtime"])
+            >= datetime.fromisoformat(start)
+            and all(
+                feature["properties"][name] == params[name]
+                for name in ("topic", "wigos_station_identifier")
             )
+        ]
+
+    async def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        pulse = "topic" not in request.url.params
+        if self.answer is not None and not (pulse and self.answer_reports_only):
+            return self.answer()
+        if pulse:
+            found = [{"properties": {"topic": self.pulse_topic}}]
+        else:
+            if self.during is not None:
+                await self.during()
+            found = self._found(request.url.params)
         return httpx.Response(
-            200, json={"numberMatched": len(self.features), "features": self.features}
+            200, json={"numberMatched": len(found), "features": found}
         )
 
 
@@ -149,6 +185,22 @@ async def _set_send(db_async: AsyncSession, observation: str, **values: Any) -> 
     await db_async.commit()
 
 
+async def _set_times(observation: str, **moments: datetime) -> None:
+    """When the register saved (``created_at``) or approved (``qc_at``) a version."""
+    for name, moment in moments.items():
+        await send_tests.register_exec(
+            {
+                "created_at": "UPDATE register_observations SET created_at = :at"
+                " WHERE id = :i",
+                "qc_at": "UPDATE register_observations SET qc_at = :at WHERE id = :i",
+                "observed_at": "UPDATE register_observations SET observed_at = :at"
+                " WHERE id = :i",
+            }[name],
+            at=moment,
+            i=observation,
+        )
+
+
 async def _sent(
     client: httpx.AsyncClient, db_async: AsyncSession, observation: str | None = None
 ) -> tuple[str, str]:
@@ -170,18 +222,21 @@ async def _look(
     register = register_database.create_session()
     assert register is not None
 
-    def answer(request: httpx.Request) -> httpx.Response:
+    async def answer(request: httpx.Request) -> httpx.Response:
         assert not db_async.in_transaction()
         assert not register.in_transaction()
-        return network(request)
+        return await network(request)
 
     async with (
         register,
         httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http,
     ):
-        return await network_seen.run(
+        look = await network_seen.run(
             session=db_async, register=register, redis=redis, client=http, now=now
         )
+    await db_async.commit()
+    await network_seen.remember(redis, look)
+    return look.told
 
 
 async def _told(db_async: AsyncSession, user: User) -> list[Notification]:
@@ -337,18 +392,182 @@ async def test_another_senders_report_is_not_ours_and_is_named(
     assert "possibly a second sender" in told.body
 
 
-async def test_our_hour_with_other_values_is_not_ours(
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [
+        ("air_temperature", "299.15"),
+        ("maximum_air_temperature", "303.15"),
+        ("maximum_wind_gust_speed_10_minutes", "14.4"),
+        ("total_precipitation_24_hours", "1.0"),
+        ("low_cloud_type", "2"),
+        ("height_of_cloud_base_l1", "600"),
+        ("24_hour_barometric_change", "150"),
+        ("past_weather_w_1", ""),
+    ],
+)
+async def test_our_hour_with_one_other_value_is_not_ours(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    column: str,
+    value: str,
+) -> None:
+    _, content = await _sent(send_client[0], db_async)
+    network.add(_bufr(content, **{column: value}))
+
+    await _look(db_async, network, redis)
+
+    assert len(await _told(db_async, observer)) == 1
+
+
+def test_every_column_that_the_file_fills_is_compared() -> None:
+    book = send_tests.workbook(s3_ground_state="2", s3_cloud_dir_low="3")
+    _, decoded = rules.validate_synop(book)
+    row = encode.wis2_row(book, decoded, OBSERVED, network_seen.wis2box_settings)
+    filled = {name for name, value in row.items() if value != ""}
+    compared = network_seen.read_report(bufr.to_bufr(encode.wis2_csv(row)))
+
+    assert filled <= set(compared)
+    assert {name for name in filled if compared[name] is None} == set()
+
+
+def test_a_message_of_several_reports_is_refused_before_it_is_unpacked() -> None:
+    book = send_tests.workbook()
+    _, decoded = rules.validate_synop(book)
+    row = encode.wis2_row(book, decoded, OBSERVED, network_seen.wis2box_settings)
+    message = bytearray(bufr.to_bufr(encode.wis2_csv(row)))
+    # Section 0 has 8 octets; the number of subsets is octets 5 and 6 of section 3.
+    section_3 = 8 + int.from_bytes(message[8:11])
+    assert message[section_3 + 4 : section_3 + 6] == b"\x00\x01"
+    message[section_3 + 5] = 2
+
+    with pytest.raises(bufr.ConversionError, match="not one report"):
+        network_seen.read_report(bytes(message))
+
+
+async def test_a_report_that_went_out_before_its_hour_is_seen(
     send_client: Client,
     db_async: AsyncSession,
     observer: User,
     network: Network,
     redis: Redis,
 ) -> None:
+    observation, content = await _sent(send_client[0], db_async)
+    approved = OBSERVED - timedelta(minutes=8)
+    await _set_send(db_async, observation, sent_at=approved.replace(tzinfo=None))
+    network.add(_bufr(content), published=OBSERVED - timedelta(minutes=6))
+
+    # The time runs from the hour, which is later than the hand-over.
+    assert await _look(db_async, network, redis, OBSERVED + timedelta(minutes=29)) == 0
+    assert network.requests == []
+    assert await _look(db_async, network, redis, OBSERVED + timedelta(minutes=31)) == 0
+    assert len(network.requests) == 2
+    assert await _told(db_async, observer) == []
+
+
+async def test_an_approved_hour_that_was_never_handed_over_is_told(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+
+    async def crashed(**_kwargs: object) -> None:
+        return None
+
+    observation = await send_tests.save(client)
+    with monkeypatch.context() as crash:
+        crash.setattr(sends, "dispatch_after_acceptance", crashed)
+        accepted = await client.post(send_tests.qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    await _set_times(observation, qc_at=SENT)
+
+    assert await _look(db_async, network, redis, SENT + timedelta(minutes=29)) == 0
+    assert await _look(db_async, network, redis) >= 1
+    assert await _look(db_async, network, redis, LATER + timedelta(minutes=10)) == 0
+
+    (told,) = await _told(db_async, observer)
+    assert "never handed over for sending" in told.body
+    assert network.requests == []
+
+
+async def test_an_approved_hour_whose_send_was_refused_is_not_told(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    client, _ = send_client
+    await send_tests.register_exec(
+        "UPDATE observations.stations SET schedule = 'automatic',"
+        " source_kind = 'automatic'"
+    )
+    observation = await send_tests.save(client)
+    accepted = await client.post(send_tests.qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    row = await superseded._wis2_row(db_async, observation)
+    assert (row.status, row.refused_by_policy) == (STATUS_FAILED, True)
+    # The hours are the observer's again: only the refusal keeps the check silent.
+    await send_tests.register_exec(
+        "UPDATE observations.stations SET schedule = 'manual', source_kind = 'manual'"
+    )
+    await _set_times(observation, qc_at=SENT)
+
+    assert await _look(db_async, network, redis) == 0
+    assert await _told(db_async, observer) == []
+
+
+@pytest.mark.parametrize("change", ["corrected", "reopened", "switched-off"])
+async def test_a_version_that_changes_during_the_look_is_not_told(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    change: str,
+) -> None:
+    client, _ = send_client
+    observation, _ = await _sent(client, db_async)
+
+    async def during() -> None:
+        if change == "corrected":
+            await send_tests._correction_of(client, observation)
+        elif change == "reopened":
+            await send_tests.set_state(observation, "qc_pending")
+        else:
+            await send_tests.register_exec(
+                "UPDATE observations.stations SET sends_enabled = false"
+            )
+
+    network.during = during
+    assert await _look(db_async, network, redis) == 0
+    assert len(network.requests) == 2
+    assert await _told(db_async, observer) == []
+
+
+async def test_only_people_who_may_still_record_hear_that_it_arrived(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _, content = await _sent(send_client[0], db_async)
-    network.add(_bufr(content, air_temperature="299.15"))
-
     await _look(db_async, network, redis)
+    network.add(_bufr(content))
 
+    async def nobody(*_args: object, **_kwargs: object) -> set[UUID]:
+        return set()
+
+    monkeypatch.setattr(gms, "permission_holders", nobody)
+    assert await _look(db_async, network, redis, LATER + timedelta(minutes=10)) == 0
     assert len(await _told(db_async, observer)) == 1
 
 
@@ -397,11 +616,7 @@ async def test_a_correction_that_stays_a_draft_is_told(
     original, _ = await _sent(client, db_async)
     correction = await send_tests._correction_of(client, original)
     saved = OBSERVED + timedelta(hours=2)
-    await send_tests.register_exec(
-        "UPDATE register_observations SET created_at = :at WHERE id = :i",
-        at=saved,
-        i=correction,
-    )
+    await _set_times(correction, created_at=saved)
 
     assert await _look(db_async, network, redis, saved + timedelta(minutes=29)) == 0
     assert await _look(db_async, network, redis, saved + timedelta(minutes=31)) >= 1
@@ -409,6 +624,56 @@ async def test_a_correction_that_stays_a_draft_is_told(
     (told,) = await _told(db_async, observer)
     assert "The correction of station 78958" in told.body
     assert "still not approved" in told.body
+
+
+async def test_after_a_rejected_correction_the_first_report_is_looked_at_again(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    client, _ = send_client
+    original, content = await _sent(client, db_async)
+    network.add(_bufr(content))
+    assert await _look(db_async, network, redis) == 0
+    correction = await send_tests._correction_of(client, original)
+    await _set_times(correction, created_at=LATER)
+    told_at = LATER + timedelta(minutes=31)
+    assert await _look(db_async, network, redis, told_at) >= 1
+
+    await send_tests.as_staff(db_async)
+    rejected = await client.post(
+        send_tests.qc_url(correction, "reject"), json={"reason": "Not needed"}
+    )
+    assert rejected.status_code == 200, rejected.text
+    for minutes in (10, 20):
+        await _look(db_async, network, redis, told_at + timedelta(minutes=minutes))
+
+    assert [row.entity_type for row in await _told(db_async, observer)] == [
+        network_seen.NOT_SEEN,
+        network_seen.SEEN,
+    ]
+
+
+async def test_a_correction_of_an_hour_too_old_to_send_is_not_told(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    client, _ = send_client
+    correction = await send_tests._correction_of(client, await send_tests.save(client))
+    now = OBSERVED + timedelta(days=32)
+    await _set_times(correction, created_at=now - timedelta(hours=1))
+
+    assert await _look(db_async, network, redis, now) == 0
+    assert await _told(db_async, observer) == []
+    # The same correction a day and a half earlier could still be sent.
+    now -= timedelta(hours=36)
+    await _set_times(correction, created_at=now - timedelta(hours=1))
+    assert await _look(db_async, network, redis, now) >= 1
 
 
 # --- drafts and the sending switch ----------------------------------------------
@@ -421,11 +686,13 @@ async def test_an_hour_with_only_a_draft_is_told_after_thirty_minutes(
     network: Network,
     redis: Redis,
 ) -> None:
-    await send_tests.save(send_client[0])
+    draft = await send_tests.save(send_client[0])
+    saved = OBSERVED + timedelta(minutes=10)
+    await _set_times(draft, created_at=saved)
 
-    assert await _look(db_async, network, redis, OBSERVED + timedelta(minutes=29)) == 0
-    assert await _look(db_async, network, redis, OBSERVED + timedelta(minutes=31)) >= 1
-    assert await _look(db_async, network, redis, OBSERVED + timedelta(minutes=41)) == 0
+    assert await _look(db_async, network, redis, saved + timedelta(minutes=29)) == 0
+    assert await _look(db_async, network, redis, saved + timedelta(minutes=31)) >= 1
+    assert await _look(db_async, network, redis, saved + timedelta(minutes=41)) == 0
 
     (told,) = await _told(db_async, observer)
     assert "still not approved" in told.body
@@ -464,16 +731,14 @@ async def test_a_draft_from_before_sending_went_on_is_not_told(
     redis: Redis,
 ) -> None:
     client, _ = send_client
-    await send_tests.save(client)
+    draft = await send_tests.save(client)
     await _switch(client, False)
     await _switch(client, True)
 
     # The switch went on today, long after the hour of the draft.
     now = datetime.now(UTC) + timedelta(minutes=1)
-    await send_tests.register_exec(
-        "UPDATE register_observations SET observed_at = :at",
-        at=now - timedelta(hours=2),
-    )
+    before = now - timedelta(hours=2)
+    await _set_times(draft, observed_at=before, created_at=before)
     assert await _look(db_async, network, redis, now) == 0
     assert await _told(db_async, observer) == []
 
@@ -495,17 +760,31 @@ def _refuse() -> httpx.Response:
     raise httpx.ConnectError("no route")
 
 
+def _answer(matched: int, *features: Any) -> Callable[[], httpx.Response]:
+    return lambda: httpx.Response(
+        200, json={"numberMatched": matched, "features": list(features)}
+    )
+
+
 @pytest.mark.parametrize(
-    "answer",
+    ("answer", "reports_only"),
     [
-        _refuse,
-        lambda: httpx.Response(503),
-        lambda: httpx.Response(302, headers={"location": "https://example.test/"}),
-        lambda: httpx.Response(200, text="<html>"),
-        lambda: httpx.Response(200, json={"numberMatched": 0, "features": []}),
-        lambda: httpx.Response(200, json={"numberMatched": 9, "features": []}),
-        lambda: httpx.Response(200, json={"numberMatched": 1, "features": ["x"]}),
-        lambda: httpx.Response(200, content=b" " * (wis2_replay.MAX_BYTES + 1)),
+        (_refuse, False),
+        (lambda: httpx.Response(503), False),
+        (
+            lambda: httpx.Response(302, headers={"location": "https://example.test/"}),
+            False,
+        ),
+        (lambda: httpx.Response(200, text="<html>"), False),
+        (_answer(0), False),
+        # Nodes are heard, caches are not: nothing could be seen there.
+        (_answer(5000, {"properties": {"topic": "origin/a/wis2/x/cache"}}), False),
+        (_answer(9), True),
+        (_answer(1, "x"), True),
+        (
+            lambda: httpx.Response(200, content=b" " * (wis2_replay.MAX_BYTES + 1)),
+            True,
+        ),
     ],
     ids=[
         "unreachable",
@@ -513,6 +792,7 @@ def _refuse() -> httpx.Response:
         "redirect",
         "not-json",
         "behind",
+        "no-cache-heard",
         "incomplete",
         "malformed",
         "too-large",
@@ -525,9 +805,11 @@ async def test_a_network_that_cannot_be_read_is_told_once_and_never_as_missing(
     network: Network,
     redis: Redis,
     answer: Callable[[], httpx.Response],
+    reports_only: bool,
 ) -> None:
     await _sent(send_client[0], db_async)
     network.answer = answer
+    network.answer_reports_only = reports_only
 
     # One failed look is not news.
     assert await _look(db_async, network, redis) == 0
@@ -585,7 +867,7 @@ async def test_only_the_cache_topic_and_the_station_are_asked_and_counted(
     assert str(asked).startswith(wis2_replay.ITEMS_URL)
     assert asked.params["topic"] == TOPIC
     assert asked.params["wigos_station_identifier"] == WIGOS
-    assert asked.params["datetime"] == "2026-03-30T12:00:00Z/.."
+    assert asked.params["datetime"] == "2026-03-30T11:00:00Z/.."
 
 
 async def test_the_check_never_changes_a_send(
@@ -607,3 +889,30 @@ async def test_the_check_never_changes_a_send(
     assert (after.status, after.attempts, after.sent_at, dict(after.detail)) == kept
     assert superseded._delivered(incoming) == files
     assert len(await _told(db_async, observer)) == 1
+
+
+async def test_the_worker_job_saves_the_message_and_then_remembers_what_it_saw(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, content = await _sent(send_client[0], db_async)
+    monkeypatch.setattr(network_seen.gms_sweeps, "utc_moment", lambda _now: LATER)
+    monkeypatch.setattr(
+        wis2_replay,
+        "make_client",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(network)),
+    )
+
+    assert await jobs.check_network_seen({"redis": redis}) >= 1
+    assert len(await _told(db_async, observer)) == 1
+
+    network.add(_bufr(content))
+    assert await jobs.check_network_seen({"redis": redis}) >= 1
+    asked = len(network.requests)
+    assert await jobs.check_network_seen({"redis": redis}) == 0
+    # The arrival closed the message, so the mark counts: nothing is asked again.
+    assert len(network.requests) == asked

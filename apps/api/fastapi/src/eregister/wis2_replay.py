@@ -31,7 +31,7 @@ MAX_BYTES: Final = 3_000_000
 MAX_MESSAGES: Final = 1000
 #: A surface report is a few hundred bytes. Anything larger is not decoded.
 MAX_REPORT_BYTES: Final = 20_000
-#: The source hears thousands of messages in this time. None at all: it stands still.
+#: The caches announce thousands of messages in this time. None: the source stands still.
 FRESH_WITHIN: Final = timedelta(minutes=15)
 
 
@@ -117,6 +117,12 @@ def _bufr(content: object) -> bytes | None:
     return report
 
 
+def _is_cache_message(feature: object) -> bool:
+    properties = feature.get("properties") if isinstance(feature, dict) else None
+    topic = properties.get("topic") if isinstance(properties, dict) else None
+    return isinstance(topic, str) and topic.startswith("cache/")
+
+
 async def cached_reports(
     client: httpx.AsyncClient,
     *,
@@ -136,12 +142,15 @@ async def cached_reports(
                 client,
                 {
                     "f": "json",
-                    "limit": "1",
+                    "limit": "20",
+                    # A text search; the topics of the answer are checked below. Our own
+                    # node's announcements would not show that caches are heard.
+                    "q": "cache",
                     # The source filters ``datetime`` on the time of publication.
                     "datetime": f"{_stamp(now - FRESH_WITHIN)}/{_stamp(now)}",
                 },
             )
-            if pulse["numberMatched"] == 0:
+            if not any(_is_cache_message(item) for item in pulse["features"]):
                 raise ReplayError("behind")
             payload = await _get(
                 client,

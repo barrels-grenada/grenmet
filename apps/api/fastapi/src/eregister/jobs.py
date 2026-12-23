@@ -80,6 +80,9 @@ async def check_network_seen(ctx: dict[str, Any]) -> int:
     if register is None:
         return 0
     async with register, async_session_factory() as session:
-        return await network_seen.run(
+        look = await network_seen.run(
             session=session, register=register, redis=ctx.get("redis")
         )
+        await session.commit()
+        await network_seen.remember(ctx.get("redis"), look)
+        return look.told

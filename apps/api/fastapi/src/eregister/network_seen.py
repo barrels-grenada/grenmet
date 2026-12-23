@@ -5,30 +5,37 @@ This check looks from outside (``wis2_replay``) and compares what Global Caches 
 with what eRegister approved. It only reads: it never sends, queues, holds or changes an
 observation or a send, and takes no lock that a send waits for.
 
-Told, each once per hour, version and reason:
+Told, each once per hour, version and reason. ``GRACE`` runs from the later of the hour
+and the step before, so an hour approved late at night, or before its time, is not
+called missing before it could arrive:
 
-* ``network``: the approved version was handed over (or queued) ``GRACE`` ago and no
-  Global Cache has it. The time runs from the hand-over, not from the hour, so an hour
-  that is approved late at night is not called missing before it could arrive.
-* ``draft``: the hour, or its correction, is still not approved after ``GRACE``.
+* ``network``: the approved version was handed over (or queued) and no Global Cache
+  has it.
+* ``unsent``: the version was approved while sending was on, and there is no send row.
+  A refusal always leaves a row (``sends._record_refused``), so this is a crash between
+  the approval and the hand-over, or a file that could not be made.
+* ``draft``: the hour, or its correction, is still not approved.
 
 An hour that was told and is seen later is told once more, to the same people. A look
 that fails says nothing about any hour; when it keeps failing, that is told once.
 
 Ours is recognised by content: our own file is encoded again and must agree with the
-report in the cache in identity, time, position, values and update sequence number. A
-report of the same hour from another position is named as a possible second sender.
+report in the cache in every element that the wis2box mapping fills, and in the update
+sequence number. A report of the same hour from another position is named as a possible
+second sender.
 
 Already told elsewhere, so not here: nothing recorded (``gms_sweeps.observation_missing``)
 and a send that used every attempt (``gms_sweeps.send_failed``).
 """
 
 import asyncio
+import json
 import logging
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from typing import Any, Final, Literal
 from uuid import UUID
 
@@ -43,7 +50,14 @@ from src.notifications import gms, gms_sweeps
 from src.notifications.models import Notification
 from src.utils.timezones import GRENADA
 
-from . import deliveries, gate, rules, wis2_replay
+from . import (
+    deliveries,
+    gate,
+    missing_hours,
+    observation_date,
+    rules,
+    wis2_replay,
+)
 from .config import wis2box_settings
 from .encoders import bufr, encode
 from .models import STATUS_QUEUED, STATUS_SENT, TARGET_WIS2, ERegisterSend
@@ -71,10 +85,21 @@ _SEEN_TTL: Final = 24 * 3600
 #: BUFR stores a position to 0.00001 degree. The present route reports another position.
 POSITION_TOLERANCE: Final = 0.0005
 VALUE_TOLERANCE: Final = 0.001
-_IDENTITY: Final = (*bufr.IDENTITY_KEYS, *bufr.TIME_KEYS)
+_IDENTITY: Final = (
+    "wsi_series",
+    "wsi_issuer",
+    "wsi_issue_number",
+    "wsi_local",
+    "year",
+    "month",
+    "day",
+    "hour",
+    "minute",
+)
 _POSITION: Final = ("latitude", "longitude")
 
 Verdict = Literal["seen", "not_seen", "unknown"]
+Reason = Literal["network", "unsent", "draft"]
 
 
 @dataclass(frozen=True)
@@ -85,7 +110,8 @@ class Hour:
     station_id: str
     observed_at: datetime
     correction: bool
-    reason: Literal["network", "draft"]
+    reason: Reason
+    handed_at: datetime | None = None
     queued: bool = False
     body: dict[str, Any] = field(default_factory=dict)
     sequence: int = 0
@@ -107,23 +133,88 @@ class Hour:
         return f"{gms_sweeps.hour_text(self.observed_at)} ({local} in Grenada)"
 
 
+@dataclass(frozen=True)
+class Look:
+    """What one run did; the job commits it and then calls ``remember``."""
+
+    told: int = 0
+    seen: tuple[Hour, ...] = ()
+    #: The network was asked and gave an answer about every hour.
+    complete: bool = False
+
+
 # --- content --------------------------------------------------------------------
 
 
+@cache
+def measured_columns() -> dict[str, str]:
+    """Column of our file -> BUFR element, from the mapping the publisher's file goes
+    through. One list for both: a new field of the file is compared without a change here.
+    """
+    mapping = json.loads(bufr.TEMPLATE_PATH.read_text(encoding="utf-8"))
+    return {
+        entry["value"].removeprefix("data:"): entry["eccodes_key"]
+        for entry in mapping["data"]
+        if str(entry.get("value", "")).startswith("data:")
+    }
+
+
 def read_report(message: bytes) -> dict[str, Any]:
-    """What identifies a report: ``bufr.decode`` plus the position."""
-    values = bufr.decode(message)
+    """Every element of a report by the column it comes from; a missing one is None.
+
+    Untrusted input: the header is checked before the data section is unpacked.
+    """
     ec = bufr._eccodes()
-    handle = ec.codes_new_from_message(message)
     try:
-        ec.codes_set(handle, "unpack", 1)
-        for key in _POSITION:
-            values[key] = float(ec.codes_get(handle, key))
+        handle = ec.codes_new_from_message(message)
     except ec.CodesInternalError as error:
-        raise bufr.ConversionError("the message has no position") from error
+        raise bufr.ConversionError("not a BUFR message") from error
+    if handle is None:
+        raise bufr.ConversionError("not a BUFR message")
+    try:
+        if (
+            ec.codes_get(handle, "edition") != bufr.EXPECTED_EDITION
+            or ec.codes_get(handle, "numberOfSubsets") != bufr.EXPECTED_SUBSETS
+        ):
+            raise bufr.ConversionError("another edition, or not one report")
+        values: dict[str, Any] = {
+            encode.UPDATE_SEQUENCE_COLUMN: ec.codes_get(handle, "updateSequenceNumber")
+        }
+        ec.codes_set(handle, "unpack", 1)
+        for column, key in measured_columns().items():
+            present = ec.codes_is_defined(handle, key) and not ec.codes_is_missing(
+                handle, key
+            )
+            values[column] = ec.codes_get(handle, key) if present else None
+    except ec.CodesInternalError as error:
+        raise bufr.ConversionError("the message could not be read") from error
     finally:
         ec.codes_release(handle)
+    if any(values[name] is None for name in (*_IDENTITY, *_POSITION)):
+        raise bufr.ConversionError("no identity, time or position")
     return values
+
+
+@dataclass(frozen=True)
+class Read:
+    """One cache message after decoding. ``values`` is None when it is unreadable."""
+
+    observed_at: datetime | None
+    values: dict[str, Any] | None
+
+
+def read_all(reports: Sequence[wis2_replay.CachedReport]) -> list[Read]:
+    """Decode every report once, whatever number of hours waits for it."""
+    found: list[Read] = []
+    for report in reports:
+        values = None
+        if report.bufr is not None:
+            try:
+                values = read_report(report.bufr)
+            except bufr.ConversionError, ValueError, TypeError:
+                values = None
+        found.append(Read(report.observed_at, values))
+    return found
 
 
 def _expected(hour: Hour) -> dict[str, Any]:
@@ -146,9 +237,7 @@ def _close(ours: Any, theirs: Any, tolerance: float) -> bool:
     return math.isclose(float(ours), float(theirs), rel_tol=0, abs_tol=tolerance)
 
 
-def judge(
-    hour: Hour, reports: Sequence[wis2_replay.CachedReport]
-) -> tuple[Verdict, bool]:
+def judge(hour: Hour, reports: Sequence[Read]) -> tuple[Verdict, bool]:
     """Whether our version is in ``reports``, and whether another sender's is.
 
     CPU-bound; run it off the loop. ``unknown`` when a report of the hour, or our own
@@ -164,23 +253,22 @@ def judge(
         return "unknown", False
     unreadable = other_sender = False
     for report in reports:
-        try:
-            if report.bufr is None:
-                raise bufr.ConversionError("no report in the message")
-            theirs = read_report(report.bufr)
-        except bufr.ConversionError, ValueError, TypeError:
+        theirs = report.values
+        if theirs is None:
             if report.observed_at in (None, hour.observed_at):
                 unreadable = True
             continue
-        if any(ours[key] != theirs[key] for key in _IDENTITY):
+        if any(ours[name] != theirs[name] for name in _IDENTITY):
             continue
         if not all(
-            _close(ours[key], theirs[key], POSITION_TOLERANCE) for key in _POSITION
+            _close(ours[name], theirs[name], POSITION_TOLERANCE) for name in _POSITION
         ):
             other_sender = True
             continue
-        if ours["update_sequence"] == theirs["update_sequence"] and all(
-            _close(ours[key], theirs[key], VALUE_TOLERANCE) for key in bufr.VALUE_KEYS
+        if all(
+            _close(ours[name], theirs[name], VALUE_TOLERANCE)
+            for name in ours
+            if name not in _IDENTITY and name not in _POSITION
         ):
             return "seen", other_sender
     return ("unknown" if unreadable else "not_seen"), other_sender
@@ -195,17 +283,25 @@ _STATION = text(
 _APPROVED = text(
     "SELECT id, observed_at, body, supersedes_id FROM register_observations"
     " WHERE id IN :ids AND kind = 'SYNOP' AND state = 'accepted'"
-    " ORDER BY observed_at"
+    " AND observed_at <= :until ORDER BY observed_at"
 ).bindparams(bindparam("ids", expanding=True))
-# An hour that also has an approved report is not a draft-only hour.
+# ``qc_at`` of an accepted row is the time of its approval.
+_APPROVED_SINCE = text(
+    "SELECT id, observed_at, supersedes_id FROM register_observations"
+    " WHERE station_id = :station AND kind = 'SYNOP' AND state = 'accepted'"
+    " AND observed_at <= :until AND qc_at BETWEEN :since AND :until"
+    " ORDER BY observed_at"
+)
+# An hour that also has an approved report is not a draft-only hour. An old hour that is
+# entered now was not missed today; an old hour that is corrected now was sent before.
 _DRAFTS = text(
     """
     SELECT o.id, o.observed_at, o.supersedes_id FROM register_observations o
     WHERE o.station_id = :station AND o.kind = 'SYNOP'
       AND o.state IN ('draft', 'qc_pending')
       AND o.observed_at <= :until
-      AND CASE WHEN o.supersedes_id IS NULL THEN o.observed_at ELSE o.created_at END
-          BETWEEN :since AND :until
+      AND o.created_at BETWEEN :since AND :until
+      AND (o.supersedes_id IS NOT NULL OR o.observed_at >= :since)
       AND NOT EXISTS (
         SELECT 1 FROM register_observations a
         WHERE a.station_id = o.station_id AND a.kind = 'SYNOP'
@@ -224,8 +320,13 @@ async def _handed_over(
     since = func.coalesce(ERegisterSend.sent_at, ERegisterSend.created_at)
     sends = {
         row.observation_id: row
-        for row in await session.scalars(
-            select(ERegisterSend)
+        for row in await session.execute(
+            select(
+                ERegisterSend.observation_id,
+                ERegisterSend.status,
+                ERegisterSend.detail,
+                since.label("handed_at"),
+            )
             .where(
                 ERegisterSend.station_id == station,
                 ERegisterSend.target == TARGET_WIS2,
@@ -239,7 +340,10 @@ async def _handed_over(
     if not sends:
         return []
     hours: list[Hour] = []
-    for row in (await register.execute(_APPROVED, {"ids": list(sends)})).mappings():
+    approved = await register.execute(
+        _APPROVED, {"ids": list(sends), "until": now - GRACE}
+    )
+    for row in approved.mappings().all():
         send = sends[row["id"]]
         # The same count that ``sends.queue_wis2`` put into the file.
         correction = bool((send.detail or {}).get("correction"))
@@ -251,6 +355,7 @@ async def _handed_over(
                 observed_at=row["observed_at"].astimezone(UTC),
                 correction=row["supersedes_id"] is not None,
                 reason="network",
+                handed_at=send.handed_at.replace(tzinfo=UTC),
                 queued=send.status == STATUS_QUEUED,
                 body=row["body"] or {},
                 sequence=len(ancestors),
@@ -259,35 +364,74 @@ async def _handed_over(
     return hours
 
 
-async def _unapproved(
+async def _not_handed_over(
     session: AsyncSession,
     register: AsyncSession,
     station: str,
     station_row: Any,
     now: datetime,
 ) -> list[Hour]:
-    """Drafts of hours from after the last time that sending was switched on."""
+    """Approved versions without any send row, and versions that are still a draft.
+
+    Only what could be sent: hours of the observer, from after the last time that
+    sending was switched on, and inside the window in which an hour may still be sent.
+    """
     periods = await deliveries.off_periods(session, station_id=station, until=now)
     switched_on = max((end for _, end in periods if end is not None), default=None)
-    rows = await register.execute(
-        _DRAFTS,
-        {
-            "station": station,
-            "since": now - WINDOW,
-            "until": now - GRACE,
-            "limit": gms_sweeps.MAX_ROWS,
-        },
+    since, until = now - WINDOW, now - GRACE
+    approved = (
+        (
+            await register.execute(
+                _APPROVED_SINCE,
+                {
+                    "station": station,
+                    "since": max(since, switched_on or since),
+                    "until": until,
+                },
+            )
+        )
+        .mappings()
+        .all()
     )
+    # Any row counts, a refusal too: then somebody, or a rule, decided about the hour.
+    has_row = set(
+        await session.scalars(
+            select(ERegisterSend.observation_id).where(
+                ERegisterSend.target == TARGET_WIS2,
+                ERegisterSend.observation_id.in_([row["id"] for row in approved]),
+            )
+        )
+    )
+    drafts = (
+        (
+            await register.execute(
+                _DRAFTS,
+                {
+                    "station": station,
+                    "since": since,
+                    "until": until,
+                    "limit": gms_sweeps.MAX_ROWS,
+                },
+            )
+        )
+        .mappings()
+        .all()
+    )
+    found: list[tuple[Any, Reason]] = [
+        *((row, "unsent") for row in approved if row["id"] not in has_row),
+        *((row, "draft") for row in drafts),
+    ]
     return [
         Hour(
             observation_id=row["id"],
             station_id=station,
             observed_at=row["observed_at"].astimezone(UTC),
             correction=row["supersedes_id"] is not None,
-            reason="draft",
+            reason=reason,
         )
-        for row in rows.mappings()
-        if (switched_on is None or row["observed_at"] >= switched_on)
+        for row, reason in found
+        if (switched_on is None or gate.valid_hour(row["observed_at"]) >= switched_on)
+        and missing_hours.within_window(row["observed_at"], now=now)
         and gate.official_source(
             station_row["schedule"],
             list(station_row["manual_hours_utc"]),
@@ -297,13 +441,38 @@ async def _unapproved(
     ]
 
 
+async def _due(
+    session: AsyncSession, register: AsyncSession, station: str, now: datetime
+) -> list[Hour]:
+    """Every version that should be on the network by now; none while sending is off.
+
+    Ends both transactions: the caller goes on to ask the network.
+    """
+    station_row = (
+        (await register.execute(_STATION, {"station": station})).mappings().first()
+    )
+    hours: list[Hour] = []
+    if station_row is not None:
+        hours = [
+            *await _handed_over(session, register, station, now),
+            *await _not_handed_over(session, register, station, station_row, now),
+        ]
+    await end_transaction(session)
+    await end_transaction(register)
+    return hours
+
+
 # --- memory between runs ----------------------------------------------------------
 
 
-async def _not_yet_seen(redis: Any, hours: list[Hour]) -> list[Hour]:
+async def _to_look_at(
+    session: AsyncSession, redis: Any, hours: list[Hour]
+) -> list[Hour]:
     """Leave out what an earlier look saw, so a quiet hour costs one request.
 
-    Only a saving: without Redis every hour of the window is looked at again.
+    Only a saving: without Redis every hour of the window is looked at again. An hour
+    whose last message says that it is missing is always looked at, also when its
+    version was seen before: the version stands again after its correction was rejected.
     """
     if redis is None or not hours:
         return hours
@@ -313,15 +482,23 @@ async def _not_yet_seen(redis: Any, hours: list[Hour]) -> list[Hour]:
         )
     except RedisError:
         return hours
-    return [hour for hour, mark in zip(hours, marks, strict=True) if mark is None]
+    open_hours = {entity for entity, _ in _open_alerts(await _alerts(session, hours))}
+    await end_transaction(session)
+    return [
+        hour
+        for hour, mark in zip(hours, marks, strict=True)
+        if mark is None or hour.entity_id in open_hours
+    ]
 
 
-async def _remember_look(redis: Any, seen: list[Hour]) -> None:
-    if redis is None:
+async def remember(redis: Any, look: Look) -> None:
+    """Mark what the look saw. The job calls it after its commit: a crash in between
+    looks at the hour again and never loses the message that it arrived."""
+    if redis is None or not look.complete:
         return
     try:
         await redis.delete(_FAILING_KEY)
-        for hour in seen:
+        for hour in look.seen:
             await redis.set(f"{_SEEN_KEY}{hour.observation_id}", "1", ex=_SEEN_TTL)
     except RedisError:
         logger.info("eRegister network check could not store its marks")
@@ -356,6 +533,8 @@ def _detail(hour: Hour, other_sender: bool) -> str:
             text_ += " Until it is approved, an earlier report can still be in use."
         return text_
     text_ = f"The approved {what} of station {hour.station_id} for {hour.text}"
+    if hour.reason == "unsent":
+        return f"{text_} was never handed over for sending. It has to be sent by hand."
     if hour.queued:
         text_ += " is still waiting to be sent and is not on WMO's network."
     else:
@@ -387,13 +566,25 @@ async def _alerts(session: AsyncSession, hours: list[Hour]) -> list[Notification
     )
 
 
+def _told_key(alert: Notification) -> str:
+    """The dedupe key without the recipient that ``notify`` adds."""
+    return (alert.dedupe_key or "").rsplit(":", 1)[0]
+
+
+def _open_alerts(alerts: list[Notification]) -> dict[tuple[str, UUID], str]:
+    """(hour, person) -> key of the message, where the last word is "missing"."""
+    last = {(str(row.entity_id), row.recipient_user_id): row for row in alerts}
+    return {
+        who: _told_key(row) for who, row in last.items() if row.entity_type == NOT_SEEN
+    }
+
+
 async def _tell_missing(
     session: AsyncSession, missing: list[tuple[Hour, bool]], now: datetime
 ) -> int:
     # Any recipient counts: a new person on duty is not told an old hour again.
     already = {
-        (row.dedupe_key or "").rsplit(":", 1)[0]
-        for row in await _alerts(session, [hour for hour, _ in missing])
+        _told_key(row) for row in await _alerts(session, [hour for hour, _ in missing])
     }
     fresh = [item for item in missing if item[0].told_key not in already]
     if not fresh:
@@ -419,36 +610,37 @@ async def _tell_missing(
 
 
 async def _tell_back(session: AsyncSession, seen: list[Hour]) -> int:
-    """Tell those whose last word about the hour was that it is missing."""
-    last: dict[tuple[str, UUID], str | None] = {
-        (str(row.entity_id), row.recipient_user_id): row.entity_type
-        for row in await _alerts(session, seen)
-    }
+    """Tell those whose last word about the hour was that it is missing.
+
+    Only people who may still record observations: roles change between two messages.
+    """
+    open_alerts = _open_alerts(await _alerts(session, seen))
+    if not open_alerts:
+        return 0
+    allowed = await gms.permission_holders(session, gms.OBSERVER_PERMISSIONS)
     told = 0
     for hour in seen:
-        waiting = {
-            user
-            for (entity, user), kind in last.items()
-            if entity == hour.entity_id and kind == NOT_SEEN
-        }
-        if not waiting:
-            continue
-        told += await gms.tell(
-            session,
-            gms.OBSERVATION_NOT_ON_NETWORK,
-            waiting,
-            {
-                "subject": f"Observation {gms_sweeps.hour_text(hour.observed_at)}"
-                " is now on WMO's network",
-                "detail": f"The report of station {hour.station_id} for {hour.text}"
-                " has arrived. Nothing more to do.",
-            },
-            link_path=LINK,
-            entity_type=SEEN,
-            entity_id=hour.entity_id,
-            dedupe_key=f"{gms.OBSERVATION_NOT_ON_NETWORK}:seen:{hour.entity_id}"
-            f":{hour.observation_id}",
-        )
+        waiting: dict[str, set[UUID]] = {}
+        for (entity, user), key in open_alerts.items():
+            if entity == hour.entity_id and user in allowed:
+                waiting.setdefault(key, set()).add(user)
+        for key, users in waiting.items():
+            told += await gms.tell(
+                session,
+                gms.OBSERVATION_NOT_ON_NETWORK,
+                users,
+                {
+                    "subject": f"Observation {gms_sweeps.hour_text(hour.observed_at)}"
+                    " is now on WMO's network",
+                    "detail": f"The report of station {hour.station_id} for {hour.text}"
+                    " has arrived. Nothing more to do.",
+                },
+                link_path=LINK,
+                entity_type=SEEN,
+                entity_id=hour.entity_id,
+                # One answer to each message about the hour.
+                dedupe_key=f"{key}:seen",
+            )
     return told
 
 
@@ -483,15 +675,24 @@ async def _tell_could_not_look(
 # --- the run ----------------------------------------------------------------------
 
 
-async def _sending(register: AsyncSession, station: str) -> Any:
-    """The station's row while it is active and its sending switch is on; else None."""
-    return (await register.execute(_STATION, {"station": station})).mappings().first()
+def _look_from(hours: list[Hour], now: datetime) -> datetime:
+    """The earliest time at which one of the reports can have been published.
+
+    A report may be approved, and so published, up to ``observation_date.AHEAD`` before
+    its hour. The source keeps a day.
+    """
+    earliest = min(
+        min(hour.observed_at - observation_date.AHEAD, hour.handed_at or now)
+        for hour in hours
+    )
+    return max(earliest, now - timedelta(hours=24))
 
 
 def _judge_all(
     hours: list[Hour], reports: list[wis2_replay.CachedReport]
 ) -> list[tuple[Verdict, bool]]:
-    return [judge(hour, reports) for hour in hours]
+    read = read_all(reports)
+    return [judge(hour, read) for hour in hours]
 
 
 async def run(
@@ -501,31 +702,24 @@ async def run(
     redis: Any = None,
     client: httpx.AsyncClient | None = None,
     now: datetime | None = None,
-) -> int:
-    """One look. Returns how many people were told something.
+) -> Look:
+    """One look. The messages are staged; the job commits them.
 
     No database transaction is open while the network is read, and nothing is asked of
     the network when no hour waits for proof.
     """
     if wis2box_settings.sink is None:
-        return 0
+        return Look()
     if not await flag_service.is_enabled(session, FLAG):
-        return 0
+        return Look()
     moment = gms_sweeps.utc_moment(now)
     wigos_id = wis2box_settings.WIS2BOX_WIGOS_ID
     station = wigos_id.rsplit("-", 1)[-1]
-    station_row = await _sending(register, station)
-    if station_row is None:
-        return 0
-    missing = [
-        (hour, False)
-        for hour in await _unapproved(session, register, station, station_row, moment)
-    ]
-    waiting = await _handed_over(session, register, station, moment)
-    await end_transaction(session)
-    await end_transaction(register)
-
-    waiting = await _not_yet_seen(redis, waiting)
+    due = await _due(session, register, station, moment)
+    missing = [(hour, False) for hour in due if hour.reason != "network"]
+    waiting = await _to_look_at(
+        session, redis, [hour for hour in due if hour.reason == "network"]
+    )
     seen: list[Hour] = []
     failure: str | None = None
     if waiting:
@@ -538,10 +732,7 @@ async def run(
                 + wis2box_settings.WIS2BOX_TOPIC_HIERARCHY.strip("/").removeprefix(
                     "origin/"
                 ),
-                since=max(
-                    min(hour.observed_at for hour in waiting),
-                    moment - timedelta(hours=24),
-                ),
+                since=_look_from(waiting, moment),
                 now=moment,
             )
         except wis2_replay.ReplayError as error:
@@ -558,18 +749,17 @@ async def run(
         finally:
             if client is None:
                 await http.aclose()
-        # The switch may have gone off during the look.
-        if await _sending(register, station) is None:
-            return 0
-        await end_transaction(register)
+        # A look takes time. Say nothing about a version that was replaced, reopened,
+        # changed or sent meanwhile, and nothing at all once sending is off.
+        due = await _due(session, register, station, moment)
+        if not due:
+            return Look()
+        missing = [item for item in missing if item[0] in due]
+        seen = [hour for hour in seen if hour in due]
 
     told = await _tell_missing(session, missing, moment)
     told += await _tell_back(session, seen)
     if failure is not None:
         told += await _tell_could_not_look(session, redis, station, failure, moment)
-    await session.commit()
-    # After the commit: a crash before it looks at the hour again.
-    if waiting and failure is None:
-        await _remember_look(redis, seen)
     logger.info("eRegister network check finished", extra={"notified": told})
-    return told
+    return Look(told, tuple(seen), complete=bool(waiting) and failure is None)

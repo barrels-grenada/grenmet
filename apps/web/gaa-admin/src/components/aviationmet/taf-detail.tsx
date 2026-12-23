@@ -178,6 +178,29 @@ function LeadNotice({ amendment, lead }: { amendment: boolean; lead: number }) {
   );
 }
 
+interface ReviewProps {
+  access: TafAccess;
+  headers: Headers;
+  me: string | null;
+  now: Date;
+  onEdit: () => void;
+  options: Options;
+  taf: TafPublic;
+}
+
+/** Check, Issue and Discard act on the stored text, not on what the editor shows. */
+function OpenTafControls({
+  editing,
+  ...review
+}: ReviewProps & { editing: boolean }) {
+  if (!editing) return <ReviewControls {...review} />;
+  return (
+    <p className="text-muted-foreground text-xs">
+      Save or close your changes first.
+    </p>
+  );
+}
+
 function ReviewControls({
   access,
   headers,
@@ -186,15 +209,7 @@ function ReviewControls({
   onEdit,
   options,
   taf,
-}: {
-  access: TafAccess;
-  headers: Headers;
-  me: string | null;
-  now: Date;
-  onEdit: () => void;
-  options: Options;
-  taf: TafPublic;
-}) {
+}: ReviewProps) {
   const secondPerson = useSecondPerson(headers["X-Barrels-Organisation"]);
   const check = useAviationmetCheckTaf();
   const issue = useAviationmetIssueTaf();
@@ -412,7 +427,9 @@ function CancelControls({
             <AlertDialogCancel>Keep TAF</AlertDialogCancel>
             <AlertDialogAction
               disabled={cancel.isPending}
-              onClick={() =>
+              onClick={() => {
+                // The form stays, so nothing else closes this; an answer is on the page.
+                setReason(null);
                 send(() =>
                   cancel.mutate(
                     {
@@ -422,8 +439,8 @@ function CancelControls({
                     },
                     options
                   )
-                )
-              }
+                );
+              }}
             >
               Confirm cancel
             </AlertDialogAction>
@@ -582,8 +599,9 @@ export function TafPanel({
         </div>
       ) : null}
       {taf.status === "draft" || taf.status === "checked" ? (
-        <ReviewControls
+        <OpenTafControls
           access={access}
+          editing={editing}
           headers={headers}
           me={me}
           now={now}

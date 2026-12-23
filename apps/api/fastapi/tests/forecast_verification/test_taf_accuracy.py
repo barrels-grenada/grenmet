@@ -449,10 +449,22 @@ def _month(
     *,
     hours: dict[tuple[int, int], str] | None = None,
     use_groups: bool = True,
+    unknown: Iterable[int] = (),
 ) -> score.Result:
     """TAFs of one day each (``{day}`` in the text), from ``START`` on, against hourly
-    reports: fair, or the text ``reports`` gives for a day or ``hours`` for an hour."""
+    reports: fair, or the text ``reports`` gives for a day or ``hours`` for an hour.
+    ``unknown`` are the days whose TAF has no complete report before its issue."""
+    before = {
+        (day - 1, hour): "09010KT //// FEW018"
+        for day in unknown
+        for hour in (19, 20, 21)
+    }
+    hours = before | (hours or {})
     issued, sent = [], []
+    for hour in (19, 20, 21):
+        at = START - timedelta(hours=24 - hour)
+        seen = hours.get((-1, hour), FAIR)
+        sent.append(ReportText(at, f"METAR TGPY {at:%d%H%M}Z {seen}", issued_at=at))
     for day, body in enumerate(tafs):
         begin = START + timedelta(days=day)
         end = begin + timedelta(days=1)
@@ -465,7 +477,7 @@ def _month(
         )
         for hour in range(24):
             at = begin + timedelta(hours=hour)
-            seen = (hours or {}).get((day, hour)) or (reports or {}).get(day, FAIR)
+            seen = hours.get((day, hour)) or (reports or {}).get(day, FAIR)
             sent.append(ReportText(at, f"METAR TGPY {at:%d%H%M}Z {seen}", issued_at=at))
     return taf_service.score_texts(
         issued, sent, until=START + timedelta(days=30), use_groups=use_groups
@@ -591,7 +603,6 @@ def test_a_score_without_groups_holds_back_what_few_groups_changed(
     group: str, with_it: int, held: set[str]
 ) -> None:
     gust = FAIR.replace("KT", "G25KT")
-    # The first TAF has no report before its issue, so it is none of those with groups.
     tafs = [*[gust] * (12 - with_it), *[f"{gust} {group}"] * with_it]
     hours = {(11, 12): gust.replace("9999", "4000 SHRA")}
     # The afternoon alone has groups; the hours before 12 are no secret.
@@ -674,14 +685,62 @@ def test_reports_of_one_category_are_each_looked_at() -> None:
     assert found.groups_left_out[0][height] == 1
 
 
-def test_a_group_without_a_last_report_does_not_count_for_the_skill() -> None:
-    """The first of the ten TAFs with a group has no report before its issue."""
-    found = _month([*[f"{FAIR} {RAIN}"] * 10, FAIR, FAIR], use_groups=False)
+@pytest.mark.parametrize(
+    ("without", "shown"), [(0, True), (1, False), (9, False), (10, True)]
+)
+def test_tafs_without_a_last_report_are_not_found_by_subtraction(
+    without: int, shown: bool
+) -> None:
+    """They are in the result of all TAFs and not in the comparison, slot for slot. So
+    the one less the other is their result."""
+    tafs = [FAIR] * (10 + without)
+    found = _month(tafs, unknown=range(without))
+    right = found.overall()
+    for element, table in (
+        ("ceiling", right.ceiling),
+        ("visibility", right.visibility),
+    ):
+        compared = found.skill[element]
+        apart = table.total() - compared.slots
+        assert (apart > 0) == (without > 0)
+        assert (
+            sum(n for (was, called), n in table.items() if was == called) - apart
+            == compared.taf_right
+        )
+    found.withhold(10)
+    assert found.overall().wind.total == len(tafs) * 24 * 12
+    assert {both.slots > 0 for both in found.skill.values()} == {shown}
+
+
+@pytest.mark.parametrize(
+    ("known", "unknown", "shown"),
+    [
+        (10, 0, True),
+        # Nine of the TAFs with a group are in the comparison.
+        (9, 10, False),
+        # Of three it could be worked out from four results: all TAFs and the
+        # comparison, both with and without the groups.
+        (10, 3, False),
+        (10, 10, True),
+        (0, 10, True),
+    ],
+)
+def test_groups_of_tafs_without_a_last_report_are_not_found_by_subtraction(
+    known: int, unknown: int, shown: bool
+) -> None:
+    """Twelve TAFs with a last report and twelve without: so many of each have a group."""
+    tafs = [
+        f"{FAIR} {RAIN}" if place < number else FAIR
+        for number in (known, unknown)
+        for place in range(12)
+    ]
+    found = _month(tafs, use_groups=False, unknown=range(12, 24))
     found.withhold(10)
     assert found.projections[(12, 18)].visibility.total()
     assert found.accuracy.elements[AccuracyElement.VISIBILITY].slots
-    assert not found.skill["visibility"].slots
-    assert not found.skill["flight_category"].slots
+    assert bool(found.skill["visibility"].slots) == shown
+    assert bool(found.skill["flight_category"].slots) == shown
+    # The group says nothing of the wind.
     assert found.skill["wind"].slots
 
 
@@ -700,6 +759,39 @@ def test_few_groups_of_one_start_hour_are_held_back_for_every_start_hour() -> No
 
     assert visibility(each_start=False) == 100
     assert visibility(each_start=True) == 0
+
+
+def test_few_tafs_without_a_last_report_are_held_back_for_every_start_hour() -> None:
+    """From 12Z three of thirteen had none; from 00Z ten of twenty."""
+    issued, blind = [], set()
+    for day in range(20):
+        for hour, unknown in ((0, 10), (12, 3)) if day < 13 else ((0, 10),):
+            begin = START + timedelta(days=day, hours=hour)
+            at = begin - timedelta(hours=2)
+            end = begin + timedelta(hours=24)
+            period = f"{begin:%d%H}/{end:%d%H}"
+            issued.append(IssuedTaf(at, f"TAF TGPY {at:%d%H%M}Z {period} {FAIR}"))
+            if day < unknown:
+                blind |= {at - timedelta(hours=back) for back in (1, 2, 3)}
+    sent = []
+    for hour in range(-5, 24 * 20):
+        at = START + timedelta(hours=hour)
+        seen = FAIR.replace("9999", "////") if at in blind else FAIR
+        sent.append(ReportText(at, f"METAR TGPY {at:%d%H%M}Z {seen}", issued_at=at))
+
+    def compared(start_hour: int | None) -> bool:
+        found = taf_service.score_texts(
+            issued, sent, until=START + timedelta(days=30), start_hour=start_hour
+        )
+        assert dict(found.tafs_by_start) == {0: 20, 12: 13}
+        found.withhold(10, each_start=start_hour is not None)
+        assert found.overall().wind.total
+        return found.skill["wind"].slots > 0
+
+    assert compared(None)
+    # What is shown for one start hour is shown for the others too.
+    assert not compared(0)
+    assert not compared(12)
 
 
 def test_a_duplicate_that_says_nothing_does_not_replace_a_report() -> None:
@@ -732,8 +824,7 @@ def test_enough_tafs_are_shown_as_they_are() -> None:
     found, same = (_month([FAIR] * 11) for _ in range(2))
     found.withhold(10)
     assert found == same
-    # All but the first have a report before their issue.
-    assert found.skill["visibility"].slots == 10 * 24 * 12
+    assert found.skill["visibility"].slots == 11 * 24 * 12
 
 
 def test_the_tafs_of_every_start_hour_are_counted() -> None:

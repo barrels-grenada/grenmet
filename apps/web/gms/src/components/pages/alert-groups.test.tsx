@@ -30,7 +30,9 @@ const COMING: AlertsResult = {
   status: "ok",
 };
 
-function result(status: string): AlertsResult {
+type Answer = Extract<AlertsResult, { status: "ok" }>;
+
+function result(status: string): Answer {
   return {
     status: "ok",
     activeCount: 1,
@@ -50,7 +52,7 @@ function result(status: string): AlertsResult {
         ],
       },
     ],
-  } as AlertsResult;
+  } as Answer;
 }
 
 describe("AlertGroups links", () => {
@@ -89,8 +91,6 @@ describe("AlertGroups links", () => {
     (status) => {
       const own = result(status);
       const other = result("Actual");
-      if (own.status !== "ok" || other.status !== "ok")
-        throw new Error("setup");
       const sea = own.groups.map((group) => ({
         ...group,
         alerts: group.alerts.map((alert) => ({

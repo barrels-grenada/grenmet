@@ -60,6 +60,10 @@ describe("conditions at the edges", () => {
     expect(windText({ direction_deg: 0, speed_kt: 0 })).toBe("Calm");
     expect(windText({ speed_kt: 0, variable: true })).toBe("Calm");
     expect(gustText({ gust_kt: null, speed_kt: 0 })).toBeUndefined();
+    expect(windText({ direction_deg: 90, gust_kt: 12, speed_kt: 0 })).toBe(
+      "Calm"
+    );
+    expect(gustText({ gust_kt: 12, speed_kt: 0 })).toBe("Gusts 12 kt");
   });
 
   it("does not give a variable wind a compass point", () => {

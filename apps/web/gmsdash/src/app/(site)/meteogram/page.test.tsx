@@ -1,3 +1,8 @@
+import type {
+  GuidanceCatalogue,
+  GuidanceOrganisationPublic,
+  MeteogramPublic,
+} from "@barrelsgd/api-client";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getCatalogue, getMeteogram, listMyOrganisations } from "@/lib/api";
@@ -31,12 +36,27 @@ const props = { searchParams: Promise.resolve({}) };
 
 type Values = (number | null)[];
 
+const POINT = { key: "mbia", latitude: 12, longitude: -61.79, name: "MBIA" };
+const CATALOGUE: GuidanceCatalogue = {
+  disclaimer: "d",
+  enabled: true,
+  models: [{ key: "ifs", label: "ECMWF IFS" }],
+  points: [POINT],
+};
+const ORGANISATION: GuidanceOrganisationPublic = {
+  entitled: true,
+  id: "org-1",
+  name: "Airline",
+  request_status: null,
+  role: "admin",
+};
+
 /** A run of `count` steps, `step` hours apart, with the given first values. */
 function meteogram(
   count: number,
   step: number,
   over: Partial<Record<string, Values>> = {}
-) {
+): MeteogramPublic {
   const series = (name: string, fill: number) =>
     Array.from({ length: count }, (_, i) => {
       const given = over[name]?.[i];
@@ -44,8 +64,10 @@ function meteogram(
     });
   return {
     attribution: "attr",
+    disclaimer: "d",
     label: "ECMWF IFS",
-    point: { latitude: 12, longitude: -61.79, name: "MBIA" },
+    model: "ifs",
+    point: POINT,
     run_time: "2026-12-31T18:00:00Z",
     series: {
       cloud_cover_pct: series("cloud", 10),
@@ -64,6 +86,8 @@ function meteogram(
       mslp_hpa: "hPa",
       precipitation_mm: "mm",
       temperature_c: "degC",
+      wind_direction_deg: "deg",
+      wind_gust_ms: "m/s",
       wind_speed_ms: "m/s",
     },
   };
@@ -81,21 +105,8 @@ async function rows() {
 describe("meteogram page values table", () => {
   beforeEach(() => {
     vi.mocked(getMeteogram).mockReset();
-    vi.mocked(listMyOrganisations).mockResolvedValue([
-      {
-        entitled: true,
-        id: "org-1",
-        name: "Airline",
-        request_status: null,
-        role: "admin",
-      },
-    ]);
-    vi.mocked(getCatalogue).mockResolvedValue({
-      disclaimer: "d",
-      enabled: true,
-      models: [{ key: "ecmwf-ifs", label: "ECMWF IFS" }],
-      points: [{ key: "mbia", latitude: 12, longitude: -61.79, name: "MBIA" }],
-    } as never);
+    vi.mocked(listMyOrganisations).mockResolvedValue([ORGANISATION]);
+    vi.mocked(getCatalogue).mockResolvedValue(CATALOGUE);
   });
 
   it("keeps zero apart from a missing value", async () => {
@@ -105,7 +116,7 @@ describe("meteogram page values table", () => {
         rain: [0, null],
         speed: [0, null],
         temperature: [0, null],
-      }) as never
+      })
     );
     const [zero, missing] = await rows();
     expect(zero?.slice(1)).toEqual(["0°C", "0 m/s from N", "0 mm"]);
@@ -114,7 +125,7 @@ describe("meteogram page values table", () => {
 
   it("names 360 as north and leaves out a missing direction", async () => {
     vi.mocked(getMeteogram).mockResolvedValue(
-      meteogram(2, 6, { direction: [360, null] }) as never
+      meteogram(2, 6, { direction: [360, null] })
     );
     const [north, unknown] = await rows();
     expect(north?.[2]).toBe("7 m/s from N");
@@ -122,22 +133,20 @@ describe("meteogram page values table", () => {
   });
 
   it("dates the rows and the run in Grenada time across new year", async () => {
-    vi.mocked(getMeteogram).mockResolvedValue(meteogram(3, 1) as never);
+    vi.mocked(getMeteogram).mockResolvedValue(meteogram(3, 1));
     const [first] = await rows();
     expect(first?.[0]).toBe("Thu 31 Dec, 23:00 (Grenada)");
     expect(screen.getByText(RUN_TIME)).toBeTruthy();
   });
 
   it.each([
-    [1, 72, 12, "Fri 1 Jan, 05:00 (Grenada)"],
+    [1, 73, 12, "Fri 1 Jan, 05:00 (Grenada)"],
     [3, 24, 12, "Fri 1 Jan, 05:00 (Grenada)"],
     [6, 8, 8, "Fri 1 Jan, 05:00 (Grenada)"],
   ])(
     "lists %i-hourly steps about six hours apart",
     async (step, count, shown, secondTime) => {
-      vi.mocked(getMeteogram).mockResolvedValue(
-        meteogram(count, step) as never
-      );
+      vi.mocked(getMeteogram).mockResolvedValue(meteogram(count, step));
       const table = await rows();
       expect(table).toHaveLength(shown);
       expect(table[1]?.[0]).toBe(secondTime);

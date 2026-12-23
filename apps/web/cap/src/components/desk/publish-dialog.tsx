@@ -462,7 +462,7 @@ export function EmergencyDialog({
 }: {
   readonly alert: CapAlertPublic;
   readonly finalFocus: FinalFocus;
-  /** What the public loses until the start of this Update; it blocks nothing. */
+  /** What to know before the button (`emergencyNotice`); it blocks nothing. */
   readonly notice: string | null;
   /** Typed in the review section; this step has only its reason to record. */
   readonly note: string;

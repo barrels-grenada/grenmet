@@ -19,9 +19,9 @@ import {
  */
 
 const HOUR_MS = 3_600_000;
-export const VALIDITY_MS = 24 * HOUR_MS;
+const VALIDITY_MS = 24 * HOUR_MS;
 export const START_HOURS = [0, 6, 12, 18] as const;
-export const MAX_START_AHEAD_MS = 24 * HOUR_MS;
+const MAX_START_AHEAD_MS = 24 * HOUR_MS;
 export const MAX_CHANGES = 12;
 
 export const TAF_READ_KEY = "aviationmet.tafs.read";
@@ -559,70 +559,72 @@ export function issueRule(
   return { allowed: true };
 }
 
-/** Where an issued message stands among the others of its aerodrome. */
-export type TafPlace = "in-force" | "next" | "replaced";
-export type TafPlaces = ReadonlyMap<string, TafPlace>;
+/** Where a TAF stands. The API says it (`taf_in_force.py`); the desk works out nothing. */
+export type TafPlace = NonNullable<TafPublic["place"]>;
+/** Null: not known, so no TAF is called in force and none can be amended or cancelled. */
+export type TafPlaces = ReadonlyMap<string, TafPlace> | null;
 
-/** A later end first; of one end the message issued last. Never a tie. */
-function byPlace(a: TafPublic, b: TafPublic): number {
-  return (
-    Date.parse(b.valid_to) - Date.parse(a.valid_to) ||
-    Date.parse(b.issued_at ?? "") - Date.parse(a.issued_at ?? "") ||
-    (a.id < b.id ? -1 : 1)
-  );
-}
+/** A TAF begins or ends at a full hour, whether or not the desk was read since. */
+const PLACE_HOLDS_MS = 2 * 60_000;
 
-/**
- * The one rule for which TAF is in force (`aviationmet/taf_in_force.py` in the API;
- * both are tested with the same table). TAFs overlap. Messages with one end of validity
- * are one TAF in its versions, for an amendment keeps the end, and that TAF began 24
- * hours before it, whatever start an amendment has. In force is the begun TAF that ends
- * last, in the version issued last. A cancellation in that place means none.
- */
-export function placesOf(tafs: Iterable<TafPublic>, now: Date): TafPlaces {
-  const issued = [...tafs].filter(
-    (taf) => taf.status === "issued" && new Date(taf.valid_to) > now
-  );
+/** The places in a reading: `current` holds every TAF that is in force, next or cancelled. */
+export function placesIn(
+  current: TafPublic[],
+  others: TafPublic[],
+  readAt: number,
+  now: Date
+): TafPlaces {
+  if (now.getTime() - readAt > PLACE_HOLDS_MS) return null;
+  // During a release the page can be newer than the API.
+  if (current.some((taf) => taf.place === undefined)) return null;
   const places = new Map<string, TafPlace>();
-  const taken = new Set<string>();
-  for (const taf of issued.sort(byPlace)) {
-    const begun = Date.parse(taf.valid_to) - VALIDITY_MS <= now.getTime();
-    // One begun TAF for each aerodrome, and one version of each that is to come.
-    const seat = `${taf.aerodrome} ${begun ? "now" : Date.parse(taf.valid_to)}`;
-    const place = begun ? "in-force" : "next";
-    places.set(taf.id, taken.has(seat) ? "replaced" : place);
-    taken.add(seat);
+  // The lists are not read in one moment, so the others only say what was replaced.
+  for (const { id, place } of others) {
+    if (place === "replaced") places.set(id, place);
+  }
+  for (const { id, place } of current) {
+    if (place) places.set(id, place);
   }
   return places;
 }
 
-function standing(id: string, places: TafPlaces): boolean {
-  const place = places.get(id);
-  return place === "in-force" || place === "next";
-}
-
 /** A TAF or AMD that is in force or will be. Only that one can be cancelled. */
 export function cancelRule(taf: TafPublic, places: TafPlaces): boolean {
-  if (taf.status !== "issued" || taf.message_type === "CNL") return false;
-  return standing(taf.id, places);
+  const place = places?.get(taf.id);
+  return taf.status === "issued" && (place === "in_force" || place === "next");
 }
 
 /**
- * It can be amended too. So can a cancelled TAF while its cancellation stands, or the
+ * It can be amended too. So can a cancelled TAF while its cancellation counts, or the
  * aerodrome would have none until the next routine TAF.
  */
-export function amendRule(
-  taf: TafPublic,
-  places: TafPlaces,
-  tafs: Iterable<TafPublic>
-): boolean {
+export function amendRule(taf: TafPublic, places: TafPlaces): boolean {
   if (taf.status !== "cancelled") return cancelRule(taf, places);
-  return [...tafs].some(
-    (other) =>
-      other.message_type === "CNL" &&
-      other.supersedes_id === taf.id &&
-      standing(other.id, places)
-  );
+  return places?.get(taf.id) === "cancelled";
+}
+
+/** Why a TAF that could be amended or cancelled no longer can. */
+export function notStandingReason(taf: TafPublic, places: TafPlaces): string {
+  if (places === null) return "We cannot tell which TAF is in force.";
+  const place = places.get(taf.id);
+  if (taf.status === "cancelled" || place === "cancelled") {
+    return "This TAF was cancelled.";
+  }
+  if (taf.status === "superseded" || place === "replaced") {
+    return "A later TAF replaced this one.";
+  }
+  return "This TAF is no longer in force.";
+}
+
+/** Whether the lists say something else about a TAF than the page that shows it. */
+export function hasMoved(
+  shown: TafPublic,
+  listed: TafPublic | undefined
+): boolean {
+  const place = shown.place ?? null;
+  // Only a TAF that counts is always listed; an old one leaves the newest fifty.
+  if (!listed) return place !== null && place !== "replaced";
+  return listed.status !== shown.status || (listed.place ?? null) !== place;
 }
 
 export function canEditDraft(taf: TafPublic, me: string | null): boolean {
@@ -640,7 +642,7 @@ export function sectionOf(
     return new Date(taf.valid_to) > now ? "waiting" : "recent";
   }
   if (!cancelRule(taf, places)) return "recent";
-  return places.get(taf.id) === "next" ? "upcoming" : "issued";
+  return places?.get(taf.id) === "next" ? "upcoming" : "issued";
 }
 
 export function statusLabel(

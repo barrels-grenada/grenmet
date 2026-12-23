@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-22
 
 The end-to-end loop for designing and building web UI in this monorepo: design → code → verify → token guard. This is the *how*. For the token contract, governance, and per-app migration status, see [Design System](./design-system.md). For app-agnostic primitive rules, see [`packages/ui/AGENTS.md`](../packages/ui/AGENTS.md).
 
@@ -34,7 +34,7 @@ Two non-negotiables, both backed by `AGENTS.md` gates:
 
 ### 1. Establish the design intent
 
-Use the **`/prototype`** skill (`.claude/skills/prototype`) to sketch options when there is nothing to work from; the lane spec in `docs/design/<lane>.md` sets the tokens and rules. Otherwise the reference is a screenshot or a Claude Design canvas the user supplies, or a written description.
+When there is nothing to work from, sketch about three structurally different variants on the existing page behind a `?variant=` parameter, with mutations stubbed and the switcher hidden in production builds; once one is chosen, rebuild it properly and delete the rest. The lane spec in `docs/design/<lane>.md` sets the tokens and rules. Otherwise the reference is a screenshot or a Claude Design canvas the user supplies, or a written description.
 
 Before building, resolve every intended value onto the token contract. If an intended color or measurement has no token, say so explicitly: that is a token request needing approval, not a licence to hardcode.
 

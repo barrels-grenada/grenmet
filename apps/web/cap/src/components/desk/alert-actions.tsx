@@ -92,6 +92,17 @@ interface ActionContext {
   reason: string;
 }
 
+/**
+ * What an emergency publish says of the check: what the public loses until the
+ * start of an Update, or that there is no answer to go by. It holds nothing back.
+ */
+function emergencyNotice({ error, result }: AlertCheck): string | null {
+  if (result) return gapNotice(result.warnings ?? []);
+  return error
+    ? "The check could not run, so its problems are not shown here. An emergency publish does not wait for it."
+    : "The check has not answered yet, so its problems are not shown here. An emergency publish does not wait for it.";
+}
+
 /** The saved warning is not the one on the page, so nothing was sent. */
 class WarningChangedError extends Error {}
 
@@ -909,7 +920,7 @@ export function AlertActions({
         alert={alert}
         finalFocus={finalFocus}
         note={note.trim()}
-        notice={gapNotice(check.result?.warnings ?? [])}
+        notice={emergencyNotice(check)}
         onClose={() => {
           setDialog(null);
           setEmergencyReason("");

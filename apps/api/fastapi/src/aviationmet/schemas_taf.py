@@ -16,6 +16,7 @@ from src.models import BaseModel, UtcDateTime
 
 from .models import TafMessageType, TafStatus
 from .schemas import aftn_text
+from .taf_in_force import TafPlace
 
 #: A TAF is valid for 6 to 30 hours (Annex 3 Appendix 5, local agreement).
 MIN_VALIDITY = timedelta(hours=6)
@@ -198,7 +199,7 @@ class TafCheck(BaseModel):
     revision: int = Field(ge=1)
 
 
-class TafAmend(BaseModel):
+class TafCancel(BaseModel):
     reason: str = Field(min_length=1, max_length=300)
 
     @field_validator("reason")
@@ -207,8 +208,13 @@ class TafAmend(BaseModel):
         return aftn_text(value, "A reason") or ""
 
 
-class TafCancel(TafAmend):
-    pass
+class TafAmend(TafCancel):
+    amends_cancelled: bool = Field(
+        default=False,
+        description="True to amend a TAF that was cancelled: the amendment then takes "
+        "the place of the cancellation. Without it that is refused (409), because the "
+        "TAF may have been cancelled after it was read.",
+    )
 
 
 class TafPublic(BaseModel):
@@ -229,6 +235,13 @@ class TafPublic(BaseModel):
         description="What the TAF coding rules say about the text. Advice: it never "
         "blocks an issue. An empty list: nothing found. Null: not checked, because "
         "the TAF is no longer a draft or checked."
+    )
+    place: TafPlace | None = Field(
+        description="Where the TAF stands at the time of this answer. `in_force`: the "
+        "one in force at its aerodrome. `next`: issued, and in force when it begins. "
+        "`replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, "
+        "and it can be amended. Null: none of these (a "
+        "draft, a checked or ended TAF, a superseded one, a cancellation)."
     )
     drafted_by: uuid.UUID
     checked_by: uuid.UUID | None

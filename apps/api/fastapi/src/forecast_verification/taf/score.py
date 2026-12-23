@@ -12,7 +12,14 @@ from src.iwxxm import taf as taf_reader
 from src.verification_sources import IssuedTaf
 
 from . import conditions, groups
-from .accuracy import Accuracy, AccuracyElement, Within, measure, states
+from .accuracy import (
+    Accuracy,
+    AccuracyElement,
+    Within,
+    comparable,
+    measure,
+    states,
+)
 from .conditions import Conditions, TafPhenomenon, scored_weather
 from .groups import (
     GroupTallies,
@@ -74,6 +81,14 @@ class Events:
         self.misses += observed and not forecast
         self.false_alarms += forecast and not observed
 
+
+#: The measure of a ``Tally`` that each comparison with the last report is a part of.
+_COMPARED: dict[SkillElement, str] = {
+    "ceiling": "ceiling",
+    "visibility": "visibility",
+    "flight_category": "flight",
+    "wind": "wind",
+}
 
 #: What is counted together in a ``Tally``, and so shown or withheld together.
 _MEASURES: dict[str, tuple[str, ...]] = {
@@ -190,6 +205,14 @@ class Result:
     groups_left_out: defaultdict[int, Counter[tuple[object, ...]]] = field(
         default_factory=lambda: defaultdict(Counter)
     )
+    #: The TAFs, and those of them with such a group, that are in a result but not in its
+    #: comparison with the report known at issue: they had no such report.
+    not_compared: defaultdict[int, Counter[tuple[object, ...]]] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
+    groups_not_compared: defaultdict[int, Counter[tuple[object, ...]]] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
 
     def counted(self) -> dict[tuple[object, ...], int]:
         """Slots behind each result that is shown, and behind each rate that is taken
@@ -218,7 +241,9 @@ class Result:
     def withhold(self, least: int, *, each_start: bool = False) -> None:
         """Empty every result that fewer than ``least`` TAFs stand behind, or with
         ``each_start`` fewer than that of any start hour that was used. The same holds
-        for the groups that a score leaves out, where there are any.
+        for the TAFs by which two results differ, where there are any: those with a
+        group that a score leaves out, and those that are not in a comparison. One
+        result taken from the other would say how these few did.
 
         The whole TAF is the sum of its projections, so what is withheld from one is
         not in the sum either."""
@@ -226,11 +251,18 @@ class Result:
         def few(*key: object) -> bool:
             hours = [hour for hour, tafs in self.tafs_by_start.items() if tafs]
             behind = [self.contributors[hour][key] for hour in hours]
-            left_out = [self.groups_left_out[hour][key] for hour in hours]
+            apart = [
+                [tafs[hour][key] for hour in hours]
+                for tafs in (
+                    self.groups_left_out,
+                    self.not_compared,
+                    self.groups_not_compared,
+                )
+            ]
             if not each_start:
-                behind, left_out = [sum(behind)], [sum(left_out)]
+                behind, apart = [sum(behind)], [[sum(tafs)] for tafs in apart]
             return min(behind, default=0) < least or any(
-                0 < tafs < least for tafs in left_out
+                0 < number < least for tafs in apart for number in tafs
             )
 
         for span, tally in self.projections.items():
@@ -283,6 +315,10 @@ class _Plan:
     prevailing: tuple[tuple[int, Conditions], ...]
     #: The TEMPO, PROB and BECMG groups in the order written.
     overlays: tuple[Overlay, ...]
+
+    def at(self, slot: int) -> Conditions:
+        """The prevailing forecast of a slot of the TAF."""
+        return next(c for first, c in reversed(self.prevailing) if first <= slot)
 
 
 def _until(slot: int, groups_before: Iterable[Overlay]) -> list[Overlay]:
@@ -500,36 +536,90 @@ def _score_one(
 
 
 def _spoken_for(
-    plan: _Plan, timeline: Timeline, *, first: int, last: int
+    plan: _Plan,
+    timeline: Timeline,
+    *,
+    first: int,
+    last: int,
+    skill: bool,
 ) -> set[tuple[object, ...]]:
-    """The counts of ``Result.counted`` for which a TEMPO or PROB group of the TAF says
-    something while there is a report."""
+    """The counts of ``Result.counted`` in which a TEMPO or PROB group of the TAF has a
+    part: it states the element, and a report of its period can be compared with it or
+    with the prevailing forecast beside it. A report without the element does not count.
+    ``skill``: there was a last report to compare the TAF with."""
     found: set[tuple[object, ...]] = set()
     for overlay in plan.overlays:
-        seen = [
-            slot
-            for slot in range(max(overlay.start, first), min(overlay.end, last))
-            if timeline.observed.get(slot) is not None
-        ]
-        if overlay.becoming or not seen:
+        if overlay.becoming:
             continue
-        group = overlay.group
-        measures: set[str] = set()
-        if group.ceiling is not None:
-            measures |= {"ceiling", "flight"}
-        if group.visibility is not None:
-            # Fog and mist count as weather by the visibility.
-            measures |= {"visibility", "flight", "weather"}
-        if group.weather is not None:
-            measures.add("weather")
-        if group.wind is not None:
-            measures |= {"direction", "speed", "wind", "gust_speed"}
-        spans = {_projection(slot - plan.start) for slot in seen}
-        found |= {("projection", span, name) for span in spans for name in measures}
-        skill = {"flight_category" if name == "flight" else name for name in measures}
-        found |= {("skill", name) for name in skill}
-        found |= {("accuracy", e) for e in AccuracyElement if states(e, group)}
+        looked_at = None
+        for slot in range(
+            max(overlay.start, plan.start, first), min(overlay.end, last)
+        ):
+            seen = timeline.observed.get(slot)
+            if seen is None:
+                continue
+            beside, span = plan.at(slot), _projection(slot - plan.start)
+            # A report holds for many slots. Two that are equal in the categories can
+            # differ in the exact values.
+            if looked_at == (id(seen), id(beside), span):
+                continue
+            looked_at = (id(seen), id(beside), span)
+            for forecast in (beside, conditions.changed_by(beside, overlay.group)):
+                found |= _part_in(overlay.group, span, seen, forecast, skill=skill)
     return found
+
+
+def _part_in(
+    group: conditions.Group,
+    span: tuple[int, int] | None,
+    seen: Conditions,
+    forecast: Conditions,
+    *,
+    skill: bool,
+) -> set[tuple[object, ...]]:
+    """What is compared in one slot, of all that the group states."""
+    measures, tally = _measures_of(group), Tally()
+    _compare(tally, seen, forecast)
+    compared = {name for name, slots in tally.compared().items() if slots} & measures
+    found: set[tuple[object, ...]] = {("projection", span, name) for name in compared}
+    if skill:
+        # The last report is complete, so it is compared with all that the TAF is.
+        found |= {
+            ("skill", "flight_category" if name == "flight" else name)
+            for name in compared
+        }
+    return found | {
+        ("accuracy", element)
+        for element in AccuracyElement
+        if states(element, group) and comparable(element, seen, forecast)
+    }
+
+
+def _not_compared(keys: Iterable[tuple[object, ...]]) -> set[tuple[object, ...]]:
+    """Of the counts that one TAF has a part in, the comparisons with the last report
+    that it is missing from, though it is in the result itself."""
+    found = set(keys)
+    measured = {key[-1] for key in found if key[0] == "projection"}
+    return {
+        ("skill", element)
+        for element, measure in _COMPARED.items()
+        if measure in measured and ("skill", element) not in found
+    }
+
+
+def _measures_of(group: conditions.Group) -> set[str]:
+    """What a group can change in a ``Tally``."""
+    measures: set[str] = set()
+    if group.ceiling is not None:
+        measures |= {"ceiling", "flight"}
+    if group.visibility is not None:
+        # Fog and mist count as weather by the visibility.
+        measures |= {"visibility", "flight", "weather"}
+    if group.weather is not None or group.weather_unknown:
+        measures.add("weather")
+    if group.wind is not None:
+        measures |= {"direction", "speed", "wind", "gust_speed"}
+    return measures
 
 
 def read_tafs(
@@ -590,6 +680,7 @@ def score(
         asked = start_hour in (None, begins)
         into = result if asked else others
         before = into.slots_observed
+        known = _known_at(issued_at, sent)
         _score_one(
             into,
             plan,
@@ -597,7 +688,7 @@ def score(
             first=first,
             last=last,
             use_groups=use_groups,
-            known=_known_at(issued_at, sent),
+            known=known,
         )
         if light_rain:
             measure(
@@ -612,13 +703,19 @@ def score(
         result.tafs_scored += scored and asked
         result.tafs_by_start[begins] += scored
         now = into.counted()
-        result.contributors[begins].update(
-            key for key in now if now[key] > counted[asked][key]
-        )
+        grown = {key for key in now if now[key] > counted[asked][key]}
         counted[asked] = now
-        result.groups_left_out[begins].update(
-            () if use_groups else _spoken_for(plan, timeline, first=first, last=last)
+        result.contributors[begins].update(grown)
+        result.not_compared[begins].update(_not_compared(grown))
+        spoken: set[tuple[object, ...]] = (
+            set()
+            if use_groups
+            else _spoken_for(
+                plan, timeline, first=first, last=last, skill=known is not None
+            )
         )
+        result.groups_left_out[begins].update(spoken)
+        result.groups_not_compared[begins].update(_not_compared(spoken))
     return result
 
 

@@ -25,7 +25,11 @@ logger = logging.getLogger(__name__)
 SUBSCRIBED_MESSAGE = "Browser notifications are on for this device."
 UNSUBSCRIBED_MESSAGE = "Browser notifications are off for this device."
 _GONE = frozenset({404, 410})
+#: Request timeout and too many requests: like a 5xx, try again later.
+_BUSY = frozenset({408, 429})
 _SEND_TIMEOUT_SECONDS = 10
+#: The most one browser can take: connecting and the answer each time out.
+SEND_BUDGET_SECONDS = 2 * _SEND_TIMEOUT_SECONDS
 _TTL_SECONDS = 3600
 
 
@@ -77,26 +81,40 @@ class PushTarget:
     auth: str
 
 
-async def list_subscriptions(
+async def list_subscription_ids(
     *, session: AsyncSession, list_key: str
-) -> list[PushTarget]:
+) -> list[uuid.UUID]:
+    ids = await session.scalars(
+        select(PushSubscription.id)
+        .where(PushSubscription.list_key == list_key)
+        .order_by(PushSubscription.created_at, PushSubscription.id)
+    )
+    return list(ids)
+
+
+async def get_target(
+    *, session: AsyncSession, subscription_id: uuid.UUID
+) -> PushTarget | None:
+    """The browser as it is now, or None when it ended its subscription."""
     result = await session.execute(
         select(
             PushSubscription.id,
             PushSubscription.endpoint,
             PushSubscription.p256dh,
             PushSubscription.auth,
-        )
-        .where(PushSubscription.list_key == list_key)
-        .order_by(PushSubscription.created_at)
+        ).where(PushSubscription.id == subscription_id)
     )
-    return [PushTarget(*row) for row in result]
+    row = result.one_or_none()
+    return PushTarget(*row) if row else None
 
 
 @dataclass(frozen=True)
 class SendOutcome:
     ok: bool
     gone: bool = False
+    #: The failure counts against this browser. False when it says nothing about it:
+    #: the push service was slow, busy or down.
+    counts: bool = False
     error: str | None = None
 
 
@@ -151,9 +169,18 @@ def _send_blocking(
         status = getattr(exc.response, "status_code", None)
         if status in _GONE:
             return SendOutcome(ok=False, gone=True, error=f"HTTP {status}")
-        return SendOutcome(ok=False, error=f"HTTP {status}" if status else "failed")
-    except (OSError, ValueError, TypeError, KeyError) as exc:
+        busy = status is not None and (status in _BUSY or status >= 500)
+        return SendOutcome(
+            ok=False,
+            counts=not busy,
+            error=f"HTTP {status}" if status else "failed",
+        )
+    except (requests.Timeout, TimeoutError) as exc:
         return SendOutcome(ok=False, error=type(exc).__name__)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        # No connection, or keys that cannot be used: a browser that never works has
+        # to go in the end.
+        return SendOutcome(ok=False, counts=True, error=type(exc).__name__)
     return SendOutcome(ok=True)
 
 
@@ -168,31 +195,48 @@ async def record_outcome(
     *, session: AsyncSession, subscription: PushTarget, outcome: SendOutcome
 ) -> Literal["sent", "removed", "failed"]:
     """Update delivery state, only while the browser still has the keys the send
-    used. The caller commits."""
+    used. A browser that renewed them during the send counts as failed, so the retry
+    reaches it with the new keys; one that ended its subscription counts as removed.
+    A failure that does not count never removes a browser. The caller commits."""
     target = (
         PushSubscription.id == subscription.id,
         PushSubscription.p256dh == subscription.p256dh,
         PushSubscription.auth == subscription.auth,
     )
     if outcome.ok:
-        await session.execute(
+        reached = await session.scalar(
             update(PushSubscription)
             .where(*target)
             .values(last_success_at=utc_now(), failure_count=0)
+            .returning(PushSubscription.id)
         )
-        return "sent"
+        if reached is not None:
+            return "sent"
+        return await _changed_during_the_send(session, subscription.id)
     if not outcome.gone:
         count = await session.scalar(
             update(PushSubscription)
             .where(*target)
-            .values(failure_count=PushSubscription.failure_count + 1)
+            .values(failure_count=PushSubscription.failure_count + int(outcome.counts))
             .returning(PushSubscription.failure_count)
         )
-        if count is None or count < push_settings.WEBPUSH_MAX_FAILURES:
+        if count is None:
+            return await _changed_during_the_send(session, subscription.id)
+        if not outcome.counts or count < push_settings.WEBPUSH_MAX_FAILURES:
             return "failed"
     removed = await session.scalar(
         delete(PushSubscription).where(*target).returning(PushSubscription.id)
     )
-    # Nothing matched: the browser renewed or ended its subscription during the
-    # send. Not "removed", so that the retry reaches a renewed one.
-    return "failed" if removed is None else "removed"
+    if removed is not None:
+        return "removed"
+    return await _changed_during_the_send(session, subscription.id)
+
+
+async def _changed_during_the_send(
+    session: AsyncSession, subscription_id: uuid.UUID
+) -> Literal["removed", "failed"]:
+    """No row has the keys the send used: were they renewed, or is the browser gone?"""
+    found = await session.scalar(
+        select(PushSubscription.id).where(PushSubscription.id == subscription_id)
+    )
+    return "removed" if found is None else "failed"

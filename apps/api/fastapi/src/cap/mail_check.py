@@ -1,19 +1,22 @@
-"""Drops a queued warning mail that must no longer go out (#4798): its reader
-unsubscribed, or its warning ended while it waited.
+"""Looks at a queued warning mail right before it is sent. Drops one that must no
+longer go out (#4798): its reader unsubscribed, or its warning ended while it
+waited (``publish/in_force.py``). Writes the others again from the warning, so
+advice that is over by now is not given as if it still counted (#4783).
 
 Installed by the cap manifest's ``registrations``, so the platform mail code
 imports no CAP code. The mail is found by the dedupe key ``email_channel`` gives
 it, ``cap-mail:<alert id>:<subscription id>``. A key in any other form, or a check
-that fails, sends: a warning is never dropped on a guess.
+that fails, sends the mail as it was queued: a warning is never dropped on a guess.
 """
 
 import logging
 import uuid
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap.models import CapAlert, CapLifecycleState, CapMessageType, CapReference
+from src.cap.models import CapAlert
 from src.subscriptions import list_hooks
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 
@@ -41,31 +44,11 @@ async def _reason(
     )
     if status != SubscriptionStatus.CONFIRMED.value:
         return "No longer subscribed to this list"
-    from src.cap.publish import dispatch
+    from src.cap.publish import in_force
 
-    alert = await session.get(CapAlert, alert_id, populate_existing=True)
-    if alert is None:
-        return None
-    if alert.msg_type != CapMessageType.UPDATE:
-        return await dispatch.alert_not_in_force(session=session, alert=alert)
-    # A held Update still goes out after running out of time, but not once it is
-    # cancelled or replaced.
-    if alert.lifecycle_state == CapLifecycleState.CANCELLED:
-        return "alert is cancelled"
-    later = await session.scalar(
-        select(CapAlert.id)
-        .join(CapReference, CapReference.alert_id == CapAlert.id)
-        .where(
-            CapReference.identifier == alert.identifier,
-            CapAlert.published_at.is_not(None),
-            CapAlert.msg_type.in_((CapMessageType.UPDATE, CapMessageType.CANCEL)),
-            CapAlert.sender == alert.sender,
-            CapAlert.status == alert.status,
-            CapAlert.scope == alert.scope,
-        )
-        .limit(1)
+    return await in_force.reason_not_to_send(
+        session=session, alert_id=alert_id, mail=True
     )
-    return "alert is replaced" if later else None
 
 
 async def _withdrawn(session: AsyncSession, dedupe_key: str) -> str | None:
@@ -84,5 +67,30 @@ async def _withdrawn(session: AsyncSession, dedupe_key: str) -> str | None:
         return None
 
 
+async def _written_again(
+    session: AsyncSession, dedupe_key: str
+) -> tuple[str, dict[str, Any]] | None:
+    """Subject and props of a warning mail as they are now; None keeps the queued ones."""
+    identity = _identity(dedupe_key)
+    if identity is None:
+        return None
+    from src.cap.publish import content, email_channel
+
+    try:
+        async with session.begin_nested():
+            alert = await session.get(CapAlert, identity[0], populate_existing=True)
+            if alert is None:
+                return None
+            now = await content.load_content(session=session, alert=alert)
+        return None if now is None else email_channel.written(now)
+    except Exception as exc:
+        logger.error(
+            "Warning mail could not be written again; sending it as queued",
+            extra={"error_type": type(exc).__name__},
+        )
+        return None
+
+
 def register() -> None:
     list_hooks.register_mail_withdrawn(_withdrawn)
+    list_hooks.register_mail_refresh(_written_again)

@@ -328,7 +328,7 @@ async def _gap(
     db: AsyncSession,
     user: Any,
     old: CapAlertPublic,
-    info: dict[str, Any],
+    *info: dict[str, Any],
     msg_type: str = "Update",
 ) -> list[str]:
     """What the check of a new message says about the time before its start."""
@@ -336,7 +336,7 @@ async def _gap(
     draft = await cap_service.create_alert(
         session=db,
         current_user=user,
-        payload=payload(msg_type=msg_type, references=references, info=[info]),
+        payload=payload(msg_type=msg_type, references=references, info=list(info)),
     )
     result = await cap_service.validate_alert(
         session=db, current_user=user, alert_id=draft.id
@@ -359,6 +359,46 @@ async def test_the_check_says_when_an_update_leaves_a_time_without_a_warning(
     ]
 
 
+def _all_clear(start: timedelta | None) -> dict[str, Any]:
+    """An All Clear for another area, from now or from a time after now."""
+    return {
+        **_VALID_PAYLOAD_DICT["info"][0],
+        "areas": [{"area_desc": "Carriacou", "kind": "AREA"}],
+        "effective": None if start is None else (datetime.now(UTC) + start).isoformat(),
+        "headline": "The heavy rain is over",
+        "response_types": ["AllClear"],
+    }
+
+
+@pytest.mark.parametrize(
+    "clear_from",
+    [None, timedelta(minutes=-1), timedelta(minutes=30)],
+    ids=["from its publication", "from now", "before the warning"],
+)
+async def test_an_all_clear_does_not_hide_a_time_without_a_warning(
+    db_async: AsyncSession, clear_from: timedelta | None
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    later = _starts_later()
+    start = datetime.fromisoformat(later["effective"])
+
+    # The time in the sentence is the start of the warning, not of the All Clear.
+    assert await _gap(db_async, user, alert, _all_clear(clear_from), later) == [
+        "The warning it replaces ends when this Update is published. Until "
+        f"{start:%Y-%m-%dT%H:%MZ} neither of them is in effect."
+    ]
+
+
+async def test_an_update_that_is_only_an_all_clear_is_told_by_its_own_start(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    assert await _gap(db_async, user, alert, _all_clear(None)) == []
+    assert len(await _gap(db_async, user, alert, _all_clear(timedelta(hours=1)))) == 1
+
+
 @pytest.mark.parametrize("start", [None, timedelta(0), timedelta(hours=-1)])
 async def test_the_check_says_nothing_of_an_update_that_starts_at_once(
     db_async: AsyncSession, start: timedelta | None
@@ -375,7 +415,8 @@ async def test_the_check_says_nothing_of_a_new_alert_that_starts_later(
 ) -> None:
     user = await make_user(db_async, superuser=True)
     alert, _ = await publish_new(db_async, user)
-    assert await _gap(db_async, user, alert, _starts_later(), "Alert") == []
+    later = _starts_later()
+    assert await _gap(db_async, user, alert, later, msg_type="Alert") == []
 
 
 @pytest.mark.parametrize(

@@ -175,9 +175,13 @@ async def list_tafs(
     status: TafStatus | None,
     message_type: TafMessageType | None,
     aerodrome: str | None,
+    current: bool = False,
     pagination: PaginationParams,
 ) -> tuple[Sequence[Taf], int]:
     query = select(Taf).where(Taf.organisation_id == organisation_id)
+    if current:
+        ids = await taf_in_force.current_ids(session, organisation_id=organisation_id)
+        query = query.where(Taf.id.in_(ids))
     if status is not None:
         query = query.where(Taf.status == status.value)
     if message_type is not None:
@@ -329,19 +333,23 @@ async def amend_taf(
     taf_id: str,
     actor: User,
     reason: str,
+    amends_cancelled: bool = False,
 ) -> Taf:
     """Draft an AMD of an issued TAF: a copy, for the hours that are left, that
     supersedes it once issued. The copy goes through the check and issue like any draft
     (two-person rule).
 
     A cancelled TAF too, or its aerodrome would have none until the next routine one:
-    the copy then supersedes the cancellation."""
+    the copy then supersedes the cancellation. Only when the caller knows of it
+    (``amends_cancelled``): a colleague may have cancelled the TAF a moment ago."""
     await _one_at_a_time(session, organisation_id)
     old = await get_taf(
         session, organisation_id=organisation_id, taf_id=taf_id, lock=True
     )
     forecast = old.forecast
     if old.status == TafStatus.CANCELLED.value:
+        if not amends_cancelled:
+            raise WarningConflictError("This TAF was cancelled.")
         old = await _cancellation_of(session, old)
     elif old.message_type == TafMessageType.CANCELLATION.value:
         raise WarningConflictError("Amend the TAF that was cancelled")
@@ -403,6 +411,7 @@ async def _cancellation_of(session: AsyncSession, taf: Taf) -> Taf:
     cnl = await session.scalar(
         select(Taf)
         .where(
+            Taf.organisation_id == taf.organisation_id,
             Taf.supersedes_id == taf.id,
             Taf.message_type == TafMessageType.CANCELLATION.value,
         )

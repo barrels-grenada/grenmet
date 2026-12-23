@@ -48,8 +48,8 @@ export function AppShell({
         signOut: { action: "/auth/logout" },
       }}
     >
-      <div className="max-w-5xl space-y-6">{children}</div>
-      <footer className="text-muted-foreground mt-8 border-t py-4 text-center text-xs">
+      <div className="peer max-w-5xl space-y-6">{children}</div>
+      <footer className="text-muted-foreground mt-8 border-t py-4 text-center text-xs peer-has-[[data-page-old]]:mb-36 md:peer-has-[[data-page-old]]:mb-32">
         {DISCLAIMER}
       </footer>
     </AdminShell>

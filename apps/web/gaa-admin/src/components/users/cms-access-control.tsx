@@ -10,18 +10,22 @@ import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
+import { NotSentError } from "@barrelsgd/ui/lib/not-sent";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { invalidateKeys } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
 import {
-  cmsFailedMessage,
   cmsNotChangedMessage,
+  isRefusal,
   isStepUpRequired,
+  notKnownMessage,
   notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
+import { rememberUser } from "./use-all-pages";
 import { useStepUpRetry } from "./use-step-up-retry";
 
 type CmsAccess = NonNullable<UserPublic["cms_access"]>;
@@ -68,9 +72,8 @@ export function CmsAccessControl({
     session.current = { open, stored };
     stepUp.cancel();
     if (!stored) {
-      if (open && stepUp.waiting) {
-        toast.info(cmsNotChangedMessage(user.username));
-      }
+      const say = open ? cmsNotChangedMessage : notMadeMessage;
+      if (stepUp.waiting) toast.info(say(user.username));
       return;
     }
     setCmsAccess(stored);
@@ -132,42 +135,85 @@ export function CmsAccessControl({
     return false;
   }
 
-  /** It can have been stored all the same: only the answer is missing. */
-  function sayFailed() {
-    if (isClosed()) toast.error(cmsFailedMessage(user.username));
-    else setCmsError("Unable to update CMS access. Try again.");
+  const readAgain = () =>
+    invalidateKeys(queryClient, [
+      authGetUsersQueryKey({}),
+      authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
+    ]);
+
+  /** The person, when the change is stored after all and only its answer was lost. */
+  async function readStored(
+    error: unknown,
+    before: CmsAccess | null
+  ): Promise<UserPublic | null> {
+    // A value that was stored before says nothing about this change.
+    if (isRefusal(error) || cmsAccess === before) return null;
+    const person = await readPerson();
+    return person && (person.cms_access ?? "none") === cmsAccess
+      ? person
+      : null;
+  }
+
+  async function sayFailed(error: unknown) {
+    const refused = isRefusal(error);
+    const text = refused
+      ? cmsNotChangedMessage(
+          user.username,
+          error instanceof NotSentError
+            ? "you are offline"
+            : "the server refused it"
+        )
+      : notKnownMessage(
+          `the CMS access of ${user.username} was changed`,
+          "the account"
+        );
+    if (isClosed()) toast.error(text);
+    else setCmsError(text);
+    if (!refused) await readAgain();
+  }
+
+  /** What was asked for is stored: the screen and the list take it over. */
+  async function finish(
+    started: typeof session.current,
+    changed: UserPublic,
+    remember: ReturnType<typeof rememberUser>
+  ) {
+    if (session.current === started) {
+      session.current = { open, stored: cmsAccess };
+    }
+    remember(changed, "cms_access");
+    await readAgain();
+    toast.success(
+      `CMS access of ${user.username} updated. They must sign in to the CMS again.`
+    );
   }
 
   async function saveCmsAccess(afterStepUp = false) {
     const started = session.current;
     setCmsError(null);
     if (!(await isStillStored(started))) return;
+    const remember = rememberUser(queryClient);
     try {
-      await updateUserMutation.mutateAsync({
+      const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
         body: { cms_access: cmsAccess },
       });
-      if (session.current === started) {
-        session.current = { open, stored: cmsAccess };
-      }
-      await queryClient.invalidateQueries({
-        queryKey: authGetUsersQueryKey({}),
-      });
-      await queryClient.invalidateQueries({
-        queryKey: authGetOnboardingStatusQueryKey({
-          path: { user_id: user.id },
-        }),
-      });
-      toast.success("CMS access updated. The user must sign in to CMS again.");
+      await finish(started, changed, remember);
     } catch (error) {
       if (isStepUpRequired(error)) {
         if (isClosed() || session.current !== started) sayEnded();
         else if (afterStepUp) setCmsError(STEP_UP_AGAIN_MESSAGE);
-        else stepUp.ask(() => saveCmsAccess(true));
+        else {
+          stepUp.ask(() => saveCmsAccess(true), {
+            notMade: notMadeMessage(user.username),
+          });
+        }
         return;
       }
       reportError(error, "cms-access");
-      sayFailed();
+      const stored = await readStored(error, started.stored);
+      if (stored) await finish(started, stored, remember);
+      else await sayFailed(error);
     }
   }
 

@@ -1509,6 +1509,7 @@ export function ProductDesk({
         controls={
           deskKinds.length > 1 ? (
             <Tabs
+              className="@container"
               onValueChange={(value) => {
                 const next = value as ProductKind;
                 if (next === kind) return;
@@ -1526,7 +1527,7 @@ export function ProductDesk({
                 className={cn(
                   "bg-muted h-8 w-full justify-start overflow-x-auto rounded-lg p-1 sm:justify-center",
                   hasAlertTabs &&
-                    "grid h-auto grid-cols-2 gap-1 overflow-visible group-data-[orientation=horizontal]/tabs:h-auto @sm:grid-cols-3 @2xl:grid-cols-5"
+                    "grid h-auto grid-cols-2 gap-1 overflow-visible group-data-[orientation=horizontal]/tabs:h-auto @sm:grid-cols-3 @lg:grid-cols-4 @2xl:grid-cols-5"
                 )}
               >
                 {deskKinds.map((value) => (

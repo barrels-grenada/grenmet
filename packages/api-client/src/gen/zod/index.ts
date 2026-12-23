@@ -2092,6 +2092,7 @@ export {
   aviationmetListTafsHeadersSchema,
   aviationmetListTafsHeaderXBarrelsOrganisationSchema,
   aviationmetListTafsQueryAerodromeSchema,
+  aviationmetListTafsQueryCurrentSchema,
   aviationmetListTafsQueryMessageTypeSchema,
   aviationmetListTafsQueryPageSchema,
   aviationmetListTafsQuerySchema,
@@ -14214,6 +14215,7 @@ export { tafMessageTypeSchema } from "./tafMessageTypeSchema.js";
 export { tafNextWindowSchema } from "./tafNextWindowSchema.js";
 export { tafPageSchema } from "./tafPageSchema.js";
 export { tafPhenomenonSchema } from "./tafPhenomenonSchema.js";
+export { tafPlaceSchema } from "./tafPlaceSchema.js";
 export { tafProbScoreSchema } from "./tafProbScoreSchema.js";
 export { tafProbWeatherScoreSchema } from "./tafProbWeatherScoreSchema.js";
 export { tafProjectionScoreSchema } from "./tafProjectionScoreSchema.js";

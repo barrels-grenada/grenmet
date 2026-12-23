@@ -36,7 +36,9 @@ forecaster. The route gives one whole calendar month, once its last TAF has ende
 scores of December are there from 06 UTC on 2 January. A month needs at least 10 TAFs that a
 report can be held against, one start hour needs as many of every start hour that was used,
 and an element with fewer than 10 TAFs behind it has no result (0 hours, no rates). The least
-of 10 holds for each element, start hour and choice of groups. The gust
+of 10 holds for each element, start hour and choice of groups. A TEMPO or PROB group counts only
+for an element that a report of its hours gives. The comparison with the last report has no
+result while 1 to 9 TAFs of the month had no such report: the difference would be theirs. The gust
 speed, and what became of the hours in which a TEMPO was justified or the weather of a PROB was
 seen, need 10 TAFs of their own.
 Anything else is refused (422). The owner decides whether anyone may see more than that,
@@ -93,6 +95,8 @@ BECMG that is not complete by then never is, and a TEMPO or PROB group ends ther
 - **Weather:** rain or showers, thunderstorms, and fog, mist or haze. The last counts only
   below 3 miles, or from 3 to 5 miles without rain. Weather in the vicinity does not count,
   and a TEMPO or PROB group that names only that (VCSH, VCTS) says nothing about the weather.
+  Weather that the coding rules forbid (MIRA, VCRA) is unknown weather, in a TAF and in a
+  report: while it holds, everything but the weather is scored.
 
 **Which TAFs.** Original TAFs only. An amendment is not scored and does not remove the
 original. A TAF issued late is scored from its time of issue. Of several for one period,

@@ -1,7 +1,7 @@
 "use client";
 "use no memo";
 
-import type { RolePublic } from "@barrelsgd/api-client";
+import type { UserPublic } from "@barrelsgd/api-client";
 import {
   Avatar,
   AvatarBadge,
@@ -23,8 +23,8 @@ declare module "@tanstack/react-table" {
     in out TFeatures extends TableFeatures,
     in out TData extends RowData,
   > {
-    /** Live role list, threaded to the actions cell for the manage dialog. */
-    roles?: RolePublic[];
+    /** Opens Manage for one person. The dialog belongs to the page, not to a row. */
+    onManage?: (user: UserPublic) => void;
   }
 }
 
@@ -242,7 +242,7 @@ export const usersColumns: LegacyColumnDef<UserRow>[] = [
     cell: ({ row, table }) => (
       <div className="text-right">
         <UserRowActions
-          roles={table.options.meta?.roles ?? []}
+          onManage={table.options.meta?.onManage}
           row={row.original}
         />
       </div>

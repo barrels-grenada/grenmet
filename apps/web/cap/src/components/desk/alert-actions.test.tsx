@@ -73,6 +73,8 @@ const GAP_FROM_API =
 const GAP =
   "The warning it replaces ends when you publish. Until 1 Nov 2026, 18:00 AST neither of them is in effect.";
 const NEITHER = /neither of them is in effect/u;
+const NO_ANSWER_YET = /The check has not answered yet/u;
+const NO_CHECK = /The check could not run, so its problems are not shown/u;
 
 const ALL: DeskPermissions = {
   approve: true,
@@ -890,6 +892,26 @@ describe("the dialog", () => {
     );
   });
 
+  it.each([
+    ["Approve and publish", "2099-11-01T12:00:00Z", "1 Nov 2099, 08:00 AST"],
+    ["Emergency publish", "2099-11-01T12:00:00Z", "1 Nov 2099, 08:00 AST"],
+    ["Approve and publish", null, "When it is published"],
+    ["Emergency publish", null, "When it is published"],
+  ])(
+    "%s says when the warning starts (%s)",
+    async (button, effective, words) => {
+      show(own({ info: [deskInfo({ effective })] }), ALL, AUTHOR);
+      await waitFor(() =>
+        expect(screen.getByText(button).closest("button")).toBeEnabled()
+      );
+      fireEvent.click(screen.getByText(button));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(
+        dialog.getByText("Starts", { selector: "dt" }).nextElementSibling
+      ).toHaveTextContent(words);
+    }
+  );
+
   it("sums up every part of a warning with more than one", async () => {
     show(
       own({
@@ -1292,6 +1314,49 @@ describe("emergency publish", () => {
     const dialog = within(await screen.findByRole("alertdialog"));
     expect(dialog.queryAllByText(NEITHER)).toHaveLength(times);
     if (times > 0) expect(dialog.getByText(GAP)).toBeVisible();
+    expect(dialog.queryByText(NO_ANSWER_YET)).toBeNull();
+    expect(dialog.queryByText(NO_CHECK)).toBeNull();
+    fireEvent.change(dialog.getByLabelText(REASON), {
+      target: { value: "Storm already over the island" },
+    });
+    expect(
+      dialog.getByRole("button", { name: "Confirm emergency publish" })
+    ).toBeEnabled();
+  });
+
+  it("says that the check has not answered yet, does not wait for it, and shows a late answer", async () => {
+    let answer: (result: unknown) => void = () => undefined;
+    api.capValidateAlert.mockReturnValue({
+      unwrap: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText(NO_ANSWER_YET)).toBeVisible();
+    fireEvent.change(dialog.getByLabelText(REASON), {
+      target: { value: "Storm already over the island" },
+    });
+    const go = dialog.getByRole("button", {
+      name: "Confirm emergency publish",
+    });
+    expect(go).toBeEnabled();
+    await act(async () =>
+      answer({ errors: [], is_valid: true, warnings: [GAP_FROM_API] })
+    );
+    expect(dialog.getByText(GAP)).toBeVisible();
+    expect(dialog.queryByText(NO_ANSWER_YET)).toBeNull();
+    expect(go).toBeEnabled();
+  });
+
+  it("says that the check could not run, and still lets the warning out", async () => {
+    api.capValidateAlert.mockReturnValue(noAnswer());
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(await dialog.findByText(NO_CHECK)).toBeVisible();
     fireEvent.change(dialog.getByLabelText(REASON), {
       target: { value: "Storm already over the island" },
     });

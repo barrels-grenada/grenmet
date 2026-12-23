@@ -35,6 +35,7 @@ export default async function NowPage({
   });
   const session = await requireSession(`/${org}`);
   const result = await loadPicture(session.accessToken, org);
+  const initialReadAt = Date.now();
 
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(`/${org}`)}`);
@@ -57,6 +58,7 @@ export default async function NowPage({
           choices={choices}
           initialNotice={wall ? null : notice}
           initialPicture={wall ? redactForWall(result.picture) : result.picture}
+          initialReadAt={initialReadAt}
           org={org}
           wall={wall}
         />

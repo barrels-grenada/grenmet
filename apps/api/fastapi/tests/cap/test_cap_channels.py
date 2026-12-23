@@ -35,7 +35,7 @@ from src.cap.models import (
     CapStatus,
     CapUrgency,
 )
-from src.cap.publish import dispatch as publish_dispatch
+from src.cap.publish import in_force
 from src.cap.publish.content import format_time
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.schemas import CapAlertAction
@@ -423,7 +423,8 @@ async def test_a_cancellation_is_sent_with_its_own_text_and_never_the_old_instru
         (CapMessageType.CANCEL, -5, -1, "What the message said to do"),
         (CapMessageType.CANCEL, -1, 6, "What to do until {end}"),
         (CapMessageType.CANCEL, 4, 9, "What to do from {start} until {end}"),
-        # An Alert that is over is not sent any more; an Update is.
+        # An Alert that is over is not sent any more; an Update is, to end the
+        # warning it names, which would still be running (#4783).
         (CapMessageType.UPDATE, -5, -1, "What the warning said to do"),
         # Its times stand in the email; what to do before it starts counts now.
         (CapMessageType.ALERT, 4, 9, "What to do"),
@@ -443,6 +444,12 @@ async def test_an_email_that_goes_out_late_gives_no_advice_that_is_over(
     info.instruction = "Keep away from the river."
     end = start + timedelta(hours=ends - starts)
     identifier = row.identifier
+    if msg_type == CapMessageType.UPDATE:
+        earlier = await message(db_async)
+        await add_part(db_async, earlier, "North", CapSeverity.SEVERE, -6, 6)
+        await refer(
+            db_async, row, earlier, hours_ago=5, state=CapLifecycleState.EXPIRED
+        )
     await db_async.commit()
     await _subscriber(db_async)
 
@@ -731,7 +738,8 @@ async def test_push_failure_retries_only_undelivered_browsers(
     assert job.result is not None
     assert job.result["delivered"] == [str(ok.id)]
     await db_async.refresh(flaky)
-    assert flaky.failure_count == 1
+    # A push service that is down says nothing about the browser.
+    assert flaky.failure_count == 0
 
     # The browser recovers; the retry must not push to the first one again.
     _fake_webpush(monkeypatch, {})
@@ -889,7 +897,10 @@ async def test_push_outcome_preserves_a_concurrent_subscription_change(
     # Also for 404 and 410: the retry must reach the renewed subscription.
     assert job.status == CapJobStatus.FAILED
     assert job.result is not None
-    assert job.result["delivered"] == [str(gone.id)]
+    # The one that left is removed, neither served nor failed (#4783).
+    assert job.result["delivered"] == []
+    assert job.result["removed"] == 1
+    assert [f["subscription_id"] for f in job.result["failures"]] == [str(renewed.id)]
     assert sent[1]["subscription_info"]["keys"] == old_keys
     async with AsyncSession(bind=db_async.bind) as reader:
         assert await reader.get(PushSubscription, gone.id) is None
@@ -899,10 +910,17 @@ async def test_push_outcome_preserves_a_concurrent_subscription_change(
         assert current.failure_count == 0
 
 
-@pytest.mark.parametrize("prior_count", [1, 2])
+@pytest.mark.parametrize(
+    ("prior_count", "counts", "left"),
+    [(1, True, 2), (2, True, None), (2, False, 2), (3, False, 3)],
+)
 @pytest.mark.usefixtures("push_on")
 async def test_push_failure_increments_the_current_count(
-    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, prior_count: int
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    prior_count: int,
+    counts: bool,
+    left: int | None,
 ) -> None:
     monkeypatch.setattr(push_settings, "WEBPUSH_MAX_FAILURES", 3)
     alert = await _add_published_alert(db_async)
@@ -918,17 +936,17 @@ async def test_push_failure_increments_the_current_count(
                 .values(failure_count=prior_count)
             )
             await other.commit()
-        return push_service.SendOutcome(ok=False, error="HTTP 503")
+        return push_service.SendOutcome(ok=False, counts=counts, error="no")
 
     monkeypatch.setattr(push_service, "send", send)
     job = await _run(db_async, alert, "publish.push")
 
     async with AsyncSession(bind=db_async.bind) as reader:
         current = await reader.get(PushSubscription, browser.id)
-        if prior_count == 1:
+        if left is not None:
             assert job.status == CapJobStatus.FAILED
             assert current is not None
-            assert current.failure_count == 2
+            assert current.failure_count == left
         else:
             assert job.status == CapJobStatus.SUCCEEDED
             assert current is None
@@ -1054,7 +1072,9 @@ async def test_a_held_update_is_dropped_once_it_is_withdrawn(
     monkeypatch.setattr(email_module, "send_email", refuse)
     topics = [notification_service.EMAIL_DELIVER]
     moment = utc_now() + timedelta(seconds=1)
-    assert await outbox.drain(db_async, now=moment, only_topics=topics) == 0
+    # One is settled: the first warning's own mail, dropped now that its Update's is
+    # queued. The Update's is refused.
+    assert await outbox.drain(db_async, now=moment, only_topics=topics) == 1
     [held] = await _mails(db_async, update_message.identifier)
     assert held.status == "pending"
 
@@ -1106,7 +1126,7 @@ async def test_a_warning_mail_is_sent_when_its_check_fails(
         await session.execute(text("select 1/0"))
         return "not reached"
 
-    monkeypatch.setattr(publish_dispatch, "alert_not_in_force", broken)
+    monkeypatch.setattr(in_force, "reason_not_to_send", broken)
     alert_id = alert.id
     key = f"cap-mail:{alert_id}:{reader.id}"
 

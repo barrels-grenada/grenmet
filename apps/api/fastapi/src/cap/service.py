@@ -915,15 +915,14 @@ async def _gap_warnings(*, session: AsyncSession, public: CapAlertPublic) -> lis
     words (``check-words.ts``), also before an emergency publish.
     """
     now = _as_naive(utc_now())
-    starts = [
-        _as_naive(info.effective)
-        for info in public.info
-        if info.effective and not has_ended(info, now)
-    ]
+    left = [info for info in public.info if not has_ended(info, now)]
+    # An All Clear beside a warning is no warning in effect, and not its start.
+    parts = [info for info in left if not is_all_clear(info)] or left
+    starts = [_as_naive(info.effective) for info in parts if info.effective]
     if (
         public.msg_type != CapMessageType.UPDATE
         or not starts
-        or part_in_effect(public.info, now)
+        or part_in_effect(parts, now)
     ):
         return []
     for reference in public.references:

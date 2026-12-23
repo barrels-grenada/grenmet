@@ -1,6 +1,16 @@
 import type { CapAlertCreate, CapAlertUpdate } from "@barrelsgd/api-client";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GmsCatalogueProvider } from "@/components/desk/gms-catalogue";
+import { gmsCatalogueFixture } from "@/test/cap-gms-catalogue.fixture";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { renderWithGmsCatalogue as render } from "@/test/with-gms-catalogue";
 
@@ -90,6 +100,71 @@ function refused(status: number, detail: unknown) {
 beforeEach(() => {
   vi.clearAllMocks();
 });
+
+describe.each(["Europe/London", "Pacific/Auckland"])(
+  "the times on a computer that is set to %s",
+  (zone) => {
+    // July: in December a clock in London shows the same as the server.
+    const saved = deskAlert({
+      info: [
+        deskInfo({
+          effective: "2026-07-01T18:00:00Z",
+          expires: "2026-07-01T22:00:00Z",
+          onset: "2026-07-01T19:30:00Z",
+        }),
+      ],
+    });
+    const container = document.createElement("div");
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      container.remove();
+    });
+
+    it("are Grenada times, and each field says so", async () => {
+      vi.stubEnv("TZ", zone);
+      api.capUpdateAlert.mockReturnValue(ok(saved));
+      render(<AlertEditor alert={saved} catalogs={CATALOGS} mode="edit" />);
+      expect(screen.getByLabelText("Effective (Grenada time)")).toHaveValue(
+        "2026-07-01T14:00"
+      );
+      expect(screen.getByLabelText("Onset (Grenada time)")).toHaveValue(
+        "2026-07-01T15:30"
+      );
+      const expires = screen.getByLabelText("Expires (Grenada time)*");
+      expect(expires).toHaveValue("2026-07-01T18:00");
+      fireEvent.change(expires, { target: { value: "2026-07-01T20:00" } });
+      clickSave();
+      await waitFor(() => expect(api.capUpdateAlert).toHaveBeenCalled());
+      const [{ body }] = firstCall<{ body: CapAlertUpdate }>(
+        api.capUpdateAlert.mock.calls
+      );
+      expect(body.info?.[0]).toMatchObject({
+        effective: "2026-07-01T18:00:00.000Z",
+        expires: "2026-07-02T00:00:00.000Z",
+        onset: "2026-07-01T19:30:00.000Z",
+      });
+    });
+
+    it("are the same in the page from the server, which runs in UTC", async () => {
+      const page = (
+        <GmsCatalogueProvider catalogue={gmsCatalogueFixture}>
+          <AlertEditor alert={saved} catalogs={CATALOGS} mode="edit" />
+        </GmsCatalogueProvider>
+      );
+      vi.stubEnv("TZ", "UTC");
+      container.innerHTML = renderToString(page);
+      document.body.append(container);
+      vi.stubEnv("TZ", zone);
+      const onRecoverableError = vi.fn();
+      const root = await act(async () =>
+        hydrateRoot(container, page, { onRecoverableError })
+      );
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(container).toHaveTextContent("2026-07-01T18:00");
+      act(() => root.unmount());
+    });
+  }
+);
 
 describe("creating a warning", () => {
   it("says what is missing instead of saving", () => {

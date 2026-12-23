@@ -10,9 +10,13 @@ backend: `apps/api/fastapi/src/models_guidance/AGENTS.md`.
 
 ## What it is
 
-`@barrelsgd/web-gmsdash`, server-rendered pages (`/`, `/meteogram`, `/access`). Every page
-says it is raw model guidance and not an official GMS forecast. Data comes from FastAPI
-`/models/*`; access is the organisation's `gmsdash` entitlement, which GMS staff approve.
+`@barrelsgd/web-gmsdash` renders official products and raw model guidance
+separately on the server. An open page never reads the weather again by itself:
+a call without a person would keep an unattended screen signed in. The age of
+an observation goes on counting in the browser. Once the overview (`/`),
+`/aviation` or `/meteogram` is more than five minutes old, a line at the bottom
+says when it was read, with a Refresh button. Access is the organisation's
+`gmsdash` entitlement, which GMS staff approve.
 
 ## Where it runs
 

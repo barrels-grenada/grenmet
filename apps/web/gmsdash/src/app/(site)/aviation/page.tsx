@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageAge } from "@/components/page-age";
 import { TafList } from "@/components/taf-list";
 import {
   GuidanceApiError,
@@ -52,6 +53,7 @@ export default async function AviationPage({ searchParams }: PageProps) {
     );
   }
 
+  const readAt = Date.now();
   let body: React.ReactNode;
   try {
     const { data } = await getLatestTafs(session.accessToken, organisation.id);
@@ -74,6 +76,7 @@ export default async function AviationPage({ searchParams }: PageProps) {
         prepared are never shown.
       </p>
       {body}
+      <PageAge readAt={readAt} />
     </div>
   );
 }

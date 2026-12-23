@@ -1,6 +1,8 @@
 # Factory journal
 
-**Status:** Active log  
+> Archived 2026-12-22: no entry since 2026-10-20; current source: [factory.md](../agents/factory.md) and [factory-scorecard.md](../agents/factory-scorecard.md).
+
+**Status:** Archived  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-10-14
 

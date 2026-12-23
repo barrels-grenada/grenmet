@@ -1,7 +1,7 @@
 """Members who follow a category in an operations log (#1875).
 
 Revision ID: opslogfollow20270113
-Revises: hrprofilephotoremove20270112
+Revises: rostersharedkeys20270113
 """
 
 import sqlalchemy as sa
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "opslogfollow20270113"
-down_revision = "hrprofilephotoremove20270112"
+down_revision = "rostersharedkeys20270113"
 branch_labels = None
 depends_on = None
 

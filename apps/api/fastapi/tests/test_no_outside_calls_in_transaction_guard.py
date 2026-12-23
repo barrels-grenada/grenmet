@@ -260,14 +260,24 @@ def test_the_exceptions_are_all_still_needed() -> None:
     assert not stale, "Remove from EXCEPTIONS: " + ", ".join(stale)
 
 
+#: A domain whose reasons live in a reference document, not its ``AGENTS.md`` (size).
+REASONS_IN = {"notifications": "docs/api/worker-reference.md"}
+
+
+def _reasons_file(domain: str) -> Path:
+    if domain in REASONS_IN:
+        return Path(__file__).resolve().parents[4] / REASONS_IN[domain]
+    return SRC / domain / "AGENTS.md"
+
+
 @pytest.mark.parametrize(("key", "entry"), sorted(EXCEPTIONS.items()))
 def test_every_exception_reason_is_in_its_domains_agents_file(
     key: str, entry: tuple[str, str]
 ) -> None:
     domain, reason = entry
-    text = (SRC / domain / "AGENTS.md").read_text(encoding="utf-8")
+    text = _reasons_file(domain).read_text(encoding="utf-8")
     flat = " ".join(text.split())
-    assert reason in flat, f"{key}: write this reason in src/{domain}/AGENTS.md"
+    assert reason in flat, f"{key}: write this reason in {_reasons_file(domain)}"
 
 
 @pytest.mark.parametrize(

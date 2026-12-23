@@ -49,8 +49,4 @@ The test's covered set is `outbound_email`, the `email.send` outbox payloads, `a
 
 ## Outside calls with a transaction open (#2842)
 
-The guard `tests/test_no_outside_calls_in_transaction_guard.py` lists these as exceptions; each reason below is checked word for word.
-
-- `dispatch.py::send_outbound_row`: Email through the platform outbox: the handler runs inside the outbox row's transaction, whose row lock is the claim, and Resend is given a stable idempotency key so a retry never sends twice. Ending the transaction needs the outbox to allow a handler to commit part-way (not built).
-- `dispatch.py::_deliver`: Legacy notification email drain: the FOR UPDATE SKIP LOCKED row is the claim, and a new claim state would need a migration. Goes with the legacy drain once its backlog count stays 0 (docs/api/worker-reference.md).
-- `dispatch.py::_deliver_outbound`: Legacy outbound email drain: the FOR UPDATE SKIP LOCKED row is the claim, and a new claim state would need a migration. Goes with the legacy drain once its backlog count stays 0 (docs/api/worker-reference.md).
+Three exceptions, with reasons: `docs/api/worker-reference.md` → Outside calls with a transaction open.

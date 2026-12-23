@@ -361,7 +361,7 @@ const OPEN_STATES: ReadonlySet<RequestState> = new Set<RequestState>([
 ]);
 
 /**
- * "My work", in the order a person needs it: what waits on them, their own open
+ * The daily HR page, in the order a person needs it: what waits on them, their own open
  * requests, the next shift, leave, then the team. One column on a phone keeps
  * that order.
  */
@@ -382,7 +382,7 @@ export function HrDashboard({ data }: { data: HrDashboardPublic }) {
             {format(parseISO(data.date), "EEEE, d MMMM")}
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-            My work
+            Human Resources
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">

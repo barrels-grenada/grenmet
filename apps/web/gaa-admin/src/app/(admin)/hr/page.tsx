@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 import { hrAppHref } from "@/lib/hr-app-link";
 
 export const metadata: Metadata = {
-  title: "My work",
+  title: "Human Resources",
   description:
     "Approvals, requests, your next shift, leave and the team today.",
 };

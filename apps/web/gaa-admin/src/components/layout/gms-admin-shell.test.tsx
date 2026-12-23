@@ -75,6 +75,7 @@ describe("GmsAdminShell", () => {
       extraEntries: { id: string }[];
     };
     expect(search.extraEntries.map((entry) => entry.id)).toEqual([
+      "organisation-settings",
       "staff",
       "climate-bulletin",
       "taf-metar",

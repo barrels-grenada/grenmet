@@ -49,7 +49,13 @@ const allSidebarItems: AdminNavGroup[] = [
     id: "group-1",
     items: [
       { id: "home", title: "Home", url: "/", icon: <House /> },
-      { id: "my-work", title: "My work", url: "/hr", icon: <Contact /> },
+      {
+        // Daily staff things only; the full HR parent item below stays hidden.
+        id: "human-resources",
+        title: "Human Resources",
+        url: "/hr",
+        icon: <Contact />,
+      },
       {
         id: "calendar",
         title: "Calendar",
@@ -103,14 +109,6 @@ const allSidebarItems: AdminNavGroup[] = [
             icon: <CalendarDays />,
           },
         ],
-      },
-      {
-        // Organisation, workflow and permission-set panels (the roles page moved to
-        // the admin console, #2274, so this is the portal's only way in).
-        id: "organisation-settings",
-        title: "Organisation settings",
-        url: "/roles",
-        icon: <SlidersHorizontal />,
       },
     ],
   },
@@ -305,7 +303,14 @@ export { allSidebarItems };
  */
 export const offNavSearchEntries: readonly AdminSearchEntry[] = [
   {
-    group: "Organisation settings",
+    group: "Administration",
+    icon: <SlidersHorizontal />,
+    id: "organisation-settings",
+    label: "Organisation settings",
+    url: "/roles",
+  },
+  {
+    group: "Administration",
     icon: <Users />,
     id: "staff",
     label: "Staff accounts",

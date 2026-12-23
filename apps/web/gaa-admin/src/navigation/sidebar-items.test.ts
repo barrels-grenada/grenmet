@@ -42,12 +42,11 @@ describe("sidebar visibility", () => {
     }
   });
 
-  it("starts with the daily four, and reaches staff accounts by search", () => {
+  it("starts with the daily three, and reaches staff accounts by search", () => {
     expect(sidebarItems[0]?.items.map((item) => item.title)).toEqual([
       "Home",
-      "My work",
+      "Human Resources",
       "Calendar",
-      "Organisation settings",
     ]);
     expect(offNavSearchEntries).toContainEqual(
       expect.objectContaining({ label: "Staff accounts", url: "/users" })
@@ -77,14 +76,14 @@ describe("sidebar visibility", () => {
     );
   });
 
-  it("links Organisation settings to /roles (#4203)", () => {
-    const entry = sidebarItems
-      .flatMap((group) => group.items)
-      .find((item) => item.id === "organisation-settings");
-    expect(entry).toMatchObject({
-      title: "Organisation settings",
-      url: "/roles",
-    });
+  it("keeps Organisation settings out of the menu and findable in search", () => {
+    expect(ids(allSidebarItems)).not.toContain("organisation-settings");
+    expect(offNavSearchEntries).toContainEqual(
+      expect.objectContaining({
+        label: "Organisation settings",
+        url: "/roles",
+      })
+    );
   });
 
   it("has no CAP entries: warnings are issued in the CAP desk (#2277)", () => {

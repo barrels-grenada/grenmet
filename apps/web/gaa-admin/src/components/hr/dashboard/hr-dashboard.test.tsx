@@ -73,11 +73,11 @@ const data: HrDashboardPublic = {
 const NOT_YET = /not shown on this page yet/u;
 
 describe("HrDashboard", () => {
-  it("is titled My work and offers one primary Request leave action", () => {
+  it("is titled Human Resources and offers one primary Request leave action", () => {
     render(<HrDashboard data={data} />);
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "My work" })
+      screen.getByRole("heading", { level: 1, name: "Human Resources" })
     ).toBeInTheDocument();
     expect(screen.getByText("Sunday, 6 September")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Request leave" })).toHaveAttribute(

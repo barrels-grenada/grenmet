@@ -326,9 +326,9 @@ async def test_the_public_pages_read_past_a_body_that_is_not_an_object(
 ) -> None:
     now = datetime(2026, 10, 18, 22, 30, tzinfo=UTC)
     for hour, fields in (
-        (12, {"air_temp": "29.0", "s3_max_temp": "0310", "s3_min_temp": "0240"}),
-        (13, {"notes": "to change"}),
-        (14, {"air_temp": "28.0"}),
+        (18, {"air_temp": "29.0", "s3_max_temp": "0310", "s3_min_temp": "0240"}),
+        (19, {"notes": "to change"}),
+        (20, {"air_temp": "28.0"}),
     ):
         at = datetime(2026, 10, 18, hour, tzinfo=UTC)
         await public_tests.put(register_db, at, **fields)
@@ -381,7 +381,7 @@ async def test_the_current_reading_and_the_month_leave_odd_values_out(
     )
     await public_tests.put(
         register_db,
-        datetime(2026, 10, 18, 12, tzinfo=UTC),
+        datetime(2026, 10, 18, 18, tzinfo=UTC),
         air_temp=45.5,
         wind_indicator="4",
         wind_dir="09",
@@ -393,7 +393,7 @@ async def test_the_current_reading_and_the_month_leave_odd_values_out(
     )
     await public_tests.put(
         register_db,
-        datetime(2026, 10, 18, 13, tzinfo=UTC),
+        datetime(2026, 10, 18, 19, tzinfo=UTC),
         air_temp="28.0",
         s3_rainfall_24h="1." + "2" * 20000,
     )

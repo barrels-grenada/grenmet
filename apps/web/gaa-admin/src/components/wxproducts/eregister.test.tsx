@@ -1,3 +1,5 @@
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
+import { onlineManager } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -1014,6 +1016,12 @@ it("closes the replacement question on Escape or an edit", async () => {
   await openHeldHour(ACCEPTED);
   approve();
   await screen.findByRole("alertdialog");
+  // The question takes the focus once it listens to the keyboard.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Go back" })
+    )
+  );
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("alertdialog")).toBeNull();
   approve();
@@ -1516,6 +1524,8 @@ const AIR = "Air Temperature (TTT)";
 const HOUR_BOX = "Date-Time GMT (YYGG)";
 const NOT_SAVED_YET = /The observation of 2026-11-08 12:00 UTC is not saved/u;
 const OTHER_HOUR = /These readings are from 2026-11-08 12:00 UTC/u;
+const APPROVAL_NOT_SENT =
+  /Saved as a draft\. You are offline: the approval was not sent/u;
 const NOT_STORED = /Draft could not be saved/u;
 const NOT_CHECKED =
   "Not saved: the checks could not run. What you typed is still here. Try again.";
@@ -2241,6 +2251,50 @@ describe("a new observation", () => {
     await screen.findByText(DRAFT_SAVED);
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(mocks.correct).not.toHaveBeenCalled();
+  });
+
+  function setSignal(online: boolean) {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+    onlineManager.setOnline(online);
+  }
+
+  it("says that a save without signal was not sent, and sends it only when pressed again", async () => {
+    mocks.create.mockResolvedValue({ data: SAVED });
+    await keyAir();
+    setSignal(false);
+    try {
+      press("Save draft");
+      await screen.findByText(NOT_SENT);
+      expect(screen.queryByText(NOT_STORED)).toBeNull();
+      expect(boxValue(AIR)).toBe("284");
+      const checks = mocks.validate.mock.calls.length;
+      approve();
+      expect(screen.getAllByText(NOT_SENT)).toHaveLength(1);
+      expect(mocks.validate).toHaveBeenCalledTimes(checks);
+    } finally {
+      setSignal(true);
+    }
+    expect(mocks.create).not.toHaveBeenCalled();
+    await waitFor(() => expect(isDisabled("Save draft")).toBe(false));
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(NOT_SENT)).toBeNull();
+  });
+
+  it("does not send an approval when the signal goes after the save", async () => {
+    mocks.create.mockImplementation(() => {
+      setSignal(false);
+      return Promise.resolve({ data: SAVED });
+    });
+    try {
+      await keyAir();
+      approve();
+      await screen.findByText(APPROVAL_NOT_SENT);
+    } finally {
+      setSignal(true);
+    }
+    expect(mocks.accept).not.toHaveBeenCalled();
   });
 
   it("saves nothing while the register cannot say who holds the hour", async () => {

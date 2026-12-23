@@ -185,7 +185,7 @@ async def test_items_out_need_a_reason_and_can_be_returned_late(
         },
     )
     await post(async_client, h, path + "/notice")
-    missing = await async_client.post(API + path + "/end", headers=h)
+    missing = await async_client.post(API + path + "/end", headers=h, json={})
     assert missing.status_code == 409
     ended = await post(
         async_client, h, path + "/end", {"reason": "Replacement ordered"}

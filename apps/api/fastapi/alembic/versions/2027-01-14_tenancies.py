@@ -143,6 +143,7 @@ def upgrade() -> None:
     op.create_index(
         "document_expiry_idx", "document", ["expiry_date"], schema="tenancies"
     )
+    op.create_index("document_file_idx", "document", ["file_id"], schema="tenancies")
     op.create_table(
         "template",
         sa.Column("id", sa.Uuid(), primary_key=True),

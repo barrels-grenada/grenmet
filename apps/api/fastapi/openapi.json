@@ -101663,7 +101663,7 @@
           "tenancies"
         ],
         "summary": "End a tenancy",
-        "description": "Close after notice. A reason is required if any items are still out.",
+        "description": "Close after notice. A reason is required if any items are still out; otherwise send an empty object.",
         "operationId": "tenanciesEndLease",
         "security": [
           {
@@ -101701,18 +101701,11 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/TenancyEnd"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Payload"
+                "$ref": "#/components/schemas/TenancyEnd"
               }
             }
           }

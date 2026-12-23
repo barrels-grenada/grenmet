@@ -17,7 +17,7 @@ import type { TenancyPublic } from "../models/TenancyPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type TenanciesEndLeaseOptions = {
-  body?: TenancyEnd | null;
+  body: TenancyEnd;
   path: {
     tenancy_id: string;
   };
@@ -67,7 +67,7 @@ export function tenanciesEndLeaseMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/tenancies/org/leases/{tenancy_id}/end`
- * @description Close after notice. A reason is required if any items are still out.
+ * @description Close after notice. A reason is required if any items are still out; otherwise send an empty object.
  * @summary End a tenancy
  */
 export function useTenanciesEndLease<TContext>(

@@ -111,7 +111,7 @@ async def test_unit_with_ended_history_cannot_be_deleted(
     body = await draft(async_client, h)
     lease = await post(async_client, h, "/leases", body)
     for step in ("activate", "notice", "end"):
-        await post(async_client, h, f"/leases/{lease['id']}/{step}")
+        await post(async_client, h, f"/leases/{lease['id']}/{step}", {})
     refused = await async_client.delete(API + "/units/" + body["unit_id"], headers=h)
     assert refused.status_code == 409
     unused = await post(async_client, h, "/units", {**UNIT, "code": uuid.uuid4().hex})
@@ -152,7 +152,7 @@ async def test_dates_follow_the_day_in_grenada(
         timezones, "utc_now", lambda: datetime(2026, 3, 21, 3, 0, tzinfo=UTC)
     )
     await post(async_client, h, path + "/notice")
-    ended = await post(async_client, h, path + "/end")
+    ended = await post(async_client, h, path + "/end", {})
     assert ended["ended_on"] == "2026-03-20"
 
 

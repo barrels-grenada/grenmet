@@ -169,6 +169,7 @@ class TenancyDocument(Base):
             "kind <> 'insurance' OR expiry_date IS NOT NULL", name="expiry"
         ),
         sa.Index("document_expiry_idx", "expiry_date"),
+        sa.Index("document_file_idx", "file_id"),
         {"schema": "tenancies"},
     )
 

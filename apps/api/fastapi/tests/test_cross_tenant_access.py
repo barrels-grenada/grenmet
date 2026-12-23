@@ -1867,7 +1867,7 @@ CASES: list[Case] = [
     Case("GET", LEASE, property_draft),
     Case("POST", LEASE + "/activate", property_draft),
     Case("POST", LEASE + "/notice", property_active),
-    Case("POST", LEASE + "/end", property_ending),
+    Case("POST", LEASE + "/end", property_ending, {}),
     Case("GET", LEASE + "/attachments", property_draft),
     Case(
         "POST",

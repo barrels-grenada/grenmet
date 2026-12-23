@@ -27,13 +27,13 @@ type TenanciesEndLeaseResponses = {
 
 /**
  * `POST /api/v1/tenancies/org/leases/{tenancy_id}/end`
- * @description Close after notice. A reason is required if any items are still out.
+ * @description Close after notice. A reason is required if any items are still out; otherwise send an empty object.
  * @summary End a tenancy
  */
 export function tenanciesEndLease<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: TenancyEnd | null;
+      body: TenancyEnd;
       path: {
         tenancy_id: string;
       };

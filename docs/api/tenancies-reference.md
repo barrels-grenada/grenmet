@@ -1,7 +1,8 @@
 # Airport tenancies
 
-**Owner** Barrels Grenada engineering  
-**Status** API only, issue #1898, [ADR-0067](../adr/0067-airport-operations-modules.md)
+**Status:** API only, issue #1898, [ADR-0067](../adr/0067-airport-operations-modules.md)  
+**Owner:** Barrels Grenada  
+**Last updated:** 2026-12-23
 
 Use an account session and `X-Barrels-Organisation` under
 `/api/v1/tenancies/org`. The organisation must have the `tenancies` entitlement.
@@ -57,7 +58,7 @@ The only moves are POST requests below `/leases/{tenancy_id}`.
 | --- | --- | --- |
 | `/activate` | draft → active | Active tenant and enabled unit. PostgreSQL excludes overlaps for the same unit. |
 | `/notice` | active → ending | Dates remain reserved. |
-| `/end` | ending → ended | A nonblank `reason` is required with outstanding items. |
+| `/end` | ending → ended | A nonblank `reason` is required with outstanding items; otherwise send `{}`. |
 
 Ending records `ended_on`, the date in Grenada. The end date is exclusive. One tenancy can begin the day another ends.
 Invalid moves, overlaps and locked changes return 409.

@@ -292,7 +292,7 @@ async def give_notice_lease(
     response_model=schemas.TenancyPublic,
     status_code=status.HTTP_200_OK,
     summary="End a tenancy",
-    description="Close after notice. A reason is required if any items are still out.",
+    description="Close after notice. A reason is required if any items are still out; otherwise send an empty object.",
     operation_id="tenanciesEndLease",
     responses=WRITE_ERRORS,
 )
@@ -301,14 +301,14 @@ async def end_lease(
     session: SessionDep,
     org: deps.LeaseCloser,
     tenancy_id: uuid.UUID,
-    payload: schemas.TenancyEnd | None = None,
+    payload: schemas.TenancyEnd,
 ) -> Any:
     row = await service.move(
         session,
         org.organisation_id,
         tenancy_id,
         models.TenancyStatus.ENDED,
-        payload.reason if payload else None,
+        payload.reason,
     )
     await session.commit()
     return row

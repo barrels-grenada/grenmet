@@ -75,11 +75,9 @@ export const tenanciesEndLeaseErrorSchema = z.union([
 ]);
 
 /**
- * Payload
+ * TenancyEnd
  */
-export const tenanciesEndLeaseBodySchema = z
-  .union([tenancyEndSchema, z.null().nullable()])
-  .optional();
+export const tenanciesEndLeaseBodySchema = tenancyEndSchema;
 
 export const tenanciesEndLeasePathSchema = z.object({
   tenancy_id: tenanciesEndLeasePathTenancyIdSchema,

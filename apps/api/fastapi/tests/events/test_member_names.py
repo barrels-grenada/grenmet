@@ -1,7 +1,10 @@
 """The name and page address other people see for a member (``member_names.py``)."""
 
+import asyncio
+import hmac
 import re
 import uuid
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -10,8 +13,9 @@ from sqlalchemy import select, update
 from src.auth.models import User
 from src.config import settings
 from src.events import member_names
-from src.events.models import MemberProfile
+from src.events.models import MemberProfile, ReservedMemberHandle
 from src.events.schemas import ConnectionCreate
+from src.events.service import people
 from src.rate_limit import limiter
 from tests.events.support import (
     ALEX,
@@ -23,6 +27,7 @@ from tests.events.support import (
     profiles,
     seed,
 )
+from tests.naive_time import naive_utc
 
 GROUP = f"{BASE}/groups/anse-runners"
 ID = uuid.UUID("0123456789ab4def8123456789abcdef")
@@ -326,6 +331,87 @@ async def test_group_members_are_ordered_by_the_name_shown(events_db):
 
 
 @pytest.mark.asyncio
+async def test_only_three_address_changes_in_any_thirty_days(events_db, monkeypatch):
+    monkeypatch.setattr(limiter, "enabled", False)
+    first = naive_utc(2027, 1, 1, 15, 30)
+    now = first
+    monkeypatch.setattr(people, "utc_now", lambda: now)
+    url = f"{BASE}/me/profile"
+    owner = make_user("Host")
+    await persist(events_db, owner)
+    async with client_as(owner) as client:
+        initial = await client.get(url)
+        assert initial.status_code == 200
+        for day, handle in enumerate(("coast", "trail", "ridge")):
+            now = first + timedelta(days=day)
+            changed = await client.patch(url, json={"handle": handle})
+            assert changed.status_code == 200, changed.text
+            saved = await client.patch(url, json={**changed.json(), "bio": handle})
+            assert saved.status_code == 200, saved.text
+            assert saved.json()["bio"] == handle
+
+        now = first + timedelta(days=30) - timedelta(seconds=1)
+        refused = await client.patch(url, json={"handle": "bay", "bio": "Blocked"})
+        assert refused.status_code == 429, refused.text
+        assert "31 January 2027 at 11:30" in refused.json()["detail"]
+        assert refused.headers["Retry-After"] == "1"
+        assert (await client.get(url)).json() == saved.json()
+
+        now = first + timedelta(days=30)
+        assert (await client.patch(url, json={"handle": "bay"})).status_code == 200
+        again = await client.patch(url, json={"handle": "harbour"})
+        assert again.status_code == 429
+        assert "1 February 2027" in again.json()["detail"]
+
+    async with client_as(make_user("Visitor")) as client:
+        await client.get(url)
+        assert (await client.patch(url, json={"handle": "harbour"})).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_first_claim_and_failed_changes_leave_three_changes(events_db):
+    owner = make_user("Host")
+    await persist(events_db, owner)
+    url = f"{BASE}/me/profile"
+    async with client_as(owner) as client:
+        first = await client.patch(url, json={"handle": "coast"})
+        assert first.status_code == 200, first.text
+        assert first.json()["handle"] == "coast"
+        invalid = await client.patch(url, json={"handle": "member-reserved"})
+        assert invalid.status_code == 422
+        for handle in ("trail", "ridge", "bay"):
+            changed = await client.patch(url, json={"handle": handle})
+            assert changed.status_code == 200, changed.text
+        assert (await client.patch(url, json={"handle": "harbour"})).status_code == 429
+
+    # The first PATCH should not have claimed a generated address along the way.
+    async with client_as(make_user("Visitor")) as client:
+        assert (await client.patch(url, json={"handle": "host"})).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_two_requests_cannot_both_take_the_last_change(events_db):
+    owner = make_user("Host")
+    await persist(events_db, owner)
+    url = f"{BASE}/me/profile"
+    async with client_as(owner) as client:
+        # Racing first claims give one free address and one change.
+        first = await asyncio.gather(
+            client.patch(url, json={"handle": "trail"}),
+            client.patch(url, json={"handle": "ridge"}),
+        )
+        assert [result.status_code for result in first] == [200, 200]
+        assert (await client.patch(url, json={"handle": "hill"})).status_code == 200
+        results = await asyncio.gather(
+            client.patch(url, json={"handle": "coast"}),
+            client.patch(url, json={"handle": "bay"}),
+        )
+        assert sorted(result.status_code for result in results) == [200, 429]
+        winner = next(result for result in results if result.status_code == 200)
+        assert (await client.get(url)).json() == winner.json()
+
+
+@pytest.mark.asyncio
 async def test_saving_a_form_keeps_the_stored_name_and_address(events_db):
     asha = _nameless()
     await _older_member(
@@ -439,6 +525,21 @@ async def test_a_new_name_needs_a_new_address_when_the_saved_one_is_not_shown(
 
 
 @pytest.mark.asyncio
+async def test_reservations_use_a_keyed_code_specific_to_member_addresses(
+    events_db, monkeypatch
+):
+    pepper = "t" * 32
+    monkeypatch.setattr(settings, "EMAIL_HASH_PEPPER", pepper)
+    async with events_db() as db:
+        assert await member_names.reserve_handle(db, "trail")
+        assert not await member_names.reserve_handle(db, "trail")
+        digest = await db.scalar(select(ReservedMemberHandle.digest))
+        assert digest == hmac.digest(
+            pepper.encode(), b"events-member-handle:trail", "sha256"
+        )
+
+
+@pytest.mark.asyncio
 async def test_released_addresses_cannot_be_chosen_or_generated(events_db):
     owner = make_user("Host")
     await _older_member(events_db, owner, handle="runner", display_name="Runner")
@@ -454,6 +555,7 @@ async def test_released_addresses_cannot_be_chosen_or_generated(events_db):
         for old in ("runner", "coast"):
             refused = await client.patch(url, json={"handle": old})
             assert refused.status_code == 409, refused.text
+            assert "taken or no longer available" in refused.json()["detail"]
             assert (await client.get(f"{BASE}/people/{old}")).status_code == 404
         assert (await client.get(url)).json() == mine
 

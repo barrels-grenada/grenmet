@@ -14,7 +14,6 @@ way. A name added to the account later is not published here.
 """
 
 import base64
-import hashlib
 import re
 import secrets
 from collections.abc import Collection
@@ -29,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import shown_names
 from src.auth.config import auth_settings
 from src.auth.models import User
-from src.utils import signed_token
+from src.utils import email_hash, signed_token
 
 from . import schemas
 from .models import MemberProfile, ReservedMemberHandle
@@ -95,9 +94,10 @@ def is_reserved_handle(handle: str) -> bool:
 
 async def reserve_handle(db: AsyncSession, handle: str) -> bool:
     """Claim once in the profile transaction. Also covers older handles on release."""
+    digest = email_hash.hash_email(f"events-member-handle:{handle}")
     claim = (
         insert(ReservedMemberHandle)
-        .values(digest=hashlib.sha256(handle.encode()).digest())
+        .values(digest=bytes.fromhex(digest))
         .on_conflict_do_nothing()
         .returning(ReservedMemberHandle.digest)
     )

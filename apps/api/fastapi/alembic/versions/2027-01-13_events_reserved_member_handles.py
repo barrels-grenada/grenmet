@@ -15,6 +15,16 @@ depends_on = None
 
 
 def upgrade() -> None:
+    op.add_column(
+        "member_profiles",
+        sa.Column(
+            "handle_changes",
+            sa.ARRAY(sa.DateTime()),
+            nullable=False,
+            server_default="{}",
+        ),
+        schema="events",
+    )
     op.create_table(
         "reserved_member_handles",
         sa.Column("digest", sa.LargeBinary(), primary_key=True),
@@ -24,3 +34,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("reserved_member_handles", schema="events")
+    op.drop_column("member_profiles", "handle_changes", schema="events")

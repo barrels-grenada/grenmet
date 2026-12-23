@@ -16,6 +16,9 @@ export async function generateMetadata({
   params: Params;
 }): Promise<Metadata> {
   const profile = await getPersonByHandle((await params).handle);
+  if (profile === "rate-limited") {
+    return { robots: { index: false } };
+  }
   return profile ? { title: profile.name, robots: { index: false } } : {};
 }
 
@@ -23,6 +26,18 @@ export default async function ProfilePage({ params }: { params: Params }) {
   const profile = await getPersonByHandle((await params).handle);
   if (!profile) {
     notFound();
+  }
+  if (profile === "rate-limited") {
+    return (
+      <section className="mx-auto max-w-3xl space-y-2 py-6">
+        <h1 className="font-display text-heading-base font-bold">
+          Too many profile views
+        </h1>
+        <p className="text-body-base text-muted-foreground">
+          Please wait a minute and try again.
+        </p>
+      </section>
+    );
   }
   const isSelf = profile.connectionState === "self";
   const { restricted } = profile;

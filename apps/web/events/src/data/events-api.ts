@@ -77,8 +77,8 @@ import { chosenOrganiser } from "./organiser-choice";
 /**
  * Server-side reads from the Events API. Each call carries the signed-in
  * member's token when there is one, so the API personalises "going", "saved"
- * and "following" itself. A 404 becomes `null`; any other failure throws to
- * the app's error boundary (and Sentry).
+ * and "following" itself. A 404 becomes `null`. Unexpected failures throw
+ * to the app's error boundary (and Sentry).
  */
 
 async function options() {
@@ -160,11 +160,17 @@ export async function getGroupBySlug(
 
 /** Metadata and the page share one request against the visitor's limit. */
 export const getPersonByHandle = cache(
-  async (handle: string): Promise<PersonProfile | null> => {
-    const person = await orNull(
-      eventsGetPerson({ ...(await options()), path: { handle } }).unwrap()
-    );
-    return person ? toPersonProfile(person) : null;
+  async (handle: string): Promise<PersonProfile | "rate-limited" | null> => {
+    const request = eventsGetPerson({ ...(await options()), path: { handle } });
+    try {
+      const person = await orNull(request.unwrap());
+      return person ? toPersonProfile(person) : null;
+    } catch (error) {
+      if (error instanceof ResponseError && error.status === 429) {
+        return "rate-limited";
+      }
+      throw error;
+    }
   }
 );
 

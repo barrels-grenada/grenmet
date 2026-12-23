@@ -29,6 +29,16 @@ class EventsConflict(AppException):
             self.extra["code"] = code
 
 
+class HandleChangeLimited(AppException):
+    def __init__(self, when: str, retry_after: int) -> None:
+        super().__init__(
+            "You can change your page address 3 times in 30 days. "
+            f"You can change it again on {when} Grenada time.",
+            429,
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 class EventsPaymentUnavailable(AppException):
     """Online card payment is configured but could not start (503, retryable).
 

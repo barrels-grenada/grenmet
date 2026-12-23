@@ -40,8 +40,8 @@ Port **3009**. Package: `@barrelsgd/web-events`. Design lane:
   Never link to `/sign-in` with `next/link` or `router.push`: `/sign-in` redirects to
   the account host, and a client fetch of that redirect fails the connect-src check.
   Expected 4xx show the API's message; others go to Sentry.
-- A 404 from the API is `null`; any other read failure throws to `error.tsx`.
-- On `/people/[handle]`, the page and its metadata share one API call, so one view counts once against the member page limit.
+- A 404 from the API is `null`. Unexpected read failures throw to `error.tsx`.
+- On `/people/[handle]`, the page and its metadata share one API call, so one view counts once against the member page limit. A 429 asks the visitor to wait a minute and try again without reporting a fault.
 - **404s and streaming:** `(public)/loading.tsx` begins the response before a page's `notFound()` runs, so that status is 200. `src/proxy.ts` therefore answers a full page load of `/events/<slug>` for a missing event (`lib/event-exists.ts`, answers kept briefly) with the server-rendered not-found page and status 404; client navigations (`RSC` header) keep the page's own `notFound()`. A new page under `/events/` must be added to `EVENTS_PAGES` (`proxy.test.ts` enforces it). Groups, organisers and people pages still answer 200 when missing.
 - Refusals the web must tell apart carry a stable `code` next to `detail` (`ATTEMPT_EXPIRED`, `CARD_PAYMENT_UNAVAILABLE`, `EVENTS_NOT_ENABLED`, `ORGANISATION_NOT_REJECTED`, `UPLOADS_NOT_CONFIGURED`; `data/error-code.ts`). Match on the code, never on the English wording; raise it with `code=` on `EventsForbidden` / `EventsConflict`, or set `self.extra["code"]` in an exception subclass.
 - The `/dash` console acts for one organiser: the member's choice is the host-only `events_organiser` cookie (`data/organiser-choice.ts`, set by the `switchOrganiser` action from `OrganiserSwitcher`, shown when they manage several) and is sent as `?organiser=`.

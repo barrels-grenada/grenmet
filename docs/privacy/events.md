@@ -10,7 +10,9 @@ Common parts (processing place, other companies, never collected, how to ask): [
 
 | Data | Why | Kept |
 | --- | --- | --- |
-| Member profile: handle, display name, headline, bio, parish, interests, intents, visibility (`member_profiles`) | To show who you are to members, as you choose | Not removed when the account is deleted today: the profile is keyed by a plain account id and Events has no account-deletion step, so handle, display name, headline, bio, parish and interests stay and can still be found by handle |
+| Member profile including handle, display name, headline, bio, parish, interests, intents and visibility (`member_profiles`) | To show who you are to members, as you choose | Removed when you delete your account |
+| Times of up to three page address changes (`member_profiles`) | To limit changes to three in any 30 days | Older times are replaced when you change your address. All are removed with your profile |
+| A keyed one-way code for each reserved page address (`reserved_member_handles`), with no account link | To prevent anyone from reusing an address | Kept permanently, including after a change or account deletion |
 | RSVPs, saved listings, follows, connections, blocks, reports (`rsvps`, `saved_listings`, `follows`, `connections`, `blocks`, `reports`) | To run the member features and moderation | Not yet set |
 | Messages and thread membership (`messages`, `thread_participants`) | Messages you send to members and groups | Not yet set |
 | Orders and tickets: buyer name, phone, email through the contact, amounts, payment ids, ticket code (`orders`, `tickets`) | To sell, deliver and refund tickets | Event records: 2 years is the owner decision of 29 Nov 2026, not yet enforced by any purge. Financial records follow the law |
@@ -22,6 +24,6 @@ Common parts (processing place, other companies, never collected, how to ask): [
 
 **Other companies.** Resend (email), Stripe (card payments, test mode only for Events today), PostHog cookieless funnel counts on event views, checkout and ticket claim (sent without asking, see the README), plus the README list.
 
-**Asking for deletion.** **Delete my account** anonymises your account and removes your profile photo. Orders and tickets stay as the organiser's and the financial record, with the buyer link hidden on organiser reads after erasure (#2235). Events tables that hold a plain `user_id` are not scrubbed by account deletion today: member profiles, saved listings, connections, thread and group membership, messages, RSVPs and follows ([security.md](../security.md) lists the Events social tables as not scrubbed). Ask support@barrels.gd for removal of those rows.
+**Asking for deletion.** **Delete my account** anonymises your account and removes your profile photo and Events profile. The one-way code stays so old links cannot lead to someone else. Orders and tickets stay as the organiser's and the financial record, with the buyer link hidden on organiser reads after erasure (#2235). See [Events account deletion](../api/events-reference.md#account-deletion-and-logging) for what happens to other member data, and ask support@barrels.gd about anything that stays.
 
 **Not yet set:** retention for RSVPs, social data, messages and scan records; and the audit period (7 years in the owner decision, 10 years minimum in data-architecture.md).

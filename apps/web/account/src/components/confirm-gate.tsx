@@ -56,7 +56,8 @@ export function useConfirmGate({
   readonly locked: boolean;
   readonly run: <T>(
     task: () => Promise<GuardedResult<T>>,
-    onSettled: (result: Settled<T>) => void,
+    /** `late`: the change went through after its form was closed. */
+    onSettled: (result: Settled<T>, late: boolean) => void,
     onRejected: (error: unknown) => void,
     options?: RunOptions
   ) => Promise<void>;
@@ -80,7 +81,7 @@ export function useConfirmGate({
   const run = useCallback(
     async <T,>(
       task: () => Promise<GuardedResult<T>>,
-      onSettled: (result: Settled<T>) => void,
+      onSettled: (result: Settled<T>, late: boolean) => void,
       onRejected: (error: unknown) => void,
       options?: RunOptions
     ): Promise<void> => {
@@ -92,7 +93,7 @@ export function useConfirmGate({
         // A change that went through is told even when its form was closed meanwhile.
         // A refusal or a failure is not: it would show in another form. It goes to
         // `onLateFailure`.
-        if (result.status === "ok") onSettled(result);
+        if (result.status === "ok") onSettled(result, turn.current !== mine);
         else if (turn.current === mine) {
           if (result.status === "confirm") {
             setHeld({
@@ -101,7 +102,7 @@ export function useConfirmGate({
               message: result.message,
               turn: mine,
             });
-          } else onSettled(result);
+          } else onSettled(result, false);
         } else if (result.status === "error") options?.onLateFailure?.();
       } catch (error) {
         if (turn.current === mine) onRejected(error);

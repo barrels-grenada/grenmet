@@ -39,7 +39,7 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
   const [codeSent, setCodeSent] = useState(false);
   const [added, setAdded] = useState(false);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, startAdding] = useTransition();
   const [sending, startSending] = useTransition();
   const hydrated = useHydrated();
 
@@ -82,7 +82,7 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
   return (
     <form
       className="max-w-md space-y-5"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         const next = String(data.get("new_password") ?? "");
@@ -91,26 +91,26 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
           setError("Enter the 6-digit code we emailed you.");
           return;
         }
-        setBusy(true);
         setError("");
-        try {
-          const result = await addAccountPassword(next, code || undefined);
-          if (result.status === "added") {
-            setAdded(true);
-          } else if (result.status === "needs_code") {
-            setNeedsCode(true);
-            setError(
-              "For your safety, we need to check it is you. Email yourself a code."
-            );
-          } else {
-            setError(result.error);
+        startAdding(async () => {
+          try {
+            const result = await addAccountPassword(next, code || undefined);
+            if (result.status === "added") {
+              setAdded(true);
+            } else if (result.status === "needs_code") {
+              setNeedsCode(true);
+              setError(
+                "For your safety, we need to check it is you. Email yourself a code."
+              );
+            } else {
+              setError(result.error);
+            }
+          } catch (error) {
+            unstable_rethrow(error);
+            reportError(error, "account-security-add-password");
+            setError("Unable to add your password. Try again.");
           }
-        } catch (error) {
-          reportError(error, "account-security-add-password");
-          setError("Unable to add your password. Try again.");
-        } finally {
-          setBusy(false);
-        }
+        });
       }}
     >
       {error ? (

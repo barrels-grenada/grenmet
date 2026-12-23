@@ -39,6 +39,8 @@ function readForm(form: HTMLFormElement, key: string): string {
   return String(new FormData(form).get(key) ?? "").trim();
 }
 
+const OLD_CODES_UNSURE = "Your old codes may no longer work.";
+
 type SetupStep =
   | {
       kind: "scan";
@@ -415,6 +417,9 @@ export function TwoStepSettings({
   const [newCodes, setNewCodes] = useState<string[]>([]);
   const [changeError, setChangeError] = useState("");
   const [codesUnsure, setCodesUnsure] = useState(false);
+  const [offUnsure, setOffUnsure] = useState(false);
+  // New codes that came after their dialog was closed: shown only when asked for.
+  const [lateCodes, setLateCodes] = useState<string[]>([]);
   const [lostApp, setLostApp] = useState(false);
   // Two-step is on once it is enabled: "Confirm it's you" then also asks for the app's code.
   const { drop, gate, locked, run, running } = useConfirmGate({
@@ -434,34 +439,38 @@ export function TwoStepSettings({
   function turnedOff() {
     setEnabled(false);
     setRemaining(0);
-    setCodesUnsure(false);
     showDialog(null);
   }
 
   /**
-   * Run a guarded change; `onOk` runs on success, a failure shows its sentence.
-   * `onLateFailure` runs when it fails after its dialog was closed.
+   * Run a guarded change; `onOk` runs on success, a failure shows its sentence and
+   * then `note`. `late` is true when the dialog was closed before the answer came.
    */
   async function change<T>(
     task: () => Promise<GuardedResult<T>>,
-    onOk: (value: T) => void,
-    onLateFailure?: () => void
+    onOk: (value: T, late: boolean) => void,
+    onFailure: (late: boolean) => void,
+    note = ""
   ) {
+    function fail(message: string) {
+      setChangeError(`${message} ${note}`.trim());
+      onFailure(false);
+    }
     setChangeError("");
     await run(
       task,
-      (result) => {
-        if (result.status === "ok") onOk(result.value);
-        else setChangeError(result.message);
+      (result, late) => {
+        if (result.status === "ok") onOk(result.value, late);
+        else fail(result.message);
       },
       (error) => {
         reportError(error, "auth-two-step");
-        setChangeError("That did not work. Try again in a moment.");
+        fail("That did not work. Try again in a moment.");
       },
       {
         onLateFailure: (error) => {
           if (error) reportError(error, "auth-two-step");
-          onLateFailure?.();
+          onFailure(true);
         },
       }
     );
@@ -472,6 +481,10 @@ export function TwoStepSettings({
       onEnabled={(codes) => {
         setEnabled(true);
         setRemaining(codes);
+        // A new start: what was said about the earlier codes is over.
+        setCodesUnsure(false);
+        setOffUnsure(false);
+        setLateCodes([]);
       }}
       onOpenChange={(open) => {
         if (!open) {
@@ -556,17 +569,38 @@ export function TwoStepSettings({
         title="Authenticator app"
       >
         <StatusBadge tone="on">On</StatusBadge>
+        {offUnsure ? (
+          <p className="text-destructive text-sm" role="alert">
+            We could not confirm that two-step verification was turned off.
+            Reload this page and check.
+          </p>
+        ) : null}
       </SettingsRow>
       {setupDialog}
       <SettingsRow
         action={
-          <button
-            className={outlineButton}
-            onClick={() => showDialog("replace")}
-            type="button"
-          >
-            {remaining > 0 ? "Re-generate" : "Create"}
-          </button>
+          // Codes that wait to be seen come first: making more would end them.
+          lateCodes.length > 0 ? (
+            <button
+              className={outlineButton}
+              onClick={() => {
+                showDialog("replace");
+                setNewCodes(lateCodes);
+                setLateCodes([]);
+              }}
+              type="button"
+            >
+              Show new codes
+            </button>
+          ) : (
+            <button
+              className={outlineButton}
+              onClick={() => showDialog("replace")}
+              type="button"
+            >
+              {remaining > 0 ? "Re-generate" : "Create"}
+            </button>
+          )
         }
         description={
           remaining > 0
@@ -575,10 +609,15 @@ export function TwoStepSettings({
         }
         title="Recovery codes"
       >
+        {lateCodes.length > 0 ? (
+          <p className="text-foreground text-sm" role="status">
+            New recovery codes were made. Your old codes no longer work.
+          </p>
+        ) : null}
         {codesUnsure ? (
           <p className="text-destructive text-sm" role="alert">
-            We could not confirm your new recovery codes. Your old codes may no
-            longer work. Create new codes.
+            We could not confirm your new recovery codes. {OLD_CODES_UNSURE}{" "}
+            Create new codes.
           </p>
         ) : null}
       </SettingsRow>
@@ -591,15 +630,16 @@ export function TwoStepSettings({
         onConfirm={() =>
           change(
             replaceRecoveryCodes,
-            (result) => {
-              // The old codes are gone: show the new ones even if this was closed.
-              showDialog("replace");
-              setNewCodes(result.codes);
+            (result, late) => {
+              // Closed meanwhile: never open by itself, the page offers the codes.
+              setNewCodes(late ? [] : result.codes);
+              setLateCodes(late ? result.codes : []);
               setRemaining(result.codes.length);
               setCodesUnsure(false);
             },
-            // The old codes can be gone without new ones to show: say so on the page.
-            () => setCodesUnsure(true)
+            // The old codes can be gone without new ones to show.
+            () => setCodesUnsure(true),
+            OLD_CODES_UNSURE
           )
         }
         onOpenChange={(open) => {
@@ -653,7 +693,7 @@ export function TwoStepSettings({
         }
         gate={gate}
         locked={locked}
-        onConfirm={() => change(disableMfa, turnedOff)}
+        onConfirm={() => change(disableMfa, turnedOff, setOffUnsure)}
         onOpenChange={(open) => showDialog(open ? "disable" : null)}
         open={dialog === "disable"}
         running={running}

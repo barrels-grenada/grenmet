@@ -141,16 +141,21 @@ describe("ChangePasswordForm", () => {
       status: "confirm",
       message: "Confirm first.",
     });
-    vi.mocked(confirmItsYouAction).mockResolvedValueOnce({
-      ok: false,
-      message: "Not accepted.",
-    });
+    let refuse: (result: { ok: false; message: string }) => void = () =>
+      undefined;
+    vi.mocked(confirmItsYouAction).mockReturnValueOnce(
+      new Promise((resolve) => {
+        refuse = resolve;
+      })
+    );
     render(<ChangePasswordForm twoStep={false} />);
     fill("New password", "new-password-4567");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await screen.findByRole("region", { name: "Confirm it's you" });
     fill("Account password", "old-password-123");
     fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    expect(screen.getByLabelText("New password")).toHaveAttribute("readonly");
+    refuse({ ok: false, message: "Not accepted." });
     expect(await screen.findByText("Not accepted.")).toBeVisible();
     await waitFor(() =>
       expect(screen.getByLabelText("New password")).not.toHaveAttribute(

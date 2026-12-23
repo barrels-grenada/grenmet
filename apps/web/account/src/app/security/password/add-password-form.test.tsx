@@ -28,7 +28,7 @@ function fillPasswords(value = "a-brand-new-passphrase-01") {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 describe("AddPasswordForm", () => {
@@ -105,25 +105,32 @@ describe("AddPasswordForm", () => {
     );
   });
 
-  it("leaves the redirect to sign-in to the framework when the session ended", async () => {
-    vi.mocked(sendAddPasswordCodeAction).mockImplementationOnce(async () =>
-      redirect("/signin")
-    );
-    const router = { push: vi.fn(), replace: vi.fn() };
-    render(
-      <AppRouterContext value={router as never}>
-        <RedirectBoundary>
-          <AddPasswordForm email="me@example.test" proofFresh={false} />
-        </RedirectBoundary>
-      </AppRouterContext>
-    );
-    fireEvent.click(screen.getByRole("button", { name: CODE_BUTTON }));
-    await waitFor(() =>
-      expect(router.replace).toHaveBeenCalledWith("/signin", {})
-    );
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(reportError).not.toHaveBeenCalled();
-  });
+  it.each([
+    ["asking for a code", false, CODE_BUTTON],
+    ["adding the password", true, "Add password"],
+  ])(
+    "leaves the redirect to sign-in to the framework when the session ended while %s",
+    async (_step, proofFresh, button) => {
+      const toSignIn = async () => redirect("/signin");
+      vi.mocked(sendAddPasswordCodeAction).mockImplementationOnce(toSignIn);
+      vi.mocked(addAccountPassword).mockImplementationOnce(toSignIn);
+      const router = { push: vi.fn(), replace: vi.fn() };
+      render(
+        <AppRouterContext value={router as never}>
+          <RedirectBoundary>
+            <AddPasswordForm email="me@example.test" proofFresh={proofFresh} />
+          </RedirectBoundary>
+        </AppRouterContext>
+      );
+      fillPasswords();
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      await waitFor(() =>
+        expect(router.replace).toHaveBeenCalledWith("/signin", {})
+      );
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(reportError).not.toHaveBeenCalled();
+    }
+  );
 
   it("shows the code step when the proof ran out while the form was open", async () => {
     vi.mocked(addAccountPassword).mockResolvedValue({ status: "needs_code" });

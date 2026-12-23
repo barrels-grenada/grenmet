@@ -337,6 +337,7 @@ it("explains the privileged access consequence of turning MFA off", () => {
 
 const CONFIRM = { status: "confirm" as const, message: "Confirm first." };
 const REFUSED = { status: "error" as const, message: "That did not work." };
+const OLD_CODES_UNSURE = "Your old codes may no longer work.";
 const TURN_OFF = "Turn off two-step verification";
 const NEW_CODES = "Create new codes";
 
@@ -484,7 +485,34 @@ describe("one change at a time", () => {
       await screen.findByRole("button", { name: NEW_CODES })
     ).toBeEnabled();
     expect(screen.queryByRole("alert")).toBeNull();
+    press("Close");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Reload this page and check."
+    );
   });
+
+  it.each([
+    ["is refused", () => Promise.resolve(REFUSED)],
+    ["fails", () => Promise.reject(new Error("offline"))],
+  ])(
+    "says in the dialog and then on the page that old codes are unsure when the call %s",
+    async (_how, end) => {
+      vi.mocked(replaceRecoveryCodes).mockImplementationOnce(end);
+      press("Re-generate");
+      press(NEW_CODES);
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "That did not work"
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(OLD_CODES_UNSURE);
+      press("Close");
+      await waitFor(() =>
+        expect(screen.getByRole("alert")).toHaveTextContent(
+          "We could not confirm your new recovery codes."
+        )
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(OLD_CODES_UNSURE);
+    }
+  );
 
   it("a check that is accepted after its dialog closed runs nothing", async () => {
     const { answer, held } = hold<{ ok: true }>();
@@ -545,7 +573,7 @@ describe("one change at a time", () => {
     expect(replaceRecoveryCodes).toHaveBeenCalledTimes(2);
   });
 
-  it("shows new codes that arrive after the dialog was closed", async () => {
+  it("offers new codes that arrive after the dialog was closed, and leaves another form alone", async () => {
     const { answer, held } = hold<{
       status: "ok";
       value: { codes: string[] };
@@ -554,8 +582,27 @@ describe("one change at a time", () => {
     press("Re-generate");
     press(NEW_CODES);
     press("Close");
-    answer(ok({ codes: ["CODE-ONE"] }));
+    press("Turn off");
+    press("Lost your authenticator?");
+    typeInto("Recovery code", "RECOVERY-1");
+    await act(async () => {
+      answer(ok({ codes: ["CODE-ONE"] }));
+      await held;
+    });
+    expect(screen.getByLabelText("Recovery code")).toHaveValue("RECOVERY-1");
+    expect(screen.queryByText("CODE-ONE")).toBeNull();
+    press("Close");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "New recovery codes were made. Your old codes no longer work."
+    );
+    expect(screen.queryByText("CODE-ONE")).toBeNull();
+    press("Show new codes");
     expect(await screen.findByText("CODE-ONE")).toBeInTheDocument();
+    press("I've saved my codes");
+    expect(
+      await screen.findByRole("button", { name: "Re-generate" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 

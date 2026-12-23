@@ -151,7 +151,8 @@ export function AlertCard({
         </p>
         {view.others.length > 0 ? (
           <p className="text-body-sm font-semibold">
-            Other areas have their own level: read the full alert.
+            Other parts have their own area, level or time. Read the full
+            warning.
           </p>
         ) : null}
         <AlertTimes view={view} />

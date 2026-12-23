@@ -40,7 +40,7 @@ export type AlertsResult =
       status: "ok";
       groups: HazardGroup[];
       activeCount: number;
-      /** Nothing of these is in effect yet. Name them only with their start. */
+      /** Parts that start later, also of a warning in effect. Name them with their start. */
       later?: LaterWarning[];
     }
   | { status: "unavailable" };

@@ -25,7 +25,7 @@ export const publicWarningsSchema = z.object({
   activeCount: z.int().min(0),
   /**
    * Later
-   * Warnings of which nothing is in effect yet, the next one to start first. They are in no group and not in `activeCount`: show them only with their start.
+   * Warnings with a part that starts later, the next one to start first; that of a warning in effect too. They are not in `activeCount`: show them only with their start.
    */
   later: z.array(publicLaterWarningSchema).optional().default([]),
 });

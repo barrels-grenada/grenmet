@@ -120,4 +120,6 @@ async def test_the_saved_copy_holds_the_strongest_part_with_its_start(
     assert entry["effective"].startswith(start.isoformat())
     page = last_known_good.render_html(snapshot)
     assert f"starts {start.isoformat()}" in page
-    assert "Other areas have their own level. Read the full warning." in page
+    assert (
+        "Other parts have their own area, level or time. Read the full warning." in page
+    )

@@ -51,7 +51,7 @@ export function buildLlmsText(
   input: {
     readonly active: readonly ListedAlert[] | null;
     readonly activeStale?: boolean;
-    /** Alerts that are out and have not started. */
+    /** Alerts with a part that has not started; one in force can be here too. */
     readonly later?: readonly ListedAlert[];
     readonly past: readonly ListedAlert[] | null;
   }
@@ -68,7 +68,10 @@ export function buildLlmsText(
       return true;
     });
   const active = capped(input.active);
-  const later = capped(input.later ?? []);
+  const inForce = new Set(active.map((alert) => alert.identifier));
+  const later = (input.later ?? []).filter(
+    (alert) => inForce.has(alert.identifier) || capped([alert]).length > 0
+  );
   const past = capped(input.past);
   const unreadable =
     "The alert feed could not be read just now; check the home page before relying on this list.";

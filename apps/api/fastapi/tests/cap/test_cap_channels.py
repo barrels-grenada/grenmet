@@ -394,6 +394,46 @@ async def test_an_email_that_goes_out_late_gives_no_advice_that_is_over(
     assert f"<strong>{advice}:</strong> Keep away from the river." in html
 
 
+async def test_a_cancellation_that_the_desk_ended_gives_no_advice_for_now(
+    db_async: AsyncSession,
+) -> None:
+    """Ended by hand before its email left; by its own times the text still counts."""
+    cancel = await message(
+        db_async, CapMessageType.CANCEL, lifecycle_state=CapLifecycleState.EXPIRED
+    )
+    await add_part(db_async, cancel, "North", CapSeverity.SEVERE, -1, 6)
+    identifier = cancel.identifier
+    await _subscriber(db_async)
+
+    await _run(db_async, cancel, "publish.email")
+
+    (mail,) = await _mails(db_async, identifier)
+    assert mail.props["advice"] == "What the message said to do"
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_an_all_clear_is_never_sent_with_a_severity(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    update = await message(db_async, CapMessageType.UPDATE)
+    await add_part(
+        db_async, update, "North", CapSeverity.EXTREME, -1, 6, all_clear=True
+    )
+    identifier = update.identifier
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, update, "publish.push")
+    await _run(db_async, update, "publish.email")
+
+    assert json.loads(sent[0]["data"])["body"] == "All clear: North"
+    (mail,) = await _mails(db_async, identifier)
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    _subject, html, _text = await _render_outbound(mail)
+    assert "Severity: All clear." in html
+
+
 async def test_only_a_cancellation_has_a_reason(db_async: AsyncSession) -> None:
     """The note of a warning is for the CAP file: the email does not repeat it."""
     alert = await _add_published_alert(db_async)
@@ -423,7 +463,7 @@ async def test_a_message_sent_once_tells_the_strongest_part_also_before_its_star
     await _run(db_async, warning, "publish.push")
     await _run(db_async, warning, "publish.email")
 
-    more = "Other areas have their own level. Read the full warning."
+    more = "Other parts have their own area, level or time. Read the full warning."
     (mail,) = await _mails(db_async, identifier)
     assert mail.subject == "Weather alert: Extreme rain in the South"
     assert mail.props["severity"] == "Extreme"
@@ -455,7 +495,9 @@ async def test_a_long_list_of_areas_never_hides_that_there_are_other_parts(
     body = json.loads(sent[0]["data"])["body"]
     assert len(body) <= 140
     assert body.startswith("Extreme from ")
-    assert body.endswith("Other areas have their own level. Read the full warning.")
+    assert body.endswith(
+        "Other parts have their own area, level or time. Read the full warning."
+    )
 
 
 @pytest.mark.usefixtures("push_on")

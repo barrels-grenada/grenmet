@@ -381,6 +381,27 @@ def test_a_warning_between_two_periods_is_coming_and_one_that_is_over_is_not():
     assert later(morning) == []
 
 
+def test_an_all_clear_is_neither_in_effect_nor_to_come():
+    def block(starts, headline, **changes):
+        start = NOW + timedelta(hours=starts)
+        end = start + timedelta(hours=9)
+        return info(headline=headline, effective=start, expires=end, **changes)
+
+    clear = {"severity": "Extreme", "response_types": ["AllClear"]}
+
+    def shown(*blocks):
+        result = service.select_public_warnings([alert(info=list(blocks))], NOW)
+        listed = [a.headline for group in result.groups for a in group.alerts]
+        assert result.activeCount == len(listed)
+        return listed, [item.headline for item in result.later]
+
+    safe_now, safe_later = block(-1, "Safe", **clear), block(4, "Safe", **clear)
+    wind_now, wind_later = block(-1, "Wind"), block(4, "Wind")
+    assert shown(safe_now, wind_later) == ([], ["Wind"])
+    assert shown(wind_now, safe_later) == (["Wind"], [])
+    assert shown(safe_later) == ([], [])
+
+
 @pytest.mark.parametrize("status", ["Actual", "Exercise", "Test"])
 def test_status_is_preserved(status):
     result = service.select_public_warnings([alert(status=status)], NOW)
@@ -890,11 +911,15 @@ async def test_a_later_part_is_not_on_the_list_or_the_map_yet(
     await now_and_later(db_async)
 
     assert await _listed(async_client) == [("Moderate rain in the North", ["North"])]
+    answer = (await async_client.get("/api/cap/warnings")).json()
+    assert [item["headline"] for item in answer["later"]] == [
+        "Extreme rain in the South"
+    ]
     assert await _map(async_client) == {"North": "Moderate"}
 
 
 @pytest.mark.usefixtures("no_cache")
-async def test_an_all_clear_colours_no_area(
+async def test_an_all_clear_is_no_warning_in_effect_and_colours_no_area(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     warning = await message(db_async)
@@ -902,7 +927,7 @@ async def test_an_all_clear_colours_no_area(
         db_async, warning, "North", CapSeverity.EXTREME, -1, 6, all_clear=True
     )
 
-    assert await _listed(async_client) == [("Extreme rain in the North", ["North"])]
+    assert await _listed(async_client) == []
     assert await _map(async_client) == {}
 
     await add_part(db_async, warning, "South", CapSeverity.MODERATE, -1, 6)

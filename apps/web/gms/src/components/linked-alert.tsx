@@ -34,6 +34,9 @@ export async function LinkedAlert({
   }
   const detail = toWarningDetail(result.alert);
   if (!detail) return null;
+  const running = detail.startsLater
+    ? `Starts ${detail.startsLater}`
+    : "In effect";
   return (
     <aside
       aria-label={`Official warning: ${detail.event}`}
@@ -43,7 +46,7 @@ export async function LinkedAlert({
         <ShieldAlertIcon aria-hidden="true" className="size-4" />
         Official warning
         <span className="bg-gm-surface-panel text-caption leading-caption rounded-full px-2 py-0.5 font-bold tracking-normal normal-case">
-          {detail.ended ? "Ended" : "In effect"}
+          {detail.ended ? "Ended" : running}
         </span>
       </p>
       <p className="text-body-base text-gm-heading leading-body-base font-bold">

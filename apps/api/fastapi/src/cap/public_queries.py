@@ -1,5 +1,6 @@
 """Read-only queries behind the public CAP feeds and warnings."""
 
+import re
 from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
@@ -14,6 +15,8 @@ from src.cap.exceptions import (
 from src.cap.leading import (
     SEVERITY_ORDER,
     has_ended,
+    has_started,
+    is_all_clear,
     part_in_effect,
     part_to_tell,
 )
@@ -36,6 +39,10 @@ from src.cap.models import (
 from src.cap.schemas import (
     CapAlertListPublic,
     CapAlertPublic,
+    CapInfoPublic,
+    PublicLaterWarning,
+    PublicWarning,
+    PublicWarningGroup,
     PublicWarnings,
 )
 from src.cap.transitions import ENDED_STATES, EVER_PUBLISHED_STATES
@@ -271,6 +278,8 @@ PUBLIC_HAZARD_GROUPS = (
 )
 
 
+OTHER_GROUP = "Other warnings"
+
 # The warnings feed shows labelled Test and Exercise messages by contract;
 # Draft and System messages never appear on any public feed.
 WARNINGS_FEED_STATUSES = frozenset(
@@ -278,24 +287,42 @@ WARNINGS_FEED_STATUSES = frozenset(
 )
 
 
+def _display(alert: CapAlertPublic, info: CapInfoPublic) -> tuple[str, PublicWarning]:
+    """What the lists show of one part, and the name of its hazard group."""
+    product, colour = read_level(info.parameters)
+    warning = PublicWarning(
+        identifier=alert.identifier,
+        event=info.event,
+        headline=info.headline,
+        areas=[area.area_desc for area in info.areas],
+        expires=info.expires,
+        severity=info.severity,
+        status=alert.status,
+        product=product.value if product else None,
+        colour=colour.value if colour else None,
+    )
+    words = re.sub(r"[\s\u2010-\u2013-]+", " ", info.event.strip())
+    group = next(
+        (
+            name
+            for name, pattern in PUBLIC_HAZARD_GROUPS
+            if re.search(pattern, words, re.IGNORECASE)
+        ),
+        OTHER_GROUP,
+    )
+    return group, warning
+
+
 def select_public_warnings(
     alerts: list[CapAlertPublic], now: datetime
 ) -> PublicWarnings:
-    import re
-
-    from src.cap.schemas import (
-        PublicLaterWarning,
-        PublicWarning,
-        PublicWarningGroup,
-    )
-
     if now.tzinfo is None:
         raise ValueError("An aware selection clock is required")
     instant = _as_naive(now)
-    groups = [
-        PublicWarningGroup(name=name, alerts=[]) for name, _ in PUBLIC_HAZARD_GROUPS
-    ]
-    other = PublicWarningGroup(name="Other warnings", alerts=[])
+    groups = {
+        name: PublicWarningGroup(name=name, alerts=[])
+        for name in (*(name for name, _ in PUBLIC_HAZARD_GROUPS), OTHER_GROUP)
+    }
     later: list[PublicLaterWarning] = []
     for alert in alerts:
         if (
@@ -307,41 +334,27 @@ def select_public_warnings(
         ):
             continue
         current = part_in_effect(alert.info, instant)
-        info = current or part_to_tell(alert.info, instant)
-        if info is None or has_ended(info, instant):
-            continue
-        product, colour = read_level(info.parameters)
-        warning = PublicWarning(
-            identifier=alert.identifier,
-            event=info.event,
-            headline=info.headline,
-            areas=[area.area_desc for area in info.areas],
-            expires=info.expires,
-            severity=info.severity,
-            status=alert.status,
-            product=product.value if product else None,
-            colour=colour.value if colour else None,
-        )
-        words = re.sub(r"[\s\u2010-\u2013-]+", " ", info.event.strip())
-        group = next(
-            (
-                groups[index]
-                for index, (_, pattern) in enumerate(PUBLIC_HAZARD_GROUPS)
-                if re.search(pattern, words, re.IGNORECASE)
-            ),
-            other,
-        )
-        if current:
-            group.alerts.append(warning)
-        elif info.effective:
+        to_come = [
+            info
+            for info in alert.info
+            if not has_started(info, instant) and not has_ended(info, instant)
+        ]
+        # An All Clear comes last in both, so then there is no part that warns.
+        if current and not is_all_clear(current):
+            name, warning = _display(alert, current)
+            groups[name].alerts.append(warning)
+        coming = part_to_tell(to_come, instant)
+        if coming and coming.effective and not is_all_clear(coming):
+            name, warning = _display(alert, coming)
             later.append(
                 PublicLaterWarning(
-                    **warning.model_dump(), group=group.name, starts=info.effective
+                    **warning.model_dump(), group=name, starts=coming.effective
                 )
             )
-    if other.alerts:
-        groups.append(other)
-    for group in groups:
+    shown = [
+        group for name, group in groups.items() if name != OTHER_GROUP or group.alerts
+    ]
+    for group in shown:
         group.alerts.sort(
             key=lambda item: (SEVERITY_ORDER[item.severity], item.identifier)
         )
@@ -350,10 +363,10 @@ def select_public_warnings(
     )
     return PublicWarnings(
         as_of=now,
-        groups=groups,
+        groups=shown,
         activeCount=sum(
             alert.status == CapStatus.ACTUAL
-            for group in groups
+            for group in shown
             for alert in group.alerts
         ),
         later=later,

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { AlertCard } from "@/components/alert-card";
 import { FeedStatus } from "@/components/feed-status";
 import {
-  overallLevel,
+  bannerLevel,
   splitActive,
   statusLine,
   WARNING_LEVEL_SURFACE,
@@ -37,9 +37,6 @@ export default async function HomePage() {
     ? splitActive(result.data, now)
     : { actual: [], later: [] };
   const { actual, later } = split;
-  // Grey, not green, while the only warnings are still to start.
-  const level =
-    actual.length === 0 && later.length > 0 ? "unknown" : overallLevel(actual);
 
   return (
     <div className="space-y-6">
@@ -63,7 +60,7 @@ export default async function HomePage() {
             Current status
           </h2>
           <p
-            className={`rounded-gm-card text-heading-sm p-4 font-bold ${WARNING_LEVEL_SURFACE[level]}`}
+            className={`rounded-gm-card text-heading-sm p-4 font-bold ${WARNING_LEVEL_SURFACE[bannerLevel(split)]}`}
           >
             {statusLine(split)}
           </p>

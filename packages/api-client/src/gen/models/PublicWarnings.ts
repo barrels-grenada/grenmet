@@ -17,7 +17,7 @@ export type PublicWarnings = {
    */
   activeCount: number;
   /**
-   * @description Warnings of which nothing is in effect yet, the next one to start first. They are in no group and not in `activeCount`: show them only with their start.
+   * @description Warnings with a part that starts later, the next one to start first; that of a warning in effect too. They are not in `activeCount`: show them only with their start.
    * @default []
    */
   later?: PublicLaterWarning[];

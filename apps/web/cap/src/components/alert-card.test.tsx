@@ -32,7 +32,8 @@ const NEWER = /the newer warning/u;
 const NOT_STATED = /Severity not stated · High wind/u;
 const RED_STRIP = /Red · Take action now/u;
 const FROM_TWO_PM = /· starts Sun 18 Oct, 14:00$/u;
-const OTHER_AREAS = /Other areas have their own level/u;
+const OTHER_PARTS =
+  "Other parts have their own area, level or time. Read the full warning.";
 const ORANGE_STRIP = /Orange · Be prepared · High wind/u;
 
 function view(
@@ -88,7 +89,7 @@ describe("AlertCard", () => {
     expect(screen.queryByText(ENDED)).toBeNull();
   });
 
-  it("says when it starts, and that other areas have their own level", () => {
+  it("says when it starts, and that there are other parts", () => {
     const shown = {
       ...view({}, { effective: "2026-10-18T18:00:00Z" }),
       startsLater: true,
@@ -109,10 +110,10 @@ describe("AlertCard", () => {
       />
     );
     expect(screen.getByText(ORANGE_STRIP)).toHaveTextContent(FROM_TWO_PM);
-    expect(screen.getByText(OTHER_AREAS)).toBeVisible();
+    expect(screen.getByText(OTHER_PARTS)).toBeVisible();
     rerender(<AlertCard now={NOW} view={view()} />);
     expect(screen.getByText(ORANGE_STRIP)).not.toHaveTextContent("starts");
-    expect(screen.queryByText(OTHER_AREAS)).toBeNull();
+    expect(screen.queryByText(OTHER_PARTS)).toBeNull();
   });
 
   it("draws an Extreme alert in Red, not Orange", () => {

@@ -268,7 +268,12 @@ async def _shown_as_in_effect(db: AsyncSession) -> list[str]:
     return shown
 
 
-async def test_an_update_that_starts_later_leaves_no_time_without_a_warning(
+async def _published(db: AsyncSession) -> list[str]:
+    active = await cap_service.public_latest_active(session=db)
+    return [message.identifier for message in active.data]
+
+
+async def test_an_update_is_in_effect_only_from_its_start_and_published_at_once(
     db_async: AsyncSession,
 ) -> None:
     user = await make_user(db_async, superuser=True)
@@ -291,11 +296,13 @@ async def test_an_update_that_starts_later_leaves_no_time_without_a_warning(
     )
 
     assert await state_of(db_async, alert) != CapLifecycleState.PUBLISHED
-    assert await _shown_as_in_effect(db_async) == [update.identifier]
+    assert await _shown_as_in_effect(db_async) == []
+    assert await _published(db_async) == [update.identifier]
 
-    # A correction of that Update, which has not started either, stays in view.
+    # The same for a correction of that Update, which has not started either.
     correction, _ = await publish_update_of(db_async, user, update.id)
-    assert await _shown_as_in_effect(db_async) == [correction.identifier]
+    assert await _shown_as_in_effect(db_async) == []
+    assert await _published(db_async) == [correction.identifier]
 
 
 async def test_a_correction_of_a_warning_that_has_not_started_waits_for_its_start(

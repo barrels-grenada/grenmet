@@ -12,7 +12,17 @@ SENT = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)
 SESSION = cast("AsyncSession", SimpleNamespace())
 
 
-def _info(language, event, parameters=(), *, sequence=0, severity="Severe", onset=None):
+def _info(
+    language,
+    event,
+    parameters=(),
+    *,
+    sequence=0,
+    severity="Severe",
+    onset=None,
+    expires=None,
+    response_types=(),
+):
     return SimpleNamespace(
         id=event,
         sequence=sequence,
@@ -24,8 +34,8 @@ def _info(language, event, parameters=(), *, sequence=0, severity="Severe", onse
         instruction="i",
         onset=onset,
         effective=None,
-        expires=None,
-        response_types=[],
+        expires=expires,
+        response_types=list(response_types),
         parameters=[
             SimpleNamespace(value_name=name, value=value) for name, value in parameters
         ],
@@ -90,6 +100,32 @@ async def test_a_part_beyond_the_days_asked_for_hides_none_within_them(monkeypat
     assert await first(SENT + timedelta(days=1)) == "Yellow today"
     assert await first(SENT + timedelta(days=7)) == "Red next week"
     assert await first(None) == "Red next week"
+
+
+@pytest.mark.parametrize(
+    "past",
+    [
+        _info("en", "Red, over", severity="Extreme", expires=SENT),
+        _info("en", "Safe again", severity="Extreme", response_types=["AllClear"]),
+    ],
+    ids=lambda info: info.event,
+)
+async def test_a_part_that_warns_no_more_never_stands_for_the_warning(
+    monkeypatch, past
+):
+    """Yellow comes next week: no item for the days before it, never the other part."""
+    later = _info("en", "Yellow", severity="Moderate", onset=SENT + timedelta(days=7))
+
+    async def latest(**_):
+        return SimpleNamespace(
+            data=[SimpleNamespace(identifier="gms-1", sent=SENT, info=[past, later])]
+        )
+
+    monkeypatch.setattr(public_queries, "public_latest_active", latest)
+    until = SENT + timedelta(days=1)
+    assert await advisory_source.active_warnings(SESSION, until) == []
+    [warning] = await advisory_source.active_warnings(SESSION)
+    assert warning.event == "Yellow"
 
 
 def test_register_installs_the_source(monkeypatch):

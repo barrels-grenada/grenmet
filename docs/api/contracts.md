@@ -3008,10 +3008,11 @@ and not expired at the selection clock; an onset in the future does not hide
 an already-effective warning. An active English block
 is preferred, then the most severe one, then sequence/ID order, with one displayed
 warning per alert. An All Clear block for one area comes after the blocks that still
-warn. A warning of which nothing is in effect yet is not in `groups` and not in
-`activeCount`: `later` names it from its publication, with `starts` and its hazard
-`group`, the next one to start first, so a reader without that field never shows it as in
-effect. In the GeoJSON every area carries the text and severity of its own block; blocks
+warn; an All Clear is no warning, so it is in neither list. What starts later is not in
+`groups` and not in `activeCount`: `later` names it from its publication, with `starts`
+and its hazard `group`, the next one to start first, so a reader without that field
+never shows it as in effect. A warning is in both lists when one part is in effect and
+another starts later. In the GeoJSON every area carries the text and severity of its own block; blocks
 that are over or still to start, and areas with only an All Clear, are left out. Texts
 that are read once (email, browser alerts, the newsletter, the saved copy, the advisory
 snapshot, the CAP integration events) take the strongest block that is not over, also

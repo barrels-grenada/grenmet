@@ -7,7 +7,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Next.js must not write to AGENTS.md (scripts/guardrails/next-agent-settings.test.mjs).
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  experimental: {
+    agentUpgrade: false,
+    // READ_SIGN_BODY_LIMIT_BYTES in src/lib/body-limit.ts. The Worker keeps
+    // every other page at 2 MiB.
+    serverActions: { bodySizeLimit: "9mb" },
+  },
   // Link hrefs are checked against the app's routes at build time.
   typedRoutes: true,
   // Do not advertise the framework in every response.

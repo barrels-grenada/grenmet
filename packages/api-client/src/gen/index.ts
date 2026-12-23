@@ -574,6 +574,7 @@ export { hrClosePayPeriod } from "./clients/hrClosePayPeriod.js";
 export { hrClosePeriod } from "./clients/hrClosePeriod.js";
 export { hrComputePayPeriod } from "./clients/hrComputePayPeriod.js";
 export { hrConfirmMyDeduction } from "./clients/hrConfirmMyDeduction.js";
+export { hrConfirmMyReadSignDocument } from "./clients/hrConfirmMyReadSignDocument.js";
 export { hrCreateAbsenteeReport } from "./clients/hrCreateAbsenteeReport.js";
 export { hrCreateCalendarEvent } from "./clients/hrCreateCalendarEvent.js";
 export { hrCreateClockSite } from "./clients/hrCreateClockSite.js";
@@ -592,6 +593,9 @@ export { hrCreatePayItemRate } from "./clients/hrCreatePayItemRate.js";
 export { hrCreatePayLine } from "./clients/hrCreatePayLine.js";
 export { hrCreatePayPeriod } from "./clients/hrCreatePayPeriod.js";
 export { hrCreatePeriod } from "./clients/hrCreatePeriod.js";
+export { hrCreateReadSignDocument } from "./clients/hrCreateReadSignDocument.js";
+export { hrCreateReadSignReminders } from "./clients/hrCreateReadSignReminders.js";
+export { hrCreateReadSignVersion } from "./clients/hrCreateReadSignVersion.js";
 export { hrCreateShift } from "./clients/hrCreateShift.js";
 export { hrCreateShiftSwap } from "./clients/hrCreateShiftSwap.js";
 export { hrCreateSocialInsuranceScheme } from "./clients/hrCreateSocialInsuranceScheme.js";
@@ -601,6 +605,7 @@ export { hrCreateTemplate } from "./clients/hrCreateTemplate.js";
 export { hrCreateTemplateStep } from "./clients/hrCreateTemplateStep.js";
 export { hrCreateTimesheet } from "./clients/hrCreateTimesheet.js";
 export { hrCreateTrainingRecord } from "./clients/hrCreateTrainingRecord.js";
+export { hrCreateTrainingRequirement } from "./clients/hrCreateTrainingRequirement.js";
 export { hrDeleteAbsenteeReport } from "./clients/hrDeleteAbsenteeReport.js";
 export { hrDeleteDepartmentRuleSet } from "./clients/hrDeleteDepartmentRuleSet.js";
 export { hrDeleteDraftTimesheet } from "./clients/hrDeleteDraftTimesheet.js";
@@ -610,6 +615,8 @@ export { hrDeletePayLine } from "./clients/hrDeletePayLine.js";
 export { hrDeleteShiftSwap } from "./clients/hrDeleteShiftSwap.js";
 export { hrDeleteStatusReport } from "./clients/hrDeleteStatusReport.js";
 export { hrDownloadDocument } from "./clients/hrDownloadDocument.js";
+export { hrDownloadMyReadSignDocument } from "./clients/hrDownloadMyReadSignDocument.js";
+export { hrDownloadReadSignDocument } from "./clients/hrDownloadReadSignDocument.js";
 export { hrDownloadSignedDocument } from "./clients/hrDownloadSignedDocument.js";
 export { hrExportBankTransferCsv } from "./clients/hrExportBankTransferCsv.js";
 export { hrExportGlJournalCsv } from "./clients/hrExportGlJournalCsv.js";
@@ -632,6 +639,7 @@ export { hrGetInstance } from "./clients/hrGetInstance.js";
 export { hrGetMyEmployment } from "./clients/hrGetMyEmployment.js";
 export { hrGetMyLeaveRequests } from "./clients/hrGetMyLeaveRequests.js";
 export { hrGetMyOrganisations } from "./clients/hrGetMyOrganisations.js";
+export { hrGetMyReadSignDocuments } from "./clients/hrGetMyReadSignDocuments.js";
 export { hrGetMySignature } from "./clients/hrGetMySignature.js";
 export { hrGetMySignedDocuments } from "./clients/hrGetMySignedDocuments.js";
 export { hrGetMyTimesheets } from "./clients/hrGetMyTimesheets.js";
@@ -649,6 +657,8 @@ export { hrGetPeriod } from "./clients/hrGetPeriod.js";
 export { hrGetPeriodRevisions } from "./clients/hrGetPeriodRevisions.js";
 export { hrGetProductAccess } from "./clients/hrGetProductAccess.js";
 export { hrGetProductPolicies } from "./clients/hrGetProductPolicies.js";
+export { hrGetReadSignDocuments } from "./clients/hrGetReadSignDocuments.js";
+export { hrGetReadSignReaders } from "./clients/hrGetReadSignReaders.js";
 export { hrGetRoleConfiguration } from "./clients/hrGetRoleConfiguration.js";
 export { hrGetSetupDepartments } from "./clients/hrGetSetupDepartments.js";
 export { hrGetSetupGrades } from "./clients/hrGetSetupGrades.js";
@@ -663,7 +673,9 @@ export { hrGetTimesheet } from "./clients/hrGetTimesheet.js";
 export { hrGetTimesheetPrefill } from "./clients/hrGetTimesheetPrefill.js";
 export { hrGetTimesheetSummary } from "./clients/hrGetTimesheetSummary.js";
 export { hrGetTrainingEmployees } from "./clients/hrGetTrainingEmployees.js";
+export { hrGetTrainingMatrix } from "./clients/hrGetTrainingMatrix.js";
 export { hrGetTrainingRecords } from "./clients/hrGetTrainingRecords.js";
+export { hrGetTrainingRequirements } from "./clients/hrGetTrainingRequirements.js";
 export { hrGetWorkflowConfiguration } from "./clients/hrGetWorkflowConfiguration.js";
 export { hrGetWorkingDays } from "./clients/hrGetWorkingDays.js";
 export { hrImportCatalogue } from "./clients/hrImportCatalogue.js";
@@ -721,6 +733,7 @@ export { hrRefreshPayPeriodTableState } from "./clients/hrRefreshPayPeriodTableS
 export { hrRejectClockPunch } from "./clients/hrRejectClockPunch.js";
 export { hrRemoveHoliday } from "./clients/hrRemoveHoliday.js";
 export { hrRemoveTerminalUser } from "./clients/hrRemoveTerminalUser.js";
+export { hrRemoveTrainingRequirement } from "./clients/hrRemoveTrainingRequirement.js";
 export { hrRenameOrganisation } from "./clients/hrRenameOrganisation.js";
 export { hrReprocessTerminalPunches } from "./clients/hrReprocessTerminalPunches.js";
 export { hrReturnPayPeriod } from "./clients/hrReturnPayPeriod.js";
@@ -762,6 +775,7 @@ export { hrUpdateStatusReport } from "./clients/hrUpdateStatusReport.js";
 export { hrUploadDocument } from "./clients/hrUploadDocument.js";
 export { hrValidateCsv } from "./clients/hrValidateCsv.js";
 export { hrValidateGrid } from "./clients/hrValidateGrid.js";
+export { hrWithdrawReadSignDocument } from "./clients/hrWithdrawReadSignDocument.js";
 export { incidentsCloseIncident } from "./clients/incidentsCloseIncident.js";
 export { incidentsCreateAttachment } from "./clients/incidentsCreateAttachment.js";
 export { incidentsCreateCategory } from "./clients/incidentsCreateCategory.js";
@@ -4186,6 +4200,11 @@ export {
   useHrConfirmMyDeduction,
 } from "./hooks/useHrConfirmMyDeduction.js";
 export {
+  hrConfirmMyReadSignDocumentMutationKey,
+  hrConfirmMyReadSignDocumentMutationOptions,
+  useHrConfirmMyReadSignDocument,
+} from "./hooks/useHrConfirmMyReadSignDocument.js";
+export {
   hrCreateAbsenteeReportMutationKey,
   hrCreateAbsenteeReportMutationOptions,
   useHrCreateAbsenteeReport,
@@ -4276,6 +4295,21 @@ export {
   useHrCreatePeriod,
 } from "./hooks/useHrCreatePeriod.js";
 export {
+  hrCreateReadSignDocumentMutationKey,
+  hrCreateReadSignDocumentMutationOptions,
+  useHrCreateReadSignDocument,
+} from "./hooks/useHrCreateReadSignDocument.js";
+export {
+  hrCreateReadSignRemindersMutationKey,
+  hrCreateReadSignRemindersMutationOptions,
+  useHrCreateReadSignReminders,
+} from "./hooks/useHrCreateReadSignReminders.js";
+export {
+  hrCreateReadSignVersionMutationKey,
+  hrCreateReadSignVersionMutationOptions,
+  useHrCreateReadSignVersion,
+} from "./hooks/useHrCreateReadSignVersion.js";
+export {
   hrCreateShiftMutationKey,
   hrCreateShiftMutationOptions,
   useHrCreateShift,
@@ -4320,6 +4354,11 @@ export {
   hrCreateTrainingRecordMutationOptions,
   useHrCreateTrainingRecord,
 } from "./hooks/useHrCreateTrainingRecord.js";
+export {
+  hrCreateTrainingRequirementMutationKey,
+  hrCreateTrainingRequirementMutationOptions,
+  useHrCreateTrainingRequirement,
+} from "./hooks/useHrCreateTrainingRequirement.js";
 export {
   hrDeleteAbsenteeReportMutationKey,
   hrDeleteAbsenteeReportMutationOptions,
@@ -4366,6 +4405,18 @@ export {
   hrDownloadDocumentQueryOptions,
   useHrDownloadDocument,
 } from "./hooks/useHrDownloadDocument.js";
+export type { HrDownloadMyReadSignDocumentQueryKey } from "./hooks/useHrDownloadMyReadSignDocument.js";
+export {
+  hrDownloadMyReadSignDocumentQueryKey,
+  hrDownloadMyReadSignDocumentQueryOptions,
+  useHrDownloadMyReadSignDocument,
+} from "./hooks/useHrDownloadMyReadSignDocument.js";
+export type { HrDownloadReadSignDocumentQueryKey } from "./hooks/useHrDownloadReadSignDocument.js";
+export {
+  hrDownloadReadSignDocumentQueryKey,
+  hrDownloadReadSignDocumentQueryOptions,
+  useHrDownloadReadSignDocument,
+} from "./hooks/useHrDownloadReadSignDocument.js";
 export type { HrDownloadSignedDocumentQueryKey } from "./hooks/useHrDownloadSignedDocument.js";
 export {
   hrDownloadSignedDocumentQueryKey,
@@ -4495,6 +4546,12 @@ export {
   hrGetMyOrganisationsQueryOptions,
   useHrGetMyOrganisations,
 } from "./hooks/useHrGetMyOrganisations.js";
+export type { HrGetMyReadSignDocumentsQueryKey } from "./hooks/useHrGetMyReadSignDocuments.js";
+export {
+  hrGetMyReadSignDocumentsQueryKey,
+  hrGetMyReadSignDocumentsQueryOptions,
+  useHrGetMyReadSignDocuments,
+} from "./hooks/useHrGetMyReadSignDocuments.js";
 export type { HrGetMySignatureQueryKey } from "./hooks/useHrGetMySignature.js";
 export {
   hrGetMySignatureQueryKey,
@@ -4597,6 +4654,18 @@ export {
   hrGetProductPoliciesQueryOptions,
   useHrGetProductPolicies,
 } from "./hooks/useHrGetProductPolicies.js";
+export type { HrGetReadSignDocumentsQueryKey } from "./hooks/useHrGetReadSignDocuments.js";
+export {
+  hrGetReadSignDocumentsQueryKey,
+  hrGetReadSignDocumentsQueryOptions,
+  useHrGetReadSignDocuments,
+} from "./hooks/useHrGetReadSignDocuments.js";
+export type { HrGetReadSignReadersQueryKey } from "./hooks/useHrGetReadSignReaders.js";
+export {
+  hrGetReadSignReadersQueryKey,
+  hrGetReadSignReadersQueryOptions,
+  useHrGetReadSignReaders,
+} from "./hooks/useHrGetReadSignReaders.js";
 export type { HrGetRoleConfigurationQueryKey } from "./hooks/useHrGetRoleConfiguration.js";
 export {
   hrGetRoleConfigurationQueryKey,
@@ -4681,12 +4750,24 @@ export {
   hrGetTrainingEmployeesQueryOptions,
   useHrGetTrainingEmployees,
 } from "./hooks/useHrGetTrainingEmployees.js";
+export type { HrGetTrainingMatrixQueryKey } from "./hooks/useHrGetTrainingMatrix.js";
+export {
+  hrGetTrainingMatrixQueryKey,
+  hrGetTrainingMatrixQueryOptions,
+  useHrGetTrainingMatrix,
+} from "./hooks/useHrGetTrainingMatrix.js";
 export type { HrGetTrainingRecordsQueryKey } from "./hooks/useHrGetTrainingRecords.js";
 export {
   hrGetTrainingRecordsQueryKey,
   hrGetTrainingRecordsQueryOptions,
   useHrGetTrainingRecords,
 } from "./hooks/useHrGetTrainingRecords.js";
+export type { HrGetTrainingRequirementsQueryKey } from "./hooks/useHrGetTrainingRequirements.js";
+export {
+  hrGetTrainingRequirementsQueryKey,
+  hrGetTrainingRequirementsQueryOptions,
+  useHrGetTrainingRequirements,
+} from "./hooks/useHrGetTrainingRequirements.js";
 export type { HrGetWorkflowConfigurationQueryKey } from "./hooks/useHrGetWorkflowConfiguration.js";
 export {
   hrGetWorkflowConfigurationQueryKey,
@@ -5005,6 +5086,11 @@ export {
   useHrRemoveTerminalUser,
 } from "./hooks/useHrRemoveTerminalUser.js";
 export {
+  hrRemoveTrainingRequirementMutationKey,
+  hrRemoveTrainingRequirementMutationOptions,
+  useHrRemoveTrainingRequirement,
+} from "./hooks/useHrRemoveTrainingRequirement.js";
+export {
   hrRenameOrganisationMutationKey,
   hrRenameOrganisationMutationOptions,
   useHrRenameOrganisation,
@@ -5209,6 +5295,11 @@ export {
   hrValidateGridMutationOptions,
   useHrValidateGrid,
 } from "./hooks/useHrValidateGrid.js";
+export {
+  hrWithdrawReadSignDocumentMutationKey,
+  hrWithdrawReadSignDocumentMutationOptions,
+  useHrWithdrawReadSignDocument,
+} from "./hooks/useHrWithdrawReadSignDocument.js";
 export {
   incidentsCloseIncidentMutationKey,
   incidentsCloseIncidentMutationOptions,
@@ -7488,6 +7579,8 @@ export { baseUnit } from "./models/BaseUnit.js";
 export type { BillingPortalSessionPublic } from "./models/BillingPortalSessionPublic.js";
 export type { BinaryFile } from "./models/BinaryFile.js";
 export type { BodyAuthLoginAccessToken } from "./models/BodyAuthLoginAccessToken.js";
+export type { BodyHrCreateReadSignDocument } from "./models/BodyHrCreateReadSignDocument.js";
+export type { BodyHrCreateReadSignVersion } from "./models/BodyHrCreateReadSignVersion.js";
 export type { BodyHrImportTerminalPunches } from "./models/BodyHrImportTerminalPunches.js";
 export type { BodyHrUploadDocument } from "./models/BodyHrUploadDocument.js";
 export type { BodyTicketingImportOrgTickets } from "./models/BodyTicketingImportOrgTickets.js";
@@ -8317,6 +8410,8 @@ export type { MyProfilePropertiesIntentsItemsEnum } from "./models/MyProfileProp
 export { myProfilePropertiesIntentsItemsEnum } from "./models/MyProfilePropertiesIntentsItemsEnum.js";
 export type { MyProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
 export { myProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
+export type { MyReadSignList } from "./models/MyReadSignList.js";
+export type { MyReadSignPublic } from "./models/MyReadSignPublic.js";
 export type { NaturalEventItem } from "./models/NaturalEventItem.js";
 export type { NaturalEventsResponse } from "./models/NaturalEventsResponse.js";
 export type { NetworkPublic } from "./models/NetworkPublic.js";
@@ -8723,6 +8818,12 @@ export { rainOutcome } from "./models/RainOutcome.js";
 export type { RateKind } from "./models/RateKind.js";
 export { rateKind } from "./models/RateKind.js";
 export type { ReadinessUnavailable } from "./models/ReadinessUnavailable.js";
+export type { ReadSignDepartment } from "./models/ReadSignDepartment.js";
+export type { ReadSignDocumentList } from "./models/ReadSignDocumentList.js";
+export type { ReadSignDocumentPublic } from "./models/ReadSignDocumentPublic.js";
+export type { ReadSignReaderList } from "./models/ReadSignReaderList.js";
+export type { ReadSignReaderPublic } from "./models/ReadSignReaderPublic.js";
+export type { ReadSignRemindersPublic } from "./models/ReadSignRemindersPublic.js";
 export type { ReceivableRowPublic } from "./models/ReceivableRowPublic.js";
 export type { ReceivablesPublic } from "./models/ReceivablesPublic.js";
 export type { ReceiverAlert } from "./models/ReceiverAlert.js";
@@ -9257,11 +9358,23 @@ export { trailStatus } from "./models/TrailStatus.js";
 export type { TrainingArchiveInput } from "./models/TrainingArchiveInput.js";
 export type { TrainingEmployeeList } from "./models/TrainingEmployeeList.js";
 export type { TrainingEmployeePublic } from "./models/TrainingEmployeePublic.js";
+export type { TrainingMatrixCell } from "./models/TrainingMatrixCell.js";
+export type { TrainingMatrixCourse } from "./models/TrainingMatrixCourse.js";
+export type { TrainingMatrixDepartment } from "./models/TrainingMatrixDepartment.js";
+export type { TrainingMatrixPerson } from "./models/TrainingMatrixPerson.js";
+export type { TrainingMatrixPublic } from "./models/TrainingMatrixPublic.js";
+export type { TrainingMatrixTotals } from "./models/TrainingMatrixTotals.js";
 export type { TrainingRecordInput } from "./models/TrainingRecordInput.js";
 export type { TrainingRecordInputPropertiesResultEnum } from "./models/TrainingRecordInputPropertiesResultEnum.js";
 export { trainingRecordInputPropertiesResultEnum } from "./models/TrainingRecordInputPropertiesResultEnum.js";
 export type { TrainingRecordList } from "./models/TrainingRecordList.js";
 export type { TrainingRecordPublic } from "./models/TrainingRecordPublic.js";
+export type { TrainingRequirementDepartment } from "./models/TrainingRequirementDepartment.js";
+export type { TrainingRequirementInput } from "./models/TrainingRequirementInput.js";
+export type { TrainingRequirementList } from "./models/TrainingRequirementList.js";
+export type { TrainingRequirementPublic } from "./models/TrainingRequirementPublic.js";
+export type { TrainingStatus } from "./models/TrainingStatus.js";
+export { trainingStatus } from "./models/TrainingStatus.js";
 export type { TransmissionAction } from "./models/TransmissionAction.js";
 export { transmissionAction } from "./models/TransmissionAction.js";
 export type { TransmissionChannel } from "./models/TransmissionChannel.js";
@@ -11864,6 +11977,8 @@ export {
 } from "./zod/billingVoidInvoiceSchema.js";
 export { binaryFileSchema } from "./zod/binaryFileSchema.js";
 export { bodyAuthLoginAccessTokenSchema } from "./zod/bodyAuthLoginAccessTokenSchema.js";
+export { bodyHrCreateReadSignDocumentSchema } from "./zod/bodyHrCreateReadSignDocumentSchema.js";
+export { bodyHrCreateReadSignVersionSchema } from "./zod/bodyHrCreateReadSignVersionSchema.js";
 export { bodyHrImportTerminalPunchesSchema } from "./zod/bodyHrImportTerminalPunchesSchema.js";
 export { bodyHrUploadDocumentSchema } from "./zod/bodyHrUploadDocumentSchema.js";
 export { bodyTicketingImportOrgTicketsSchema } from "./zod/bodyTicketingImportOrgTicketsSchema.js";
@@ -17042,6 +17157,18 @@ export {
   hrConfirmMyDeductionStatus422Schema,
 } from "./zod/hrConfirmMyDeductionSchema.js";
 export {
+  hrConfirmMyReadSignDocumentErrorSchema,
+  hrConfirmMyReadSignDocumentPathSchema,
+  hrConfirmMyReadSignDocumentPathVersionIdSchema,
+  hrConfirmMyReadSignDocumentResponseSchema,
+  hrConfirmMyReadSignDocumentStatus200Schema,
+  hrConfirmMyReadSignDocumentStatus401Schema,
+  hrConfirmMyReadSignDocumentStatus403Schema,
+  hrConfirmMyReadSignDocumentStatus404Schema,
+  hrConfirmMyReadSignDocumentStatus409Schema,
+  hrConfirmMyReadSignDocumentStatus422Schema,
+} from "./zod/hrConfirmMyReadSignDocumentSchema.js";
+export {
   hrCreateAbsenteeReportBodySchema,
   hrCreateAbsenteeReportErrorSchema,
   hrCreateAbsenteeReportResponseSchema,
@@ -17245,6 +17372,44 @@ export {
   hrCreatePeriodStatus422Schema,
 } from "./zod/hrCreatePeriodSchema.js";
 export {
+  hrCreateReadSignDocumentBodySchema,
+  hrCreateReadSignDocumentErrorSchema,
+  hrCreateReadSignDocumentResponseSchema,
+  hrCreateReadSignDocumentStatus201Schema,
+  hrCreateReadSignDocumentStatus400Schema,
+  hrCreateReadSignDocumentStatus401Schema,
+  hrCreateReadSignDocumentStatus403Schema,
+  hrCreateReadSignDocumentStatus422Schema,
+  hrCreateReadSignDocumentStatus503Schema,
+} from "./zod/hrCreateReadSignDocumentSchema.js";
+export {
+  hrCreateReadSignRemindersErrorSchema,
+  hrCreateReadSignRemindersPathDocumentIdSchema,
+  hrCreateReadSignRemindersPathSchema,
+  hrCreateReadSignRemindersResponseSchema,
+  hrCreateReadSignRemindersStatus200Schema,
+  hrCreateReadSignRemindersStatus401Schema,
+  hrCreateReadSignRemindersStatus403Schema,
+  hrCreateReadSignRemindersStatus404Schema,
+  hrCreateReadSignRemindersStatus409Schema,
+  hrCreateReadSignRemindersStatus422Schema,
+} from "./zod/hrCreateReadSignRemindersSchema.js";
+export {
+  hrCreateReadSignVersionBodySchema,
+  hrCreateReadSignVersionErrorSchema,
+  hrCreateReadSignVersionPathDocumentIdSchema,
+  hrCreateReadSignVersionPathSchema,
+  hrCreateReadSignVersionResponseSchema,
+  hrCreateReadSignVersionStatus201Schema,
+  hrCreateReadSignVersionStatus400Schema,
+  hrCreateReadSignVersionStatus401Schema,
+  hrCreateReadSignVersionStatus403Schema,
+  hrCreateReadSignVersionStatus404Schema,
+  hrCreateReadSignVersionStatus409Schema,
+  hrCreateReadSignVersionStatus422Schema,
+  hrCreateReadSignVersionStatus503Schema,
+} from "./zod/hrCreateReadSignVersionSchema.js";
+export {
   hrCreateShiftBodySchema,
   hrCreateShiftErrorSchema,
   hrCreateShiftResponseSchema,
@@ -17341,6 +17506,16 @@ export {
   hrCreateTrainingRecordStatus403Schema,
   hrCreateTrainingRecordStatus422Schema,
 } from "./zod/hrCreateTrainingRecordSchema.js";
+export {
+  hrCreateTrainingRequirementBodySchema,
+  hrCreateTrainingRequirementErrorSchema,
+  hrCreateTrainingRequirementResponseSchema,
+  hrCreateTrainingRequirementStatus201Schema,
+  hrCreateTrainingRequirementStatus401Schema,
+  hrCreateTrainingRequirementStatus403Schema,
+  hrCreateTrainingRequirementStatus409Schema,
+  hrCreateTrainingRequirementStatus422Schema,
+} from "./zod/hrCreateTrainingRequirementSchema.js";
 export { hrDashboardPublicSchema } from "./zod/hrDashboardPublicSchema.js";
 export {
   hrDeleteAbsenteeReportErrorSchema,
@@ -17447,6 +17622,31 @@ export {
   hrDownloadDocumentStatus422Schema,
   hrDownloadDocumentStatus503Schema,
 } from "./zod/hrDownloadDocumentSchema.js";
+export {
+  hrDownloadMyReadSignDocumentErrorSchema,
+  hrDownloadMyReadSignDocumentPathSchema,
+  hrDownloadMyReadSignDocumentPathVersionIdSchema,
+  hrDownloadMyReadSignDocumentResponseSchema,
+  hrDownloadMyReadSignDocumentStatus307Schema,
+  hrDownloadMyReadSignDocumentStatus401Schema,
+  hrDownloadMyReadSignDocumentStatus403Schema,
+  hrDownloadMyReadSignDocumentStatus404Schema,
+  hrDownloadMyReadSignDocumentStatus409Schema,
+  hrDownloadMyReadSignDocumentStatus422Schema,
+  hrDownloadMyReadSignDocumentStatus503Schema,
+} from "./zod/hrDownloadMyReadSignDocumentSchema.js";
+export {
+  hrDownloadReadSignDocumentErrorSchema,
+  hrDownloadReadSignDocumentPathDocumentIdSchema,
+  hrDownloadReadSignDocumentPathSchema,
+  hrDownloadReadSignDocumentResponseSchema,
+  hrDownloadReadSignDocumentStatus307Schema,
+  hrDownloadReadSignDocumentStatus401Schema,
+  hrDownloadReadSignDocumentStatus403Schema,
+  hrDownloadReadSignDocumentStatus404Schema,
+  hrDownloadReadSignDocumentStatus422Schema,
+  hrDownloadReadSignDocumentStatus503Schema,
+} from "./zod/hrDownloadReadSignDocumentSchema.js";
 export {
   hrDownloadSignedDocumentErrorSchema,
   hrDownloadSignedDocumentPathDocumentIdSchema,
@@ -17707,6 +17907,18 @@ export {
   hrGetMyOrganisationsStatus422Schema,
 } from "./zod/hrGetMyOrganisationsSchema.js";
 export {
+  hrGetMyReadSignDocumentsErrorSchema,
+  hrGetMyReadSignDocumentsQueryOrganisationIdSchema,
+  hrGetMyReadSignDocumentsQueryPageSchema,
+  hrGetMyReadSignDocumentsQuerySchema,
+  hrGetMyReadSignDocumentsQuerySizeSchema,
+  hrGetMyReadSignDocumentsResponseSchema,
+  hrGetMyReadSignDocumentsStatus200Schema,
+  hrGetMyReadSignDocumentsStatus401Schema,
+  hrGetMyReadSignDocumentsStatus403Schema,
+  hrGetMyReadSignDocumentsStatus422Schema,
+} from "./zod/hrGetMyReadSignDocumentsSchema.js";
+export {
   hrGetMySignatureErrorSchema,
   hrGetMySignatureResponseSchema,
   hrGetMySignatureStatus200Schema,
@@ -17901,6 +18113,34 @@ export {
   hrGetProductPoliciesStatus422Schema,
 } from "./zod/hrGetProductPoliciesSchema.js";
 export {
+  hrGetReadSignDocumentsErrorSchema,
+  hrGetReadSignDocumentsQueryIncludeWithdrawnSchema,
+  hrGetReadSignDocumentsQueryOrganisationIdSchema,
+  hrGetReadSignDocumentsQueryPageSchema,
+  hrGetReadSignDocumentsQuerySchema,
+  hrGetReadSignDocumentsQuerySizeSchema,
+  hrGetReadSignDocumentsResponseSchema,
+  hrGetReadSignDocumentsStatus200Schema,
+  hrGetReadSignDocumentsStatus401Schema,
+  hrGetReadSignDocumentsStatus403Schema,
+  hrGetReadSignDocumentsStatus422Schema,
+} from "./zod/hrGetReadSignDocumentsSchema.js";
+export {
+  hrGetReadSignReadersErrorSchema,
+  hrGetReadSignReadersPathDocumentIdSchema,
+  hrGetReadSignReadersPathSchema,
+  hrGetReadSignReadersQueryPageSchema,
+  hrGetReadSignReadersQuerySchema,
+  hrGetReadSignReadersQuerySizeSchema,
+  hrGetReadSignReadersQueryWaitingOnlySchema,
+  hrGetReadSignReadersResponseSchema,
+  hrGetReadSignReadersStatus200Schema,
+  hrGetReadSignReadersStatus401Schema,
+  hrGetReadSignReadersStatus403Schema,
+  hrGetReadSignReadersStatus404Schema,
+  hrGetReadSignReadersStatus422Schema,
+} from "./zod/hrGetReadSignReadersSchema.js";
+export {
   hrGetRoleConfigurationErrorSchema,
   hrGetRoleConfigurationResponseSchema,
   hrGetRoleConfigurationStatus200Schema,
@@ -18066,6 +18306,22 @@ export {
   hrGetTrainingEmployeesStatus422Schema,
 } from "./zod/hrGetTrainingEmployeesSchema.js";
 export {
+  hrGetTrainingMatrixErrorSchema,
+  hrGetTrainingMatrixQueryDepartmentIdSchema,
+  hrGetTrainingMatrixQueryNeedsActionSchema,
+  hrGetTrainingMatrixQueryOrganisationIdSchema,
+  hrGetTrainingMatrixQueryOwnOnlySchema,
+  hrGetTrainingMatrixQueryPageSchema,
+  hrGetTrainingMatrixQuerySchema,
+  hrGetTrainingMatrixQuerySearchSchema,
+  hrGetTrainingMatrixQuerySizeSchema,
+  hrGetTrainingMatrixResponseSchema,
+  hrGetTrainingMatrixStatus200Schema,
+  hrGetTrainingMatrixStatus401Schema,
+  hrGetTrainingMatrixStatus403Schema,
+  hrGetTrainingMatrixStatus422Schema,
+} from "./zod/hrGetTrainingMatrixSchema.js";
+export {
   hrGetTrainingRecordsErrorSchema,
   hrGetTrainingRecordsQueryIncludeArchivedSchema,
   hrGetTrainingRecordsQueryOrganisationIdSchema,
@@ -18079,6 +18335,18 @@ export {
   hrGetTrainingRecordsStatus403Schema,
   hrGetTrainingRecordsStatus422Schema,
 } from "./zod/hrGetTrainingRecordsSchema.js";
+export {
+  hrGetTrainingRequirementsErrorSchema,
+  hrGetTrainingRequirementsQueryOrganisationIdSchema,
+  hrGetTrainingRequirementsQueryPageSchema,
+  hrGetTrainingRequirementsQuerySchema,
+  hrGetTrainingRequirementsQuerySizeSchema,
+  hrGetTrainingRequirementsResponseSchema,
+  hrGetTrainingRequirementsStatus200Schema,
+  hrGetTrainingRequirementsStatus401Schema,
+  hrGetTrainingRequirementsStatus403Schema,
+  hrGetTrainingRequirementsStatus422Schema,
+} from "./zod/hrGetTrainingRequirementsSchema.js";
 export {
   hrGetWorkflowConfigurationErrorSchema,
   hrGetWorkflowConfigurationResponseSchema,
@@ -18776,6 +19044,17 @@ export {
   hrRemoveTerminalUserStatus422Schema,
 } from "./zod/hrRemoveTerminalUserSchema.js";
 export {
+  hrRemoveTrainingRequirementErrorSchema,
+  hrRemoveTrainingRequirementPathRequirementIdSchema,
+  hrRemoveTrainingRequirementPathSchema,
+  hrRemoveTrainingRequirementResponseSchema,
+  hrRemoveTrainingRequirementStatus204Schema,
+  hrRemoveTrainingRequirementStatus401Schema,
+  hrRemoveTrainingRequirementStatus403Schema,
+  hrRemoveTrainingRequirementStatus404Schema,
+  hrRemoveTrainingRequirementStatus422Schema,
+} from "./zod/hrRemoveTrainingRequirementSchema.js";
+export {
   hrRenameOrganisationBodySchema,
   hrRenameOrganisationErrorSchema,
   hrRenameOrganisationPathOrganisationIdSchema,
@@ -19297,6 +19576,17 @@ export {
   hrValidateGridStatus404Schema,
   hrValidateGridStatus422Schema,
 } from "./zod/hrValidateGridSchema.js";
+export {
+  hrWithdrawReadSignDocumentErrorSchema,
+  hrWithdrawReadSignDocumentPathDocumentIdSchema,
+  hrWithdrawReadSignDocumentPathSchema,
+  hrWithdrawReadSignDocumentResponseSchema,
+  hrWithdrawReadSignDocumentStatus200Schema,
+  hrWithdrawReadSignDocumentStatus401Schema,
+  hrWithdrawReadSignDocumentStatus403Schema,
+  hrWithdrawReadSignDocumentStatus404Schema,
+  hrWithdrawReadSignDocumentStatus422Schema,
+} from "./zod/hrWithdrawReadSignDocumentSchema.js";
 export { ibfLevelPublicSchema } from "./zod/ibfLevelPublicSchema.js";
 export { ibfMatrixPublicSchema } from "./zod/ibfMatrixPublicSchema.js";
 export { ibfSuggestionSchema } from "./zod/ibfSuggestionSchema.js";
@@ -20472,6 +20762,8 @@ export { myMembershipPublicSchema } from "./zod/myMembershipPublicSchema.js";
 export { myProfilePropertiesIntentsItemsEnumSchema } from "./zod/myProfilePropertiesIntentsItemsEnumSchema.js";
 export { myProfilePropertiesVisibilityEnumSchema } from "./zod/myProfilePropertiesVisibilityEnumSchema.js";
 export { myProfileSchema } from "./zod/myProfileSchema.js";
+export { myReadSignListSchema } from "./zod/myReadSignListSchema.js";
+export { myReadSignPublicSchema } from "./zod/myReadSignPublicSchema.js";
 export { naturalEventItemSchema } from "./zod/naturalEventItemSchema.js";
 export { naturalEventsResponseSchema } from "./zod/naturalEventsResponseSchema.js";
 export { networkPublicSchema } from "./zod/networkPublicSchema.js";
@@ -22287,6 +22579,12 @@ export { qmsMetricsSchema } from "./zod/qmsMetricsSchema.js";
 export { rainOutcomeSchema } from "./zod/rainOutcomeSchema.js";
 export { rateKindSchema } from "./zod/rateKindSchema.js";
 export { readinessUnavailableSchema } from "./zod/readinessUnavailableSchema.js";
+export { readSignDepartmentSchema } from "./zod/readSignDepartmentSchema.js";
+export { readSignDocumentListSchema } from "./zod/readSignDocumentListSchema.js";
+export { readSignDocumentPublicSchema } from "./zod/readSignDocumentPublicSchema.js";
+export { readSignReaderListSchema } from "./zod/readSignReaderListSchema.js";
+export { readSignReaderPublicSchema } from "./zod/readSignReaderPublicSchema.js";
+export { readSignRemindersPublicSchema } from "./zod/readSignRemindersPublicSchema.js";
 export { receivableRowPublicSchema } from "./zod/receivableRowPublicSchema.js";
 export { receivablesPublicSchema } from "./zod/receivablesPublicSchema.js";
 export { receiverAlertResultSchema } from "./zod/receiverAlertResultSchema.js";
@@ -24240,10 +24538,21 @@ export { trailStatusSchema } from "./zod/trailStatusSchema.js";
 export { trainingArchiveInputSchema } from "./zod/trainingArchiveInputSchema.js";
 export { trainingEmployeeListSchema } from "./zod/trainingEmployeeListSchema.js";
 export { trainingEmployeePublicSchema } from "./zod/trainingEmployeePublicSchema.js";
+export { trainingMatrixCellSchema } from "./zod/trainingMatrixCellSchema.js";
+export { trainingMatrixCourseSchema } from "./zod/trainingMatrixCourseSchema.js";
+export { trainingMatrixDepartmentSchema } from "./zod/trainingMatrixDepartmentSchema.js";
+export { trainingMatrixPersonSchema } from "./zod/trainingMatrixPersonSchema.js";
+export { trainingMatrixPublicSchema } from "./zod/trainingMatrixPublicSchema.js";
+export { trainingMatrixTotalsSchema } from "./zod/trainingMatrixTotalsSchema.js";
 export { trainingRecordInputPropertiesResultEnumSchema } from "./zod/trainingRecordInputPropertiesResultEnumSchema.js";
 export { trainingRecordInputSchema } from "./zod/trainingRecordInputSchema.js";
 export { trainingRecordListSchema } from "./zod/trainingRecordListSchema.js";
 export { trainingRecordPublicSchema } from "./zod/trainingRecordPublicSchema.js";
+export { trainingRequirementDepartmentSchema } from "./zod/trainingRequirementDepartmentSchema.js";
+export { trainingRequirementInputSchema } from "./zod/trainingRequirementInputSchema.js";
+export { trainingRequirementListSchema } from "./zod/trainingRequirementListSchema.js";
+export { trainingRequirementPublicSchema } from "./zod/trainingRequirementPublicSchema.js";
+export { trainingStatusSchema } from "./zod/trainingStatusSchema.js";
 export { transmissionActionSchema } from "./zod/transmissionActionSchema.js";
 export { transmissionChannelSchema } from "./zod/transmissionChannelSchema.js";
 export { transmissionPublicSchema } from "./zod/transmissionPublicSchema.js";

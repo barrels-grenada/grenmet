@@ -4,14 +4,17 @@ import Link from "next/link";
 import { AddTrainingRecord } from "@/components/add-training-record";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
+import { TrainingTabs } from "@/components/training-tabs";
 import { env } from "@/env";
 import { portalHref } from "@/lib/advanced-links";
 import {
   loadTrainingEmployees,
   loadTrainingRecords,
+  loadTrainingRequirements,
   TRAINING_PAGE_SIZE,
 } from "@/lib/hr-training";
 import { formatRecordDate } from "@/lib/my-record-format";
+import { hrefWith, isUuid, pickPage } from "@/lib/page-query";
 
 export const metadata: Metadata = {
   title: "Training",
@@ -29,23 +32,8 @@ interface TrainingProps {
   }>;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
-
-function pickPage(raw: string | undefined): number {
-  const page = Number(raw);
-  return Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1;
-}
-
 function href(slug: string, params: Record<string, string | undefined>): Route {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value) {
-      query.set(key, value);
-    }
-  }
-  const text = query.toString();
-  const suffix = text ? `?${text}` : "";
-  return `/${slug}/training${suffix}` as Route;
+  return hrefWith(`/${slug}/training`, params);
 }
 
 /**
@@ -73,7 +61,7 @@ export default async function TrainingPage({
     search,
     page
   );
-  const personId = query.person && UUID.test(query.person) ? query.person : "";
+  const personId = query.person && isUuid(query.person) ? query.person : "";
   const records = personId
     ? await loadTrainingRecords(
         accessToken,
@@ -82,6 +70,13 @@ export default async function TrainingPage({
         query.archived === "1"
       )
     : null;
+  // Only suggestions for the course name; the form works without them.
+  const required = personId
+    ? await loadTrainingRequirements(accessToken, organisation.id)
+    : null;
+  const courses = required?.ok
+    ? [...new Set(required.value.data.map((item) => item.course_name))].sort()
+    : [];
 
   return (
     <OrganisationPage>
@@ -95,6 +90,7 @@ export default async function TrainingPage({
           competency for a duty.
         </p>
       </MyScreenHeader>
+      <TrainingTabs current="records" orgSlug={organisation.slug} />
       {people.ok ? (
         <>
           <form
@@ -134,6 +130,7 @@ export default async function TrainingPage({
                 people.value.data.find((p) => p.user_id === personId)
                   ?.can_create ?? false
               }
+              courses={courses}
               personId={personId}
               personName={
                 people.value.data.find((p) => p.user_id === personId)?.name
@@ -244,6 +241,7 @@ function People({
 function History({
   archived,
   canCreate,
+  courses,
   personId,
   personName,
   portal,
@@ -253,6 +251,7 @@ function History({
 }: {
   archived: boolean;
   canCreate: boolean;
+  courses: string[];
   personId: string;
   personName: string | undefined;
   portal: string | undefined;
@@ -328,7 +327,12 @@ function History({
         </p>
       )}
       {canCreate ? (
-        <AddTrainingRecord key={personId} orgSlug={slug} userId={personId} />
+        <AddTrainingRecord
+          courses={courses}
+          key={personId}
+          orgSlug={slug}
+          userId={personId}
+        />
       ) : null}
     </section>
   );

@@ -1832,6 +1832,38 @@
       "audit_reads": false,
       "description": "Remove an unsuitable profile photo of a person you manage in HR"
     },
+    "hr.read_sign.publish": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Put out a document, or a new version of one, that staff must read and confirm"
+    },
+    "hr.read_sign.read": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See who has and has not confirmed a document, within assigned departments"
+    },
+    "hr.read_sign.remind": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Remind people who have not confirmed a document, within assigned departments"
+    },
+    "hr.read_sign.withdraw": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Withdraw a document that staff were asked to read and confirm"
+    },
     "hr.setup.manage": {
       "binding": "global",
       "entitlement": "hr",
@@ -1879,6 +1911,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Read training history within assigned departments"
+    },
+    "hr.training_requirements.remove": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Stop requiring a training of a department or position"
+    },
+    "hr.training_requirements.set": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Say which training a department or position needs and how long it counts"
     },
     "hr.workflows.manage": {
       "binding": "global",
@@ -3460,8 +3508,12 @@
         "hr.employment.manage",
         "hr.employment.transfer",
         "hr.profile_photo.remove",
+        "hr.read_sign.read",
+        "hr.read_sign.remind",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_requirements.remove",
+        "hr.training_requirements.set",
         "leave.request.action",
         "leave.request.create.self",
         "parking.permit.create",
@@ -3511,8 +3563,12 @@
         "hr.employment.manage",
         "hr.employment.transfer",
         "hr.profile_photo.remove",
+        "hr.read_sign.read",
+        "hr.read_sign.remind",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_requirements.remove",
+        "hr.training_requirements.set",
         "leave.request.action",
         "leave.request.create.self",
         "parking.permit.create",
@@ -3723,12 +3779,18 @@
         "hr.employment.manage",
         "hr.employment.transfer",
         "hr.profile_photo.remove",
+        "hr.read_sign.publish",
+        "hr.read_sign.read",
+        "hr.read_sign.remind",
+        "hr.read_sign.withdraw",
         "hr.setup.manage",
         "hr.staff.approve_registration",
         "hr.staff.offboard",
         "hr.staff.read",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_requirements.remove",
+        "hr.training_requirements.set",
         "leave.request.action",
         "notifications.manage",
         "parking.permit.issue",
@@ -3780,6 +3842,7 @@
         "calendar.view",
         "hr.document.create",
         "hr.document.read.department",
+        "hr.read_sign.read",
         "hr.training.read.department",
         "leave.request.action",
         "parking.permit.issue",
@@ -3848,6 +3911,7 @@
         "calendar.view",
         "hr.document.create",
         "hr.document.read.department",
+        "hr.read_sign.read",
         "hr.training.read.department",
         "leave.request.action",
         "parking.permit.issue",
@@ -4074,6 +4138,7 @@
     "parking.permit.read.department",
     "hr.document.read.department",
     "hr.training.read.department",
+    "hr.read_sign.read",
     "calendar.manage",
     "user.manage",
     "user.accounts.create",
@@ -4092,6 +4157,9 @@
     "attendance.sites.manage",
     "attendance.terminals.manage",
     "roster.import",
-    "hr.training.manage"
+    "hr.training.manage",
+    "hr.training_requirements.set",
+    "hr.training_requirements.remove",
+    "hr.read_sign.remind"
   ]
 }

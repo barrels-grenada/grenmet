@@ -107,12 +107,18 @@ SCOPE_BOUNDED_KEYS: frozenset[str] = frozenset(
         "hr.payroll.read.self",
         "hr.payroll.tables.confirm",
         "hr.profile_photo.remove",
+        "hr.read_sign.publish",
+        "hr.read_sign.read",
+        "hr.read_sign.remind",
+        "hr.read_sign.withdraw",
         "hr.setup.manage",
         "hr.staff.approve_registration",
         "hr.staff.offboard",
         "hr.staff.read",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_requirements.remove",
+        "hr.training_requirements.set",
         "leave.request.action",
         "leave.request.create.self",
         "parking.permit.create",
@@ -179,6 +185,13 @@ EMPLOYMENT_SPLIT_KEYS: tuple[str, ...] = ("hr.employment.transfer", "hr.employme
 # Held by every default role that holds the broad key; migration
 # hrprofilephotoremove20270112 copies it to existing roles.
 PROFILE_PHOTO_REMOVE_KEY = "hr.profile_photo.remove"
+# Held beside hr.training.manage (#1890): HR and department managers say what
+# training is needed, and remind people who have not confirmed a document.
+TRAINING_PLAN_KEYS: tuple[str, ...] = (
+    "hr.training_requirements.set",
+    "hr.training_requirements.remove",
+    "hr.read_sign.remind",
+)
 ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
 # Shift types and public holidays, shared by every organisation, split from
 # ``roster.manage`` (#3424); migration rostersharedkeys20270113 copies them to existing
@@ -338,6 +351,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.document.create",
             "hr.document.read.department",
             "hr.training.read.department",
+            "hr.read_sign.read",
             "calendar.view",
             "calendar.event.create",
             "calendar.manage",
@@ -361,6 +375,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.document.create",
             "hr.document.read.department",
             "hr.training.read.department",
+            "hr.read_sign.read",
             "calendar.view",
             "calendar.event.create",
             "calendar.manage",
@@ -390,6 +405,10 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.document.read.restricted",
             "hr.document.manage",
             "hr.training.manage",
+            *TRAINING_PLAN_KEYS,
+            "hr.read_sign.read",
+            "hr.read_sign.publish",
+            "hr.read_sign.withdraw",
             "calendar.view",
             "calendar.event.create",
             "calendar.manage",
@@ -743,6 +762,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "hr.training.manage",
+            *TRAINING_PLAN_KEYS,
         )
     )
 )

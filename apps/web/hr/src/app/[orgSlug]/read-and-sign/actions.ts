@@ -1,0 +1,175 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { READ_SIGN_FILE_LIMIT_BYTES } from "@/lib/body-limit";
+import {
+  publishReadSign,
+  remindReadSign,
+  withdrawReadSign,
+} from "@/lib/hr-read-sign";
+import { writeFailureMessage } from "@/lib/hr-setup-write";
+import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { isUuid } from "@/lib/page-query";
+import type { PublishState } from "@/lib/read-sign-state";
+import { requireSession } from "@/lib/session";
+import type { SetupFormState } from "@/lib/setup-form-state";
+
+const NO_ACCESS = "You cannot do this in this organisation.";
+const DATE = /^\d{4}-\d{2}-\d{2}$/u;
+
+function text(data: FormData, key: string): string {
+  const raw = data.get(key);
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
+async function openOrganisation(orgSlug: string) {
+  const session = await requireSession(`/${orgSlug}/read-and-sign`);
+  const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
+  return access.state === "granted"
+    ? { accessToken: session.accessToken, organisation: access.organisation }
+    : null;
+}
+
+function problemWith(
+  values: PublishState["values"],
+  file: FormDataEntryValue | null,
+  isNew: boolean
+): string | null {
+  if (isNew && !values.title) {
+    return "Give the document a title.";
+  }
+  if (!(file instanceof File) || file.size === 0) {
+    return "Choose the file, a PDF or a picture.";
+  }
+  if (file.size > READ_SIGN_FILE_LIMIT_BYTES) {
+    return "The file is larger than 8 MB. Choose a smaller one.";
+  }
+  if (!DATE.test(values.dueOn)) {
+    return "Choose the date to confirm by.";
+  }
+  if (!values.everyone && values.departments.length === 0) {
+    return "Choose who must read it.";
+  }
+  return null;
+}
+
+/**
+ * Put out a document, or a new version when `documentId` is set. On success
+ * the page of the document opens, so a refresh cannot send it twice.
+ */
+export async function publishReadSignAction(
+  orgSlug: string,
+  documentId: string | null,
+  _previous: PublishState,
+  data: FormData
+): Promise<PublishState> {
+  const values: PublishState["values"] = {
+    departments: data
+      .getAll("department_ids")
+      .filter((id): id is string => typeof id === "string"),
+    dueOn: text(data, "due_on"),
+    everyone: data.get("everyone") === "on",
+    note: text(data, "change_note"),
+    title: text(data, "title"),
+  };
+  const refuse = (message: string): PublishState => ({
+    message,
+    status: "error",
+    values,
+  });
+  const open = await openOrganisation(orgSlug);
+  if (!open || (documentId !== null && !isUuid(documentId))) {
+    return refuse(NO_ACCESS);
+  }
+  const file = data.get("file");
+  const problem = problemWith(values, file, documentId === null);
+  if (problem) {
+    return refuse(problem);
+  }
+  const body = new FormData();
+  body.set("file", file as File);
+  body.set("due_on", values.dueOn);
+  body.set("everyone", String(values.everyone));
+  if (!values.everyone) {
+    for (const id of values.departments) {
+      body.append("department_ids", id);
+    }
+  }
+  if (values.note) {
+    body.set("change_note", values.note);
+  }
+  if (documentId === null) {
+    body.set("organisation_id", open.organisation.id);
+    body.set("title", values.title);
+  }
+  const outcome = await publishReadSign(
+    open.accessToken,
+    body,
+    documentId ?? undefined
+  );
+  if (!outcome.ok) {
+    return refuse(writeFailureMessage(outcome, "document"));
+  }
+  revalidatePath(`/${orgSlug}/read-and-sign`, "layout");
+  redirect(`/${open.organisation.slug}/read-and-sign/${outcome.value.id}`);
+}
+
+export async function remindReadSignAction(
+  orgSlug: string,
+  documentId: string,
+  _previous: SetupFormState
+): Promise<SetupFormState> {
+  const open = await openOrganisation(orgSlug);
+  if (!(open && isUuid(documentId))) {
+    return { status: "error", message: NO_ACCESS };
+  }
+  const outcome = await remindReadSign(open.accessToken, documentId);
+  if (!outcome.ok) {
+    return {
+      status: "error",
+      message: writeFailureMessage(outcome, "reminder"),
+    };
+  }
+  const { reminded, waiting } = outcome.value;
+  if (reminded === 0) {
+    return {
+      status: "done",
+      message:
+        waiting === 0
+          ? "Everybody has confirmed it."
+          : "Everybody who is waiting was reminded within the last day.",
+    };
+  }
+  return {
+    status: "done",
+    message: `${reminded} ${reminded === 1 ? "person was" : "people were"} reminded.`,
+  };
+}
+
+export async function withdrawReadSignAction(
+  orgSlug: string,
+  documentId: string,
+  _previous: SetupFormState,
+  data: FormData
+): Promise<SetupFormState> {
+  const open = await openOrganisation(orgSlug);
+  if (!(open && isUuid(documentId))) {
+    return { status: "error", message: NO_ACCESS };
+  }
+  if (data.get("sure") !== "on") {
+    return {
+      status: "error",
+      message: "Tick the box to say that you want to withdraw it.",
+    };
+  }
+  const outcome = await withdrawReadSign(open.accessToken, documentId);
+  if (!outcome.ok) {
+    return {
+      status: "error",
+      message: writeFailureMessage(outcome, "document"),
+    };
+  }
+  revalidatePath(`/${orgSlug}/read-and-sign`, "layout");
+  return { status: "done", message: "Withdrawn. Nobody is asked any more." };
+}

@@ -5354,15 +5354,30 @@ export {
   useStoragePublicFile,
 } from "./useStoragePublicFile.js";
 export {
+  storesApproveBudgetRequestMutationKey,
+  storesApproveBudgetRequestMutationOptions,
+  useStoresApproveBudgetRequest,
+} from "./useStoresApproveBudgetRequest.js";
+export {
   storesApproveRequisitionMutationKey,
   storesApproveRequisitionMutationOptions,
   useStoresApproveRequisition,
 } from "./useStoresApproveRequisition.js";
 export {
+  storesCancelBudgetRequestMutationKey,
+  storesCancelBudgetRequestMutationOptions,
+  useStoresCancelBudgetRequest,
+} from "./useStoresCancelBudgetRequest.js";
+export {
   storesCancelRequisitionMutationKey,
   storesCancelRequisitionMutationOptions,
   useStoresCancelRequisition,
 } from "./useStoresCancelRequisition.js";
+export {
+  storesCreateBudgetRequestMutationKey,
+  storesCreateBudgetRequestMutationOptions,
+  useStoresCreateBudgetRequest,
+} from "./useStoresCreateBudgetRequest.js";
 export {
   storesCreateItemMutationKey,
   storesCreateItemMutationOptions,
@@ -5394,12 +5409,30 @@ export {
   storesGetAccessQueryOptions,
   useStoresGetAccess,
 } from "./useStoresGetAccess.js";
+export type { StoresGetBudgetDeputyQueryKey } from "./useStoresGetBudgetDeputy.js";
+export {
+  storesGetBudgetDeputyQueryKey,
+  storesGetBudgetDeputyQueryOptions,
+  useStoresGetBudgetDeputy,
+} from "./useStoresGetBudgetDeputy.js";
+export type { StoresGetBudgetRequestQueryKey } from "./useStoresGetBudgetRequest.js";
+export {
+  storesGetBudgetRequestQueryKey,
+  storesGetBudgetRequestQueryOptions,
+  useStoresGetBudgetRequest,
+} from "./useStoresGetBudgetRequest.js";
 export type { StoresGetRequisitionQueryKey } from "./useStoresGetRequisition.js";
 export {
   storesGetRequisitionQueryKey,
   storesGetRequisitionQueryOptions,
   useStoresGetRequisition,
 } from "./useStoresGetRequisition.js";
+export type { StoresListBudgetRequestsQueryKey } from "./useStoresListBudgetRequests.js";
+export {
+  storesListBudgetRequestsQueryKey,
+  storesListBudgetRequestsQueryOptions,
+  useStoresListBudgetRequests,
+} from "./useStoresListBudgetRequests.js";
 export type { StoresListItemsQueryKey } from "./useStoresListItems.js";
 export {
   storesListItemsQueryKey,
@@ -5431,15 +5464,45 @@ export {
   useStoresListStockMovements,
 } from "./useStoresListStockMovements.js";
 export {
+  storesReceiveBudgetRequestMutationKey,
+  storesReceiveBudgetRequestMutationOptions,
+  useStoresReceiveBudgetRequest,
+} from "./useStoresReceiveBudgetRequest.js";
+export {
+  storesRejectBudgetRequestMutationKey,
+  storesRejectBudgetRequestMutationOptions,
+  useStoresRejectBudgetRequest,
+} from "./useStoresRejectBudgetRequest.js";
+export {
   storesRejectRequisitionMutationKey,
   storesRejectRequisitionMutationOptions,
   useStoresRejectRequisition,
 } from "./useStoresRejectRequisition.js";
 export {
+  storesReturnBudgetRequestMutationKey,
+  storesReturnBudgetRequestMutationOptions,
+  useStoresReturnBudgetRequest,
+} from "./useStoresReturnBudgetRequest.js";
+export {
+  storesSetBudgetDeputyMutationKey,
+  storesSetBudgetDeputyMutationOptions,
+  useStoresSetBudgetDeputy,
+} from "./useStoresSetBudgetDeputy.js";
+export {
+  storesSubmitBudgetRequestMutationKey,
+  storesSubmitBudgetRequestMutationOptions,
+  useStoresSubmitBudgetRequest,
+} from "./useStoresSubmitBudgetRequest.js";
+export {
   storesSubmitRequisitionMutationKey,
   storesSubmitRequisitionMutationOptions,
   useStoresSubmitRequisition,
 } from "./useStoresSubmitRequisition.js";
+export {
+  storesUpdateBudgetRequestMutationKey,
+  storesUpdateBudgetRequestMutationOptions,
+  useStoresUpdateBudgetRequest,
+} from "./useStoresUpdateBudgetRequest.js";
 export {
   storesUpdateItemMutationKey,
   storesUpdateItemMutationOptions,

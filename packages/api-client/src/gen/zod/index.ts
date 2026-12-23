@@ -3733,6 +3733,22 @@ export { briefingPageSchema } from "./briefingPageSchema.js";
 export { briefingPublicSchema } from "./briefingPublicSchema.js";
 export { briefingRecipientSchema } from "./briefingRecipientSchema.js";
 export { browserSessionSchema } from "./browserSessionSchema.js";
+export { budgetApproveSchema } from "./budgetApproveSchema.js";
+export { budgetBasisSchema } from "./budgetBasisSchema.js";
+export { budgetDecisionKindSchema } from "./budgetDecisionKindSchema.js";
+export { budgetDecisionPublicSchema } from "./budgetDecisionPublicSchema.js";
+export { budgetDeputyPublicSchema } from "./budgetDeputyPublicSchema.js";
+export { budgetDeputySetSchema } from "./budgetDeputySetSchema.js";
+export { budgetNoteSchema } from "./budgetNoteSchema.js";
+export { budgetReceiveSchema } from "./budgetReceiveSchema.js";
+export { budgetRequestCreateSchema } from "./budgetRequestCreateSchema.js";
+export { budgetRequestListPublicSchema } from "./budgetRequestListPublicSchema.js";
+export { budgetRequestPublicSchema } from "./budgetRequestPublicSchema.js";
+export { budgetRequestStatusSchema } from "./budgetRequestStatusSchema.js";
+export { budgetRequestUpdateSchema } from "./budgetRequestUpdateSchema.js";
+export { budgetStepPublicSchema } from "./budgetStepPublicSchema.js";
+export { budgetStepSchema } from "./budgetStepSchema.js";
+export { budgetStepStateSchema } from "./budgetStepStateSchema.js";
 export { bufrOverrideRequestSchema } from "./bufrOverrideRequestSchema.js";
 export { buildingCreatePropertiesKindEnumSchema } from "./buildingCreatePropertiesKindEnumSchema.js";
 export { buildingCreateSchema } from "./buildingCreateSchema.js";
@@ -13777,6 +13793,20 @@ export { storedFilePropertiesStatusEnumSchema } from "./storedFilePropertiesStat
 export { storedFileSchema } from "./storedFileSchema.js";
 export { storesAccessPublicSchema } from "./storesAccessPublicSchema.js";
 export {
+  storesApproveBudgetRequestBodySchema,
+  storesApproveBudgetRequestErrorSchema,
+  storesApproveBudgetRequestPathRequestIdSchema,
+  storesApproveBudgetRequestPathSchema,
+  storesApproveBudgetRequestResponseSchema,
+  storesApproveBudgetRequestStatus200Schema,
+  storesApproveBudgetRequestStatus400Schema,
+  storesApproveBudgetRequestStatus401Schema,
+  storesApproveBudgetRequestStatus403Schema,
+  storesApproveBudgetRequestStatus404Schema,
+  storesApproveBudgetRequestStatus409Schema,
+  storesApproveBudgetRequestStatus422Schema,
+} from "./storesApproveBudgetRequestSchema.js";
+export {
   storesApproveRequisitionBodySchema,
   storesApproveRequisitionErrorSchema,
   storesApproveRequisitionPathRequisitionIdSchema,
@@ -13791,6 +13821,19 @@ export {
   storesApproveRequisitionStatus422Schema,
 } from "./storesApproveRequisitionSchema.js";
 export {
+  storesCancelBudgetRequestErrorSchema,
+  storesCancelBudgetRequestPathRequestIdSchema,
+  storesCancelBudgetRequestPathSchema,
+  storesCancelBudgetRequestResponseSchema,
+  storesCancelBudgetRequestStatus200Schema,
+  storesCancelBudgetRequestStatus400Schema,
+  storesCancelBudgetRequestStatus401Schema,
+  storesCancelBudgetRequestStatus403Schema,
+  storesCancelBudgetRequestStatus404Schema,
+  storesCancelBudgetRequestStatus409Schema,
+  storesCancelBudgetRequestStatus422Schema,
+} from "./storesCancelBudgetRequestSchema.js";
+export {
   storesCancelRequisitionErrorSchema,
   storesCancelRequisitionPathRequisitionIdSchema,
   storesCancelRequisitionPathSchema,
@@ -13803,6 +13846,18 @@ export {
   storesCancelRequisitionStatus409Schema,
   storesCancelRequisitionStatus422Schema,
 } from "./storesCancelRequisitionSchema.js";
+export {
+  storesCreateBudgetRequestBodySchema,
+  storesCreateBudgetRequestErrorSchema,
+  storesCreateBudgetRequestResponseSchema,
+  storesCreateBudgetRequestStatus201Schema,
+  storesCreateBudgetRequestStatus400Schema,
+  storesCreateBudgetRequestStatus401Schema,
+  storesCreateBudgetRequestStatus403Schema,
+  storesCreateBudgetRequestStatus404Schema,
+  storesCreateBudgetRequestStatus409Schema,
+  storesCreateBudgetRequestStatus422Schema,
+} from "./storesCreateBudgetRequestSchema.js";
 export {
   storesCreateItemBodySchema,
   storesCreateItemErrorSchema,
@@ -13874,6 +13929,25 @@ export {
   storesGetAccessStatus422Schema,
 } from "./storesGetAccessSchema.js";
 export {
+  storesGetBudgetDeputyErrorSchema,
+  storesGetBudgetDeputyResponseSchema,
+  storesGetBudgetDeputyStatus200Schema,
+  storesGetBudgetDeputyStatus401Schema,
+  storesGetBudgetDeputyStatus403Schema,
+  storesGetBudgetDeputyStatus422Schema,
+} from "./storesGetBudgetDeputySchema.js";
+export {
+  storesGetBudgetRequestErrorSchema,
+  storesGetBudgetRequestPathRequestIdSchema,
+  storesGetBudgetRequestPathSchema,
+  storesGetBudgetRequestResponseSchema,
+  storesGetBudgetRequestStatus200Schema,
+  storesGetBudgetRequestStatus401Schema,
+  storesGetBudgetRequestStatus403Schema,
+  storesGetBudgetRequestStatus404Schema,
+  storesGetBudgetRequestStatus422Schema,
+} from "./storesGetBudgetRequestSchema.js";
+export {
   storesGetRequisitionErrorSchema,
   storesGetRequisitionPathRequisitionIdSchema,
   storesGetRequisitionPathSchema,
@@ -13884,6 +13958,21 @@ export {
   storesGetRequisitionStatus404Schema,
   storesGetRequisitionStatus422Schema,
 } from "./storesGetRequisitionSchema.js";
+export {
+  storesListBudgetRequestsErrorSchema,
+  storesListBudgetRequestsQueryDepartmentIdSchema,
+  storesListBudgetRequestsQueryMineSchema,
+  storesListBudgetRequestsQueryPageSchema,
+  storesListBudgetRequestsQuerySchema,
+  storesListBudgetRequestsQuerySizeSchema,
+  storesListBudgetRequestsQueryStatusSchema,
+  storesListBudgetRequestsQueryWaitingForMeSchema,
+  storesListBudgetRequestsResponseSchema,
+  storesListBudgetRequestsStatus200Schema,
+  storesListBudgetRequestsStatus401Schema,
+  storesListBudgetRequestsStatus403Schema,
+  storesListBudgetRequestsStatus422Schema,
+} from "./storesListBudgetRequestsSchema.js";
 export {
   storesListItemsErrorSchema,
   storesListItemsQueryActiveSchema,
@@ -13948,6 +14037,34 @@ export {
   storesListStockStatus422Schema,
 } from "./storesListStockSchema.js";
 export {
+  storesReceiveBudgetRequestBodySchema,
+  storesReceiveBudgetRequestErrorSchema,
+  storesReceiveBudgetRequestPathRequestIdSchema,
+  storesReceiveBudgetRequestPathSchema,
+  storesReceiveBudgetRequestResponseSchema,
+  storesReceiveBudgetRequestStatus200Schema,
+  storesReceiveBudgetRequestStatus400Schema,
+  storesReceiveBudgetRequestStatus401Schema,
+  storesReceiveBudgetRequestStatus403Schema,
+  storesReceiveBudgetRequestStatus404Schema,
+  storesReceiveBudgetRequestStatus409Schema,
+  storesReceiveBudgetRequestStatus422Schema,
+} from "./storesReceiveBudgetRequestSchema.js";
+export {
+  storesRejectBudgetRequestBodySchema,
+  storesRejectBudgetRequestErrorSchema,
+  storesRejectBudgetRequestPathRequestIdSchema,
+  storesRejectBudgetRequestPathSchema,
+  storesRejectBudgetRequestResponseSchema,
+  storesRejectBudgetRequestStatus200Schema,
+  storesRejectBudgetRequestStatus400Schema,
+  storesRejectBudgetRequestStatus401Schema,
+  storesRejectBudgetRequestStatus403Schema,
+  storesRejectBudgetRequestStatus404Schema,
+  storesRejectBudgetRequestStatus409Schema,
+  storesRejectBudgetRequestStatus422Schema,
+} from "./storesRejectBudgetRequestSchema.js";
+export {
   storesRejectRequisitionBodySchema,
   storesRejectRequisitionErrorSchema,
   storesRejectRequisitionPathRequisitionIdSchema,
@@ -13962,6 +14079,45 @@ export {
   storesRejectRequisitionStatus422Schema,
 } from "./storesRejectRequisitionSchema.js";
 export {
+  storesReturnBudgetRequestBodySchema,
+  storesReturnBudgetRequestErrorSchema,
+  storesReturnBudgetRequestPathRequestIdSchema,
+  storesReturnBudgetRequestPathSchema,
+  storesReturnBudgetRequestResponseSchema,
+  storesReturnBudgetRequestStatus200Schema,
+  storesReturnBudgetRequestStatus400Schema,
+  storesReturnBudgetRequestStatus401Schema,
+  storesReturnBudgetRequestStatus403Schema,
+  storesReturnBudgetRequestStatus404Schema,
+  storesReturnBudgetRequestStatus409Schema,
+  storesReturnBudgetRequestStatus422Schema,
+} from "./storesReturnBudgetRequestSchema.js";
+export {
+  storesSetBudgetDeputyBodySchema,
+  storesSetBudgetDeputyErrorSchema,
+  storesSetBudgetDeputyResponseSchema,
+  storesSetBudgetDeputyStatus200Schema,
+  storesSetBudgetDeputyStatus400Schema,
+  storesSetBudgetDeputyStatus401Schema,
+  storesSetBudgetDeputyStatus403Schema,
+  storesSetBudgetDeputyStatus404Schema,
+  storesSetBudgetDeputyStatus409Schema,
+  storesSetBudgetDeputyStatus422Schema,
+} from "./storesSetBudgetDeputySchema.js";
+export {
+  storesSubmitBudgetRequestErrorSchema,
+  storesSubmitBudgetRequestPathRequestIdSchema,
+  storesSubmitBudgetRequestPathSchema,
+  storesSubmitBudgetRequestResponseSchema,
+  storesSubmitBudgetRequestStatus200Schema,
+  storesSubmitBudgetRequestStatus400Schema,
+  storesSubmitBudgetRequestStatus401Schema,
+  storesSubmitBudgetRequestStatus403Schema,
+  storesSubmitBudgetRequestStatus404Schema,
+  storesSubmitBudgetRequestStatus409Schema,
+  storesSubmitBudgetRequestStatus422Schema,
+} from "./storesSubmitBudgetRequestSchema.js";
+export {
   storesSubmitRequisitionErrorSchema,
   storesSubmitRequisitionPathRequisitionIdSchema,
   storesSubmitRequisitionPathSchema,
@@ -13974,6 +14130,20 @@ export {
   storesSubmitRequisitionStatus409Schema,
   storesSubmitRequisitionStatus422Schema,
 } from "./storesSubmitRequisitionSchema.js";
+export {
+  storesUpdateBudgetRequestBodySchema,
+  storesUpdateBudgetRequestErrorSchema,
+  storesUpdateBudgetRequestPathRequestIdSchema,
+  storesUpdateBudgetRequestPathSchema,
+  storesUpdateBudgetRequestResponseSchema,
+  storesUpdateBudgetRequestStatus200Schema,
+  storesUpdateBudgetRequestStatus400Schema,
+  storesUpdateBudgetRequestStatus401Schema,
+  storesUpdateBudgetRequestStatus403Schema,
+  storesUpdateBudgetRequestStatus404Schema,
+  storesUpdateBudgetRequestStatus409Schema,
+  storesUpdateBudgetRequestStatus422Schema,
+} from "./storesUpdateBudgetRequestSchema.js";
 export {
   storesUpdateItemBodySchema,
   storesUpdateItemErrorSchema,

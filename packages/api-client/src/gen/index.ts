@@ -1000,22 +1000,34 @@ export { storageCompleteUpload } from "./clients/storageCompleteUpload.js";
 export { storageCreateUpload } from "./clients/storageCreateUpload.js";
 export { storageGetFile } from "./clients/storageGetFile.js";
 export { storagePublicFile } from "./clients/storagePublicFile.js";
+export { storesApproveBudgetRequest } from "./clients/storesApproveBudgetRequest.js";
 export { storesApproveRequisition } from "./clients/storesApproveRequisition.js";
+export { storesCancelBudgetRequest } from "./clients/storesCancelBudgetRequest.js";
 export { storesCancelRequisition } from "./clients/storesCancelRequisition.js";
+export { storesCreateBudgetRequest } from "./clients/storesCreateBudgetRequest.js";
 export { storesCreateItem } from "./clients/storesCreateItem.js";
 export { storesCreateLocation } from "./clients/storesCreateLocation.js";
 export { storesCreateRequisition } from "./clients/storesCreateRequisition.js";
 export { storesCreateStockMovement } from "./clients/storesCreateStockMovement.js";
 export { storesDeliverRequisition } from "./clients/storesDeliverRequisition.js";
 export { storesGetAccess } from "./clients/storesGetAccess.js";
+export { storesGetBudgetDeputy } from "./clients/storesGetBudgetDeputy.js";
+export { storesGetBudgetRequest } from "./clients/storesGetBudgetRequest.js";
 export { storesGetRequisition } from "./clients/storesGetRequisition.js";
+export { storesListBudgetRequests } from "./clients/storesListBudgetRequests.js";
 export { storesListItems } from "./clients/storesListItems.js";
 export { storesListLocations } from "./clients/storesListLocations.js";
 export { storesListRequisitions } from "./clients/storesListRequisitions.js";
 export { storesListStock } from "./clients/storesListStock.js";
 export { storesListStockMovements } from "./clients/storesListStockMovements.js";
+export { storesReceiveBudgetRequest } from "./clients/storesReceiveBudgetRequest.js";
+export { storesRejectBudgetRequest } from "./clients/storesRejectBudgetRequest.js";
 export { storesRejectRequisition } from "./clients/storesRejectRequisition.js";
+export { storesReturnBudgetRequest } from "./clients/storesReturnBudgetRequest.js";
+export { storesSetBudgetDeputy } from "./clients/storesSetBudgetDeputy.js";
+export { storesSubmitBudgetRequest } from "./clients/storesSubmitBudgetRequest.js";
 export { storesSubmitRequisition } from "./clients/storesSubmitRequisition.js";
+export { storesUpdateBudgetRequest } from "./clients/storesUpdateBudgetRequest.js";
 export { storesUpdateItem } from "./clients/storesUpdateItem.js";
 export { storesUpdateLocation } from "./clients/storesUpdateLocation.js";
 export { storesUpdateRequisition } from "./clients/storesUpdateRequisition.js";
@@ -6502,15 +6514,30 @@ export {
   useStoragePublicFile,
 } from "./hooks/useStoragePublicFile.js";
 export {
+  storesApproveBudgetRequestMutationKey,
+  storesApproveBudgetRequestMutationOptions,
+  useStoresApproveBudgetRequest,
+} from "./hooks/useStoresApproveBudgetRequest.js";
+export {
   storesApproveRequisitionMutationKey,
   storesApproveRequisitionMutationOptions,
   useStoresApproveRequisition,
 } from "./hooks/useStoresApproveRequisition.js";
 export {
+  storesCancelBudgetRequestMutationKey,
+  storesCancelBudgetRequestMutationOptions,
+  useStoresCancelBudgetRequest,
+} from "./hooks/useStoresCancelBudgetRequest.js";
+export {
   storesCancelRequisitionMutationKey,
   storesCancelRequisitionMutationOptions,
   useStoresCancelRequisition,
 } from "./hooks/useStoresCancelRequisition.js";
+export {
+  storesCreateBudgetRequestMutationKey,
+  storesCreateBudgetRequestMutationOptions,
+  useStoresCreateBudgetRequest,
+} from "./hooks/useStoresCreateBudgetRequest.js";
 export {
   storesCreateItemMutationKey,
   storesCreateItemMutationOptions,
@@ -6542,12 +6569,30 @@ export {
   storesGetAccessQueryOptions,
   useStoresGetAccess,
 } from "./hooks/useStoresGetAccess.js";
+export type { StoresGetBudgetDeputyQueryKey } from "./hooks/useStoresGetBudgetDeputy.js";
+export {
+  storesGetBudgetDeputyQueryKey,
+  storesGetBudgetDeputyQueryOptions,
+  useStoresGetBudgetDeputy,
+} from "./hooks/useStoresGetBudgetDeputy.js";
+export type { StoresGetBudgetRequestQueryKey } from "./hooks/useStoresGetBudgetRequest.js";
+export {
+  storesGetBudgetRequestQueryKey,
+  storesGetBudgetRequestQueryOptions,
+  useStoresGetBudgetRequest,
+} from "./hooks/useStoresGetBudgetRequest.js";
 export type { StoresGetRequisitionQueryKey } from "./hooks/useStoresGetRequisition.js";
 export {
   storesGetRequisitionQueryKey,
   storesGetRequisitionQueryOptions,
   useStoresGetRequisition,
 } from "./hooks/useStoresGetRequisition.js";
+export type { StoresListBudgetRequestsQueryKey } from "./hooks/useStoresListBudgetRequests.js";
+export {
+  storesListBudgetRequestsQueryKey,
+  storesListBudgetRequestsQueryOptions,
+  useStoresListBudgetRequests,
+} from "./hooks/useStoresListBudgetRequests.js";
 export type { StoresListItemsQueryKey } from "./hooks/useStoresListItems.js";
 export {
   storesListItemsQueryKey,
@@ -6579,15 +6624,45 @@ export {
   useStoresListStockMovements,
 } from "./hooks/useStoresListStockMovements.js";
 export {
+  storesReceiveBudgetRequestMutationKey,
+  storesReceiveBudgetRequestMutationOptions,
+  useStoresReceiveBudgetRequest,
+} from "./hooks/useStoresReceiveBudgetRequest.js";
+export {
+  storesRejectBudgetRequestMutationKey,
+  storesRejectBudgetRequestMutationOptions,
+  useStoresRejectBudgetRequest,
+} from "./hooks/useStoresRejectBudgetRequest.js";
+export {
   storesRejectRequisitionMutationKey,
   storesRejectRequisitionMutationOptions,
   useStoresRejectRequisition,
 } from "./hooks/useStoresRejectRequisition.js";
 export {
+  storesReturnBudgetRequestMutationKey,
+  storesReturnBudgetRequestMutationOptions,
+  useStoresReturnBudgetRequest,
+} from "./hooks/useStoresReturnBudgetRequest.js";
+export {
+  storesSetBudgetDeputyMutationKey,
+  storesSetBudgetDeputyMutationOptions,
+  useStoresSetBudgetDeputy,
+} from "./hooks/useStoresSetBudgetDeputy.js";
+export {
+  storesSubmitBudgetRequestMutationKey,
+  storesSubmitBudgetRequestMutationOptions,
+  useStoresSubmitBudgetRequest,
+} from "./hooks/useStoresSubmitBudgetRequest.js";
+export {
   storesSubmitRequisitionMutationKey,
   storesSubmitRequisitionMutationOptions,
   useStoresSubmitRequisition,
 } from "./hooks/useStoresSubmitRequisition.js";
+export {
+  storesUpdateBudgetRequestMutationKey,
+  storesUpdateBudgetRequestMutationOptions,
+  useStoresUpdateBudgetRequest,
+} from "./hooks/useStoresUpdateBudgetRequest.js";
 export {
   storesUpdateItemMutationKey,
   storesUpdateItemMutationOptions,
@@ -7642,6 +7717,27 @@ export type { BriefingPublic } from "./models/BriefingPublic.js";
 export type { BriefingRecipient } from "./models/BriefingRecipient.js";
 export { briefingRecipient } from "./models/BriefingRecipient.js";
 export type { BrowserSession } from "./models/BrowserSession.js";
+export type { BudgetApprove } from "./models/BudgetApprove.js";
+export type { BudgetBasis } from "./models/BudgetBasis.js";
+export { budgetBasis } from "./models/BudgetBasis.js";
+export type { BudgetDecisionKind } from "./models/BudgetDecisionKind.js";
+export { budgetDecisionKind } from "./models/BudgetDecisionKind.js";
+export type { BudgetDecisionPublic } from "./models/BudgetDecisionPublic.js";
+export type { BudgetDeputyPublic } from "./models/BudgetDeputyPublic.js";
+export type { BudgetDeputySet } from "./models/BudgetDeputySet.js";
+export type { BudgetNote } from "./models/BudgetNote.js";
+export type { BudgetReceive } from "./models/BudgetReceive.js";
+export type { BudgetRequestCreate } from "./models/BudgetRequestCreate.js";
+export type { BudgetRequestListPublic } from "./models/BudgetRequestListPublic.js";
+export type { BudgetRequestPublic } from "./models/BudgetRequestPublic.js";
+export type { BudgetRequestStatus } from "./models/BudgetRequestStatus.js";
+export { budgetRequestStatus } from "./models/BudgetRequestStatus.js";
+export type { BudgetRequestUpdate } from "./models/BudgetRequestUpdate.js";
+export type { BudgetStep } from "./models/BudgetStep.js";
+export { budgetStep } from "./models/BudgetStep.js";
+export type { BudgetStepPublic } from "./models/BudgetStepPublic.js";
+export type { BudgetStepState } from "./models/BudgetStepState.js";
+export { budgetStepState } from "./models/BudgetStepState.js";
 export type { BufrOverrideRequest } from "./models/BufrOverrideRequest.js";
 export type { BuildingCreate } from "./models/BuildingCreate.js";
 export type { BuildingCreatePropertiesKindEnum } from "./models/BuildingCreatePropertiesKindEnum.js";
@@ -13155,6 +13251,22 @@ export { briefingPageSchema } from "./zod/briefingPageSchema.js";
 export { briefingPublicSchema } from "./zod/briefingPublicSchema.js";
 export { briefingRecipientSchema } from "./zod/briefingRecipientSchema.js";
 export { browserSessionSchema } from "./zod/browserSessionSchema.js";
+export { budgetApproveSchema } from "./zod/budgetApproveSchema.js";
+export { budgetBasisSchema } from "./zod/budgetBasisSchema.js";
+export { budgetDecisionKindSchema } from "./zod/budgetDecisionKindSchema.js";
+export { budgetDecisionPublicSchema } from "./zod/budgetDecisionPublicSchema.js";
+export { budgetDeputyPublicSchema } from "./zod/budgetDeputyPublicSchema.js";
+export { budgetDeputySetSchema } from "./zod/budgetDeputySetSchema.js";
+export { budgetNoteSchema } from "./zod/budgetNoteSchema.js";
+export { budgetReceiveSchema } from "./zod/budgetReceiveSchema.js";
+export { budgetRequestCreateSchema } from "./zod/budgetRequestCreateSchema.js";
+export { budgetRequestListPublicSchema } from "./zod/budgetRequestListPublicSchema.js";
+export { budgetRequestPublicSchema } from "./zod/budgetRequestPublicSchema.js";
+export { budgetRequestStatusSchema } from "./zod/budgetRequestStatusSchema.js";
+export { budgetRequestUpdateSchema } from "./zod/budgetRequestUpdateSchema.js";
+export { budgetStepPublicSchema } from "./zod/budgetStepPublicSchema.js";
+export { budgetStepSchema } from "./zod/budgetStepSchema.js";
+export { budgetStepStateSchema } from "./zod/budgetStepStateSchema.js";
 export { bufrOverrideRequestSchema } from "./zod/bufrOverrideRequestSchema.js";
 export { buildingCreatePropertiesKindEnumSchema } from "./zod/buildingCreatePropertiesKindEnumSchema.js";
 export { buildingCreateSchema } from "./zod/buildingCreateSchema.js";
@@ -23199,6 +23311,20 @@ export { storedFilePropertiesStatusEnumSchema } from "./zod/storedFileProperties
 export { storedFileSchema } from "./zod/storedFileSchema.js";
 export { storesAccessPublicSchema } from "./zod/storesAccessPublicSchema.js";
 export {
+  storesApproveBudgetRequestBodySchema,
+  storesApproveBudgetRequestErrorSchema,
+  storesApproveBudgetRequestPathRequestIdSchema,
+  storesApproveBudgetRequestPathSchema,
+  storesApproveBudgetRequestResponseSchema,
+  storesApproveBudgetRequestStatus200Schema,
+  storesApproveBudgetRequestStatus400Schema,
+  storesApproveBudgetRequestStatus401Schema,
+  storesApproveBudgetRequestStatus403Schema,
+  storesApproveBudgetRequestStatus404Schema,
+  storesApproveBudgetRequestStatus409Schema,
+  storesApproveBudgetRequestStatus422Schema,
+} from "./zod/storesApproveBudgetRequestSchema.js";
+export {
   storesApproveRequisitionBodySchema,
   storesApproveRequisitionErrorSchema,
   storesApproveRequisitionPathRequisitionIdSchema,
@@ -23213,6 +23339,19 @@ export {
   storesApproveRequisitionStatus422Schema,
 } from "./zod/storesApproveRequisitionSchema.js";
 export {
+  storesCancelBudgetRequestErrorSchema,
+  storesCancelBudgetRequestPathRequestIdSchema,
+  storesCancelBudgetRequestPathSchema,
+  storesCancelBudgetRequestResponseSchema,
+  storesCancelBudgetRequestStatus200Schema,
+  storesCancelBudgetRequestStatus400Schema,
+  storesCancelBudgetRequestStatus401Schema,
+  storesCancelBudgetRequestStatus403Schema,
+  storesCancelBudgetRequestStatus404Schema,
+  storesCancelBudgetRequestStatus409Schema,
+  storesCancelBudgetRequestStatus422Schema,
+} from "./zod/storesCancelBudgetRequestSchema.js";
+export {
   storesCancelRequisitionErrorSchema,
   storesCancelRequisitionPathRequisitionIdSchema,
   storesCancelRequisitionPathSchema,
@@ -23225,6 +23364,18 @@ export {
   storesCancelRequisitionStatus409Schema,
   storesCancelRequisitionStatus422Schema,
 } from "./zod/storesCancelRequisitionSchema.js";
+export {
+  storesCreateBudgetRequestBodySchema,
+  storesCreateBudgetRequestErrorSchema,
+  storesCreateBudgetRequestResponseSchema,
+  storesCreateBudgetRequestStatus201Schema,
+  storesCreateBudgetRequestStatus400Schema,
+  storesCreateBudgetRequestStatus401Schema,
+  storesCreateBudgetRequestStatus403Schema,
+  storesCreateBudgetRequestStatus404Schema,
+  storesCreateBudgetRequestStatus409Schema,
+  storesCreateBudgetRequestStatus422Schema,
+} from "./zod/storesCreateBudgetRequestSchema.js";
 export {
   storesCreateItemBodySchema,
   storesCreateItemErrorSchema,
@@ -23296,6 +23447,25 @@ export {
   storesGetAccessStatus422Schema,
 } from "./zod/storesGetAccessSchema.js";
 export {
+  storesGetBudgetDeputyErrorSchema,
+  storesGetBudgetDeputyResponseSchema,
+  storesGetBudgetDeputyStatus200Schema,
+  storesGetBudgetDeputyStatus401Schema,
+  storesGetBudgetDeputyStatus403Schema,
+  storesGetBudgetDeputyStatus422Schema,
+} from "./zod/storesGetBudgetDeputySchema.js";
+export {
+  storesGetBudgetRequestErrorSchema,
+  storesGetBudgetRequestPathRequestIdSchema,
+  storesGetBudgetRequestPathSchema,
+  storesGetBudgetRequestResponseSchema,
+  storesGetBudgetRequestStatus200Schema,
+  storesGetBudgetRequestStatus401Schema,
+  storesGetBudgetRequestStatus403Schema,
+  storesGetBudgetRequestStatus404Schema,
+  storesGetBudgetRequestStatus422Schema,
+} from "./zod/storesGetBudgetRequestSchema.js";
+export {
   storesGetRequisitionErrorSchema,
   storesGetRequisitionPathRequisitionIdSchema,
   storesGetRequisitionPathSchema,
@@ -23306,6 +23476,21 @@ export {
   storesGetRequisitionStatus404Schema,
   storesGetRequisitionStatus422Schema,
 } from "./zod/storesGetRequisitionSchema.js";
+export {
+  storesListBudgetRequestsErrorSchema,
+  storesListBudgetRequestsQueryDepartmentIdSchema,
+  storesListBudgetRequestsQueryMineSchema,
+  storesListBudgetRequestsQueryPageSchema,
+  storesListBudgetRequestsQuerySchema,
+  storesListBudgetRequestsQuerySizeSchema,
+  storesListBudgetRequestsQueryStatusSchema,
+  storesListBudgetRequestsQueryWaitingForMeSchema,
+  storesListBudgetRequestsResponseSchema,
+  storesListBudgetRequestsStatus200Schema,
+  storesListBudgetRequestsStatus401Schema,
+  storesListBudgetRequestsStatus403Schema,
+  storesListBudgetRequestsStatus422Schema,
+} from "./zod/storesListBudgetRequestsSchema.js";
 export {
   storesListItemsErrorSchema,
   storesListItemsQueryActiveSchema,
@@ -23370,6 +23555,34 @@ export {
   storesListStockStatus422Schema,
 } from "./zod/storesListStockSchema.js";
 export {
+  storesReceiveBudgetRequestBodySchema,
+  storesReceiveBudgetRequestErrorSchema,
+  storesReceiveBudgetRequestPathRequestIdSchema,
+  storesReceiveBudgetRequestPathSchema,
+  storesReceiveBudgetRequestResponseSchema,
+  storesReceiveBudgetRequestStatus200Schema,
+  storesReceiveBudgetRequestStatus400Schema,
+  storesReceiveBudgetRequestStatus401Schema,
+  storesReceiveBudgetRequestStatus403Schema,
+  storesReceiveBudgetRequestStatus404Schema,
+  storesReceiveBudgetRequestStatus409Schema,
+  storesReceiveBudgetRequestStatus422Schema,
+} from "./zod/storesReceiveBudgetRequestSchema.js";
+export {
+  storesRejectBudgetRequestBodySchema,
+  storesRejectBudgetRequestErrorSchema,
+  storesRejectBudgetRequestPathRequestIdSchema,
+  storesRejectBudgetRequestPathSchema,
+  storesRejectBudgetRequestResponseSchema,
+  storesRejectBudgetRequestStatus200Schema,
+  storesRejectBudgetRequestStatus400Schema,
+  storesRejectBudgetRequestStatus401Schema,
+  storesRejectBudgetRequestStatus403Schema,
+  storesRejectBudgetRequestStatus404Schema,
+  storesRejectBudgetRequestStatus409Schema,
+  storesRejectBudgetRequestStatus422Schema,
+} from "./zod/storesRejectBudgetRequestSchema.js";
+export {
   storesRejectRequisitionBodySchema,
   storesRejectRequisitionErrorSchema,
   storesRejectRequisitionPathRequisitionIdSchema,
@@ -23384,6 +23597,45 @@ export {
   storesRejectRequisitionStatus422Schema,
 } from "./zod/storesRejectRequisitionSchema.js";
 export {
+  storesReturnBudgetRequestBodySchema,
+  storesReturnBudgetRequestErrorSchema,
+  storesReturnBudgetRequestPathRequestIdSchema,
+  storesReturnBudgetRequestPathSchema,
+  storesReturnBudgetRequestResponseSchema,
+  storesReturnBudgetRequestStatus200Schema,
+  storesReturnBudgetRequestStatus400Schema,
+  storesReturnBudgetRequestStatus401Schema,
+  storesReturnBudgetRequestStatus403Schema,
+  storesReturnBudgetRequestStatus404Schema,
+  storesReturnBudgetRequestStatus409Schema,
+  storesReturnBudgetRequestStatus422Schema,
+} from "./zod/storesReturnBudgetRequestSchema.js";
+export {
+  storesSetBudgetDeputyBodySchema,
+  storesSetBudgetDeputyErrorSchema,
+  storesSetBudgetDeputyResponseSchema,
+  storesSetBudgetDeputyStatus200Schema,
+  storesSetBudgetDeputyStatus400Schema,
+  storesSetBudgetDeputyStatus401Schema,
+  storesSetBudgetDeputyStatus403Schema,
+  storesSetBudgetDeputyStatus404Schema,
+  storesSetBudgetDeputyStatus409Schema,
+  storesSetBudgetDeputyStatus422Schema,
+} from "./zod/storesSetBudgetDeputySchema.js";
+export {
+  storesSubmitBudgetRequestErrorSchema,
+  storesSubmitBudgetRequestPathRequestIdSchema,
+  storesSubmitBudgetRequestPathSchema,
+  storesSubmitBudgetRequestResponseSchema,
+  storesSubmitBudgetRequestStatus200Schema,
+  storesSubmitBudgetRequestStatus400Schema,
+  storesSubmitBudgetRequestStatus401Schema,
+  storesSubmitBudgetRequestStatus403Schema,
+  storesSubmitBudgetRequestStatus404Schema,
+  storesSubmitBudgetRequestStatus409Schema,
+  storesSubmitBudgetRequestStatus422Schema,
+} from "./zod/storesSubmitBudgetRequestSchema.js";
+export {
   storesSubmitRequisitionErrorSchema,
   storesSubmitRequisitionPathRequisitionIdSchema,
   storesSubmitRequisitionPathSchema,
@@ -23396,6 +23648,20 @@ export {
   storesSubmitRequisitionStatus409Schema,
   storesSubmitRequisitionStatus422Schema,
 } from "./zod/storesSubmitRequisitionSchema.js";
+export {
+  storesUpdateBudgetRequestBodySchema,
+  storesUpdateBudgetRequestErrorSchema,
+  storesUpdateBudgetRequestPathRequestIdSchema,
+  storesUpdateBudgetRequestPathSchema,
+  storesUpdateBudgetRequestResponseSchema,
+  storesUpdateBudgetRequestStatus200Schema,
+  storesUpdateBudgetRequestStatus400Schema,
+  storesUpdateBudgetRequestStatus401Schema,
+  storesUpdateBudgetRequestStatus403Schema,
+  storesUpdateBudgetRequestStatus404Schema,
+  storesUpdateBudgetRequestStatus409Schema,
+  storesUpdateBudgetRequestStatus422Schema,
+} from "./zod/storesUpdateBudgetRequestSchema.js";
 export {
   storesUpdateItemBodySchema,
   storesUpdateItemErrorSchema,

@@ -121,7 +121,7 @@ function HeroCard({
         </p>
       )}
       {note && (
-        <p className="text-body-sm text-gm-text-inverse/90 leading-body-sm">
+        <p className="text-body-sm text-gm-text-inverse/90 leading-body-sm text-balance">
           {note}
         </p>
       )}

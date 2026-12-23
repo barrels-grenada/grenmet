@@ -25,13 +25,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User
 from src.eregister import database as register_database
-from src.eregister import gms_sweeps, jobs, network_seen, rules, sends, wis2_replay
+from src.eregister import (
+    gms_sweeps,
+    jobs,
+    network_seen,
+    register,
+    rules,
+    sends,
+    wis2_replay,
+)
 from src.eregister.encoders import bufr, encode
 from src.eregister.models import STATUS_FAILED, TARGET_WIS2, ERegisterSend
 from src.feature_flags import service as flag_service
 from src.feature_flags.models import FeatureFlag
 from src.notifications import gms
 from src.notifications.models import Notification, NotificationSetting
+from src.utils.datetime import utc_now
 from tests import test_eregister_send as send_tests
 from tests import test_eregister_superseded_send as superseded
 from tests.factories import (
@@ -366,7 +375,7 @@ async def test_one_message_names_every_hour_that_is_newly_not_seen(
 
 
 def test_a_message_has_room_for_every_hour_of_a_window() -> None:
-    kinds: list[Any] = ["none", "queued", "done"]
+    kinds: list[Any] = ["none", "queued", "failed", "done"]
     hours = [
         network_seen.Hour(
             observation_id=uuid4(),
@@ -374,9 +383,9 @@ def test_a_message_has_room_for_every_hour_of_a_window() -> None:
             observed_at=OBSERVED + timedelta(hours=n),
             changed_at=OBSERVED,
             correction=True,
-            approved=n % 4 != 3,
+            approved=n % 5 != 4,
             body={},
-            handover=kinds[n % 4] if n % 4 != 3 else "none",
+            handover=kinds[n % 5] if n % 5 != 4 else "none",
         )
         for n in range(21)
     ]
@@ -387,7 +396,7 @@ def test_a_message_has_room_for_every_hour_of_a_window() -> None:
     assert len(detail) <= Notification.body.type.length
     # The bell and the email show no line breaks, so each part is a sentence.
     assert "\n" not in detail
-    assert detail.count(". ") + detail.endswith("GMS lead.") == 8
+    assert detail.count(". ") + detail.endswith("GMS lead.") == 9
 
 
 async def test_someone_new_on_duty_is_not_told_an_old_hour_again(
@@ -710,7 +719,7 @@ async def test_an_approved_hour_that_was_never_handed_over_is_told(
     assert await _look(db_async, network, redis, LATER + timedelta(minutes=10)) == 0
 
     (told,) = await _told(db_async, observer)
-    assert "no send record found: 12" in told.body
+    assert "no send record since: 12" in told.body
     assert "then tell your GMS lead" in told.body
 
 
@@ -744,15 +753,19 @@ async def test_a_failed_send_is_left_out_only_when_it_was_really_told(
     await _send_failed(db_async, observation, observer, told=told)
 
     assert (await _look(db_async, network, redis) == 0) is told
-    assert len(await _told(db_async, observer)) == int(not told)
+    here = await _told(db_async, observer)
+    assert len(here) == int(not told)
+    assert all("The send failed: 12 (08:00)." in row.body for row in here)
 
 
-async def test_both_failed_sends_in_one_unread_message_are_left_out(
+@pytest.mark.parametrize("read", [False, True])
+async def test_a_failed_send_folded_into_an_unread_message_is_told_here(
     send_client: Client,
     db_async: AsyncSession,
     observer: User,
     network: Network,
     redis: Redis,
+    read: bool,
 ) -> None:
     first, second = await _two_hours(send_client[0], db_async)
     await _send_failed(db_async, first, observer, told=True)
@@ -764,10 +777,17 @@ async def test_both_failed_sends_in_one_unread_message_are_left_out(
         )
     )
     assert folded.repeat_count == 2
+    if read:
+        folded.read_at = utc_now()
+        await db_async.commit()
 
-    assert await _look(db_async, network, redis, LATER + timedelta(hours=1)) == 0
-    assert network.requests == []
-    assert await _told(db_async, observer) == []
+    # The first failure sent an email. The second only raised the count of that message.
+    await _look(db_async, network, redis, LATER + timedelta(hours=1))
+    here = await _told(db_async, observer)
+    assert len(here) == int(not read)
+    for row in here:
+        assert row.title == "Not seen on WMO's network: 13 UTC"
+        assert "The send failed: 13 (09:00)." in row.body
 
 
 async def test_an_hour_approved_again_after_a_failed_send_is_told(
@@ -785,7 +805,7 @@ async def test_an_hour_approved_again_after_a_failed_send_is_told(
     assert await _look(db_async, network, redis, again + timedelta(minutes=29)) == 0
     assert await _look(db_async, network, redis, again + timedelta(minutes=31)) >= 1
     (told,) = await _told(db_async, observer)
-    assert "no send record found" in told.body
+    assert "no send record since: 12" in told.body
 
 
 async def test_an_approved_hour_without_a_decision_time_counts_from_its_save(
@@ -1206,12 +1226,12 @@ async def test_a_second_look_can_find_the_report_without_an_outage_alert(
 
     network.answer = once
     assert await _look(db_async, network, redis) == 0
-    assert network.pauses == [3]
+    assert network.pauses == [60]
     assert len(network.requests) == 3
     assert (
         network.requests[1]
         .url.params["datetime"]
-        .endswith(_iso(LATER + timedelta(seconds=3)))
+        .endswith(_iso(LATER + timedelta(seconds=60)))
     )
     assert await _told(db_async, observer) == []
 
@@ -1268,7 +1288,7 @@ async def test_a_network_that_cannot_be_read_is_told_once_a_day_and_never_as_not
     network.answer_reports_only = reports_only
 
     assert await _look(db_async, network, redis) >= 1
-    assert network.pauses == [3]
+    assert network.pauses == [60]
     assert len(network.requests) == (4 if reports_only else 2)
     for minutes in (10, 20):
         await _look(db_async, network, redis, LATER + timedelta(minutes=minutes))
@@ -1315,6 +1335,59 @@ async def test_a_bad_stored_body_does_not_hide_the_next_hour(
     assert missing.title == "Not seen on WMO's network: 13 UTC"
     assert failure.entity_type == network_seen.LOOK
     assert "could not be compared" in failure.body
+
+
+async def test_a_flat_report_with_an_empty_workbook_is_compared(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    observation, content = await _sent(send_client[0], db_async)
+    await send_tests.register_exec(
+        "UPDATE register_observations SET body = body || CAST(:body AS jsonb)"
+        " WHERE id = :i",
+        body='{"workbook": null}',
+        i=observation,
+    )
+    network.add(_bufr(content))
+
+    assert await _look(db_async, network, redis) == 0
+    assert len(network.requests) == 2
+    assert await _told(db_async, observer) == []
+
+
+async def test_a_failure_of_an_hour_that_was_replaced_meanwhile_is_not_told(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    client, _ = send_client
+    first, _ = await _two_hours(client, db_async)
+    # The public report of the first hour cannot be read, but that hour is corrected.
+    network.add(None)
+
+    async def during() -> None:
+        await send_tests._correction_of(client, first)
+
+    network.during = during
+    await _look(db_async, network, redis, LATER + timedelta(hours=1))
+    (told,) = await _told(db_async, observer)
+    assert told.title == "Not seen on WMO's network: 13 UTC"
+
+
+def test_the_job_has_time_for_two_looks_and_the_pause() -> None:
+    [job] = [
+        job
+        for job in register.DOMAIN.jobs
+        if job.function.endswith("check_network_seen")
+    ]
+    longest = 2 * wis2_replay.LOOK_SECONDS + network_seen.PAUSE
+    assert longest == 140
+    assert longest + 60 < job.cron["timeout"] < 300
 
 
 async def test_each_kind_of_failure_is_told_once_per_day(

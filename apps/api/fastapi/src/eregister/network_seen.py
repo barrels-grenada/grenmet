@@ -38,8 +38,9 @@ from uuid import UUID
 
 import httpx
 from redis.exceptions import RedisError
-from sqlalchemy import func, select, text
+from sqlalchemy import exists, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.db_io import end_transaction
 from src.feature_flags import service as flag_service
@@ -53,6 +54,7 @@ from . import (
     gate,
     observation_date,
     rules,
+    value_types,
     wis2_replay,
 )
 from .config import wis2box_settings
@@ -70,6 +72,9 @@ logger = logging.getLogger(__name__)
 #: Off until the owner creates it, like the missing-hour alert.
 FLAG: Final = "eregister-network-seen-alerts"
 GRACE: Final = timedelta(minutes=30)
+#: Seconds before a failed look is tried again. The time limit of the job
+#: (``register``) has to hold two looks and this pause.
+PAUSE: Final = 60
 #: The replay keeps about 24 hours; stop before a report leaves it.
 WINDOW: Final = timedelta(hours=20)
 NOT_SEEN: Final = "register_hour_not_seen"
@@ -101,6 +106,8 @@ _POSITION: Final = ("latitude", "longitude")
 #: The last two say that this look proves nothing about the hour.
 Verdict = Literal["seen", "not_seen", "unreadable_report", "own_report"]
 
+Handover = Literal["none", "queued", "failed", "done"]
+
 
 @dataclass(frozen=True)
 class Hour:
@@ -116,7 +123,7 @@ class Hour:
     body: object
     sequence: int = 0
     #: Only for the words of the message.
-    handover: Literal["none", "queued", "done"] = "none"
+    handover: Handover = "none"
 
     @property
     def code(self) -> str:
@@ -217,10 +224,8 @@ def read_all(reports: Sequence[wis2_replay.CachedReport]) -> list[Read]:
 
 def _expected(hour: Hour) -> dict[str, Any]:
     """Our own file for the hour, encoded as wis2box encodes it, and read back."""
-    if not isinstance(hour.body, dict) or not isinstance(
-        hour.body.get("workbook", hour.body), dict
-    ):
-        raise ValueError("expected an observation workbook")
+    if not isinstance(hour.body, dict) or value_types.check(hour.body):
+        raise ValueError("a value of the wrong type is refused when it is sent, too")
     workbook = encode.workbook_from_body(hour.body)
     _, decoded = rules.validate_synop(workbook, recompute=False)
     row = encode.wis2_row(
@@ -339,16 +344,29 @@ async def _due(
             )
         }
         # Folding replaces entity_id. Each occurrence keeps the original key
-        # gms.send_failed:eregister_send:<send id>:<recipient id>.
+        # gms.send_failed:eregister_send:<send id>:<recipient id>. One that was folded
+        # into an unread message sent no email, so it counts once that message is read.
         failed = [str(s.id) for s in sends.values() if s.status == STATUS_FAILED]
         failed_told: set[str] = set()
         if failed:
             key = NotificationOccurrence.dedupe_key
+            earlier = aliased(NotificationOccurrence)
             send_id = func.split_part(key, ":", 3)
             failed_told.update(
                 await session.scalars(
-                    select(send_id).where(
-                        NotificationOccurrence.notification_id.is_not(None),
+                    select(send_id)
+                    .join(
+                        Notification,
+                        Notification.id == NotificationOccurrence.notification_id,
+                    )
+                    .where(
+                        or_(
+                            Notification.read_at >= NotificationOccurrence.created_at,
+                            ~exists().where(
+                                earlier.notification_id == Notification.id,
+                                earlier.created_at < NotificationOccurrence.created_at,
+                            ),
+                        ),
                         key.startswith(
                             f"{gms.SEND_FAILED}:eregister_send:", autoescape=True
                         ),
@@ -377,7 +395,7 @@ async def _hour(
     ``send`` is its newest send. One that ended before the approval says nothing about
     what was approved.
     """
-    handover: Literal["none", "queued", "done"] = "none"
+    handover: Handover = "none"
     if send is not None and send.status == STATUS_QUEUED:
         handover = "queued"
     elif (
@@ -389,6 +407,8 @@ async def _hour(
             handover = "done"
         elif str(send.id) in failed_told:
             return None
+        else:
+            handover = "failed"
     # The number that ``sends.queue_wis2`` put into the file: a correction of a version
     # that never went out is a first report.
     numbered = row.supersedes_id is not None and (
@@ -444,7 +464,8 @@ _WORDS: Final = {
     "draft": "Still not approved, so not sent:",
     "queued": "Approved and still waiting to be sent:",
     "done": "Sent, but not seen on the network:",
-    "none": "Approved, but no send record found:",
+    "failed": "The send failed:",
+    "none": "Approved, but no send record since:",
 }
 
 
@@ -613,7 +634,7 @@ async def _read(
             attempts += 1
             if is_exhausted(attempts, 2):
                 raise
-            await pause(3)
+            await pause(PAUSE)
 
 
 async def run(
@@ -641,8 +662,8 @@ async def run(
     missing = [(hour, False) for hour in due if not hour.approved]
     waiting = await _to_look_at(redis, [hour for hour in due if hour.approved])
     seen: list[Hour] = []
-    #: kind of failure -> the word for the log. A source can fail in many ways in one day.
-    failures: dict[str, str] = {}
+    #: The hours that this look proves nothing about, each with the kind of failure.
+    unknown: list[tuple[Hour, str]] = []
     if waiting:
         http = client or wis2_replay.make_client()
         try:
@@ -650,7 +671,12 @@ async def run(
             since = min(hour.observed_at for hour in waiting) - observation_date.AHEAD
             reports = await _read(http, wigos_id, since, now, pause)
         except wis2_replay.ReplayError as error:
-            failures["source"] = error.reason
+            # One kind for the reader, whatever way the source fails in.
+            unknown = [(hour, "source") for hour in waiting]
+            logger.info(
+                "eRegister network check could not read the source",
+                extra={"area": "eregister", "error_type": error.reason},
+            )
         else:
             verdicts = await asyncio.to_thread(_judge_all, waiting, reports)
             for hour, (verdict, other_sender) in zip(waiting, verdicts, strict=True):
@@ -659,7 +685,7 @@ async def run(
                 elif verdict == "not_seen":
                     missing.append((hour, other_sender))
                 else:
-                    failures[verdict] = verdict
+                    unknown.append((hour, verdict))
         finally:
             if client is None:
                 await http.aclose()
@@ -672,7 +698,8 @@ async def run(
         missing = [item for item in missing if item[0] in due]
         seen = [hour for hour in seen if hour in due]
 
-    for failure in failures.values():
+    failures = {kind for hour, kind in unknown if hour in due}
+    for failure in failures:
         logger.info(
             "eRegister network check could not look",
             extra={"area": "eregister", "error_type": failure},

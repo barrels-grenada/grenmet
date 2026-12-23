@@ -20,7 +20,7 @@ from src.feature_flags.models import FeatureFlag
 from src.hr import notifications as hr_notifications
 from src.hr.leave.schemas import LeaveRequestCreate
 from src.hr.leave.service import create_leave_request
-from src.hr.models import EmploymentRecord
+from src.hr.models import EmploymentRecord, EmploymentStatus, Organisation
 from src.hr.training.models import TrainingRecord
 from src.hr.workflow.models import (
     ApprovalActionLog,
@@ -47,6 +47,7 @@ from src.notifications.schemas import (
 )
 from src.organisations.models import OrganisationKind, PlatformOrganisation
 from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 from tests.factories import (
     assign_role,
     make_department,
@@ -703,21 +704,33 @@ async def test_training_expiry_reminds_once(db_async: AsyncSession) -> None:
     assert reminder.title.startswith("Fire warden expires on")
 
 
-async def test_overdue_approval_reminds_then_escalates(db_async: AsyncSession) -> None:
-    dept, requester, approver, hr_admin = await _leave_setup(db_async, "dept_ntf_late")
-    supervisor = await make_user(db_async)
-    await db_async.execute(
+async def _overdue_under(
+    db: AsyncSession,
+    supervisor: User,
+    requester: User,
+    approver: User,
+    department_id: str,
+) -> None:
+    """A request that has waited six days for ``approver``, who reports to ``supervisor``."""
+    await db.execute(
         update(EmploymentRecord)
         .where(EmploymentRecord.user_id == approver.id)
         .values(supervisor_id=supervisor.id)
     )
-    leave = await _submit_leave(db_async, requester, dept.id)
-    await db_async.execute(
+    leave = await _submit_leave(db, requester, department_id)
+    await db.execute(
         update(ApprovalActionLog)
         .where(ApprovalActionLog.workflow_instance_id == leave.workflow_instance_id)
         .values(created_at=utc_now() - timedelta(days=6))
     )
-    await db_async.commit()
+    await db.commit()
+
+
+async def test_overdue_approval_reminds_then_escalates(db_async: AsyncSession) -> None:
+    dept, requester, approver, hr_admin = await _leave_setup(db_async, "dept_ntf_late")
+    supervisor = await make_user(db_async)
+    await make_employee(db_async, user=supervisor, department_id=dept.id)
+    await _overdue_under(db_async, supervisor, requester, approver, dept.id)
 
     await hr_notifications.sweep_overdue_approvals(db_async)
     await db_async.commit()
@@ -732,6 +745,38 @@ async def test_overdue_approval_reminds_then_escalates(db_async: AsyncSession) -
     }
     # Idempotent: a second run the same day adds nothing.
     assert await hr_notifications.sweep_overdue_approvals(db_async) == 0
+
+
+@pytest.mark.parametrize("left", ["last day passed", "ended", "another organisation"])
+async def test_an_escalation_skips_a_supervisor_who_no_longer_works_there(
+    db_async: AsyncSession, left: str
+) -> None:
+    dept, requester, approver, hr_admin = await _leave_setup(db_async, "dept_ntf_left")
+    if left == "another organisation":
+        db_async.add(Organisation(id="elsewhere", name="Elsewhere", code="ELSE"))
+        await db_async.commit()
+        place = await make_department(db_async, organisation_id="elsewhere")
+    else:
+        place = dept
+    supervisor = await make_user(db_async)
+    employment = await make_employee(db_async, user=supervisor, department_id=place.id)
+    if left == "last day passed":
+        employment.end_date = local_today() - timedelta(days=1)
+    elif left == "ended":
+        employment.status = EmploymentStatus.TERMINATED
+    await _overdue_under(db_async, supervisor, requester, approver, dept.id)
+
+    await hr_notifications.sweep_overdue_approvals(db_async)
+    await db_async.commit()
+
+    assert await _inbox(db_async, supervisor) == []
+    # The approver and HR still hear about it, each with the message of this sweep.
+    assert "workflow.step_overdue" in {
+        n.event_key for n in await _inbox(db_async, approver)
+    }
+    assert "workflow.step_escalated" in {
+        n.event_key for n in await _inbox(db_async, hr_admin)
+    }
 
 
 # ── API ───────────────────────────────────────────────────────────────────────

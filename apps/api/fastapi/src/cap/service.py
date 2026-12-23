@@ -121,7 +121,6 @@ from src.cap.schemas import (
     CapInfoCreate,
     CapPublishAction,
     CapReferenceCreate,
-    CapReferencePublic,
     CapResourceCreate,
     CapReviewRecord,
     CapSnapshotPublic,
@@ -662,7 +661,6 @@ def _copy_payload(
     msg_type: CapMessageType,
     references: list[CapReferenceCreate],
     note: str | None,
-    headline_prefix: str,
 ) -> CapAlertCreate:
     """A new draft's input copied from ``public`` (timestamps already UTC-aware).
 
@@ -697,7 +695,7 @@ def _copy_payload(
                 onset=info.onset,
                 expires=info.expires,
                 sender_name=info.sender_name,
-                headline=f"{headline_prefix}{info.headline}",
+                headline=info.headline,
                 description=info.description,
                 instruction=info.instruction,
                 web=info.web,
@@ -744,31 +742,6 @@ def _copy_payload(
 DRILL_STATUSES = frozenset({CapStatus.EXERCISE, CapStatus.TEST})
 
 
-async def _references_to_copy(
-    *, session: AsyncSession, original: CapAlert, public: CapAlertPublic
-) -> list[CapReferencePublic]:
-    """What a copy refers to: every message that somebody chose, none that we added.
-
-    An Alert starts anew. An own Update or Cancel that went out also names the earlier
-    messages of the warning (``_earlier_messages``); what it replaced itself ended at the
-    instant it was published. When nothing did, it is older than that, or refers to
-    something else, and nothing was added to it.
-    """
-    if original.msg_type == CapMessageType.ALERT:
-        return []
-    if original.published_at is None or original.import_source is not None:
-        return public.references
-    ended = await session.scalars(
-        select(CapAlert.identifier).where(
-            CapAlert.identifier.in_([item.identifier for item in public.references]),
-            CapAlert.expired_at == original.published_at,
-        )
-    )
-    chosen = set(ended)
-    direct = [item for item in public.references if item.identifier in chosen]
-    return direct or public.references
-
-
 async def duplicate_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapAlertPublic:
@@ -793,17 +766,13 @@ async def duplicate_alert(
             status=public.status
             if public.status in DRILL_STATUSES
             else CapStatus.DRAFT,
-            msg_type=public.msg_type,
-            references=[
-                CapReferenceCreate(
-                    sender=item.sender, identifier=item.identifier, sent=item.sent
-                )
-                for item in await _references_to_copy(
-                    session=session, original=original, public=public
-                )
-            ],
-            note=public.note,
-            headline_prefix="Copy of ",
+            # A copy is a new warning. The desk cannot change the type or the
+            # references, so a copied Update or Cancel would withdraw the warning
+            # it names, or could never go out when that one has ended.
+            msg_type=CapMessageType.ALERT,
+            references=[],
+            # The note of a Cancel is the reason for that cancellation.
+            note=None if public.msg_type == CapMessageType.CANCEL else public.note,
         ),
     )
 
@@ -883,7 +852,6 @@ async def issue_update(
                 )
             ],
             note=None,
-            headline_prefix="",
         ),
     )
     _record_audit(

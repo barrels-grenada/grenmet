@@ -269,6 +269,8 @@ function savedLevelNote(form: AlertFormState, hasLevel: boolean) {
     : "This warning has no product or colour yet. Choose them before you save.";
 }
 
+const DRILL_STATUSES = new Set<AlertFields["status"]>(["Exercise", "Test"]);
+
 function DrillNotice({ status }: { status: AlertFields["status"] }) {
   return (
     <>
@@ -281,9 +283,10 @@ function DrillNotice({ status }: { status: AlertFields["status"] }) {
             Status: {status}. This is not a live warning
           </p>
           <p className="text-body-sm mt-1">
-            The public site labels this message as a drill and tells readers to
-            take no protective action. Set the status to Actual before issuing a
-            real warning.
+            {DRILL_STATUSES.has(status)
+              ? "The public site labels this message as a drill and tells readers to take no protective action."
+              : "No public page shows it."}{" "}
+            Set the status to Actual before issuing a real warning.
           </p>
         </div>
       )}

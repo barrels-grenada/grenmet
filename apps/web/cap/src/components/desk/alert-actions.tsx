@@ -33,6 +33,8 @@ import {
   CONTENT,
   EmergencyDialog,
   Fact,
+  goesPublic,
+  isPractice,
   StepDialog,
 } from "@/components/desk/publish-dialog";
 import { can, canAny, isEditable } from "@/lib/desk/allowed-actions";
@@ -118,15 +120,33 @@ async function emergencyPublish({
   };
 }
 
+/** What the desk says about a cancellation: only some of them reach the public. */
+function cancelWords(alert: CapAlertPublic) {
+  return goesPublic(alert)
+    ? {
+        description:
+          "This issues a public CAP Cancel message with your reason, retracting the published alert. It cannot be undone.",
+        done: "Cancelled. A public CAP Cancel message was issued for this alert.",
+        help: "Cancel issues a public CAP Cancel message retracting this alert, and your reason goes out with it.",
+        term: "Public reason",
+      }
+    : {
+        description:
+          "This issues a CAP Cancel message with your reason, retracting the published alert. It does not go to the public. It cannot be undone.",
+        done: "Cancelled. A CAP Cancel message was issued for this alert. It does not go to the public.",
+        help: "Cancel issues a CAP Cancel message retracting this alert, with your reason. It does not go to the public.",
+        term: "Reason",
+      };
+}
+
 const SIMPLE_ACTIONS = {
   cancel: {
     call: capCancelAlert,
-    message:
-      "Cancelled. A public CAP Cancel message was issued for this alert.",
+    message: (alert: CapAlertPublic) => cancelWords(alert).done,
   },
   expire: {
     call: capExpireAlert,
-    message: "Marked expired. No public message was sent.",
+    message: () => "Marked expired. No public message was sent.",
   },
 } as const;
 
@@ -151,7 +171,7 @@ async function performAction(
   }
   const simple = SIMPLE_ACTIONS[action];
   await simple.call({ path, body: { note } }).unwrap();
-  return { message: simple.message };
+  return { message: simple.message(context.alert) };
 }
 
 function FormatProblemNotice({ problem }: { readonly problem: string }) {
@@ -325,9 +345,8 @@ function WithdrawSection({
             ) : null}
           </div>
           <p className="text-body-sm text-muted-foreground">
-            Cancel issues a public CAP Cancel message retracting this alert, and
-            your reason goes out with it. Mark expired lets it lapse without any
-            new public message.
+            {cancelWords(alert).help} Mark expired lets it lapse without any new
+            public message.
           </p>
         </>
       ) : null}
@@ -439,9 +458,12 @@ function ColleagueReview({
 function EmergencySection({
   busy,
   onOpen,
+  otherWay,
 }: {
   readonly busy: boolean;
   readonly onOpen: OpenDialog;
+  /** Why this person may not need it: words only, the button always works. */
+  readonly otherWay: string;
 }) {
   return (
     <details className="border-destructive/50 rounded-lg border p-4">
@@ -452,6 +474,9 @@ function EmergencySection({
           it: it skips the approval, and your reason is kept in the audit
           history.
         </p>
+        {otherWay ? (
+          <p className="text-body-sm font-semibold">{otherWay}</p>
+        ) : null}
         <Button
           disabled={busy}
           onClick={(event) => onOpen("emergency", event)}
@@ -511,6 +536,73 @@ function stageFlags(alert: CapAlertPublic, permissions: DeskPermissions) {
   };
 }
 
+/**
+ * What to do instead of an emergency publish. "Normally above" only while that
+ * button works for this person.
+ */
+function insteadOfEmergency(
+  alert: CapAlertPublic,
+  choices: readonly StepChoice[],
+  blocked: string | null
+): string {
+  const offered = choices.some(
+    (choice) => choice.blocked === null && choice.steps.includes("publish")
+  );
+  const practice = isPractice(alert);
+  const words = [practice ? "Not needed for practice." : ""];
+  if (offered && blocked === null) {
+    words.push("You can publish normally above.");
+  } else if (practice && !offered) {
+    words.push("Practice can wait for a colleague.");
+  }
+  return words.filter(Boolean).join(" ");
+}
+
+/**
+ * Who has to act next, for a warning that waits for a colleague. The desk asks the
+ * approvers only about an Actual warning (`notify_review_requested` in the API).
+ */
+function NextStep({
+  alert,
+  permissions,
+  userId,
+}: {
+  readonly alert: CapAlertPublic;
+  readonly permissions: DeskPermissions;
+  readonly userId: string;
+}) {
+  const draft = alert.lifecycle_state === "DRAFT";
+  if (!(draft || alert.lifecycle_state === "SUBMITTED")) return null;
+  if (permissions.approve && !needsColleague(alert, userId)) return null;
+  if (draft && !permissions.submit) {
+    return (
+      <p>
+        Next: a colleague who can request review sends this warning for
+        approval.
+      </p>
+    );
+  }
+  if (alert.status === "Actual") {
+    return (
+      <p>
+        {draft
+          ? "Next: request review. Then a colleague who can approve opens this warning."
+          : "Next: a colleague who can approve opens this warning."}{" "}
+        Approvers on duty are asked; if none, all approvers.
+      </p>
+    );
+  }
+  return (
+    <p>
+      {draft
+        ? "Next: request review, then tell a colleague yourself."
+        : "Next: tell a colleague yourself."}{" "}
+      The desk sends no message for{" "}
+      {isPractice(alert) ? "practice" : `status ${alert.status}`}.
+    </p>
+  );
+}
+
 /** The normal road: the check, the steps this person can take, and the note. */
 function ReviewSection({
   alert,
@@ -552,6 +644,7 @@ function ReviewSection({
             You wrote or edited this warning, so a colleague must approve it.
           </p>
         ) : null}
+        <NextStep alert={alert} permissions={permissions} userId={userId} />
       </div>
       <AlertCheckResult check={check} />
       <StepButtons
@@ -663,8 +756,9 @@ export function AlertActions({
 
   function textFor(action: Action): string {
     if (action === "emergency") return emergencyReason.trim();
-    if (action === "cancel" || action === "expire")
-      return withdrawReason.trim();
+    if (action === "cancel") return withdrawReason.trim();
+    // A cancellation reason that was typed and given up is no part of this record.
+    if (action === "expire") return "";
     return note.trim();
   }
 
@@ -777,7 +871,15 @@ export function AlertActions({
       ) : null}
 
       {stage.emergencyOffered ? (
-        <EmergencySection busy={busy} onOpen={open} />
+        <EmergencySection
+          busy={busy}
+          onOpen={open}
+          otherWay={insteadOfEmergency(
+            alert,
+            stepChoices(alert, permissions, userId),
+            check.blocked
+          )}
+        />
       ) : null}
 
       {stage.withdrawable || updatable ? (
@@ -806,6 +908,7 @@ export function AlertActions({
       <EmergencyDialog
         alert={alert}
         finalFocus={finalFocus}
+        note={note.trim()}
         onClose={() => {
           setDialog(null);
           setEmergencyReason("");
@@ -818,7 +921,7 @@ export function AlertActions({
       />
       <Confirm
         action="Confirm cancellation"
-        description="This issues a public CAP Cancel message with your reason, retracting the published alert. It cannot be undone."
+        description={cancelWords(alert).description}
         finalFocus={finalFocus}
         onConfirm={() => run("cancel")}
         onOpenChange={(next) => setDialog(next ? "cancel" : null)}
@@ -826,7 +929,7 @@ export function AlertActions({
         title="Cancel this alert?"
       >
         <dl className="text-body-sm">
-          <Fact term="Public reason">{withdrawReason.trim()}</Fact>
+          <Fact term={cancelWords(alert).term}>{withdrawReason.trim()}</Fact>
         </dl>
       </Confirm>
       <Confirm

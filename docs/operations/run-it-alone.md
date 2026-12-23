@@ -356,10 +356,12 @@ Exercise.
    parish, **Expires**, description. **Save draft**. On production a new warning
    starts as **Actual**. Check Status before you save.
 3. On the alert page the check runs by itself. Press **Approve and publish**,
-   read the summary, tick **I have checked this warning**, then press **Approve
-   and publish now** (steps 3 to 8 of the acceptance sheet). You may approve your
-   own warning while the self-approval policy is on; a colleague reviews it
-   afterwards. When it is off, the page offers **Request review** instead.
+   read the summary, then: for practice press **Publish practice warning**; for a
+   real warning tick **This is real. …**, which names the level, areas and end, and
+   press **Publish real warning** (steps 3 to 8 of the acceptance sheet). You may
+   approve your own warning while the self-approval policy is on; a colleague
+   reviews it afterwards. When it is off, the page offers **Request review** instead
+   and says who acts next.
 4. Emergency only: open **Emergency**, press **Emergency publish**, write the
    reason and confirm. It needs `cap.alert.publish_emergency`
    (`cap-duty-supervisor`) and skips approval.

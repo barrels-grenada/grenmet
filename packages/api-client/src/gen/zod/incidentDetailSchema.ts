@@ -7,9 +7,12 @@ import * as z from "zod";
 import { incidentAttachmentPublicSchema } from "./incidentAttachmentPublicSchema.js";
 import { incidentCheckPublicSchema } from "./incidentCheckPublicSchema.js";
 import { incidentDamagePublicSchema } from "./incidentDamagePublicSchema.js";
+import { incidentKindSchema } from "./incidentKindSchema.js";
 import { incidentNotePublicSchema } from "./incidentNotePublicSchema.js";
 import { incidentPartyPublicSchema } from "./incidentPartyPublicSchema.js";
+import { incidentRecurrenceSchema } from "./incidentRecurrenceSchema.js";
 import { incidentResourcePublicSchema } from "./incidentResourcePublicSchema.js";
+import { incidentSeveritySchema } from "./incidentSeveritySchema.js";
 import { incidentStatusSchema } from "./incidentStatusSchema.js";
 import { incidentTimelinePublicSchema } from "./incidentTimelinePublicSchema.js";
 import { incidentWeatherSchema } from "./incidentWeatherSchema.js";
@@ -85,6 +88,27 @@ export const incidentDetailSchema = z.object({
    * Updated At
    */
   updated_at: z.iso.datetime(),
+  kind: z.union([incidentKindSchema, z.null().nullable()]).optional(),
+  severity: z.union([incidentSeveritySchema, z.null().nullable()]).optional(),
+  /**
+   * Immediate Causes
+   */
+  immediate_causes: z.union([z.string(), z.null().nullable()]).optional(),
+  recurrence: z
+    .union([incidentRecurrenceSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Report Due At
+   */
+  report_due_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Report Overdue
+   */
+  report_overdue: z.boolean().optional().default(false),
+  /**
+   * Reported Late
+   */
+  reported_late: z.boolean().optional().default(false),
   /**
    * Checks
    */
@@ -97,6 +121,12 @@ export const incidentDetailSchema = z.object({
    * Notes
    */
   notes: z.array(incidentNotePublicSchema),
+  department_comment: z
+    .union([incidentNotePublicSchema, z.null().nullable()])
+    .optional(),
+  safety_comment: z
+    .union([incidentNotePublicSchema, z.null().nullable()])
+    .optional(),
   /**
    * Attachments
    */

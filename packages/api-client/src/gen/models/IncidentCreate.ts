@@ -3,6 +3,10 @@
  * Do not edit manually.
  */
 
+import type { IncidentKind } from "./IncidentKind.js";
+import type { IncidentRecurrence } from "./IncidentRecurrence.js";
+import type { IncidentSeverity } from "./IncidentSeverity.js";
+
 export type IncidentCreate = {
   /**
    * @minLength 1
@@ -17,4 +21,8 @@ export type IncidentCreate = {
    * @default false
    */
   exercise?: boolean;
+  kind?: IncidentKind | null;
+  severity?: IncidentSeverity | null;
+  immediate_causes?: string | null;
+  recurrence?: IncidentRecurrence | null;
 };

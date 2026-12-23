@@ -1885,6 +1885,16 @@ export {
   useCasesCreateContributingFactor,
 } from "./useCasesCreateContributingFactor.js";
 export {
+  casesCreateHazardMutationKey,
+  casesCreateHazardMutationOptions,
+  useCasesCreateHazard,
+} from "./useCasesCreateHazard.js";
+export {
+  casesCreateHazardClassMutationKey,
+  casesCreateHazardClassMutationOptions,
+  useCasesCreateHazardClass,
+} from "./useCasesCreateHazardClass.js";
+export {
   casesCreateRiskAssessmentMutationKey,
   casesCreateRiskAssessmentMutationOptions,
   useCasesCreateRiskAssessment,
@@ -1895,6 +1905,12 @@ export {
   casesGetCaseQueryOptions,
   useCasesGetCase,
 } from "./useCasesGetCase.js";
+export type { CasesGetHazardQueryKey } from "./useCasesGetHazard.js";
+export {
+  casesGetHazardQueryKey,
+  casesGetHazardQueryOptions,
+  useCasesGetHazard,
+} from "./useCasesGetHazard.js";
 export type { CasesGetInvestigationQueryKey } from "./useCasesGetInvestigation.js";
 export {
   casesGetInvestigationQueryKey,
@@ -1919,11 +1935,38 @@ export {
   casesListContributingFactorsQueryOptions,
   useCasesListContributingFactors,
 } from "./useCasesListContributingFactors.js";
+export type { CasesListHazardClassesQueryKey } from "./useCasesListHazardClasses.js";
+export {
+  casesListHazardClassesQueryKey,
+  casesListHazardClassesQueryOptions,
+  useCasesListHazardClasses,
+} from "./useCasesListHazardClasses.js";
+export type { CasesListHazardsQueryKey } from "./useCasesListHazards.js";
+export {
+  casesListHazardsQueryKey,
+  casesListHazardsQueryOptions,
+  useCasesListHazards,
+} from "./useCasesListHazards.js";
+export {
+  casesReopenHazardMutationKey,
+  casesReopenHazardMutationOptions,
+  useCasesReopenHazard,
+} from "./useCasesReopenHazard.js";
+export {
+  casesRetireHazardMutationKey,
+  casesRetireHazardMutationOptions,
+  useCasesRetireHazard,
+} from "./useCasesRetireHazard.js";
 export {
   casesReturnInvestigationMutationKey,
   casesReturnInvestigationMutationOptions,
   useCasesReturnInvestigation,
 } from "./useCasesReturnInvestigation.js";
+export {
+  casesReviewHazardMutationKey,
+  casesReviewHazardMutationOptions,
+  useCasesReviewHazard,
+} from "./useCasesReviewHazard.js";
 export {
   casesSetRiskGridMutationKey,
   casesSetRiskGridMutationOptions,
@@ -1949,6 +1992,16 @@ export {
   casesUpdateContributingFactorMutationOptions,
   useCasesUpdateContributingFactor,
 } from "./useCasesUpdateContributingFactor.js";
+export {
+  casesUpdateHazardMutationKey,
+  casesUpdateHazardMutationOptions,
+  useCasesUpdateHazard,
+} from "./useCasesUpdateHazard.js";
+export {
+  casesUpdateHazardClassMutationKey,
+  casesUpdateHazardClassMutationOptions,
+  useCasesUpdateHazardClass,
+} from "./useCasesUpdateHazardClass.js";
 export {
   casesUpdateInvestigationMutationKey,
   casesUpdateInvestigationMutationOptions,
@@ -4087,6 +4140,11 @@ export {
   useIncidentsCreateDamage,
 } from "./useIncidentsCreateDamage.js";
 export {
+  incidentsCreateDepartmentCommentMutationKey,
+  incidentsCreateDepartmentCommentMutationOptions,
+  useIncidentsCreateDepartmentComment,
+} from "./useIncidentsCreateDepartmentComment.js";
+export {
   incidentsCreateIncidentMutationKey,
   incidentsCreateIncidentMutationOptions,
   useIncidentsCreateIncident,
@@ -4106,6 +4164,11 @@ export {
   incidentsCreateResourceMutationOptions,
   useIncidentsCreateResource,
 } from "./useIncidentsCreateResource.js";
+export {
+  incidentsCreateSafetyCommentMutationKey,
+  incidentsCreateSafetyCommentMutationOptions,
+  useIncidentsCreateSafetyComment,
+} from "./useIncidentsCreateSafetyComment.js";
 export {
   incidentsCreateTimelineEntryMutationKey,
   incidentsCreateTimelineEntryMutationOptions,

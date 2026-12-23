@@ -362,18 +362,28 @@ export { casesChangeCaseStatus } from "./clients/casesChangeCaseStatus.js";
 export { casesCreateAction } from "./clients/casesCreateAction.js";
 export { casesCreateCase } from "./clients/casesCreateCase.js";
 export { casesCreateContributingFactor } from "./clients/casesCreateContributingFactor.js";
+export { casesCreateHazard } from "./clients/casesCreateHazard.js";
+export { casesCreateHazardClass } from "./clients/casesCreateHazardClass.js";
 export { casesCreateRiskAssessment } from "./clients/casesCreateRiskAssessment.js";
 export { casesGetCase } from "./clients/casesGetCase.js";
+export { casesGetHazard } from "./clients/casesGetHazard.js";
 export { casesGetInvestigation } from "./clients/casesGetInvestigation.js";
 export { casesGetRiskGrid } from "./clients/casesGetRiskGrid.js";
 export { casesListCases } from "./clients/casesListCases.js";
 export { casesListContributingFactors } from "./clients/casesListContributingFactors.js";
+export { casesListHazardClasses } from "./clients/casesListHazardClasses.js";
+export { casesListHazards } from "./clients/casesListHazards.js";
+export { casesReopenHazard } from "./clients/casesReopenHazard.js";
+export { casesRetireHazard } from "./clients/casesRetireHazard.js";
 export { casesReturnInvestigation } from "./clients/casesReturnInvestigation.js";
+export { casesReviewHazard } from "./clients/casesReviewHazard.js";
 export { casesSetRiskGrid } from "./clients/casesSetRiskGrid.js";
 export { casesSubmitInvestigation } from "./clients/casesSubmitInvestigation.js";
 export { casesUpdateAction } from "./clients/casesUpdateAction.js";
 export { casesUpdateCase } from "./clients/casesUpdateCase.js";
 export { casesUpdateContributingFactor } from "./clients/casesUpdateContributingFactor.js";
+export { casesUpdateHazard } from "./clients/casesUpdateHazard.js";
+export { casesUpdateHazardClass } from "./clients/casesUpdateHazardClass.js";
 export { casesUpdateInvestigation } from "./clients/casesUpdateInvestigation.js";
 export { casesWaiveInvestigation } from "./clients/casesWaiveInvestigation.js";
 export { commerceListMyOrganisations } from "./clients/commerceListMyOrganisations.js";
@@ -767,10 +777,12 @@ export { incidentsCreateAttachment } from "./clients/incidentsCreateAttachment.j
 export { incidentsCreateCategory } from "./clients/incidentsCreateCategory.js";
 export { incidentsCreateChecklistItem } from "./clients/incidentsCreateChecklistItem.js";
 export { incidentsCreateDamage } from "./clients/incidentsCreateDamage.js";
+export { incidentsCreateDepartmentComment } from "./clients/incidentsCreateDepartmentComment.js";
 export { incidentsCreateIncident } from "./clients/incidentsCreateIncident.js";
 export { incidentsCreateNote } from "./clients/incidentsCreateNote.js";
 export { incidentsCreateParty } from "./clients/incidentsCreateParty.js";
 export { incidentsCreateResource } from "./clients/incidentsCreateResource.js";
+export { incidentsCreateSafetyComment } from "./clients/incidentsCreateSafetyComment.js";
 export { incidentsCreateTimelineEntry } from "./clients/incidentsCreateTimelineEntry.js";
 export { incidentsGetIncident } from "./clients/incidentsGetIncident.js";
 export { incidentsListCategories } from "./clients/incidentsListCategories.js";
@@ -3033,6 +3045,16 @@ export {
   useCasesCreateContributingFactor,
 } from "./hooks/useCasesCreateContributingFactor.js";
 export {
+  casesCreateHazardMutationKey,
+  casesCreateHazardMutationOptions,
+  useCasesCreateHazard,
+} from "./hooks/useCasesCreateHazard.js";
+export {
+  casesCreateHazardClassMutationKey,
+  casesCreateHazardClassMutationOptions,
+  useCasesCreateHazardClass,
+} from "./hooks/useCasesCreateHazardClass.js";
+export {
   casesCreateRiskAssessmentMutationKey,
   casesCreateRiskAssessmentMutationOptions,
   useCasesCreateRiskAssessment,
@@ -3043,6 +3065,12 @@ export {
   casesGetCaseQueryOptions,
   useCasesGetCase,
 } from "./hooks/useCasesGetCase.js";
+export type { CasesGetHazardQueryKey } from "./hooks/useCasesGetHazard.js";
+export {
+  casesGetHazardQueryKey,
+  casesGetHazardQueryOptions,
+  useCasesGetHazard,
+} from "./hooks/useCasesGetHazard.js";
 export type { CasesGetInvestigationQueryKey } from "./hooks/useCasesGetInvestigation.js";
 export {
   casesGetInvestigationQueryKey,
@@ -3067,11 +3095,38 @@ export {
   casesListContributingFactorsQueryOptions,
   useCasesListContributingFactors,
 } from "./hooks/useCasesListContributingFactors.js";
+export type { CasesListHazardClassesQueryKey } from "./hooks/useCasesListHazardClasses.js";
+export {
+  casesListHazardClassesQueryKey,
+  casesListHazardClassesQueryOptions,
+  useCasesListHazardClasses,
+} from "./hooks/useCasesListHazardClasses.js";
+export type { CasesListHazardsQueryKey } from "./hooks/useCasesListHazards.js";
+export {
+  casesListHazardsQueryKey,
+  casesListHazardsQueryOptions,
+  useCasesListHazards,
+} from "./hooks/useCasesListHazards.js";
+export {
+  casesReopenHazardMutationKey,
+  casesReopenHazardMutationOptions,
+  useCasesReopenHazard,
+} from "./hooks/useCasesReopenHazard.js";
+export {
+  casesRetireHazardMutationKey,
+  casesRetireHazardMutationOptions,
+  useCasesRetireHazard,
+} from "./hooks/useCasesRetireHazard.js";
 export {
   casesReturnInvestigationMutationKey,
   casesReturnInvestigationMutationOptions,
   useCasesReturnInvestigation,
 } from "./hooks/useCasesReturnInvestigation.js";
+export {
+  casesReviewHazardMutationKey,
+  casesReviewHazardMutationOptions,
+  useCasesReviewHazard,
+} from "./hooks/useCasesReviewHazard.js";
 export {
   casesSetRiskGridMutationKey,
   casesSetRiskGridMutationOptions,
@@ -3097,6 +3152,16 @@ export {
   casesUpdateContributingFactorMutationOptions,
   useCasesUpdateContributingFactor,
 } from "./hooks/useCasesUpdateContributingFactor.js";
+export {
+  casesUpdateHazardMutationKey,
+  casesUpdateHazardMutationOptions,
+  useCasesUpdateHazard,
+} from "./hooks/useCasesUpdateHazard.js";
+export {
+  casesUpdateHazardClassMutationKey,
+  casesUpdateHazardClassMutationOptions,
+  useCasesUpdateHazardClass,
+} from "./hooks/useCasesUpdateHazardClass.js";
 export {
   casesUpdateInvestigationMutationKey,
   casesUpdateInvestigationMutationOptions,
@@ -5235,6 +5300,11 @@ export {
   useIncidentsCreateDamage,
 } from "./hooks/useIncidentsCreateDamage.js";
 export {
+  incidentsCreateDepartmentCommentMutationKey,
+  incidentsCreateDepartmentCommentMutationOptions,
+  useIncidentsCreateDepartmentComment,
+} from "./hooks/useIncidentsCreateDepartmentComment.js";
+export {
   incidentsCreateIncidentMutationKey,
   incidentsCreateIncidentMutationOptions,
   useIncidentsCreateIncident,
@@ -5254,6 +5324,11 @@ export {
   incidentsCreateResourceMutationOptions,
   useIncidentsCreateResource,
 } from "./hooks/useIncidentsCreateResource.js";
+export {
+  incidentsCreateSafetyCommentMutationKey,
+  incidentsCreateSafetyCommentMutationOptions,
+  useIncidentsCreateSafetyComment,
+} from "./hooks/useIncidentsCreateSafetyComment.js";
 export {
   incidentsCreateTimelineEntryMutationKey,
   incidentsCreateTimelineEntryMutationOptions,
@@ -8111,6 +8186,22 @@ export type { GuidanceSource } from "./models/GuidanceSource.js";
 export type { GuidanceSystem } from "./models/GuidanceSystem.js";
 export type { GuidanceSystemPropertiesFeatureTypeEnum } from "./models/GuidanceSystemPropertiesFeatureTypeEnum.js";
 export { guidanceSystemPropertiesFeatureTypeEnum } from "./models/GuidanceSystemPropertiesFeatureTypeEnum.js";
+export type { HazardAssessmentKind } from "./models/HazardAssessmentKind.js";
+export { hazardAssessmentKind } from "./models/HazardAssessmentKind.js";
+export type { HazardAssessmentPublic } from "./models/HazardAssessmentPublic.js";
+export type { HazardClassCreate } from "./models/HazardClassCreate.js";
+export type { HazardClassPublic } from "./models/HazardClassPublic.js";
+export type { HazardClassUpdate } from "./models/HazardClassUpdate.js";
+export type { HazardCreate } from "./models/HazardCreate.js";
+export type { HazardDetail } from "./models/HazardDetail.js";
+export type { HazardPage } from "./models/HazardPage.js";
+export type { HazardPublic } from "./models/HazardPublic.js";
+export type { HazardReviewCreate } from "./models/HazardReviewCreate.js";
+export type { HazardRiskInput } from "./models/HazardRiskInput.js";
+export type { HazardStatus } from "./models/HazardStatus.js";
+export { hazardStatus } from "./models/HazardStatus.js";
+export type { HazardStatusReason } from "./models/HazardStatusReason.js";
+export type { HazardUpdate } from "./models/HazardUpdate.js";
 export type { HrDashboardPublic } from "./models/HrDashboardPublic.js";
 export type { HrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignmentsParametersSchemaEnum.js";
 export { hrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignmentsParametersSchemaEnum.js";
@@ -8141,11 +8232,16 @@ export type { IncidentChecklistItemPublic } from "./models/IncidentChecklistItem
 export type { IncidentChecklistItemUpdate } from "./models/IncidentChecklistItemUpdate.js";
 export type { IncidentCheckPublic } from "./models/IncidentCheckPublic.js";
 export type { IncidentCheckUpdate } from "./models/IncidentCheckUpdate.js";
+export type { IncidentCommentCreate } from "./models/IncidentCommentCreate.js";
 export type { IncidentCreate } from "./models/IncidentCreate.js";
 export type { IncidentDamageCreate } from "./models/IncidentDamageCreate.js";
 export type { IncidentDamagePublic } from "./models/IncidentDamagePublic.js";
 export type { IncidentDetail } from "./models/IncidentDetail.js";
+export type { IncidentKind } from "./models/IncidentKind.js";
+export { incidentKind } from "./models/IncidentKind.js";
 export type { IncidentNoteCreate } from "./models/IncidentNoteCreate.js";
+export type { IncidentNoteKind } from "./models/IncidentNoteKind.js";
+export { incidentNoteKind } from "./models/IncidentNoteKind.js";
 export type { IncidentNotePublic } from "./models/IncidentNotePublic.js";
 export type { IncidentPage } from "./models/IncidentPage.js";
 export type { IncidentPartyCreate } from "./models/IncidentPartyCreate.js";
@@ -8154,9 +8250,13 @@ export { incidentPartyKind } from "./models/IncidentPartyKind.js";
 export type { IncidentPartyPublic } from "./models/IncidentPartyPublic.js";
 export type { IncidentPartyUpdate } from "./models/IncidentPartyUpdate.js";
 export type { IncidentPublic } from "./models/IncidentPublic.js";
+export type { IncidentRecurrence } from "./models/IncidentRecurrence.js";
+export { incidentRecurrence } from "./models/IncidentRecurrence.js";
 export type { IncidentReopen } from "./models/IncidentReopen.js";
 export type { IncidentResourceCreate } from "./models/IncidentResourceCreate.js";
 export type { IncidentResourcePublic } from "./models/IncidentResourcePublic.js";
+export type { IncidentSeverity } from "./models/IncidentSeverity.js";
+export { incidentSeverity } from "./models/IncidentSeverity.js";
 export type { IncidentStatus } from "./models/IncidentStatus.js";
 export { incidentStatus } from "./models/IncidentStatus.js";
 export type { IncidentTimelineCreate } from "./models/IncidentTimelineCreate.js";
@@ -14042,6 +14142,38 @@ export {
   casesCreateContributingFactorStatus422Schema,
 } from "./zod/casesCreateContributingFactorSchema.js";
 export {
+  casesCreateHazardClassBodySchema,
+  casesCreateHazardClassErrorSchema,
+  casesCreateHazardClassHeadersSchema,
+  casesCreateHazardClassHeaderXBarrelsOrganisationSchema,
+  casesCreateHazardClassPathProgrammeSchema,
+  casesCreateHazardClassPathSchema,
+  casesCreateHazardClassResponseSchema,
+  casesCreateHazardClassStatus201Schema,
+  casesCreateHazardClassStatus400Schema,
+  casesCreateHazardClassStatus401Schema,
+  casesCreateHazardClassStatus403Schema,
+  casesCreateHazardClassStatus404Schema,
+  casesCreateHazardClassStatus409Schema,
+  casesCreateHazardClassStatus422Schema,
+} from "./zod/casesCreateHazardClassSchema.js";
+export {
+  casesCreateHazardBodySchema,
+  casesCreateHazardErrorSchema,
+  casesCreateHazardHeadersSchema,
+  casesCreateHazardHeaderXBarrelsOrganisationSchema,
+  casesCreateHazardPathProgrammeSchema,
+  casesCreateHazardPathSchema,
+  casesCreateHazardResponseSchema,
+  casesCreateHazardStatus201Schema,
+  casesCreateHazardStatus400Schema,
+  casesCreateHazardStatus401Schema,
+  casesCreateHazardStatus403Schema,
+  casesCreateHazardStatus404Schema,
+  casesCreateHazardStatus409Schema,
+  casesCreateHazardStatus422Schema,
+} from "./zod/casesCreateHazardSchema.js";
+export {
   casesCreateRiskAssessmentBodySchema,
   casesCreateRiskAssessmentErrorSchema,
   casesCreateRiskAssessmentHeadersSchema,
@@ -14073,6 +14205,21 @@ export {
   casesGetCaseStatus404Schema,
   casesGetCaseStatus422Schema,
 } from "./zod/casesGetCaseSchema.js";
+export {
+  casesGetHazardErrorSchema,
+  casesGetHazardHeadersSchema,
+  casesGetHazardHeaderXBarrelsOrganisationSchema,
+  casesGetHazardPathHazardIdSchema,
+  casesGetHazardPathProgrammeSchema,
+  casesGetHazardPathSchema,
+  casesGetHazardResponseSchema,
+  casesGetHazardStatus200Schema,
+  casesGetHazardStatus400Schema,
+  casesGetHazardStatus401Schema,
+  casesGetHazardStatus403Schema,
+  casesGetHazardStatus404Schema,
+  casesGetHazardStatus422Schema,
+} from "./zod/casesGetHazardSchema.js";
 export {
   casesGetInvestigationErrorSchema,
   casesGetInvestigationHeadersSchema,
@@ -14136,6 +14283,75 @@ export {
   casesListContributingFactorsStatus422Schema,
 } from "./zod/casesListContributingFactorsSchema.js";
 export {
+  casesListHazardClassesErrorSchema,
+  casesListHazardClassesHeadersSchema,
+  casesListHazardClassesHeaderXBarrelsOrganisationSchema,
+  casesListHazardClassesPathProgrammeSchema,
+  casesListHazardClassesPathSchema,
+  casesListHazardClassesResponseSchema,
+  casesListHazardClassesStatus200Schema,
+  casesListHazardClassesStatus400Schema,
+  casesListHazardClassesStatus401Schema,
+  casesListHazardClassesStatus403Schema,
+  casesListHazardClassesStatus404Schema,
+  casesListHazardClassesStatus422Schema,
+} from "./zod/casesListHazardClassesSchema.js";
+export {
+  casesListHazardsErrorSchema,
+  casesListHazardsHeadersSchema,
+  casesListHazardsHeaderXBarrelsOrganisationSchema,
+  casesListHazardsPathProgrammeSchema,
+  casesListHazardsPathSchema,
+  casesListHazardsQueryBandSchema,
+  casesListHazardsQueryClassIdSchema,
+  casesListHazardsQueryPageSchema,
+  casesListHazardsQueryQSchema,
+  casesListHazardsQuerySchema,
+  casesListHazardsQuerySizeSchema,
+  casesListHazardsQueryStatusSchema,
+  casesListHazardsResponseSchema,
+  casesListHazardsStatus200Schema,
+  casesListHazardsStatus400Schema,
+  casesListHazardsStatus401Schema,
+  casesListHazardsStatus403Schema,
+  casesListHazardsStatus404Schema,
+  casesListHazardsStatus422Schema,
+} from "./zod/casesListHazardsSchema.js";
+export {
+  casesReopenHazardBodySchema,
+  casesReopenHazardErrorSchema,
+  casesReopenHazardHeadersSchema,
+  casesReopenHazardHeaderXBarrelsOrganisationSchema,
+  casesReopenHazardPathHazardIdSchema,
+  casesReopenHazardPathProgrammeSchema,
+  casesReopenHazardPathSchema,
+  casesReopenHazardResponseSchema,
+  casesReopenHazardStatus200Schema,
+  casesReopenHazardStatus400Schema,
+  casesReopenHazardStatus401Schema,
+  casesReopenHazardStatus403Schema,
+  casesReopenHazardStatus404Schema,
+  casesReopenHazardStatus409Schema,
+  casesReopenHazardStatus422Schema,
+} from "./zod/casesReopenHazardSchema.js";
+export {
+  casesRetireHazardBodySchema,
+  casesRetireHazardErrorSchema,
+  casesRetireHazardHeadersSchema,
+  casesRetireHazardHeaderXBarrelsOrganisationSchema,
+  casesRetireHazardPathHazardIdSchema,
+  casesRetireHazardPathProgrammeSchema,
+  casesRetireHazardPathSchema,
+  casesRetireHazardResponseSchema,
+  casesRetireHazardStatus200Schema,
+  casesRetireHazardStatus400Schema,
+  casesRetireHazardStatus401Schema,
+  casesRetireHazardStatus403Schema,
+  casesRetireHazardStatus404Schema,
+  casesRetireHazardStatus409Schema,
+  casesRetireHazardStatus422Schema,
+} from "./zod/casesRetireHazardSchema.js";
+export {
   casesReturnInvestigationBodySchema,
   casesReturnInvestigationErrorSchema,
   casesReturnInvestigationHeadersSchema,
@@ -14152,6 +14368,23 @@ export {
   casesReturnInvestigationStatus409Schema,
   casesReturnInvestigationStatus422Schema,
 } from "./zod/casesReturnInvestigationSchema.js";
+export {
+  casesReviewHazardBodySchema,
+  casesReviewHazardErrorSchema,
+  casesReviewHazardHeadersSchema,
+  casesReviewHazardHeaderXBarrelsOrganisationSchema,
+  casesReviewHazardPathHazardIdSchema,
+  casesReviewHazardPathProgrammeSchema,
+  casesReviewHazardPathSchema,
+  casesReviewHazardResponseSchema,
+  casesReviewHazardStatus201Schema,
+  casesReviewHazardStatus400Schema,
+  casesReviewHazardStatus401Schema,
+  casesReviewHazardStatus403Schema,
+  casesReviewHazardStatus404Schema,
+  casesReviewHazardStatus409Schema,
+  casesReviewHazardStatus422Schema,
+} from "./zod/casesReviewHazardSchema.js";
 export {
   casesSetRiskGridBodySchema,
   casesSetRiskGridErrorSchema,
@@ -14236,6 +14469,40 @@ export {
   casesUpdateContributingFactorStatus409Schema,
   casesUpdateContributingFactorStatus422Schema,
 } from "./zod/casesUpdateContributingFactorSchema.js";
+export {
+  casesUpdateHazardClassBodySchema,
+  casesUpdateHazardClassErrorSchema,
+  casesUpdateHazardClassHeadersSchema,
+  casesUpdateHazardClassHeaderXBarrelsOrganisationSchema,
+  casesUpdateHazardClassPathClassIdSchema,
+  casesUpdateHazardClassPathProgrammeSchema,
+  casesUpdateHazardClassPathSchema,
+  casesUpdateHazardClassResponseSchema,
+  casesUpdateHazardClassStatus200Schema,
+  casesUpdateHazardClassStatus400Schema,
+  casesUpdateHazardClassStatus401Schema,
+  casesUpdateHazardClassStatus403Schema,
+  casesUpdateHazardClassStatus404Schema,
+  casesUpdateHazardClassStatus409Schema,
+  casesUpdateHazardClassStatus422Schema,
+} from "./zod/casesUpdateHazardClassSchema.js";
+export {
+  casesUpdateHazardBodySchema,
+  casesUpdateHazardErrorSchema,
+  casesUpdateHazardHeadersSchema,
+  casesUpdateHazardHeaderXBarrelsOrganisationSchema,
+  casesUpdateHazardPathHazardIdSchema,
+  casesUpdateHazardPathProgrammeSchema,
+  casesUpdateHazardPathSchema,
+  casesUpdateHazardResponseSchema,
+  casesUpdateHazardStatus200Schema,
+  casesUpdateHazardStatus400Schema,
+  casesUpdateHazardStatus401Schema,
+  casesUpdateHazardStatus403Schema,
+  casesUpdateHazardStatus404Schema,
+  casesUpdateHazardStatus409Schema,
+  casesUpdateHazardStatus422Schema,
+} from "./zod/casesUpdateHazardSchema.js";
 export {
   casesUpdateInvestigationBodySchema,
   casesUpdateInvestigationErrorSchema,
@@ -16805,6 +17072,20 @@ export { guidancePointPublicSchema } from "./zod/guidancePointPublicSchema.js";
 export { guidanceSourceSchema } from "./zod/guidanceSourceSchema.js";
 export { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./zod/guidanceSystemPropertiesFeatureTypeEnumSchema.js";
 export { guidanceSystemSchema } from "./zod/guidanceSystemSchema.js";
+export { hazardAssessmentKindSchema } from "./zod/hazardAssessmentKindSchema.js";
+export { hazardAssessmentPublicSchema } from "./zod/hazardAssessmentPublicSchema.js";
+export { hazardClassCreateSchema } from "./zod/hazardClassCreateSchema.js";
+export { hazardClassPublicSchema } from "./zod/hazardClassPublicSchema.js";
+export { hazardClassUpdateSchema } from "./zod/hazardClassUpdateSchema.js";
+export { hazardCreateSchema } from "./zod/hazardCreateSchema.js";
+export { hazardDetailSchema } from "./zod/hazardDetailSchema.js";
+export { hazardPageSchema } from "./zod/hazardPageSchema.js";
+export { hazardPublicSchema } from "./zod/hazardPublicSchema.js";
+export { hazardReviewCreateSchema } from "./zod/hazardReviewCreateSchema.js";
+export { hazardRiskInputSchema } from "./zod/hazardRiskInputSchema.js";
+export { hazardStatusReasonSchema } from "./zod/hazardStatusReasonSchema.js";
+export { hazardStatusSchema } from "./zod/hazardStatusSchema.js";
+export { hazardUpdateSchema } from "./zod/hazardUpdateSchema.js";
 export {
   hrActionLeaveRequestBodySchema,
   hrActionLeaveRequestErrorSchema,
@@ -19317,11 +19598,14 @@ export { incidentChecklistItemPublicSchema } from "./zod/incidentChecklistItemPu
 export { incidentChecklistItemUpdateSchema } from "./zod/incidentChecklistItemUpdateSchema.js";
 export { incidentCheckPublicSchema } from "./zod/incidentCheckPublicSchema.js";
 export { incidentCheckUpdateSchema } from "./zod/incidentCheckUpdateSchema.js";
+export { incidentCommentCreateSchema } from "./zod/incidentCommentCreateSchema.js";
 export { incidentCreateSchema } from "./zod/incidentCreateSchema.js";
 export { incidentDamageCreateSchema } from "./zod/incidentDamageCreateSchema.js";
 export { incidentDamagePublicSchema } from "./zod/incidentDamagePublicSchema.js";
 export { incidentDetailSchema } from "./zod/incidentDetailSchema.js";
+export { incidentKindSchema } from "./zod/incidentKindSchema.js";
 export { incidentNoteCreateSchema } from "./zod/incidentNoteCreateSchema.js";
+export { incidentNoteKindSchema } from "./zod/incidentNoteKindSchema.js";
 export { incidentNotePublicSchema } from "./zod/incidentNotePublicSchema.js";
 export { incidentPageSchema } from "./zod/incidentPageSchema.js";
 export { incidentPartyCreateSchema } from "./zod/incidentPartyCreateSchema.js";
@@ -19329,9 +19613,11 @@ export { incidentPartyKindSchema } from "./zod/incidentPartyKindSchema.js";
 export { incidentPartyPublicSchema } from "./zod/incidentPartyPublicSchema.js";
 export { incidentPartyUpdateSchema } from "./zod/incidentPartyUpdateSchema.js";
 export { incidentPublicSchema } from "./zod/incidentPublicSchema.js";
+export { incidentRecurrenceSchema } from "./zod/incidentRecurrenceSchema.js";
 export { incidentReopenSchema } from "./zod/incidentReopenSchema.js";
 export { incidentResourceCreateSchema } from "./zod/incidentResourceCreateSchema.js";
 export { incidentResourcePublicSchema } from "./zod/incidentResourcePublicSchema.js";
+export { incidentSeveritySchema } from "./zod/incidentSeveritySchema.js";
 export { incidentStatusSchema } from "./zod/incidentStatusSchema.js";
 export {
   incidentsCloseIncidentErrorSchema,
@@ -19411,6 +19697,22 @@ export {
   incidentsCreateDamageStatus422Schema,
 } from "./zod/incidentsCreateDamageSchema.js";
 export {
+  incidentsCreateDepartmentCommentBodySchema,
+  incidentsCreateDepartmentCommentErrorSchema,
+  incidentsCreateDepartmentCommentHeadersSchema,
+  incidentsCreateDepartmentCommentHeaderXBarrelsOrganisationSchema,
+  incidentsCreateDepartmentCommentPathIncidentIdSchema,
+  incidentsCreateDepartmentCommentPathSchema,
+  incidentsCreateDepartmentCommentResponseSchema,
+  incidentsCreateDepartmentCommentStatus201Schema,
+  incidentsCreateDepartmentCommentStatus400Schema,
+  incidentsCreateDepartmentCommentStatus401Schema,
+  incidentsCreateDepartmentCommentStatus403Schema,
+  incidentsCreateDepartmentCommentStatus404Schema,
+  incidentsCreateDepartmentCommentStatus409Schema,
+  incidentsCreateDepartmentCommentStatus422Schema,
+} from "./zod/incidentsCreateDepartmentCommentSchema.js";
+export {
   incidentsCreateIncidentBodySchema,
   incidentsCreateIncidentErrorSchema,
   incidentsCreateIncidentHeadersSchema,
@@ -19473,6 +19775,22 @@ export {
   incidentsCreateResourceStatus422Schema,
 } from "./zod/incidentsCreateResourceSchema.js";
 export {
+  incidentsCreateSafetyCommentBodySchema,
+  incidentsCreateSafetyCommentErrorSchema,
+  incidentsCreateSafetyCommentHeadersSchema,
+  incidentsCreateSafetyCommentHeaderXBarrelsOrganisationSchema,
+  incidentsCreateSafetyCommentPathIncidentIdSchema,
+  incidentsCreateSafetyCommentPathSchema,
+  incidentsCreateSafetyCommentResponseSchema,
+  incidentsCreateSafetyCommentStatus201Schema,
+  incidentsCreateSafetyCommentStatus400Schema,
+  incidentsCreateSafetyCommentStatus401Schema,
+  incidentsCreateSafetyCommentStatus403Schema,
+  incidentsCreateSafetyCommentStatus404Schema,
+  incidentsCreateSafetyCommentStatus409Schema,
+  incidentsCreateSafetyCommentStatus422Schema,
+} from "./zod/incidentsCreateSafetyCommentSchema.js";
+export {
   incidentsCreateTimelineEntryBodySchema,
   incidentsCreateTimelineEntryErrorSchema,
   incidentsCreateTimelineEntryHeadersSchema,
@@ -19522,9 +19840,12 @@ export {
   incidentsListIncidentsHeaderXBarrelsOrganisationSchema,
   incidentsListIncidentsQueryCategoryIdSchema,
   incidentsListIncidentsQueryExerciseSchema,
+  incidentsListIncidentsQueryKindSchema,
   incidentsListIncidentsQueryPageSchema,
   incidentsListIncidentsQueryQSchema,
+  incidentsListIncidentsQueryReportOverdueSchema,
   incidentsListIncidentsQuerySchema,
+  incidentsListIncidentsQuerySeveritySchema,
   incidentsListIncidentsQuerySizeSchema,
   incidentsListIncidentsQueryStatusSchema,
   incidentsListIncidentsResponseSchema,

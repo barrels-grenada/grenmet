@@ -117,6 +117,19 @@ One record per significant occurrence, from first report to manager review.
   apart from **notes** (detail, correspondence, photos). Private notes.
 - Sections for persons involved, witnesses, damage, resources and the weather
   at the time (from Met Service observations, a Grenmet advantage).
+- The report's classification, all optional: kind (near miss, incident,
+  accident), severity (no harm to fatal), the immediate causes and how likely
+  it is to recur. The list filters by kind and severity.
+- For an injured person, the treatment given and who gave it: health data,
+  shown only with the private key, like the injury notes.
+- Two comments, one of the department and one of the safety office, each with
+  its own permission; a later comment stands above the earlier, which stay
+  readable. Corrective actions with an owner and a date live in the case made
+  from the incident, not on the incident.
+- The report is due at the safety office within 48 hours of the occurrence:
+  the answer says when, whether it is overdue (still a draft) and whether it
+  was handed over late. A late entry is accepted, not refused; an exercise has
+  no due time. The list filters by `report_overdue`.
 - Start a work order or a safety case from the incident; link several
   incidents to one case.
 - Public report form (no sign-in, protected by the Cloudflare Turnstile bot check) and QR codes. Exercises use the

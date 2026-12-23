@@ -7,8 +7,8 @@ import type { IncidentAffiliation } from "./IncidentAffiliation.js";
 import type { IncidentPartyKind } from "./IncidentPartyKind.js";
 
 /**
- * @description ``contact_*``, ``injury_notes`` and ``statement`` are null unless the viewer
- * holds ``incidents.incidents.private``.
+ * @description ``contact_*``, ``injury_notes``, ``treatment``, ``treated_by`` and
+ * ``statement`` are null unless the viewer holds ``incidents.incidents.private``.
  */
 export type IncidentPartyPublic = {
   id: string;
@@ -29,4 +29,6 @@ export type IncidentPartyPublic = {
    * Format: `date-time`
    */
   updated_at: string;
+  treatment?: string | null;
+  treated_by?: string | null;
 };

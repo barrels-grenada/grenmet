@@ -97,15 +97,27 @@ it("rejects invalid inputs without a request", async () => {
   expect(fetcher).not.toHaveBeenCalled();
 });
 
+it("marks a refusal of the saved products, for 401 as well as 403", async () => {
+  fetcher.mockResolvedValueOnce(
+    Response.json({ detail: "Sign in again" }, { status: 401 })
+  );
+  expect((await loadProductsAction()).refused).toBe(true);
+});
+
 it("says why somebody may not see the saved products, instead of asking to try again", async () => {
   const detail = "You need an eligible staff grade for weather products";
   fetcher.mockResolvedValueOnce(Response.json({ detail }, { status: 403 }));
-  expect(await loadProductsAction()).toEqual({ error: detail, ok: false });
+  expect(await loadProductsAction()).toEqual({
+    error: detail,
+    ok: false,
+    refused: true,
+  });
   expect(reportError).not.toHaveBeenCalled();
   fetcher.mockResolvedValueOnce(Response.json({ detail }, { status: 503 }));
   expect(await loadProductsAction()).toEqual({
     error: "Could not load saved products. Try again.",
     ok: false,
+    refused: false,
   });
   expect(reportError).toHaveBeenCalledOnce();
 });

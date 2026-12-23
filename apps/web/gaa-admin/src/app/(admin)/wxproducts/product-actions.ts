@@ -143,14 +143,26 @@ export async function loadProductsAction(
 ) {
   try {
     if (kind !== undefined && !isProductKind(kind))
-      return { ok: false as const, error: "Unknown product type" };
+      return {
+        ok: false as const,
+        refused: false as const,
+        error: "Unknown product type",
+      };
     if (
       issueDate !== undefined &&
       !z.string().date().safeParse(issueDate).success
     )
-      return { ok: false as const, error: "Select a valid issue date" };
+      return {
+        ok: false as const,
+        refused: false as const,
+        error: "Select a valid issue date",
+      };
     if (!Number.isSafeInteger(offset) || offset < 0)
-      return { ok: false as const, error: "Invalid archive page" };
+      return {
+        ok: false as const,
+        refused: false as const,
+        error: "Invalid archive page",
+      };
     const query = new URLSearchParams({ limit: "50", offset: String(offset) });
     if (kind !== undefined) query.set("kind", kind);
     if (issueDate !== undefined) query.set("issue_date", issueDate);
@@ -160,11 +172,19 @@ export async function loadProductsAction(
     return { ok: true as const, products: products.map(toUiStoredProduct) };
   } catch (error) {
     // Trying again does not help somebody who may not see them.
-    if (error instanceof ProductApiError && error.status === 403)
-      return { ok: false as const, error: error.message };
+    if (
+      error instanceof ProductApiError &&
+      (error.status === 401 || error.status === 403)
+    )
+      return {
+        ok: false as const,
+        refused: true as const,
+        error: error.message,
+      };
     reportError(error, "wxproducts");
     return {
       ok: false as const,
+      refused: false as const,
       error: "Could not load saved products. Try again.",
     };
   }

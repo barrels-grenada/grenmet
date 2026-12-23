@@ -1444,8 +1444,14 @@ export function ProductDesk({
         if (result.ok) {
           setProducts(result.products);
           if (archivePage === 0) setNewest(result.products);
-        } else {
+        } else if (result.refused) {
+          // Access has ended: nothing that was read stays on the screen.
           setProducts([]);
+          setNewest(null);
+          setSelected(null);
+          setLoadError(result.error);
+        } else {
+          // Any other failure keeps what was read, with the warning.
           setLoadError(result.error);
         }
         setLoading(false);

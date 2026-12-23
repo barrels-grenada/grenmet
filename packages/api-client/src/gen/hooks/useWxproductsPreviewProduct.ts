@@ -59,7 +59,9 @@ export function wxproductsPreviewProductMutationOptions<TContext = unknown>(
   const mutationKey = wxproductsPreviewProductMutationKey();
   return mutationOptions<
     WxproductsPreviewProductStatus200,
-    ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
+    ResponseErrorConfig<
+      AuthoringError | AuthoringError | AuthoringError | AuthoringError
+    >,
     WxproductsPreviewProductOptions,
     TContext
   >({
@@ -83,7 +85,9 @@ export function useWxproductsPreviewProduct<TContext>(
   options: {
     mutation?: UseMutationOptions<
       WxproductsPreviewProductStatus200,
-      ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
+      ResponseErrorConfig<
+        AuthoringError | AuthoringError | AuthoringError | AuthoringError
+      >,
       WxproductsPreviewProductOptions,
       TContext
     > & { client?: QueryClient };
@@ -110,14 +114,18 @@ export function useWxproductsPreviewProduct<TContext>(
     config
   ) as UseMutationOptions<
     WxproductsPreviewProductStatus200,
-    ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
+    ResponseErrorConfig<
+      AuthoringError | AuthoringError | AuthoringError | AuthoringError
+    >,
     WxproductsPreviewProductOptions,
     TContext
   >;
 
   return useMutation<
     WxproductsPreviewProductStatus200,
-    ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
+    ResponseErrorConfig<
+      AuthoringError | AuthoringError | AuthoringError | AuthoringError
+    >,
     WxproductsPreviewProductOptions,
     TContext
   >(
@@ -129,7 +137,9 @@ export function useWxproductsPreviewProduct<TContext>(
     queryClient
   ) as UseMutationResult<
     WxproductsPreviewProductStatus200,
-    ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
+    ResponseErrorConfig<
+      AuthoringError | AuthoringError | AuthoringError | AuthoringError
+    >,
     WxproductsPreviewProductOptions,
     TContext
   >;

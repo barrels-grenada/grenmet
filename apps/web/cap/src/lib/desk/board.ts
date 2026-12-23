@@ -1,10 +1,18 @@
-import type { CapAlertPublic, CapLifecycleState } from "@barrelsgd/api-client";
+import type {
+  CapAlertPublic,
+  CapInfoPublic,
+  CapLifecycleState,
+} from "@barrelsgd/api-client";
 import type { WarningLevel } from "@barrelsgd/gms/warning-levels";
 import {
-  severityLevel,
   WARNING_LEVEL_COLOUR_NAME,
   WARNING_LEVEL_LABEL,
 } from "@barrelsgd/gms/warning-levels";
+import {
+  hasEnded as partHasEnded,
+  partLevel,
+  partToTell,
+} from "@barrelsgd/gms/warning-parts";
 import type { BoardSection, CardMark } from "./board-filter";
 import { grenadaTime } from "./board-time";
 
@@ -251,21 +259,32 @@ export interface CardSeverity {
   readonly words: string;
 }
 
-/** The issued colour and its words for a card; never a colour without words. */
-export function cardSeverity(alert: CapAlertPublic): CardSeverity {
-  return severityWords(alert.info?.[0]?.severity);
+/**
+ * The issued colour and its words for a card; never a colour without words. The card
+ * carries the headline of the first part. When that one is an All Clear, the card also
+ * says that another part still warns: one that is not over, as the public pages tell it.
+ */
+export function cardSeverity(
+  alert: CapAlertPublic,
+  now = new Date()
+): CardSeverity {
+  const parts = alert.info ?? [];
+  const first = levelWords(parts[0]);
+  if (first.level !== "all-clear") return first;
+  const warns = partToTell(
+    parts.filter((part) => !partHasEnded(part, now)),
+    now
+  );
+  if (!warns || partLevel(warns) === "all-clear") return first;
+  const { level, words } = levelWords(warns);
+  return { level, words: `${first.words}; another part: ${words}` };
 }
 
-/** The colour and words for one CAP severity (one part of a warning). */
-export function severityWords(severity: string | undefined): CardSeverity {
-  const level = severityLevel(
-    severity === "Extreme" ||
-      severity === "Severe" ||
-      severity === "Moderate" ||
-      severity === "Minor"
-      ? severity
-      : "Unknown"
-  );
+/** The colour and words for one part of a warning, as the public pages name it. */
+export function levelWords(
+  part: Pick<CapInfoPublic, "response_types" | "severity"> | undefined
+): CardSeverity {
+  const level = partLevel(part ?? {});
   const colour = WARNING_LEVEL_COLOUR_NAME[level];
   const label = WARNING_LEVEL_LABEL[level];
   return { level, words: colour ? `${colour} · ${label}` : label };

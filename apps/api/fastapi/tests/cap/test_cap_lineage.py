@@ -864,6 +864,60 @@ async def test_a_copy_of_a_message_in_preparation_leaves_the_warning_in_force(
     assert copy.note == (None if kind == CapMessageType.CANCEL else "Made-up reason.")
 
 
+@pytest.mark.parametrize(
+    ("hours", "copied"),
+    [
+        ((-3, -2, -1), (None, None, None)),
+        ((-3, 2, 4), (None, 2, 4)),
+    ],
+    ids=["over", "running"],
+)
+async def test_a_copy_keeps_only_the_times_that_are_still_to_come(
+    db_async: AsyncSession,
+    hours: tuple[int, int, int],
+    copied: tuple[int | None, ...],
+) -> None:
+    """The times of a warning that is over are not those of the next one. An Update goes
+    on with the same warning, so it keeps them all, and both keep the headline. The desk
+    cannot edit a second text: its times stay, or the copy could never go out."""
+    user = await make_user(db_async, superuser=True)
+    # As the service gives them: UTC without a zone.
+    now = datetime.now(UTC).replace(microsecond=0, tzinfo=None)
+    first = _VALID_PAYLOAD_DICT["info"][0]
+    warning, _ = await publish_new(db_async, user, info=[first, first])
+
+    def at(hour: int | None) -> datetime | None:
+        return None if hour is None else now + timedelta(hours=hour)
+
+    start, onset, end = (now + timedelta(hours=hour) for hour in hours)
+    # As it is some hours later: nothing that has ended can be published.
+    await db_async.execute(
+        update_rows(CapInfo)
+        .where(CapInfo.id.in_([info.id for info in warning.info]))
+        .values(effective=start, onset=onset, expires=end)
+    )
+    await db_async.commit()
+
+    copy = await cap_service.duplicate_alert(
+        session=db_async, current_user=user, alert_id=warning.id
+    )
+    update, _ = await cap_service.issue_update(
+        session=db_async, current_user=user, alert_id=warning.id
+    )
+
+    def times(alert: CapAlertPublic) -> list[tuple[datetime | None, ...]]:
+        return [(info.effective, info.onset, info.expires) for info in alert.info]
+
+    whole = (start, onset, end)
+    assert times(copy) == [tuple(at(hour) for hour in copied), whole]
+    assert times(update) == [whole, whole]
+    assert (
+        [info.headline for info in copy.info]
+        == [info.headline for info in update.info]
+        == [first["headline"]] * 2
+    )
+
+
 async def test_a_copy_names_no_incident_and_an_update_keeps_it(
     db_async: AsyncSession,
 ) -> None:

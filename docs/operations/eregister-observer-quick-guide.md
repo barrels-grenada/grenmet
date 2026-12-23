@@ -123,6 +123,8 @@ This guide names no person and no contact: your GMS lead gives you those.
   works only on a draft or an entry awaiting QC, not on an approved one; to undo an
   approved entry, Reopen it first or correct it. Rejected entries are never sent or
   shown publicly. Nothing is deleted.
+- If somebody rejected the entry while you had it open, the form says so and saves nothing. Ask why
+  first. Save again only if your values are right: that makes a new entry.
 - Never retype an hour to hide a mistake: correct it, so the trail is honest.
 
 ## If something does not work

@@ -339,7 +339,8 @@ async def validate_synop_observation(
         "exists per station, time and kind: saving again as the observer of an "
         "unsent draft updates it in place (`200`); any other existing live "
         "observation is `409` (use the correct endpoint), and so is one that is "
-        "not what `expect_empty` or `updated_at` says you saw. Requires "
+        "not what `expect_empty` or `updated_at` says you saw, or that was "
+        "rejected since. Requires "
         "`eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP "
         "shows on the public weather site only once it is accepted."
     ),
@@ -351,7 +352,7 @@ async def validate_synop_observation(
         },
         409: {
             "model": ApiError,
-            "description": "A live observation for this station and time exists",
+            "description": "A live observation for this station and time exists, or the one you saw no longer stands",
         },
         **SYNOP_REFUSED,
     },
@@ -371,7 +372,7 @@ async def create_register_observation(
     updated_at: Annotated[
         AwareDatetime | None,
         Query(
-            description="`updated_at` of your own draft as you saw it. When it changed since, the save is refused with 409."
+            description="`updated_at` of your own draft, exactly as you received it. When it changed or was rejected since, the save is refused with 409."
         ),
     ] = None,
 ) -> RegisterObservationRead:
@@ -434,7 +435,7 @@ async def correct_register_observation(
     updated_at: Annotated[
         AwareDatetime | None,
         Query(
-            description="`updated_at` of the observation you chose to replace. When it changed since, the correction is refused with 409."
+            description="`updated_at` of the observation you chose to replace, exactly as you received it. When it changed since, the correction is refused with 409."
         ),
     ] = None,
 ) -> RegisterObservationRead:

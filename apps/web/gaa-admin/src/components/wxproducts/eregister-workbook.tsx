@@ -33,7 +33,13 @@ interface Station {
 type ValidationIssue = SynopValidationIssue;
 type Status = "idle" | "checking" | "valid" | "invalid" | "error";
 /** "unchanged": the hour is already approved with these values; nothing was saved. */
-type SaveStatus = "idle" | "saving" | "saved" | "unchanged" | "error";
+export type SaveStatus =
+  | "idle"
+  | "saving"
+  | "saved"
+  | "unchanged"
+  | "rejected"
+  | "error";
 
 /** Save and approve in one step; notes (warnings) ask for a confirmation first. */
 export interface ApprovalController {
@@ -676,6 +682,13 @@ export function ERegisterWorkbook({
             <p className="text-muted-foreground text-xs" role="status">
               This hour is already approved with these values. Nothing was
               changed.
+            </p>
+          )}
+          {saveStatus === "rejected" && (
+            <p className="text-destructive text-xs" role="alert">
+              The entry for this hour was rejected in the meantime, so nothing
+              was saved. Ask why first. If your values are right, save again:
+              that makes a new entry.
             </p>
           )}
           {saveStatus === "error" && (

@@ -1470,6 +1470,8 @@ const HOUR_BOX = "Date-Time GMT (YYGG)";
 const NOT_SAVED_YET = /The observation of 2026-11-08 12:00 UTC is not saved/u;
 const OTHER_HOUR = /These readings are from 2026-11-08 12:00 UTC/u;
 const NOT_STORED = /Draft could not be saved/u;
+const REJECTED_SINCE =
+  /The entry for this hour was rejected in the meantime, so nothing was saved/u;
 
 const boxValue = (label: string) =>
   (screen.getByLabelText(label) as HTMLInputElement).value;
@@ -1733,6 +1735,53 @@ describe("a new observation", () => {
     expect(mocks.create).toHaveBeenCalledTimes(1);
   });
 
+  it("takes the same values saved in another tab as its own draft, not as a correction", async () => {
+    const other = {
+      ...SAVED,
+      actor_id: "user-me",
+      updated_at: "2026-11-08T12:09:00Z",
+    };
+    mocks.create.mockImplementation(({ body }) => {
+      registerHolds({ ...other, body: body.body });
+      return Promise.resolve(CONFLICT);
+    });
+    mocks.accept.mockResolvedValue({ data: { ...other, state: "accepted" } });
+    await keyAir();
+    approve();
+    await screen.findByText(APPROVED_TEXT);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.correct).not.toHaveBeenCalled();
+    expect(mocks.accept.mock.calls[0]?.[0]).toMatchObject({
+      body: { updated_at: other.updated_at },
+      path: { observation_id: other.id },
+    });
+  });
+
+  it("can be used again when the register does not answer in time", async () => {
+    const limit = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(limit.signal);
+    await keyAir();
+    mocks.list.mockImplementation(
+      ({ signal }) =>
+        new Promise((_answer, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason));
+        })
+    );
+    const before = mocks.list.mock.calls.length;
+    press("Save draft");
+    await waitFor(() =>
+      expect(mocks.list.mock.calls.length).toBeGreaterThan(before)
+    );
+    expect(isDisabled("Save and approve")).toBe(true);
+    limit.abort(new DOMException("No answer", "TimeoutError"));
+    expect(await screen.findByText(NOT_STORED)).toBeTruthy();
+    expect(isDisabled("Save and approve")).toBe(false);
+    expect(mocks.create).not.toHaveBeenCalled();
+    timeout.mockRestore();
+  });
+
   it("asks when its own draft was saved in another tab just before the save", async () => {
     mocks.create.mockImplementationOnce(() => {
       registerHolds(SAVED);
@@ -1756,6 +1805,85 @@ describe("a new observation", () => {
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
     expect(mocks.create.mock.calls[1]?.[0].query).toEqual({
       updated_at: SAVED.updated_at,
+    });
+  });
+
+  describe("when somebody rejected the entry meanwhile", () => {
+    // Approving would publish what somebody has just turned down.
+    async function saysSo(creates: number) {
+      expect(await screen.findByText(REJECTED_SINCE)).toBeTruthy();
+      expect(mocks.create).toHaveBeenCalledTimes(creates);
+      expect(mocks.accept).not.toHaveBeenCalled();
+      expect(screen.queryByText(DRAFT_SAVED)).toBeNull();
+      // Pressed once more, knowing it: a new entry.
+      mocks.create.mockResolvedValue({ data: { ...SAVED, id: "obs-3" } });
+      press("Save draft");
+      await screen.findByText(DRAFT_SAVED);
+      expect(mocks.create).toHaveBeenCalledTimes(creates + 1);
+      expect(mocks.create.mock.calls.at(-1)?.[0].query).toEqual({
+        expect_empty: true,
+      });
+    }
+
+    async function saveFirstDraft() {
+      await keyAir();
+      press("Save draft");
+      await screen.findByText(DRAFT_SAVED);
+    }
+
+    it("says so instead of approving a new entry", async () => {
+      await saveFirstDraft();
+      registerHolds();
+      approve();
+      expect(await screen.findByText(NOT_SAVED)).toBeTruthy();
+      await saysSo(1);
+    });
+
+    it("says so when it happens between the look and the save", async () => {
+      await saveFirstDraft();
+      registerHolds(SAVED);
+      mocks.create.mockImplementationOnce(() => {
+        registerHolds();
+        return Promise.resolve(CONFLICT);
+      });
+      approve();
+      await saysSo(2);
+    });
+
+    it("says so when the list shows the hour approved", async () => {
+      checked([]);
+      await openEntryForm([{ ...ACCEPTED, body: { air_temp: "284" } }]);
+      fireEvent.change(screen.getByLabelText(AIR), {
+        target: { value: "284" },
+      });
+      registerHolds();
+      approve();
+      await saysSo(0);
+    });
+
+    it("says so after a yes to replace the entry", async () => {
+      await keyAir();
+      // The list did not have this entry; the question showed it.
+      registerHolds({ ...SAVED, actor_name: "Duty observer" });
+      press("Save draft");
+      await screen.findByRole("alertdialog");
+      mocks.correct.mockImplementation(() => {
+        registerHolds();
+        return Promise.resolve(CONFLICT);
+      });
+      press(REPLACE);
+      await saysSo(0);
+    });
+
+    it("says so after Go back from the question", async () => {
+      await keyAir();
+      registerHolds({ ...SAVED, actor_name: "Duty observer" });
+      press("Save draft");
+      await screen.findByRole("alertdialog");
+      press("Go back");
+      registerHolds();
+      press("Save draft");
+      await saysSo(0);
     });
   });
 
@@ -1894,6 +2022,51 @@ describe("a new observation", () => {
       });
     }
   );
+
+  describe("when 00 UTC comes within the hour between two steps", () => {
+    const dates = () => [
+      ...mocks.validate.mock.calls.map(([call]) => call.body.observed_at),
+      ...mocks.create.mock.calls.map(([call]) => call.body.observed_at),
+    ];
+
+    async function keyFirstOfTheMonth() {
+      vi.setSystemTime(new Date("2026-12-31T22:59:00Z"));
+      await keyAir();
+      fireEvent.change(screen.getByLabelText(HOUR_BOX), {
+        target: { value: "0100" },
+      });
+    }
+
+    it("saves the date that was checked and confirmed", async () => {
+      const iso = "2026-12-01T00:00:00.000Z";
+      const draft = { ...SAVED, observed_at: iso };
+      mocks.create.mockResolvedValue({ data: draft });
+      mocks.accept.mockResolvedValue({ data: { ...draft, state: "accepted" } });
+      mocks.validate.mockImplementation(() => {
+        vi.setSystemTime(new Date("2026-12-31T23:01:00Z"));
+        const note = { code: "c", field: "day", message: "A note" };
+        return Promise.resolve({
+          data: { issues: [{ ...note, severity: "warning" }], valid: true },
+        });
+      });
+      await keyFirstOfTheMonth();
+      approve();
+      await screen.findByText(ONE_NOTE);
+      press("Approve anyway");
+      await screen.findByText(APPROVED_TEXT);
+      expect(dates()).toEqual([iso, iso, iso]);
+    });
+
+    it("takes the date at the press, not at the last key", async () => {
+      const iso = "2027-01-01T00:00:00.000Z";
+      mocks.create.mockResolvedValue({ data: { ...SAVED, observed_at: iso } });
+      await keyFirstOfTheMonth();
+      vi.setSystemTime(new Date("2026-12-31T23:01:00Z"));
+      press("Save draft");
+      await screen.findByText(DRAFT_SAVED);
+      expect(dates()).toEqual([iso, iso]);
+    });
+  });
 
   it("says so when the hour changes under saved readings, and asks before approving", async () => {
     await keyAir();

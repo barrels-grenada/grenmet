@@ -18,7 +18,7 @@ export const eregisterCorrectRegisterObservationPathObservationIdSchema =
 
 /**
  * Updated At
- * `updated_at` of the observation you chose to replace. When it changed since, the correction is refused with 409.
+ * `updated_at` of the observation you chose to replace, exactly as you received it. When it changed since, the correction is refused with 409.
  */
 export const eregisterCorrectRegisterObservationQueryUpdatedAtSchema = z
   .union([z.iso.datetime(), z.null().nullable()])

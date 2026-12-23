@@ -1222,6 +1222,51 @@ async def test_a_draft_is_saved_again_only_over_the_version_that_was_shown(
     assert fresh.json()["id"] == observation
 
 
+async def test_a_save_never_brings_back_an_entry_that_was_rejected(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    observation = await save(client)
+    seen = await updated_at_of(client, observation)
+    rejected = await client.post(
+        qc_url(observation, "reject"), json={"reason": "Readings of another hour"}
+    )
+    assert rejected.status_code == 200, rejected.text
+
+    late = await client.post(OBS_URL, json=record(), params={"updated_at": seen})
+    assert late.status_code == 409, late.text
+    assert "was rejected or replaced since" in late.json()["detail"]
+    held = (await client.get(OBS_URL)).json()["observations"]
+    assert [(o["id"], o["state"]) for o in held] == [(observation, "rejected")]
+
+    new = await client.post(OBS_URL, json=record(), params={"expect_empty": True})
+    assert new.status_code == 201, new.text
+
+
+async def test_two_saves_within_one_second_are_two_versions(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    observation = await save(client)
+
+    async def saved_at(moment: str) -> str:
+        await register_exec(
+            "UPDATE register_observations SET updated_at = :at WHERE id = :i",
+            at=datetime.fromisoformat(moment),
+            i=observation,
+        )
+        return await updated_at_of(client, observation)
+
+    seen = await saved_at("2026-10-19T12:01:05.100000+00:00")
+    assert seen == "2026-10-19T12:01:05.100000Z"
+    current = await saved_at("2026-10-19T12:01:05.900000+00:00")
+    accept = qc_url(observation, "accept")
+    stale = await client.post(accept, json={"updated_at": seen})
+    assert stale.status_code == 409, stale.text
+    fresh = await client.post(accept, json={"updated_at": current})
+    assert fresh.status_code == 200, fresh.text
+
+
 @pytest.mark.parametrize("sent", ["2026-10-19T12:00:00", "soon"])
 async def test_a_version_without_a_time_zone_is_refused(
     send_client: tuple[httpx.AsyncClient, User], sent: str

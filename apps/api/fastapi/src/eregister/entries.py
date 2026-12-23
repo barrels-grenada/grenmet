@@ -321,7 +321,7 @@ async def create(
     ``historical``; it may also refresh its own unsent historical row in place, and
     may load older years (``observation_date``). ``expect_empty`` and
     ``seen_updated_at`` are what the caller saw of this hour: when it holds anything
-    else by now, nothing is saved.
+    else by now, or nothing any more, nothing is saved.
     """
     refuse_errors(
         [
@@ -373,6 +373,14 @@ async def create(
             "An observation for this station and time already exists "
             f"({existing['id']}, {existing['state']}). Correct it instead of "
             "saving a second one.",
+            409,
+        )
+    if seen_updated_at is not None:
+        # Rejected since: a save would bring back what somebody has just turned down.
+        await register.rollback()
+        raise AppException(
+            "The observation you saw for this station and time was rejected or "
+            "replaced since; open the hour again before you save it",
             409,
         )
     try:

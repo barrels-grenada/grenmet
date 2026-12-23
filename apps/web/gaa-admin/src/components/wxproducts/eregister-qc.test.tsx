@@ -71,7 +71,6 @@ const REASON_LABEL = /Reason \(required\)/u;
 const NOTE_LABEL = /Note \(optional\)/u;
 const RECORDED_BY = /Recorded by Pat Observer/u;
 const STANDARD_HOURS = /standard hours/u;
-const ERROR_NOT_LISTED = /error is not listed/u;
 const CHANGED_MESSAGE = /saved or decided since you opened it/u;
 const OWN_HINT = /another person reviews it/u;
 const BLOCKED_NOTE = /not available for this observation/u;
@@ -148,7 +147,7 @@ describe("QcQueue", () => {
     ).toBeTruthy();
   });
 
-  it("shows the coded row, warnings and who recorded each item", async () => {
+  it("shows the coded row, errors, warnings and who recorded each item", async () => {
     serve({
       awaiting: [
         observation({
@@ -160,9 +159,9 @@ describe("QcQueue", () => {
               severity: "warning",
             },
             {
-              code: "x",
-              field: "air_temp",
-              message: "an error is not listed as a warning",
+              code: "out_of_range",
+              field: "metar_text",
+              message: "METAR gust 300 kt is not possible",
               severity: "error",
             },
           ],
@@ -175,7 +174,10 @@ describe("QcQueue", () => {
     ).toBeTruthy();
     expect(screen.getByText(RECORDED_BY)).toBeTruthy();
     expect(screen.getByText(STANDARD_HOURS)).toBeTruthy();
-    expect(screen.queryByText(ERROR_NOT_LISTED)).toBeNull();
+    // A refused entry says so before anybody presses Accept.
+    expect(
+      screen.getByText("Error: METAR gust 300 kt is not possible")
+    ).toBeTruthy();
   });
 
   it("accepts the version of the observer's own draft shown in the queue", async () => {
@@ -327,19 +329,45 @@ describe("QcQueue", () => {
     });
   });
 
-  it("shows the conflict message when the record changed since it was opened", async () => {
-    mocks.review.mockResolvedValue({
-      data: undefined,
-      error: {
-        detail: "The observation was saved or decided since you opened it",
-      },
-      response: { status: 409 },
-    });
-    serve({ review: [observation({ state: "accepted" })] });
-    render(<QcQueue onDecided={vi.fn()} userId={ME} />);
+  it("reads the record again when it changed since it was opened, so the next try counts", async () => {
+    const accepted = observation({ state: "accepted" });
+    const changed = {
+      ...accepted,
+      coded: "AAXX 18124 78958 11468 10720=",
+      updated_at: "2026-10-18T12:05:00",
+    };
+    mocks.review.mockImplementation(({ body }) =>
+      Promise.resolve(
+        body.updated_at === changed.updated_at
+          ? { data: changed, error: undefined }
+          : {
+              data: undefined,
+              error: {
+                detail:
+                  "The observation was saved or decided since you opened it",
+              },
+              response: { status: 409 },
+            }
+      )
+    );
+    serve({ review: [accepted] });
+    const onDecided = vi.fn();
+    render(<QcQueue onDecided={onDecided} userId={ME} />);
     fireEvent.click(await screen.findByRole("button", { name: "Review" }));
+    serve({ review: [changed] });
     fireEvent.click(screen.getByRole("button", { name: "Save review" }));
-    expect(await screen.findByText(CHANGED_MESSAGE)).toBeTruthy();
+    const refusal = await screen.findByText(CHANGED_MESSAGE);
+    expect(refusal.textContent).toContain(
+      "2026-10-18 12:00 UTC, nothing was changed"
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onDecided).not.toHaveBeenCalled();
+
+    await screen.findByText(changed.coded);
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    expect(screen.queryByText(CHANGED_MESSAGE)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save review" }));
+    await waitFor(() => expect(onDecided).toHaveBeenCalledWith(changed));
   });
 
   it("needs a reason before rejecting", async () => {

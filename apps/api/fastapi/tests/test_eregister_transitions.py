@@ -15,6 +15,7 @@ cover it, and the matrix pins that outcome separately.
 """
 
 import json
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -352,3 +353,23 @@ def test_public_routes_do_not_reference_the_staff_read_model() -> None:
     for path, operations in public.items():
         assert "RegisterObservationRead" not in json.dumps(operations), path
         assert "allowed_actions" not in json.dumps(operations), path
+
+
+@pytest.mark.parametrize(
+    ("seen", "changed"),
+    [
+        (None, False),
+        ("2026-10-19T12:01:05.900000+00:00", False),
+        ("2026-10-19T08:01:05.900000-04:00", False),
+        ("2026-10-19T12:01:05.100000+00:00", True),
+        # A page from before the API gave parts of a second.
+        ("2026-10-19T12:01:05+00:00", False),
+        ("2026-10-19T12:01:04+00:00", True),
+    ],
+)
+def test_a_version_is_compared_exactly_unless_it_has_whole_seconds(
+    seen: str | None, changed: bool
+) -> None:
+    stored = datetime.fromisoformat("2026-10-19T12:01:05.900000+00:00")
+    shown = None if seen is None else datetime.fromisoformat(seen)
+    assert transitions.changed_since(stored, shown) is changed

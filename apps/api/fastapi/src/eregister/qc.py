@@ -491,9 +491,7 @@ async def review(
     """Record an optional review; the state and any sending are untouched.
 
     ``seen_updated_at`` is the version the reviewer opened; a record saved since
-    then is a 409, so the mark never lands on a reading nobody looked at. The
-    comparison is to the whole second, the precision the API returns, so a change
-    within the same second as the version the reviewer saw is not detected.
+    then is a 409, so the mark never lands on a reading nobody looked at.
     """
     clean = (note or "").strip() or None
     if outcome == "query" and (clean is None or len(clean) < MIN_REASON):
@@ -595,10 +593,9 @@ async def review_day(
     mark is audited like ``review``.
 
     ``seen`` maps record ids to the ``updated_at`` the reviewer loaded. When it is
-    given, a record that is not in it or whose version differs (to the whole
-    second, as in ``review``) was saved or created since, so it is skipped and
-    counted in ``skipped_changed``, never marked. ``None`` keeps the unguarded
-    behaviour for older clients.
+    given, a record that is not in it or whose version differs, as in ``review``,
+    was saved or created since, so it is skipped and counted in ``skipped_changed``,
+    never marked. ``None`` keeps the unguarded behaviour for older clients.
     """
     clean = (note or "").strip() or None
     if outcome == "query" and (clean is None or len(clean) < MIN_REASON):
@@ -624,8 +621,7 @@ async def review_day(
             row
             for row in fresh
             if str(row["id"]) in seen
-            and transitions.whole_seconds(row["updated_at"])
-            == transitions.whole_seconds(seen[str(row["id"])])
+            and not transitions.changed_since(row["updated_at"], seen[str(row["id"])])
         ]
     if todo:
         await register.execute(

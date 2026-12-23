@@ -21,7 +21,7 @@ export const eregisterCreateRegisterObservationQueryExpectEmptySchema = z
 
 /**
  * Updated At
- * `updated_at` of your own draft as you saw it. When it changed since, the save is refused with 409.
+ * `updated_at` of your own draft, exactly as you received it. When it changed or was rejected since, the save is refused with 409.
  */
 export const eregisterCreateRegisterObservationQueryUpdatedAtSchema = z
   .union([z.iso.datetime(), z.null().nullable()])

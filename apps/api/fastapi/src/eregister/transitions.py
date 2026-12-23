@@ -143,14 +143,17 @@ def guard(
         raise AppException(refusal, 409)
 
 
-def whole_seconds(moment: datetime) -> datetime:
-    """The API shows ``updated_at`` to the second, so compare at that precision."""
-    return moment.replace(microsecond=0)
-
-
 def changed_since(updated_at: datetime, seen: datetime | None) -> bool:
-    """Whether the row was saved after ``seen``; ``None`` says nothing was compared."""
-    return seen is not None and whole_seconds(updated_at) != whole_seconds(seen)
+    """Whether the row was saved after ``seen``; ``None`` says nothing was compared.
+
+    The API gives the time exactly. A page from before it did sends back whole seconds,
+    so such a value is compared to the second.
+    """
+    if seen is None:
+        return False
+    if seen.microsecond == 0:
+        updated_at = updated_at.replace(microsecond=0)
+    return updated_at != seen
 
 
 def check_version(updated_at: datetime, seen: datetime | None) -> None:

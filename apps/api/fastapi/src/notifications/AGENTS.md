@@ -46,3 +46,11 @@ The test's covered set is `outbound_email`, the `email.send` outbox payloads, `a
 
 - Business mail (Bookings, Events) sends as "<Business> via Barrels"; Reply-To only for a verified member email (`notifications.sender_identity`); the From address never changes, and `send_email` cleans both values.
 - Staff letters (#2269) send as "<First> from Barrels" (`email.staff_sender_identity`): a first name holding a reserved term ("Support", "Security", "GMS", "Barrels", look-alikes folded) gives the default sender, and the staff Reply-To is kept only on the domain of `EMAILS_FROM_EMAIL`, else dropped.
+
+## Outside calls with a transaction open (#2842)
+
+The guard `tests/test_no_outside_calls_in_transaction_guard.py` lists these as exceptions; each reason below is checked word for word.
+
+- `dispatch.py::send_outbound_row`: Email through the platform outbox: the handler runs inside the outbox row's transaction, whose row lock is the claim, and Resend is given a stable idempotency key so a retry never sends twice. Ending the transaction needs the outbox to allow a handler to commit part-way (not built).
+- `dispatch.py::_deliver`: Legacy notification email drain: the FOR UPDATE SKIP LOCKED row is the claim, and a new claim state would need a migration. Goes with the legacy drain once its backlog count stays 0 (docs/api/worker-reference.md).
+- `dispatch.py::_deliver_outbound`: Legacy outbound email drain: the FOR UPDATE SKIP LOCKED row is the claim, and a new claim state would need a migration. Goes with the legacy drain once its backlog count stays 0 (docs/api/worker-reference.md).

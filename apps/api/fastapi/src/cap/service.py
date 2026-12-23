@@ -155,6 +155,7 @@ from src.cap.validation import (
 from src.cap.xml import alert_to_cap_xml, ensure_well_formed, xml_to_alert_data
 from src.cap.xsd import first_schema_error, gate_cap_xml
 from src.config import settings as app_config
+from src.db_io import end_transaction
 from src.feature_flags.keys import CAP_OASIS_EVENT_TERMS
 from src.feature_flags.service import is_enabled as is_flag_enabled
 from src.hazard_library.levels import GmsProduct
@@ -475,6 +476,8 @@ async def import_alert(
     require_permission(current_user=current_user, permission_key="cap.alert.import")
     if source == "url":
         validate_import_url(value)
+        # Nothing is written yet: no transaction while the source answers (#2842).
+        await end_transaction(session)
         _, _, body = await _fetch_document(value, http_client=http_client)
         raw_bytes = body
     else:
@@ -2233,6 +2236,9 @@ async def ingest_feed(
     try:
         validate_import_url(feed.url)
         headers = {"If-None-Match": feed.last_etag} if feed.last_etag else None
+        # The feed list was read for this run: no transaction while the feed answers
+        # (#2842). Entries created earlier in the run are committed with it.
+        await end_transaction(session)
         status, response_headers, body = await _fetch_document(
             feed.url,
             http_client=http_client,

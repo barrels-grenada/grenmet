@@ -34,6 +34,8 @@
     "AUTH_APP_URL": "https://auth.barrels.gd",
     // The retired /cap pages redirect to the CAP desk (#2277).
     "CAP_DESK_URL": "https://cap.barrels.gd/desk",
+    // Link to the HR app on the HR page; without it the link is not shown (#2273).
+    "HR_APP_URL": "https://hr.barrels.gd",
     // Cloudflare is the only proxy in front of a Worker and appends the visitor.
     "BARRELS_RUNTIME": "workers",
     "VISITOR_IP_PROXY_HOPS": "1"
@@ -65,6 +67,7 @@
         "AUTH_API_V1_STR": "/api/v1",
         "AUTH_APP_URL": "https://auth.staging.barrels.gd",
         "CAP_DESK_URL": "https://cap.staging.barrels.gd/desk",
+        "HR_APP_URL": "https://hr.staging.barrels.gd",
         "BARRELS_RUNTIME": "workers",
         "VISITOR_IP_PROXY_HOPS": "1"
       }

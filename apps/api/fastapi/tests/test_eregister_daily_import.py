@@ -117,8 +117,11 @@ def test_rainfall_on_a_row_other_than_8am_is_refused_not_moved(time: str) -> Non
 
 
 def test_a_very_wet_day_is_saved_with_a_warning() -> None:
-    report = row(rainfall_24h_mm="310.0")
+    report = row(rainfall_24h_mm="0310")
     assert report.status == "ready"
+    assert [issue.message for issue in report.issues] == [
+        "310.0 mm in one day is very high; please confirm it."
+    ]
     assert codes(report) == {"s3_rainfall_24h": "very_wet_day"}
 
 

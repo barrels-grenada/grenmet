@@ -19,7 +19,7 @@ send_client = send_tests.send_client
 LIMIT_C = "the limit is -10 to 50 °C."
 LIMIT_KT = "the limit is 250 kt."
 LIKE_A_WIND = "Type it like 09015KT or 09015G25KT."
-LIKE_A_TEMPERATURE = "Type it like 28/21."
+LIKE_A_TEMPERATURE = "Type it like 28/21, or 28/// without a dew point."
 ANOTHER_GROUP = "If it is another group, check how it is typed."
 
 # The change to a good report, the field, and the sentence that is shown next to it.
@@ -157,7 +157,10 @@ def test_the_metar_of_a_report_without_values_is_checked_too() -> None:
 @pytest.mark.parametrize(
     ("group", "sentence"),
     [
-        ("090300 KT", f"METAR wind 300 kt is not possible: {LIMIT_KT}"),
+        *(
+            (typed, f"METAR wind 300 kt is not possible: {LIMIT_KT}")
+            for typed in ("090300 KT", "090300 G 25KT", "090 300 KT", "0803 00KT")
+        ),
         *(
             (typed, f"METAR {read} is not possible: {LIMIT_KT} {LIKE_A_WIND}")
             for typed, read in (
@@ -179,6 +182,7 @@ def test_the_metar_of_a_report_without_values_is_checked_too() -> None:
                 ("28/213", "dew point (28/213) 213.0 °C"),
                 ("-15/21", "temperature (-15/21) -15.0 °C"),
                 ("///60", "dew point (///60) 60.0 °C"),
+                ("/// 60", "dew point (///60) 60.0 °C"),
                 ("280 / 21", "temperature (280/21) 280.0 °C"),
                 ("280/ 21", "temperature (280/21) 280.0 °C"),
                 ("28/ 213", "dew point (28/213) 213.0 °C"),
@@ -215,11 +219,14 @@ def test_an_impossible_number_is_refused_in_any_form_of_the_group(
         "28/",
         "28///",
         "28 / 21",
-        "15K",
+        "28 ///",
         "10KM",
         "///21",
+        "/// 21",
         "/////",
-        "9" * 390,
+        "090// KT",
+        "090 // KT",
+        "28/21 Q 1013",
     ],
 )
 def test_a_possible_number_in_another_form_is_not_refused(group: str) -> None:
@@ -253,7 +260,6 @@ def test_every_other_group_of_a_report_is_left_alone(report: str) -> None:
         "0905KT",
         "9015KT",
         "2510G20KT",
-        "0510 KT",
         "0915G300KT",
         "G300KT",
         "090/15KT",
@@ -269,14 +275,16 @@ def test_every_other_group_of_a_report_is_left_alone(report: str) -> None:
         "090300K",
         "300KNOTS",
         "R09300KT",
+        "R09/300KT",
         "R090300KMH",
+        "15K",
+        "KT",
         "020/09045KT",
         "9" * 390 + "KT",
     ],
 )
 def test_a_wind_that_cannot_be_read_is_refused(group: str) -> None:
-    shown = group.replace(" ", "")
-    shown = shown if len(shown) <= 20 else f"{shown[:20]}…"
+    shown = group if len(group) <= 20 else f"{group[:20]}…"
     assert errors(group) == [
         (
             "invalid_format",
@@ -308,6 +316,7 @@ def test_a_wind_that_cannot_be_read_is_refused(group: str) -> None:
         "/21",
         "\N{MINUS SIGN}15/21",
         "28/21" + "0" * 380,
+        "28",
     ],
 )
 def test_a_temperature_that_cannot_be_read_is_refused(group: str) -> None:
@@ -321,21 +330,77 @@ def test_a_temperature_that_cannot_be_read_is_refused(group: str) -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("typed", "named"),
+    [
+        ("BKN1100", ["BKN1100"]),
+        ("9" * 390, ["9" * 20 + "…"]),
+        ("9999 FEW018 HELLO", ["HELLO"]),
+        ("0510 KT", ["KT"]),
+        ("28 21", ["28", "21"]),
+        ("28 // Q1013", ["28"]),
+        ("28/ 51.0", ["51.0"]),
+        ("28/ 2I", ["2I"]),
+        ("090300 KMH", ["090300", "KMH"]),
+        ("28/21 /60", ["/60"]),
+        ("9999 TGPY", ["TGPY"]),
+    ],
+)
+def test_every_group_that_a_report_cannot_have_is_named(
+    typed: str, named: list[str]
+) -> None:
+    found = errors(typed)
+    assert {code for code, _ in found} == {"invalid_format"}
+    assert [message.split()[2] for _, message in found] == named
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},
+        {"air_temp": ""},
+        {"dew_point": ""},
+        {"visibility": ""},
+        {"total_cloud": "0"},
+        {"total_cloud": "9"},
+        {"wind_speed": "00", "wind_dir": "00"},
+        {"wind_dir": "99", "wind_speed": "02"},
+        {"wind_gust": "30"},
+        {"s3_layer1_amount": "3", "s3_layer1_form": "9", "s3_layer1_height": "13"},
+        {"s3_layer1_amount": "3", "s3_layer1_form": "9", "s3_layer1_height": "55"},
+        {"air_temp": "1003", "dew_point": "1010"},
+    ],
+)
+@pytest.mark.parametrize("correction", [False, True])
+def test_the_report_the_register_writes_can_always_be_saved(
+    changes: dict[str, str], correction: bool
+) -> None:
+    workbook = rules_tests.SynopWorkbook.model_validate(
+        {**rules_tests.PAPER_ROW, **changes}
+    )
+    decoded = rules_tests.rules.validate_synop(workbook)[1]
+    written = metar.text(workbook, decoded, correction=correction)
+    assert written is not None
+    assert metar.impossible(workbook.model_copy(update={"metar_text": written})) == []
+
+
 BLANKS = [
     # As typed, and the same group without the blank.
     ("090300 KT", "090300KT"),
-    ("090300 KNT", "090300KNT"),
-    ("090300 KMH", "090300KMH"),
-    ("090300 KNOTS", "090300KNOTS"),
-    ("090300 K", "090300K"),
+    ("090300 G 25KT", "090300G25KT"),
+    ("090// KT", "090//KT"),
+    ("090 15KT", "09015KT"),
+    ("0901 5KT", "09015KT"),
+    ("0803 00KT", "080300KT"),
     ("09015 G25KT", "09015G25KT"),
     ("09015G 300KT", "09015G300KT"),
     ("VRB 300KT", "VRB300KT"),
-    ("28/ 51.0", "28/51.0"),
-    ("28 / 51.0", "28/51.0"),
-    ("28/ 21.", "28/21."),
-    ("28/ 2I", "28/2I"),
-    ("28/ 21Q1013", "28/21Q1013"),
+    ("VRB 05 G 15 KT", "VRB05G15KT"),
+    ("/// 60", "///60"),
+    ("2 8/21", "28/21"),
+    ("28/2 1", "28/21"),
+    ("FEW 018 CB", "FEW018CB"),
+    ("CAV OK", "CAVOK"),
     ("28 /21", "28/21"),
     ("28 / 21", "28/21"),
     ("28/ 21", "28/21"),
@@ -379,13 +444,12 @@ def test_a_blank_inside_a_group_changes_nothing(
         "28/ 15KT",
         "28/ 060V120",
         "28 21",
-        "090 15KT",
-        "1 1/2SM",
-        "10 KM",
+        "99 99",
+        "9999 15KT",
+        "0800 30KT",
         "15 25KT",
         "191200 KJFK",
         "K10G 222015Z",
-        "R10/ 290150",
         "FEW018 28/21",
     ],
 )

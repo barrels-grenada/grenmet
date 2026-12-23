@@ -87,6 +87,21 @@ def test_a_dew_point_that_is_left_out_is_flagged_when_it_was_observed(
     assert "metar_dew_point" not in codes(text, total_cloud="0", dew_point="////")
 
 
+@pytest.mark.parametrize(
+    ("typed", "found"),
+    [
+        ("28/19", {"metar_dew_point"}),
+        ("28/21", set()),
+        ("", {"metar_temperature"}),
+    ],
+)
+def test_a_dew_point_without_an_air_temperature_is_compared_too(
+    typed: str, found: set[str]
+) -> None:
+    text = f"07015KT 9999 NSC {typed} Q1013"
+    assert codes(text, total_cloud="0", air_temp="", dew_point="0213") == found
+
+
 def test_a_dew_point_that_differs_is_flagged() -> None:
     assert "metar_dew_point" in codes("07015KT 9999 NSC 28/19 Q1013", total_cloud="0")
 
@@ -234,7 +249,7 @@ def test_issues_are_warnings_on_the_metar_field() -> None:
 def test_a_nil_report_is_not_compared() -> None:
     nil = SynopWorkbook.model_validate(
         {k: v for k, v in PAPER_ROW.items() if k in rules.IDENTIFICATION}
-        | {"metar_text": "garbage"}
+        | {"metar_text": "09015KT 9999 28/21 Q1013"}
     )
     issues, decoded_nil = rules.validate_synop(nil)
     assert decoded_nil.is_nil_report

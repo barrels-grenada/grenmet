@@ -102,7 +102,7 @@ class SynopWorkbook(BaseModel):
     metar_text: str | None = Field(
         default=None,
         max_length=400,
-        description="The METAR typed or copied by the observer. An element that differs from the observation is a warning. A wind or temperature that is not possible, or that looks like one and cannot be read, is an error; any other group is left alone.",
+        description="The METAR typed or copied by the observer. An element that differs from the observation is a warning. A wind or temperature that is not possible, or a group before any trend or remark that no report can have, is an error.",
     )
     observer_initials: str | None = Field(default=None, max_length=4)
     notes: str | None = Field(default=None, max_length=4000)

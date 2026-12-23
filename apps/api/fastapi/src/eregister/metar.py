@@ -79,35 +79,39 @@ _ANY_WIND = re.compile(
 _ANY_TEMPERATURE = re.compile(
     r"^(?:([M-]?\d{1,4})/([M-]?\d{1,4}|//)?|///([M-]?\d{1,2}))$"
 )
-# A blank inside one group: before a unit (also a misspelt one; KM is a distance),
-# beside the G of a gust, after VRB, beside the slash of a temperature. After the slash
-# only a number that is no group of its own. Two numbers with only a blank between them
-# may be two groups, so they are never joined.
-_BLANK_IN_WIND = re.compile(
-    r"(?<=\d) (?=(?:K(?:TS?|NO?TS?|M/?H|PH)?|MPS)\b|GP?\d)"
-    r"|(?:(?<=\dG)|(?<=\bVRB)) (?=P?\d{2,4}(?!\d))"
+# Every group the main part of a report can have, as it is written (FM 15 and the forms
+# in use abroad). A typed group that is not one of these is named and refused.
+_GROUP = re.compile(
+    r"^(?:METAR|SPECI|COR|CC[A-Z]|AUTO|NIL|\d{6}Z|TEMPO|BECMG|NOSIG"
+    # Wind: 09015KT, 09015G25KT, VRB02KT, and its variation 060V120.
+    r"|(?:VRB|(?:[0-2]\d|3[0-6])\d)(?:\d\d|[1-9]\d\d)(?:G(?:\d\d|[1-9]\d\d))?(?:KT|MPS)"
+    r"|\d{3}V\d{3}|WS|ALL|WS\d{3}/\d{5}KT"
+    # Visibility (1 1/2SM is joined to 11/2SM: nothing reads miles), and runways:
+    # visual range, state.
+    r"|CAVOK|\d{4}(?:NDV|[NS]?[EW]?)|[PM]?\d{1,3}(?:/\d{1,2})?SM|////SM|\d{1,2}KM"
+    r"|RWY|R(?:WY)?\d\d[LCR]{0,2}(?:/(?:[PM]?\d{4}(?:V[PM]?\d{4})?(?:FT)?/?[UDN]?|/{4,5}"
+    r"|[\d/]{6}|CLRD(?:[\d/]{2})?))?|(?:R/)?SNOCLO"
+    # Weather, also recent; the colour of a military aerodrome.
+    r"|RE//|BLU|WHT|GRN|YLO|AMB|RED"
+    r"|(?:[+-]|VC|RE)?(?=[A-Z])(?:MI|BC|PR|DR|BL|SH|TS|FZ)?"
+    r"(?:DZ|RA|SN|SG|PL|IC|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS){0,3}"
+    # Cloud.
+    r"|(?:FEW|SCT|BKN|OVC)(?:\d{3}|///)(?:CB|TCU|///)?|///\d{3}(?:CB|TCU|///)?"
+    r"|///(?:///)?(?:CB|TCU|///)?|VV(?:\d{3}|///)|NSC|NCD|SKC|CLR"
+    # Temperature and dew point, pressure, sea; an element that was not observed.
+    r"|M?\d\d/(?:M?\d\d|//)?|[QA](?:\d{4}|////)|QFE\d{3,4}(?:\.\d)?|W(?:M?\d\d|//)/[SH/][\d/]{1,3}"
+    r"|//|////|/////)$"
 )
-_BLANK_AFTER_SLASH = re.compile(
-    r"(?<=\d) ?/ (?=[M-]?\d{1,3}(?!\d))(?!\d+[GKMSV]|[^ ]*/[M-]?\d)"
-)
-_BLANK_BEFORE_SLASH = re.compile(r"(?<![^ ])([M-]?\d{1,3}) /(?=[M-]?\d)")
-# What only a wind has: a unit with a number, also a misspelt one (KNT, KMH; KM is a
-# distance), a gust between digits, VRB with a number.
-_LIKE_WIND = re.compile(
-    r"\d(?:KT|MPS)|\d.*(?:KTS?|MPS)\W*$|\d{3}K(?!M$)|\d\dGP?\d\d|^VRB\d"
-)
-# What only a temperature and dew point has: a number beside a slash, or two with a
-# hyphen between them.
-_LIKE_TEMPERATURE = re.compile(
-    r"\d/[M-]?\d|^[M-]?\d[^/]*/.*\d|^[M-]?\d+/|^/[M-]?\d|^[M-]?\d{1,4}-\d{1,4}$"
-)
-# The other groups of a report with the same marks: runway, wind shear, visibility.
-_OTHER_GROUP = re.compile(
-    r"^(?:R(?:WY)?\d\d[LCR]{0,2}(?:/|$)|WS\d{3}/|[PM]?\d{1,2}/\d{1,2}SM$)"
-)
+_STATION = re.compile(r"^(?:[A-Z]{4}|K[A-Z\d]{3})$")
+_BEFORE_STATION = re.compile(r"^(?:METAR|SPECI)?(?:COR)?$")
+LONGEST_SPLIT = 5  # VRB 05 G 15 KT
+# Only for the words of the message, not for what is refused.
+_LIKE_WIND = re.compile(r"^(?:VRB|K|G\d)|\d[GK]|KTS?$|MPS")
+_LIKE_TEMPERATURE = re.compile(r"\d.*[/-]|[/-].*\d|^\d\d$")
 _WIND_FORM = "Type it like 09015KT or 09015G25KT."
-_TEMPERATURE_FORM = "Type it like 28/21."
+_TEMPERATURE_FORM = "Type it like 28/21, or 28/// without a dew point."
 _ANOTHER_GROUP = "If it is another group, check how it is typed."
+_CHECK_GROUP = "Check how it is typed."
 SHOWN_GROUP = 20
 
 
@@ -444,30 +448,68 @@ def _whole_degrees(token: str) -> int:
     return -int(token[1:]) if token.startswith(("M", "-")) else int(token)
 
 
+def _is_group(token: str, before: str) -> bool:
+    """Whether a token is a whole group; ``before`` is what stands before it."""
+    station = _STATION.match(token) and _BEFORE_STATION.match(before)
+    return bool(station or _GROUP.match(token))
+
+
+def _is_number(token: str) -> bool:
+    """A wind or temperature in another form, which can still be read for its number."""
+    return bool(_ANY_WIND.match(token) or _ANY_TEMPERATURE.match(token))
+
+
+def _joined(tokens: list[str]) -> tuple[str, ...]:
+    """The groups that were typed, without the blanks inside them.
+
+    One rule: of all ways to join neighbours, the one that leaves the fewest tokens
+    unread, then the fewest in another form, then the fewest joined. Neighbours are
+    joined only into a group that can be read, and never two plain numbers: 28 21 is a
+    temperature without its slash, not a visibility of 2821 m.
+    """
+    best: list[tuple[tuple[int, int, int], tuple[str, ...]]] = [((0, 0, 0), ())]
+    for end in range(1, len(tokens) + 1):
+        ways = []
+        for start in range(max(0, end - LONGEST_SPLIT), end):
+            word = "".join(tokens[start:end])
+            blanks = end - start - 1
+            group = _is_group(word, "".join(tokens[:start]))
+            read = group or _is_number(word)
+            if blanks and (not read or word.isdecimal()):
+                continue
+            (unread, other, joins), groups = best[start]
+            cost = (unread + (not read), other + (not group), joins + blanks)
+            ways.append((cost, (*groups, word)))
+        best.append(min(ways, key=lambda way: way[0]))
+    return best[-1][1]
+
+
 def main_groups(typed: str) -> list[str]:
     """The groups of a typed METAR before any trend or remark, blanks in them removed.
 
     The only place that splits a typed METAR: the check, both comparisons and the public
     decoder read the same groups.
     """
-    groups = main_body([t for t in re.split(r"[\s=]+", typed.upper()) if t])
-    joined = _BLANK_IN_WIND.sub("", " ".join(groups))
-    joined = _BLANK_AFTER_SLASH.sub("/", joined)
-    return _BLANK_BEFORE_SLASH.sub(r"\1/", joined).split()
+    tokens = main_body([t for t in re.split(r"[\s=]+", typed.upper()) if t])
+    return main_body(list(_joined(tokens)))
 
 
-def _unreadable(token: str, element: str, form: str) -> tuple[str, str]:
+def _unreadable(token: str) -> tuple[str, str]:
     shown = token if len(token) <= SHOWN_GROUP else f"{token[:SHOWN_GROUP]}…"
+    if _LIKE_WIND.search(token):
+        element, form = "wind", _WIND_FORM
+    elif _LIKE_TEMPERATURE.search(token):
+        element, form = "temperature and dew point", _TEMPERATURE_FORM
+    else:
+        return "invalid_format", f"METAR group {shown} cannot be read. {_CHECK_GROUP}"
     return (
         "invalid_format",
         f"METAR group {shown} cannot be read as a {element}. {form} {_ANOTHER_GROUP}",
     )
 
 
-def _group_problems(token: str) -> list[tuple[str, str]]:
-    """(code, sentence) for a typed wind or temperature that cannot be saved."""
-    if _OTHER_GROUP.match(token):
-        return []
+def _group_problems(token: str, before: str) -> list[tuple[str, str]]:
+    """(code, sentence) for a typed group that cannot be saved."""
     standard = _WIND.match(token) or _TEMPERATURE.match(token)
     named = "" if standard else f" ({token})"
     problems: list[str | None]
@@ -490,27 +532,27 @@ def _group_problems(token: str) -> list[tuple[str, str]]:
             for label, typed in (("temperature", air), ("dew point", dew or dew_alone))
             if typed not in (None, "//")
         ]
-    elif _LIKE_WIND.search(token):
-        return [_unreadable(token, "wind", _WIND_FORM)]
-    elif _LIKE_TEMPERATURE.search(token):
-        return [_unreadable(token, "temperature and dew point", _TEMPERATURE_FORM)]
     else:
-        return []
+        return [] if _is_group(token, before) else [_unreadable(token)]
     hint = "" if standard else f" {form}"
     return [("out_of_range", f"{problem}{hint}") for problem in problems if problem]
 
 
 def impossible(workbook: SynopWorkbook) -> list[SynopValidationIssue]:
-    """Errors for a typed wind or temperature outside ``value_limits`` or unreadable.
+    """Errors for a typed group outside ``value_limits`` or that cannot be read.
 
     Apart from ``compare``, which needs an observation to compare with: a report without
-    one is checked too. A group that is not in the standard form is read for its number
-    and named in the sentence; with a possible number it stays a warning. A group that
-    looks like a wind or a temperature and cannot be read is refused, because its number
-    cannot be checked. Any other group is left alone.
+    one is checked too. A wind or temperature that is not in the standard form is read
+    for its number and named in the sentence; with a possible number it stays a warning.
+    Any other group has to be one that a report can have: a number in a group that
+    nobody can read would be saved without a check.
     """
     groups = main_groups(workbook.metar_text or "")
-    found = [p for group in groups for p in _group_problems(group)]
+    found = [
+        problem
+        for at, group in enumerate(groups)
+        for problem in _group_problems(group, "".join(groups[:at]))
+    ]
     return [
         SynopValidationIssue(field=FIELD, code=code, message=message)
         for code, message in dict.fromkeys(found)
@@ -680,7 +722,7 @@ def _temperature_issues(
     want: Expected, tokens: list[str]
 ) -> list[SynopValidationIssue]:
     typed = next((m for t in tokens if (m := _TEMPERATURE.match(t))), None)
-    if want.temperature is None:
+    if want.temperature is None and want.dew_point is None:
         return []
     if typed is None:
         return [
@@ -689,7 +731,7 @@ def _temperature_issues(
             )
         ]
     found: list[SynopValidationIssue] = []
-    if typed.group(1) not in want.temperature:
+    if want.temperature is not None and typed.group(1) not in want.temperature:
         shown = "/".join(sorted(want.temperature))
         found.append(
             _warn(

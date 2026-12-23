@@ -160296,6 +160296,44 @@
             ],
             "title": "Min Temperature C"
           },
+          "max_temperature_provisional": {
+            "type": "boolean",
+            "title": "Max Temperature Provisional",
+            "description": "`max_temperature_c` comes from an hour that is not accepted yet.",
+            "default": false
+          },
+          "min_temperature_provisional": {
+            "type": "boolean",
+            "title": "Min Temperature Provisional",
+            "description": "`min_temperature_c` comes from an hour that is not accepted yet.",
+            "default": false
+          },
+          "max_temperature_due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Temperature Due At",
+            "description": "When the day's first maximum is read, while `observed_at` is before it. `max_temperature_c` is null until then."
+          },
+          "min_temperature_due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Temperature Due At",
+            "description": "When the day's first minimum is read, while `observed_at` is before it. `min_temperature_c` is null until then."
+          },
           "cloud_base_min_m": {
             "anyOf": [
               {

@@ -225,7 +225,9 @@ src/app/
   on the right, as short as the selected tab (`ByTab fit`). Now card: "Now ·
   station" (or "Last observed …" past two hours), temperature with today's
   lowest and highest so far either side, sky (observer's words, else cloud),
-  feels like and wind with gusts, and a link to today's forecast. Day card:
+  feels like and wind with gusts, one line when the lowest or highest is provisional
+  (its hour is not accepted yet) or still to come ("Highest today: first reading at
+  14:00"), and a link to today's forecast. Day card:
   date, on today the time of issue (day, date and time; marked when it is from
   another day or missing), low, high, chance of rain, sky, wind with gusts, the forecaster's
   sentence. Tabs: high, a filled sky icon (`sky-glyph.tsx`) on the line, rain

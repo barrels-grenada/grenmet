@@ -37,6 +37,8 @@ const issuedDay = (
 
 const LAST_OBSERVED = /Last observed/u;
 const OUT_OF_DATE = /Out of date/u;
+const PROVISIONAL = /provisional/u;
+const TODAY = /today/iu;
 
 describe("<NowCard> on the homepage weather box", () => {
   it("labels a reading within two hours as Now", () => {
@@ -103,6 +105,87 @@ describe("<NowCard> on the homepage weather box", () => {
       />
     );
     expect(screen.queryByText(OUT_OF_DATE)).toBeNull();
+  });
+});
+
+describe("<NowCard> when a side figure is not approved yet", () => {
+  const card = (marks: Partial<PublicObservation>) =>
+    render(
+      <NowCard
+        current={currentConditions({
+          ...observation("2026-11-10T13:00"),
+          max_temperature_c: 31.3,
+          min_temperature_c: 25.4,
+          ...marks,
+        })}
+        fallbackTemperature={null}
+        now={NOW}
+        station="MBIA"
+      />
+    );
+
+  it("names the one that is provisional", () => {
+    card({ max_temperature_provisional: true });
+    expect(
+      screen.getByText("The highest so far is provisional")
+    ).toBeInTheDocument();
+  });
+
+  it("names both when both are", () => {
+    card({
+      max_temperature_provisional: true,
+      min_temperature_provisional: true,
+    });
+    expect(
+      screen.getByText("The lowest and highest so far are provisional")
+    ).toBeInTheDocument();
+  });
+
+  it("says when the first reading is while the highest is still to come", () => {
+    card({
+      max_temperature_c: null,
+      max_temperature_due_at: "2026-11-10T18:00:00Z",
+    });
+    expect(
+      screen.getByText("Highest today: first reading at 14:00")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("highest so far today")).toBeNull();
+    expect(screen.getByText("lowest so far today")).toBeInTheDocument();
+  });
+
+  it("does not call the extremes of another day today's", () => {
+    render(
+      <NowCard
+        current={currentConditions({
+          ...observation("2026-11-09T08:00"),
+          max_temperature_due_at: "2026-11-09T18:00:00Z",
+          min_temperature_c: 25.4,
+        })}
+        fallbackTemperature={null}
+        now={NOW}
+        station="MBIA"
+      />
+    );
+    expect(screen.getByText("lowest so far that day")).toBeInTheDocument();
+    expect(screen.queryByText(TODAY)).toBeNull();
+  });
+
+  it("puts what is to come before what is provisional", () => {
+    card({
+      max_temperature_c: null,
+      max_temperature_due_at: "2026-11-10T18:00:00Z",
+      min_temperature_provisional: true,
+    });
+    expect(
+      screen.getByText(
+        "Highest today: first reading at 14:00 · The lowest so far is provisional"
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing when both are approved", () => {
+    card({});
+    expect(screen.queryByText(PROVISIONAL)).toBeNull();
   });
 });
 

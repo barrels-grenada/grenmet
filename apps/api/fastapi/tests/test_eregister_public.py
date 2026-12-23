@@ -434,7 +434,38 @@ async def test_month_summary_aggregates_in_sql(register_db):
     assert sept is not None
     assert sept.rainfall_mm == 5.0
     assert sept.period_end == datetime(2026, 10, 1, tzinfo=UTC)
+    assert sept.days_elapsed == 30
     assert await public.month_summary(s, "2026-11", NOW) is None
+
+
+@pytest.mark.parametrize(
+    ("keyed", "celsius"),
+    [("0324", 32.4), ("324", 32.4), ("1015", -1.5), ("32.4", 32.4), ("2324", None)],
+)
+async def test_month_extremes_read_the_air_temperature_as_the_hour_does(
+    register_db, keyed, celsius
+):
+    await put(register_db, datetime(2026, 10, 1, 15, tzinfo=UTC), air_temp=keyed)
+    month = await public.month_summary(register_db, None, NOW)
+    assert month is not None
+    assert (month.max_temperature_c, month.min_temperature_c) == (celsius, celsius)
+    assert public.temperature(keyed) == celsius
+
+
+@pytest.mark.parametrize(
+    ("now", "days"),
+    [
+        (datetime(2026, 12, 1, 0, 5, tzinfo=UTC), 1),
+        (datetime(2026, 12, 31, 23, 59, tzinfo=UTC), 31),
+        (datetime(2027, 1, 1, tzinfo=UTC), 31),
+        (datetime(2027, 1, 4, 9, tzinfo=UTC), 31),
+    ],
+)
+async def test_a_month_never_counts_more_days_than_it_has(register_db, now, days):
+    await put(register_db, datetime(2026, 12, 1, tzinfo=UTC), s3_rainfall_24h="005")
+    month = await public.month_summary(register_db, "2026-12", now)
+    assert month is not None
+    assert month.days_elapsed == days
 
 
 async def test_month_summary_endpoint(register_db):
@@ -889,6 +920,159 @@ async def test_an_hour_exactly_seven_days_old_is_still_shown(register_db):
     assert await public.latest(s, now + timedelta(seconds=1)) is None
 
 
+def _at(hour: int) -> datetime:
+    """An hour of 10 November 2026 in Grenada; 24 and later is the next day."""
+    return datetime(2026, 11, 10, 4, tzinfo=UTC) + timedelta(hours=hour)
+
+
+async def test_yesterdays_highest_and_lowest_never_stand_under_today(register_db):
+    """The groups of 02:00 and 08:00 repeat the maximum of the day before."""
+    s = register_db
+
+    async def side_figures(hour: int, **keyed: str):
+        await keep(s, _at(hour), state="accepted", air_temp="29.0", **keyed)
+        seen = await public.latest(s, _at(hour) + timedelta(minutes=30))
+        assert seen is not None
+        return (
+            seen.min_temperature_c,
+            seen.min_temperature_due_at,
+            seen.max_temperature_c,
+            seen.max_temperature_due_at,
+        )
+
+    yesterday = {"s3_max_temp": "321", "s3_min_temp": "262"}
+    assert await side_figures(2, **yesterday) == (None, _at(8), None, _at(14))
+    assert await side_figures(7) == (None, _at(8), None, _at(14))
+    morning = {"s3_max_temp": "321", "s3_min_temp": "243"}
+    assert await side_figures(8, **morning) == (24.3, None, None, _at(14))
+    assert await side_figures(13) == (24.3, None, None, _at(14))
+    # Lower than yesterday's: today's value replaces nothing, it is the first.
+    afternoon = {"s3_max_temp": "315", "s3_min_temp": "243"}
+    assert await side_figures(14, **afternoon) == (24.3, None, 31.5, None)
+    assert await side_figures(17) == (24.3, None, 31.5, None)
+    # Nobody keyed it at 14:00: no figure, and nothing left to wait for.
+    assert await side_figures(24 + 2, **afternoon) == (
+        None,
+        _at(24 + 8),
+        None,
+        _at(24 + 14),
+    )
+    assert await side_figures(24 + 14) == (None, None, None, None)
+
+
+async def test_the_highest_never_falls_and_is_never_below_the_temperature(register_db):
+    s = register_db
+
+    async def highest(hour: int, **keyed: str):
+        await keep(s, _at(hour), state="accepted", **keyed)
+        seen = await public.latest(s, _at(hour) + timedelta(minutes=30))
+        assert seen is not None
+        return seen.max_temperature_c
+
+    # A warm morning is not the day's highest until the thermometer has been read.
+    assert await highest(11, air_temp="31.7") is None
+    assert await highest(14, air_temp="30.5", s3_max_temp="316") == 31.7
+    assert await highest(15, air_temp="32.0") == 32.0
+    assert await highest(20, air_temp="28.0", s3_max_temp="314") == 32.0
+
+
+async def test_the_lowest_follows_the_temperature_down(register_db):
+    s = register_db
+
+    async def lowest(hour: int, **keyed: str):
+        await keep(s, _at(hour), state="accepted", **keyed)
+        seen = await public.latest(s, _at(hour) + timedelta(minutes=30))
+        assert seen is not None
+        return seen.min_temperature_c
+
+    assert await lowest(5, air_temp="27.1") is None
+    assert await lowest(8, air_temp="27.9", s3_min_temp="272") == 27.1
+    # A shower in the afternoon.
+    assert await lowest(16, air_temp="26.0") == 26.0
+    assert await lowest(20, air_temp="26.8", s3_min_temp="259") == 25.9
+    assert await lowest(23, air_temp="27.0") == 25.9
+
+
+async def test_the_mark_belongs_to_the_hour_that_has_the_extreme(register_db):
+    s = register_db
+
+    async def marks():
+        seen = await public.latest(s, _at(17) + timedelta(minutes=30))
+        assert seen is not None
+        return (
+            (seen.max_temperature_c, seen.max_temperature_provisional),
+            (seen.min_temperature_c, seen.min_temperature_provisional),
+        )
+
+    await keep(
+        s,
+        _at(14),
+        state="accepted",
+        air_temp="30.0",
+        s3_max_temp="313",
+        s3_min_temp="254",
+    )
+    await keep(s, _at(17), state="accepted", air_temp="29.0")
+    warmest = await keep(
+        s, _at(15), state="draft", air_temp="31.9", s3_min_temp="254", notes=IMPORTED
+    )
+    # The lowest is in an accepted hour too, so it is not provisional.
+    assert await marks() == ((31.9, True), (25.4, False))
+    await set_state(s, warmest, "accepted")
+    assert await marks() == ((31.9, False), (25.4, False))
+
+
+async def test_a_month_leaves_out_the_extremes_of_the_day_before_it(register_db):
+    """The reports of 20:00, 02:00 and 08:00 local still give those of 30 November."""
+    s = register_db
+    first = datetime(2026, 12, 1, tzinfo=UTC)
+    before = {"s3_max_temp": "0330", "s3_min_temp": "0221"}
+    await put(s, first, air_temp="28.0", **before)
+    await put(s, first + timedelta(hours=6), air_temp="26.0", **before)
+    await put(
+        s,
+        first + timedelta(hours=12),
+        air_temp="27.0",
+        s3_max_temp="0330",
+        s3_min_temp="0243",
+    )
+    await put(
+        s,
+        first + timedelta(hours=18),
+        air_temp="30.0",
+        s3_max_temp="0315",
+        s3_min_temp="0243",
+    )
+    month = await public.month_summary(s, "2026-12", datetime(2026, 12, 2, tzinfo=UTC))
+    assert month is not None
+    assert (month.max_temperature_c, month.max_temperature_at) == (
+        31.5,
+        first + timedelta(hours=18),
+    )
+    assert (month.min_temperature_c, month.min_temperature_at) == (
+        24.3,
+        first + timedelta(hours=12),
+    )
+
+
+async def test_a_highest_that_is_yesterdays_is_not_provisional_either(register_db):
+    await keep(
+        register_db,
+        _at(8),
+        state="draft",
+        air_temp="29.0",
+        s3_max_temp="321",
+        s3_min_temp="243",
+        notes=IMPORTED,
+    )
+    seen = await public.latest(register_db, _at(9))
+    assert seen is not None
+    assert (seen.max_temperature_provisional, seen.min_temperature_provisional) == (
+        False,
+        True,
+    )
+
+
 async def test_day_extremes_leave_out_a_keyed_draft_and_keep_imported_hours(
     register_db,
 ):
@@ -919,6 +1103,50 @@ async def test_day_extremes_leave_out_a_keyed_draft_and_keep_imported_hours(
     seen = await shown(s)
     assert seen is not None
     assert seen.max_temperature_c == 32.2
+
+
+async def test_a_carried_highest_or_lowest_says_when_it_is_provisional(register_db):
+    """The newest hour is accepted; the hour that has the extremes may not be."""
+    s = register_db
+
+    async def marks() -> tuple[str, bool, bool]:
+        seen = await shown(s)
+        assert seen is not None
+        assert (seen.max_temperature_c, seen.min_temperature_c) == (31.3, 25.4)
+        return (
+            seen.status,
+            seen.max_temperature_provisional,
+            seen.min_temperature_provisional,
+        )
+
+    await keep(s, HOUR, state="accepted", air_temp="31.0", s3_min_temp="254")
+    imported = await keep(
+        s,
+        HOUR + timedelta(minutes=30),
+        state="draft",
+        air_temp="31.0",
+        s3_max_temp="313",
+        notes=IMPORTED,
+    )
+    await keep(s, LATER, state="accepted", air_temp="30.0")
+    assert await marks() == ("accepted", True, False)
+    await set_state(s, imported, "accepted")
+    assert await marks() == ("accepted", False, False)
+
+
+async def test_the_extremes_of_a_provisional_hour_are_provisional(register_db):
+    s = register_db
+    await keep(s, HOUR, state="accepted", air_temp="31.0", s3_min_temp="254")
+    await keep(
+        s, LATER, state="draft", air_temp="30.0", s3_max_temp="313", notes=IMPORTED
+    )
+    seen = await shown(s)
+    assert seen is not None
+    assert seen.status == "provisional"
+    assert (seen.max_temperature_provisional, seen.min_temperature_provisional) == (
+        True,
+        False,
+    )
 
 
 async def test_month_summary_leaves_out_keyed_drafts_and_keeps_imported(register_db):

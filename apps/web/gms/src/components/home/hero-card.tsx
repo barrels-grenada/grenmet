@@ -9,6 +9,7 @@ import {
   localDay,
   localTime,
   localWeekday,
+  PROVISIONAL,
 } from "@/lib/current-conditions";
 import { feelsLike } from "@/lib/feels-like";
 import type { Condition, ForecastDayData } from "@/lib/forecast-data";
@@ -79,6 +80,7 @@ function HeroCard({
   label,
   left,
   line,
+  note,
   right,
   sky,
   temperature,
@@ -87,6 +89,8 @@ function HeroCard({
   label: ReactNode;
   left?: ReactNode;
   line?: ReactNode;
+  /** A caution about the figures, under the line. */
+  note?: ReactNode;
   right?: ReactNode;
   sky?: ReactNode;
   temperature: ReactNode;
@@ -116,6 +120,11 @@ function HeroCard({
           {line}
         </p>
       )}
+      {note && (
+        <p className="text-body-sm text-gm-text-inverse/90 leading-body-sm">
+          {note}
+        </p>
+      )}
       {footer}
     </section>
   );
@@ -139,6 +148,23 @@ function Extreme({
       <span className="sr-only"> {spoken}</span>
     </>
   );
+}
+
+/** "The highest so far is provisional": which side figure is not approved yet. */
+function provisionalNote(lowest?: Condition, highest?: Condition) {
+  const waiting = [
+    lowest?.detail === PROVISIONAL && "lowest",
+    highest?.detail === PROVISIONAL && "highest",
+  ].filter(Boolean);
+  if (waiting.length === 0) return;
+  return `The ${waiting.join(" and ")} so far ${waiting.length > 1 ? "are" : "is"} provisional`;
+}
+
+/** "Highest today: first reading at 14:00", for a side figure that is still to come. */
+function dueNote(lowest?: Condition, highest?: Condition) {
+  const due = [lowest, highest].filter((tile) => tile && !tile.measure);
+  if (due.length === 0) return;
+  return due.map((tile) => `${tile?.label}: ${tile?.value}`).join(" · ");
 }
 
 /** The day the Now card's link points to: today's forecast tab. */
@@ -248,6 +274,12 @@ export function NowCard({
   const temperature = current?.temperature ?? fallbackTemperature;
   const sky = current?.weather ?? byLabel(tiles, CLOUD)?.value ?? undefined;
   const wind = byLabel(tiles, WIND);
+  const lowest = byLabel(tiles, LOWEST);
+  const highest = byLabel(tiles, HIGHEST);
+  const readingDay =
+    current && isOtherGrenadaDay(current.observedAt, now)
+      ? "that day"
+      : "today";
   const feels =
     current?.temperature == null
       ? null
@@ -275,8 +307,8 @@ export function NowCard({
       left={
         <Extreme
           arrow="▼"
-          measure={byLabel(tiles, LOWEST)?.measure}
-          spoken="lowest so far today"
+          measure={lowest?.measure}
+          spoken={`lowest so far ${readingDay}`}
         />
       }
       line={
@@ -292,11 +324,18 @@ export function NowCard({
           </>
         )
       }
+      note={[
+        // An old reading says nothing about what is still to come today.
+        outOfDate ? undefined : dueNote(lowest, highest),
+        provisionalNote(lowest, highest),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
       right={
         <Extreme
           arrow="▲"
-          measure={byLabel(tiles, HIGHEST)?.measure}
-          spoken="highest so far today"
+          measure={highest?.measure}
+          spoken={`highest so far ${readingDay}`}
         />
       }
       sky={sky}

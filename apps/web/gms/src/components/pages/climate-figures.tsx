@@ -55,8 +55,9 @@ export async function ClimateFigures({ month }: { month: string }) {
           </dl>
           <p className="text-body-sm text-gm-text-secondary leading-body-sm">
             Maurice Bishop International Airport (station 78958), from the
-            observation register. Figures are provisional until every reading is
-            accepted.
+            observation register.
+            {summary.provisional &&
+              " Figures are provisional until every reading is accepted."}
           </p>
         </>
       ) : (

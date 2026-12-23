@@ -59,6 +59,11 @@ function joinedParts(timestamp: string | null | undefined): {
   return { joinedDate: format(parsed, JOINED_DATE_FORMAT), joinedAt: at };
 }
 
+/** Two roles whose names were not loaded can stand side by side: the id tells them apart. */
+export function roleNameOf(roleId: string, name: string | undefined): string {
+  return name ?? `Unknown role ${roleId.slice(0, 8)}`;
+}
+
 /**
  * Build table rows from the three live queries. Roles are joined client-side:
  * assignment.user_id → assignment.role_id → role.name.
@@ -72,7 +77,10 @@ export function toUserRows(
   const roleNamesByUserId = new Map<string, string[]>();
   for (const assignment of assignments) {
     if (assignment.is_effective === false) continue;
-    const roleName = roleNameById.get(assignment.role_id) ?? "Unknown role";
+    const roleName = roleNameOf(
+      assignment.role_id,
+      roleNameById.get(assignment.role_id)
+    );
     const list = roleNamesByUserId.get(assignment.user_id) ?? [];
     if (!list.includes(roleName)) list.push(roleName);
     roleNamesByUserId.set(assignment.user_id, list);

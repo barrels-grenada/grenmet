@@ -1,6 +1,7 @@
 "use client";
 "use no memo";
 
+import type { RolePublic, UserPublic } from "@barrelsgd/api-client";
 import { useAuthGetRoleAssignments } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import {
@@ -50,6 +51,7 @@ import { TableSkeleton } from "@/components/data-table/table-skeleton";
 import { AddStaffDialog } from "./add-staff-dialog";
 import { CreateAccountDialog } from "./create-account-dialog";
 import { CreateUserDialog } from "./create-user-dialog";
+import { ManageUserDialog } from "./manage-user-dialog";
 import { PagesNotice, RetryNotice } from "./pages-notice";
 import { useAllRoles, useAllUsers } from "./use-all-pages";
 import { usersColumns } from "./users-columns";
@@ -132,6 +134,43 @@ function UsersLoadError({
   );
 }
 
+/**
+ * Manage for one person, started from a row. A row can leave the table meanwhile: by a
+ * filter, by another page, or when the list is read again only in part. The dialog belongs
+ * to the page, so it stays open, and what it says stays too.
+ */
+function useManage({
+  roles,
+  rolesIncomplete,
+  users,
+}: {
+  roles: RolePublic[];
+  rolesIncomplete: boolean;
+  users: UserPublic[] | undefined;
+}) {
+  const [person, setPerson] = useState<UserPublic | null>(null);
+  const [open, setOpen] = useState(false);
+  // What the list says now, or what it said last.
+  const listed = person && users?.find((user) => user.id === person.id);
+  if (listed && listed !== person) setPerson(listed);
+  return {
+    dialog: person && (
+      <ManageUserDialog
+        key={person.id}
+        onOpenChange={setOpen}
+        open={open}
+        roles={roles}
+        rolesIncomplete={rolesIncomplete}
+        user={person}
+      />
+    ),
+    start(user: UserPublic) {
+      setPerson(user);
+      setOpen(true);
+    },
+  };
+}
+
 export function UsersManager() {
   const actor = useSessionUser();
   const usersQuery = useAllUsers();
@@ -151,6 +190,12 @@ export function UsersManager() {
     [usersQuery.data, roles, assignmentsQuery.data]
   );
 
+  const manage = useManage({
+    roles,
+    rolesIncomplete,
+    users: usersQuery.data?.items,
+  });
+
   const [rowSelection, setRowSelection] = useState({});
   const [sorting, setSorting] = useState<SortingState>([
     { id: "joinedDate", desc: true },
@@ -168,7 +213,7 @@ export function UsersManager() {
   const table = useLegacyTable({
     data: rows,
     columns: usersColumns,
-    meta: { roles, rolesIncomplete },
+    meta: { onManage: manage.start },
     state: {
       rowSelection,
       sorting,
@@ -391,6 +436,7 @@ export function UsersManager() {
           emptyState={incomplete ? notAllLoaded : emptyState}
           table={table}
         />
+        {manage.dialog}
       </CardContent>
     </Card>
   );

@@ -193,6 +193,41 @@ describe("AlertsPanel", () => {
     expect(second).toHaveTextContent("Moderate");
   });
 
+  it.each([
+    [
+      "before it starts",
+      [],
+      "Yellow from tenStarts Wed 10:00 AST, Extreme from Wed 14:00 AST",
+      "Moderate",
+    ],
+    [
+      "in effect",
+      [part("Minor", "Green now")],
+      "Green nowModerate from Wed 10:00 AST, Extreme from Wed 14:00 AST",
+      "Minor",
+    ],
+  ])(
+    "names every start that raises the level of a warning, %s",
+    async (_, now, words, level) => {
+      inEffect(
+        warning(
+          "w1",
+          coming("Extreme", "Red from two"),
+          // Neither a rise nor the first start.
+          coming("Moderate", "Yellow from noon", "2026-12-23T16:00:00Z"),
+          coming("Moderate", "Yellow from ten", "2026-12-23T14:00:00Z"),
+          ...now
+        )
+      );
+      render(await AlertsPanel({}));
+      const [row] = rows();
+      expect(row).toContain(words);
+      expect(row).toContain(`CAP alert${level}`);
+      expect(row).not.toContain("16:00");
+      expect(row).not.toContain("12:00");
+    }
+  );
+
   it("counts a level that is still to come among those not shown", async () => {
     const shown = ["w1", "w2", "w3", "w4"].map((name) =>
       warning(name, part("Severe", `Flood ${name}`))

@@ -381,6 +381,14 @@ describe("toUserRows", () => {
     expect(adminRow?.isSuperuser).toBe(true);
   });
 
+  it("counts two roles whose names were not loaded as two", () => {
+    const [grove] = toUserRows(users, [], assignments);
+    expect(grove?.roles).toEqual([
+      "Unknown role r-staff",
+      "Unknown role r-admin",
+    ]);
+  });
+
   it("derives filter options from the live role list", () => {
     expect(roleFilterOptions(roles)).toEqual(["All", "staff", "hr-admin"]);
     expect(statusFilterOptions).toEqual(["All", "Active", "Deactivated"]);
@@ -670,7 +678,7 @@ it("distinguishes unknown roles from none and warns in both role dialogs", async
   );
   renderUsers();
   const table = await screen.findByRole("table");
-  expect(within(table).getByText("Unknown role")).toBeInTheDocument();
+  expect(within(table).getByText("Unknown role r-admin")).toBeInTheDocument();
   expect(within(table).getByText("staff")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
   const create = within(await screen.findByRole("dialog"));
@@ -815,6 +823,101 @@ it("keeps the table and an open Manage when the list cannot be loaded again", as
   );
   await waitFor(() => expect(screen.queryByText(OUT_OF_DATE)).toBeNull());
   expect(within(table).queryByText("staff")).toBeNull();
+});
+
+it("keeps an open Manage and what it says when its person leaves the table", async () => {
+  let working = true;
+  serveMany(() => working);
+  renderUsers();
+  await screen.findByText(ALL_101);
+  search("Number101");
+  const table = await screen.findByRole("table");
+  const manage = await openManageDialog(table);
+  server.use(
+    http.patch(`${BASE}/api/v1/hr/employment/:id`, () => {
+      // From here on the second page of the list cannot be read either.
+      working = false;
+      return new HttpResponse(null, { status: 502 });
+    })
+  );
+  fireEvent.change(await manage.findByLabelText("Position"), {
+    target: { value: "Forecaster" },
+  });
+  fireEvent.click(manage.getByRole("button", { name: "Save employment" }));
+  expect(
+    await screen.findByText("Not all staff could be loaded.")
+  ).toBeInTheDocument();
+  expect(within(table).queryByText("Member Number101")).toBeNull();
+  expect(
+    manage.getByText("It is not known whether this was saved", { exact: false })
+  ).toBeVisible();
+  expect(manage.getByLabelText("Position")).toHaveValue("Forecaster");
+});
+
+it("gives the keyboard back to the row when Manage closes", async () => {
+  renderUsers();
+  const table = await screen.findByRole("table");
+  const manage = await openManageDialog(table);
+  await manage.findByRole("button", { name: "Revoke staff" });
+  fireEvent.click(manage.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const [actions] = within(table).getAllByRole("button", {
+    name: OPEN_ACTIONS,
+  });
+  await waitFor(() => expect(actions).toHaveFocus());
+});
+
+it("shows the new state of an account when the list cannot be read again", async () => {
+  let broken = false;
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, () =>
+      broken
+        ? HttpResponse.json({ detail: "Unavailable" }, { status: 503 })
+        : HttpResponse.json(USERS)
+    ),
+    http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+      broken = true;
+      return HttpResponse.json({ ...USERS.data[0], is_active: false });
+    })
+  );
+  renderUsers();
+  const table = await screen.findByRole("table");
+  // One of the three is deactivated already.
+  expect(within(table).getAllByText("Deactivated")).toHaveLength(1);
+  const manage = await openManageDialog(table);
+  fireEvent.click(
+    await manage.findByRole("button", { name: "Deactivate account" })
+  );
+  expect(await screen.findByText(OUT_OF_DATE)).toBeInTheDocument();
+  expect(
+    manage.getByRole("button", { name: "Reactivate account" })
+  ).toBeVisible();
+  expect(within(table).getAllByText("Deactivated")).toHaveLength(2);
+});
+
+it("shows in Manage what the list says about its person now", async () => {
+  let active = true;
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, () =>
+      HttpResponse.json({
+        ...USERS,
+        data: [{ ...USERS.data[0], is_active: active }],
+        count: 1,
+      })
+    ),
+    http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+      active = false;
+      return HttpResponse.json({ ...USERS.data[0], is_active: active });
+    })
+  );
+  renderUsers();
+  const manage = await openManageDialog(await screen.findByRole("table"));
+  fireEvent.click(
+    await manage.findByRole("button", { name: "Deactivate account" })
+  );
+  expect(
+    await manage.findByRole("button", { name: "Reactivate account" })
+  ).toBeVisible();
 });
 
 it("keeps the keyboard on Try again while a failed first load is read again", async () => {

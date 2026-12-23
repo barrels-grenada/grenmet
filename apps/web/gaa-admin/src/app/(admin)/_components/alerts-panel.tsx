@@ -20,10 +20,10 @@ interface WarningLine {
   alert: CapPublicAlert;
   /** False when the whole warning starts later. */
   inEffect: boolean;
-  /** The part that speaks: the most severe one in effect, or else the one to come. */
+  /** The part that speaks: the most severe one in effect, or the one it starts with. */
   info: CapInfo | undefined;
-  /** What still has to start: the whole warning, or a higher level in it. */
-  later: CapInfo | undefined;
+  /** What still has to start: each part that raises the level, the earliest first. */
+  steps: CapInfo[];
 }
 
 /** A missing or unreadable time neither ends a part nor delays it. */
@@ -33,6 +33,21 @@ function isOver(part: CapInfo, now: number): boolean {
 
 function startsLater(part: CapInfo, now: number): boolean {
   return Date.parse(part.effective ?? "") > now;
+}
+
+/** The parts to come that raise the level above `level`, in the order they start. */
+function stepsUp(coming: readonly CapInfo[], level: number): CapInfo[] {
+  const start = (part: CapInfo) => Date.parse(part.effective ?? "");
+  const inOrder = coming.toSorted(
+    (a, b) =>
+      start(a) - start(b) || severityRank(b.severity) - severityRank(a.severity)
+  );
+  let reached = level;
+  return inOrder.filter((part) => {
+    const higher = severityRank(part.severity) > reached;
+    if (higher) reached = severityRank(part.severity);
+    return higher;
+  });
 }
 
 function mostSevere(parts: readonly CapInfo[]): CapInfo | undefined {
@@ -50,16 +65,17 @@ function lineOf(alert: CapPublicAlert, now: number): WarningLine | null {
   const open = parts.filter((part) => !isOver(part, now));
   if (parts.length > 0 && open.length === 0) return null;
   const info = mostSevere(open.filter((part) => !startsLater(part, now)));
-  const next = mostSevere(
-    open
-      .filter((part) => startsLater(part, now))
-      .sort(
-        (a, b) => Date.parse(a.effective ?? "") - Date.parse(b.effective ?? "")
-      )
+  // Before the start any level is a rise, so the first step is the start itself.
+  const steps = stepsUp(
+    open.filter((part) => startsLater(part, now)),
+    info ? severityRank(info.severity) : -1
   );
-  if (next && !info) return { alert, inEffect: false, info: next, later: next };
-  const rises = severityRank(next?.severity) > severityRank(info?.severity);
-  return { alert, inEffect: true, info, later: rises ? next : undefined };
+  return {
+    alert,
+    inEffect: Boolean(info) || steps.length === 0,
+    info: info ?? steps[0],
+    steps,
+  };
 }
 
 /** Those in effect first, then those that start later, each with the highest level on top. */
@@ -76,12 +92,17 @@ function linesOf(
     );
 }
 
-/** "Starts Thu 06:00 AST", or "Severe from Thu 06:00 AST" for a level that is to come. */
-function startText({ inEffect, later }: WarningLine): string | null {
-  if (!later?.effective) return null;
-  const at = new Date(later.effective);
-  const when = `${WEEKDAY.format(at)} ${astClock(at)}`;
-  return inEffect ? `${later.severity} from ${when}` : `Starts ${when}`;
+/** "Starts Thu 06:00 AST, Severe from Thu 12:00 AST": what is still to come. */
+function startText({ inEffect, steps }: WarningLine): string {
+  return steps
+    .map((part, index) => {
+      const at = new Date(part.effective ?? "");
+      const when = `${WEEKDAY.format(at)} ${astClock(at)}`;
+      return index === 0 && !inEffect
+        ? `Starts ${when}`
+        : `${part.severity} from ${when}`;
+    })
+    .join(", ");
 }
 
 export async function AlertsPanel({ className }: { className?: string }) {
@@ -148,10 +169,9 @@ function AlertRows({
           <span className="text-muted-foreground text-xs">highest level:</span>
           <SeverityBadge
             severity={highestSeverity(
-              rest.flatMap(({ info, later }) => [
-                info?.severity,
-                later?.severity,
-              ])
+              rest.flatMap(({ info, steps }) =>
+                [info, ...steps].map((part) => part?.severity)
+              )
             )}
           />
         </li>

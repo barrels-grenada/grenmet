@@ -9,6 +9,7 @@ import {
   authGetUsers,
   authGetUsersQueryKey,
 } from "@barrelsgd/api-client";
+import type { QueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import type { Pages } from "@/lib/read-pages";
 import { readPages } from "@/lib/read-pages";
@@ -16,9 +17,28 @@ import { readPages } from "@/lib/read-pages";
 // The keys start with the generated ones, so invalidating a list refreshes these.
 // readPages retries each page itself. Never replay a refused list.
 
+const ALL_USERS = [...authGetUsersQueryKey({}), "all-pages"];
+
+/**
+ * Puts a person as the API returned them after a change into the list. The list is read
+ * again after a change too, but that can fail, and then the old state would stay there.
+ */
+export function rememberUser(queryClient: QueryClient, changed: UserPublic) {
+  queryClient.setQueryData<Pages<UserPublic>>(
+    ALL_USERS,
+    (list) =>
+      list && {
+        ...list,
+        items: list.items.map((user) =>
+          user.id === changed.id ? changed : user
+        ),
+      }
+  );
+}
+
 export function useAllUsers() {
   return useQuery<Pages<UserPublic>, ResponseError>({
-    queryKey: [...authGetUsersQueryKey({}), "all-pages"],
+    queryKey: ALL_USERS,
     retry: false,
     queryFn: ({ signal }) =>
       readPages((page, size) =>

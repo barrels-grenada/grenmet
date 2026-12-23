@@ -58,8 +58,10 @@ import {
   REACTIVATE_STEP_UP_MESSAGE,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
+import { rememberUser } from "./use-all-pages";
 import { useDateField } from "./use-date-field";
 import { useStepUpRetry } from "./use-step-up-retry";
+import { roleNameOf } from "./users-row";
 
 /** Shown while the person has no department record: roles cannot be assigned yet. */
 export const NO_EMPLOYMENT_NOTICE =
@@ -200,11 +202,6 @@ function givenLine(outcomes: RoleOutcome[], username: string): string | null {
   return given.length > 0
     ? `Assigned ${given.join(", ")} to ${username}`
     : null;
-}
-
-/** Two roles whose names were not loaded can stand side by side: the id tells them apart. */
-function roleNameOf(roleId: string, role: RolePublic | undefined): string {
-  return role?.name ?? `Unknown role ${roleId.slice(0, 8)}`;
 }
 
 /** Why a role that the list calls inactive is not among the roles to add. */
@@ -750,10 +747,11 @@ function ManageUser({
     const session = sessionRef.current;
     const done = user.is_active ? "deactivated" : "reactivated";
     try {
-      await updateUserMutation.mutateAsync({
+      const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
         body: { is_active: !user.is_active },
       });
+      rememberUser(queryClient, changed);
     } catch (error) {
       if (isStepUpRequired(error)) {
         // A second refusal after a good code is the console-only case (#3453).
@@ -859,7 +857,7 @@ function ManageUser({
               {assignments.map((assignment) => {
                 const name = roleNameOf(
                   assignment.role_id,
-                  rolesById.get(assignment.role_id)
+                  rolesById.get(assignment.role_id)?.name
                 );
                 return (
                   <Badge

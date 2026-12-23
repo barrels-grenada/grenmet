@@ -22,6 +22,7 @@ import {
   notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
+import { rememberUser } from "./use-all-pages";
 import { useStepUpRetry } from "./use-step-up-retry";
 
 type CmsAccess = NonNullable<UserPublic["cms_access"]>;
@@ -142,13 +143,14 @@ export function CmsAccessControl({
     setCmsError(null);
     if (!(await isStillStored(started))) return;
     try {
-      await updateUserMutation.mutateAsync({
+      const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
         body: { cms_access: cmsAccess },
       });
       if (session.current === started) {
         session.current = { open, stored: cmsAccess };
       }
+      rememberUser(queryClient, changed);
       await queryClient.invalidateQueries({
         queryKey: authGetUsersQueryKey({}),
       });

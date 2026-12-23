@@ -20,6 +20,7 @@ import { RadioTower } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Fragment } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageRouteTabs } from "@/components/layout/page-tabs";
 import type { Cadence, SiteCode, SpaceType } from "@/lib/janitorial/catalogue";
@@ -47,12 +48,15 @@ export function JanitorHeader({
         <Breadcrumb>
           <BreadcrumbList>
             {crumbs.map((crumb) => (
-              <BreadcrumbItem key={crumb.href}>
-                <BreadcrumbLink render={<Link href={crumb.href as Route} />}>
-                  {crumb.label}
-                </BreadcrumbLink>
+              // The separator is a list item too, so it stands beside the link's.
+              <Fragment key={crumb.href}>
+                <BreadcrumbItem>
+                  <BreadcrumbLink render={<Link href={crumb.href as Route} />}>
+                    {crumb.label}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
                 <BreadcrumbSeparator />
-              </BreadcrumbItem>
+              </Fragment>
             ))}
             <BreadcrumbItem>
               <BreadcrumbPage>{title}</BreadcrumbPage>

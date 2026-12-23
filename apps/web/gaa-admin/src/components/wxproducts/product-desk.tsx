@@ -55,7 +55,6 @@ import {
 } from "@/app/(admin)/wxproducts/product-actions";
 import { DeskLayout } from "@/components/document/desk-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import type { AlmanacFillApply } from "@/components/wxproducts/almanac-fill-button";
 import { AlmanacFillButton } from "@/components/wxproducts/almanac-fill-button";
 import type { PdfPreviewRequest } from "@/components/wxproducts/forecast-pdf-frame";
 import { ProductPdfPreview } from "@/components/wxproducts/product-pdf-preview";
@@ -69,6 +68,7 @@ import { bulletinExample } from "@/lib/wxproducts/bulletin-examples";
 import { visibleProductFields } from "@/lib/wxproducts/visible-fields";
 import { CapForecastPicker } from "./cap-forecast-picker";
 import { ClimateFigures } from "./climate-figures";
+import type { FillApply } from "./dated-fill-button";
 import { useEregisterCan } from "./eregister-access";
 import { ImpactMatrixPanel } from "./impact-matrix-panel";
 import { NhcGuidanceEditor } from "./nhc-guidance-editor";
@@ -185,18 +185,24 @@ function copyNote(
       : `Day ${empty[0]} is`;
   const leftOut = {
     evening:
-      "Tide and sun times were left out: use Fill from tide table on Tonight and on each day, and type the sun times.",
+      "Tide and sun times were left out. Tides are filled again where the tide table has them; type the sun times.",
     midday:
-      "Tide and sun times and the midday temperature were left out: use Fill from tide table and Fill from register, and type the sun times.",
+      "Tide and sun times and the midday temperature were left out. Tides and temperature are filled again where there is a reading; type the sun times.",
+    morning:
+      "Tide and sun times were left out and are filled again where the tables have them.",
     other:
-      "Tide, sun and moon times were left out: use Fill from tide table and Fill from almanac.",
+      "Tide, sun and moon times were left out and are filled again where the tables have them.",
   };
   return [
     `Copied from the ${PRODUCT_KINDS[kind]}${issued ? ` issued ${issued}` : " issued earlier"}${earlierNight ? ", so Tonight's text was written for an earlier night" : ""}; check every section against current conditions.`,
     kind === "evening" && empty.length
       ? `${days} empty and must be written.`
       : "",
-    leftOut[kind === "evening" || kind === "midday" ? kind : "other"],
+    leftOut[
+      kind === "evening" || kind === "midday" || kind === "morning"
+        ? kind
+        : "other"
+    ],
   ]
     .filter(Boolean)
     .join(" ");
@@ -368,7 +374,7 @@ function ProductEditor({
     JSON.stringify(initial?.guidance ?? null)
   );
   const [previewGuidance, setPreviewGuidance] = useState<string | null>(null);
-  const [baseline, setBaseline] = useState(() => JSON.stringify(start));
+  const [baseline, setBaseline] = useState(start);
   const can = useEregisterCan();
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [raiseOpen, setRaiseOpen] = useState(false);
@@ -385,6 +391,13 @@ function ProductEditor({
   // A copy replaces the values, so panels that report on them start again.
   const [copies, setCopies] = useState(0);
   const latestCopy = useRef(0);
+  // A new form, or a copy that is not saved yet, fills itself.
+  const automatic = !initial && revision === 0;
+  // A pending read is dropped when one of its own fields was edited, or when a
+  // save or preview is under way. Writing elsewhere does not stop a fill.
+  const edits = useRef(new Map<string, number>());
+  const held = useRef(0);
+  const suggested = useRef(new Map<string, { date: string; value: string }>());
   const [problems, setProblems] = useState<ProductProblem[]>([]);
   const [summaryFocus, setSummaryFocus] = useState(0);
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null);
@@ -455,14 +468,17 @@ function ProductEditor({
     lastWritten.current = proposedNumber;
     // Only an untouched new form takes the number as its starting point. In any
     // other the rest of the form stays and the number is an unsaved change.
-    if (revision > 0 || JSON.stringify(form.state.values) !== baseline) {
+    if (
+      revision > 0 ||
+      JSON.stringify(form.state.values) !== JSON.stringify(baseline)
+    ) {
       form.setFieldValue("bulletinNumber", proposedNumber);
       return;
     }
     const next = { ...form.state.values, bulletinNumber: proposedNumber };
     setDefaultValues(next);
     form.reset(next);
-    setBaseline(JSON.stringify(next));
+    setBaseline(next);
   }, [baseline, form, issuedAt, proposedNumber, revision]);
   // A level other than green only appears on an older alert; show it there so
   // it can be changed, otherwise it stays fixed at Green and hidden.
@@ -486,27 +502,72 @@ function ProductEditor({
     }));
     if (open) setPdfExpanded(true);
   }
+  function edited(key: string) {
+    edits.current.set(key, (edits.current.get(key) ?? 0) + 1);
+    suggested.current.delete(key);
+  }
   function replaceValues(values: ProductValues) {
     setDefaultValues(values);
     form.reset(values);
     // Problems belonged to the old values.
     setProblems([]);
   }
-  /**
-   * Writes an almanac or tide fill into fields that are still empty at the
-   * moment it lands (a value typed while the table was read is kept). Tide
-   * rows are shown as far as the fill reached.
-   */
-  function applyFill({ patch, prefix, rows }: AlmanacFillApply): string[] {
-    // A fill asked for before a copy belongs to the values the copy replaced.
-    if (copies !== latestCopy.current) return [];
+  // Change only the suggested keys in the baseline. Parallel reads must not
+  // absorb a forecaster's edits or undo each other's starting values.
+  function writeFill(patch: ProductValues, date: string | null) {
+    for (const [key, value] of Object.entries(patch)) {
+      form.setFieldValue(key, value);
+      if (automatic) {
+        if (date && value) suggested.current.set(key, { date, value });
+        else suggested.current.delete(key);
+      }
+    }
+    if (automatic) setBaseline((previous) => ({ ...previous, ...patch }));
+  }
+  function beginFill(
+    group: readonly ProductField[],
+    prefix: string,
+    date: string | null
+  ) {
+    const stamp = () =>
+      [
+        held.current,
+        ...group.map(({ key }) => edits.current.get(key) ?? 0),
+      ].join();
+    const before = stamp();
+    const current = () =>
+      before === stamp() &&
+      fillDate(form.state.values, issueDate, prefix) === date;
+    // A missing or failed read must never leave yesterday's predictions.
+    if (automatic) {
+      const stale: ProductValues = {};
+      for (const { key } of group) {
+        const last = suggested.current.get(key);
+        if (
+          last &&
+          last.date !== date &&
+          last.value === form.getFieldValue(key)
+        )
+          stale[key] = "";
+      }
+      if (Object.keys(stale).length) writeFill(stale, date);
+    }
+    const hasSuggestions =
+      automatic && group.some(({ key }) => suggested.current.has(key));
+    return { current, hasSuggestions, values: form.state.values };
+  }
+  function applyFill({ patch, prefix, rows }: FillApply): string[] {
+    const keys = emptyKeys(patch, (key) => form.getFieldValue(key));
+    if (!keys.length) return [];
     if (rows > 0)
       setTideRows((current) => ({
         ...current,
         [prefix]: Math.max(current[prefix] ?? 1, rows),
       }));
-    const keys = emptyKeys(patch, (key) => form.getFieldValue(key));
-    for (const key of keys) form.setFieldValue(key, patch[key] ?? "");
+    writeFill(
+      Object.fromEntries(keys.map((key) => [key, patch[key] ?? ""])),
+      fillDate(form.state.values, issueDate, prefix)
+    );
     return keys;
   }
   /**
@@ -537,6 +598,8 @@ function ProductEditor({
         })
     );
     replaceValues({ ...fresh, ...carried });
+    // The copy starts with its dated fields empty; they are filled again.
+    suggested.current.clear();
     // A fill cited values that the copy has just replaced.
     setGuidance(null);
     latestCopy.current += 1;
@@ -591,6 +654,7 @@ function ProductEditor({
     values: ProductValues,
     action: "draft" | "publish" | "withdraw"
   ) {
+    held.current += 1;
     const result = await saveProductAction({
       id,
       expectedRevision: revision,
@@ -611,7 +675,7 @@ function ProductEditor({
     setPublishedRevision(result.product.publishedRevision);
     setGuidance(result.product.guidance ?? null);
     setGuidanceBaseline(JSON.stringify(result.product.guidance ?? null));
-    setBaseline(JSON.stringify(result.product.values));
+    setBaseline(result.product.values);
     replaceValues(result.product.values);
     refreshPdf(
       result.product.values,
@@ -687,6 +751,7 @@ function ProductEditor({
     });
   }
   function review(values: ProductValues) {
+    held.current += 1;
     setPreview(null);
     setReviewed(false);
     onBusy(true);
@@ -733,7 +798,7 @@ function ProductEditor({
     <form.Subscribe selector={(s) => s.values}>
       {(values) => {
         const dirty =
-          JSON.stringify(values) !== baseline ||
+          JSON.stringify(values) !== JSON.stringify(baseline) ||
           JSON.stringify(guidance) !== guidanceBaseline;
         const previewCurrent =
           preview !== null &&
@@ -757,6 +822,8 @@ function ProductEditor({
           )
             form.setFieldValue(textKey, weatherSentence(next));
         }
+        const isOtherPeriod = (section: string) =>
+          kind === "evening" && sectionParts(section).prefix !== period;
         const renderField = (f: ProductField) => {
           // Minimum and maximum wave height share one line.
           if (WAVE_MAX.test(f.key)) return null;
@@ -788,6 +855,7 @@ function ProductEditor({
                   field={f}
                   kind={kind}
                   onChange={(next) => {
+                    edited(f.key);
                     if (WEATHER_TYPE.test(f.key)) changeWeather(f.key, next);
                     if (f.key === "bulletinNumber")
                       numberTyped.current = next !== "";
@@ -803,11 +871,14 @@ function ProductEditor({
           const key = (slot: number, part: string) =>
             parameterKey(prefix, `tide${slot}${part}`);
           for (let slot = n; slot <= TIDE_SLOTS.length; slot++)
-            for (const part of ["Type", "Time", "Height"])
-              form.setFieldValue(
-                key(slot, part),
-                values[key(slot + 1, part)] ?? ""
-              );
+            for (const part of ["Type", "Time", "Height"]) {
+              const target = key(slot, part);
+              const source = key(slot + 1, part);
+              const moved = suggested.current.get(source);
+              edited(target);
+              if (moved) suggested.current.set(target, moved);
+              form.setFieldValue(target, values[source] ?? "");
+            }
           setTideRows((rows) => ({
             ...rows,
             [prefix]: Math.max(1, (rows[prefix] ?? 1) - 1),
@@ -979,12 +1050,30 @@ function ProductEditor({
                       >
                         {sections
                           .filter(
+                            // Keep every day's tide read mounted across tabs.
                             (section) =>
                               kind !== "evening" ||
+                              sectionParts(section).group === "Tides" ||
                               sectionParts(section).prefix === period
+                          )
+                          // Hidden tide reads go last: the first section seen
+                          // then has no rule above it.
+                          .sort(
+                            (a, b) =>
+                              Number(isOtherPeriod(a)) -
+                              Number(isOtherPeriod(b))
                           )
                           .map((section) => {
                             const { group, prefix } = sectionParts(section);
+                            const hidden = isOtherPeriod(section);
+                            const date = fillDate(values, issueDate, prefix);
+                            const fillProps = {
+                              automatic,
+                              beginFill,
+                              date,
+                              onFill: applyFill,
+                            };
+                            const fillKey = `${copies}-${revision}-${date}`;
                             let heading = section;
                             if (kind === "evening" && period)
                               heading = DAY_SECTION.test(section)
@@ -992,7 +1081,7 @@ function ProductEditor({
                                 : group;
                             const k = (name: string) =>
                               parameterKey(prefix, name);
-                            const rows = tideRows[prefix] ?? 1;
+                            const rows = hidden ? 0 : (tideRows[prefix] ?? 1);
                             const sectionFields = fields
                               .filter((f) => f.section === section)
                               .sort(
@@ -1004,6 +1093,7 @@ function ProductEditor({
                               <section
                                 aria-label={`${section} fields`}
                                 className="@container space-y-3 border-t pt-4 first:border-t-0 first:pt-0"
+                                hidden={hidden}
                                 key={section}
                               >
                                 <h2 className="text-sm leading-5 font-semibold">
@@ -1065,7 +1155,7 @@ function ProductEditor({
                                           </Button>
                                         </div>
                                       ))}
-                                      {rows < TIDE_SLOTS.length ? (
+                                      {rows > 0 && rows < TIDE_SLOTS.length ? (
                                         <Button
                                           className="w-fit"
                                           onClick={() =>
@@ -1102,13 +1192,12 @@ function ProductEditor({
                                   (f) => f.fillFrom === "almanac"
                                 ) ? (
                                   <AlmanacFillButton
-                                    date={fillDate(values, issueDate, prefix)}
+                                    {...fillProps}
                                     fields={sectionFields.filter(
                                       (f) => f.fillFrom === "almanac"
                                     )}
-                                    key={`almanac-${copies}`}
+                                    key={`almanac-${fillKey}`}
                                     marine={isMarineKind(kind)}
-                                    onFill={applyFill}
                                     prefix={prefix}
                                     source="almanac"
                                     values={values}
@@ -1118,25 +1207,23 @@ function ProductEditor({
                                   (f) => f.fillFrom === "register"
                                 ) ? (
                                   <RegisterFillButton
-                                    date={fillDate(values, issueDate, prefix)}
+                                    {...fillProps}
                                     fields={sectionFields.filter(
                                       (f) => f.fillFrom === "register"
                                     )}
-                                    key={`register-${copies}`}
-                                    onFill={applyFill}
+                                    key={`register-${fillKey}`}
                                   />
                                 ) : null}
                                 {sectionFields.some(
                                   (f) => f.fillFrom === "tides"
                                 ) ? (
                                   <AlmanacFillButton
-                                    date={fillDate(values, issueDate, prefix)}
+                                    {...fillProps}
                                     fields={sectionFields.filter(
                                       (f) => f.fillFrom === "tides"
                                     )}
-                                    key={`tides-${copies}`}
+                                    key={`tides-${fillKey}`}
                                     marine={isMarineKind(kind)}
-                                    onFill={applyFill}
                                     prefix={prefix}
                                     source="tides"
                                     values={values}

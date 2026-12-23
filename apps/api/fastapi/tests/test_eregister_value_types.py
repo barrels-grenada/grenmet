@@ -144,7 +144,11 @@ async def test_approval_refuses_a_stored_draft_with_another_type(
     listed = await client.get(send_tests.OBS_URL)
     assert listed.status_code == 200, listed.text
     [item] = listed.json()["observations"]
-    assert [issue["field"] for issue in item["issues"]] == ["wind_speed"]
+    # The made-up hour is of March, so the row was also entered late.
+    assert [(issue["field"], issue["code"]) for issue in item["issues"]] == [
+        ("wind_speed", "wrong_type"),
+        ("day", "long_past"),
+    ]
 
 
 @pytest.mark.usefixtures("incoming", "recipients")

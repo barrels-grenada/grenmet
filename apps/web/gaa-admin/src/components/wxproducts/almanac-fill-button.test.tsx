@@ -1,6 +1,12 @@
 import type { ProductField } from "@barrelsgd/gms/products";
 import { productFields } from "@barrelsgd/gms/products";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -94,13 +100,16 @@ describe("Fill from almanac", () => {
       onFill: vi.fn(() => ["sunsetToday", "sunriseTomorrow"]),
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Fill from almanac" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fill again: sun and moon" })
+    );
 
     expect(
       await screen.findByText("Filled from the almanac (predicted)")
     ).toBeTruthy();
     expect(mocks.astronomy).toHaveBeenCalledWith({
       query: { location: "mbia", from: "2026-11-09", to: "2026-11-10" },
+      signal: expect.any(AbortSignal),
     });
     expect(onFill).toHaveBeenCalledWith({
       patch: { sunsetToday: "17:41", sunriseTomorrow: "06:03" },
@@ -109,27 +118,51 @@ describe("Fill from almanac", () => {
     });
   });
 
-  it("says which day has no almanac row and fills nothing for it", async () => {
+  it("gives one explanation when neither day has an almanac row", async () => {
     mocks.astronomy.mockResolvedValue({ ...astronomyAnswer(), days: [] });
     renderButton({ onFill: vi.fn(() => []) });
 
-    fireEvent.click(screen.getByRole("button", { name: "Fill from almanac" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fill again: sun and moon" })
+    );
 
     expect(
-      await screen.findByText("No value was available to fill.")
+      await screen.findByText("No almanac values for this date.")
     ).toBeTruthy();
-    expect(
-      screen.getByText(
-        "No almanac row for 9 Nov 2026. Left empty: Sunset today."
-      )
-    ).toBeTruthy();
+  });
+
+  it("drops an automatic answer after the form closes", async () => {
+    const late = Promise.withResolvers<ReturnType<typeof astronomyAnswer>>();
+    mocks.astronomy.mockReturnValue(late.promise);
+    const onFill = vi.fn(() => []);
+    const view = render(
+      <AlmanacFillButton
+        automatic
+        date="2026-11-09"
+        fields={sunFields}
+        marine={false}
+        onFill={onFill}
+        prefix=""
+        source="almanac"
+        values={{}}
+      />
+    );
+    expect(mocks.astronomy).toHaveBeenCalledOnce();
+    view.unmount();
+    await act(async () => {
+      late.resolve(astronomyAnswer());
+      await late.promise;
+    });
+    expect(onFill).not.toHaveBeenCalled();
   });
 
   it("says nothing was filled when the read fails, and reports it", async () => {
     mocks.astronomy.mockRejectedValue(new Error("network"));
     renderButton({});
 
-    fireEvent.click(screen.getByRole("button", { name: "Fill from almanac" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fill again: sun and moon" })
+    );
 
     expect(
       await screen.findByText(
@@ -142,7 +175,9 @@ describe("Fill from almanac", () => {
   it("cannot fill an evening day with no date yet", () => {
     renderButton({ date: null });
 
-    const button = screen.getByRole("button", { name: "Fill from almanac" });
+    const button = screen.getByRole("button", {
+      name: "Fill again: sun and moon",
+    });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Set the date for this day first.")).toBeTruthy();
     expect(mocks.astronomy).not.toHaveBeenCalled();
@@ -170,9 +205,7 @@ describe("Fill from tide table", () => {
     });
 
     expect(screen.getByText("Predicted, not for navigation.")).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Fill from tide table" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
 
     expect(
       await screen.findByText(
@@ -182,6 +215,7 @@ describe("Fill from tide table", () => {
     expect(screen.getByText("Low 03:12, 0.20 m (0.7 ft)")).toBeTruthy();
     expect(mocks.tides).toHaveBeenCalledWith({
       query: { station: "pric", from: "2026-11-09", to: "2026-11-09" },
+      signal: expect.any(AbortSignal),
     });
     expect(onFill).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -202,9 +236,7 @@ describe("Fill from tide table", () => {
     });
     renderButton({ source: "tides", onFill: vi.fn(() => []) });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Fill from tide table" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
 
     expect(
       await screen.findByText(

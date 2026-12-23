@@ -2871,11 +2871,14 @@ than 15 minutes ahead and not older than 7 days,
 decoded into public units: temperature/dew point (°C), relative humidity (Magnus),
 wind (compass, kt, mph; `wind_calm`), MSL pressure (hPa) with 3-hour trend,
 precipitation with its period (trace flagged), 24-hour rainfall, plain-English
-present weather and cloud cover. `max_temperature_c` and `min_temperature_c` are the
-highest and lowest so far on the Grenada day of the reading: of the maxima read from
-14:00 on (minima from 08:00 on) and that day's air temperatures. Each is null until the
-first of them has been read, because the groups of the earlier main hours repeat those
-of the day before. `status` is `accepted` for an approved hour,
+present weather and cloud cover. The day's highest is null until the 14:00 reading in
+Grenada and its lowest until the 08:00 one: the groups of the earlier main hours repeat
+yesterday's. `max_temperature_due_at` and `min_temperature_due_at` hold that time while it
+is still to come. After that the highest is the highest of the maxima read since and of
+the day's air temperatures, and the lowest likewise, so the highest never falls during
+the day and is never below `temperature_c`; `max_temperature_provisional` and
+`min_temperature_provisional` are true when the hour a value comes from is not accepted
+yet, whatever `status` says. `status` is `accepted` for an approved hour,
 `provisional` only for an imported hour not yet accepted, and `historical` for an
 imported archive record; weather.gd labels it so. Staff fields
 (actor, QC notes, raw TAC, WIS2 data) never leave `src/eregister/public.py`. No
@@ -2908,7 +2911,9 @@ The current, unfinished year therefore reads incomplete, not low. This changed t
 first six indices too (TXx, TNn, Rx1day, R10mm, CDD, CWD): a sparse month or year that
 used to publish a value now returns `null` with the variable in `incomplete`.
 `provisional` is true while a contributing
-imported hour is not yet `accepted`; a keyed draft and a correction not yet accepted do not count (#3041); `climate` is `null` with no readings for the
+imported hour is not yet `accepted`; for a dry or wet spell across New Year that includes
+its days outside the year and the day before or after that ends it. A keyed draft and a
+correction not yet accepted do not count (#3041); `climate` is `null` with no readings for the
 year. `years` (added for the yearly chart) lists every year with readings, oldest
 first, as `{year, annual, provisional, to_date}` under the same rules, whichever
 `year` was asked for; `to_date` (also on `climate`) is true until the year is over.
@@ -2926,9 +2931,9 @@ MBIA SYNOPs that `/public/current` may show (accepted, plus imported hours not y
 of one daily total per UTC date, taken from the 24-hour rainfall group (RRR, trace
 990 counts as 0 mm); a rain day is a daily total of at least 0.2 mm (WMO-No. 100,
 `rain_day_threshold_mm`). Temperature extremes are the highest/lowest of the
-section 3 maximum/minimum groups and the air temperatures, with the time of
-each; a maximum from before 14:00 or a minimum from before 08:00 on the 1st is that of
-the day before and does not count. `provisional` is true while an imported hour in the month is not `accepted`.
+section 3 maximum/minimum groups and the hourly air temperatures (coded, `0324`, or
+decimal), with the time of each; a maximum from before 14:00 or a minimum from before
+08:00 on the 1st is the day before's and does not count. `provisional` is true while an imported hour in the month is not `accepted`.
 Climpact figures (owner, 1 Nov 2026) come from the same daily totals:
 `heavy_rain_days` counts totals of at least 10 mm (R10mm,
 `heavy_rain_threshold_mm`); `longest_dry_spell_days` with its
@@ -3357,7 +3362,10 @@ optional `observed_at` to run the same time check, and `is_correction` to get
 `expected_metar` with the `COR` modifier. An `observed_at` of 20 hours ago or more gets the
 warning `long_past` on `day`, except for a correction: the form takes the month from its
 clock, so a mistyped day can land a month back. It is never refused, because missed hours
-are keyed late from paper. `.../publish` (WIS2) answers
+are keyed late from paper. The list gives the same warning for an entry that waits for
+approval and was entered 20 hours or more after its hour (not for a correction or an
+imported sheet). A correction that leaves out `station_name` or `aerodrome_icao` keeps the
+value of the entry it replaces; `null` clears it. `.../publish` (WIS2) answers
 `409` unless the observation is `accepted`; `.../email` also answers `409` unless the
 observation is `accepted` (`EREGISTER_SEND_REQUIRE_ACCEPTED`, default true; false lets a validated
 draft be emailed). Every decision and review

@@ -9,6 +9,7 @@ import {
   localDay,
   localTime,
   localWeekday,
+  PROVISIONAL,
 } from "@/lib/current-conditions";
 import { feelsLike } from "@/lib/feels-like";
 import type { Condition, ForecastDayData } from "@/lib/forecast-data";
@@ -79,6 +80,7 @@ function HeroCard({
   label,
   left,
   line,
+  note,
   right,
   sky,
   temperature,
@@ -87,6 +89,8 @@ function HeroCard({
   label: ReactNode;
   left?: ReactNode;
   line?: ReactNode;
+  /** A caution about the figures, under the line. */
+  note?: ReactNode;
   right?: ReactNode;
   sky?: ReactNode;
   temperature: ReactNode;
@@ -116,6 +120,11 @@ function HeroCard({
           {line}
         </p>
       )}
+      {note && (
+        <p className="text-body-sm text-gm-text-inverse/90 leading-body-sm text-balance">
+          {note}
+        </p>
+      )}
       {footer}
     </section>
   );
@@ -139,6 +148,53 @@ function Extreme({
       <span className="sr-only"> {spoken}</span>
     </>
   );
+}
+
+/** "The highest so far is provisional": which side figure is not approved yet. */
+function provisionalNote(lowest?: Condition, highest?: Condition) {
+  const waiting = [
+    lowest?.detail === PROVISIONAL && "lowest",
+    highest?.detail === PROVISIONAL && "highest",
+  ].filter(Boolean);
+  if (waiting.length === 0) return;
+  return `The ${waiting.join(" and ")} so far ${waiting.length > 1 ? "are" : "is"} provisional`;
+}
+
+/** "Highest today: first reading at 14:00", for a side figure that is still to come. */
+function dueNote(lowest?: Condition, highest?: Condition) {
+  const due = [lowest, highest].filter((tile) => tile && !tile.measure);
+  if (due.length === 0) return;
+  return due.map((tile) => `${tile?.label}: ${tile?.value}`).join(" · ");
+}
+
+/** "Lowest and highest are for 9 Nov": just after midnight the newest reading is of the day that ended. */
+function dayNote(day: string, lowest?: Condition, highest?: Condition) {
+  if (lowest?.measure && highest?.measure) {
+    return `Lowest and highest are for ${day}`;
+  }
+  if (lowest?.measure) return `Lowest is for ${day}`;
+  return highest?.measure ? `Highest is for ${day}` : null;
+}
+
+/**
+ * The line of cautions about the lowest and highest. An old reading has its date
+ * in the card's first line and says nothing about what is still to come today.
+ */
+function extremesNote(
+  { lowest, highest }: { lowest?: Condition; highest?: Condition },
+  otherDay: string | null,
+  outOfDate: boolean
+) {
+  const timely = outOfDate
+    ? []
+    : [
+        otherDay
+          ? dayNote(otherDay, lowest, highest)
+          : dueNote(lowest, highest),
+      ];
+  return [...timely, provisionalNote(lowest, highest)]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** The day the Now card's link points to: today's forecast tab. */
@@ -255,11 +311,14 @@ export function NowCard({
   const temperature = current?.temperature ?? fallbackTemperature;
   const sky = current?.weather ?? byLabel(tiles, CLOUD)?.value ?? undefined;
   const wind = byLabel(tiles, WIND);
+  const lowest = byLabel(tiles, LOWEST);
+  const highest = byLabel(tiles, HIGHEST);
   // The day of the lowest and highest: today only for a reading of today.
-  const readingDay =
+  const otherDay =
     current && isOtherGrenadaDay(current.observedAt, now)
-      ? `on ${localDay(current.observedAt)}`
-      : "today";
+      ? localDay(current.observedAt)
+      : null;
+  const readingDay = otherDay ? `on ${otherDay}` : "today";
   const feels =
     current?.temperature == null
       ? null
@@ -287,7 +346,7 @@ export function NowCard({
       left={
         <Extreme
           arrow="▼"
-          measure={byLabel(tiles, LOWEST)?.measure}
+          measure={lowest?.measure}
           spoken={`lowest so far ${readingDay}`}
         />
       }
@@ -304,10 +363,11 @@ export function NowCard({
           </>
         )
       }
+      note={extremesNote({ lowest, highest }, otherDay, outOfDate)}
       right={
         <Extreme
           arrow="▲"
-          measure={byLabel(tiles, HIGHEST)?.measure}
+          measure={highest?.measure}
           spoken={`highest so far ${readingDay}`}
         />
       }

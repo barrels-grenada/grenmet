@@ -106,7 +106,10 @@ export function NhcMarineGuidancePanel({
         <ReadyBody
           canFill={!disabled && proposal.filled.length > 0}
           data={data}
-          filled={fields.filter((field) => filled.includes(field.key))}
+          // No guidance means the filled values have since been replaced.
+          filled={
+            guidance ? fields.filter((field) => filled.includes(field.key)) : []
+          }
           kind={kind}
           onFill={fill}
         />

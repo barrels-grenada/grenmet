@@ -725,12 +725,8 @@ const DATED_VALUES: [
   [
     "evening",
     "summary",
-    {
-      day1Sunrise: "6:21 am",
-      day4Sunset: "5:37 pm",
-      day1Tide1Type: "Low",
-      day4Tide2Time: "18:05",
-    },
+    // Tonight's block; the outlook days are covered by date below.
+    { tide1Type: "Low", tide2Time: "18:05" },
   ],
 ];
 
@@ -794,6 +790,8 @@ it.each([
       for (const [name, value] of outlookDay(n))
         source[`day${n}${name}`] = value;
       source[`day${n}Sunrise`] = "6:20 am";
+      source[`day${n}Tide1Type`] = "High";
+      source[`day${n}Tide1Time`] = "05:12";
       if (date === null) source[`day${n}Date`] = "";
     }
     stored = [
@@ -823,8 +821,92 @@ it.each([
       const sourceDay = from[day - 1] ?? 0;
       for (const [name, value] of outlookDay(sourceDay))
         expect(values[`day${day}${name}`]).toBe(sourceDay ? value : "");
-      expect(values[`day${day}Sunrise`]).toBe("");
+      for (const name of ["Sunrise", "Tide1Type", "Tide1Time"])
+        expect(values[`day${day}${name}`]).toBe("");
     }
     expect(told).toBe(true);
   }
 );
+
+/** A published marine forecast; `over` changes what matters to the case. */
+function issuedMarine(
+  synopsis: string,
+  date: string,
+  over: Partial<StoredProduct> = {}
+): StoredProduct {
+  return {
+    id: crypto.randomUUID(),
+    kind: "marine-forecast",
+    values: { ...emptyProduct("marine-forecast", date), synopsis },
+    revision: 2,
+    publishedRevision: 2,
+    updatedAt: `${date}T11:00:00Z`,
+    ...over,
+  };
+}
+async function startFromLast() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Start from last issued" })
+  );
+}
+
+it.each([
+  [
+    "an unfinished edit of a published one",
+    issuedMarine("Not issued.", "2026-11-14", { revision: 3 }),
+  ],
+  [
+    "an older one saved again today",
+    issuedMarine("Older.", "2026-11-10", {
+      updatedAt: "2026-11-15T11:00:00Z",
+    }),
+  ],
+])("starts from the latest issue, not from %s", async (_case, other) => {
+  // The server lists the last saved first.
+  stored = [other, issuedMarine("Last issued.", "2026-11-13")];
+  await open("marine-forecast");
+  await startFromLast();
+  expect((await saveDraft()).values.synopsis).toBe("Last issued.");
+});
+
+it("offers no copy when every published forecast has an unfinished edit", async () => {
+  stored = [issuedMarine("Not issued.", "2026-11-14", { revision: 3 })];
+  await open("marine-forecast");
+  expect(
+    screen.queryByRole("button", { name: "Start from last issued" })
+  ).toBeNull();
+});
+
+it("drops the NHC citation when the copy replaces what NHC filled", async () => {
+  stored = [issuedMarine("Last issued.", "2026-11-14")];
+  nhcGuidance = {
+    status: "available",
+    zone_id: "AMZ058",
+    zone_name: "Offshore Waters",
+    product: nhcProduct,
+    periods: [
+      {
+        label: "TONIGHT",
+        text: "",
+        wind_direction_from: "E",
+        wind_direction_to: null,
+        wind_min_kt: 15,
+        wind_max_kt: 20,
+        gust_kt: null,
+        sea_min_ft: 3,
+        sea_max_ft: 5,
+        weather: [],
+      },
+    ],
+    outlook: null,
+    stale: false,
+  };
+  await open("marine-forecast");
+  fireEvent.click(await screen.findByRole("button", { name: NHC_FILL }));
+  expect(screen.getByText("From NHC", { exact: false })).toBeInTheDocument();
+
+  await startFromLast();
+
+  expect(screen.queryByText("From NHC", { exact: false })).toBeNull();
+  expect((await saveDraft()).guidance).toBeNull();
+});

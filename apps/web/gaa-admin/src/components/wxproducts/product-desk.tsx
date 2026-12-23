@@ -140,16 +140,32 @@ function sourceKey(key: string, fresh: ProductValues, source: ProductValues) {
   const match = [1, 2, 3, 4].find((n) => source[`day${n}Date`] === date);
   return match ? `day${match}${name}` : null;
 }
+/**
+ * The forecast a new one may start from: the latest by issue time among those
+ * published as they stand, so an unfinished edit is never offered.
+ */
+function lastIssuedForecast(
+  products: readonly StoredProduct[],
+  kind: ProductKind
+) {
+  const issued = products.filter(
+    (product) =>
+      product.kind === kind && product.publishedRevision === product.revision
+  );
+  const issuedAt = (product: StoredProduct) => product.values.issuedAt ?? "";
+  issued.sort((a, b) => issuedAt(b).localeCompare(issuedAt(a)));
+  return issued[0] ?? null;
+}
 /** What a copied forecast left empty and how to fill it: two sentences at most. */
 function copyNote(
   kind: ProductKind,
   fresh: ProductValues,
   source: ProductValues
 ) {
-  const issued = formatComputedValue(
-    source.issuedAt?.slice(0, 10) ?? "",
-    "date"
-  );
+  const issuedOn = source.issuedAt?.slice(0, 10) ?? "";
+  const issued = formatComputedValue(issuedOn, "date");
+  const earlierNight =
+    kind === "evening" && issuedOn < (fresh.issuedAt?.slice(0, 10) ?? "");
   const empty = [1, 2, 3, 4].filter(
     (n) => sourceKey(`day${n}Weather`, fresh, source) === null
   );
@@ -166,7 +182,7 @@ function copyNote(
       "Tide, sun and moon times were left out: use Fill from tide table and Fill from almanac.",
   };
   return [
-    `Copied from the last issued ${PRODUCT_KINDS[kind]}${issued ? ` of ${issued}` : ""}; check every section against current conditions.`,
+    `Copied from the last issued ${PRODUCT_KINDS[kind]}${issued ? ` of ${issued}` : ""}${earlierNight ? ", so Tonight's text was written for an earlier night" : ""}; check every section against current conditions.`,
     kind === "evening" && empty.length
       ? `${days} empty and must be written.`
       : "",
@@ -480,6 +496,8 @@ function ProductEditor({
         })
     );
     replaceValues({ ...fresh, ...carried });
+    // A fill cited values that the copy has just replaced.
+    setGuidance(null);
     setReviewed(false);
     setPreview(null);
     setMessage(copyNote(kind, fresh, last.values));
@@ -1514,11 +1532,7 @@ export function ProductDesk({
         issuedProducts={newest}
         key={`${kind}-${editorKey}`}
         kind={kind}
-        lastIssued={
-          newest?.find(
-            (product) => product.kind === kind && product.publishedRevision
-          ) ?? null
-        }
+        lastIssued={lastIssuedForecast(newest ?? [], kind)}
         onBusy={setSaving}
         onDirty={setDirty}
         onSaved={() => {

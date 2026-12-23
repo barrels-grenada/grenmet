@@ -487,10 +487,15 @@ async def _assignment_allows_target(
     # Local import to avoid hard coupling auth package import graph.
     from src.staff.models import EmploymentRecord
 
-    target_result = await session.execute(
-        select(EmploymentRecord).where(EmploymentRecord.user_id == target_user_id)
-    )
-    target_employment = target_result.scalars().first()
+    # Columns, not the loaded record: a check that is repeated under a lock must see a
+    # transfer saved since this session first read the person.
+    target_employment = (
+        await session.execute(
+            select(
+                EmploymentRecord.organisation_id, EmploymentRecord.department_id
+            ).where(EmploymentRecord.user_id == target_user_id)
+        )
+    ).first()
     if target_employment is None:
         return False
     for assignment in assignments:

@@ -527,15 +527,12 @@ Issue 1097 (production v1.0.3): `ALTER TABLE hr.employment_record ADD
 COLUMN` waited 19 minutes for a read lock held by a session that had been idle in
 a transaction for five days. Every app query on that table queued behind the
 `ALTER`. Three guards now stop a repeat from stalling a deploy silently. They cover
-the main database's Alembic migrations only (the `prestart` upgrade of the main
-history). They do not cover:
+every database whose Alembic history `prestart` runs: the main one and the weather
+(`wxproducts`, `wxwatch`), eRegister, janitorial and transport databases. They do not
+cover the Payload CMS migration (`cms-migrate`, database `gms_cms`): a lock wait there
+can still hang the deploy.
 
-- the Payload CMS migration (`cms-migrate`, database `gms_cms`), or
-- the weather, eRegister, janitorial and transport Alembic histories, which
-  `prestart` also runs. A lock wait in those is not timed out or retried, so it
-  can still hang the deploy as before.
-
-- **Migrations fail fast.** `alembic/env.py` sets `lock_timeout` on the migration
+- **Migrations fail fast.** Each history's `env.py` sets `lock_timeout` on its migration
   connection (`MIGRATION_LOCK_TIMEOUT`, default `10s`; `0` disables). The setting is
   session-level, not transaction-local, so it survives the commits that Alembic's
   `autocommit_block` makes mid-upgrade (three HR and CAP revisions use it). The
@@ -550,7 +547,9 @@ history). They do not cover:
   3) and pauses `MIGRATION_LOCK_RETRY_PAUSE_SECONDS` (default 30) between them. Any
   other failure stops the deploy at once. A rerun is safe because each committed
   step stays committed: Alembic commits at every `autocommit_block` and its version
-  table records what finished, and Payload records each applied migration. The
+  table records what finished, and Payload records each applied migration. `prestart`
+  runs the histories one after the other, so a lock wait in a later one leaves the
+  earlier ones migrated, and the rerun passes over them. The
   previous release keeps serving until the deploy passes `migrations`.
 - **Idle transactions end, for new connections only.** The six async engines (main,
   weather products, weather watch, eRegister, janitorial and transport) pass

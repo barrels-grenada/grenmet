@@ -412,9 +412,9 @@ async def update_hr_profile_me(
 
 @router.patch(
     "/employment/{user_id}",
-    response_model=UserProfilePublic,
+    response_model=EmploymentRecordPublic,
     summary="Update employment (admin)",
-    description="Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
+    description="Update employment, approval authority and verified service/probation facts with their HR source, and return the employment record. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
     responses={
         status.HTTP_200_OK: {"description": "Employment updated"},
         status.HTTP_400_BAD_REQUEST: {

@@ -174,6 +174,39 @@ function levelChanged(
   return next;
 }
 
+/** What the earlier messages that this draft names mean for it. */
+function ReferenceNote({ alert }: { alert: CapAlertPublic }) {
+  const names = (alert.references ?? [])
+    .map((item) => item.identifier)
+    .join(", ");
+  if (alert.msg_type !== "Alert") {
+    return (
+      <p className="text-body-sm" role="status">
+        This {alert.msg_type} replaces {names} when published. The reference is
+        kept as it is.
+      </p>
+    );
+  }
+  if (alert.import_source) {
+    return (
+      <p className="text-body-sm" role="status">
+        This Alert refers to {names}. The reference is kept as its sender wrote
+        it.
+      </p>
+    );
+  }
+  return (
+    <p
+      className="border-warning bg-warning-soft text-body-sm text-warning-soft-foreground rounded-lg border p-3"
+      role="status"
+    >
+      This draft cannot be published: a new warning cannot refer to an earlier
+      one, and it refers to {names}. Go back and choose “Duplicate as draft”:
+      the copy has no reference.
+    </p>
+  );
+}
+
 function EditorNotices({
   carryOver,
   editing,
@@ -196,11 +229,7 @@ function EditorNotices({
         </p>
       ) : null}
       {editing && (editing.references ?? []).length > 0 ? (
-        <p className="text-body-sm" role="status">
-          This {editing.msg_type} replaces{" "}
-          {(editing.references ?? []).map((item) => item.identifier).join(", ")}{" "}
-          when published. The reference is kept as it is.
-        </p>
+        <ReferenceNote alert={editing} />
       ) : null}
       {editing?.import_source ? (
         <p
@@ -224,13 +253,20 @@ function EditorNotices({
   );
 }
 
-/** Why the picker shows no choice for an imported draft with Advisory. */
-function KeptLevelNote({ form }: { form: AlertFormState }) {
-  return form.product === null && form.importedLevel ? (
-    <p className="text-body-sm text-muted-foreground" role="status">
-      Imported with Advisory. It keeps that unless you choose another product.
-    </p>
-  ) : null;
+function savedLevelNote(form: AlertFormState, hasLevel: boolean) {
+  if (!form.product && form.importedLevel) {
+    return "Imported with Advisory. It keeps that unless you choose another product.";
+  }
+  if (hasLevel) return;
+  if (form.product) {
+    return "This warning has no colour yet. Choose it before you save.";
+  }
+  if (form.retiredProduct) {
+    return "This draft had Advisory, which is no longer offered.";
+  }
+  return form.colour
+    ? "This warning has no product yet. Choose it before you save."
+    : "This warning has no product or colour yet. Choose them before you save.";
 }
 
 function DrillNotice({ status }: { status: AlertFields["status"] }) {
@@ -501,10 +537,10 @@ export function AlertEditor(props: AlertEditorProps) {
             </p>
             <WarningLevelPicker
               colour={form.colour}
+              note={editing ? savedLevelNote(form, hasLevel) : undefined}
               onChange={changeLevel}
               product={form.product}
             />
-            <KeptLevelNote form={form} />
             <SectorCheckboxes
               onChange={(sectors: SectorKey[]) =>
                 setForm((prev) => ({ ...prev, sectors }))
@@ -585,7 +621,8 @@ export function AlertEditor(props: AlertEditorProps) {
               >
                 Goes out with the warning, so people outside the service can
                 read it. Write internal remarks in the note for the audit
-                history, on the page of the saved warning.
+                history, on the page of the saved warning. That note is kept
+                with the next step you take there.
               </p>
             </Field>
           </Section>

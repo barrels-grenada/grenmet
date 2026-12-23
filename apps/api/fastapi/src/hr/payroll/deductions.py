@@ -927,7 +927,11 @@ async def list_employee_deductions(
     *,
     token: str,
 ) -> list[EmployeeDeduction]:
-    await _require_reader(session, actor, org)
+    from .gross import _require_reader as require_amounts_reader
+
+    # What each person pays is money data: confirming tables does not open it.
+    await access.require_visible(session, actor, org)
+    await require_amounts_reader(session, actor, org)
     await access.require_step_up(session, actor, token)
     statement = select(EmployeeDeduction).where(
         EmployeeDeduction.organisation_id == org

@@ -54,13 +54,6 @@ POST /api/v1/hr/rosters/import-grid
 POST /api/v1/hr/rosters/import-grid/validate
 POST /api/v1/hr/rosters/periods
 PATCH /api/v1/hr/rosters/periods/{period_id}/close
-GET /api/v1/hr/rosters/periods/{period_id}/revisions
-POST /api/v1/hr/rosters/public-holidays/provisional
-DELETE /api/v1/hr/rosters/public-holidays/{holiday_id}
-PUT /api/v1/hr/rosters/public-holidays/{holiday_id}
-GET /api/v1/hr/rosters/shifts
-POST /api/v1/hr/rosters/shifts
-PATCH /api/v1/hr/rosters/shifts/{code}
 POST /api/v1/hr/setup/organisation
 POST /api/v1/hr/shift-swaps
 GET /api/v1/hr/shift-swaps/me

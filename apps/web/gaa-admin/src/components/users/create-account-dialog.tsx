@@ -21,6 +21,7 @@ import { useState } from "react";
 import { reportError } from "@/lib/report-error";
 import { AccountActivation } from "./account-activation";
 import { CmsAccessControl } from "./cms-access-control";
+import { OneChangeAtATime } from "./one-change";
 
 export function CreateAccountDialog({
   onCreated,
@@ -84,7 +85,7 @@ function CreateAccount({ onCreated }: { onCreated?: () => void }) {
           </DialogDescription>
         </DialogHeader>
         {user ? (
-          <>
+          <OneChangeAtATime>
             <AccountActivation open={open} user={user} />
             <CmsAccessControl key={user.id} open={open} user={user} />
             <p className="text-muted-foreground text-sm">
@@ -92,7 +93,7 @@ function CreateAccount({ onCreated }: { onCreated?: () => void }) {
               access. Complete department and employment details there when
               staff workflows are needed.
             </p>
-          </>
+          </OneChangeAtATime>
         ) : (
           <form
             className="space-y-3"

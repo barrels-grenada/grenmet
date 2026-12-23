@@ -17,4 +17,9 @@ export const driverOptionSchema = z.object({
    * Name
    */
   name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Departmentname
+   * To tell apart drivers of one name; null without an employment record.
+   */
+  departmentName: z.union([z.string(), z.null().nullable()]),
 });

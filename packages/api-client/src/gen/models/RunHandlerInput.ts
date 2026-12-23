@@ -17,4 +17,8 @@ export type RunHandlerInput = {
    * @description True: I am dealing with it. False: I am not.
    */
   handling: boolean;
+  /**
+   * @description Who the page showed as dealing with it, null for nobody. When sent and it is somebody else by now, the answer is 409.
+   */
+  seenHandlerUserId?: string | null;
 };

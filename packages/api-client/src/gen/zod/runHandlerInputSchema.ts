@@ -22,4 +22,9 @@ export const runHandlerInputSchema = z.object({
    * True: I am dealing with it. False: I am not.
    */
   handling: z.boolean(),
+  /**
+   * Seenhandleruserid
+   * Who the page showed as dealing with it, null for nobody. When sent and it is somebody else by now, the answer is 409.
+   */
+  seenHandlerUserId: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

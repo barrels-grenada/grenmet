@@ -9,4 +9,8 @@ export type DriverOption = {
    */
   userId: string;
   name: string | null;
+  /**
+   * @description To tell apart drivers of one name; null without an employment record.
+   */
+  departmentName: string | null;
 };

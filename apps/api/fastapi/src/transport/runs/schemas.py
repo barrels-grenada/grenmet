@@ -292,11 +292,21 @@ class RunHandlerInput(BaseModel):
     tripId: int = Field(ge=1, le=2_147_483_647)
     serviceDate: date
     handling: bool = Field(description="True: I am dealing with it. False: I am not.")
+    seenHandlerUserId: UUID | None = Field(
+        default=None,
+        description=(
+            "Who the page showed as dealing with it, null for nobody. When sent and "
+            "it is somebody else by now, the answer is 409."
+        ),
+    )
 
 
 class DriverOption(BaseModel):
     userId: UUID
     name: str | None
+    departmentName: str | None = Field(
+        description="To tell apart drivers of one name; null without an employment record."
+    )
 
 
 class DriverList(BaseModel):

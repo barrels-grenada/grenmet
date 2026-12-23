@@ -26,7 +26,7 @@ from src.transport import database, jobs
 from src.transport.config import transport_settings
 from src.transport.dependencies import get_session
 from src.transport.runs import service, transitions
-from tests.factories import make_user
+from tests.factories import drop_name, make_department, make_employee, make_user
 from tests.organisations.support import headers_for
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1094,6 +1094,8 @@ async def test_start_and_end_keep_the_pressed_time_beside_the_servers(
 
     clock["now"] = at(f"{TUESDAY}T11:12")
     started = await press("start", "11:01")
+    # The mark came late, the bus did not leave late.
+    assert (await world.board())[1]["startedLate"] is False
     assert instant(started["startedPressedAt"]) == at(f"{TUESDAY}T11:01")
     assert instant(started["startedAt"]) == clock["now"]
     # A phone clock running ahead is not believed.
@@ -1114,3 +1116,47 @@ async def test_what_the_phone_reads_about_times_and_holidays(
     assert instant((await world.board())[1]["cancelledAt"]) == clock["now"]
     clock["now"] = at("2026-03-11T10:00")
     assert (await world.next_bus(2))["publicHolidayTomorrow"] is True
+
+
+async def test_the_second_to_take_a_run_is_told_who_has_it(
+    world: World, db_async: AsyncSession
+) -> None:
+    second = await _person(db_async, "transport-duty-manager")
+
+    async def handle(user: User, seen: str | None) -> httpx.Response:
+        return await world.client.put(
+            f"{ADMIN}/run-handlers",
+            json={
+                "tripId": 1,
+                "serviceDate": TUESDAY,
+                "handling": True,
+                "seenHandlerUserId": seen,
+            },
+            headers=headers_for(user),
+        )
+
+    assert (await handle(world.office, None)).status_code == 200
+    late = await handle(second, None)
+    assert late.status_code == 409
+    assert "Test User" in late.json()["detail"]
+    assert (await world.board())[1]["handlerUserId"] == str(world.office.id)
+    # Sending it again is harmless; knowing who has it, another may take over.
+    assert (await handle(world.office, None)).status_code == 200
+    assert (await handle(second, str(world.office.id))).status_code == 200
+
+
+async def test_a_driver_is_named_by_name_and_department_never_by_email(
+    world: World, db_async: AsyncSession
+) -> None:
+    department = await make_department(db_async)
+    await make_employee(db_async, user=world.driver, department_id=department.id)
+    await drop_name(db_async, world.other_driver)
+    response = await world.client.get(
+        f"{ADMIN}/drivers", headers=headers_for(world.viewer)
+    )
+    listed = {d["userId"]: d for d in response.json()["drivers"]}
+    named, unnamed = listed[str(world.driver.id)], listed[str(world.other_driver.id)]
+    assert (named["name"], named["departmentName"]) == ("Test User", department.name)
+    assert (unnamed["name"], unnamed["departmentName"]) == (None, None)
+    await world.assign(1, driver=world.other_driver)
+    assert (await world.board())[1]["driverName"] is None

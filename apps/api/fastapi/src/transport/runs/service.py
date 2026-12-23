@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import public_holidays
+from src.auth import shown_names
 from src.auth.eligibility import has_effective_permission
 from src.auth.models import Role, User, UserRoleAssignment, UserRoleLink
 from src.auth.policy import (
@@ -25,6 +26,7 @@ from src.auth.policy import (
     require_permission,
 )
 from src.exceptions import NotFoundError
+from src.staff.models import Department, EmploymentRecord, live_employment_clause
 from src.transport.config import transport_settings
 from src.transport.exceptions import TransportConflict
 from src.transport.models import (
@@ -679,6 +681,39 @@ async def set_driver_series(
     return result
 
 
+async def _refuse_stale_handler(
+    main: AsyncSession, user: User, run: Run, payload: schemas.RunHandlerInput
+) -> None:
+    """Two people pressing together: the second is told, not let through."""
+    if "seenHandlerUserId" not in payload.model_fields_set:
+        return
+    if run.handled_by in (payload.seenHandlerUserId, user.id):
+        return
+    if run.handled_by is None:
+        raise TransportConflict("Nobody is dealing with this run any more")
+    handler = await main.get(User, run.handled_by)
+    name = (shown_names.name_of(handler) if handler else None) or "Somebody else"
+    raise TransportConflict(f"{name} is dealing with this run now")
+
+
+async def _department_names(
+    main: AsyncSession, user_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    rows = await main.execute(
+        select(EmploymentRecord.user_id, Department.name)
+        .join(Department, Department.id == EmploymentRecord.department_id)
+        .where(
+            EmploymentRecord.user_id.in_(user_ids),
+            live_employment_clause(_today()),
+        )
+        .order_by(Department.name)
+    )
+    found: dict[uuid.UUID, list[str]] = defaultdict(list)
+    for user_id, name in rows.tuples():
+        found[user_id].append(name)
+    return {user_id: ", ".join(names) for user_id, names in found.items()}
+
+
 async def set_handler(
     session: AsyncSession,
     main: AsyncSession,
@@ -691,6 +726,7 @@ async def set_handler(
     _office_window(day)
     await _day_run(session, main, day, payload.tripId)
     run = await _locked_run(session, payload.tripId, day)
+    await _refuse_stale_handler(main, user, run, payload)
     if payload.handling:
         if run.handled_by != user.id:
             run.handled_by = user.id
@@ -729,14 +765,20 @@ async def list_drivers(main: AsyncSession) -> schemas.DriverList:
         .order_by(User.first_name, User.last_name, User.id)
         .limit(500)
     )
+    found = people.all()
+    departments = await _department_names(main, [person.id for person in found])
     drivers = []
-    for person in people.all():
+    for person in found:
         # The same test as an assignment, so the list never offers a refusal.
         if await has_effective_permission(
             session=main, user=person, permission_key="transport.drive"
         ):
             drivers.append(
-                schemas.DriverOption(userId=person.id, name=person.full_name or None)
+                schemas.DriverOption(
+                    userId=person.id,
+                    name=shown_names.name_of(person),
+                    departmentName=departments.get(person.id),
+                )
             )
     return schemas.DriverList(drivers=drivers)
 
@@ -773,25 +815,21 @@ async def _office_views(
         for person in (item.run.driver_user_id, item.run.handled_by)
         if person
     }
-    names = {
-        person.id: person.full_name or None
-        for person in await main.scalars(select(User).where(User.id.in_(person_ids)))
-    }
+    names = await shown_names.names_of(main, person_ids)
     views = []
     for item in items:
         run = item.run
         driver_id = run.driver_user_id if run else None
         handler_id = run.handled_by if run else None
+        # A start sent late by a phone without signal is not a late start.
+        started = (run.start_pressed_at or run.started_at) if run else None
         views.append(
             schemas.OfficeRunView(
                 **_view(item).model_dump(exclude={"stops"}),
                 stops=_view(item).stops,
                 standing=_standing(item),
-                startedLate=bool(
-                    run
-                    and run.started_at
-                    and run.started_at >= item.departs + _late_after()
-                ),
+                startedLate=started is not None
+                and started >= item.departs + _late_after(),
                 driverUserId=driver_id,
                 driverName=names.get(driver_id) if driver_id else None,
                 checkIns=counts.get(run.id, 0) if run else 0,

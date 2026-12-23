@@ -135747,12 +135747,25 @@
               }
             ],
             "title": "Name"
+          },
+          "departmentName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departmentname",
+            "description": "To tell apart drivers of one name; null without an employment record."
           }
         },
         "type": "object",
         "required": [
           "userId",
-          "name"
+          "name",
+          "departmentName"
         ],
         "title": "DriverOption"
       },
@@ -169960,6 +169973,19 @@
             "type": "boolean",
             "title": "Handling",
             "description": "True: I am dealing with it. False: I am not."
+          },
+          "seenHandlerUserId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seenhandleruserid",
+            "description": "Who the page showed as dealing with it, null for nobody. When sent and it is somebody else by now, the answer is 409."
           }
         },
         "type": "object",

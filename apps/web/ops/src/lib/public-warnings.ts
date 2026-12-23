@@ -16,6 +16,8 @@ export interface PublicWarningsList {
   asOf: string;
   /** The most severe first. */
   inEffect: PublicWarning[];
+  /** When the server judged the starts and ends, by its own clock. */
+  judgedAt: number;
   /** The next to start first. */
   later: PublicWarningLater[];
   /** Exercise and test messages that the public site shows as practice. */
@@ -41,8 +43,8 @@ const asRunning = ({
 /**
  * The public feed as the Now view shows it. The API decides what is in effect, what
  * starts later and what is gone. The list can be a little older than this moment: a
- * start that has come since counts by the warning's own times, and after an end of one
- * in effect the list is not known until the API has made a new one. Practice is set
+ * start that has come since counts by the warning's own times, and after an end of a
+ * real part the list is not known until the API has made a new one. Practice is set
  * apart, so that it never reaches a screen as a warning.
  */
 export function readFeed(
@@ -58,10 +60,12 @@ export function readFeed(
   const hasBegun = ({ starts }: PublicWarningLater) =>
     Date.parse(starts) <= now;
   const started = feed.groups.flatMap((group) => group.alerts);
-  // The API names only the strongest running part of a warning. When one it named has
-  // ended since, a weaker part may still run: the list cannot say what is left.
-  if (started.some(over)) return { status: "unavailable" };
   const later = feed.later ?? [];
+  // The API names only the strongest running part of a warning. When a part it named
+  // has ended since, a weaker one may still run: the list cannot say what is left.
+  if ([...started, ...later].some((one) => isReal(one) && over(one))) {
+    return { status: "unavailable" };
+  }
   const running = [...started, ...later.filter(hasBegun).map(asRunning)]
     .filter((one) => !over(one))
     .sort(bySeverity);
@@ -78,6 +82,7 @@ export function readFeed(
     later: toCome.filter(isReal),
     practice: new Set(practice.map((one) => one.identifier)).size,
     status: "ok",
+    judgedAt: now,
   };
 }
 
@@ -129,38 +134,29 @@ export function inDoubt(
 }
 
 /**
- * Whether an answer holds older news than what the screen has. Its own time says so,
- * also of an answer that was asked for later: it may be a copy kept on the way. Where
- * the times cannot say (the same, unreadable, or not yet come), the answer to the read
- * asked for last stands: `late` says that a later one has answered already.
+ * Whether an answer holds older news than what the screen has, by its own time: it may
+ * be a copy kept on the way. A time that has not come yet is not held against it.
  */
-export function isOlderNews(
-  made: string,
-  shown: string,
-  late: boolean
-): boolean {
-  const next = Date.parse(made);
+export function isOlderNews(made: string, shown: string): boolean {
   const kept = Date.parse(shown);
-  const cannotSay =
-    next === kept ||
-    !Number.isFinite(next - kept) ||
-    kept - Date.now() > FUTURE_SKEW_MS;
-  return cannotSay ? late : next < kept;
+  return Date.parse(made) < kept && kept - Date.now() <= FUTURE_SKEW_MS;
 }
 
 /** An answer without the list (an older server) counts as a failed read. */
 export function learn(
   known: PublicWarningsKnown | null,
-  read: PublicWarningsRead | undefined,
-  late = false
+  read: PublicWarningsRead | undefined
 ): PublicWarningsKnown {
   if (read?.status !== "ok") {
-    // A failure that a later answer has overtaken says nothing.
-    return late && known
-      ? known
-      : { current: false, last: known?.last ?? null };
+    return { current: false, last: known?.last ?? null };
   }
-  if (known?.last && isOlderNews(read.asOf, known.last.asOf, late)) {
+  const kept = known?.last;
+  // Of two copies of one list, the one judged earlier knows less of what has started.
+  if (
+    kept &&
+    (isOlderNews(read.asOf, kept.asOf) ||
+      (read.asOf === kept.asOf && read.judgedAt < kept.judgedAt))
+  ) {
     return known;
   }
   return { current: true, last: read };

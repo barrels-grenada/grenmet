@@ -5,7 +5,12 @@ import type {
 } from "@barrelsgd/api-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublicWarningsList } from "@/lib/public-warnings";
-import { learn, mostSevere, readFeed } from "@/lib/public-warnings";
+import {
+  isOlderNews,
+  learn,
+  mostSevere,
+  readFeed,
+} from "@/lib/public-warnings";
 
 const NOW = Date.parse("2026-12-24T16:00:30Z");
 
@@ -58,6 +63,7 @@ describe("readFeed", () => {
       later: [wind],
       practice: 0,
       status: "ok",
+      judgedAt: NOW,
     });
   });
 
@@ -177,10 +183,6 @@ describe("readFeed, for a list a moment older than the screen", () => {
         later: [
           begins("test-starts-now", "2026-12-24T16:00:30Z"),
           begins("test-starts-next", "2026-12-24T16:00:31Z"),
-          {
-            ...begins("test-over", "2026-12-24T16:00:10Z"),
-            expires: "2026-12-24T16:00:30Z",
-          },
         ],
       }),
       NOW
@@ -211,6 +213,47 @@ describe("readFeed, for a list a moment older than the screen", () => {
       NOW
     );
     expect(read).toEqual({ status: "unavailable" });
+  });
+
+  it("cannot say it either when a part to come has run and ended since", () => {
+    const read = readFeed(
+      feed({
+        later: [
+          {
+            ...begins("test-short", "2026-12-24T16:00:05Z"),
+            expires: "2026-12-24T16:00:15Z",
+          },
+        ],
+      }),
+      Date.parse("2026-12-24T16:00:17Z")
+    );
+    expect(read).toEqual({ status: "unavailable" });
+  });
+
+  it("leaves out an ended exercise or test, and hides no real warning for it", () => {
+    const over = "2026-12-24T16:00:10Z";
+    const read = readFeed(
+      feed({
+        groups: [
+          {
+            name: "Flood",
+            alerts: [
+              { ...ends("test-drill", over), status: "Exercise" },
+              storm,
+            ],
+          },
+        ],
+        later: [
+          {
+            ...begins("test-check", "2026-12-24T16:00:05Z"),
+            expires: over,
+            status: "Test",
+          },
+        ],
+      }),
+      NOW
+    );
+    expect(read).toMatchObject({ inEffect: [storm], practice: 0 });
   });
 
   it("names a warning once, by the stronger of its parts that run", () => {
@@ -251,18 +294,35 @@ describe("learn, of answers that hold older news", () => {
   const newer = listOf("2026-12-24T16:00:20Z");
   const older = listOf("2026-12-24T16:00:05Z");
 
-  it("keeps the newer list, and takes a newer one also when it comes late", () => {
+  it("keeps the newer list, and says when a read failed", () => {
     const known = learn(null, newer);
     expect(learn(known, older)).toBe(known);
-    expect(learn(learn(null, older), newer, true)).toEqual({
-      current: true,
-      last: newer,
-    });
+    expect(learn(learn(null, older), newer).last).toBe(newer);
+    expect(learn(known, { status: "unavailable" }).current).toBe(false);
   });
 
-  it("lets a failure that was overtaken say nothing", () => {
-    const known = learn(null, newer);
-    expect(learn(known, { status: "unavailable" }, true)).toBe(known);
-    expect(learn(known, { status: "unavailable" }).current).toBe(false);
+  it("keeps a warning that has started when a copy judged before comes", () => {
+    const list = feed({
+      later: [{ ...wind, starts: "2026-12-24T16:00:10Z" }],
+    });
+    const judged = (at: string) => readFeed(list, Date.parse(at));
+    const after = learn(null, judged("2026-12-24T16:00:12Z"));
+
+    expect(learn(after, judged("2026-12-24T16:00:08Z"))).toBe(after);
+    expect(after.last?.inEffect).toHaveLength(1);
+    // The other way round the start is news.
+    const before = learn(null, judged("2026-12-24T16:00:08Z"));
+    expect(
+      learn(before, judged("2026-12-24T16:00:12Z")).last?.inEffect
+    ).toHaveLength(1);
+  });
+
+  it("does not hold a time that has not come against a newer answer", () => {
+    expect(isOlderNews("2026-12-24T16:00:00Z", "2026-12-24T16:00:20Z")).toBe(
+      true
+    );
+    expect(isOlderNews("2026-12-24T16:00:00Z", "2026-12-24T16:05:00Z")).toBe(
+      false
+    );
   });
 });

@@ -454,6 +454,21 @@ describe("two reads under way at once", () => {
     }
   );
 
+  it("drop the earlier answer whole when a later read has failed", async () => {
+    const reads = await twoReads();
+    await settle(() => reads[1]?.fail());
+    await settle(() =>
+      reads[0]?.answer(
+        picture({
+          generated_at: "2026-12-16T12:00:20Z",
+          sections: warned.sections,
+        })
+      )
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(warning.title)).not.toBeInTheDocument();
+  });
+
   it("do not call a fresh screen stale when the older read fails after", async () => {
     const reads = await twoReads();
     await settle(() => reads[1]?.answer(warned));
@@ -486,10 +501,7 @@ describe("answers that hold older news", () => {
   });
   const cached = picture({ generated_at: "2026-12-16T12:00:05Z" });
 
-  it.each([
-    ["the older copy comes to the later read", [fresh, cached], [0, 1]],
-    ["the newer one comes to the earlier read, last", [fresh, cached], [1, 0]],
-  ])("never replace a newer picture: %s", async (_, bodies, order) => {
+  it("never replace a newer picture, though a later read brought it", async () => {
     const answers: ((response: Response) => void)[] = [];
     vi.stubGlobal(
       "fetch",
@@ -502,11 +514,9 @@ describe("answers that hold older news", () => {
     );
     render(<NowView initialPicture={picture()} org="gaa" pollMs={1000} />);
     await act(() => vi.advanceTimersByTimeAsync(2000));
-    for (const turn of order) {
+    for (const [turn, body] of [fresh, cached].entries()) {
       await act(async () => {
-        answers[turn]?.(
-          new Response(JSON.stringify(bodies[turn]), { status: 200 })
-        );
+        answers[turn]?.(new Response(JSON.stringify(body), { status: 200 }));
         await vi.advanceTimersByTimeAsync(0);
       });
     }

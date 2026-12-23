@@ -366,16 +366,15 @@ export function NowView({
       }
       if (!response.ok) throw new Error(`status ${response.status}`);
       const next = (await response.json()) as ScreenPicture;
-      // Each part is judged by its own time, whenever it was asked for.
-      const late = overtaken();
-      setPublicWarnings((known) => learn(known, next.public_warnings, late));
-      if (isOlderNews(next.generated_at, madeAt.current, late)) return;
+      if (overtaken()) return;
+      // The list and the picture are each judged by their own time.
+      setPublicWarnings((known) => learn(known, next.public_warnings));
+      if (isOlderNews(next.generated_at, madeAt.current)) return;
       madeAt.current = next.generated_at;
       setPicture(next);
       setLastGood(new Date());
       setReadHere(Date.now());
-      // A later read that failed still says that the screen cannot refresh.
-      if (!late) setFailed(false);
+      setFailed(false);
     } catch {
       if (overtaken()) return;
       setFailed(true);

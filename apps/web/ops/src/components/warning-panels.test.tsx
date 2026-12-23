@@ -42,6 +42,7 @@ const read = (
   later: [],
   practice: 0,
   status: "ok",
+  judgedAt: Date.parse(AS_OF),
   ...overrides,
 });
 

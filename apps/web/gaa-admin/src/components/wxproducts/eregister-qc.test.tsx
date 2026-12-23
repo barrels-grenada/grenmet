@@ -178,7 +178,7 @@ describe("QcQueue", () => {
     expect(screen.queryByText(ERROR_NOT_LISTED)).toBeNull();
   });
 
-  it("lets the observer accept their own draft", async () => {
+  it("accepts the version of the observer's own draft shown in the queue", async () => {
     const updated = observation({ actor_id: ME, id: MINE, state: "accepted" });
     mocks.accept.mockResolvedValue({ data: updated, error: undefined });
     serve({ awaiting: [observation({ actor_id: ME, id: MINE })] });
@@ -189,7 +189,7 @@ describe("QcQueue", () => {
     fireEvent.click(screen.getByRole("button", { name: "Accept observation" }));
     await waitFor(() => expect(onDecided).toHaveBeenCalledWith(updated));
     expect(mocks.accept.mock.calls[0]?.[0]).toMatchObject({
-      body: { reason: null },
+      body: { reason: null, updated_at: "2026-10-18T12:01:00" },
       path: { observation_id: MINE },
     });
     // The queues are read again after the decision.
@@ -359,7 +359,7 @@ describe("QcQueue", () => {
     fireEvent.click(confirm);
     await waitFor(() => expect(mocks.reject).toHaveBeenCalledTimes(1));
     expect(mocks.reject.mock.calls[0]?.[0]).toMatchObject({
-      body: { reason: "Wrong station" },
+      body: { reason: "Wrong station", updated_at: "2026-10-18T12:01:00" },
     });
   });
 
@@ -411,5 +411,11 @@ describe("QcQueue", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Reopen observation" }));
     await waitFor(() => expect(mocks.reopen).toHaveBeenCalledTimes(1));
+    expect(mocks.reopen.mock.calls[0]?.[0]).toMatchObject({
+      body: {
+        reason: "Observer corrected it",
+        updated_at: "2026-10-18T12:01:00",
+      },
+    });
   });
 });

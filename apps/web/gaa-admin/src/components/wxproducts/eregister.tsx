@@ -775,7 +775,7 @@ export function ERegister() {
     > | null = null;
     try {
       decided = await eregisterAcceptRegisterObservation({
-        body: { reason: null },
+        body: { reason: null, updated_at: saved.updated_at },
         path: { observation_id: id },
         throwOnError: false,
       });

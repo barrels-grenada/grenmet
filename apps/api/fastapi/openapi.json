@@ -62593,7 +62593,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -62781,7 +62781,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -62890,7 +62890,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -63000,7 +63000,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -63109,7 +63109,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -161401,6 +161401,19 @@
             ],
             "title": "Reason",
             "description": "Required to reject or reopen; optional note when accepting."
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At",
+            "description": "`updated_at` of the record the reviewer opened. When sent and the record changed since, the decision is refused with 409."
           }
         },
         "type": "object",

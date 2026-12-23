@@ -557,7 +557,7 @@ it("saves and approves in one step when there are no notes", async () => {
   expect(mocks.create).toHaveBeenCalledTimes(1);
   expect(mocks.accept).toHaveBeenCalledWith(
     expect.objectContaining({
-      body: { reason: null },
+      body: { reason: null, updated_at: SAVED.updated_at },
       path: { observation_id: "obs-1" },
     })
   );
@@ -867,7 +867,7 @@ it("approves the correction only after confirming the approved entry it replaces
   expect(mocks.correct).toHaveBeenCalledTimes(1);
   expect(mocks.accept).toHaveBeenCalledWith(
     expect.objectContaining({
-      body: { reason: null },
+      body: { reason: null, updated_at: CORRECTION.updated_at },
       path: { observation_id: CORRECTION.id },
     })
   );

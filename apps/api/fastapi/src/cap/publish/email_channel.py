@@ -86,6 +86,7 @@ async def publish_email(
                 "expires": content.expires,
                 "otherParts": content.other_parts,
                 "instruction": content.instruction,
+                "advice": content.advice,
                 "reason": content.reason,
                 "alertLink": content.alert_link,
                 "capLink": content.cap_link,

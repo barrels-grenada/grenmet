@@ -9,6 +9,14 @@ const link = (url: string) => {
   if (!row) throw new Error("expected a link");
   return row;
 };
+const part = (headline: string, extra: Record<string, unknown> = {}) => ({
+  description: "Made-up text",
+  event: "Heavy rain",
+  headline,
+  id: PRODUCT,
+  sequence: 0,
+  ...extra,
+});
 const reply = (body: unknown, ok = true) =>
   vi.fn().mockResolvedValue({ ok, json: () => Promise.resolve(body) });
 
@@ -33,7 +41,7 @@ it("names a product from its kind and issue time, and files it as forecast or bu
 });
 
 it("names a warning from its headline", async () => {
-  const fetcher = reply({ info: [{ headline: "Heavy rain for St. George" }] });
+  const fetcher = reply({ info: [part("Heavy rain for St. George")] });
   expect(await labelFor(link("/alerts/GMS-1"), BASE, fetcher)).toEqual({
     title: "Heavy rain for St. George",
     category: "cap",
@@ -46,8 +54,8 @@ it("names a warning from its headline", async () => {
 it("names a warning with several areas from the headline that its page opens with", async () => {
   const fetcher = reply({
     info: [
-      { headline: "Some rain in the North", sequence: 0, severity: "Moderate" },
-      { headline: "Floods in the South", sequence: 1, severity: "Extreme" },
+      part("Some rain in the North", { severity: "Moderate" }),
+      part("Floods in the South", { sequence: 1, severity: "Extreme" }),
     ],
   });
   expect(await labelFor(link("/alerts/GMS-1"), BASE, fetcher)).toEqual({
@@ -55,6 +63,22 @@ it("names a warning with several areas from the headline that its page opens wit
     category: "cap",
   });
 });
+
+it.each([
+  { info: "none" },
+  { info: [null] },
+  { info: [{ headline: 5 }] },
+  "text",
+  null,
+])(
+  "keeps the plain label for an answer that is no warning: %j",
+  async (body) => {
+    expect(await checkLink(link("/alerts/GMS-1"), BASE, reply(body))).toEqual({
+      label: { title: "CAP warning", category: "cap" },
+      state: "ok",
+    });
+  }
+);
 
 it("falls back to a plain label when the forecast system cannot be reached", async () => {
   const down = vi.fn().mockRejectedValue(new Error("offline"));

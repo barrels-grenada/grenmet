@@ -21,6 +21,8 @@ const ORANGE_STRIP = /Orange · Be prepared · High wind/u;
 const ENDED = /Ended/u;
 const WAS_ORANGE = /Was Orange · Be prepared/u;
 const NO_LONGER = /no longer in force/u;
+const CANCELS = /^This message cancels an earlier alert/u;
+const ADVICE_FROM = /^What to do from .*18 Oct.*12:00/u;
 const NEWER = /the newer warning/u;
 
 function alert(
@@ -152,6 +154,40 @@ describe("alert page", () => {
     ).toBeVisible();
   });
 
+  it("gives the reason of a Cancel message and opens the alert that it ended", async () => {
+    vi.mocked(fetchAlert).mockResolvedValue(
+      ok(
+        alert({
+          msg_type: "Cancel",
+          note: " The wind has dropped. ",
+          references: [
+            { identifier: "replaced before", sequence: 1 },
+            { identifier: "w 0", sequence: 0 },
+          ],
+        })
+      )
+    );
+    await renderPage();
+    expect(screen.getByText(CANCELS)).toHaveTextContent(
+      "This message cancels an earlier alert. Reason: The wind has dropped. See the cancelled alert"
+    );
+    expect(
+      screen.getByRole("link", { name: "See the cancelled alert" })
+    ).toHaveAttribute("href", "/alerts/w%200");
+    expect(screen.queryByText(NO_LONGER)).toBeNull();
+  });
+
+  it("keeps the note of a warning out of the reason why it ended", async () => {
+    vi.mocked(fetchAlert).mockResolvedValue(
+      ok(alert({ lifecycle_state: "CANCELLED", note: "For the CAP file" }))
+    );
+    await renderPage();
+    expect(screen.getByText(NO_LONGER)).not.toHaveTextContent("Reason");
+    expect(
+      screen.queryByRole("link", { name: "See the cancelled alert" })
+    ).toBeNull();
+  });
+
   it("never keeps the advice of a Cancel message whose text is over", async () => {
     const said = {
       expires: "2026-10-18T13:00:00Z",
@@ -196,6 +232,44 @@ describe("alert page", () => {
     expect(others).toHaveTextContent("Violent wind in the South");
     expect(others).toHaveTextContent("South · from");
     expect(others).toHaveTextContent("What to do: Leave the shore by noon.");
+  });
+
+  it("says all clear for another area that is safe again, never its colour", async () => {
+    const [part] = alert().info ?? [];
+    vi.mocked(fetchAlert).mockResolvedValue(
+      ok(
+        alert({
+          info: [
+            { ...part, id: "north", severity: "Moderate" },
+            {
+              ...part,
+              headline: "Safe again",
+              id: "south",
+              response_types: ["AllClear"],
+              severity: "Extreme",
+            },
+          ],
+        })
+      )
+    );
+    await renderPage();
+    const others = screen.getByRole("region", { name: "Other areas" });
+    expect(others).toHaveTextContent("All clear");
+    expect(others).not.toHaveTextContent("Take action now");
+    expect(others).toHaveTextContent("Safe again");
+  });
+
+  it("says from when the advice of a Cancel message counts", async () => {
+    const later = {
+      effective: "2099-10-18T16:00:00Z",
+      instruction: "Boats can go out again.",
+    };
+    vi.mocked(fetchAlert).mockResolvedValue(
+      ok(alert({ msg_type: "Cancel" }, later))
+    );
+    await renderPage();
+    expect(screen.getByRole("heading", { name: ADVICE_FROM })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "What to do" })).toBeNull();
   });
 
   it("shows no section for other areas when there are none", async () => {

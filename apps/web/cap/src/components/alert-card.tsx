@@ -110,7 +110,7 @@ export function LevelStrip({
         <span aria-hidden="true">! </span>
       )}
       {warningLevelHeading(view.level)} · {view.event}
-      {view.startsLater ? ` · from ${formatWhen(view.effective)}` : ""}
+      {view.startsLater ? ` · starts ${formatWhen(view.effective)}` : ""}
     </p>
   );
 }

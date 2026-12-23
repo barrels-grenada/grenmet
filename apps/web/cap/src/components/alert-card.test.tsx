@@ -31,7 +31,7 @@ const WAS_ORANGE = /Was Orange · Be prepared/u;
 const NEWER = /the newer warning/u;
 const NOT_STATED = /Severity not stated · High wind/u;
 const RED_STRIP = /Red · Take action now/u;
-const FROM_TWO_PM = /from Sun 18 Oct, 14:00$/u;
+const FROM_TWO_PM = /· starts Sun 18 Oct, 14:00$/u;
 const OTHER_AREAS = /Other areas have their own level/u;
 const ORANGE_STRIP = /Orange · Be prepared · High wind/u;
 
@@ -111,7 +111,7 @@ describe("AlertCard", () => {
     expect(screen.getByText(ORANGE_STRIP)).toHaveTextContent(FROM_TWO_PM);
     expect(screen.getByText(OTHER_AREAS)).toBeVisible();
     rerender(<AlertCard now={NOW} view={view()} />);
-    expect(screen.getByText(ORANGE_STRIP)).not.toHaveTextContent("from");
+    expect(screen.getByText(ORANGE_STRIP)).not.toHaveTextContent("starts");
     expect(screen.queryByText(OTHER_AREAS)).toBeNull();
   });
 

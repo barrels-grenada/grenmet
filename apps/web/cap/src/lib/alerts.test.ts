@@ -104,13 +104,42 @@ describe("a warning that starts later", () => {
     expect(overallLevel(actual)).toBe("none");
     const begun = splitActive([tonight], new Date("2026-10-18T22:00:00Z"));
     expect(begun.actual).toHaveLength(1);
+    expect(begun.later).toEqual([]);
   });
 
-  it("is active when it stands in for the warning that it replaced", () => {
-    const { actual } = splitActive([tonight], NOW, new Set(["tonight"]));
-    expect(actual.map((view) => [view.severity, view.startsLater])).toEqual([
-      ["Extreme", true],
+  it("is named beside the active ones, the next one to start first", () => {
+    const tomorrow = alert("b", { effective: "2026-10-19T10:00:00Z" });
+    const split = splitActive([tomorrow, tonight, alert("now")], NOW);
+    expect(split.actual.map((view) => view.identifier)).toEqual(["now"]);
+    expect(
+      split.later.map((view) => [view.identifier, view.startsLater])
+    ).toEqual([
+      ["a", true],
+      ["b", true],
     ]);
+  });
+
+  it("is never told as no active alerts", () => {
+    const tomorrow = alert("b", { effective: "2026-10-19T10:00:00Z" });
+    expect(statusLine(splitActive([tonight], NOW))).toBe(
+      "1 alert starts later"
+    );
+    expect(statusLine(splitActive([tonight, tomorrow], NOW))).toBe(
+      "2 alerts start later"
+    );
+  });
+
+  it("is not named once it is cancelled, over or practice", () => {
+    const { later } = splitActive(
+      [
+        { ...tonight, lifecycle_state: "CANCELLED" },
+        { ...tonight, msg_type: "Cancel" },
+        { ...tonight, replaced_by_identifier: "new" },
+        { ...tonight, status: "Exercise" },
+      ],
+      NOW
+    );
+    expect(later).toEqual([]);
   });
 
   it("has a page that says so", () => {
@@ -118,6 +147,29 @@ describe("a warning that starts later", () => {
       severity: "Extreme",
       startsLater: true,
     });
+  });
+
+  it("waits for its start as well when it is an Update", () => {
+    const { actual, later } = splitActive(
+      [
+        {
+          ...tonight,
+          msg_type: "Update",
+          references: [
+            {
+              id: "r",
+              identifier: "replaced",
+              sender: "s",
+              sent: tonight.sent,
+              sequence: 0,
+            },
+          ],
+        },
+      ],
+      NOW
+    );
+    expect(actual).toEqual([]);
+    expect(later).toHaveLength(1);
   });
 
   it("does not raise the level of a part that is in effect", () => {
@@ -158,19 +210,19 @@ describe("severity ordering", () => {
   });
 
   it("lets the worst alert set the overall level", () => {
-    const { actual } = splitActive(
+    const split = splitActive(
       [alert("a", { severity: "Minor" }), alert("b", { severity: "Severe" })],
       NOW
     );
-    expect(overallLevel(actual)).toBe("be-prepared");
-    expect(statusLine(actual)).toBe("Be prepared · 2 active");
-    expect(statusLine([])).toBe("No active alerts");
+    expect(overallLevel(split.actual)).toBe("be-prepared");
+    expect(statusLine(split)).toBe("Be prepared · 2 active");
+    expect(statusLine(splitActive([], NOW))).toBe("No active alerts");
   });
 
   it("says plainly when the only alert states no severity", () => {
-    const { actual } = splitActive([alert("u", { severity: "Unknown" })], NOW);
-    expect(overallLevel(actual)).toBe("not-stated");
-    expect(statusLine(actual)).toBe("Severity not stated · 1 active");
+    const split = splitActive([alert("u", { severity: "Unknown" })], NOW);
+    expect(overallLevel(split.actual)).toBe("not-stated");
+    expect(statusLine(split)).toBe("Severity not stated · 1 active");
   });
 
   it("drops a replaced alert from the active list", () => {
@@ -228,5 +280,25 @@ describe("paginate", () => {
     expect(paginate(items, "-4", 20).page).toBe(1);
     expect(paginate(items, "abc", 20).page).toBe(1);
     expect(paginate([], undefined).pageCount).toBe(1);
+  });
+});
+
+describe("an All Clear with a high severity", () => {
+  const clear = alert("clear", {
+    response_types: ["AllClear"],
+    severity: "Extreme",
+  });
+
+  it("says all clear, never to take action", () => {
+    expect(toAlertView(clear, NOW)?.level).toBe("all-clear");
+  });
+
+  it("gives the level only when nothing else is in effect", () => {
+    const { actual } = splitActive(
+      [clear, alert("warning", { severity: "Moderate" })],
+      NOW
+    );
+    expect(actual.map((view) => view.identifier)).toEqual(["warning", "clear"]);
+    expect(overallLevel(actual)).toBe("be-aware");
   });
 });

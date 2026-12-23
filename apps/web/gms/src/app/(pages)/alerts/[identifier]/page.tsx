@@ -3,20 +3,17 @@ import {
   EventIconsCredit,
   eventIconFor,
 } from "@barrelsgd/gms/components/event-icon";
+import { cancelledWarning } from "@barrelsgd/gms/warning-parts";
 import { TriangleAlertIcon } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
-import { fetchPublicAlert, severityLevel } from "@/lib/cap";
+import { fetchPublicAlert } from "@/lib/cap";
 import { fetchEventIcons } from "@/lib/event-icons";
 import { cn } from "@/lib/utils";
-import {
-  cancelledWarnings,
-  toWarningDetail,
-  warningHref,
-} from "@/lib/warning-detail";
+import { toWarningDetail, warningHref } from "@/lib/warning-detail";
 import {
   WARNING_LEVEL_SURFACE,
   warningLevelHeading,
@@ -51,7 +48,7 @@ function WarningStrip({
 }: {
   detail: NonNullable<ReturnType<typeof toWarningDetail>>;
 }) {
-  const issuedLevel = severityLevel(detail.severity);
+  const issuedLevel = detail.level;
   const level = detail.ended ? "unknown" : issuedLevel;
   return (
     <div
@@ -78,10 +75,8 @@ function WarningStrip({
       )}
       {!detail.ended && (
         <span className="text-body-sm leading-body-sm">
-          {detail.startsLater && detail.starts
-            ? `From ${detail.starts} · `
-            : ""}
-          {detail.severity === "Unknown"
+          {detail.startsLater ? `Starts ${detail.startsLater} · ` : ""}
+          {detail.severity === "Unknown" || detail.level === "all-clear"
             ? detail.certainty
             : `${detail.severity} severity · ${detail.certainty}`}
         </span>
@@ -91,22 +86,16 @@ function WarningStrip({
 }
 
 /** On the page of a Cancel message: what it withdrew. */
-function CancelledWarnings({ identifiers }: { identifiers: string[] }) {
-  if (identifiers.length === 0) return null;
+function CancelledWarning({ identifier }: { identifier: string }) {
   return (
     <p className="text-body-base text-gm-text-primary leading-body-base mb-6">
-      This message cancels{" "}
-      {identifiers.length === 1 ? "an earlier warning" : "earlier warnings"}.{" "}
-      {identifiers.map((identifier, index) => (
-        <Link
-          className="text-gm-blue-ink mr-3 font-semibold underline"
-          href={warningHref(identifier) as Route}
-          key={identifier}
-        >
-          See the cancelled warning
-          {identifiers.length > 1 ? ` (${index + 1})` : ""}
-        </Link>
-      ))}
+      This message cancels an earlier warning.{" "}
+      <Link
+        className="text-gm-blue-ink font-semibold underline"
+        href={warningHref(identifier) as Route}
+      >
+        See the cancelled warning
+      </Link>
     </p>
   );
 }
@@ -159,7 +148,7 @@ function OtherAreas({
       <PageSection heading="Other areas">
         <ul className="flex flex-col gap-4">
           {detail.others.map((part) => {
-            const level = severityLevel(part.severity);
+            const { level } = part;
             return (
               <li
                 className="border-gm-border bg-gm-surface flex flex-col gap-2 rounded border p-4 lg:p-5"
@@ -171,7 +160,7 @@ function OtherAreas({
                     WARNING_LEVEL_SURFACE[level]
                   )}
                 >
-                  {detail.ended ? "Was " : ""}
+                  {detail.ended && level !== "all-clear" ? "Was " : ""}
                   {warningLevelHeading(level)}
                 </span>
                 <h3 className="text-body-base text-gm-heading leading-body-base font-bold">
@@ -274,7 +263,7 @@ export default async function WarningPage({ params, searchParams }: Props) {
   const detail = toWarningDetail(result.alert);
   if (!detail) {
     // A Cancel message without a text of its own: the cancelled warning says why.
-    const [cancelled] = cancelledWarnings(result.alert);
+    const cancelled = cancelledWarning(result.alert);
     if (cancelled) {
       redirect(warningHref(cancelled) as Route);
     }
@@ -336,7 +325,7 @@ export default async function WarningPage({ params, searchParams }: Props) {
         </p>
       )}
 
-      {detail.cancels && <CancelledWarnings identifiers={detail.cancels} />}
+      {detail.cancelled && <CancelledWarning identifier={detail.cancelled} />}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12">
         <div>
@@ -345,7 +334,9 @@ export default async function WarningPage({ params, searchParams }: Props) {
               {detail.whatToExpect}
             </p>
           </PageSection>
-          <PageSection heading={heading.advice}>
+          <PageSection
+            heading={`${heading.advice}${detail.cancels && detail.startsLater ? ` from ${detail.startsLater}` : ""}`}
+          >
             <p className="text-body-base text-gm-text-primary leading-body-base max-w-prose text-pretty whitespace-pre-line">
               {detail.instruction ??
                 `No specific actions were issued with this ${detail.cancels ? "message" : "warning"}. Follow updates from the Grenada Meteorological Service and advice from NaDMA.`}

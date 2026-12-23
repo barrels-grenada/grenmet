@@ -120,14 +120,33 @@ async def test_staff_hear_of_the_strongest_part_also_before_its_start(
     author = await make_user(db_async, superuser=True)
     staff = await _gms_staff(db_async)
     warning, start = await now_and_later(db_async)
+    identifier = warning.identifier
 
     await notify_warning_changed(session=db_async, alert=warning, actor=author)
 
     (told,) = await _inbox(db_async, staff, gms.WARNING_CHANGED)
-    assert told.title == (
-        "Warning issued: Extreme rain in the South "
-        f"(from {format_time(start)}; other areas have their own level)"
+    assert told.title == "Warning issued: Extreme rain in the South"
+    # A long title is cut; this must not be lost with it.
+    assert told.body == (
+        f"{identifier} was issued. It starts {format_time(start)}. "
+        "Other areas have their own level. Read the full warning."
     )
+
+
+async def test_a_translation_is_no_other_area(db_async: AsyncSession) -> None:
+    author = await make_user(db_async, superuser=True)
+    staff = await _gms_staff(db_async)
+    warning = await message(db_async)
+    identifier = warning.identifier
+    for language in ("en", "fr"):
+        await add_part(
+            db_async, warning, "North", CapSeverity.SEVERE, -1, 6, language=language
+        )
+
+    await notify_warning_changed(session=db_async, alert=warning, actor=author)
+
+    (told,) = await _inbox(db_async, staff, gms.WARNING_CHANGED)
+    assert told.body == f"{identifier} was issued."
 
 
 async def test_staff_hear_what_a_cancel_ended(db_async: AsyncSession) -> None:
@@ -138,14 +157,16 @@ async def test_staff_hear_what_a_cancel_ended(db_async: AsyncSession) -> None:
     await add_part(db_async, warning, "South", CapSeverity.SEVERE, -1, 6)
     cancel = await message(db_async, CapMessageType.CANCEL)
     await refer(db_async, cancel, warning, hours_ago=2)
+    identifier = cancel.identifier
 
     await notify_warning_changed(
         session=db_async, alert=cancel, actor=author, about=warning
     )
 
     (told,) = await _inbox(db_async, staff, gms.WARNING_CHANGED)
-    assert told.title == (
-        "Warning cancelled: Severe rain in the North (and its other areas)"
+    assert told.title == "Warning cancelled: Severe rain in the North"
+    assert told.body == (
+        f"{identifier} was cancelled. The warning is cancelled for all its areas."
     )
 
 

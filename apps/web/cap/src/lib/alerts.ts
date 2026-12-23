@@ -1,7 +1,6 @@
 import type { CapAlertPublicView } from "@barrelsgd/api-client";
 import type { WarningLevel } from "@barrelsgd/gms/warning-levels";
 import {
-  severityLevel,
   WARNING_LEVEL_LABEL,
   WARNING_SEVERITY_RANK,
 } from "@barrelsgd/gms/warning-levels";
@@ -10,7 +9,9 @@ import {
   otherParts,
   otherPartsOnPage,
   partInEffect,
+  partLevel,
   partOnPage,
+  partToTell,
 } from "@barrelsgd/gms/warning-parts";
 
 // Pure mapping helpers for the public alert hub. Safe in Server and Client
@@ -111,7 +112,7 @@ function toPartView(info: Info): PartView {
     headline: info.headline,
     id: info.id,
     instruction: info.instruction ?? null,
-    level: severityLevel(info.severity ?? "Unknown"),
+    level: partLevel(info),
   };
 }
 
@@ -153,9 +154,10 @@ function viewOf(
   };
 }
 
-/** Most severe first, then most urgent, then most recently sent. */
+/** An All Clear last; then most severe, most urgent and most recently sent first. */
 export function compareAlerts(a: AlertView, b: AlertView): number {
   return (
+    Number(a.level === "all-clear") - Number(b.level === "all-clear") ||
     WARNING_SEVERITY_RANK[a.severity] - WARNING_SEVERITY_RANK[b.severity] ||
     URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency] ||
     Date.parse(b.sent) - Date.parse(a.sent)
@@ -206,31 +208,41 @@ export function endedTime(view: AlertView): string | null {
 }
 
 export interface ActiveSplit {
-  /** Real warnings (status Actual), most severe first. */
+  /** Real warnings (status Actual) in effect, most severe first. */
   actual: AlertView[];
+  /** Real warnings of which nothing is in effect yet, the next one to start first. */
+  later: AlertView[];
 }
 
 /**
  * The public API serves only Actual alerts on its alert feeds (#4299), so the
  * hub never shows drills; any other status that slips through is dropped here
  * rather than presented as a live warning. The feed also holds warnings that start
- * later: those are not active yet, except the parts in `standingIn`
- * (`fetchStandingIn`).
+ * later. Those do not count as active and give no level, but a page names them with
+ * their start, so it never says that there is nothing while a warning is out.
  */
 export function splitActive(
   alerts: CapAlertPublicView[],
-  now: Date,
-  standingIn?: ReadonlySet<string>
+  now: Date
 ): ActiveSplit {
-  const views = alerts
-    .flatMap((alert) => {
-      const info = partInEffect(alert.info, now, standingIn);
-      return info
-        ? [viewOf(alert, info, otherParts(alert.info, info, now), now)]
-        : [];
-    })
-    .filter((view) => view.status === "Actual" && isInForce(view, now));
-  return { actual: sortBySeverity(views) };
+  const actual: AlertView[] = [];
+  const later: AlertView[] = [];
+  for (const alert of alerts) {
+    const current = partInEffect(alert.info, now);
+    const info = current ?? partToTell(alert.info, now);
+    if (info && alert.status === "Actual") {
+      const others = otherParts(alert.info, info, now);
+      const view = viewOf(alert, info, others, now);
+      if (isInForce(view, now)) {
+        (current ? actual : later).push(view);
+      }
+    }
+  }
+  const start = (view: AlertView) => Date.parse(view.effective ?? view.sent);
+  return {
+    actual: sortBySeverity(actual),
+    later: sortBySeverity(later).sort((a, b) => start(a) - start(b)),
+  };
 }
 
 /** The level for the whole feed: the worst alert in effect wins. */
@@ -239,12 +251,17 @@ export function overallLevel(actual: AlertView[]): WarningLevel {
   return first ? first.level : "none";
 }
 
-/** Status line shared by the masthead and the home banner. */
-export function statusLine(actual: AlertView[]): string {
-  if (actual.length === 0) {
-    return WARNING_LEVEL_LABEL.none;
+/** Status line of the home banner. "No active alerts" only when none is to come. */
+export function statusLine({ actual, later }: ActiveSplit): string {
+  if (actual.length > 0) {
+    return `${WARNING_LEVEL_LABEL[overallLevel(actual)]} · ${actual.length} active`;
   }
-  return `${WARNING_LEVEL_LABEL[overallLevel(actual)]} · ${actual.length} active`;
+  if (later.length > 0) {
+    return later.length === 1
+      ? "1 alert starts later"
+      : `${later.length} alerts start later`;
+  }
+  return WARNING_LEVEL_LABEL.none;
 }
 
 // ---------------------------------------------------------------- freshness

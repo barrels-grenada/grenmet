@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { WarningPart } from "./warning-parts";
 import {
+  cancelledWarning,
   otherParts,
   partInEffect,
+  partLevel,
   partOnPage,
-  partsInEffect,
-  partsStandingIn,
   partToTell,
   partWithdrawn,
 } from "./warning-parts";
@@ -30,7 +30,6 @@ interface Case {
   now: string;
   others: string[];
   parts: Row[];
-  replaced?: { at: string; parts: Row[] };
   toTell: string;
   withdrawn: string;
 }
@@ -54,18 +53,10 @@ describe("the parts of a warning", () => {
   it.each(table.cases as Case[])("$name", (row) => {
     const now = new Date(time(row.now));
     const infos = parts(row.parts);
-    const early = new Set<string>();
-    if (row.replaced) {
-      const moment = new Date(time(row.replaced.at));
-      const seen = partsInEffect(parts(row.replaced.parts), moment);
-      for (const part of partsStandingIn(infos, seen, moment)) {
-        early.add(part.id);
-      }
-    }
     const told = partToTell(infos, now);
 
     expect({
-      inEffect: partInEffect(infos, now, early)?.id ?? null,
+      inEffect: partInEffect(infos, now)?.id ?? null,
       others: otherParts(infos, told, now).map((part) => part.id),
       toTell: told?.id,
       withdrawn: partWithdrawn(infos, now)?.id,
@@ -77,6 +68,14 @@ describe("the parts of a warning", () => {
     });
   });
 
+  it("compares area names with a very long run of blanks at once", () => {
+    // Area names come from other senders too: no pattern may search such a run.
+    const areas = [{ area_desc: `North${"\t".repeat(200_000)}South` }];
+    const english = { areas, id: "en", language: "en", sequence: 0 };
+    const french = { ...english, id: "fr", language: "fr", sequence: 1 };
+    expect(otherParts([english, french], english, new Date())).toEqual([]);
+  });
+
   it("has no answer for a warning without parts", () => {
     const now = new Date(time("14:00"));
     for (const none of [null, undefined, []]) {
@@ -85,6 +84,41 @@ describe("the parts of a warning", () => {
       expect(partWithdrawn(none, now)).toBeNull();
       expect(otherParts(none, null, now)).toEqual([]);
     }
+  });
+});
+
+describe("the level that a page names", () => {
+  it("is that of the severity, but an All Clear has none", () => {
+    const severity = "Extreme" as const;
+    expect(partLevel({ severity })).toBe("take-action");
+    expect(partLevel({ response_types: ["AllClear"], severity })).toBe(
+      "all-clear"
+    );
+    expect(partLevel({})).toBe("not-stated");
+  });
+});
+
+describe("the warning that a Cancel message ended", () => {
+  const references = [
+    { identifier: "replaced before", sequence: 1 },
+    { identifier: "withdrawn", sequence: 0 },
+  ];
+  const cancel = { identifier: "c", msg_type: "Cancel", references };
+
+  it("is the first that it names", () => {
+    expect(cancelledWarning(cancel)).toBe("withdrawn");
+  });
+
+  it("is none for another message, or without a reference", () => {
+    expect(cancelledWarning({ ...cancel, msg_type: "Update" })).toBeNull();
+    expect(cancelledWarning({ ...cancel, references: [] })).toBeNull();
+    expect(cancelledWarning({ ...cancel, references: undefined })).toBeNull();
+  });
+
+  it("is never the message itself", () => {
+    expect(cancelledWarning({ ...cancel, identifier: "withdrawn" })).toBe(
+      "replaced before"
+    );
   });
 });
 

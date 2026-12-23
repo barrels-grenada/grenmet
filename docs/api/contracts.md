@@ -3000,10 +3000,7 @@ owns eligibility, selection of the information block, hazard grouping and
 severity ordering. It selects Public-scope, PUBLISHED Alert/Update records
 whose sent time is not in the future. Information blocks must be effective
 and not expired at the selection clock; an onset in the future does not hide
-an already-effective warning. A block of an Update that starts later is selected from
-the moment the Update is published when one of its places had the warning that the
-Update replaced and has no earlier block of the Update, because publishing it ended that
-warning; it is not selected again in a gap between two periods. An active English block
+an already-effective warning. An active English block
 is preferred, then the most severe one, then sequence/ID order, with one displayed
 warning per alert. An All Clear block for one area comes after the blocks that still
 warn. In the GeoJSON every area carries the text and severity of its own block; blocks

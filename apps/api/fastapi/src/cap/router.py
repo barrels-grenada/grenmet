@@ -31,7 +31,6 @@ from src.cap.leading import (
 )
 from src.cap.models import CapLifecycleState, CapMessageType, CapStatus
 from src.cap.profile_draft_router import router as profile_draft_router
-from src.cap.public_queries import parts_standing_in
 from src.cap.publish.content import format_time
 from src.cap.schemas import (
     CapAlertAction,
@@ -1256,13 +1255,9 @@ async def download_public_attachment(
 
 async def _active_areas(session: AsyncSession) -> dict[str, Any]:
     alerts = await service.public_latest_active(session=session)
-    now = utc_now()
     return alerts_to_feature_collection(
         [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL],
-        now=now,
-        standing_in=await parts_standing_in(
-            session=session, alerts=alerts.data, now=now
-        ),
+        now=utc_now(),
     )
 
 

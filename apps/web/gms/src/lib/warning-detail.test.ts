@@ -5,7 +5,6 @@ import type {
 } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
 import {
-  cancelledWarnings,
   formatWarningTime,
   hasWarningPage,
   recentlyEnded,
@@ -79,29 +78,6 @@ const references = [
   { id: "r1", identifier: "withdrawn", sender: "s", sent: "x", sequence: 0 },
 ];
 
-describe("cancelledWarnings", () => {
-  it("are the warnings that a Cancel message names, in its order", () => {
-    expect(
-      cancelledWarnings(alert({ msg_type: "Cancel", references }))
-    ).toEqual(["withdrawn", "older"]);
-  });
-
-  it("are none for a warning, or a Cancel without a reference", () => {
-    expect(cancelledWarnings(alert({ references }))).toEqual([]);
-    expect(
-      cancelledWarnings(alert({ msg_type: "Cancel", references: [] }))
-    ).toEqual([]);
-  });
-
-  it("never send a page to itself", () => {
-    expect(
-      cancelledWarnings(
-        alert({ identifier: "withdrawn", msg_type: "Cancel", references })
-      )
-    ).toEqual(["older"]);
-  });
-});
-
 describe("which text of a warning the public reads", () => {
   const morning = info({
     effective: "2026-09-24T06:00:00Z",
@@ -156,10 +132,10 @@ describe("which text of a warning the public reads", () => {
   it("says that a block is still to start, and keeps the other ones beside it", () => {
     expect(read("2026-09-24T12:00:00Z")).toMatchObject({
       others: [],
-      startsLater: true,
+      startsLater: expect.stringContaining("24 Sept, 2:00 pm"),
     });
     const now = read("2026-09-24T08:00:00Z");
-    expect(now?.startsLater).toBe(false);
+    expect(now?.startsLater).toBeNull();
     expect(
       now?.others.map((part) => [part.headline, part.instruction])
     ).toEqual([["Evening", "Stay inside."]]);
@@ -188,7 +164,8 @@ describe("a Cancel message with a text of its own", () => {
     const detail = toWarningDetail(cancel, now);
     expect(detail).toMatchObject({
       cancellationReason: "The rain has moved away",
-      cancels: ["withdrawn", "older"],
+      cancelled: "withdrawn",
+      cancels: true,
       ended: "cancelled",
       instruction: "Avoid crossing flooded roads.",
     });
@@ -213,7 +190,7 @@ describe("a Cancel message with a text of its own", () => {
   it("a warning has no such list and no note as its reason", () => {
     expect(
       toWarningDetail(alert({ note: "For the CAP file" }), now)
-    ).toMatchObject({ cancellationReason: null, cancels: null });
+    ).toMatchObject({ cancellationReason: null, cancelled: null });
   });
 });
 

@@ -1,4 +1,6 @@
+import type { CapAlertPublicView } from "@barrelsgd/api-client";
 import { EventIconsCredit } from "@barrelsgd/gms/components/event-icon";
+import { cancelledWarning } from "@barrelsgd/gms/warning-parts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -92,6 +94,11 @@ export default async function AlertPage({
   const icons = await iconsRequest;
   const ended = !isInForce(view, now);
   const heading = headings(isAdviceForNow(view, now), view.msgType);
+  // The advice of a Cancel message can count from later on.
+  const adviceFrom =
+    view.msgType === "Cancel" && view.startsLater
+      ? ` from ${formatWhen(view.effective)}`
+      : "";
   const xmlHref = `/feeds/alerts/${encodeURIComponent(view.identifier)}.xml`;
 
   return (
@@ -103,30 +110,7 @@ export default async function AlertPage({
           <h1 className="text-gm-heading text-heading-lg font-semibold">
             {view.headline}
           </h1>
-          {ended ? (
-            <p
-              className="rounded-gm-card border-gm-border bg-gm-surface text-body-sm border p-3 font-semibold"
-              role="status"
-            >
-              This alert is no longer in force.
-              {alert.cancellation_reason
-                ? ` Reason: ${alert.cancellation_reason}`
-                : ""}
-              {alert.replaced_by_identifier ? (
-                <>
-                  {" "}
-                  Replaced by{" "}
-                  <Link
-                    className="text-gm-blue-ink underline"
-                    href={`/alerts/${encodeURIComponent(alert.replaced_by_identifier)}`}
-                  >
-                    {alert.replaced_by_identifier}
-                  </Link>
-                  .
-                </>
-              ) : null}
-            </p>
-          ) : null}
+          {ended ? <EndedNotice alert={alert} /> : null}
           {view.status === "Actual" ? null : (
             <p className="text-body-sm font-semibold tracking-wide uppercase">
               {view.status} message, not a live warning
@@ -148,7 +132,10 @@ export default async function AlertPage({
               </a>
             </p>
           ) : null}
-          <AlertText heading={heading} view={view} />
+          <AlertText
+            heading={{ ...heading, advice: `${heading.advice}${adviceFrom}` }}
+            view={view}
+          />
           <OtherAreas ended={ended} heading={heading} parts={view.others} />
           <p className="text-body-sm text-gm-text-secondary">
             Issued by the Grenada Meteorological Service,{" "}
@@ -177,6 +164,48 @@ export default async function AlertPage({
         className="text-body-sm text-gm-text-secondary"
       />
     </article>
+  );
+}
+
+/** Why it is over. A Cancel message gives its reason in its note, as the CAP file does. */
+function EndedNotice({ alert }: { alert: CapAlertPublicView }) {
+  const cancels = alert.msg_type === "Cancel";
+  const reason = (cancels ? alert.note : alert.cancellation_reason)?.trim();
+  const cancelled = cancelledWarning(alert);
+  return (
+    <p
+      className="rounded-gm-card border-gm-border bg-gm-surface text-body-sm border p-3 font-semibold"
+      role="status"
+    >
+      {cancels
+        ? "This message cancels an earlier alert."
+        : "This alert is no longer in force."}
+      {reason ? ` Reason: ${reason}` : ""}
+      {cancelled ? (
+        <>
+          {" "}
+          <Link
+            className="text-gm-blue-ink underline"
+            href={`/alerts/${encodeURIComponent(cancelled)}`}
+          >
+            See the cancelled alert
+          </Link>
+        </>
+      ) : null}
+      {alert.replaced_by_identifier ? (
+        <>
+          {" "}
+          Replaced by{" "}
+          <Link
+            className="text-gm-blue-ink underline"
+            href={`/alerts/${encodeURIComponent(alert.replaced_by_identifier)}`}
+          >
+            {alert.replaced_by_identifier}
+          </Link>
+          .
+        </>
+      ) : null}
+    </p>
   );
 }
 
@@ -257,7 +286,7 @@ function OtherAreas({
             <span
               className={`text-label inline-block rounded px-2 py-0.5 font-bold tracking-wide uppercase ${WARNING_LEVEL_SURFACE[part.level]}`}
             >
-              {ended ? "Was " : ""}
+              {ended && part.level !== "all-clear" ? "Was " : ""}
               {warningLevelHeading(part.level)}
             </span>
             <h3 className="text-body font-semibold">{part.headline}</h3>

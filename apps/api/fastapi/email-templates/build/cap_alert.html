@@ -17,7 +17,7 @@
 <p style="margin:12px 0;font-size:14px;color:#4b5563;line-height:1.5;">Severity: {{ severity }}. Urgency: {{ urgency }}. Certainty: {{ certainty }}.{% if effective %}<br>Effective: {{ effective }}{% endif %}{% if expires %}<br>Expires: {{ expires }}{% endif %}</p>
 {% if otherParts %}<p style="margin:12px 0;font-size:16px;color:#4b5563;line-height:1.6;">{{ otherParts }}</p>{% endif %}
 {% if reason %}<p style="margin:12px 0;font-size:16px;color:#4b5563;line-height:1.6;"><strong>Reason:</strong> {{ reason }}</p>{% endif %}
-{% if instruction %}<p style="margin:12px 0;font-size:16px;color:#4b5563;line-height:1.6;"><strong>What to do:</strong> {{ instruction }}</p>{% endif %}
+{% if instruction %}<p style="margin:12px 0;font-size:16px;color:#4b5563;line-height:1.6;"><strong>{{ advice or 'What to do' }}:</strong> {{ instruction }}</p>{% endif %}
 <p style="margin:24px 0;"><a href="{{ alertLink }}" style="display:inline-block;background-color:#0b63ee;color:#ffffff;font-size:16px;font-weight:600;padding:12px 28px;border-radius:8px;text-decoration:none;">Read the full alert</a></p>
 <p style="margin:12px 0;font-size:14px;color:#4b5563;line-height:1.5;">Machine-readable CAP message: <a href="{{ capLink }}">CAP XML</a></p>
 <hr style="border:0;border-top:1px solid #d0d5dd;margin:24px 0;">

@@ -1,12 +1,13 @@
-import type { WarningSeverity } from "./warning-levels";
-import { WARNING_SEVERITY_RANK } from "./warning-levels";
+import type { WarningLevel, WarningSeverity } from "./warning-levels";
+import { severityLevel, WARNING_SEVERITY_RANK } from "./warning-levels";
 
 // Which part of a warning a public text shows. A warning can hold several parts (CAP
 // `info` blocks): other languages, or other areas with their own level and times.
 // Three questions, three answers, the same as `src/cap/leading.py` in the API; both are
 // tested with `warning-parts.cases.json`:
 //
-// - `partInEffect`: what is in effect now? For lists, levels, counts and maps.
+// - `partInEffect`: what is in effect now? For levels, counts and maps. A page shows
+//   what starts later too, with its start.
 // - `partToTell`: what must a text say that is read once? The strongest part that is
 //   not over, also when it starts later.
 // - `partWithdrawn`: what did a Cancel end? What was in effect at that moment.
@@ -26,8 +27,6 @@ export interface WarningPart {
 
 type Parts<T> = readonly T[] | null | undefined;
 
-const BETWEEN_PLACES = /\s*(?:[,;&]|\band\b)\s*/iu;
-
 /** No start means: since it was issued. */
 const starts = (part: WarningPart) =>
   part.effective ? Date.parse(part.effective) : Number.NEGATIVE_INFINITY;
@@ -37,6 +36,13 @@ const isAllClear = (part: WarningPart) =>
 
 const languageOf = (part: WarningPart) =>
   (part.language ?? "en").slice(0, 2).toLowerCase();
+
+/** The level that a page names: an All Clear warns of nothing, whatever its severity. */
+export function partLevel(part: WarningPart): WarningLevel {
+  return isAllClear(part)
+    ? "all-clear"
+    : severityLevel(part.severity ?? "Unknown");
+}
 
 export function hasStarted(part: WarningPart, at: Date): boolean {
   return starts(part) <= at.getTime();
@@ -58,31 +64,21 @@ function strongestFirst<T extends WarningPart>(parts: readonly T[]): T[] {
   );
 }
 
-/**
- * The parts that have started and are not over, the strongest first. `standingIn`
- * holds the ids of the parts that show before their start (`partsStandingIn`).
- */
-export function partsInEffect<T extends WarningPart & { id?: string }>(
-  parts: Parts<T>,
-  now: Date,
-  standingIn: ReadonlySet<string> = new Set()
-): T[] {
+/** The parts that have started and are not over, the strongest first. */
+function partsInEffect<T extends WarningPart>(parts: Parts<T>, now: Date): T[] {
   return strongestFirst(
     (parts ?? []).filter(
-      (part) =>
-        (hasStarted(part, now) || standingIn.has(part.id ?? "")) &&
-        !hasEnded(part, now)
+      (part) => hasStarted(part, now) && !hasEnded(part, now)
     )
   );
 }
 
 /** The strongest part in effect; null when there is none. */
-export function partInEffect<T extends WarningPart & { id?: string }>(
+export function partInEffect<T extends WarningPart>(
   parts: Parts<T>,
-  now: Date,
-  standingIn?: ReadonlySet<string>
+  now: Date
 ): T | null {
-  return partsInEffect(parts, now, standingIn)[0] ?? null;
+  return partsInEffect(parts, now)[0] ?? null;
 }
 
 /**
@@ -149,7 +145,8 @@ export function otherPartsOnPage<T extends WarningPart>(
 
 /**
  * The parts beside `shown` that are not over. A translation is not one: another
- * language with the level and times of a part that is there already.
+ * language with the areas, level and times of a part that is there already. When the
+ * names of the areas differ it may be another warning, so both are told.
  */
 export function otherParts<T extends WarningPart>(
   parts: Parts<T>,
@@ -175,55 +172,35 @@ function translates(part: WarningPart, other: WarningPart): boolean {
     languageOf(part) !== languageOf(other) &&
     part.severity === other.severity &&
     (part.effective ?? null) === (other.effective ?? null) &&
-    (part.expires ?? null) === (other.expires ?? null)
+    (part.expires ?? null) === (other.expires ?? null) &&
+    areasOf(part) === areasOf(other)
   );
 }
 
-/** The names of the areas, one by one: "North, South" names two places. */
-function placesOf(parts: readonly WarningPart[]): Set<string> {
-  return new Set(
-    parts.flatMap((part) => {
-      const names = (part.areas ?? [])
-        .map((area) => area.area_desc.toLowerCase())
-        .join(",")
-        .split(BETWEEN_PLACES)
-        .filter(Boolean);
-      // A part without an area is about one place without a name.
-      return names.length > 0 ? names : [""];
-    })
-  );
-}
+const areasOf = (part: WarningPart) =>
+  [
+    ...new Set(
+      (part.areas ?? []).map((area) => area.area_desc.trim().toLowerCase())
+    ),
+  ]
+    .sort()
+    .join("|");
 
 /**
- * The parts of an Update that show before their own start. `replaced` are the parts
- * that people saw at `at`, the moment at which the Update replaced their warning. A
- * later part shows from then on when a place of it had that warning and no part of the
- * Update is or was there sooner. So no place loses its warning at the change, and none
- * gets it back between two periods.
+ * The warning that a Cancel message ended: the first that it names. It also names the
+ * messages that were replaced before (#913); those were not cancelled. Null for every
+ * other message.
  */
-export function partsStandingIn<T extends WarningPart>(
-  parts: Parts<T>,
-  replaced: readonly WarningPart[],
-  at: Date
-): T[] {
-  const warned = replaced.filter((part) => !isAllClear(part));
-  if (warned.length === 0) {
-    return [];
+export function cancelledWarning(message: {
+  identifier: string;
+  msg_type: string;
+  references?: readonly { identifier: string; sequence: number }[];
+}): string | null {
+  if (message.msg_type !== "Cancel") {
+    return null;
   }
-  const left = (parts ?? []).filter((part) => !hasEnded(part, at));
-  const running = left.filter((part) => hasStarted(part, at));
-  const waiting = left.filter((part) => !hasStarted(part, at));
-  const hadWarning = placesOf(warned);
-  return waiting.filter((part) => {
-    const taken = placesOf([
-      ...running,
-      ...waiting.filter((other) => starts(other) < starts(part)),
-    ]);
-    const places = [...placesOf([part])].filter((name) => !taken.has(name));
-    // Nothing of the Update is in effect: its first parts take over, also when their
-    // places have other names.
-    return running.length === 0
-      ? places.length > 0
-      : places.some((name) => hadWarning.has(name));
-  });
+  const [first] = (message.references ?? [])
+    .filter(({ identifier }) => identifier !== message.identifier)
+    .sort((a, b) => a.sequence - b.sequence);
+  return first?.identifier ?? null;
 }

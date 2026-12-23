@@ -1,7 +1,5 @@
-from collections.abc import Collection
 from datetime import datetime
 from typing import Any
-from uuid import UUID
 
 from src.cap.leading import is_all_clear, parts_in_effect
 from src.cap.schemas import CapAlertPublic, CapAreaPublic, CapInfoPublic
@@ -26,17 +24,15 @@ def alerts_to_feature_collection(
     alerts: list[CapAlertPublic],
     *,
     now: datetime,
-    standing_in: Collection[UUID] = frozenset(),
 ) -> dict[str, Any]:
     """Every area under a warning at ``now``, with the text and level of its own part.
 
     A part that is over or has not started colours nothing, and neither does an All
-    Clear: its area is no longer under a warning. ``standing_in`` holds the parts that
-    show before their own start (``public_queries.parts_standing_in``).
+    Clear: its area is no longer under a warning.
     """
     features: list[dict[str, Any]] = []
     for alert in alerts:
-        for info in parts_in_effect(alert.info, now, standing_in):
+        for info in parts_in_effect(alert.info, now):
             if is_all_clear(info):
                 continue
             for area in info.areas:

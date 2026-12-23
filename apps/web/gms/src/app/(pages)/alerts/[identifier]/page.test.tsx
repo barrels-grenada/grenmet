@@ -22,7 +22,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 const ORANGE_ACTIVE = /Orange · Be prepared/u;
-const FROM_THEN = /^From .* AST · Severe severity/u;
+const ADVICE_FROM = /^What to do from .*18 Oct.*12:00/u;
+const FROM_THEN = /^Starts .*18 Oct, 12:00 pm AST · Severe severity/u;
 const CANCELLED_AT = /Cancelled · .*AST/u;
 const ENDED_AT = /Ended · .*AST/u;
 const WAS_ORANGE = /Was Orange · Be prepared/u;
@@ -249,9 +250,50 @@ describe("weather site warning page", () => {
     expect(others).toHaveTextContent("What to do: Leave the shore by noon.");
   });
 
+  it("says all clear for another area that is safe again, never its colour", async () => {
+    const [part] = alert().info ?? [];
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert({
+        info: [
+          { ...part, id: "north", severity: "Moderate" },
+          {
+            ...part,
+            headline: "Safe again",
+            id: "south",
+            response_types: ["AllClear"],
+            severity: "Extreme",
+          },
+        ],
+      }),
+      status: "ok",
+    });
+    await renderPage();
+    const others = document.querySelector("#other-areas");
+    expect(others).toHaveTextContent("All clear");
+    expect(others).not.toHaveTextContent("Take action now");
+    expect(others).toHaveTextContent("Safe again");
+  });
+
+  it("says from when the advice of a Cancel message counts", async () => {
+    const later = {
+      effective: "2099-10-18T16:00:00Z",
+      instruction: "Boats can go out again.",
+    };
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert({ msg_type: "Cancel" }, later),
+      status: "ok",
+    });
+    await renderPage();
+    expect(screen.getByRole("heading", { name: ADVICE_FROM })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "What to do" })).toBeNull();
+  });
+
   it("names the start beside the level of a warning that is still to come", async () => {
     vi.mocked(fetchPublicAlert).mockResolvedValue({
-      alert: alert({}, { effective: "2099-10-18T16:00:00Z" }),
+      alert: alert(
+        {},
+        { effective: "2099-10-18T16:00:00Z", onset: "2099-10-18T18:00:00Z" }
+      ),
       status: "ok",
     });
     await renderPage();

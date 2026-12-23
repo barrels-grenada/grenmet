@@ -1,15 +1,11 @@
 """Read-only queries behind the public CAP feeds and warnings."""
 
-from collections.abc import Collection, Iterable, Sequence
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
 
 import sqlalchemy as sa
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, selectinload
 
-from src.cap import leading
 from src.cap.common import _as_naive
 from src.cap.exceptions import (
     CapAlertNotFoundError,
@@ -17,10 +13,7 @@ from src.cap.exceptions import (
 )
 from src.cap.leading import (
     SEVERITY_ORDER,
-    has_ended,
-    has_started,
     part_in_effect,
-    parts_in_effect,
 )
 from src.cap.levels import read_level
 from src.cap.mapping import (
@@ -41,7 +34,6 @@ from src.cap.models import (
 from src.cap.schemas import (
     CapAlertListPublic,
     CapAlertPublic,
-    CapInfoPublic,
     PublicWarnings,
 )
 from src.cap.transitions import ENDED_STATES, EVER_PUBLISHED_STATES
@@ -284,81 +276,9 @@ WARNINGS_FEED_STATUSES = frozenset(
 )
 
 
-async def parts_standing_in(
-    *, session: AsyncSession, alerts: Iterable[CapAlertPublic], now: datetime
-) -> frozenset[UUID]:
-    """Ids of the parts that show before their own start (``leading.parts_standing_in``).
-
-    Publishing an Update retires the warning it replaces at once, so an Update that
-    starts later would leave its places without a warning until then. What people saw at
-    that moment can itself be an Update that showed early, so the chain is read back.
-    An Update also names messages that were replaced before (#913): only the one that
-    ended when this Update was published counts, both rows hold that instant.
-    """
-    updates = {
-        alert.id: alert.info
-        for alert in alerts
-        if alert.msg_type == CapMessageType.UPDATE
-        and any(not (has_started(i, now) or has_ended(i, now)) for i in alert.info)
-    }
-    replaced: dict[UUID, list[CapAlert]] = {}
-    unread = set(updates)
-    update = aliased(CapAlert)
-    while unread:
-        rows = await session.execute(
-            select(CapReference.alert_id, CapAlert)
-            .join(update, update.id == CapReference.alert_id)
-            .join(
-                CapAlert,
-                sa.and_(
-                    CapAlert.identifier == CapReference.identifier,
-                    CapAlert.sender == CapReference.sender,
-                    CapAlert.sent == CapReference.sent,
-                    CapAlert.expired_at == update.published_at,
-                ),
-            )
-            .where(CapReference.alert_id.in_(unread))
-            .options(selectinload(CapAlert.info_blocks).selectinload(CapInfo.areas))
-        )
-        replaced |= {message: [] for message in unread}
-        unread = set()
-        for message, earlier in rows.all():
-            replaced[message].append(earlier)
-            if earlier.msg_type == CapMessageType.UPDATE:
-                unread.add(earlier.id)
-        unread -= replaced.keys()
-
-    def early[Info: (CapInfo, CapInfoPublic)](
-        message: UUID, infos: Sequence[Info], later: frozenset[UUID]
-    ) -> set[UUID]:
-        found: set[UUID] = set()
-        for earlier in replaced.get(message, []):
-            if earlier.expired_at is None or earlier.id in later:
-                continue
-            at = _as_naive(earlier.expired_at)
-            before = early(earlier.id, earlier.info_blocks, later | {earlier.id})
-            seen = parts_in_effect(earlier.info_blocks, at, before)
-            found |= {info.id for info in leading.parts_standing_in(infos, seen, at)}
-        return found
-
-    return frozenset(
-        part
-        for message, infos in updates.items()
-        for part in early(message, infos, frozenset({message}))
-    )
-
-
 def select_public_warnings(
-    alerts: list[CapAlertPublic],
-    now: datetime,
-    *,
-    standing_in: Collection[UUID] = frozenset(),
+    alerts: list[CapAlertPublic], now: datetime
 ) -> PublicWarnings:
-    """The warnings in effect at ``now``, by hazard.
-
-    ``standing_in`` holds the parts that show before their own start
-    (:func:`parts_standing_in`).
-    """
     import re
 
     from src.cap.schemas import PublicWarning, PublicWarningGroup
@@ -379,7 +299,7 @@ def select_public_warnings(
             or _as_naive(alert.sent) > instant
         ):
             continue
-        info = part_in_effect(alert.info, instant, standing_in)
+        info = part_in_effect(alert.info, instant)
         if info is None:
             continue
         product, colour = read_level(info.parameters)
@@ -428,18 +348,12 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
     # Published alerts are never moved to EXPIRED by time, so every alert ever
     # published stays PUBLISHED. Filter to those with an information block in
     # effect now in SQL; loading the rest (with their areas) made this slow.
-    # An Update with a part that starts later is loaded too: that part can show
-    # before its start.
-    # select_public_warnings applies the rules and is the authority.
+    # select_public_warnings still applies the same rules and is the authority.
     in_effect = (
         select(CapInfo.id)
         .where(
             CapInfo.alert_id == CapAlert.id,
-            sa.or_(
-                CapAlert.msg_type == CapMessageType.UPDATE,
-                CapInfo.effective.is_(None),
-                CapInfo.effective <= now,
-            ),
+            sa.or_(CapInfo.effective.is_(None), CapInfo.effective <= now),
             sa.or_(CapInfo.expires.is_(None), CapInfo.expires > now),
         )
         .exists()
@@ -457,9 +371,7 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
         .options(*_alert_selectinload_options())
     )
     rows = (await session.execute(statement)).scalars().all()
-    alerts = [_to_public_from_loaded(row, redact_internal=True) for row in rows]
     return select_public_warnings(
-        alerts,
+        [_to_public_from_loaded(row, redact_internal=True) for row in rows],
         clock,
-        standing_in=await parts_standing_in(session=session, alerts=alerts, now=now),
     )

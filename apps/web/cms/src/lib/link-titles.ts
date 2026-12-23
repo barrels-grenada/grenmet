@@ -1,10 +1,10 @@
+import { capAlertPublicViewSchema } from "@barrelsgd/api-client";
 import { linkablePage } from "@barrelsgd/gms/linkable-pages";
 import {
   isForecastKind,
   isProductKind,
   productTitle,
 } from "@barrelsgd/gms/products";
-import type { WarningPart } from "@barrelsgd/gms/warning-parts";
 import { partOnPage } from "@barrelsgd/gms/warning-parts";
 import type { EditorialLink, LinkCategory } from "./editorial-links";
 
@@ -21,6 +21,12 @@ const PRODUCT_ID =
  * path it is placed in.
  */
 const CAP_IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,254}$/u;
+
+/** What the title needs of a warning. An answer of another shape has no title. */
+const warningTextSchema = capAlertPublicViewSchema.pick({
+  expired_at: true,
+  info: true,
+});
 
 export interface LinkLabel {
   category: LinkCategory;
@@ -113,15 +119,9 @@ async function warningCheck(
   // The public CAP record only finds published alerts; others are 404.
   if (reply?.status === 404) return { label: fallback, state: "gone" };
   if (!reply?.ok) return { label: fallback, state: "unknown" };
-  const body = reply.body as {
-    expired_at?: string | null;
-    info?: (WarningPart & {
-      headline?: string | null;
-      event?: string | null;
-    })[];
-  } | null;
+  const { data } = warningTextSchema.safeParse(reply.body);
   // The headline that its page opens with.
-  const info = body ? partOnPage(body, new Date()) : null;
+  const info = data ? partOnPage(data, new Date()) : null;
   const title = info?.headline || info?.event;
   return {
     label: title ? { title, category: "cap" } : fallback,

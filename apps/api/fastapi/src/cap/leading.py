@@ -3,9 +3,8 @@
 A warning can hold several parts (CAP ``info`` blocks): other languages, or other
 areas with their own level and times. Three questions, three answers:
 
-* :func:`part_in_effect`: what is in effect now? For lists, levels, counts and maps. A
-  part that starts later is not in effect. The one exception is
-  :func:`parts_standing_in`: an Update may not leave a place without its warning.
+* :func:`part_in_effect`: what is in effect now? For levels, counts and maps. A part
+  that starts later is not in effect; a page shows it too, with its start.
 * :func:`part_to_tell`: what must a message say that is sent once? For email, browser
   alerts, staff notices, events and saved copies. The strongest part that is not over,
   also when it starts later.
@@ -17,10 +16,8 @@ with the table ``packages/gms/src/warning-parts.cases.json``. Every ``instant`` 
 UTC.
 """
 
-import re
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from datetime import datetime
-from uuid import UUID
 
 from src.cap.common import _as_naive
 from src.cap.models import CapInfo
@@ -37,8 +34,6 @@ SEVERITY_ORDER = {
 
 OTHER_AREAS = "Other areas have their own level. Read the full warning."
 ALL_AREAS_CANCELLED = "The warning is cancelled for all its areas."
-
-_BETWEEN_PLACES = re.compile(r"\s*(?:[,;&]|\band\b)\s*", re.IGNORECASE)
 
 
 def has_started(info: CapInfo | CapInfoPublic, instant: datetime) -> bool:
@@ -71,26 +66,21 @@ def _strongest_first[Info: (CapInfo, CapInfoPublic)](
 
 
 def parts_in_effect[Info: (CapInfo, CapInfoPublic)](
-    infos: Iterable[Info], instant: datetime, standing_in: Collection[UUID] = ()
+    infos: Iterable[Info], instant: datetime
 ) -> list[Info]:
-    """The parts that have started and are not over, the strongest first.
-
-    ``standing_in`` holds the ids of the parts that show before their start
-    (:func:`parts_standing_in`).
-    """
+    """The parts that have started and are not over, the strongest first."""
     return _strongest_first(
         info
         for info in infos
-        if (has_started(info, instant) or info.id in standing_in)
-        and not has_ended(info, instant)
+        if has_started(info, instant) and not has_ended(info, instant)
     )
 
 
 def part_in_effect[Info: (CapInfo, CapInfoPublic)](
-    infos: Iterable[Info], instant: datetime, standing_in: Collection[UUID] = ()
+    infos: Iterable[Info], instant: datetime
 ) -> Info | None:
     """The strongest part in effect; None when there is none."""
-    return next(iter(parts_in_effect(infos, instant, standing_in)), None)
+    return next(iter(parts_in_effect(infos, instant)), None)
 
 
 def part_to_tell[Info: (CapInfo, CapInfoPublic)](
@@ -115,7 +105,8 @@ def other_parts[Info: (CapInfo, CapInfoPublic)](
     infos: Iterable[Info], shown: Info | None, instant: datetime
 ) -> list[Info]:
     """The parts beside ``shown`` that are not over. A translation is not one: another
-    language with the level and times of a part that is there already."""
+    language with the areas, level and times of a part that is there already. When the
+    names of the areas differ it may be another warning, so both are told."""
     known = [shown] if shown else []
     others: list[Info] = []
     left = [i for i in infos if i is not shown and not has_ended(i, instant)]
@@ -145,47 +136,9 @@ def _translates(info: CapInfo | CapInfoPublic, other: CapInfo | CapInfoPublic) -
         and info.severity == other.severity
         and info.effective == other.effective
         and info.expires == other.expires
+        and _areas(info) == _areas(other)
     )
 
 
-def _places(infos: Iterable[CapInfo | CapInfoPublic]) -> set[str]:
-    """The names of the areas, one by one: "North, South" names two places."""
-    names: set[str] = set()
-    for info in infos:
-        text = ",".join(area.area_desc for area in info.areas).casefold()
-        # A part without an area is about one place without a name.
-        names.update([name for name in _BETWEEN_PLACES.split(text) if name] or [""])
-    return names
-
-
-def parts_standing_in[Info: (CapInfo, CapInfoPublic)](
-    infos: Iterable[Info],
-    replaced: Sequence[CapInfo | CapInfoPublic],
-    instant: datetime,
-) -> list[Info]:
-    """The parts of an Update that show before their own start.
-
-    ``replaced`` are the parts that people saw at ``instant``, the moment at which the
-    Update replaced their warning. A later part shows from then on when a place of it
-    had that warning and no part of the Update is or was there sooner. So no place loses
-    its warning at the change, and none gets it back between two periods.
-    """
-    warned = [info for info in replaced if not is_all_clear(info)]
-    if not warned:
-        return []
-    left = [info for info in infos if not has_ended(info, instant)]
-    running: list[Info] = [i for i in left if has_started(i, instant)]
-    waiting = [
-        (_as_naive(info.effective), info)
-        for info in left
-        if info.effective and not has_started(info, instant)
-    ]
-    found: list[Info] = []
-    for start, info in waiting:
-        sooner: list[Info] = [other for begins, other in waiting if begins < start]
-        places = _places([info]) - _places([*running, *sooner])
-        # Nothing of the Update is in effect: its first parts take over, also when
-        # their places have other names.
-        if places and (not running or places & _places(warned)):
-            found.append(info)
-    return found
+def _areas(info: CapInfo | CapInfoPublic) -> set[str]:
+    return {area.area_desc.strip().casefold() for area in info.areas}

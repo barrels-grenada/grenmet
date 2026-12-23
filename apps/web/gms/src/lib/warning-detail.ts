@@ -3,10 +3,13 @@ import type {
   CapCertainty,
   CapInfoPublic,
 } from "@barrelsgd/api-client";
+import type { WarningLevel } from "@barrelsgd/gms/warning-levels";
 import {
+  cancelledWarning,
   hasEnded,
   hasStarted,
   otherPartsOnPage,
+  partLevel,
   partOnPage,
 } from "@barrelsgd/gms/warning-parts";
 
@@ -43,18 +46,6 @@ export const CERTAINTY_LABEL: Record<CapCertainty, string> = {
   Unknown: "Not stated",
 };
 
-/**
- * The warnings that a Cancel message withdrew, in its order. Their pages say that they
- * were cancelled and why. Empty for every other message.
- */
-export function cancelledWarnings(alert: CapAlertPublicView): string[] {
-  if (alert.msg_type !== "Cancel") return [];
-  return [...(alert.references ?? [])]
-    .sort((a, b) => a.sequence - b.sequence)
-    .map((reference) => reference.identifier)
-    .filter((identifier) => identifier !== alert.identifier);
-}
-
 /** Path of a warning's own page. CAP identifiers may contain `:` and `.`. */
 export function warningHref(identifier: string): string {
   return `/alerts/${encodeURIComponent(identifier)}`;
@@ -79,8 +70,10 @@ export interface WarningDetail {
   adviceForNow: boolean;
   areas: string[];
   cancellationReason: string | null;
-  /** Set only for a Cancel message with a text of its own: what it withdrew. */
-  cancels: string[] | null;
+  /** Only for a Cancel message: the warning that it ended. */
+  cancelled: string | null;
+  /** This is a Cancel message with a text of its own. */
+  cancels: boolean;
   certainty: string;
   ended: "cancelled" | "expired" | null;
   /** Grenada-time text for when it ended, if the record says. */
@@ -91,13 +84,14 @@ export interface WarningDetail {
   identifier: string;
   instruction: string | null;
   issued: string | null;
+  level: WarningLevel;
   /** The other parts that are not over: other areas with their own level. */
   others: WarningPartDetail[];
   sender: string;
   severity: NonNullable<CapInfoPublic["severity"]>;
   starts: string | null;
-  /** The part shown is still to start. */
-  startsLater: boolean;
+  /** From when the part shown counts; null once it has started. */
+  startsLater: string | null;
   status: CapAlertPublicView["status"];
   whatToExpect: string;
 }
@@ -110,6 +104,7 @@ export interface WarningPartDetail
     | "expires"
     | "headline"
     | "instruction"
+    | "level"
     | "severity"
     | "starts"
     | "whatToExpect"
@@ -124,6 +119,7 @@ function toPartDetail(info: CapInfoPublic): WarningPartDetail {
     headline: info.headline,
     id: info.id,
     instruction: info.instruction?.trim() || null,
+    level: partLevel(info),
     severity: info.severity ?? "Unknown",
     starts: formatWarningTime(info.onset ?? info.effective),
     whatToExpect: info.description,
@@ -199,7 +195,8 @@ export function toWarningDetail(
       alert.msg_type === "Cancel"
         ? alert.lifecycle_state !== "EXPIRED" && !hasEnded(info, now)
         : ended === null,
-    cancels: alert.msg_type === "Cancel" ? cancelledWarnings(alert) : null,
+    cancelled: cancelledWarning(alert),
+    cancels: alert.msg_type === "Cancel",
     cancellationReason: ended === "cancelled" ? whyCancelled(alert) : null,
     certainty: CERTAINTY_LABEL[info.certainty ?? "Unknown"],
     ended,
@@ -209,7 +206,9 @@ export function toWarningDetail(
     issued: formatWarningTime(alert.sent),
     others: otherPartsOnPage(alert, now).map(toPartDetail),
     sender: info.sender_name || "Grenada Meteorological Service",
-    startsLater: !hasStarted(info, now),
+    startsLater: hasStarted(info, now)
+      ? null
+      : formatWarningTime(info.effective),
     status: alert.status,
   };
 }

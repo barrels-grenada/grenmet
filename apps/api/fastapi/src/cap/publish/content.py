@@ -14,6 +14,7 @@ from sqlalchemy.orm import selectinload
 
 from src.cap.common import _as_naive
 from src.cap.leading import (
+    has_ended,
     has_started,
     note_on_other_parts,
     part_to_tell,
@@ -60,6 +61,8 @@ class AlertContent:
     # That the warning has more parts than the one told here; None when it has not.
     other_parts: str | None
     instruction: str | None
+    # The words before the instruction: whether, and from and until when, it counts.
+    advice: str
     # Why a warning was cancelled; None for every other message.
     reason: str | None
     alert_link: str
@@ -83,7 +86,7 @@ def cap_link(identifier: str) -> str:
     return f"{base}/api/cap/{quote(identifier, safe='')}.xml"
 
 
-async def _infos_of(session: AsyncSession, alert_id: uuid.UUID) -> list[CapInfo]:
+async def infos_of(session: AsyncSession, alert_id: uuid.UUID) -> list[CapInfo]:
     infos = await session.scalars(
         select(CapInfo)
         .where(CapInfo.alert_id == alert_id)
@@ -121,6 +124,19 @@ async def cancelled_warning(session: AsyncSession, alert: CapAlert) -> CapAlert 
     return warning
 
 
+def _advice(info: CapInfo, now: datetime, *, cancelled: bool) -> str:
+    """An email can go out late, so advice that is over is told as past. A Cancel gives
+    no other times, so its advice carries them."""
+    if has_ended(info, now):
+        return f"What the {'message' if cancelled else 'warning'} said to do"
+    words = "What to do"
+    if cancelled and not has_started(info, now):
+        words += f" from {format_time(info.effective)}"
+    if cancelled and info.expires:
+        words += f" until {format_time(info.expires)}"
+    return words
+
+
 async def load_content(
     *, session: AsyncSession, alert: CapAlert
 ) -> AlertContent | None:
@@ -135,7 +151,7 @@ async def load_content(
     """
     cancelled = alert.msg_type == CapMessageType.CANCEL
     now = utc_now()
-    infos = await _infos_of(session, alert.id)
+    infos = await infos_of(session, alert.id)
     info = part_to_tell(infos, now)
     page = alert.identifier
     warning = None if infos else await cancelled_warning(session, alert)
@@ -143,7 +159,7 @@ async def load_content(
         page = warning.identifier
         # A job can run late: what the warning says by then is not what was cancelled.
         now = _as_naive(warning.expired_at or alert.sent)
-        infos = await _infos_of(session, warning.id)
+        infos = await infos_of(session, warning.id)
         info = part_withdrawn(infos, now)
     if info is None:
         return None
@@ -164,6 +180,7 @@ async def load_content(
         expires=None if cancelled else format_time(info.expires),
         other_parts=note_on_other_parts(infos, info, now, cancelled=cancelled),
         instruction=None if warning else info.instruction,
+        advice=_advice(info, now, cancelled=cancelled),
         reason=alert.note if cancelled else None,
         alert_link=alert_link(page),
         cap_link=cap_link(alert.identifier),

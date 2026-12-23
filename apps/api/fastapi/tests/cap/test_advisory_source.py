@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import cast
 
@@ -12,7 +12,7 @@ SENT = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)
 SESSION = cast("AsyncSession", SimpleNamespace())
 
 
-def _info(language, event, parameters=(), *, sequence=0, severity="Severe"):
+def _info(language, event, parameters=(), *, sequence=0, severity="Severe", onset=None):
     return SimpleNamespace(
         id=event,
         sequence=sequence,
@@ -22,7 +22,7 @@ def _info(language, event, parameters=(), *, sequence=0, severity="Severe"):
         severity=severity,
         description="d",
         instruction="i",
-        onset=None,
+        onset=onset,
         effective=None,
         expires=None,
         response_types=[],
@@ -68,6 +68,30 @@ async def test_gives_the_most_severe_block_of_a_warning(monkeypatch):
     assert (warning.event, warning.severity) == ("Red part", "Extreme")
 
 
+async def test_a_part_beyond_the_days_asked_for_hides_none_within_them(monkeypatch):
+    blocks = [
+        _info("en", "Yellow today", severity="Moderate"),
+        _info(
+            "en", "Red next week", severity="Extreme", onset=SENT + timedelta(days=7)
+        ),
+    ]
+
+    async def latest(**_):
+        return SimpleNamespace(
+            data=[SimpleNamespace(identifier="gms-1", sent=SENT, info=blocks)]
+        )
+
+    monkeypatch.setattr(public_queries, "public_latest_active", latest)
+
+    async def first(until):
+        [warning] = await advisory_source.active_warnings(SESSION, until)
+        return warning.event
+
+    assert await first(SENT + timedelta(days=1)) == "Yellow today"
+    assert await first(SENT + timedelta(days=7)) == "Red next week"
+    assert await first(None) == "Red next week"
+
+
 def test_register_installs_the_source(monkeypatch):
     monkeypatch.setattr(advisory_sources, "_source", None)
     advisory_source.register()
@@ -84,7 +108,7 @@ def test_a_second_source_is_refused(monkeypatch):
     monkeypatch.setattr(advisory_sources, "_source", None)
     advisory_sources.register_source(advisory_source.active_warnings)
 
-    async def other(_):
+    async def other(*_):
         return []
 
     with pytest.raises(ValueError, match="already"):

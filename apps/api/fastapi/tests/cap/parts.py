@@ -43,6 +43,7 @@ async def add_part(
     ends: float,
     *,
     all_clear: bool = False,
+    language: str = "en",
 ) -> datetime:
     """Give a message a part for ``area``, from and until so many hours from now.
 
@@ -55,6 +56,7 @@ async def add_part(
         # chance when the later one is asked for.
         sequence=int(starts) + 100,
         event="Heavy rain",
+        language=language,
         urgency=CapUrgency.EXPECTED,
         severity=severity,
         certainty=CapCertainty.LIKELY,

@@ -1,6 +1,6 @@
 import { llmsTxtResponse } from "@barrelsgd/ui/lib/llms-txt";
 import { splitActive, toAlertView } from "@/lib/alerts";
-import { fetchActive, fetchPast, fetchStandingIn } from "@/lib/cap-api";
+import { fetchActive, fetchPast } from "@/lib/cap-api";
 import { env } from "@/lib/env";
 import { buildLlmsText } from "@/lib/llms-txt";
 import { reportError } from "@/lib/report-error";
@@ -33,9 +33,7 @@ export async function GET(): Promise<Response> {
   );
   const now = new Date();
   const listed = alertsOf(active ?? null);
-  const current = listed
-    ? splitActive(listed, now, await fetchStandingIn(listed, now)).actual
-    : null;
+  const current = listed ? splitActive(listed, now) : null;
   const earlier =
     alertsOf(past ?? null)?.flatMap((alert) => toAlertView(alert, now) ?? []) ??
     null;
@@ -43,8 +41,9 @@ export async function GET(): Promise<Response> {
   const fresh = active?.status === "ok" && past?.status === "ok";
   return llmsTxtResponse(
     buildLlmsText(env.NEXT_PUBLIC_SITE_URL, {
-      active: current,
+      active: current?.actual ?? null,
       activeStale: active?.status === "stale",
+      later: current?.later,
       past: earlier,
     }),
     fresh,

@@ -63,15 +63,9 @@ def name(info: CapInfoPublic | None) -> str | None:
 def test_each_question_has_its_own_answer(case: dict[str, Any]) -> None:
     now = at(case["now"])
     infos = parts(case["parts"])
-    early: set[UUID] = set()
-    if replaced := case.get("replaced"):
-        moment = at(replaced["at"])
-        seen = leading.parts_in_effect(parts(replaced["parts"]), moment)
-        early = {p.id for p in leading.parts_standing_in(infos, seen, moment)}
-
     told = leading.part_to_tell(infos, now)
 
-    assert name(leading.part_in_effect(infos, now, early)) == case["inEffect"]
+    assert name(leading.part_in_effect(infos, now)) == case["inEffect"]
     assert name(told) == case["toTell"]
     assert name(leading.part_withdrawn(infos, now)) == case["withdrawn"]
     others = [name(p) for p in leading.other_parts(infos, told, now)]

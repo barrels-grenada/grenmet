@@ -10,7 +10,6 @@ import { env } from "@/lib/env";
 import type { FeedResult } from "@/lib/feed-client";
 import { createFeedClient } from "@/lib/feed-client";
 import { reportError } from "@/lib/report-error";
-import { findStandingIn } from "@/lib/standing-in";
 
 export type { FeedResult } from "@/lib/feed-client";
 
@@ -81,12 +80,6 @@ export const fetchAlert = cache(
       capAlertPublicViewSchema
     )
 );
-
-/** The parts of the listed alerts that show before their own start. */
-export const fetchStandingIn = (
-  alerts: readonly CapAlertPublicView[],
-  now: Date
-) => findStandingIn(alerts, now, fetchAlert);
 
 /** Active Actual alerts as map features. */
 export const fetchActiveFeatures = cache(

@@ -637,6 +637,15 @@ describe("cap-alert template", () => {
     );
   });
 
+  it("gives advice with the time in which it counts", async () => {
+    const { html } = await renderTemplate("cap-alert", {
+      ...cancellation,
+      advice: "What the message said to do",
+    });
+    expect(html).toContain("<strong>What the message said to do:</strong>");
+    expect(html).not.toContain("What to do");
+  });
+
   it("has no reason line for a warning", async () => {
     const { html } = await renderTemplate("cap-alert", {
       ...cancellation,

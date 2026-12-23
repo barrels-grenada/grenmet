@@ -2,6 +2,7 @@
 
 import json
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
 from urllib.parse import quote
@@ -353,6 +354,44 @@ async def test_a_cancellation_is_sent_with_its_own_text_and_never_the_old_instru
     assert "<strong>Reason:</strong> Issued in error" in html
     assert OLD_INSTRUCTION not in html
     assert (OWN_TEXT["instruction"] in html) is own_text
+
+
+@pytest.mark.parametrize(
+    ("msg_type", "starts", "ends", "words"),
+    [
+        (CapMessageType.CANCEL, -5, -1, "What the message said to do"),
+        (CapMessageType.CANCEL, -1, 6, "What to do until {end}"),
+        (CapMessageType.CANCEL, 4, 9, "What to do from {start} until {end}"),
+        # An Alert that is over is not sent any more; an Update is.
+        (CapMessageType.UPDATE, -5, -1, "What the warning said to do"),
+        # Its times stand in the email; what to do before it starts counts now.
+        (CapMessageType.ALERT, 4, 9, "What to do"),
+    ],
+)
+async def test_an_email_that_goes_out_late_gives_no_advice_that_is_over(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    msg_type: CapMessageType,
+    starts: int,
+    ends: int,
+    words: str,
+) -> None:
+    row = await message(db_async, msg_type)
+    start = await add_part(db_async, row, "North", CapSeverity.SEVERE, starts, ends)
+    info = (await db_async.scalars(select(CapInfo).filter_by(alert_id=row.id))).one()
+    info.instruction = "Keep away from the river."
+    end = start + timedelta(hours=ends - starts)
+    identifier = row.identifier
+    await db_async.commit()
+    await _subscriber(db_async)
+
+    await _run(db_async, row, "publish.email")
+
+    (mail,) = await _mails(db_async, identifier)
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    _subject, html, _text = await _render_outbound(mail)
+    advice = words.format(start=format_time(start), end=format_time(end))
+    assert f"<strong>{advice}:</strong> Keep away from the river." in html
 
 
 async def test_only_a_cancellation_has_a_reason(db_async: AsyncSession) -> None:

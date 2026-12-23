@@ -4,20 +4,26 @@ Values are made up for the tests; the real files hold observations and stay out 
 repository.
 """
 
+import argparse
+import asyncio
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from scripts import import_daily_values
 from src.auth.models import User
-from src.eregister import cl1_import, daily_import, entries
+from src.eregister import cl1_import, daily_import, entries, historical
 from src.eregister.dependencies import get_session
 from src.eregister.schemas import RegisterObservationCreate
 from src.main import app
 from tests import test_eregister_cl1_import as hourly
 from tests import test_eregister_send
+from tests import test_eregister_store_order as orders
 
 send_client = test_eregister_send.send_client
 
@@ -324,6 +330,12 @@ def test_a_cell_too_long_for_a_csv_file_is_named_not_raised() -> None:
         daily_import.read_daily(text)
 
 
+def test_a_file_that_was_cut_off_inside_a_cell_is_refused() -> None:
+    text = 'local_time,rainfall_24h_mm\n2026-10-05 08:00,"1'
+    with pytest.raises(daily_import.DailyFormatError, match="Not a CSV file"):
+        daily_import.read_daily(text)
+
+
 def test_a_long_cell_is_cut_short_in_the_sentence() -> None:
     long = "1." + "2" * 500
     for report in (row(rainfall_24h_mm=long), row(highest_temp_c=long)):
@@ -487,6 +499,74 @@ def test_a_gust_is_dropped_when_the_refresh_changes_the_wind_unit() -> None:
         {"wind_indicator": "4", "wind_gust": "28", "s3_max_temp": "0312"},
     )
     assert kept == {"wind_indicator": "1", "s3_max_temp": "0312"}
+
+
+@pytest.mark.parametrize("first", ["hourly", "daily"])
+async def test_two_import_scripts_in_one_hour_lose_no_value(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    first: str,
+) -> None:
+    """Each works out the new entry from the one it read, so it must hold the hour."""
+    _client, user = send_client
+
+    async def sheet_run(dry_bulb: int) -> None:
+        (hour,) = hourly.check([hourly.cells(c2=5, c3=8, c13=dry_bulb)])
+        ready = hour.saveable()
+        assert ready is not None
+        async with orders._register() as register:
+            outcome = await historical.save_hours(
+                register=register,
+                app_session=db_async,
+                actor=user,
+                ready=[ready],
+                state="draft",
+            )
+        assert outcome.created + outcome.updated == 1, outcome
+
+    await sheet_run(302)
+    saved = await test_eregister_send.register_rows(
+        "SELECT body FROM register_observations"
+    )
+    values = row(rainfall_24h_mm="12.3")
+    plans = daily_import.plan_merge([values], {NOON: live(**saved[0]["body"])})
+    assert [plan.action for plan in plans] == ["update"]
+
+    @asynccontextmanager
+    async def app_sessions():
+        yield db_async
+
+    monkeypatch.setattr(import_daily_values, "async_session_factory", app_sessions)
+    args = argparse.Namespace(allow_non_local=True, actor=user.username)
+    runs = {
+        "hourly": lambda: sheet_run(303),
+        "daily": lambda: import_daily_values.save(args, plans),
+    }
+    # Stop the first run between its reading of the hour and its save.
+    reached, proceed = asyncio.Event(), asyncio.Event()
+    create = entries.create
+
+    async def paused(**call: Any) -> Any:
+        if not reached.is_set():
+            reached.set()
+            await proceed.wait()
+        return await create(**call)
+
+    monkeypatch.setattr(entries, "create", paused)
+    slow = asyncio.create_task(runs.pop(first)())
+    await asyncio.wait_for(reached.wait(), 10)
+    (start_other,) = runs.values()
+    other = asyncio.create_task(start_other())
+    await orders._other_is_waiting_or_done(other)
+    proceed.set()
+    await asyncio.wait_for(asyncio.gather(slow, other), 20)
+
+    (kept,) = await test_eregister_send.register_rows(
+        "SELECT body->>'air_temp' AS air, body->>'s3_rainfall_24h' AS rain"
+        " FROM register_observations"
+    )
+    assert (kept["air"], kept["rain"]) == ("303", "0123")
 
 
 async def test_values_are_saved_into_the_draft_as_the_import_scripts_do(

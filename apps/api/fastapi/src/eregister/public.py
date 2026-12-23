@@ -429,6 +429,7 @@ def _hides(alias: str) -> str:
 
 
 PUBLIC_STATE = _OWN_STATE.replace("{a}", "o")
+OWN_NOTES = _OWN_NOTES.replace("{a}", "o")
 _NO_LATER_VERSION = """(%SHOWN_O%
       AND NOT EXISTS (
         SELECT 1 FROM register_observations n
@@ -442,9 +443,15 @@ PUBLIC_ROW = _NO_LATER_VERSION.replace("%SHOWN_O%", _shown("o")).replace(
 
 
 def public_query(sql: str) -> TextClause:
-    """``sql`` with ``%PUBLIC_ROW%`` and ``%PUBLIC_STATE%`` filled in, as a query."""
+    """``sql`` as a query, with these filled in for the row ``o``.
+
+    ``%PUBLIC_ROW%``, ``%PUBLIC_STATE%`` and ``%OWN_NOTES%`` (also inside an older
+    entry's nested workbook).
+    """
     return text(
-        sql.replace("%PUBLIC_ROW%", PUBLIC_ROW).replace("%PUBLIC_STATE%", PUBLIC_STATE)
+        sql.replace("%PUBLIC_ROW%", PUBLIC_ROW)
+        .replace("%PUBLIC_STATE%", PUBLIC_STATE)
+        .replace("%OWN_NOTES%", OWN_NOTES)
     )
 
 

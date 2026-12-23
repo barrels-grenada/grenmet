@@ -7,10 +7,12 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapJobEvent, CapJobStatus
+from src.cap.public_queries import public_latest_active
 from src.cap.publish import last_known_good
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.tasks import PUBLISH_JOB_KINDS
 from src.storage.service import StorageNotConfiguredError, storage_service
+from tests.cap.parts import now_and_later
 from tests.cap.test_dispatch import _add_published_alert
 
 
@@ -102,3 +104,20 @@ async def test_job_skips_cleanly_when_storage_is_unconfigured(
     await db_async.refresh(job)
     assert job.status == CapJobStatus.SKIPPED
     assert job.result["skipped"] is True
+
+
+async def test_the_saved_copy_holds_the_strongest_part_with_its_start(
+    db_async: AsyncSession,
+) -> None:
+    """It is read later, when the site is down: the evening may have come by then."""
+    _, start = await now_and_later(db_async)
+    alerts = await public_latest_active(session=db_async)
+
+    snapshot = last_known_good.build_snapshot(alerts.data, generated_at="now")
+
+    (entry,) = snapshot["alerts"]
+    assert (entry["severity"], entry["areas"]) == ("Extreme", ["South"])
+    assert entry["effective"].startswith(start.isoformat())
+    page = last_known_good.render_html(snapshot)
+    assert f"starts {start.isoformat()}" in page
+    assert "Other areas have their own level. Read the full warning." in page

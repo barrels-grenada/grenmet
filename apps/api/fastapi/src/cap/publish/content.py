@@ -10,17 +10,28 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
+from src.cap.common import _as_naive
+from src.cap.leading import (
+    has_ended,
+    has_started,
+    note_on_other_parts,
+    part_to_tell,
+    part_withdrawn,
+)
 from src.cap.models import (
     CapAlert,
-    CapArea,
     CapInfo,
     CapMessageType,
     CapReference,
+    CapScope,
 )
+from src.cap.transitions import EVER_PUBLISHED_STATES
 from src.config import settings
 from src.subscriptions.constants import CAP_ALERTS_LIST_KEY
 from src.subscriptions.service import site_url
+from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
 
 _GRENADA = GRENADA
@@ -44,8 +55,16 @@ class AlertContent:
     certainty: str
     areas: str
     effective: str | None
+    # The start, only when it is still to come.
+    starts_later: str | None
     expires: str | None
+    # That the warning has more parts than the one told here; None when it has not.
+    other_parts: str | None
     instruction: str | None
+    # The words before the instruction: whether, and from and until when, it counts.
+    advice: str
+    # Why a warning was cancelled; None for every other message.
+    reason: str | None
     alert_link: str
     cap_link: str
 
@@ -67,18 +86,24 @@ def cap_link(identifier: str) -> str:
     return f"{base}/api/cap/{quote(identifier, safe='')}.xml"
 
 
-async def _info_for(session: AsyncSession, alert_id: uuid.UUID) -> CapInfo | None:
-    return (
-        await session.scalars(
-            select(CapInfo)
-            .where(CapInfo.alert_id == alert_id)
-            .order_by(CapInfo.sequence)
-        )
-    ).first()
+async def infos_of(session: AsyncSession, alert_id: uuid.UUID) -> list[CapInfo]:
+    infos = await session.scalars(
+        select(CapInfo)
+        .where(CapInfo.alert_id == alert_id)
+        .options(selectinload(CapInfo.areas))
+    )
+    return list(infos.all())
 
 
-async def referenced_alert(session: AsyncSession, alert: CapAlert) -> CapAlert | None:
-    """The warning a message refers to (its first reference)."""
+async def cancelled_warning(session: AsyncSession, alert: CapAlert) -> CapAlert | None:
+    """The warning that a Cancel ended (its first reference); None for other messages.
+
+    A Cancel without a text may borrow that of its warning, so this answers only with a
+    warning that the public could read: Public, published, and practice only for
+    practice.
+    """
+    if alert.msg_type != CapMessageType.CANCEL:
+        return None
     reference = (
         await session.scalars(
             select(CapReference)
@@ -88,28 +113,58 @@ async def referenced_alert(session: AsyncSession, alert: CapAlert) -> CapAlert |
     ).first()
     if reference is None:
         return None
-    referenced: CapAlert | None = await session.scalar(
-        select(CapAlert).where(CapAlert.identifier == reference.identifier)
+    warning: CapAlert | None = await session.scalar(
+        select(CapAlert).where(
+            CapAlert.identifier == reference.identifier,
+            CapAlert.scope == CapScope.PUBLIC,
+            CapAlert.status == alert.status,
+            CapAlert.lifecycle_state.in_(EVER_PUBLISHED_STATES),
+        )
     )
-    return referenced
+    return warning
+
+
+def _advice(info: CapInfo, now: datetime, *, cancelled: bool) -> str:
+    """An email can go out late, so advice that is over is told as past. A Cancel gives
+    no other times, so its advice carries them."""
+    if has_ended(info, now):
+        return f"What the {'message' if cancelled else 'warning'} said to do"
+    words = "What to do"
+    if cancelled and not has_started(info, now):
+        words += f" from {format_time(info.effective)}"
+    if cancelled and info.expires:
+        words += f" until {format_time(info.expires)}"
+    return words
 
 
 async def load_content(
     *, session: AsyncSession, alert: CapAlert
 ) -> AlertContent | None:
-    """Content for an alert; a Cancel borrows the text of the alert it cancels."""
-    info = await _info_for(session, alert.id)
-    if info is None:
-        referenced = await referenced_alert(session, alert)
-        info = await _info_for(session, referenced.id) if referenced else None
+    """Content for an alert; None for a message without a text for people.
+
+    The message is sent once, so it tells the strongest part that is not over, also when
+    that part starts later, and says when there are other parts. A Cancel with a text of
+    its own is sent with that text, and its link opens its own page. A Cancel without one
+    borrows the headline, hazard and areas of what it ended, as at the moment of the
+    Cancel, never the instructions; its link opens the page of that warning, which says
+    that it was cancelled and why.
+    """
+    cancelled = alert.msg_type == CapMessageType.CANCEL
+    now = utc_now()
+    infos = await infos_of(session, alert.id)
+    info = part_to_tell(infos, now)
+    page = alert.identifier
+    warning = None if infos else await cancelled_warning(session, alert)
+    if warning is not None:
+        page = warning.identifier
+        # A job can run late: what the warning says by then is not what was cancelled.
+        now = _as_naive(warning.expired_at or alert.sent)
+        infos = await infos_of(session, warning.id)
+        info = part_withdrawn(infos, now)
     if info is None:
         return None
-    areas = (
-        await session.scalars(
-            select(CapArea).where(CapArea.info_id == info.id).order_by(CapArea.sequence)
-        )
-    ).all()
-    cancelled = alert.msg_type == CapMessageType.CANCEL
+    areas = sorted(info.areas, key=lambda area: area.sequence)
+    later = not cancelled and not has_started(info, now)
     return AlertContent(
         identifier=alert.identifier,
         msg_type=alert.msg_type.value,
@@ -121,8 +176,17 @@ async def load_content(
         certainty=info.certainty.value,
         areas="; ".join(area.area_desc for area in areas),
         effective=None if cancelled else format_time(info.effective or alert.sent),
+        starts_later=format_time(info.effective) if later else None,
         expires=None if cancelled else format_time(info.expires),
-        instruction=(alert.note if cancelled else info.instruction),
-        alert_link=alert_link(alert.identifier),
+        other_parts=note_on_other_parts(infos, info, now, cancelled=cancelled),
+        instruction=None if warning else info.instruction,
+        advice=_advice(info, now, cancelled=cancelled),
+        reason=alert.note if cancelled else None,
+        alert_link=alert_link(page),
         cap_link=cap_link(alert.identifier),
     )
+
+
+def nothing_to_tell(alert: CapAlert) -> bool:
+    """An Ack or Error without a text is traffic between systems, not a failed alert."""
+    return alert.msg_type not in _LABELS

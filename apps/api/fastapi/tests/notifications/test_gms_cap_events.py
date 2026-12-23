@@ -11,6 +11,7 @@ from src.auth.models import RoleAssignmentScope, User
 from src.baseline.models import ApprovalPolicy
 from src.cap.models import CapAlert, CapLifecycleState, CapMessageType, CapScope
 from src.cap.notifications import notify_warning_changed
+from src.cap.publish.content import format_time
 from src.cap.schemas import CapAlertAction, CapAlertCreate, CapPublishAction
 from src.cap.service import (
     approve_alert,
@@ -19,8 +20,10 @@ from src.cap.service import (
     publish_alert,
     submit_alert,
 )
+from src.hazard_library.cap_codes import CapSeverity
 from src.notifications import gms
 from src.notifications.models import Notification, NotificationSetting
+from tests.cap.parts import add_part, message, now_and_later, refer
 from tests.cap.test_cap_state_machine import _VALID_PAYLOAD_DICT
 from tests.factories import (
     assign_role,
@@ -109,6 +112,62 @@ async def test_cancelling_tells_gms_staff_with_the_original_headline(
 
     titles = {n.title for n in await _inbox(db_async, staff, gms.WARNING_CHANGED)}
     assert "Warning cancelled: Heavy rain warning" in titles
+
+
+async def test_staff_hear_of_the_strongest_part_also_before_its_start(
+    db_async: AsyncSession,
+) -> None:
+    author = await make_user(db_async, superuser=True)
+    staff = await _gms_staff(db_async)
+    warning, start = await now_and_later(db_async)
+    identifier = warning.identifier
+
+    await notify_warning_changed(session=db_async, alert=warning, actor=author)
+
+    (told,) = await _inbox(db_async, staff, gms.WARNING_CHANGED)
+    assert told.title == "Warning issued: Extreme rain in the South"
+    # A long title is cut; this must not be lost with it.
+    assert told.body == (
+        f"{identifier} was issued. It starts {format_time(start)}. "
+        "Other areas have their own level. Read the full warning."
+    )
+
+
+async def test_a_translation_is_no_other_area(db_async: AsyncSession) -> None:
+    author = await make_user(db_async, superuser=True)
+    staff = await _gms_staff(db_async)
+    warning = await message(db_async)
+    identifier = warning.identifier
+    for language in ("en", "fr"):
+        await add_part(
+            db_async, warning, "North", CapSeverity.SEVERE, -1, 6, language=language
+        )
+
+    await notify_warning_changed(session=db_async, alert=warning, actor=author)
+
+    (told,) = await _inbox(db_async, staff, gms.WARNING_CHANGED)
+    assert told.body == f"{identifier} was issued."
+
+
+async def test_staff_hear_what_a_cancel_ended(db_async: AsyncSession) -> None:
+    author = await make_user(db_async, superuser=True)
+    staff = await _gms_staff(db_async)
+    warning = await message(db_async)
+    await add_part(db_async, warning, "North", CapSeverity.SEVERE, -4, -1)
+    await add_part(db_async, warning, "South", CapSeverity.SEVERE, -1, 6)
+    cancel = await message(db_async, CapMessageType.CANCEL)
+    await refer(db_async, cancel, warning, hours_ago=2)
+    identifier = cancel.identifier
+
+    await notify_warning_changed(
+        session=db_async, alert=cancel, actor=author, about=warning
+    )
+
+    (told,) = await _inbox(db_async, staff, gms.WARNING_CHANGED)
+    assert told.title == "Warning cancelled: Severe rain in the North"
+    assert told.body == (
+        f"{identifier} was cancelled. The warning is cancelled for all its areas."
+    )
 
 
 async def test_a_test_warning_does_not_notify(db_async: AsyncSession) -> None:

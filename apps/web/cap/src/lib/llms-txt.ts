@@ -9,7 +9,8 @@ import { SITEMAP_ALERT_LIMIT } from "@/lib/sitemap";
 type ListedAlert = Pick<
   AlertView,
   "areas" | "headline" | "identifier" | "sent"
->;
+> &
+  Partial<Pick<AlertView, "effective" | "startsLater">>;
 
 function alertLinks(siteUrl: string, alerts: readonly ListedAlert[]) {
   return alerts.map((alert) => ({
@@ -18,7 +19,11 @@ function alertLinks(siteUrl: string, alerts: readonly ListedAlert[]) {
       siteUrl,
       `/alerts/${encodeURIComponent(alert.identifier)}`
     ),
-    description: [`Issued ${alert.sent}`, alert.areas.join(", ")]
+    description: [
+      `Issued ${alert.sent}`,
+      alert.startsLater ? `Starts ${alert.effective}` : "",
+      alert.areas.join(", "),
+    ]
       .filter(Boolean)
       .join(". "),
   }));
@@ -46,6 +51,8 @@ export function buildLlmsText(
   input: {
     readonly active: readonly ListedAlert[] | null;
     readonly activeStale?: boolean;
+    /** Alerts that are out and have not started. */
+    readonly later?: readonly ListedAlert[];
     readonly past: readonly ListedAlert[] | null;
   }
 ): string {
@@ -61,6 +68,7 @@ export function buildLlmsText(
       return true;
     });
   const active = capped(input.active);
+  const later = capped(input.later ?? []);
   const past = capped(input.past);
   const unreadable =
     "The alert feed could not be read just now; check the home page before relying on this list.";
@@ -105,6 +113,14 @@ export function buildLlmsText(
         links: alertLinks(siteUrl, active),
         empty: activeEmpty(input),
       },
+      ...(later.length > 0
+        ? [
+            {
+              heading: "Alerts that start later",
+              links: alertLinks(siteUrl, later),
+            },
+          ]
+        : []),
       {
         heading: "Past alerts",
         links: alertLinks(siteUrl, past),

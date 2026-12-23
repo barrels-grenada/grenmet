@@ -3,13 +3,14 @@ import {
   EventIconsCredit,
   eventIconFor,
 } from "@barrelsgd/gms/components/event-icon";
+import { cancelledWarning } from "@barrelsgd/gms/warning-parts";
 import { TriangleAlertIcon } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
-import { fetchPublicAlert, severityLevel } from "@/lib/cap";
+import { fetchPublicAlert } from "@/lib/cap";
 import { fetchEventIcons } from "@/lib/event-icons";
 import { cn } from "@/lib/utils";
 import { toWarningDetail, warningHref } from "@/lib/warning-detail";
@@ -38,13 +39,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : { title: "Warning" };
 }
 
-/** The level strip: the issued colour while in force; grey "Ended" after. */
+/**
+ * The level strip: the issued colour while in force; grey "Ended" after. A Cancel
+ * message has no level to name: its own is not that of the warning it withdrew.
+ */
 function WarningStrip({
   detail,
 }: {
   detail: NonNullable<ReturnType<typeof toWarningDetail>>;
 }) {
-  const issuedLevel = severityLevel(detail.severity);
+  const issuedLevel = detail.level;
   const level = detail.ended ? "unknown" : issuedLevel;
   return (
     <div
@@ -59,7 +63,7 @@ function WarningStrip({
           ? `${detail.ended === "cancelled" ? "Cancelled" : "Ended"}${detail.endedAt ? ` · ${detail.endedAt}` : ""}`
           : warningLevelHeading(level)}
       </span>
-      {detail.ended ? (
+      {detail.ended && !detail.cancels && (
         <span
           className={cn(
             "text-label leading-label rounded px-2 py-0.5 font-bold tracking-wider uppercase",
@@ -68,14 +72,154 @@ function WarningStrip({
         >
           Was {warningLevelHeading(issuedLevel)}
         </span>
-      ) : (
+      )}
+      {!detail.ended && (
         <span className="text-body-sm leading-body-sm">
-          {detail.severity === "Unknown"
+          {detail.startsLater ? `Starts ${detail.startsLater} · ` : ""}
+          {detail.severity === "Unknown" || detail.level === "all-clear"
             ? detail.certainty
             : `${detail.severity} severity · ${detail.certainty}`}
         </span>
       )}
     </div>
+  );
+}
+
+/** On the page of a Cancel message: what it withdrew. */
+function CancelledWarning({ identifier }: { identifier: string }) {
+  return (
+    <p className="text-body-base text-gm-text-primary leading-body-base mb-6">
+      This message cancels an earlier warning.{" "}
+      <Link
+        className="text-gm-blue-ink font-semibold underline"
+        href={warningHref(identifier) as Route}
+      >
+        See the cancelled warning
+      </Link>
+    </p>
+  );
+}
+
+/**
+ * The words above the text: what an ended warning said is not advice for now, and
+ * neither is a Cancel message whose own text is over.
+ */
+function headings(detail: NonNullable<ReturnType<typeof toWarningDetail>>) {
+  return detail.adviceForNow
+    ? { advice: "What to do", expect: "What to expect" }
+    : {
+        advice: `What the ${detail.cancels ? "message" : "warning"} said to do`,
+        expect: "What was expected",
+      };
+}
+
+/**
+ * When it counts. A Cancel message calls the hazard off, so its own end is only that
+ * of its advice. An ended warning gives its times and claims nothing about now.
+ */
+function whenItCounts(
+  detail: NonNullable<ReturnType<typeof toWarningDetail>>
+): [string, string | null][] {
+  if (detail.cancels) {
+    return [["Advice valid until", detail.expires]];
+  }
+  if (detail.ended) {
+    return [
+      ["From", detail.starts],
+      ["Until", detail.expires],
+    ];
+  }
+  return [
+    ["Starts", detail.starts ?? "In effect now"],
+    ["Until", detail.expires ?? "Until further notice"],
+    ["How likely", detail.certainty],
+  ];
+}
+
+/** The other parts of the warning, each with its own level, times and advice. */
+function OtherAreas({
+  detail,
+}: {
+  detail: NonNullable<ReturnType<typeof toWarningDetail>>;
+}) {
+  if (detail.others.length === 0) return null;
+  return (
+    <div className="scroll-mt-24" id="other-areas">
+      <PageSection heading="Other areas">
+        <ul className="flex flex-col gap-4">
+          {detail.others.map((part) => {
+            const { level } = part;
+            return (
+              <li
+                className="border-gm-border bg-gm-surface flex flex-col gap-2 rounded border p-4 lg:p-5"
+                key={part.id}
+              >
+                <span
+                  className={cn(
+                    "text-label leading-label self-start rounded px-2 py-0.5 font-bold tracking-wider uppercase",
+                    WARNING_LEVEL_SURFACE[level]
+                  )}
+                >
+                  {detail.ended && level !== "all-clear" ? "Was " : ""}
+                  {warningLevelHeading(level)}
+                </span>
+                <h3 className="text-body-base text-gm-heading leading-body-base font-bold">
+                  {part.headline}
+                </h3>
+                <p className="text-body-sm text-gm-text-secondary leading-body-sm">
+                  {part.areas.length > 0
+                    ? part.areas.join(", ")
+                    : "Areas not stated"}
+                  {part.starts ? ` · from ${part.starts}` : ""}
+                  {part.expires ? ` · until ${part.expires}` : ""}
+                </p>
+                <p className="text-body-base text-gm-text-primary leading-body-base max-w-prose text-pretty whitespace-pre-line">
+                  {part.whatToExpect}
+                </p>
+                {part.instruction && (
+                  <p className="text-body-base text-gm-text-primary leading-body-base max-w-prose text-pretty whitespace-pre-line">
+                    <strong>{headings(detail).advice}:</strong>{" "}
+                    {part.instruction}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </PageSection>
+    </div>
+  );
+}
+
+/** Where, when and how likely. */
+function WarningFacts({
+  detail,
+}: {
+  detail: NonNullable<ReturnType<typeof toWarningDetail>>;
+}) {
+  return (
+    <dl className="border-gm-border bg-gm-surface grid gap-4 rounded border p-4 lg:p-5">
+      {[
+        [
+          "Where",
+          detail.areas.length > 0 ? detail.areas.join(", ") : "Not stated",
+        ],
+        ...whenItCounts(detail),
+        ["Issued", detail.issued],
+        ["Issued by", detail.sender],
+      ].map(([term, value]) =>
+        value ? (
+          <div key={term}>
+            <dt className="text-gm-text-secondary text-label leading-label font-bold tracking-wide uppercase">
+              {term}
+            </dt>
+            <dd className="text-body-base text-gm-text-primary leading-body-base">
+              {value}
+            </dd>
+          </div>
+        ) : null
+      )}
+    </dl>
   );
 }
 
@@ -118,8 +262,14 @@ export default async function WarningPage({ params, searchParams }: Props) {
 
   const detail = toWarningDetail(result.alert);
   if (!detail) {
+    // A Cancel message without a text of its own: the cancelled warning says why.
+    const cancelled = cancelledWarning(result.alert);
+    if (cancelled) {
+      redirect(warningHref(cancelled) as Route);
+    }
     notFound();
   }
+  const heading = headings(detail);
 
   const { updatedFrom } = await searchParams;
   const icons = await iconsRequest;
@@ -148,7 +298,7 @@ export default async function WarningPage({ params, searchParams }: Props) {
 
       {detail.status !== "Actual" && (
         <p
-          className="border-gm-risk-red bg-gm-risk-yellow text-body-base text-gm-text-primary leading-body-base mb-6 rounded border-2 p-4 font-bold lg:p-5"
+          className="border-gm-risk-red bg-gm-warning-yellow-bg text-body-base text-gm-warning-yellow-fg leading-body-base mb-6 rounded border-2 p-4 font-bold lg:p-5"
           role="alert"
         >
           Exercise — this message is marked {detail.status} and is part of a
@@ -158,54 +308,45 @@ export default async function WarningPage({ params, searchParams }: Props) {
 
       <WarningStrip detail={detail} />
 
+      {detail.others.length > 0 && (
+        <p className="text-body-base leading-body-base -mt-4 mb-6">
+          <a
+            className="text-gm-blue-ink inline-flex min-h-11 items-center font-semibold underline"
+            href="#other-areas"
+          >
+            Other areas have their own level
+          </a>
+        </p>
+      )}
+
       {detail.cancellationReason && (
         <p className="border-gm-border bg-gm-surface text-body-base text-gm-text-primary leading-body-base mb-6 rounded border p-4 lg:p-5">
           Reason: {detail.cancellationReason}
         </p>
       )}
 
+      {detail.cancelled && <CancelledWarning identifier={detail.cancelled} />}
+
       <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12">
         <div>
-          <PageSection heading="What to expect">
+          <PageSection heading={heading.expect}>
             <p className="text-body-base text-gm-text-primary leading-body-base max-w-prose text-pretty whitespace-pre-line">
               {detail.whatToExpect}
             </p>
           </PageSection>
-          <PageSection heading="What to do">
+          <PageSection
+            heading={`${heading.advice}${detail.cancels && detail.startsLater ? ` from ${detail.startsLater}` : ""}`}
+          >
             <p className="text-body-base text-gm-text-primary leading-body-base max-w-prose text-pretty whitespace-pre-line">
               {detail.instruction ??
-                "No specific actions were issued with this warning. Follow updates from the Grenada Meteorological Service and advice from NaDMA."}
+                `No specific actions were issued with this ${detail.cancels ? "message" : "warning"}. Follow updates from the Grenada Meteorological Service and advice from NaDMA.`}
             </p>
           </PageSection>
+          <OtherAreas detail={detail} />
         </div>
 
         <aside>
-          <dl className="border-gm-border bg-gm-surface grid gap-4 rounded border p-4 lg:p-5">
-            {[
-              [
-                "Where",
-                detail.areas.length > 0
-                  ? detail.areas.join(", ")
-                  : "Not stated",
-              ],
-              ["Starts", detail.starts ?? "In effect now"],
-              ["Until", detail.expires ?? "Until further notice"],
-              ["How likely", detail.certainty],
-              ["Issued", detail.issued],
-              ["Issued by", detail.sender],
-            ].map(([term, value]) =>
-              value ? (
-                <div key={term}>
-                  <dt className="text-gm-text-secondary text-label leading-label font-bold tracking-wide uppercase">
-                    {term}
-                  </dt>
-                  <dd className="text-body-base text-gm-text-primary leading-body-base">
-                    {value}
-                  </dd>
-                </div>
-              ) : null
-            )}
-          </dl>
+          <WarningFacts detail={detail} />
           <ul className="text-body text-gm-blue-ink leading-body mt-4 flex flex-col gap-2">
             <li>
               <Link className="underline" href="/alerts">

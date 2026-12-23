@@ -3,6 +3,15 @@ import type {
   CapCertainty,
   CapInfoPublic,
 } from "@barrelsgd/api-client";
+import type { WarningLevel } from "@barrelsgd/gms/warning-levels";
+import {
+  cancelledWarning,
+  hasEnded,
+  hasStarted,
+  otherPartsOnPage,
+  partLevel,
+  partOnPage,
+} from "@barrelsgd/gms/warning-parts";
 
 const GRENADA_TIME = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -51,25 +60,20 @@ export function hasWarningPage(status: string): boolean {
   return status === "Actual";
 }
 
-/** The info block the public reads: English first, then authored order. */
-export function primaryInfo(alert: CapAlertPublicView): CapInfoPublic | null {
-  const infos = [...(alert.info ?? [])].sort(
-    (a, b) =>
-      Number(!(a.language ?? "en").toLowerCase().startsWith("en")) -
-        Number(!(b.language ?? "en").toLowerCase().startsWith("en")) ||
-      a.sequence - b.sequence
-  );
-  return infos[0] ?? null;
-}
-
 /**
  * A warning in the shape of the GMS content contract
  * (docs/operations/warning-ibf-framework.md §6): what is expected, what to do,
  * where, when, and how likely.
  */
 export interface WarningDetail {
+  /** What it says to do counts now: until it ends, or until a Cancel's text is over. */
+  adviceForNow: boolean;
   areas: string[];
   cancellationReason: string | null;
+  /** Only for a Cancel message: the warning that it ended. */
+  cancelled: string | null;
+  /** This is a Cancel message with a text of its own. */
+  cancels: boolean;
   certainty: string;
   ended: "cancelled" | "expired" | null;
   /** Grenada-time text for when it ended, if the record says. */
@@ -80,11 +84,46 @@ export interface WarningDetail {
   identifier: string;
   instruction: string | null;
   issued: string | null;
+  level: WarningLevel;
+  /** The other parts that are not over: other areas with their own level. */
+  others: WarningPartDetail[];
   sender: string;
   severity: NonNullable<CapInfoPublic["severity"]>;
   starts: string | null;
+  /** From when the part shown counts; null once it has started. */
+  startsLater: string | null;
   status: CapAlertPublicView["status"];
   whatToExpect: string;
+}
+
+/** What one part of a warning says. */
+export interface WarningPartDetail
+  extends Pick<
+    WarningDetail,
+    | "areas"
+    | "expires"
+    | "headline"
+    | "instruction"
+    | "level"
+    | "severity"
+    | "starts"
+    | "whatToExpect"
+  > {
+  id: string;
+}
+
+function toPartDetail(info: CapInfoPublic): WarningPartDetail {
+  return {
+    areas: (info.areas ?? []).map((area) => area.area_desc),
+    expires: formatWarningTime(info.expires),
+    headline: info.headline,
+    id: info.id,
+    instruction: info.instruction?.trim() || null,
+    level: partLevel(info),
+    severity: info.severity ?? "Unknown",
+    starts: formatWarningTime(info.onset ?? info.effective),
+    whatToExpect: info.description,
+  };
 }
 
 function naturalEndAt(alert: CapAlertPublicView, now: Date): string | null {
@@ -106,6 +145,10 @@ function endedHow(
   alert: CapAlertPublicView,
   now: Date
 ): WarningDetail["ended"] {
+  // A Cancel message is never in force, whatever level its own text has.
+  if (alert.msg_type === "Cancel") {
+    return "cancelled";
+  }
   if (alert.replaced_by_identifier) {
     return null;
   }
@@ -118,39 +161,55 @@ function endedHow(
   return naturalEndAt(alert, now) ? "expired" : null;
 }
 
+function endedAt(alert: CapAlertPublicView, now: Date): string | null {
+  // A Cancel message ends its warning when it is sent; its own end says nothing.
+  if (alert.msg_type === "Cancel") {
+    return alert.sent;
+  }
+  return (
+    alert.expired_at ??
+    naturalEndAt(alert, now) ??
+    (alert.lifecycle_state === "PUBLISHED" ? null : alert.updated_at)
+  );
+}
+
+function whyCancelled(alert: CapAlertPublicView): string | null {
+  const reason =
+    alert.msg_type === "Cancel" ? alert.note : alert.cancellation_reason;
+  return reason?.trim() || null;
+}
+
 export function toWarningDetail(
   alert: CapAlertPublicView,
   now = new Date()
 ): WarningDetail | null {
-  const info = primaryInfo(alert);
+  const info = partOnPage(alert, now);
   if (!info) {
     return null;
   }
   const ended = endedHow(alert, now);
+  const { id: _id, ...part } = toPartDetail(info);
   return {
-    areas: (info.areas ?? []).map((area) => area.area_desc),
-    cancellationReason:
-      ended === "cancelled" ? (alert.cancellation_reason ?? null) : null,
+    ...part,
+    adviceForNow:
+      alert.msg_type === "Cancel"
+        ? alert.lifecycle_state !== "EXPIRED" && !hasEnded(info, now)
+        : ended === null,
+    cancelled: cancelledWarning(alert),
+    cancels: alert.msg_type === "Cancel",
+    cancellationReason: ended === "cancelled" ? whyCancelled(alert) : null,
     certainty: CERTAINTY_LABEL[info.certainty ?? "Unknown"],
     ended,
-    endedAt: ended
-      ? formatWarningTime(
-          alert.expired_at ??
-            naturalEndAt(alert, now) ??
-            (alert.lifecycle_state === "PUBLISHED" ? null : alert.updated_at)
-        )
-      : null,
+    endedAt: ended ? formatWarningTime(endedAt(alert, now)) : null,
     event: info.event,
-    expires: formatWarningTime(info.expires),
-    headline: info.headline,
     identifier: alert.identifier,
-    instruction: info.instruction?.trim() || null,
     issued: formatWarningTime(alert.sent),
+    others: otherPartsOnPage(alert, now).map(toPartDetail),
     sender: info.sender_name || "Grenada Meteorological Service",
-    severity: info.severity ?? "Unknown",
-    starts: formatWarningTime(info.onset ?? info.effective),
+    startsLater: hasStarted(info, now)
+      ? null
+      : formatWarningTime(info.effective),
     status: alert.status,
-    whatToExpect: info.description,
   };
 }
 
@@ -177,21 +236,22 @@ export function recentlyEnded(
   const cutoff = now.getTime() - windowMs;
   return alerts
     .flatMap((alert) => {
-      if (alert.replaced_by_identifier) {
+      // The warning that a Cancel message withdrew is in this list itself.
+      if (alert.replaced_by_identifier || alert.msg_type === "Cancel") {
         return [];
       }
-      const info = primaryInfo(alert);
-      const endedAt =
+      const info = partOnPage(alert, now);
+      const end =
         alert.expired_at ??
         naturalEndAt(alert, now) ??
         (alert.lifecycle_state === "CANCELLED" ||
         alert.lifecycle_state === "EXPIRED"
           ? alert.updated_at
           : null);
-      if (!endedAt) {
+      if (!end) {
         return [];
       }
-      const time = new Date(endedAt).getTime();
+      const time = new Date(end).getTime();
       if (
         !info ||
         alert.status !== "Actual" ||
@@ -203,7 +263,7 @@ export function recentlyEnded(
       }
       return [
         {
-          endedAt: formatWarningTime(endedAt) ?? endedAt,
+          endedAt: formatWarningTime(end) ?? end,
           event: info.event,
           headline: info.headline,
           how:

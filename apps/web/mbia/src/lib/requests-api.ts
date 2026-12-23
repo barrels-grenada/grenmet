@@ -19,12 +19,19 @@ export type RequestResult<Data> =
 
 const path = { site_key: CONTACT_SITE_KEY };
 
+/** Longer than the server waits for the bot check, short enough to try again. */
+const TIME_LIMIT_MS = 15_000;
+
 /** The open forms; `null` when this site takes no requests. Other failures throw. */
 export async function loadRequestForms(
   apiUrl: string
 ): Promise<RequestFormsPublic | null> {
   try {
-    return await requestsGetRequestForms({ baseURL: apiUrl, path }).unwrap();
+    return await requestsGetRequestForms({
+      baseURL: apiUrl,
+      path,
+      signal: AbortSignal.timeout(TIME_LIMIT_MS),
+    }).unwrap();
   } catch (error) {
     if (error instanceof ResponseError && error.status === 404) {
       return null;
@@ -47,8 +54,9 @@ function refusal(
   const messages: Record<number, string> = {
     400: "Verification failed. Please try again.",
     404: notFound,
+    409: "This form was already sent. Reload the page to send another one.",
     422: "Please check your answers and try again.",
-    429: "Too many tries. Please wait a minute and try again.",
+    429: "Too many tries from this connection. Please try again later.",
   };
   const message = messages[error.status];
   if (message) {
@@ -61,35 +69,52 @@ function refusal(
   };
 }
 
-export async function sendRequest(
-  apiUrl: string,
-  body: SenderRequestCreate
-): Promise<RequestResult<SenderRequestReceived>> {
+/** Runs one call under the time limit; a refusal and a limit reached are answers. */
+async function ask<Data>(
+  call: (signal: AbortSignal) => Promise<Data>,
+  messages: { notFound: string; slow: string }
+): Promise<RequestResult<Data>> {
+  const signal = AbortSignal.timeout(TIME_LIMIT_MS);
   try {
-    const data = await requestsSendRequest({
-      baseURL: apiUrl,
-      path,
-      body,
-    }).unwrap();
-    return { ok: true, data };
+    return { ok: true, data: await call(signal) };
   } catch (error) {
-    return refusal(error, "This form is not available right now.");
+    if (signal.aborted) {
+      return { ok: false, message: messages.slow };
+    }
+    return refusal(error, messages.notFound);
   }
 }
 
+export function sendRequest(
+  apiUrl: string,
+  body: SenderRequestCreate
+): Promise<RequestResult<SenderRequestReceived>> {
+  return ask(
+    (signal) =>
+      requestsSendRequest({ baseURL: apiUrl, path, body, signal }).unwrap(),
+    {
+      notFound: "This form is not available right now.",
+      slow: "This is taking too long. Send it again: if the first try arrived, you get the same reference.",
+    }
+  );
+}
+
 /** The email and reference travel in the body, never in the address. */
-export async function lookUpRequest(
+export function lookUpRequest(
   apiUrl: string,
   body: { email: string; reference: string; turnstile_token?: string }
 ): Promise<RequestResult<RequestStatusPublic>> {
-  try {
-    const data = await requestsLookUpRequestStatus({
-      baseURL: apiUrl,
-      path,
-      body,
-    }).unwrap();
-    return { ok: true, data };
-  } catch (error) {
-    return refusal(error, "No request matches this reference and email.");
-  }
+  return ask(
+    (signal) =>
+      requestsLookUpRequestStatus({
+        baseURL: apiUrl,
+        path,
+        body,
+        signal,
+      }).unwrap(),
+    {
+      notFound: "No request matches this reference and email.",
+      slow: "This is taking too long. Please try again.",
+    }
+  );
 }

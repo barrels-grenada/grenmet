@@ -33,6 +33,8 @@ const CLOSED = /not available right now/u;
 const EMAIL_PROBLEM = /Enter an email address/u;
 const NO_HEALTH = /do not describe a health condition/u;
 const REFERENCE = "REQ-2222-2222-2222";
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
+const UNDER_WORK = /We are working on your request/u;
 
 function open(kinds: string[], airports: string[] = []) {
   api.loadRequestForms.mockResolvedValue({
@@ -118,6 +120,7 @@ describe("RequestForm", () => {
       screen.getByRole("heading", { name: "We received your request" })
     ).toHaveFocus();
     expect(api.sendRequest).toHaveBeenCalledWith("https://api.example.test", {
+      request_key: expect.stringMatching(UUID),
       name: "Jane Reader",
       email: "jane@example.test",
       details: {
@@ -151,7 +154,8 @@ describe("RequestForm", () => {
     open(["feedback"]);
     api.sendRequest
       .mockResolvedValueOnce({ ok: false, message: "Verification failed." })
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue({ ok: false, message: "Too slow." });
     const user = userEvent.setup();
     render(<RequestForm slug="feedback" />);
     await user.selectOptions(
@@ -170,6 +174,14 @@ describe("RequestForm", () => {
       await screen.findByText("Could not reach the server. Please try again.")
     ).toBeInTheDocument();
     expect(message).toHaveValue("The signs are hard to read.");
+    // The same answers again are the same request; other answers are a new one.
+    await user.click(send);
+    await user.type(message, " Please look.");
+    await user.click(send);
+    await waitFor(() => expect(api.sendRequest).toHaveBeenCalledTimes(4));
+    const keys = api.sendRequest.mock.calls.map(([, body]) => body.request_key);
+    expect(new Set(keys.slice(0, 3)).size).toBe(1);
+    expect(keys[3]).not.toBe(keys[0]);
   });
 });
 
@@ -191,6 +203,63 @@ describe("RequestStatus", () => {
       "We are working on your request. Since 10 February 2027"
     );
   });
+
+  it("names the decision", async () => {
+    api.lookUpRequest.mockResolvedValue({
+      ok: true,
+      data: {
+        state: "done",
+        decision: "approved",
+        state_changed_at: "2027-02-10T15:00:00Z",
+      },
+    });
+    const user = userEvent.setup();
+    render(<RequestStatus />);
+    await user.type(screen.getByLabelText("Reference"), REFERENCE);
+    await user.type(screen.getByLabelText("Email you used"), "a@example.test");
+    await user.click(screen.getByRole("button", { name: "Look up" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Your request was approved."
+    );
+  });
+
+  it.each(["Reference", "Email you used"])(
+    "takes the old result away when the %s changes",
+    async (label) => {
+      const result = {
+        ok: true,
+        data: {
+          state: "in_progress",
+          decision: null,
+          state_changed_at: "2027-02-10T15:00:00Z",
+        },
+      };
+      let reply: (value: typeof result) => void = () => undefined;
+      api.lookUpRequest.mockResolvedValueOnce(result).mockReturnValueOnce(
+        new Promise((resolve) => {
+          reply = resolve;
+        })
+      );
+      const user = userEvent.setup();
+      render(<RequestStatus />);
+      await user.type(screen.getByLabelText("Reference"), REFERENCE);
+      await user.type(
+        screen.getByLabelText("Email you used"),
+        "a@example.test"
+      );
+      const button = screen.getByRole("button", { name: "Look up" });
+      await user.click(button);
+      expect(await screen.findByText(UNDER_WORK)).toBeInTheDocument();
+      await user.type(screen.getByLabelText(label), "x");
+      expect(screen.queryByText(UNDER_WORK)).not.toBeInTheDocument();
+      // A reply that arrives after a change is not shown beside the new answers.
+      await user.click(button);
+      await user.type(screen.getByLabelText(label), "y");
+      reply(result);
+      await screen.findByRole("button", { name: "Look up" });
+      expect(screen.queryByText(UNDER_WORK)).not.toBeInTheDocument();
+    }
+  );
 
   it("asks for both and does not call without them", async () => {
     const user = userEvent.setup();

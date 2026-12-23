@@ -46,8 +46,12 @@ export default function PrivacyPage() {
             When you send a request we store your name, email address, phone
             number if you give one, and your answers. Staff of the Grenada
             Airports Authority use them to handle the request and to answer you
-            by email. For passenger assistance we ask only which help is needed.
-            Please do not describe a health condition.
+            by email.
+          </p>
+          <p className="mt-2">
+            For passenger assistance we ask which help you need, whether you are
+            arriving or departing, the travel date and the flight number. You
+            can add a short note. Please do not describe a health condition.
           </p>
         </section>
         <section>
@@ -98,6 +102,12 @@ export default function PrivacyPage() {
               gaa@gaa.gd
             </a>{" "}
             and describe the message. Do not include passwords.
+          </p>
+          <p className="mt-2">
+            A copy of your requests holds everything stored under your email
+            address: what you sent, our answers and the internal notes of staff.
+            We do not check who types an address into a form, so the copy can
+            also hold requests that somebody else sent with yours.
           </p>
         </section>
       </div>

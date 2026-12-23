@@ -320,14 +320,14 @@ export const REQUEST_FORMS: readonly RequestForm[] = [
         label: "Number of pieces",
         type: "number",
         required: true,
-        problem: "Enter a whole number, 1 or more.",
+        problem: "Enter a whole number from 1 to 100,000.",
       },
       {
         name: "weight_kg",
         label: "Total weight in kilograms",
         type: "number",
         required: true,
-        problem: "Enter whole kilograms, 1 or more.",
+        problem: "Enter whole kilograms from 1 to 200,000.",
       },
       {
         name: "min_temperature_c",

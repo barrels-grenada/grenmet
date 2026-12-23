@@ -117,6 +117,19 @@ describe("parseRequest", () => {
     ]);
   });
 
+  it("names both limits of a number", () => {
+    const parsed = parse("cold-storage", {
+      pieces: "100001",
+      weight_kg: "200001",
+    });
+    expect(parsed).toMatchObject({
+      problems: {
+        pieces: expect.stringContaining("100,000"),
+        weight_kg: expect.stringContaining("200,000"),
+      },
+    });
+  });
+
   it("asks for the airport only where there is a choice", () => {
     const airports = ["North", "South"];
     expect(problems("feedback", {}, airports)).toEqual(["airport"]);

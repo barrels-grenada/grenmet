@@ -145,11 +145,15 @@ function outOfOrder(values: Record<string, unknown>): string[] {
 
 const senderSchema = senderRequestCreateSchema.omit({
   details: true,
+  request_key: true,
   turnstile_token: true,
 });
 
 export type ParsedRequest =
-  | { body: Omit<SenderRequestCreate, "turnstile_token">; ok: true }
+  | {
+      body: Omit<SenderRequestCreate, "request_key" | "turnstile_token">;
+      ok: true;
+    }
   | { ok: false; problems: Problems };
 
 /** Reads the form and checks it; every wrong field gets its own sentence. */

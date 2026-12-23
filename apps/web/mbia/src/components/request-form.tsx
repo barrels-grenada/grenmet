@@ -66,6 +66,9 @@ function OpenForm({
   const [received, setReceived] = useState<SenderRequestReceived | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
+  // One id for one set of answers: if the reply gets lost, sending again gives the
+  // first reference instead of a second request.
+  const attempt = useRef({ answers: "", key: "" });
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -89,9 +92,14 @@ function OpenForm({
     setProblems({});
     setMessage(null);
     setSending(true);
+    const answers = JSON.stringify(parsed.body);
+    if (attempt.current.answers !== answers) {
+      attempt.current = { answers, key: crypto.randomUUID() };
+    }
     try {
       const result = await sendRequest(env.NEXT_PUBLIC_API_URL, {
         ...parsed.body,
+        request_key: attempt.current.key,
         turnstile_token: turnstileToken ?? undefined,
       });
       if (result.ok) {

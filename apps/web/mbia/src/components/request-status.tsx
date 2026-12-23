@@ -1,9 +1,13 @@
 "use client";
 
-import type { RequestState, RequestStatusPublic } from "@barrelsgd/api-client";
+import type {
+  RequestDecision,
+  RequestState,
+  RequestStatusPublic,
+} from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Turnstile } from "@barrelsgd/ui/components/ui/turnstile";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { RequestFieldInput } from "@/components/request-field";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
@@ -17,6 +21,12 @@ const STATE_TEXT: Record<RequestState, string> = {
   waiting_for_sender: "We are waiting for your answer. Please check your email",
   done: "Your request is done",
   declined: "Your request was declined",
+};
+
+const DECISION_TEXT: Record<RequestDecision, string> = {
+  approved: "Your request was approved",
+  declined: STATE_TEXT.declined,
+  done: STATE_TEXT.done,
 };
 
 const REFERENCE: RequestField = {
@@ -43,6 +53,14 @@ export function RequestStatus() {
   const [busy, setBusy] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
+  // Counts changes of the two answers, so a late reply never sits beside new ones.
+  const edits = useRef(0);
+
+  function handleChange() {
+    edits.current += 1;
+    setFound(null);
+    setMessage(null);
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,12 +83,16 @@ export function RequestStatus() {
       return;
     }
     setBusy(true);
+    const asked = edits.current;
     try {
       const result = await lookUpRequest(env.NEXT_PUBLIC_API_URL, {
         reference,
         email,
         turnstile_token: turnstileToken ?? undefined,
       });
+      if (asked !== edits.current) {
+        return;
+      }
       if (result.ok) {
         setFound(result.data);
       } else {
@@ -90,6 +112,7 @@ export function RequestStatus() {
       className="space-y-5"
       method="post"
       noValidate
+      onChange={handleChange}
       onSubmit={handleSubmit}
     >
       {[REFERENCE, EMAIL].map((field) => (
@@ -118,7 +141,12 @@ export function RequestStatus() {
       ) : null}
       {found ? (
         <p className="bg-gaa-mist text-gaa-ink rounded-xl p-4" role="status">
-          <span className="font-semibold">{STATE_TEXT[found.state]}.</span>{" "}
+          <span className="font-semibold">
+            {found.decision
+              ? DECISION_TEXT[found.decision]
+              : STATE_TEXT[found.state]}
+            .
+          </span>{" "}
           <span className="block">
             Since {formatDay(found.state_changed_at)}
           </span>

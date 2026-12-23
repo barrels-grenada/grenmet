@@ -22,6 +22,7 @@ const LOOKUP = {
   email: "jane@example.test",
 };
 const BODY = {
+  request_key: "6f0c2f0e-6a0e-4a57-9d55-0d6a4c5b7a10",
   name: "Jane Reader",
   email: "jane@example.test",
   details: {
@@ -62,7 +63,33 @@ describe("requests API", () => {
       baseURL: API,
       path: { site_key: "mbia" },
       body: BODY,
+      signal: expect.any(AbortSignal),
     });
+  });
+
+  it("stops waiting after the time limit and says so", async () => {
+    const limit = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(limit.signal);
+    const lost = {
+      unwrap: () => {
+        limit.abort();
+        return Promise.reject(new DOMException("too slow", "TimeoutError"));
+      },
+    };
+    client.requestsSendRequest.mockReturnValue(lost);
+    client.requestsLookUpRequestStatus.mockReturnValue(lost);
+    expect(await sendRequest(API, BODY)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("taking too long"),
+    });
+    expect(await lookUpRequest(API, LOOKUP)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("taking too long"),
+    });
+    expect(reportError).not.toHaveBeenCalled();
+    timeout.mockRestore();
   });
 
   it("reads a site without requests as no forms, and lets a fault through", async () => {
@@ -72,7 +99,7 @@ describe("requests API", () => {
     await expect(loadRequestForms(API)).rejects.toThrow();
   });
 
-  it.each([400, 404, 422, 429])(
+  it.each([400, 404, 409, 422, 429])(
     "explains a %i without reporting it",
     async (status) => {
       client.requestsSendRequest.mockReturnValue(failing(status));

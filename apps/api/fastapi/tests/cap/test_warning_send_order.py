@@ -251,9 +251,11 @@ async def test_a_replaced_update_still_gets_its_pdf(
 async def test_mail_waiting_in_the_queue_follows_the_same_rule(
     db_async: AsyncSession,
 ) -> None:
+    reader = (await channels._subscriber(db_async)).id
+
     async def withdrawn(alert: CapAlert) -> str | None:
         return await list_hooks.mail_withdrawn(
-            db_async, f"cap-alert:{alert.identifier}:someone"
+            db_async, f"cap-alert:{alert.identifier}:{reader}"
         )
 
     first = await _message(db_async)

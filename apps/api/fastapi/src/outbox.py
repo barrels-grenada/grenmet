@@ -12,8 +12,8 @@ Delivery is at-least-once, one row per transaction: the handler's own writes and
 the row's ``done`` status commit together, so a handler that only writes to the
 main database runs exactly once. Handlers that touch anything else must be
 idempotent. A failure backs off 1 minute doubling to 1 hour and the row is
-``dead`` after ``MAX_ATTEMPTS`` failures. A short mail rate limit costs no
-attempt while the row is young. Payloads may hold personal data: a
+``dead`` after ``MAX_ATTEMPTS`` failures. A short mail rate limit costs warning
+mail no attempt for the first hour. Payloads may hold personal data: a
 finished (``done``) row's payload is cleared, ``src.worker.retention`` deletes
 done and dead rows after 30 days, and nothing here logs payloads.
 
@@ -74,8 +74,9 @@ _long_runs: set[object] = set()
 # The sender shares its cooldown across runs. Repeated refusals also stop
 # this run from working through the rest of the mail queue.
 _RATE_LIMIT_STRIKES = 3
-# A throttled row this old spends attempts again, so none is postponed for ever.
-_RATE_LIMIT_MAX_AGE = timedelta(hours=24)
+# How long after it was queued a warning mail is retried free under a short rate
+# limit. Other mail never is: a sign-in or booking code must not arrive hours late.
+_WARNING_FREE_RETRY = timedelta(minutes=60)
 _RETRY_BASE_SECONDS = 60
 _RETRY_MAX_SECONDS = 3600
 
@@ -278,6 +279,15 @@ def pending_for_order(topic: str, order_id: str) -> sa.ColumnElement[bool]:
 type _Candidate = tuple[uuid.UUID, str]
 
 
+def is_stale(cutoff: datetime) -> sa.ColumnElement[bool]:
+    """A pending row is overdue: due before ``cutoff``, or failing since before it
+    (put off again and again, such a row is never long past due)."""
+    return sa.or_(
+        Outbox.next_attempt_at <= cutoff,
+        sa.and_(Outbox.last_error.is_not(None), Outbox.created_at <= cutoff),
+    )
+
+
 def _claim_order(queues: list[deque[_Candidate]]) -> Iterator[tuple[int, _Candidate]]:
     """Give each lower priority a turn between bursts of higher-priority work."""
     for rank in (WARNING, ACCOUNT):
@@ -389,7 +399,13 @@ async def drain(
                     **_failure_log(exc, topic=row.topic, attempts=row.attempts),
                 )
                 await session.rollback()
-                await _record_failure(session, message, exc, now or utc_now())
+                await _record_failure(
+                    session,
+                    message,
+                    exc,
+                    now or utc_now(),
+                    warning=rank == WARNING,
+                )
                 if email_module.is_rate_limited(exc):
                     rate_limited += 1
             else:
@@ -435,7 +451,12 @@ async def _run_dead_handler(
 
 
 async def _record_failure(
-    session: AsyncSession, message: OutboxMessage, error: Exception, moment: datetime
+    session: AsyncSession,
+    message: OutboxMessage,
+    error: Exception,
+    moment: datetime,
+    *,
+    warning: bool,
 ) -> None:
     row = await session.scalar(
         select(Outbox)
@@ -445,11 +466,11 @@ async def _record_failure(
     if row is None:
         await session.rollback()
         return
-    # Age only ends the free retries: a scheduled or re-armed row is already old
-    # and still gets the normal attempts.
+    # Age only ends the free retries: an older row still gets the normal attempts.
     if (
-        email_module.is_short_rate_limit(error)
-        and moment < row.created_at + _RATE_LIMIT_MAX_AGE
+        warning
+        and email_module.is_short_rate_limit(error)
+        and moment < row.created_at + _WARNING_FREE_RETRY
     ):
         delay = timedelta(seconds=_RETRY_BASE_SECONDS)
         dead = False

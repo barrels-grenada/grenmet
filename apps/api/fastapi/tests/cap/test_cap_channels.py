@@ -37,6 +37,7 @@ from src.push.config import push_settings
 from src.push.models import PushSubscription
 from src.push.schemas import PushKeys, PushSubscribeRequest
 from src.storage.service import storage_service
+from src.subscriptions import list_hooks
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from tests.cap.test_dispatch import _add_published_alert
@@ -618,3 +619,43 @@ async def test_a_held_warning_mail_is_dropped_once_its_warning_ends(
     assert (held.status, held.last_error) == ("skipped", reason)
     assert withdrawal.status == "sent"
     assert len(sent) == 1
+
+
+async def _ended_alert_named(db: AsyncSession, identifier: str) -> None:
+    alert = await _add_published_alert(db)
+    alert.identifier = identifier
+    alert.lifecycle_state = CapLifecycleState.CANCELLED
+    await db.commit()
+
+
+@pytest.mark.parametrize("length", [190, 210])
+async def test_a_cut_mail_key_is_never_read_as_another_warning(
+    db_async: AsyncSession, length: int
+) -> None:
+    """The key is cut at 200 characters; what is left can name an ended alert."""
+    subscriber = await _subscriber(db_async)
+    stem = f"old{uuid.uuid4().hex[:8]}"
+    identifier = f"{stem}:".ljust(length, "x")
+    await _ended_alert_named(db_async, stem)
+    key = f"cap-alert:{identifier}:{subscriber.id}"[:200]
+
+    assert await list_hooks.mail_withdrawn(db_async, key) is None
+
+
+async def test_a_reader_who_unsubscribed_gets_no_held_warning_mail(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _add_published_alert(db_async)
+    stays = await _subscriber(db_async)
+    leaves = await _subscriber(db_async)
+    leaves.status = SubscriptionStatus.UNSUBSCRIBED.value
+    await db_async.commit()
+
+    reasons = [
+        await list_hooks.mail_withdrawn(
+            db_async, f"cap-alert:{alert.identifier}:{row.id}"
+        )
+        for row in (stays, leaves)
+    ]
+
+    assert reasons == [None, "No longer subscribed to this list"]

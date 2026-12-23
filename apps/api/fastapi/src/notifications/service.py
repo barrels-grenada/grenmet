@@ -55,6 +55,8 @@ MANAGE_PERMISSION = "notifications.manage"
 
 # Outbox topic that sends one ``OutboundEmail`` row (payload: its id only).
 EMAIL_DELIVER = "email.deliver"
+# ``outbound_email.dedupe_key`` of queued list mail is cut to this.
+DEDUPE_KEY_MAX = 200
 
 
 @dataclass(frozen=True)
@@ -1195,7 +1197,7 @@ async def enqueue_email_once(
             template=template,
             props=props,
             transactional=False,
-            dedupe_key=dedupe_key[:200],
+            dedupe_key=dedupe_key[:DEDUPE_KEY_MAX],
             status=OutboundEmailStatus.PENDING.value,
             attempts=0,
             created_at=utc_now(),

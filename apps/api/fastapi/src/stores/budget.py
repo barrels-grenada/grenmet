@@ -1,0 +1,868 @@
+"""Budget item requests: a department asks to spend from its budget on one item.
+
+The steps (who signs, in what order, and what happens when the person who asks holds
+a step) are the table ``transitions.BUDGET_STEPS``; nothing of that rule is written
+here. Every decision is an inserted row in ``BudgetRequestDecision``; rows are never
+changed.
+"""
+
+import logging
+import uuid
+from dataclasses import dataclass
+
+from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select, true
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.audit import service as audit_service
+from src.auth.models import User
+from src.auth.policy import has_permission
+from src.staff.models import Department, EmploymentRecord, EmploymentStatus
+from src.utils.datetime import utc_now
+
+from . import access, notifications, transitions
+from .access import Context
+from .exceptions import (
+    StoresNotFoundError,
+    StoresPermissionError,
+    StoresStateError,
+    StoresValidationError,
+)
+from .models import (
+    BudgetDecisionKind,
+    BudgetDeputy,
+    BudgetRequest,
+    BudgetRequestDecision,
+    BudgetRequestStatus,
+    BudgetStep,
+)
+from .schemas import (
+    BudgetDecisionPublic,
+    BudgetDeputyPublic,
+    BudgetRequestCreate,
+    BudgetRequestFields,
+    BudgetRequestPublic,
+    BudgetRequestUpdate,
+    BudgetStepPublic,
+    BudgetStepState,
+    StoresAccessPublic,
+)
+from .transitions import BUDGET_STEPS, StepRule
+
+logger = logging.getLogger(__name__)
+
+S = BudgetRequestStatus
+
+
+def reference(number: int) -> str:
+    return f"BUD-{number:05d}"
+
+
+# --- Reach: what the caller may see and sign -----------------------------------
+
+
+@dataclass(frozen=True)
+class Reach:
+    """What the caller may read and sign, worked out once per call."""
+
+    #: Departments where the caller holds each department-scoped step.
+    step_departments: dict[BudgetStep, frozenset[str]]
+    #: Steps the caller holds for the whole organisation.
+    wide_steps: frozenset[BudgetStep]
+    #: Departments whose (non-draft) requests the caller may read.
+    readable_departments: frozenset[str]
+    can_receive: bool
+    #: The organisation's named deputy, if any, and whether that is the caller.
+    deputy_user_id: uuid.UUID | None
+    is_deputy: bool
+
+    @property
+    def reads_whole_organisation(self) -> bool:
+        return self.can_receive or BudgetStep.GENERAL in self.wide_steps
+
+
+async def read_reach(session: AsyncSession, ctx: Context) -> Reach:
+    step_departments: dict[BudgetStep, frozenset[str]] = {}
+    wide: set[BudgetStep] = set()
+    for rule in BUDGET_STEPS:
+        if rule.scope == "organisation":
+            if await access.holds_wide(session, ctx, rule.key):
+                wide.add(rule.step)
+                step_departments[rule.step] = frozenset(
+                    await access.organisation_departments(session, ctx)
+                )
+            else:
+                step_departments[rule.step] = frozenset()
+        else:
+            step_departments[rule.step] = frozenset(
+                await access.scoped_departments(session, ctx, rule.key)
+            )
+    reading = await access.scoped_departments(session, ctx, access.BUDGET_READ)
+    readable = frozenset(reading.union(*step_departments.values()))
+    deputy = await session.get(BudgetDeputy, ctx.organisation_id)
+    return Reach(
+        step_departments=step_departments,
+        wide_steps=frozenset(wide),
+        readable_departments=readable,
+        can_receive=await access.holds_wide(session, ctx, access.BUDGET_RECEIVE),
+        deputy_user_id=deputy.user_id if deputy else None,
+        is_deputy=bool(deputy and deputy.user_id == ctx.user.id),
+    )
+
+
+def holds_step(reach: Reach, rule: StepRule, department_id: str) -> bool:
+    """The caller holds ``rule``'s key for the request's department (or the whole
+    organisation, for a step the table scopes to it)."""
+    if rule.scope == "organisation":
+        return rule.step in reach.wide_steps
+    return department_id in reach.step_departments[rule.step]
+
+
+def _readable(ctx: Context, req: BudgetRequest, reach: Reach) -> bool:
+    if req.organisation_id != ctx.organisation_id:
+        return False
+    if req.requester_user_id == ctx.user.id:
+        return True
+    # Drafts are private to the person who asks.
+    if req.status == S.DRAFT:
+        return False
+    return (
+        req.department_id in reach.readable_departments
+        or reach.reads_whole_organisation
+        or (reach.is_deputy and req.general_by_deputy)
+    )
+
+
+# --- Access --------------------------------------------------------------------
+
+
+async def read_access_flags(session: AsyncSession, ctx: Context) -> dict[str, object]:
+    reach = await read_reach(session, ctx)
+    held = [
+        rule.step
+        for rule in BUDGET_STEPS
+        if reach.step_departments[rule.step] or rule.step in reach.wide_steps
+    ]
+    return {
+        "can_read_budget_requests": has_permission(
+            current_user=ctx.user, permission_key=access.BUDGET_READ
+        ),
+        "can_write_budget_requests": has_permission(
+            current_user=ctx.user, permission_key=access.BUDGET_WRITE
+        ),
+        "budget_steps_held": held,
+        "is_budget_deputy": reach.is_deputy,
+        "can_receive_budget_requests": reach.can_receive,
+        "can_manage_budget_deputy": await access.holds_wide(
+            session, ctx, access.BUDGET_DEPUTY_MANAGE
+        ),
+    }
+
+
+def with_budget_access(
+    base: StoresAccessPublic, flags: dict[str, object]
+) -> StoresAccessPublic:
+    return base.model_copy(update=flags)
+
+
+# --- The deputy ----------------------------------------------------------------
+
+
+async def get_deputy(session: AsyncSession, ctx: Context) -> BudgetDeputyPublic:
+    if not await access.holds_wide(session, ctx, access.BUDGET_DEPUTY_MANAGE):
+        raise StoresPermissionError("Insufficient permission")
+    deputy = await session.get(BudgetDeputy, ctx.organisation_id)
+    if deputy is None:
+        return BudgetDeputyPublic(
+            user_id=None, name=None, named_by_name=None, named_at=None
+        )
+    names = await _names(session, {deputy.user_id, deputy.named_by_user_id})
+    return BudgetDeputyPublic(
+        user_id=deputy.user_id,
+        name=names.get(deputy.user_id),
+        named_by_name=names.get(deputy.named_by_user_id),
+        named_at=deputy.named_at,
+    )
+
+
+async def set_deputy(
+    session: AsyncSession, ctx: Context, user_id: uuid.UUID
+) -> BudgetDeputyPublic:
+    if not await access.holds_wide(session, ctx, access.BUDGET_DEPUTY_MANAGE):
+        raise StoresPermissionError("Insufficient permission")
+    employed = await session.scalar(
+        select(EmploymentRecord.id).where(
+            EmploymentRecord.user_id == user_id,
+            EmploymentRecord.organisation_id == ctx.organisation_id,
+            EmploymentRecord.status == EmploymentStatus.ACTIVE,
+        )
+    )
+    if employed is None:
+        raise StoresValidationError(
+            "The deputy must be an active employee of the organisation"
+        )
+    audit_service.set_actor(session, ctx.user.id)
+    deputy = await session.get(BudgetDeputy, ctx.organisation_id, with_for_update=True)
+    if deputy is None:
+        session.add(
+            BudgetDeputy(
+                organisation_id=ctx.organisation_id,
+                user_id=user_id,
+                named_by_user_id=ctx.user.id,
+            )
+        )
+    else:
+        deputy.user_id = user_id
+        deputy.named_by_user_id = ctx.user.id
+        deputy.named_at = utc_now()
+    await session.flush()
+    return await get_deputy(session, ctx)
+
+
+# --- Loading -------------------------------------------------------------------
+
+
+async def _read_request(
+    session: AsyncSession,
+    ctx: Context,
+    request_id: uuid.UUID,
+    *,
+    lock: bool = False,
+) -> tuple[BudgetRequest, Reach]:
+    access.require(ctx, access.BUDGET_READ)
+    statement = select(BudgetRequest).where(BudgetRequest.id == request_id)
+    if lock:
+        statement = statement.with_for_update(of=BudgetRequest).execution_options(
+            populate_existing=True
+        )
+    req = await session.scalar(statement)
+    reach = await read_reach(session, ctx)
+    if req is None or not _readable(ctx, req, reach):
+        raise StoresNotFoundError("Budget request")
+    return req, reach
+
+
+def _require_owner(ctx: Context, req: BudgetRequest) -> None:
+    if req.requester_user_id != ctx.user.id:
+        raise StoresPermissionError("Only the person who asks can do this")
+
+
+async def _round_decisions(
+    session: AsyncSession, req: BudgetRequest
+) -> list[BudgetRequestDecision]:
+    rows = await session.scalars(
+        select(BudgetRequestDecision).where(
+            BudgetRequestDecision.request_id == req.id,
+            BudgetRequestDecision.round == req.round,
+        )
+    )
+    return list(rows.all())
+
+
+# --- Ask, change, submit, cancel -----------------------------------------------
+
+
+@dataclass(frozen=True)
+class SubmitPlan:
+    """Worked out once, at submit, for the round that begins."""
+
+    not_needed: frozenset[BudgetStep]
+    by_deputy: bool
+
+
+def _plan_submit(reach: Reach, department_id: str) -> SubmitPlan:
+    not_needed: set[BudgetStep] = set()
+    by_deputy = False
+    for rule in BUDGET_STEPS:
+        if not holds_step(reach, rule, department_id):
+            continue
+        if rule.when_asker_holds == "skip":
+            not_needed.add(rule.step)
+        else:
+            by_deputy = True
+    if by_deputy and (reach.deputy_user_id is None or reach.is_deputy):
+        raise StoresStateError(
+            "You hold the last approval step yourself, so the organisation's "
+            "named deputy must sign it. No deputy is named, or the deputy is you. "
+            "Ask an administrator to name a deputy, then submit again."
+        )
+    return SubmitPlan(frozenset(not_needed), by_deputy)
+
+
+async def _announce(
+    session: AsyncSession,
+    req: BudgetRequest,
+    target: BudgetRequestStatus,
+    *,
+    deputy_id: uuid.UUID | None,
+    actor_id: uuid.UUID,
+) -> None:
+    """Tell whoever decides next. Nobody is told about a step that is not needed:
+    ``target`` is already the first needed one."""
+    rule = transitions.STEP_OF_STATE.get(target)
+    await notifications.budget_waiting(
+        session,
+        req,
+        reference(req.number),
+        step=rule.step if rule else None,
+        deputy_id=deputy_id,
+        actor_id=actor_id,
+    )
+
+
+async def _apply_submit(
+    session: AsyncSession,
+    req: BudgetRequest,
+    plan: SubmitPlan,
+    deputy_id: uuid.UUID | None,
+) -> BudgetRequestStatus:
+    for step in sorted(plan.not_needed, key=lambda s: s.value):
+        session.add(
+            BudgetRequestDecision(
+                request_id=req.id,
+                round=req.round,
+                step=step,
+                decision=BudgetDecisionKind.NOT_NEEDED,
+                decided_by_user_id=None,
+            )
+        )
+    target = transitions.next_state_after(None, set(plan.not_needed))
+    transitions.move_budget_request(req, "submit", target=target)
+    req.general_by_deputy = plan.by_deputy
+    req.submitted_at = utc_now()
+    await session.flush()
+    await session.refresh(req)
+    await _announce(
+        session, req, target, deputy_id=deputy_id, actor_id=req.requester_user_id
+    )
+    return target
+
+
+def _fill(req: BudgetRequest, fields: BudgetRequestFields) -> None:
+    req.budget_year = fields.budget_year
+    req.item = fields.item
+    req.details = fields.details
+    req.budget_line = fields.budget_line
+    req.basis = fields.basis
+    req.replaces_item = fields.replaces_item
+    req.substitute_reason = fields.substitute_reason
+    req.currency = fields.currency
+    req.budgeted_amount_minor = fields.budgeted_amount_minor
+    req.requested_amount_minor = fields.requested_amount_minor
+
+
+async def create_request(
+    session: AsyncSession, ctx: Context, payload: BudgetRequestCreate
+) -> BudgetRequest:
+    access.require(ctx, access.BUDGET_WRITE)
+    audit_service.set_actor(session, ctx.user.id)
+    req = BudgetRequest(
+        organisation_id=ctx.organisation_id,
+        department_id=ctx.department_id,
+        requester_user_id=ctx.user.id,
+        status=S.DRAFT,
+        round=1,
+    )
+    _fill(req, payload)
+    session.add(req)
+    await session.flush()
+    await session.refresh(req)
+    logger.info("Budget request created", extra={"budget_request_id": str(req.id)})
+    return req
+
+
+async def update_request(
+    session: AsyncSession,
+    ctx: Context,
+    request_id: uuid.UUID,
+    payload: BudgetRequestUpdate,
+) -> BudgetRequest:
+    access.require(ctx, access.BUDGET_WRITE)
+    req, _ = await _read_request(session, ctx, request_id, lock=True)
+    _require_owner(ctx, req)
+    if req.status not in transitions.BUDGET_EDITABLE:
+        raise StoresStateError("Only a draft budget request can be changed")
+    audit_service.set_actor(session, ctx.user.id)
+    _fill(req, payload)
+    req.updated_at = utc_now()
+    await session.flush()
+    await session.refresh(req)
+    return req
+
+
+async def submit_request(
+    session: AsyncSession, ctx: Context, request_id: uuid.UUID
+) -> BudgetRequest:
+    access.require(ctx, access.BUDGET_SUBMIT)
+    req, reach = await _read_request(session, ctx, request_id, lock=True)
+    _require_owner(ctx, req)
+    if not transitions.can_move_budget(req.status, "submit"):
+        raise StoresStateError("Only a draft budget request can be submitted")
+    plan = _plan_submit(reach, req.department_id)
+    audit_service.set_actor(session, ctx.user.id)
+    await _apply_submit(session, req, plan, reach.deputy_user_id)
+    await session.flush()
+    await session.refresh(req)
+    return req
+
+
+async def cancel_request(
+    session: AsyncSession, ctx: Context, request_id: uuid.UUID
+) -> BudgetRequest:
+    req, _ = await _read_request(session, ctx, request_id, lock=True)
+    _require_owner(ctx, req)
+    if not transitions.can_move_budget(req.status, "cancel"):
+        raise StoresStateError("This budget request can no longer be cancelled")
+    decisions = await _round_decisions(session, req)
+    if any(d.decision is BudgetDecisionKind.APPROVED for d in decisions):
+        raise StoresStateError(
+            "Someone has already approved this budget request, so it can no "
+            "longer be cancelled"
+        )
+    audit_service.set_actor(session, ctx.user.id)
+    transitions.move_budget_request(req, "cancel")
+    await session.flush()
+    await session.refresh(req)
+    return req
+
+
+# --- Decide: approve, reject, return for changes ---------------------------------
+
+
+async def _check_decider(
+    session: AsyncSession, ctx: Context, req: BudgetRequest, reach: Reach
+) -> tuple[StepRule, list[BudgetRequestDecision]]:
+    """The step the request waits at, and the proof the caller may sign it now.
+
+    Nobody decides about their own request, and nobody decides twice in one round,
+    whatever they hold. A caller who holds some other step of this request, or who is
+    asked at a step that has just moved on, gets 409; anyone else gets 403."""
+    rule = transitions.STEP_OF_STATE.get(req.status)
+    if rule is None:
+        raise StoresStateError("This budget request is not waiting for a decision")
+    if req.requester_user_id == ctx.user.id:
+        raise StoresPermissionError("Nobody decides about their own budget request")
+    by_deputy = rule.when_asker_holds == "deputy" and req.general_by_deputy
+    authorised = (
+        reach.is_deputy if by_deputy else holds_step(reach, rule, req.department_id)
+    )
+    if not authorised:
+        holds_another = any(
+            holds_step(reach, other, req.department_id)
+            for other in BUDGET_STEPS
+            if other.step != rule.step
+        ) or (reach.is_deputy and req.general_by_deputy)
+        if holds_another:
+            raise StoresStateError(
+                "This budget request is not waiting for your step "
+                "(it may have just moved on)"
+            )
+        raise StoresPermissionError("No approval authority for this budget request")
+    decisions = await _round_decisions(session, req)
+    if any(d.decided_by_user_id == ctx.user.id for d in decisions):
+        raise StoresStateError(
+            "You have already decided on this budget request in this round; "
+            "it waits for someone else"
+        )
+    return rule, decisions
+
+
+async def _record(
+    session: AsyncSession,
+    ctx: Context,
+    req: BudgetRequest,
+    rule: StepRule,
+    kind: BudgetDecisionKind,
+    note: str | None,
+) -> None:
+    session.add(
+        BudgetRequestDecision(
+            request_id=req.id,
+            round=req.round,
+            step=rule.step,
+            decision=kind,
+            decided_by_user_id=ctx.user.id,
+            note=note,
+        )
+    )
+    try:
+        await session.flush()
+    except IntegrityError as error:
+        await session.rollback()
+        raise StoresStateError(
+            "This step was decided a moment ago; reload the request"
+        ) from error
+
+
+async def approve_request(
+    session: AsyncSession, ctx: Context, request_id: uuid.UUID, note: str | None
+) -> BudgetRequest:
+    req, reach = await _read_request(session, ctx, request_id, lock=True)
+    rule, decisions = await _check_decider(session, ctx, req, reach)
+    not_needed = {
+        d.step for d in decisions if d.decision is BudgetDecisionKind.NOT_NEEDED
+    }
+    audit_service.set_actor(session, ctx.user.id)
+    await _record(session, ctx, req, rule, BudgetDecisionKind.APPROVED, note)
+    target = transitions.next_state_after(rule.step, not_needed)
+    transitions.move_budget_request(req, rule.move, target=target)
+    if target is S.APPROVED:
+        # The last yes: tell the person who asked, then the accounts office.
+        await notifications.budget_told(
+            session,
+            req,
+            reference(req.number),
+            event_key=notifications.BUDGET_APPROVED,
+            round_=req.round,
+            actor_id=ctx.user.id,
+        )
+    await _announce(
+        session, req, target, deputy_id=reach.deputy_user_id, actor_id=ctx.user.id
+    )
+    await session.flush()
+    await session.refresh(req)
+    logger.info("Budget request approved", extra={"budget_request_id": str(req.id)})
+    return req
+
+
+async def reject_request(
+    session: AsyncSession, ctx: Context, request_id: uuid.UUID, note: str
+) -> BudgetRequest:
+    req, reach = await _read_request(session, ctx, request_id, lock=True)
+    rule, _ = await _check_decider(session, ctx, req, reach)
+    audit_service.set_actor(session, ctx.user.id)
+    await _record(session, ctx, req, rule, BudgetDecisionKind.REJECTED, note)
+    transitions.move_budget_request(req, "reject")
+    await notifications.budget_told(
+        session,
+        req,
+        reference(req.number),
+        event_key=notifications.BUDGET_REJECTED,
+        round_=req.round,
+        actor_id=ctx.user.id,
+    )
+    await session.flush()
+    await session.refresh(req)
+    logger.info("Budget request rejected", extra={"budget_request_id": str(req.id)})
+    return req
+
+
+async def return_request(
+    session: AsyncSession, ctx: Context, request_id: uuid.UUID, note: str
+) -> BudgetRequest:
+    """Send it back to the person who asks. The next round begins at the first
+    needed step; this round's rows stay as they are."""
+    req, reach = await _read_request(session, ctx, request_id, lock=True)
+    rule, _ = await _check_decider(session, ctx, req, reach)
+    audit_service.set_actor(session, ctx.user.id)
+    await _record(session, ctx, req, rule, BudgetDecisionKind.RETURNED, note)
+    transitions.move_budget_request(req, "return_for_changes")
+    returned_round = req.round
+    req.round += 1
+    req.general_by_deputy = False
+    await notifications.budget_told(
+        session,
+        req,
+        reference(req.number),
+        event_key=notifications.BUDGET_RETURNED,
+        round_=returned_round,
+        actor_id=ctx.user.id,
+    )
+    await session.flush()
+    await session.refresh(req)
+    logger.info("Budget request returned", extra={"budget_request_id": str(req.id)})
+    return req
+
+
+# --- Receive: the accounts office ------------------------------------------------
+
+
+async def receive_request(
+    session: AsyncSession, ctx: Context, request_id: uuid.UUID, note: str | None
+) -> BudgetRequest:
+    req, reach = await _read_request(session, ctx, request_id, lock=True)
+    if not reach.can_receive:
+        raise StoresPermissionError("No authority to receive budget requests")
+    if req.requester_user_id == ctx.user.id:
+        raise StoresPermissionError("Nobody receives their own budget request")
+    audit_service.set_actor(session, ctx.user.id)
+    transitions.move_budget_request(
+        req, "receive", refusal="Only an approved budget request can be received"
+    )
+    req.received_at = utc_now()
+    req.received_by_user_id = ctx.user.id
+    req.receipt_note = note
+    await notifications.budget_told(
+        session,
+        req,
+        reference(req.number),
+        event_key=notifications.BUDGET_RECEIVED,
+        round_=req.round,
+        actor_id=ctx.user.id,
+    )
+    await session.flush()
+    await session.refresh(req)
+    logger.info("Budget request received", extra={"budget_request_id": str(req.id)})
+    return req
+
+
+# --- Read and list -------------------------------------------------------------
+
+
+async def get_request(
+    session: AsyncSession, ctx: Context, request_id: uuid.UUID
+) -> BudgetRequest:
+    req, _ = await _read_request(session, ctx, request_id)
+    return req
+
+
+def _visible(ctx: Context, reach: Reach) -> ColumnElement[bool]:
+    own: ColumnElement[bool] = BudgetRequest.requester_user_id == ctx.user.id
+    others: list[ColumnElement[bool]] = []
+    if reach.readable_departments:
+        others.append(BudgetRequest.department_id.in_(reach.readable_departments))
+    if reach.reads_whole_organisation:
+        others.append(BudgetRequest.organisation_id == ctx.organisation_id)
+    if reach.is_deputy:
+        others.append(BudgetRequest.general_by_deputy.is_(True))
+    if not others:
+        return own
+    return or_(own, (BudgetRequest.status != S.DRAFT) & or_(*others))
+
+
+def _waiting_for_me(ctx: Context, reach: Reach) -> ColumnElement[bool]:
+    """Exactly the requests the caller can decide now, the same rule as
+    ``can_decide`` but in SQL: it is part of the query, so paging never hides one."""
+    decided_already = exists().where(
+        BudgetRequestDecision.request_id == BudgetRequest.id,
+        BudgetRequestDecision.round == BudgetRequest.round,
+        BudgetRequestDecision.decided_by_user_id == ctx.user.id,
+    )
+    per_step: list[ColumnElement[bool]] = []
+    for rule in BUDGET_STEPS:
+        held: ColumnElement[bool]
+        if rule.scope == "organisation":
+            held = true() if rule.step in reach.wide_steps else false()
+        elif reach.step_departments[rule.step]:
+            held = BudgetRequest.department_id.in_(reach.step_departments[rule.step])
+        else:
+            held = false()
+        if rule.when_asker_holds == "deputy":
+            # The deputy signs instead of the holders when the asker holds the step.
+            held = and_(held, BudgetRequest.general_by_deputy.is_(False))
+            if reach.is_deputy:
+                held = or_(held, BudgetRequest.general_by_deputy.is_(True))
+        per_step.append(and_(BudgetRequest.status == rule.waiting, held))
+    return and_(
+        BudgetRequest.requester_user_id != ctx.user.id,
+        ~decided_already,
+        or_(*per_step),
+    )
+
+
+async def list_requests(
+    session: AsyncSession,
+    ctx: Context,
+    *,
+    statuses: list[BudgetRequestStatus] | None,
+    department_id: str | None,
+    mine: bool,
+    waiting_for_me: bool = False,
+    skip: int,
+    limit: int,
+) -> tuple[list[BudgetRequest], int]:
+    access.require(ctx, access.BUDGET_READ)
+    reach = await read_reach(session, ctx)
+    visible = (
+        BudgetRequest.requester_user_id == ctx.user.id if mine else _visible(ctx, reach)
+    )
+    filters: list[ColumnElement[bool]] = [
+        BudgetRequest.organisation_id == ctx.organisation_id,
+        visible,
+    ]
+    if waiting_for_me:
+        filters.append(_waiting_for_me(ctx, reach))
+    if statuses:
+        filters.append(BudgetRequest.status.in_(statuses))
+    if department_id:
+        filters.append(BudgetRequest.department_id == department_id)
+    total = await session.scalar(
+        select(func.count()).select_from(BudgetRequest).where(*filters)
+    )
+    rows = await session.scalars(
+        select(BudgetRequest)
+        .where(*filters)
+        .order_by(BudgetRequest.created_at.desc(), BudgetRequest.number.desc())
+        .offset(skip)
+        .limit(limit)
+    )
+    return list(rows.all()), total or 0
+
+
+async def _names(
+    session: AsyncSession, user_ids: set[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    if not user_ids:
+        return {}
+    users = await session.scalars(select(User).where(User.id.in_(user_ids)))
+    return {user.id: user.full_name for user in users.all()}
+
+
+def _step_rows(
+    req: BudgetRequest, decisions: list[BudgetRequestDecision]
+) -> dict[BudgetStep, BudgetRequestDecision]:
+    return {d.step: d for d in decisions if d.round == req.round}
+
+
+def can_decide(
+    ctx: Context,
+    req: BudgetRequest,
+    reach: Reach,
+    decisions: list[BudgetRequestDecision],
+) -> bool:
+    """The caller may sign the step the request now waits at, right now."""
+    rule = transitions.STEP_OF_STATE.get(req.status)
+    if rule is None or req.requester_user_id == ctx.user.id:
+        return False
+    if any(
+        d.round == req.round and d.decided_by_user_id == ctx.user.id for d in decisions
+    ):
+        return False
+    if rule.when_asker_holds == "deputy" and req.general_by_deputy:
+        return reach.is_deputy
+    return holds_step(reach, rule, req.department_id)
+
+
+async def to_public(
+    session: AsyncSession, ctx: Context, requests: list[BudgetRequest]
+) -> list[BudgetRequestPublic]:
+    reach = await read_reach(session, ctx)
+    ids = [req.id for req in requests]
+    all_rows = (
+        list(
+            (
+                await session.scalars(
+                    select(BudgetRequestDecision)
+                    .where(BudgetRequestDecision.request_id.in_(ids))
+                    .order_by(
+                        BudgetRequestDecision.round,
+                        BudgetRequestDecision.decided_at,
+                        BudgetRequestDecision.step,
+                    )
+                )
+            ).all()
+        )
+        if ids
+        else []
+    )
+    by_request: dict[uuid.UUID, list[BudgetRequestDecision]] = {}
+    for row in all_rows:
+        by_request.setdefault(row.request_id, []).append(row)
+    user_ids = {req.requester_user_id for req in requests}
+    user_ids |= {req.received_by_user_id for req in requests if req.received_by_user_id}
+    user_ids |= {row.decided_by_user_id for row in all_rows if row.decided_by_user_id}
+    names = await _names(session, user_ids)
+    department_ids = {req.department_id for req in requests}
+    departments = {
+        row.id: row.name
+        for row in (
+            await session.execute(
+                select(Department.id, Department.name).where(
+                    Department.id.in_(department_ids or {""})
+                )
+            )
+        ).all()
+    }
+    public: list[BudgetRequestPublic] = []
+    for req in requests:
+        decisions = by_request.get(req.id, [])
+        own = req.requester_user_id == ctx.user.id
+        rows = _step_rows(req, decisions)
+        steps = []
+        for rule in BUDGET_STEPS:
+            signed = rows.get(rule.step)
+            if signed is not None:
+                state = BudgetStepState(signed.decision.value)
+            elif req.status == rule.waiting:
+                state = BudgetStepState.WAITING
+            else:
+                state = BudgetStepState.PENDING
+            steps.append(
+                BudgetStepPublic(
+                    step=rule.step,
+                    state=state,
+                    decided_by_user_id=signed.decided_by_user_id if signed else None,
+                    decided_by_name=names.get(signed.decided_by_user_id)
+                    if signed and signed.decided_by_user_id
+                    else None,
+                    note=signed.note if signed else None,
+                    decided_at=signed.decided_at if signed else None,
+                    by_deputy=rule.when_asker_holds == "deputy"
+                    and req.general_by_deputy,
+                )
+            )
+        public.append(
+            BudgetRequestPublic(
+                id=req.id,
+                number=req.number,
+                reference=reference(req.number),
+                status=req.status,
+                round=req.round,
+                organisation_id=req.organisation_id,
+                department_id=req.department_id,
+                department_name=departments.get(req.department_id, req.department_id),
+                requester_user_id=req.requester_user_id,
+                requester_name=names.get(req.requester_user_id, ""),
+                budget_year=req.budget_year,
+                item=req.item,
+                details=req.details,
+                budget_line=req.budget_line,
+                basis=req.basis,
+                replaces_item=req.replaces_item,
+                substitute_reason=req.substitute_reason,
+                currency=req.currency,
+                budgeted_amount_minor=req.budgeted_amount_minor,
+                requested_amount_minor=req.requested_amount_minor,
+                balance_minor=req.budgeted_amount_minor - req.requested_amount_minor,
+                over_budget=req.requested_amount_minor > req.budgeted_amount_minor,
+                general_by_deputy=req.general_by_deputy,
+                steps=steps,
+                decisions=[
+                    BudgetDecisionPublic(
+                        id=d.id,
+                        round=d.round,
+                        step=d.step,
+                        decision=d.decision,
+                        decided_by_user_id=d.decided_by_user_id,
+                        decided_by_name=names.get(d.decided_by_user_id)
+                        if d.decided_by_user_id
+                        else None,
+                        note=d.note,
+                        decided_at=d.decided_at,
+                    )
+                    for d in decisions
+                ],
+                submitted_at=req.submitted_at,
+                received_at=req.received_at,
+                received_by_user_id=req.received_by_user_id,
+                received_by_name=names.get(req.received_by_user_id)
+                if req.received_by_user_id
+                else None,
+                receipt_note=req.receipt_note,
+                created_at=req.created_at,
+                updated_at=req.updated_at,
+                can_edit=own and req.status in transitions.BUDGET_EDITABLE,
+                can_submit=own and transitions.can_move_budget(req.status, "submit"),
+                can_cancel=own
+                and transitions.can_move_budget(req.status, "cancel")
+                and not any(
+                    d.round == req.round and d.decision is BudgetDecisionKind.APPROVED
+                    for d in decisions
+                ),
+                can_decide=can_decide(ctx, req, reach, decisions),
+                can_receive=(
+                    not own and req.status is S.APPROVED and reach.can_receive
+                ),
+            )
+        )
+    return public

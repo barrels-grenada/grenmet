@@ -112,6 +112,7 @@ POST_VERBS: dict[str, str] = {
     "admin-activate": "close",
     "erase": "delete",
     "deliver": "close",  # mark a requisition delivered: a lifecycle step
+    "receive": "close",  # the accounts office takes over an approved budget request
     "submission": "publish",  # payroll submission
     "approval": "approve",
     "issue-approval": "approve",
@@ -1645,6 +1646,11 @@ UNCLASSIFIED: dict[Call, str] = {
         "stores.manage",
     ): GUARD,
     ("src/stores/audit.py", "check", "stores.view"): READ_ONLY,
+    (
+        "src/stores/audit.py",
+        "_may_read_budget_deputy",
+        "stores.budget_deputy.manage",
+    ): READ_ONLY,
     ("src/stores/service.py", "_authority", "stores.manage"): GUARD,
     ("src/stores/service.py", "_load", "stores.view"): GUARD,
     (

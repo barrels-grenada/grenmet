@@ -129,6 +129,11 @@ SCOPE_BOUNDED_KEYS: frozenset[str] = frozenset(
         "status.report.create",
         "status.report.read",
         "stores.approve",
+        "stores.budget_request.approve_director",
+        "stores.budget_request.approve_manager",
+        "stores.budget_request.read",
+        "stores.budget_request.submit",
+        "stores.budget_request.write",
         "stores.manage",
         "stores.request",
         "timesheet.approve",
@@ -714,6 +719,38 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "stores-keeper": (
         "Storekeeper: catalogue, locations, stock and deliveries",
         ("stores.view", "stores.request", "stores.manage"),
+    ),
+    "stores-budget-requester": (
+        "Asks for budget items for own department",
+        (
+            "stores.budget_request.read",
+            "stores.budget_request.write",
+            "stores.budget_request.submit",
+        ),
+    ),
+    "stores-budget-manager": (
+        "Signs the department manager step of budget requests",
+        ("stores.budget_request.read", "stores.budget_request.approve_manager"),
+    ),
+    "stores-budget-director": (
+        "Signs the director step of budget requests",
+        ("stores.budget_request.read", "stores.budget_request.approve_director"),
+    ),
+    "stores-budget-general-manager": (
+        "Signs the general manager step of budget requests",
+        ("stores.budget_request.read", "stores.budget_request.approve_general"),
+    ),
+    "stores-budget-accounts": (
+        "Accounts office: takes over approved budget requests",
+        ("stores.budget_request.read", "stores.budget_request.receive"),
+    ),
+    "stores-budget-deputy": (
+        "Deputy who signs the last budget step when its holder asks",
+        ("stores.budget_request.read",),
+    ),
+    "stores-budget-deputy-admin": (
+        "Names the budget deputy of the organisation",
+        ("stores.budget_deputy.manage",),
     ),
     "workflow-admin": (
         "Workflow administrator",

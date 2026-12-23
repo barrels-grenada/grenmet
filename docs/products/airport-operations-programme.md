@@ -74,7 +74,7 @@ airport authority is simply the first organisation switched on.
 | Staff documents and announcements | `hr`, account app | extend, phase 4 | GAA-19 |
 | Persons-of-interest list | nothing | phase 4, owner privacy decision first | — |
 | Lost and found, passenger feedback, noise complaints, assistance requests, camera footage requests, prior-permission requests, surveys | `feedback` (page votes only) | `requests`, phase 5 | GAA-16, GAA-18 |
-| Purchase orders | `stores` requisitions | extend, phase 5 | GAA-07, GAA-08 |
+| Purchase orders | `stores` requisitions; budget item requests built on `stores` (API only, #1894) | extend, phase 5: purchase orders themselves are not built, nor is a link from a budget request to one | GAA-07, GAA-08 |
 | Tenant leases, insurance expiry | nothing | `tenancies`, phase 6 | GAA-16 |
 | NOTAM requests (notices to airmen) | nothing | phase 6 | — |
 | Wildlife observations and strikes | nothing | phase 6 | GAA-12 |
@@ -161,7 +161,12 @@ One engine, several programmes, each its own entitlement and permissions.
   matrix and read-and-sign documents.
 - **Phase 5, public requests:** one `requests` domain for lost and found,
   passenger feedback, noise complaints, assistance, footage and
-  prior-permission requests, and surveys; purchase orders on stores.
+  prior-permission requests, and surveys; purchase orders on stores. Built so
+  far (API only, #1894): budget item requests, a department's ask to spend
+  from its budget, approved in three steps and then taken over by the accounts
+  office. Not built: purchase orders, quotations and other attachments, a link
+  from a request to a purchase order or to stock, an amount below which a step
+  is left out, and a budget table to check the budgeted amount against.
 - **Phase 6, aviation and governance:** NOTAM requests, wildlife records,
   runway condition reports, tenant leases, board portal, data export,
   Microsoft sign-in.

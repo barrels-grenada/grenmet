@@ -7,10 +7,19 @@ from src.dependencies import CurrentUser, SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 
-from . import service
+from . import access, budget, service
 from .dependencies import StoresContext
-from .models import RequisitionStatus, StoreItem, StoreLocation
+from .models import BudgetRequestStatus, RequisitionStatus, StoreItem, StoreLocation
 from .schemas import (
+    BudgetApprove,
+    BudgetDeputyPublic,
+    BudgetDeputySet,
+    BudgetNote,
+    BudgetReceive,
+    BudgetRequestCreate,
+    BudgetRequestListPublic,
+    BudgetRequestPublic,
+    BudgetRequestUpdate,
     ItemCreate,
     ItemListPublic,
     ItemPublic,
@@ -54,7 +63,9 @@ async def _public(
     responses=AUTHENTICATED,
 )
 async def get_access(*, session: SessionDep, current_user: CurrentUser) -> Any:
-    return await service.get_access(session, current_user)
+    base = await service.get_access(session, current_user)
+    ctx = await access.context_for(session, current_user)
+    return budget.with_budget_access(base, await budget.read_access_flags(session, ctx))
 
 
 # --- Catalogue -----------------------------------------------------------------
@@ -511,3 +522,265 @@ async def deliver_requisition(
         ctx,
         await service.deliver_requisition(session, ctx, requisition_id, payload),
     )
+
+
+# --- Budget requests -----------------------------------------------------------
+
+
+async def _budget_saved(
+    session: SessionDep, ctx: StoresContext, request: Any
+) -> BudgetRequestPublic:
+    """The route owns the transaction: commit what the service flushed, then answer."""
+    await session.commit()
+    await session.refresh(request)
+    return (await budget.to_public(session, ctx, [request]))[0]
+
+
+async def _budget_public(
+    session: SessionDep, ctx: StoresContext, request: Any
+) -> BudgetRequestPublic:
+    return (await budget.to_public(session, ctx, [request]))[0]
+
+
+@router.get(
+    "/budget-requests",
+    operation_id="storesListBudgetRequests",
+    response_model=BudgetRequestListPublic,
+    summary="List budget requests",
+    description="The caller's own budget requests plus the non-draft ones of departments in scope. Requires stores.budget_request.read.",
+    responses=AUTHENTICATED,
+)
+async def list_budget_requests(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    pagination: PaginationDep,
+    status_filter: Annotated[
+        list[BudgetRequestStatus] | None, Query(alias="status")
+    ] = None,
+    department_id: Annotated[str | None, Query(max_length=100)] = None,
+    mine: bool = False,
+    waiting_for_me: Annotated[
+        bool,
+        Query(description="Only the requests the caller can decide right now"),
+    ] = False,
+) -> Any:
+    rows, total = await budget.list_requests(
+        session,
+        ctx,
+        statuses=status_filter,
+        department_id=department_id,
+        mine=mine,
+        waiting_for_me=waiting_for_me,
+        skip=pagination.skip,
+        limit=pagination.limit,
+    )
+    return BudgetRequestListPublic(
+        data=await budget.to_public(session, ctx, rows),
+        count=total,
+        page=pagination.page,
+        size=pagination.size,
+    )
+
+
+@router.post(
+    "/budget-requests",
+    operation_id="storesCreateBudgetRequest",
+    response_model=BudgetRequestPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Ask for a budget item",
+    description="Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. Requires stores.budget_request.write.",
+    responses=ERRORS,
+)
+async def create_budget_request(
+    *, session: SessionDep, ctx: StoresContext, payload: BudgetRequestCreate
+) -> Any:
+    return await _budget_saved(
+        session, ctx, await budget.create_request(session, ctx, payload)
+    )
+
+
+@router.get(
+    "/budget-requests/{request_id}",
+    operation_id="storesGetBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Get a budget request",
+    description="Visible to the person who asks and to those in scope; anyone else, and anyone for another person's draft, gets 404.",
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def get_budget_request(
+    *, session: SessionDep, ctx: StoresContext, request_id: uuid.UUID
+) -> Any:
+    return await _budget_public(
+        session, ctx, await budget.get_request(session, ctx, request_id)
+    )
+
+
+@router.patch(
+    "/budget-requests/{request_id}",
+    operation_id="storesUpdateBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Change a draft budget request",
+    description="Replaces the content. Only the person who asks, and only while it is a draft.",
+    responses=ERRORS,
+)
+async def update_budget_request(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetRequestUpdate,
+) -> Any:
+    return await _budget_saved(
+        session,
+        ctx,
+        await budget.update_request(session, ctx, request_id, payload),
+    )
+
+
+@router.post(
+    "/budget-requests/{request_id}/submit",
+    operation_id="storesSubmitBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Submit a draft budget request",
+    description="Requires stores.budget_request.submit. Starts a round: steps the person who asks holds are recorded as not needed. When they hold the last step, the organisation's deputy signs it; without a deputy this answers 409.",
+    responses=ERRORS,
+)
+async def submit_budget_request(
+    *, session: SessionDep, ctx: StoresContext, request_id: uuid.UUID
+) -> Any:
+    return await _budget_saved(
+        session, ctx, await budget.submit_request(session, ctx, request_id)
+    )
+
+
+@router.post(
+    "/budget-requests/{request_id}/cancel",
+    operation_id="storesCancelBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Cancel a budget request before its first yes",
+    description="Only the person who asks, until someone has approved it in this round.",
+    responses=ERRORS,
+)
+async def cancel_budget_request(
+    *, session: SessionDep, ctx: StoresContext, request_id: uuid.UUID
+) -> Any:
+    return await _budget_saved(
+        session, ctx, await budget.cancel_request(session, ctx, request_id)
+    )
+
+
+@router.post(
+    "/budget-requests/{request_id}/approve",
+    operation_id="storesApproveBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Approve a budget request at the step it waits at",
+    description="Needs the key of that step (department manager and director: for the request's department; general manager: for the whole organisation), or the named deputy when the person asking holds the last step. Nobody decides about their own request or twice in one round. A request that has just moved on answers 409.",
+    responses=ERRORS,
+)
+async def approve_budget_request(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetApprove,
+) -> Any:
+    return await _budget_saved(
+        session,
+        ctx,
+        await budget.approve_request(session, ctx, request_id, payload.note),
+    )
+
+
+@router.post(
+    "/budget-requests/{request_id}/reject",
+    operation_id="storesRejectBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Reject a budget request (final)",
+    description="Same authority as approving; a reason is required.",
+    responses=ERRORS,
+)
+async def reject_budget_request(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetNote,
+) -> Any:
+    return await _budget_saved(
+        session,
+        ctx,
+        await budget.reject_request(session, ctx, request_id, payload.note),
+    )
+
+
+@router.post(
+    "/budget-requests/{request_id}/return",
+    operation_id="storesReturnBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Return a budget request for changes",
+    description="Same authority as approving; a reason is required. The request goes back to a draft and the steps begin again after the next submit.",
+    responses=ERRORS,
+)
+async def return_budget_request(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetNote,
+) -> Any:
+    return await _budget_saved(
+        session,
+        ctx,
+        await budget.return_request(session, ctx, request_id, payload.note),
+    )
+
+
+@router.post(
+    "/budget-requests/{request_id}/receive",
+    operation_id="storesReceiveBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Take over an approved budget request (accounts office)",
+    description="Needs stores.budget_request.receive for the whole organisation. An optional note or the accounts office's own reference, up to 100 characters. Nobody receives their own request.",
+    responses=ERRORS,
+)
+async def receive_budget_request(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetReceive,
+) -> Any:
+    return await _budget_saved(
+        session,
+        ctx,
+        await budget.receive_request(session, ctx, request_id, payload.note),
+    )
+
+
+@router.get(
+    "/budget-deputy",
+    operation_id="storesGetBudgetDeputy",
+    response_model=BudgetDeputyPublic,
+    summary="The organisation's budget deputy",
+    description="Who signs the last budget step when its holder is the one asking. Requires stores.budget_deputy.manage for the whole organisation.",
+    responses=AUTHENTICATED,
+)
+async def get_budget_deputy(*, session: SessionDep, ctx: StoresContext) -> Any:
+    return await budget.get_deputy(session, ctx)
+
+
+@router.put(
+    "/budget-deputy",
+    operation_id="storesSetBudgetDeputy",
+    response_model=BudgetDeputyPublic,
+    summary="Name the organisation's budget deputy",
+    description="The deputy must be an active employee of the organisation. A change counts for requests that still wait at the last step.",
+    responses={**ERRORS},
+)
+async def set_budget_deputy(
+    *, session: SessionDep, ctx: StoresContext, payload: BudgetDeputySet
+) -> Any:
+    deputy = await budget.set_deputy(session, ctx, payload.user_id)
+    await session.commit()
+    return deputy

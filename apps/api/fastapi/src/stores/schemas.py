@@ -1,11 +1,30 @@
 import uuid
 from datetime import date
+from enum import Enum
+from typing import Annotated, Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from src.models import BaseModel, UtcDateTime
 
-from .models import MovementKind, RequisitionStatus
+from .models import (
+    MAX_BUDGET_AMOUNT_MINOR,
+    BudgetBasis,
+    BudgetDecisionKind,
+    BudgetRequestStatus,
+    BudgetStep,
+    MovementKind,
+    RequisitionStatus,
+)
+
+
+class BudgetStepState(str, Enum):
+    PENDING = "pending"
+    WAITING = "waiting"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    RETURNED = "returned"
+    NOT_NEEDED = "not_needed"
 
 
 def _clean(value: str) -> str:
@@ -247,3 +266,183 @@ class StoresAccessPublic(BaseModel):
     can_request: bool
     can_approve: bool
     can_manage: bool
+    can_read_budget_requests: bool = False
+    can_write_budget_requests: bool = False
+    budget_steps_held: list[BudgetStep] = Field(
+        default_factory=list,
+        description="Approval steps of a budget request the caller may sign for at least one department",
+    )
+    is_budget_deputy: bool = False
+    can_receive_budget_requests: bool = False
+    can_manage_budget_deputy: bool = False
+
+
+# --- Budget requests -----------------------------------------------------------
+
+Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
+Amount = Annotated[int, Field(ge=0, le=MAX_BUDGET_AMOUNT_MINOR)]
+
+
+class BudgetRequestFields(BaseModel):
+    """What a person writes on a budget request. The organisation and department are
+    never sent: they come from the employment record of the person who asks."""
+
+    budget_year: int = Field(ge=2000, le=2200)
+    item: str = Field(max_length=200)
+    details: str | None = Field(default=None, max_length=1000)
+    budget_line: str | None = Field(default=None, max_length=100)
+    basis: BudgetBasis
+    replaces_item: str | None = Field(
+        default=None, max_length=200, description="What the item stands in for"
+    )
+    substitute_reason: str | None = Field(default=None, max_length=500)
+    currency: Currency = "XCD"
+    budgeted_amount_minor: Amount
+    requested_amount_minor: Amount
+
+    @field_validator("item")
+    @classmethod
+    def _item(cls, value: str) -> str:
+        return _clean(value)
+
+    @field_validator(
+        "details", "budget_line", "replaces_item", "substitute_reason", mode="before"
+    )
+    @classmethod
+    def _blank_is_none(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned or None
+
+    @model_validator(mode="after")
+    def _substitute(self) -> Self:
+        if self.basis is BudgetBasis.SUBSTITUTE:
+            if not self.replaces_item or not self.substitute_reason:
+                msg = "A substitute needs what it replaces and the reason"
+                raise ValueError(msg)
+        else:
+            self.replaces_item = None
+            self.substitute_reason = None
+        return self
+
+
+class BudgetRequestCreate(BudgetRequestFields):
+    """Saves a draft; sending it for decision is a separate step (``submit``)."""
+
+
+class BudgetRequestUpdate(BudgetRequestFields):
+    """Replaces the content of a draft."""
+
+
+class BudgetNote(BaseModel):
+    note: str = Field(max_length=500)
+
+    _strip = field_validator("note")(_clean)
+
+
+class BudgetApprove(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("note")
+    @classmethod
+    def _blank_is_none(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
+
+
+class BudgetReceive(BaseModel):
+    note: str | None = Field(
+        default=None,
+        max_length=100,
+        description="A note or the accounts office's own reference",
+    )
+
+    @field_validator("note")
+    @classmethod
+    def _blank_is_none(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
+
+
+class BudgetStepPublic(BaseModel):
+    """One approval step of the current round."""
+
+    step: BudgetStep
+    state: BudgetStepState
+    decided_by_user_id: uuid.UUID | None
+    decided_by_name: str | None
+    note: str | None
+    decided_at: UtcDateTime | None
+    by_deputy: bool = Field(
+        description="The organisation's deputy signs this step, not the usual holders"
+    )
+
+
+class BudgetDecisionPublic(BaseModel):
+    """A row of the decision history (every round)."""
+
+    id: uuid.UUID
+    round: int
+    step: BudgetStep
+    decision: BudgetDecisionKind
+    decided_by_user_id: uuid.UUID | None
+    decided_by_name: str | None
+    note: str | None
+    decided_at: UtcDateTime
+
+
+class BudgetRequestPublic(BaseModel):
+    id: uuid.UUID
+    number: int
+    reference: str
+    status: BudgetRequestStatus
+    round: int
+    organisation_id: str
+    department_id: str
+    department_name: str
+    requester_user_id: uuid.UUID
+    requester_name: str
+    budget_year: int
+    item: str
+    details: str | None
+    budget_line: str | None
+    basis: BudgetBasis
+    replaces_item: str | None
+    substitute_reason: str | None
+    currency: str
+    budgeted_amount_minor: int
+    requested_amount_minor: int
+    balance_minor: int = Field(description="Budgeted less requested; negative is over")
+    over_budget: bool
+    general_by_deputy: bool
+    steps: list[BudgetStepPublic]
+    decisions: list[BudgetDecisionPublic]
+    submitted_at: UtcDateTime | None
+    received_at: UtcDateTime | None
+    received_by_user_id: uuid.UUID | None
+    received_by_name: str | None
+    receipt_note: str | None
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    can_edit: bool
+    can_submit: bool
+    can_cancel: bool
+    can_decide: bool
+    can_receive: bool
+
+
+class BudgetRequestListPublic(BaseModel):
+    data: list[BudgetRequestPublic]
+    count: int
+    page: int
+    size: int
+
+
+class BudgetDeputySet(BaseModel):
+    user_id: uuid.UUID
+
+
+class BudgetDeputyPublic(BaseModel):
+    user_id: uuid.UUID | None
+    name: str | None
+    named_by_name: str | None
+    named_at: UtcDateTime | None

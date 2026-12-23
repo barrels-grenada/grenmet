@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GuidanceApiError,
   getLatestTafs,
@@ -7,6 +7,8 @@ import {
 } from "@/lib/api";
 import AviationPage from "./page";
 
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/api", () => {
   class GuidanceApiError extends Error {
     readonly status: number;
@@ -44,7 +46,14 @@ describe("aviation page", () => {
     vi.mocked(listMyOrganisations).mockResolvedValue([ORG]);
   });
 
-  it("renders each issued TAF in the official frame", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("refreshes issued TAFs and drops a cancelled product", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
     vi.mocked(getLatestTafs).mockResolvedValue({
       data: [
         {
@@ -57,13 +66,25 @@ describe("aviation page", () => {
         },
       ],
     });
-    render(await AviationPage(props));
+    const { rerender } = render(await AviationPage(props));
     expect(
       screen.getByRole("heading", { level: 2, name: "TAF TGPY" })
     ).toBeInTheDocument();
     expect(
       screen.getByText("Grenada Meteorological Service")
     ).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    vi.mocked(getLatestTafs).mockResolvedValue({ data: [] });
+    rerender(await AviationPage(props));
+    act(() => {
+      vi.advanceTimersByTime(15_000);
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("TAF TGPY")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(NONE_ISSUED);
   });
 
   it("shows the empty state", async () => {

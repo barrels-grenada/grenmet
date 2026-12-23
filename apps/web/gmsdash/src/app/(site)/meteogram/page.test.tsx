@@ -3,13 +3,15 @@ import type {
   GuidanceOrganisationPublic,
   MeteogramPublic,
 } from "@barrelsgd/api-client";
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getCatalogue, getMeteogram, listMyOrganisations } from "@/lib/api";
 import MeteogramPage from "./page";
 
 const RUN_TIME = /run of Thu 31 Dec, 14:00/u;
 
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/api", () => {
   class GuidanceApiError extends Error {
     readonly status: number;
@@ -107,6 +109,32 @@ describe("meteogram page values table", () => {
     vi.mocked(getMeteogram).mockReset();
     vi.mocked(listMyOrganisations).mockResolvedValue([ORGANISATION]);
     vi.mocked(getCatalogue).mockResolvedValue(CATALOGUE);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps an unsubmitted choice and focus across a refresh", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
+    vi.mocked(getCatalogue).mockResolvedValue({
+      ...CATALOGUE,
+      models: [...CATALOGUE.models, { key: "gfs", label: "GFS" }],
+    });
+    vi.mocked(getMeteogram).mockResolvedValue(meteogram(3, 1));
+    const { rerender } = render(await MeteogramPage(props));
+    const picker = screen.getByRole("combobox", { name: "Model" });
+    picker.focus();
+    fireEvent.change(picker, { target: { value: "gfs" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    rerender(await MeteogramPage(props));
+    expect(picker).toHaveFocus();
+    expect(picker).toHaveValue("gfs");
   });
 
   it("keeps zero apart from a missing value", async () => {

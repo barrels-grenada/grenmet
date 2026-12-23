@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TafList } from "@/components/taf-list";
+import { WeatherRefresh } from "@/components/weather-refresh";
 import {
   GuidanceApiError,
   getLatestTafs,
@@ -73,6 +74,7 @@ export default async function AviationPage({ searchParams }: PageProps) {
         The latest issued TAF for each aerodrome. Drafts and amendments still
         being prepared are never shown.
       </p>
+      <WeatherRefresh key={Date.now()} />
       {body}
     </div>
   );

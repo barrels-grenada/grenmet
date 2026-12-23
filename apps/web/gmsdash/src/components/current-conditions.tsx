@@ -1,8 +1,8 @@
-import { StatTile } from "@barrelsgd/admin-kit/components/stat-tile";
 import type { GmsProLatestMetar } from "@barrelsgd/api-client";
 import { Cloud, Eye, Plane, Wind } from "lucide-react";
 import { OfficialProduct } from "@/components/official-product";
 import { TAF_ISSUER } from "@/components/taf-list";
+import { WeatherTile, WeatherTiles } from "@/components/weather-tiles";
 import {
   ageMinutes,
   ageText,
@@ -67,31 +67,31 @@ export function CurrentConditions({
           </p>
         )
       )}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        <StatTile
+      <WeatherTiles>
+        <WeatherTile
           icon={<Plane />}
           label="Flight category"
           status={categoryText(category)}
           statusTone={needsAttention(category) ? "attention" : "neutral"}
           value={category ?? "No value"}
         />
-        <StatTile
+        <WeatherTile
           icon={<Wind />}
           label="Wind"
           status={gustText(metar.wind)}
           value={windText(metar.wind)}
         />
-        <StatTile
+        <WeatherTile
           icon={<Eye />}
           label="Visibility"
           value={visibilityText(metar.visibility_m)}
         />
-        <StatTile
+        <WeatherTile
           icon={<Cloud />}
           label="Ceiling"
           value={ceilingText(metar.ceiling_ft)}
         />
-      </div>
+      </WeatherTiles>
       <pre className="bg-muted overflow-x-auto rounded-md p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
         {metar.raw_text}
       </pre>

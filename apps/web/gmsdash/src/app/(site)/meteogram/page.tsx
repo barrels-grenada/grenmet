@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MeteogramPanel } from "@/components/meteogram-chart";
 import { ModelGuidance } from "@/components/model-guidance";
+import { WeatherRefresh } from "@/components/weather-refresh";
 import {
   GuidanceApiError,
   getCatalogue,
@@ -123,6 +124,7 @@ export default async function MeteogramPage({ searchParams }: PageProps) {
         {catalogue.disclaimer}
       </p>
       {picker}
+      <WeatherRefresh key={Date.now()} />
     </div>
   );
 

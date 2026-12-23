@@ -10,9 +10,14 @@ backend: `apps/api/fastapi/src/models_guidance/AGENTS.md`.
 
 ## What it is
 
-`@barrelsgd/web-gmsdash`, server-rendered pages (`/`, `/meteogram`, `/access`). Every page
-says it is raw model guidance and not an official GMS forecast. Data comes from FastAPI
-`/models/*`; access is the organisation's `gmsdash` entitlement, which GMS staff approve.
+`@barrelsgd/web-gmsdash` renders official products and raw model guidance
+separately on the server. For organisations with the `gmsdash` entitlement,
+the overview (`/`), `/aviation` and `/meteogram` refresh every minute while
+visible and on return to the tab. The page first asks `/api/refresh-check`,
+which answers 204, or 503 while the API is down. If that check fails, or no new
+page comes within 15 seconds, the old page stays with a notice that the weather
+and observation ages may be out of date, and it tries again a minute later.
+The access form (`/access`) does not refresh. GMS staff approve access.
 
 ## Where it runs
 

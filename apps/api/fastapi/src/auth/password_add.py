@@ -124,7 +124,13 @@ async def _locked_checks(
     if has_usable_password(user):
         raise AppException(HAS_PASSWORD_MESSAGE, 400)
     login_session = await _login_session(session, token)
-    if login_session is None or login_session.user_id != user.id:
+    if (
+        login_session is None
+        or login_session.user_id != user.id
+        # Signed out, revoked or run out meanwhile (the breach check pauses the request).
+        or login_session.revoked_at is not None
+        or login_session.expires_at <= utc_now()
+    ):
         raise AppException("Sign in again", 401)
     if user.totp_enabled and login_session.mfa_verified_at is None:
         raise AppException(TWO_STEP_REQUIRED_MESSAGE, 403)

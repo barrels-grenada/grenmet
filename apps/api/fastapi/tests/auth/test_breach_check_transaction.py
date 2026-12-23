@@ -314,3 +314,101 @@ async def _code_only_session(db: AsyncSession) -> tuple[User, dict[str, str]]:
         db_session=db_session,
     )
     return user, {"Authorization": f"Bearer {token}"}
+
+
+async def _change_hash_elsewhere(user_id: uuid.UUID, password: str) -> None:
+    from src.auth.utils import get_password_hash_async
+
+    async with async_session_factory() as second:
+        row = (await second.scalars(select(User).where(User.id == user_id))).one()
+        row.hashed_password = await get_password_hash_async(password)
+        await second.commit()
+
+
+@pytest.mark.usefixtures("skip_freshness_gate")
+async def test_a_password_changed_during_the_pause_is_not_overwritten(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The old password was checked, then the outside question ran; another request
+    changed the password meanwhile. This one is refused (409) and theirs stands."""
+    from src.auth.utils import verify_password
+
+    user = await make_user(db_async, password=CURRENT)
+    other = "set-by-another-request-9"
+
+    class _Transport(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, _request: httpx.Request) -> httpx.Response:
+            await _change_hash_elsewhere(user.id, other)
+            return httpx.Response(200, text="")
+
+    monkeypatch.setattr(auth_settings, "BREACH_CHECK_ENABLED", True)
+    monkeypatch.setattr(breached_passwords, "_transport", _Transport())
+    response = await async_client.patch(
+        "/api/v1/auth/users/me/password",
+        headers=_headers(user.id),
+        json={"current_password": CURRENT, "new_password": CLEAN},
+    )
+    assert response.status_code == 409, response.text
+    assert "changed meanwhile" in response.json()["detail"]
+    await db_async.refresh(user)
+    assert verify_password(other, user.hashed_password)
+
+
+async def test_one_reset_link_cannot_win_twice(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The link is spent in the transaction that writes the password: of two requests
+    with one link, one succeeds and the other is told the link is used up."""
+    import asyncio
+
+    user = await make_user(db_async)
+    token = await modern_service.issue(
+        db_async, "password-reset", user_id=user.id, data={"email": user.email}
+    )
+    await db_async.commit()
+    first, second = await asyncio.gather(
+        *(
+            async_client.post(
+                "/api/v1/auth/password/reset",
+                json={"token": token, "new_password": f"{CLEAN}-{n}"},
+            )
+            for n in range(2)
+        )
+    )
+    assert sorted([first.status_code, second.status_code]) == [200, 400]
+
+
+async def test_a_session_revoked_during_the_pause_cannot_add_the_password(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.auth.models import Session as LoginSession
+    from src.utils.datetime import utc_now
+
+    user, headers = await _code_only_session(db_async)
+    login_id = (
+        await db_async.scalars(
+            select(LoginSession.id).where(LoginSession.user_id == user.id)
+        )
+    ).one()
+
+    class _Transport(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, _request: httpx.Request) -> httpx.Response:
+            async with async_session_factory() as second:
+                row = await second.get(LoginSession, login_id)
+                assert row is not None
+                row.revoked_at = utc_now()
+                await second.commit()
+            return httpx.Response(200, text="")
+
+    monkeypatch.setattr(auth_settings, "BREACH_CHECK_ENABLED", True)
+    monkeypatch.setattr(breached_passwords, "_transport", _Transport())
+    response = await async_client.post(
+        "/api/v1/auth/users/me/password", json={"new_password": CLEAN}, headers=headers
+    )
+    assert response.status_code == 401, response.text
+    await db_async.refresh(user)
+    assert user.password_setup_pending is True

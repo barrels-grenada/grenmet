@@ -765,7 +765,13 @@ async def update_password(
             )
     elif await verify_password_async(new_password, user.hashed_password):
         raise AppException("New password must be different from current password", 400)
+    checked = user.hashed_password
     await breached_passwords.refuse_if_breached(new_password, session=session)
+    # The outside question ended the transaction: lock the account and read it again.
+    # The password that was checked must still be the stored one (#2842).
+    await session.refresh(user, with_for_update=True)
+    if user.hashed_password != checked:
+        raise AppException("Your password was changed meanwhile. Sign in again.", 409)
     await set_password(
         session=session,
         user=user,

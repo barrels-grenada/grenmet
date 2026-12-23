@@ -8,15 +8,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
-from uuid import NAMESPACE_URL, UUID, uuid5
+from uuid import UUID
 
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
-
-def identifier(kind: str, key: str) -> UUID:
-    return uuid5(NAMESPACE_URL, f"grenmet:wxwatch:{kind}:{key}")
+from src.archive_identity import identifier
 
 
 def product_identity(row: dict[str, Any]) -> tuple[str, str, str | None]:

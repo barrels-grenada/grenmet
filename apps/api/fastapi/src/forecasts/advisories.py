@@ -73,10 +73,12 @@ def _colour(value: str) -> str:
 
 
 async def _cap_items(
-    session: AsyncSession, until: datetime | None = None
+    session: AsyncSession,
+    until: datetime | None = None,
+    at: datetime | None = None,
 ) -> list[dict[str, str]]:
     items = []
-    for alert in await advisory_sources.active_warnings(session, until):
+    for alert in await advisory_sources.active_warnings(session, until, at):
         awareness = alert.parameters.get("awareness_level", "").split(";")
         product = alert.parameters.get("GMS:product") or "Alert"
         items.append(
@@ -95,6 +97,7 @@ async def _cap_items(
                 "identifier": alert.identifier,
                 "areas": ", ".join(alert.areas),
                 "issuedAt": _iso(alert.sent),
+                **({"otherParts": alert.other_parts} if alert.other_parts else {}),
                 "sectors": ",".join(
                     parse_sectors(alert.parameters.get(SECTORS_PARAMETER))
                 ),
@@ -134,13 +137,15 @@ async def _bulletin_items(session: AsyncSession) -> list[dict[str, str]]:
 
 
 async def snapshot(
-    cap_session: AsyncSession | None, weather_session: AsyncSession | None
+    cap_session: AsyncSession | None,
+    weather_session: AsyncSession | None,
+    at: datetime | None = None,
 ) -> str:
     """JSON summary; `complete` is false when a source could not be read."""
     items: list[dict[str, str]] = []
     complete = True
     for loader, session in (
-        (_cap_items, cap_session),
+        (partial(_cap_items, at=at), cap_session),
         (_bulletin_items, weather_session),
     ):
         if session is None:
@@ -161,11 +166,13 @@ async def snapshot(
     # the advisory places.
     in_force = [item for item in items if not is_all_clear(item)]
     all_clear = [item for item in items if is_all_clear(item)]
+    omitted = max(0, len(in_force) - ITEM_LIMIT)
     return json.dumps(
         {
             "capturedAt": datetime.now(UTC).isoformat(),
             "complete": complete,
             "items": in_force[:ITEM_LIMIT] + all_clear[:ITEM_LIMIT],
+            **({"omitted": omitted} if omitted else {}),
         },
         ensure_ascii=False,
     )

@@ -34,10 +34,13 @@ class ActiveWarning:
     parameters: dict[str, str] = field(default_factory=dict)
     #: ``areaDesc`` of every area of that info block.
     areas: tuple[str, ...] = ()
+    #: The warning's other parts that are not over: "now" when one has started,
+    #: "later" when none has, "" when there is none.
+    other_parts: str = ""
 
 
 ActiveWarningSource = Callable[
-    [AsyncSession, datetime | None], Awaitable[list[ActiveWarning]]
+    [AsyncSession, datetime | None, datetime | None], Awaitable[list[ActiveWarning]]
 ]
 
 _source: ActiveWarningSource | None = None
@@ -52,7 +55,12 @@ def register_source(source: ActiveWarningSource) -> None:
 
 
 async def active_warnings(
-    session: AsyncSession, until: datetime | None = None
+    session: AsyncSession,
+    until: datetime | None = None,
+    at: datetime | None = None,
 ) -> list[ActiveWarning]:
-    """The warnings in force or to come; with ``until``, those that begin by then."""
-    return [] if _source is None else await _source(session, until)
+    """The warnings in force or to come; with ``until``, those that begin by then.
+
+    ``at`` is when the product is issued: a part over by then is not chosen.
+    """
+    return [] if _source is None else await _source(session, until, at)

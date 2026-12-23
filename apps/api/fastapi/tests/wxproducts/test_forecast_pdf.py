@@ -225,7 +225,7 @@ def test_only_all_clear_reads_as_nothing_in_force():
     html = (
         forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
     )
-    assert html.count("No warning in force") == 3
+    assert html.count("No warning in force") == 1
     assert "hazard-item" not in html
     assert "All clear (information): Marine bulletin" in html
 

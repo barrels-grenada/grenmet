@@ -24,7 +24,7 @@ from src.product_presentation import conditions as _conditions
 from src.product_presentation import weather_text
 from src.product_values import optional_number, period_values
 from src.sectors import SECTORS, parse_sectors
-from src.sheet_format import clock, moment
+from src.sheet_format import clock, moment, period_end
 from src.sheet_format import local as _local
 from src.sheet_format import span_text as _span_text
 from src.sheet_format import when as _when
@@ -155,9 +155,9 @@ def _grenada(value: str) -> datetime | None:
 def warning_period(start: str, end: str) -> str:
     """ "From ... until ..." in the words every sheet uses for a warning's period."""
     begins, ends = _grenada(start), _grenada(end)
-    until = moment(ends) if ends else "further notice"
+    until = period_end(ends) if ends else "further notice"
     if begins:
-        return f"From {moment(begins)} until {until}"
+        return f"From {period_end(begins, starting=True)} until {until}"
     return f"Until {until}"
 
 
@@ -341,7 +341,7 @@ def _hazard_row(title: str) -> str:
     return ""
 
 
-def _sheet_item(item: dict[str, str], issued: datetime | None) -> dict[str, Any]:
+def _sheet_item(item: dict[str, str], as_of: datetime | None) -> dict[str, Any]:
     begins = _grenada(item.get("validFrom", ""))
     sent = _grenada(item.get("issuedAt", ""))
     title, product = str(item.get("title", "")), str(item.get("product", ""))
@@ -351,7 +351,9 @@ def _sheet_item(item: dict[str, str], issued: datetime | None) -> dict[str, Any]
         "heading": title,
         "level": LEVELS.get(item.get("colour", ""), "Level not given"),
         "period": warning_period(item.get("validFrom", ""), item.get("validTo", "")),
-        "starts_later": bool(issued and begins and begins > issued),
+        # Not said while another part of the same warning is already in force.
+        "starts_later": bool(as_of and begins and begins > as_of)
+        and item.get("otherParts") != "now",
         "sent": moment(sent) if sent else "",
         "clipped": any(
             str(item.get(key, "")).endswith("…") for key in ("impacts", "response")
@@ -359,9 +361,9 @@ def _sheet_item(item: dict[str, str], issued: datetime | None) -> dict[str, Any]
     }
 
 
-def _ended(item: dict[str, str], issued: datetime | None) -> bool:
+def _ended(item: dict[str, str], as_of: datetime | None) -> bool:
     ends = _grenada(item.get("validTo", ""))
-    return bool(issued and ends and ends <= issued)
+    return bool(as_of and ends and ends <= as_of)
 
 
 def _advisory_context(
@@ -369,16 +371,25 @@ def _advisory_context(
 ) -> dict[str, Any]:
     """The imported alerts and warnings in force, as the sheets print them."""
     snapshot = advisory_snapshot.parse(values.get("advisories", ""))
-    issued = _grenada(values.get("issuedAt", ""))
+    # An issue made again keeps its scheduled hour, so "over" and "later" are
+    # measured from the capture when that came after it.
+    times = [
+        _grenada(str(value))
+        for value in (values.get("issuedAt"), snapshot.get("capturedAt"))
+        if value
+    ]
+    as_of = max((time for time in times if time), default=None)
     items = [
-        _sheet_item(item, issued)
+        _sheet_item(item, as_of)
         for item in snapshot.get("items", [])
-        # One that was over when the sheet was issued is not in force.
-        if isinstance(item, dict) and not _ended(item, issued)
+        # One that was over by then is not in force.
+        if isinstance(item, dict) and not _ended(item, as_of)
     ]
     # An All clear is information: a short line, not plotted or carded, and
     # never counted toward the advisory limit (older snapshots may hold one).
     in_force = [item for item in items if not advisory_snapshot.is_all_clear(item)]
+    omitted = int(snapshot.get("omitted") or 0)
+    omitted += max(0, len(in_force) - advisory_snapshot.ITEM_LIMIT)
     in_force = in_force[: advisory_snapshot.ITEM_LIMIT]
     all_clear = [item for item in items if advisory_snapshot.is_all_clear(item)]
     captured, complete = bool(snapshot), bool(snapshot.get("complete", True))
@@ -390,8 +401,9 @@ def _advisory_context(
     rows: list[dict[str, Any]] = [
         {"name": HAZARD_ROWS[row], "items": found.pop(row, [])} for row in order
     ] + [{"name": name, "items": group} for name, group in found.items()]
-    # "No warning" is only ever said when every source was read at issue.
-    rows = [row for row in rows if row["items"] or (captured and complete)]
+    # A row is only for alerts: the words of a title do not tell which hazards
+    # have none, so no row ever says that of itself.
+    rows = [row for row in rows if row["items"]]
     numbered = [item for row in rows for item in row["items"]]
     for number, item in enumerate(numbered, start=1):
         item["number"] = number
@@ -400,6 +412,9 @@ def _advisory_context(
         # snapshot cannot be read): the sheet must not say "none in force".
         "captured": captured,
         "complete": complete,
+        # Only of an empty list read in full.
+        "none_in_force": captured and complete and not numbered and not omitted,
+        "omitted": omitted,
         "advisories": numbered,
         "all_clear": all_clear[: advisory_snapshot.ITEM_LIMIT],
         "hazards": rows,
@@ -601,6 +616,9 @@ def small_craft_statement(imported: dict[str, Any]) -> str:
         )
     if not imported["complete"]:
         return "Small craft: some warning sources were unavailable; check weather.gd."
+    # A title without those words can still be a danger at sea.
+    if not imported["none_in_force"]:
+        return "Small craft: check the alerts above and at weather.gd."
     return "No small craft advisory is in force."
 
 

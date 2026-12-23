@@ -11,7 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import advisory_sources
 from src.advisory_sources import ActiveWarning
 from src.cap.common import _as_naive
-from src.cap.leading import has_ended, is_all_clear, part_to_tell
+from src.cap.leading import (
+    has_ended,
+    has_started,
+    is_all_clear,
+    other_parts,
+    part_to_tell,
+)
 from src.cap.schemas import CapInfoPublic
 from src.utils.datetime import utc_now
 
@@ -22,11 +28,16 @@ def _begins_by(info: CapInfoPublic, until: datetime | None) -> bool:
 
 
 async def active_warnings(
-    session: AsyncSession, until: datetime | None = None
+    session: AsyncSession,
+    until: datetime | None = None,
+    at: datetime | None = None,
 ) -> list[ActiveWarning]:
     from . import public_queries
 
-    now = utc_now()
+    # The later of the capture and the issue: a part over by then is not chosen,
+    # so it cannot take a warning that another part keeps in force off the sheet.
+    now = _as_naive(utc_now())
+    instant = max(now, _as_naive(at)) if at else now
     alerts = await public_queries.public_latest_active(session=session)
     warnings = []
     for alert in alerts.data:
@@ -37,12 +48,13 @@ async def active_warnings(
             info
             for info in alert.info
             if _begins_by(info, until)
-            and not has_ended(info, now)
+            and not has_ended(info, instant)
             and not is_all_clear(info)
         ]
-        info = part_to_tell(warns, now)
+        info = part_to_tell(warns, instant)
         if info is None:
             continue
+        others = other_parts(warns, info, instant)
         parameters: dict[str, str] = {}
         for parameter in info.parameters:
             parameters.setdefault(parameter.value_name, str(parameter.value))
@@ -60,6 +72,11 @@ async def active_warnings(
                 expires=info.expires,
                 parameters=parameters,
                 areas=tuple(area.area_desc for area in info.areas),
+                other_parts=""
+                if not others
+                else "now"
+                if any(has_started(other, instant) for other in others)
+                else "later",
             )
         )
     return warnings

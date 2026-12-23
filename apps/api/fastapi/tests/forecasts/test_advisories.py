@@ -109,3 +109,42 @@ async def test_snapshot_keeps_all_clear_out_of_the_advisory_limit(monkeypatch):
 async def test_snapshot_marks_missing_sources_incomplete():
     data = json.loads(await advisories.snapshot(None, None))
     assert data == data | {"complete": False, "items": []}
+
+
+async def test_snapshot_counts_what_it_leaves_out(monkeypatch):
+    def warning(number):
+        return ActiveWarning(
+            identifier=f"gms-{number}",
+            sent=datetime(2026, 9, 24, 9, tzinfo=UTC),
+            event="Heavy rain",
+            certainty="Likely",
+            severity="Moderate",
+            description=None,
+            instruction=None,
+            onset=None,
+            effective=None,
+            expires=None,
+            other_parts="later",
+        )
+
+    asked = []
+
+    async def active(*args):
+        asked.append(args[2])
+        return [warning(n) for n in range(advisory_snapshot.ITEM_LIMIT + 2)]
+
+    async def published(*_):
+        return []
+
+    monkeypatch.setattr(advisory_sources, "active_warnings", active)
+    monkeypatch.setattr(advisories.published_products, "list_current", published)
+    session = cast("AsyncSession", SimpleNamespace(in_transaction=lambda: False))
+    issue = datetime(2026, 9, 24, 11, tzinfo=UTC)
+    stored = await advisories.snapshot(session, session, issue)
+    data = json.loads(stored)
+    assert asked == [issue]
+    assert (len(data["items"]), data["omitted"]) == (advisory_snapshot.ITEM_LIMIT, 2)
+    assert data["items"][0]["otherParts"] == "later"
+    public = json.loads(advisory_snapshot.public(stored))
+    assert "omitted" not in public
+    assert "otherParts" not in public["items"][0]

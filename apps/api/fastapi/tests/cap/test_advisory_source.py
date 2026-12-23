@@ -151,3 +151,60 @@ def test_a_second_source_is_refused(monkeypatch):
 
     with pytest.raises(ValueError, match="already"):
         advisory_sources.register_source(other)
+
+
+@pytest.mark.parametrize(
+    ("second_start", "expected"), [(None, "now"), (10, "later")], ids=["now", "later"]
+)
+async def test_a_part_that_outlasts_the_strongest_keeps_the_warning_listed(
+    monkeypatch, second_start, expected
+):
+    """Saved before the issue hour: the strongest part is over by the issue."""
+    now = datetime.now(UTC)
+    issue = now + timedelta(hours=2)
+    red = _info("en", "Red part", severity="Extreme", expires=now + timedelta(hours=1))
+    yellow = _info(
+        "en",
+        "Yellow part",
+        sequence=1,
+        severity="Moderate",
+        expires=now + timedelta(hours=20),
+    )
+    other = _info(
+        "en",
+        "Third part",
+        sequence=2,
+        severity="Minor",
+        onset=now + timedelta(hours=second_start) if second_start else None,
+        expires=now + timedelta(hours=20),
+    )
+    other.effective = other.onset
+
+    async def latest(**_):
+        return SimpleNamespace(
+            data=[
+                SimpleNamespace(
+                    identifier="gms-1", sent=SENT, info=[red, yellow, other]
+                )
+            ]
+        )
+
+    monkeypatch.setattr(public_queries, "public_latest_active", latest)
+    [warning] = await advisory_source.active_warnings(SESSION, None, issue)
+    assert warning.event == "Yellow part"
+    assert warning.other_parts == expected
+    [sooner] = await advisory_source.active_warnings(SESSION)
+    assert sooner.event == "Red part"
+
+
+async def test_a_warning_of_one_part_has_no_other_parts(monkeypatch):
+    async def latest(**_):
+        return SimpleNamespace(
+            data=[
+                SimpleNamespace(identifier="gms-1", sent=SENT, info=[_info("en", "A")])
+            ]
+        )
+
+    monkeypatch.setattr(public_queries, "public_latest_active", latest)
+    [warning] = await advisory_source.active_warnings(SESSION)
+    assert warning.other_parts == ""

@@ -179,7 +179,7 @@ def context(items: list[dict[str, str]] | None, *, complete: bool = True):
             "From 6:00 p.m., Thu 24 Sep until 8:00 a.m., Fri 25 Sep",
         ),
         ("2026-09-24T18:00", "", "From 6:00 p.m., Thu 24 Sep until further notice"),
-        ("", "2026-09-25T00:00", "Until 12:00 midnight, Fri 25 Sep"),
+        ("", "2026-09-25T00:00", "Until 12:00 midnight at the end of Thu 24 Sep"),
         ("", "", "Until further notice"),
     ],
 )
@@ -205,14 +205,14 @@ def test_rows_group_the_alerts_and_number_them_like_the_matrix():
         row["name"]: [item["number"] for item in row["items"]]
         for row in result["hazards"]
     }
-    assert rows == {"Rain and weather": [1], "Wind": [], "Sea": [2], "Heat": [3]}
+    assert rows == {"Rain and weather": [1], "Sea": [2], "Heat": [3]}
     marks = [m for line in result["matrix"] for cell in line for m in cell["marks"]]
     assert sorted(marks) == [1, 2, 3]
 
 
 def test_no_warning_is_said_only_when_every_source_was_read():
     none = printed(render("morning", sheet_values("morning", long=False, items=[])))
-    assert none.count("No warning in force") == 3
+    assert none.count("No warning in force") == 1
     base = sheet_values("morning", long=False, items=[])
     for advisories in ("", captured([], complete=False), "not json"):
         text = printed(render("morning", base | {"advisories": advisories}))

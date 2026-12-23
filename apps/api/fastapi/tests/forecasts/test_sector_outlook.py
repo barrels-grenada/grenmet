@@ -134,7 +134,8 @@ async def test_window_covers_today_through_the_requested_days(monkeypatch):
 async def test_the_outlook_asks_only_for_what_begins_within_its_days(monkeypatch):
     asked = []
 
-    async def active(_session, until=None):
+    async def active(_session, until, at):
+        assert at is None
         asked.append(until)
         return []
 

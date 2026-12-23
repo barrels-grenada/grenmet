@@ -67,6 +67,7 @@ main { padding: 0 12mm; }
 
 .hazard-item, .hazard-none { display: grid; grid-template-columns: 4mm 33mm 1fr; column-gap: 2.5mm; padding: 1.6mm 0; border-top: 0.3mm solid var(--gm-border); }
 .hazard-item { break-inside: avoid; }
+.hazard-none { display: block; padding-left: 6.5mm; }
 .hazards > :first-child { border-top: 0; padding-top: 0; }
 .hazard-none h3 { grid-column: 2; }
 .hz-name .chip { align-self: start; }

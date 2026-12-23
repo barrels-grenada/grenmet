@@ -4,7 +4,7 @@ Sheets print the 12-hour clock ("6:00 p.m., Wed 23 Dec").
 """
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 
 def local(value: str) -> datetime | None:
@@ -49,3 +49,12 @@ def span_text(start: str, end: str) -> str:
     if not (a and b):
         return "—"
     return f"{moment(a)} to {moment(b)}"
+
+
+def period_end(value: datetime, *, starting: bool = False) -> str:
+    """A moment that bounds a period: midnight says which day it belongs to."""
+    if value.hour or value.minute:
+        return moment(value)
+    if starting:
+        return f"12:00 midnight at the start of {value:%a %-d %b}"
+    return f"12:00 midnight at the end of {value - timedelta(days=1):%a %-d %b}"

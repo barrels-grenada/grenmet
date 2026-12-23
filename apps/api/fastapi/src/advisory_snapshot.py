@@ -12,6 +12,7 @@ forecast is saved without an `advisories` value, like one saved before it existe
 
 import json
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,10 +21,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 ITEM_LIMIT = 8
 
 #: Item keys the sheets print that public product responses do not carry.
-SHEET_ONLY_KEYS = ("areas", "issuedAt")
+SHEET_ONLY_KEYS = ("areas", "issuedAt", "otherParts")
 
-#: ``(CAP session, weather session)`` to the JSON summary.
-CaptureSource = Callable[[AsyncSession | None, AsyncSession | None], Awaitable[str]]
+#: ``(CAP session, weather session, time of issue)`` to the JSON summary.
+CaptureSource = Callable[
+    [AsyncSession | None, AsyncSession | None, datetime | None], Awaitable[str]
+]
 
 _capture: CaptureSource | None = None
 
@@ -37,12 +40,14 @@ def register_capture(capture: CaptureSource) -> None:
 
 
 async def capture(
-    cap_session: AsyncSession | None, weather_session: AsyncSession | None
+    cap_session: AsyncSession | None,
+    weather_session: AsyncSession | None,
+    at: datetime | None = None,
 ) -> str | None:
     """The JSON snapshot of what is in force, or None with no capture registered."""
     if _capture is None:
         return None
-    return await _capture(cap_session, weather_session)
+    return await _capture(cap_session, weather_session, at)
 
 
 def is_all_clear(item: dict[str, Any]) -> bool:
@@ -69,7 +74,10 @@ def public(value: str) -> str:
     """The stored snapshot as public responses give it: without the sheet keys."""
     data = parse(value)
     items = [item for item in data.get("items", []) if isinstance(item, dict)]
-    if not any(key in item for item in items for key in SHEET_ONLY_KEYS):
+    omitted = data.pop("omitted", None)
+    if omitted is None and not any(
+        key in item for item in items for key in SHEET_ONLY_KEYS
+    ):
         return value
     data["items"] = [
         {k: v for k, v in item.items() if k not in SHEET_ONLY_KEYS} for item in items

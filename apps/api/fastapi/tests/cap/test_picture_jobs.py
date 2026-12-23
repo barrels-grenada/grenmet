@@ -150,6 +150,11 @@ async def test_update_redraws_the_replaced_card(
 
     _, redraw = await _jobs(db_async, alert.id, "publish.social_image")
     (news,) = await _jobs(db_async, draft.id, "publish.social_image")
+    assert redraw.payload["standing"] == "replaced"
+    # Neither job for the replaced warning has recorded a successful write.
+    assert await pictures.known_out_of_date(
+        session=db_async, alert_id=alert.id, kind=first.kind
+    )
     for job in (news, redraw, first):
         assert (await _run(db_async, job)).status == CapJobStatus.SUCCEEDED
 

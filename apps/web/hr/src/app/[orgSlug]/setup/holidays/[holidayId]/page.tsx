@@ -60,7 +60,10 @@ export default async function SetupHolidayPage({
   } else if (holiday) {
     body = (
       <>
-        <SharedCatalogueNote noun="Holidays" />
+        <SharedCatalogueNote
+          noun="Holidays"
+          permission="roster.holidays.manage"
+        />
         <HolidayForm holiday={holiday} orgSlug={organisation.slug} />
       </>
     );

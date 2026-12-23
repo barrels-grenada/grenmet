@@ -1,16 +1,18 @@
 import { PageHeader } from "@/components/page-header";
+import { NO_SMALL_CRAFT_WARNING } from "@/components/pages/alert-groups";
 import { Checklist } from "@/components/pages/checklist";
 import { ExerciseBanner } from "@/components/pages/exercise-banner";
 import { LiveAlertGroups } from "@/components/pages/live-alert-groups";
 import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
+import { PublishedProducts } from "@/components/pages/published-products";
 import { fetchActiveAlerts } from "@/lib/cap";
 import { fetchEventIcons } from "@/lib/event-icons";
 
 export const metadata = {
-  title: "Small craft advisories",
+  title: "Small craft alerts and warnings",
   description:
-    "Advisories for small vessels operating in Grenada waters, and what they ask of you.",
+    "Marine alerts and warnings for small vessels in Grenada waters, and what they ask of you.",
 };
 
 export default async function SmallCraftPage() {
@@ -21,26 +23,32 @@ export default async function SmallCraftPage() {
   return (
     <>
       <PageHeader
-        description="Advisories for small vessels in Grenada waters."
-        title="Small craft advisories"
+        description="Marine alerts and warnings for small vessels in Grenada waters."
+        title="Small craft alerts and warnings"
       />
       <ExerciseBanner result={alerts} />
-      <PageSection heading="In effect now">
+      <PageSection heading="Warnings in effect now">
         <LiveAlertGroups
-          emptyLabel="No small craft advisory is in effect for Grenada waters."
+          emptyLabel={NO_SMALL_CRAFT_WARNING}
           only={["Marine / Small Craft"]}
           result={alerts}
+        />
+      </PageSection>
+      <PageSection heading="GMS alerts (green level)">
+        <PublishedProducts
+          emptyNotice="No green marine alert is in effect."
+          kinds={["marine"]}
         />
       </PageSection>
       <PageSection heading="What counts as a small craft">
         <Prose
           paragraphs={[
             "There is no single length that defines a small craft. It depends on the vessel, its freeboard, its engine and the experience of whoever is aboard. An open fishing pirogue and a well-found 40-foot yacht face very different conditions in the same 2-metre sea.",
-            "The advisory tells you the conditions. Judging whether your vessel and crew can handle them is yours to make.",
+            "An alert or warning tells you the conditions. Judging whether your vessel and crew can handle them is yours to make.",
           ]}
         />
       </PageSection>
-      <PageSection heading="When an advisory is in effect">
+      <PageSection heading="When a marine alert or warning is in effect">
         <Checklist
           items={[
             "Consider postponing the trip, particularly a crossing to Carriacou or Petite Martinique.",

@@ -5,10 +5,11 @@ import type {
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { FlashNotice } from "@/components/flash-notice";
 import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
 import { HANDOVER_CONFLICTS, loadHandover } from "@/lib/handover";
-import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -180,7 +181,7 @@ export default async function HandoverPage({
 }) {
   const { org, id } = await params;
   const here = `/${org}/log/handovers/${id}`;
-  const flash = (await cookies()).get(FLASH_COOKIE)?.value;
+  const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
   const result = await loadHandover(session.accessToken, org, id);
   if (result.kind === "signed-out")
@@ -207,6 +208,7 @@ export default async function HandoverPage({
         org={org}
         title="Shift handover"
       >
+        <FlashNotice notice={notice} />
         <p role="alert">
           {result.kind === "no-access"
             ? "The ops log is not switched on for this organisation, or your role does not include it."
@@ -235,14 +237,7 @@ export default async function HandoverPage({
           Download PDF
         </a>
       </div>
-      {notice ? (
-        <p
-          className={`rounded-md border px-4 py-2 text-sm ${notice.good ? "border-primary" : "border-destructive"}`}
-          role={notice.good ? "status" : "alert"}
-        >
-          {notice.text}
-        </p>
-      ) : null}
+      <FlashNotice notice={notice} />
       <div>
         <h1 className="text-xl font-semibold">{handover.log_name}</h1>
         <p className="text-muted-foreground text-sm">

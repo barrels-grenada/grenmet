@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/page-header";
-import { ImageryFrame } from "@/components/pages/imagery-frame";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
 import { Prose } from "@/components/pages/prose";
@@ -17,13 +16,7 @@ export default function AnalysesPage() {
         description="The features driving today's weather, drawn by the forecaster."
         title="Surface analyses"
       />
-      <PlaceholderNotice product="The analysis charts on this page" />
-      <PageSection>
-        <ImageryFrame
-          caption="Latest surface analysis — chart source not yet connected"
-          label="Analysed surface charts will appear here once a source is connected."
-        />
-      </PageSection>
+      <PlaceholderNotice product="The analysis charts" />
       <PageSection heading="What an analysis shows">
         <Prose
           paragraphs={[

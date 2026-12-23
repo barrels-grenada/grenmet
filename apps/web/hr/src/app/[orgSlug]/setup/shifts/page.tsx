@@ -21,7 +21,8 @@ interface ShiftsProps {
 /**
  * Shift types at `/<orgSlug>/setup/shifts`: the shared catalogue rosters pick
  * from, retired ones included, and a form to add one. The API decides who may
- * read and change it (`roster.manage`).
+ * read it (`roster.manage` or `roster.shift_types.manage`) and change it (the
+ * second, held without a scope).
  */
 export default async function SetupShiftsPage({ params }: ShiftsProps) {
   const { orgSlug } = await params;
@@ -45,7 +46,10 @@ export default async function SetupShiftsPage({ params }: ShiftsProps) {
       </MyScreenHeader>
       {load.ok ? (
         <>
-          <SharedCatalogueNote noun="Shift types" />
+          <SharedCatalogueNote
+            noun="Shift types"
+            permission="roster.shift_types.manage"
+          />
           <ShiftForm orgSlug={organisation.slug} />
           {load.shifts.length === 0 ? (
             <p className="text-muted-foreground">No shift types yet.</p>

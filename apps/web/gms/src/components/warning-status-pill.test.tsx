@@ -123,3 +123,23 @@ it.each([
     expect(classList.contains("xl:max-w-60")).toBe(wraps);
   }
 );
+
+it("shows the red level on two lines, at the size of the milder levels", () => {
+  const [group] = ACTIVE.status === "ok" ? ACTIVE.groups : [];
+  const [alert] = group?.alerts ?? [];
+  if (!(group && alert)) throw new Error("no alert to work with");
+  const red: AlertsResult = {
+    activeCount: 1,
+    groups: [{ ...group, alerts: [{ ...alert, severity: "Extreme" }] }],
+    status: "ok",
+  };
+  render(<WarningStatusPill alerts={red} wordsFrom="xl" />);
+  const { classList } = screen.getByRole("link", {
+    name: "Take action now · 1 active",
+  });
+  expect(classList.contains("xl:max-w-60")).toBe(true);
+  // No text size of its own: it keeps the size of the short words.
+  expect([...classList].filter((name) => name.startsWith("xl:text-"))).toEqual([
+    "xl:text-balance",
+  ]);
+});

@@ -45,7 +45,7 @@ export default function WarningLevelsPage() {
             ["Green", "No protective action needed now"],
             ["Yellow", "Be aware"],
             ["Orange", "Be prepared"],
-            ["Red", "Take action"],
+            ["Red", "Take action now"],
           ]}
         />
       </PageSection>

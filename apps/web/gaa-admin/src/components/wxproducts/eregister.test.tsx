@@ -1206,6 +1206,33 @@ it("Save draft after an unclear accept refuses to save while the register cannot
   expect(mocks.accept).toHaveBeenCalledTimes(1);
 });
 
+it("takes no edit while it asks the register about an approval without an answer", async () => {
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockRejectedValue(new Error("network"));
+  await openEntryForm();
+  approve();
+  await screen.findByText(UNCONFIRMED);
+
+  let answer: (value: object) => void = () => undefined;
+  mocks.list.mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    })
+  );
+  clickButton("Save draft");
+  await waitFor(() => expect(isEnabled("Saving…")).toBe(false));
+  const metar = screen.getByLabelText(
+    "METAR or SPECI as sent"
+  ) as HTMLInputElement;
+  expect(metar.disabled).toBe(true);
+
+  answer({ error: { detail: "down" } });
+  await waitFor(() => expect(isEnabled("Save draft")).toBe(true));
+  expect(metar.disabled).toBe(false);
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+});
+
 it("Save draft after an unclear accept, once the register holds it approved, does not correct it", async () => {
   checked([]);
   mocks.create.mockResolvedValue({ data: SAVED });
@@ -1677,6 +1704,14 @@ describe("a new observation", () => {
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
     expect(mocks.create).toHaveBeenCalledTimes(2);
     expect(mocks.correct).not.toHaveBeenCalled();
+  });
+
+  it("no longer says that the draft is saved after a later edit", async () => {
+    await keyAir();
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "285" } });
+    expect(screen.queryByText(DRAFT_SAVED)).toBeNull();
   });
 
   it("asks when another tab of the same account saved the empty hour first", async () => {

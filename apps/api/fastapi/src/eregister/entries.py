@@ -446,6 +446,8 @@ async def correct(
         **_server_records(notes),
         "id": str(uuid4()),
         "station_id": old["station_id"],
+        "station_name": data.station_name or old["station_name"],
+        "aerodrome_icao": data.aerodrome_icao or old["aerodrome_icao"],
         "kind": old["kind"],
         "observed_at": old["observed_at"],
         "actor_id": str(user.id),

@@ -1237,6 +1237,25 @@ async def test_a_version_without_a_time_zone_is_refused(
         assert refused.status_code == 422, refused.text
 
 
+async def test_a_correction_keeps_the_name_and_aerodrome_of_the_station(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    named = {"station_name": "Made-up airfield", "aerodrome_icao": "TGPZ"}
+    observation = await save(client, **named)
+    body = {**FULL_ROW, "source": "eregister-workbook"}
+    for sent, kept in (
+        ({}, named),
+        ({"station_name": "New name"}, {**named, "station_name": "New name"}),
+    ):
+        corrected = await client.post(
+            qc_url(observation, "correct"), json={"body": body, **sent}
+        )
+        assert corrected.status_code == 201, corrected.text
+        assert {key: corrected.json()[key] for key in named} == kept
+        observation = corrected.json()["id"]
+
+
 async def test_correction_without_a_version_works_as_before(
     send_client: tuple[httpx.AsyncClient, User],
 ) -> None:

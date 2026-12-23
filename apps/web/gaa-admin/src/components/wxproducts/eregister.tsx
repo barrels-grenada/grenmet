@@ -540,6 +540,7 @@ export function ERegister() {
   async function saveObservation(
     confirmed?: RegisterObservationRead
   ): Promise<SaveOutcome> {
+    setSaveState("saving");
     // An unclear accept is settled before anything is saved: the register may
     // already hold this hour approved, and a save would correct it.
     const pending = pendingApproval();
@@ -549,6 +550,7 @@ export function ERegister() {
       if (settled.kind === "unknown") {
         setApprovalStatus("error");
         setApprovalMessage(unconfirmedMessage(sameValues));
+        setSaveState("idle");
         return null;
       }
       if (settled.kind === "approved") {
@@ -560,10 +562,10 @@ export function ERegister() {
         }
         setApprovalStatus("approved");
         setApprovalMessage(EARLIER_APPROVED_MESSAGE);
+        setSaveState("idle");
         return null;
       }
     }
-    setSaveState("saving");
     // The list shows these values approved, but somebody may have replaced them since.
     if (approvedAsKeyed()) {
       const now = await checkHour(observationDate.toISOString(), confirmed);
@@ -1103,7 +1105,7 @@ export function ERegister() {
           setApprovalStatus("idle");
           setValidationState("idle");
           setSaveState((current) =>
-            current === "unchanged" ? "idle" : current
+            current === "unchanged" || current === "saved" ? "idle" : current
           );
           setReplacement(null);
           setStructuredValues((current) => ({ ...current, [key]: value }));

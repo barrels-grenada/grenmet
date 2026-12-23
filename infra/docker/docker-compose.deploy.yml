@@ -841,6 +841,8 @@ services:
       GAA_ADMIN_SSO_CLIENT_SECRET: ${GAA_ADMIN_SSO_CLIENT_SECRET:?GAA_ADMIN_SSO_CLIENT_SECRET required}
       # Advanced-page link to the HR desk (apps/web/gaa-admin/src/lib/env.ts).
       HR_APP_URL: https://hr.${BASE_DOMAIN}
+      # Area QR labels link to the cleaners' app, so a phone's camera opens it.
+      JANITOR_APP_URL: https://janitor.${BASE_DOMAIN}
       RESEND_API_KEY: ${RESEND_API_KEY}
       # Browser calls still use the public API hostname.
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}

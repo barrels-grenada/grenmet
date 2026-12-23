@@ -46,8 +46,6 @@ function audience(target: Target) {
 }
 
 const TITLE_LIMIT = 120;
-const DELIVERY_WARNING =
-  "Delivery could not be confirmed. Check with a recipient before sending again.";
 
 function messageCount(length: number) {
   const remaining = MESSAGE_LIMIT - length;
@@ -70,30 +68,40 @@ function textError(title: string, message: string) {
   return "";
 }
 
-export function NoticeHeader({ dirty = false }: { dirty?: boolean }) {
-  const back = dirty ? (
-    <AlertDialog>
-      <AlertDialogTrigger className="text-info text-sm underline">
+export function NoticeHeader({
+  dirty = false,
+  sending = false,
+}: {
+  dirty?: boolean;
+  sending?: boolean;
+}) {
+  const back =
+    dirty || sending ? (
+      <AlertDialog>
+        <AlertDialogTrigger
+          className="text-info text-sm underline disabled:opacity-50"
+          disabled={sending}
+        >
+          Back to notifications
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogTitle>Discard this draft?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Your title and message will be lost if you leave.
+          </AlertDialogDescription>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction render={<Link href="/notifications" />}>
+              Discard draft
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    ) : (
+      <Link className="text-info text-sm underline" href="/notifications">
         Back to notifications
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogTitle>Discard this draft?</AlertDialogTitle>
-        <AlertDialogDescription>
-          Your title and message will be lost if you leave.
-        </AlertDialogDescription>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Keep editing</AlertDialogCancel>
-          <AlertDialogAction render={<Link href="/notifications" />}>
-            Discard draft
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  ) : (
-    <Link className="text-info text-sm underline" href="/notifications">
-      Back to notifications
-    </Link>
-  );
+      </Link>
+    );
   return (
     <PageHeader
       actions={back}
@@ -119,7 +127,7 @@ export function NoticeForm({
   const [review, setReview] = useState<Target | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [uncertain, setUncertain] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(0);
   const [reached, setReached] = useState<number | null>(null);
   const resultLine = useRef<HTMLParagraphElement>(null);
   const inFlight = useRef(false);
@@ -158,13 +166,13 @@ export function NoticeForm({
         if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
         else stepUp.ask(() => confirm(true));
       } else if (result.uncertain) {
-        setUncertain(true);
+        setUnconfirmed((count) => count + 1);
       } else {
         setError(result.error);
       }
     } catch (cause) {
       reportError(cause, "send-notice");
-      setUncertain(true);
+      setUnconfirmed((count) => count + 1);
     } finally {
       setReview(null);
       setSending(false);
@@ -196,6 +204,14 @@ export function NoticeForm({
   }
 
   const available = groups.some((group) => group.recipients > 0);
+  const deliveryWarning = (
+    <>
+      {unconfirmed > 1
+        ? "Once again, we could not confirm delivery."
+        : "Delivery could not be confirmed."}{" "}
+      Check with a recipient before sending again.
+    </>
+  );
   const editor = (
     <div className="bg-card space-y-4 rounded-xl border p-4 text-sm">
       <h2 className="text-lg font-semibold wrap-anywhere">
@@ -276,9 +292,9 @@ export function NoticeForm({
                 {messageCount(message.length)}
               </span>
             </div>
-            {uncertain ? (
-              <p className="text-destructive" role="alert">
-                {DELIVERY_WARNING}
+            {unconfirmed > 0 ? (
+              <p className="text-destructive" key={unconfirmed} role="alert">
+                {deliveryWarning}
               </p>
             ) : null}
             {error ? (
@@ -310,8 +326,8 @@ export function NoticeForm({
             <span className="block">
               This cannot be undone. People may also get it by email.
             </span>
-            {uncertain ? (
-              <span className="text-destructive block">{DELIVERY_WARNING}</span>
+            {unconfirmed > 0 ? (
+              <span className="text-destructive block">{deliveryWarning}</span>
             ) : null}
           </AlertDialogDescription>
           <div className="min-w-0 space-y-2 text-sm">
@@ -334,7 +350,7 @@ export function NoticeForm({
   );
   return (
     <>
-      <NoticeHeader dirty={dirty} />
+      <NoticeHeader dirty={dirty} sending={sending} />
       {editor}
     </>
   );

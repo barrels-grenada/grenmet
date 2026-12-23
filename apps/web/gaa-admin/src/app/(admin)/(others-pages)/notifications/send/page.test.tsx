@@ -196,7 +196,10 @@ it.each([
   expect(screen.getByLabelText("Message")).toHaveValue(MESSAGE);
 });
 
-async function verifyAndRetry(outcome: "sent" | "refused") {
+async function verifyAndRetry(
+  outcome: "sent" | "refused",
+  held?: Promise<void>
+) {
   const requests: unknown[] = [];
   server.use(
     http.post(NOTICES, async ({ request }) => {
@@ -207,6 +210,7 @@ async function verifyAndRetry(outcome: "sent" | "refused") {
           { status: 403 }
         );
       }
+      await held;
       return HttpResponse.json({ recipients: 23 }, { status: 201 });
     }),
     http.post(STEP_UP, async ({ request }) => {
@@ -224,11 +228,26 @@ async function verifyAndRetry(outcome: "sent" | "refused") {
   return requests;
 }
 
-it("retries the same notice once after the code is accepted", async () => {
-  const requests = await verifyAndRetry("sent");
+it("disables Back while retrying the notice after verification", async () => {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const requests = await verifyAndRetry("sent", held);
+  const back = { name: "Back to notifications" };
+  try {
+    await screen.findByRole("button", { name: "Sending…" });
+    expect(screen.getByRole("button", back)).toBeDisabled();
+  } finally {
+    answer();
+  }
   expect(
     await screen.findByText("The notice reached 23 people.")
   ).toBeVisible();
+  expect(screen.getByRole("link", back)).toHaveAttribute(
+    "href",
+    "/notifications"
+  );
   const draft = { department_id: "ops", title: TITLE, message: MESSAGE };
   expect(requests).toEqual([draft, { code: "123456" }, draft]);
 });
@@ -352,6 +371,34 @@ it.each([408, 503, "network"])(
     expect(await screen.findByRole("alert")).toHaveTextContent(warning);
   }
 );
+
+it("announces a fresh warning after a second unconfirmed send", async () => {
+  server.use(http.post(NOTICES, () => new HttpResponse(null, { status: 503 })));
+  await renderPage();
+  fireEvent.click(review());
+  const first = await screen.findByRole("alert");
+  expect(first).toHaveTextContent("Delivery could not be confirmed.");
+
+  fireEvent.click(screen.getByRole("button", REVIEW));
+  fireEvent.click(screen.getByRole("button", SEND));
+  await screen.findByRole("button", REVIEW);
+  const second = screen.getByRole("alert");
+  expect(second).not.toBe(first);
+  expect(second).toHaveTextContent(
+    "Once again, we could not confirm delivery."
+  );
+  expect(second).toHaveTextContent(
+    "Check with a recipient before sending again."
+  );
+  // The way back is locked only while a send runs.
+  fireEvent.click(
+    screen.getByRole("button", { name: "Back to notifications" })
+  );
+  expect(screen.getByRole("link", { name: "Discard draft" })).toHaveAttribute(
+    "href",
+    "/notifications"
+  );
+});
 
 it("rejects blank, oversized or combined notices before posting", async () => {
   const post = vi.fn(() => HttpResponse.json({ recipients: 1 }));

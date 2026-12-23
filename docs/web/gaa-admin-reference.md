@@ -62,6 +62,24 @@ src/app/
     (auth)/          ← signin (full-width, no sidebar)
 ```
 
+Manage makes one change at a time (`users/one-change.tsx`): a change holds the
+lock from the press until its last answer, with the wait for its code in between,
+and the buttons of every section are locked meanwhile. A new section starts its
+changes with `useOneChange().start`. Right before each role is sent, at the press and
+again after a code, the person's roles are read once more and a role they have by
+now is left out: the API takes a second assignment of the same role. An assignment
+counts as had until its own end has passed, also while it is suspended (a
+deactivated account, an ended employment).
+Otherwise a request that was refused for a code is sent again unchanged, as long as
+its role is still ticked. Closing Manage or switching people cancels the waiting
+change and what has not been sent yet; what was not made, and a refusal that arrives
+after that, is told in a toast (`useStepUpRetry().isGone`).
+The stored CMS access is read again in the same way. If it is not what the screen
+showed, nothing is sent, the field shows the new value and an alert says that the
+change was cancelled.
+A date field in these sections uses `users/use-date-field.ts`: a date that is typed
+only in part has an empty value, and an empty expiry or last day means "no end".
+
 The UI font is user-selectable via `@barrelsgd/theme`'s font switcher (registry in
 `src/lib/fonts/registry.ts`, `data-font` CSS in `globals.css`); default Inter,
 print documents always Noto Sans.

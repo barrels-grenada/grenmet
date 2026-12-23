@@ -214,7 +214,8 @@ describe("employmentSaveFailure", () => {
 
   it("marks anything else as unexpected so the caller reports it", () => {
     expect(employmentSaveFailure({ status: 500 })).toEqual({
-      message: "Something went wrong and nothing was saved. Try again.",
+      message:
+        "It is not known whether this was saved: something went wrong. Check the record before you try again.",
       unexpected: true,
     });
     expect(employmentSaveFailure(new Error("network down")).unexpected).toBe(

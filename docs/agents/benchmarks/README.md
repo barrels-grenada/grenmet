@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-14
+**Last updated:** 2026-12-22
 
 Twenty-five fixed tasks that let Claude Code and Codex be compared on the same work.
 Specs live in [tasks.json](tasks.json); results are recorded with
@@ -39,7 +39,8 @@ because they touch `package.json` or agent hooks, so those PRs always need a hum
 6. Remove the worktree.
 
 Run each task once per agent per model. Re-running a task with a changed prompt or
-skill counts as a new experiment; note it in `docs/agents/journal.md`.
+skill counts as a new experiment; note it in the pull request that
+changes the prompt or skill.
 
 ## Running with the harness
 

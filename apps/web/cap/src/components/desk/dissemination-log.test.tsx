@@ -43,6 +43,22 @@ function Log({
 }
 
 describe("DisseminationLog", () => {
+  it("shows the entries and the form, and says what is missing, on an older API", () => {
+    render(
+      <DisseminationLog
+        alertId={ALERT_ID}
+        canManageOffices
+        canRecord
+        log={{ entries: [disseminationEntry()] }}
+      />
+    );
+    const section = screen.getByRole("region", WHO);
+    expect(section).toHaveTextContent("Duty officer, airport tower");
+    expect(section).toHaveTextContent("cannot show who is left");
+    expect(section).not.toHaveTextContent("Offices to tell:");
+    expect(screen.getByRole("button", RECORD_FORM)).toBeInTheDocument();
+  });
+
   it("shows a reader which offices are still open, without a button", () => {
     render(
       <Log

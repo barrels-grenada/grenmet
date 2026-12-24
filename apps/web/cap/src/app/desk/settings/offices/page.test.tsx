@@ -50,7 +50,10 @@ describe("/desk/settings/offices", () => {
   });
 
   it("sends only the offices, and never a missing list as nothing to change", async () => {
-    settings.saveCapSettings.mockResolvedValue({ data: {}, ok: true });
+    settings.saveCapSettings.mockResolvedValue({
+      data: deskSettings(),
+      ok: true,
+    });
     await saveOfficesToTell([], []);
     expect(settings.saveCapSettings).toHaveBeenLastCalledWith({
       offices_to_tell: [],
@@ -60,6 +63,28 @@ describe("/desk/settings/offices", () => {
     expect(settings.saveCapSettings).toHaveBeenLastCalledWith({
       offices_to_tell: "missing",
       offices_to_tell_before: "missing",
+    });
+  });
+
+  it("shows no form, which would look empty, when the API is older than the page", async () => {
+    api.getSettings.mockResolvedValue(
+      deskSettings({ offices_to_tell: undefined })
+    );
+    render(await OfficesPage());
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The warning service cannot keep this list yet."
+    );
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+
+  it("never says saved when an older API ignored the list", async () => {
+    settings.saveCapSettings.mockResolvedValue({
+      data: deskSettings({ offices_to_tell: undefined }),
+      ok: true,
+    });
+    expect(await saveOfficesToTell([], [])).toMatchObject({
+      error: { title: "The list could not be saved." },
+      ok: false,
     });
   });
 

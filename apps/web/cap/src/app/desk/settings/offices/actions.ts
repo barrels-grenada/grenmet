@@ -25,5 +25,16 @@ export async function saveOfficesToTell(
   if (!result.ok && result.error.status === 409) {
     return failedAction({ ...result.error, title });
   }
+  // An API older than this page ignores the list and still answers with success.
+  if (result.ok && !result.data.offices_to_tell) {
+    return failedAction({
+      items: [
+        "The warning service cannot keep this list yet. Try again after its next update.",
+      ],
+      kind: "unavailable",
+      status: null,
+      title,
+    });
+  }
   return withRefusalTitle(result, title);
 }

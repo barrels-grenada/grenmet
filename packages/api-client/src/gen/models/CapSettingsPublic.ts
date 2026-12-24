@@ -18,7 +18,10 @@ export type CapSettingsPublic = {
   feed_limit: number;
   signing_enabled: boolean;
   signing_certificate_ref?: string | null;
-  offices_to_tell: CapOfficeToTell[];
+  /**
+   * @description Always sent. Optional, so a client that is newer than the API still reads the other settings.
+   */
+  offices_to_tell?: CapOfficeToTell[] | null;
   /**
    * Format: `date-time`
    */

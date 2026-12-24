@@ -46,7 +46,14 @@ export default async function OfficesPage() {
         under Who was told on each published warning, with what is still open.
         Write a role or an office, not a person’s name or phone number.
       </p>
-      <OfficesForm initial={settings.offices_to_tell} />
+      {settings.offices_to_tell ? (
+        <OfficesForm initial={settings.offices_to_tell} />
+      ) : (
+        <p className="rounded-lg border p-4" role="status">
+          The warning service cannot keep this list yet. It can after its next
+          update. The other settings work as usual.
+        </p>
+      )}
     </div>
   );
 }

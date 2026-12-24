@@ -50,8 +50,11 @@ export const capSettingsPublicSchema = z.object({
     .optional(),
   /**
    * Offices To Tell
+   * Always sent. Optional, so a client that is newer than the API still reads the other settings.
    */
-  offices_to_tell: z.array(capOfficeToTellSchema),
+  offices_to_tell: z
+    .union([z.array(capOfficeToTellSchema), z.null().nullable()])
+    .optional(),
   /**
    * Created At
    */

@@ -23,9 +23,11 @@ export const capDisseminationLogPublicSchema = z.object({
   entries: z.array(capDisseminationEntryPublicSchema),
   /**
    * Offices To Tell
-   * The service's own list from the CAP settings, the same for every warning. Empty until the service fills it in.
+   * The service's own list from the CAP settings, the same for every warning. Empty until the service fills it in. Always sent; optional, so a client that is newer than the API still reads the entries.
    */
-  offices_to_tell: z.array(capOfficeToTellSchema),
+  offices_to_tell: z
+    .union([z.array(capOfficeToTellSchema), z.null().nullable()])
+    .optional(),
   /**
    * Reviews
    */

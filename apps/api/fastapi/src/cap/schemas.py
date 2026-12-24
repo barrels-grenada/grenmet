@@ -583,7 +583,11 @@ class CapSettingsPublic(BaseModel):
     feed_limit: int
     signing_enabled: bool
     signing_certificate_ref: str | None = None
-    offices_to_tell: list[CapOfficeToTell]
+    offices_to_tell: list[CapOfficeToTell] | None = Field(
+        default=None,
+        description="Always sent. Optional, so a client that is newer than the API "
+        "still reads the other settings.",
+    )
     created_at: UtcDateTime
     updated_at: UtcDateTime
 
@@ -1055,9 +1059,11 @@ class CapDisseminationLogPublic(BaseModel):
 
     alert_id: uuid.UUID
     entries: list[CapDisseminationEntryPublic]
-    offices_to_tell: list[CapOfficeToTell] = Field(
+    offices_to_tell: list[CapOfficeToTell] | None = Field(
+        default=None,
         description="The service's own list from the CAP settings, the same for every "
-        "warning. Empty until the service fills it in."
+        "warning. Empty until the service fills it in. Always sent; optional, so a "
+        "client that is newer than the API still reads the entries.",
     )
     reviews: list[CapPostEventReviewPublic]
 

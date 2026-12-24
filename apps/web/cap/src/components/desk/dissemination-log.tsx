@@ -28,7 +28,7 @@ export function DisseminationLog({
   log,
 }: DisseminationLogProps) {
   // Without the entries nobody can say which offices are left, so no list.
-  const statuses = log
+  const statuses = log?.offices_to_tell
     ? officeStatuses(log.offices_to_tell, log.entries)
     : null;
   const entries = log ? log.entries : null;
@@ -79,6 +79,12 @@ export function DisseminationLog({
             </li>
           ))}
         </ol>
+      ) : null}
+      {log && !statuses ? (
+        <p className="text-body-sm text-muted-foreground">
+          The warning service does not send the list of offices to tell yet, so
+          this page cannot show who is left. You can still record who was told.
+        </p>
       ) : null}
       {canRecord ? (
         <div className="border-border border-t pt-4">

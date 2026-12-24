@@ -17,8 +17,8 @@ export type CapDisseminationLogPublic = {
   alert_id: string;
   entries: CapDisseminationEntryPublic[];
   /**
-   * @description The service's own list from the CAP settings, the same for every warning. Empty until the service fills it in.
+   * @description The service's own list from the CAP settings, the same for every warning. Empty until the service fills it in. Always sent; optional, so a client that is newer than the API still reads the entries.
    */
-  offices_to_tell: CapOfficeToTell[];
+  offices_to_tell?: CapOfficeToTell[] | null;
   reviews: CapPostEventReviewPublic[];
 };

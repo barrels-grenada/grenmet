@@ -156035,12 +156035,19 @@
             "title": "Entries"
           },
           "offices_to_tell": {
-            "items": {
-              "$ref": "#/components/schemas/CapOfficeToTell"
-            },
-            "type": "array",
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CapOfficeToTell"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Offices To Tell",
-            "description": "The service's own list from the CAP settings, the same for every warning. Empty until the service fills it in."
+            "description": "The service's own list from the CAP settings, the same for every warning. Empty until the service fills it in. Always sent; optional, so a client that is newer than the API still reads the entries."
           },
           "reviews": {
             "items": {
@@ -156054,7 +156061,6 @@
         "required": [
           "alert_id",
           "entries",
-          "offices_to_tell",
           "reviews"
         ],
         "title": "CapDisseminationLogPublic",
@@ -158260,11 +158266,19 @@
             "title": "Signing Certificate Ref"
           },
           "offices_to_tell": {
-            "items": {
-              "$ref": "#/components/schemas/CapOfficeToTell"
-            },
-            "type": "array",
-            "title": "Offices To Tell"
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CapOfficeToTell"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offices To Tell",
+            "description": "Always sent. Optional, so a client that is newer than the API still reads the other settings."
           },
           "created_at": {
             "type": "string",
@@ -158284,7 +158298,6 @@
           "sender_name",
           "feed_limit",
           "signing_enabled",
-          "offices_to_tell",
           "created_at",
           "updated_at"
         ],

@@ -83,7 +83,7 @@ export function OfficesForm({
         before.current
       ).catch(() => ({ error: NOT_REACHED, ok: false }) as const);
       if (result.ok) {
-        before.current = result.data.offices_to_tell;
+        before.current = result.data.offices_to_tell ?? [];
         setMessage("The list is saved.");
         // Otherwise Back and Forward could bring the older list up again.
         router.refresh();

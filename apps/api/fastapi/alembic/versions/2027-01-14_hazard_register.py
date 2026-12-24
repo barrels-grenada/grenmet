@@ -6,7 +6,7 @@ reports). Nothing existing changes.
 Hand-written so every constraint and index name is explicit.
 
 Revision ID: hazardregister20270114
-Revises: fleet20270114
+Revises: schemahistoryrelease20270113
 """
 
 import sqlalchemy as sa
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "hazardregister20270114"
-down_revision = "fleet20270114"
+down_revision = "schemahistoryrelease20270113"
 branch_labels = None
 depends_on = None
 

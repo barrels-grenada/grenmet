@@ -8,7 +8,6 @@ from src.domain_manifest import Domain, Mount, WorkerJob
 
 DOMAIN = Domain(
     name="wxwatch",
-    registrations=("src.wxwatch.alerts",),
     mounts=(
         Mount("wxwatch.wxwatch", "src.wxwatch.router:router"),
         Mount("wxwatch.public", "src.wxwatch.public_router:router"),
@@ -16,6 +15,8 @@ DOMAIN = Domain(
         Mount("wxwatch.receiver_alerts", "src.wxwatch.ingestion:receiver_router"),
         Mount("wxwatch.weather_images", "src.wxwatch.image_router:router"),
     ),
+    # The archive as ``nhc`` and ``wxproducts`` use it (#2873).
+    registrations=("src.wxwatch.alerts", "src.wxwatch.archive_provider"),
     jobs=(
         # NHC job failures every 5 minutes; the 1-hour window stops repeat messages.
         WorkerJob(

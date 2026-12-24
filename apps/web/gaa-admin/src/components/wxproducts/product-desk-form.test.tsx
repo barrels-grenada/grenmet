@@ -30,6 +30,10 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  almanacGetAstronomy: () => ({
+    unwrap: async () => ({ days: [], phases: [] }),
+  }),
+  almanacGetTides: () => ({ unwrap: async () => ({ events: [] }) }),
   useAuthGetEffectiveAccess: () => ({
     data: {
       is_superuser: false,

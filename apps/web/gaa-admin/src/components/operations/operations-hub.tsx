@@ -1,11 +1,15 @@
 import type { Route } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 export function OperationsHub({
+  actions,
   title,
   description,
   sections,
 }: {
+  /** Shown beside the title, for the page's own main destinations. */
+  actions?: ReactNode;
   title: string;
   description: string;
   sections: {
@@ -16,7 +20,7 @@ export function OperationsHub({
 }) {
   return (
     <div className="space-y-6">
-      <PageHeader description={description} title={title} />
+      <PageHeader actions={actions} description={description} title={title} />
       <div className="grid gap-5 md:grid-cols-2">
         {sections.map((section) => (
           <section

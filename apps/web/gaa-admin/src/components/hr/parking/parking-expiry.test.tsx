@@ -1,9 +1,9 @@
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { ParkingExpiry } from "./parking-expiry";
 
 const server = setupServer();
@@ -61,9 +61,23 @@ it("shows insurance warnings, does not treat an unissued decal as valid, and pag
   fireEvent.change(screen.getByLabelText("Expiry filter (current page)"), {
     target: { value: "all" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Next applications" }));
   expect(await screen.findByText("P200")).toBeVisible();
   expect(pages).toEqual(["1", "2"]);
+});
+it("shows nothing without an application: the list above says that there is none", async () => {
+  const asked = vi.fn();
+  server.use(
+    http.get("http://localhost/api/v1/hr/parking-permits", () => {
+      asked();
+      return HttpResponse.json({ count: 0, data: [] });
+    })
+  );
+  show();
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Parking expiry" })).toBeNull()
+  );
 });
 it("shows read failures with an access error", async () => {
   server.use(
@@ -72,6 +86,33 @@ it("shows read failures with an access error", async () => {
     )
   );
   show();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Unable to load parking permits."
+  );
+});
+
+it("keeps the error and its retry when a later read fails after an empty list", async () => {
+  let fail = false;
+  server.use(
+    http.get("http://localhost/api/v1/hr/parking-permits", () =>
+      fail
+        ? new HttpResponse(null, { status: 500 })
+        : HttpResponse.json({ count: 0, data: [] })
+    )
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <ParkingExpiry />
+    </QueryClientProvider>
+  );
+  await waitFor(() =>
+    expect(client.getQueryState(["parking-expiry", 1])?.status).toBe("success")
+  );
+  fail = true;
+  await client.invalidateQueries({ queryKey: ["parking-expiry"] });
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Unable to load parking permits."
   );

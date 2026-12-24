@@ -242,6 +242,24 @@ describe("a warning that starts later", () => {
     }
   });
 
+  it("is not counted when it is an All Clear, but stays in the list", () => {
+    const clear = {
+      ...tonight,
+      identifier: "clear",
+      info: tonight.info?.map((part) => ({
+        ...part,
+        response_types: ["AllClear" as const],
+      })),
+    };
+    const alone = splitActive([clear], NOW);
+    expect(alone.later.map((view) => view.level)).toEqual(["all-clear"]);
+    expect(statusLine(alone)).toBe("No active alerts");
+    expect(bannerLevel(alone)).toBe("none");
+    const both = splitActive([clear, tonight], NOW);
+    expect(statusLine(both)).toBe("1 alert starts later");
+    expect(bannerLevel(both)).toBe("unknown");
+  });
+
   it("is not named beside a warning in effect when it is only an All Clear", () => {
     const split = splitActive(
       [

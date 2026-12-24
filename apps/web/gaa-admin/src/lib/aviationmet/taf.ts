@@ -631,6 +631,16 @@ export function canEditDraft(taf: TafPublic, me: string | null): boolean {
   return taf.status === "draft" && me !== null && taf.drafted_by === me;
 }
 
+/** A draft, or an amendment that can no longer be issued, also after its check. */
+export function canDiscard(
+  taf: TafPublic & { overtaken?: boolean },
+  me: string | null
+): boolean {
+  if (canEditDraft(taf, me)) return true;
+  const stranded = taf.status === "checked" && taf.overtaken === true;
+  return stranded && me !== null && taf.drafted_by === me;
+}
+
 export type TafSection = "waiting" | "issued" | "upcoming" | "recent";
 
 export function sectionOf(

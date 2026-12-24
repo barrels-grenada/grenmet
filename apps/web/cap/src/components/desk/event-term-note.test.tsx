@@ -29,6 +29,7 @@ const CREDIT = /CC BY 3\.0 IGO/u;
 const CHECK = /Event has a standard OASIS event term/u;
 const CHECKLIST = {
   hasArea: true,
+  hasExpiry: true,
   hasLevel: true,
   hasMessage: true,
   riskAssessed: true,

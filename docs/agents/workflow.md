@@ -266,7 +266,7 @@ one home for that schedule. Scheduled workflows run from the default branch,
 | `dev`  | Same                                                                 | Same        |
 
 GitHub drops many of those slots, so a Cloudflare timer also starts the same
-workflow **every hour at :17, day and night, every day** (since 24 Dec 2026;
+workflow **every three hours at :17, day and night, every day** (since 24 Dec 2026;
 `docs/operations/staging-promotion-automation.md` → Cloudflare cron trigger).
 A start does nothing when `dev` is not ahead of `staging` or while a staging
 deploy or smoke is running.

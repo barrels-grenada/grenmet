@@ -17,9 +17,9 @@ only reviews the result on staging. This covers `staging` only. `staging` to
 
 ## What runs
 
-1. `promote-staging.yml` is started every hour at :17, day and night, every day, by
+1. `promote-staging.yml` is started every three hours, day and night, every day, by
    the [Cloudflare cron trigger](#cloudflare-cron-trigger-3421) (since 24 Dec 2026).
-   GitHub's own schedule is the fallback, on weekdays from 08:17 to 17:17 in Grenada
+   GitHub's own schedule also starts it, hourly on weekdays from 08:17 to 17:17 in Grenada
    (cron `17 12-21 * * 1-5`, UTC, no daylight saving). It also runs on demand. GitHub sometimes drops a scheduled slot (#2537); the
    next hourly slot is the backup. A run with nothing to do is harmless: if
    `dev` is not ahead of `staging` it skips; if the PR is still open it is
@@ -109,13 +109,14 @@ dispatch endpoint. Its cron is set in two places that differ today:
 
 | Where | Cron (UTC) | Meaning |
 | --- | --- | --- |
-| Live in Cloudflare since 24 Dec 2026 (set on the Worker's schedule, no new code) | `17 * * * *` | Every hour at :17, day and night, every day |
+| Live in Cloudflare since 24 Dec 2026 (set on the Worker's schedule, no new code) | `17 */3 * * *` | 02:17, 05:17, 08:17, 11:17, 14:17, 17:17, 20:17 and 23:17 in Grenada, every day |
 | Live before that, since 11 Dec 2026 | `17 13 * * *` and `17 21 * * *` | 09:17 and 17:17 in Grenada, every day |
 | `infra/workers/promote-trigger/wrangler.jsonc`, not deployed yet | `17,48 12-21 * * MON-FRI` | :17 and :48, 08:00 through 17:59 in Grenada, weekdays |
 
 **A deploy of the Worker replaces the live cron with the one in the file.** Change
-the file to every hour, every day, before the next deploy, or the night and weekend
-cuts stop. To go back to the old times, set the two older crons on the Worker again
+the file to the live times before the next deploy, or the night and weekend cuts
+stop. Every three hours, not every hour, because each staging update can also build
+about 11 Cloudflare Pages sites, and Pages limits the builds in a month. To go back to the old times, set the two older crons on the Worker again
 (Cloudflare, Workers, `promote-trigger`, Settings, Triggers).
 
 What the code in the repository does at each time, once deployed:

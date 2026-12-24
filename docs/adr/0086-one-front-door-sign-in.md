@@ -188,10 +188,14 @@ The rules on a shared phone:
   session deletes none. Nobody else can see, open or send it, and it goes when the app is
   opened after 12 hours (24 for work the server refused).
 - **A sign-out ends only the person it names.** It first checks that they are still the one
-  signed in. If not, or if the phone gets no answer, nobody is signed out.
+  signed in. If not, or if the phone gets no answer, nobody is signed out. The exception is
+  Janitor's "Sign them out" for a person the phone cannot name: it shows the full count
+  without a name, and deletes that work once the person confirms.
 - **A window whose person was replaced is finished.** Its open calls and later steps fail and
-  never run as the new person, until a sign-in finishes in it.
-- **"Stay"** ends the new session on the server and sets the fresh-credential flag, so the
+  never run as the new person, until a sign-in finishes in it. Janitor also offers "Go on
+  as" the new person there, which starts afresh as them.
+- **"Stay"** ends the new session on the server. The fresh-credential flag is set from the
+  question on (only going on clears it) and when the server ends a session, so the
   next sign-in in that app cannot continue as the person who was turned away. The app then
   opens the signed-out page, where one tap ends that person's account session in the browser.
 

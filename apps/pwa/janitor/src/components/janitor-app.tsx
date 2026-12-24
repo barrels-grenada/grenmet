@@ -588,6 +588,8 @@ async function stay(
   setScreen: Setter,
   navigate: (url: string) => void
 ): Promise<void> {
+  // A label opened for that sign-in must not start a visit of the first person.
+  dropPendingLabel();
   await session.discard(asked.login);
   signInFinished(attemptStorage());
   if (navigator.onLine) {

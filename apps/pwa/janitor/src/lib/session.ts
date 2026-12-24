@@ -394,8 +394,10 @@ export class JanitorSession {
       // Another window replaced the token: only the server can say whose it is.
       const epoch = this.epoch;
       this.token = stored;
+      this.persisted = true;
+      let login: SessionLoginResponse;
       try {
-        this.settle(await requestRefresh(stored));
+        login = await requestRefresh(stored);
       } catch (error) {
         if (isRefusedSession(error)) {
           this.end(epoch, stored);
@@ -406,6 +408,10 @@ export class JanitorSession {
         }
         return "not-checked";
       }
+      if (this.overtaken(epoch, stored, login)) {
+        return await this.whoLeaves(named); // Asks about what is stored now.
+      }
+      this.settle(login);
     }
     return (this.signedIn?.id ?? null) === named
       ? "signed-out"
@@ -482,27 +488,32 @@ export class JanitorSession {
       }
       throw error;
     }
-    if (epoch !== this.epoch) {
-      // Signed out while this request was in flight: revoke what it issued.
-      void requestLogout(login.session_token).catch((error: unknown) =>
-        reportError(error, "janitor-sign-out")
-      );
-      throw sessionEnded();
-    }
-    const now = this.readStoredToken();
-    if ((this.persisted || now !== null) && now !== sessionToken) {
-      // Somebody signed out or in while this request was in flight (#3780): the
-      // storage no longer holds the token this refresh replaced. Revoke the new one
-      // rather than write it back over theirs.
-      void requestLogout(login.session_token).catch((error: unknown) =>
-        reportError(error, "janitor-sign-out")
-      );
-      if (now === null) {
-        this.end(epoch, null);
-      }
+    if (this.overtaken(epoch, sessionToken, login)) {
       throw sessionEnded();
     }
     this.settle(login);
+  }
+
+  /**
+   * Whether somebody signed out or in while a refresh of `refreshed` was in flight
+   * (#3780), here or in another window. Its answer is then revoked rather than
+   * written over what is stored now. Web Locks prevent most of it, where they exist.
+   */
+  private overtaken(
+    epoch: number,
+    refreshed: string,
+    login: SessionLoginResponse
+  ): boolean {
+    const now = this.readStoredToken();
+    const replaced = (this.persisted || now !== null) && now !== refreshed;
+    if (epoch === this.epoch && !replaced) {
+      return false;
+    }
+    revokeIssued(login.session_token);
+    if (now === null) {
+      this.end(epoch, null);
+    }
+    return true;
   }
 
   /** Keeps a renewed session, and tells the screens when it is somebody else's now. */
@@ -563,7 +574,7 @@ export class JanitorSession {
   }
 
   /** Whether the next sign-in on this phone must ask for a fresh credential. */
-  private askFresh(on: boolean): void {
+  askFresh(on: boolean): void {
     try {
       if (on) {
         this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
@@ -633,4 +644,11 @@ async function requestLogout(sessionToken: string): Promise<void> {
     body: { session_token: sessionToken },
     signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
   });
+}
+
+/** Revokes a session token a refresh issued but this window will not keep. */
+function revokeIssued(sessionToken: string): void {
+  void requestLogout(sessionToken).catch((error: unknown) =>
+    reportError(error, "janitor-sign-out")
+  );
 }

@@ -385,8 +385,10 @@ export class VanSession {
       // Another window replaced the token: only the server can say whose it is.
       const epoch = this.epoch;
       this.token = stored;
+      this.persisted = true;
+      let login: SessionLoginResponse;
       try {
-        this.settle(await requestRefresh(stored));
+        login = await requestRefresh(stored);
       } catch (error) {
         if (isRefusedSession(error)) {
           this.end(epoch, stored);
@@ -397,6 +399,10 @@ export class VanSession {
         }
         return "not-checked";
       }
+      if (this.overtaken(epoch, stored, login)) {
+        return await this.whoLeaves(named); // Asks about what is stored now.
+      }
+      this.settle(login);
     }
     return (this.user ?? null) === named ? "signed-out" : "somebody-else";
   }
@@ -471,26 +477,35 @@ export class VanSession {
       }
       throw error;
     }
-    if (epoch !== this.epoch) {
-      // Signed out while this request was in flight: revoke what it issued.
-      revokeIssued(login.session_token);
-      throw sessionEnded();
-    }
-    const now = this.readStoredToken();
-    if ((this.persisted || now !== null) && now !== sessionToken) {
-      // Another instance signed out (or signed someone else in) while this request
-      // was in flight (#3780): the storage no longer holds the token this refresh
-      // replaced. Revoke the new one rather than write it back over theirs.
-      revokeIssued(login.session_token);
-      if (now === null) {
-        this.end(epoch, null);
-      }
+    if (this.overtaken(epoch, sessionToken, login)) {
       throw sessionEnded();
     }
     this.settle(login);
     if (this.over) {
       throw sessionEnded();
     }
+  }
+
+  /**
+   * Whether somebody signed out or in while a refresh of `refreshed` was in flight
+   * (#3780), here or in another window. Its answer is then revoked rather than
+   * written over what is stored now. Web Locks prevent most of it, where they exist.
+   */
+  private overtaken(
+    epoch: number,
+    refreshed: string,
+    login: SessionLoginResponse
+  ): boolean {
+    const now = this.readStoredToken();
+    const replaced = (this.persisted || now !== null) && now !== refreshed;
+    if (epoch === this.epoch && !replaced) {
+      return false;
+    }
+    revokeIssued(login.session_token);
+    if (now === null) {
+      this.end(epoch, null);
+    }
+    return true;
   }
 
   /** Keeps a renewed session, or leaves it alone when it is somebody else's now. */
@@ -525,6 +540,8 @@ export class VanSession {
     const hadSession = this.token !== null;
     const reason: EndReason = this.refreshMayBeLost ? "dropped" : "expired";
     this.clear(refused);
+    // The next person on a shared phone must not continue as this one (#3630).
+    this.askFresh(true);
     if (hadSession) {
       for (const listener of this.listeners) {
         listener(reason);

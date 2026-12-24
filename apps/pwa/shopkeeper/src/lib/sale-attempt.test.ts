@@ -121,4 +121,18 @@ describe("deleteRecords", () => {
       "shopkeeper.sale.u-2.b-1",
     ]);
   });
+
+  it("leaves a new sale that took the counted one's place", () => {
+    const store = window.localStorage;
+    const at = "shopkeeper.sale.u-1.b-1";
+    const sale = (id: string) =>
+      JSON.stringify({ body: { id }, savedAt: Date.now() });
+    store.setItem(at, sale("first"));
+    store.setItem(KEY, JSON.stringify({ voidId: VOID_ID }));
+    const counted = unsettledRecords(store, "u-1").map((key) => ({ key }));
+    store.setItem(at, sale("second"));
+    deleteRecords(store, counted);
+    expect(store.getItem(at)).toBe(sale("second"));
+    expect(store.getItem(KEY)).toBeNull();
+  });
 });

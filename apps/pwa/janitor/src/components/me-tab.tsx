@@ -41,7 +41,7 @@ export function MeTab({
   const source = useMemo(() => meSource(session), [session]);
 
   const counted = useCounted(
-    () => countedFor((owner) => owner === person.id, [person]),
+    () => countedFor((owner) => owner === person.id, [person], queue),
     queue?.subscribe
   );
 

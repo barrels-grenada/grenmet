@@ -23,7 +23,7 @@ API: `apps/api/fastapi/src/salesbus/AGENTS.md` (the module) and
   `sessionStorage`, and `redeemSignIn` swaps code + verifier for the session
   (`/auth/apps/salesbus/handoff/redeem`, no secret). Salesbus has no sign-in form and no
   email-code calls. Session lengths are the everyday 30 days absolute and 14 idle. The
-  Sign out, when online, goes on to `auth.barrels.gd/signed-out?app=salesbus&device=1`, which offers to end this browser's Barrels account session. It also sets `salesbus.fresh-sign-in`, so the next round trip carries `prompt=login`
+  Sign out, when online, goes on to `auth.barrels.gd/signed-out?app=salesbus&device=1`, which offers to end this browser's Barrels account session. It also sets `salesbus.fresh-sign-in`, as does a session the server ends, so the next round trip carries `prompt=login`
   and auth.barrels.gd asks for a fresh credential (shared phones). Two instances share
   the token: `VanSession` re-reads it under a Web Lock and follows `storage` events. A
   `?code=` or `?error=` this window did not start is ignored and cleaned while signed in. One it

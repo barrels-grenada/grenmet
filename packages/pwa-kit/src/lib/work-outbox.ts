@@ -87,11 +87,14 @@ export interface WorkOutbox<P> {
   flush: () => Promise<void>;
   /** True once `clear()` or `close()` ran: nothing more is written, so a late `enqueue` is dropped. */
   isClosed: () => boolean;
+  /** The jobs as of the last change this outbox made, for a screen. */
   list: () => WorkJob<P>[];
   /** Replays on the `online` event. Returns the stop function. */
   start: (
     target?: Pick<Window, "addEventListener" | "removeEventListener">
   ) => () => void;
+  /** The jobs as they are kept now, also where the phone could not store them. */
+  stored: () => WorkJob<P>[];
   subscribe: (listener: () => void) => () => void;
 }
 
@@ -346,6 +349,7 @@ export function createWorkOutbox<P>(
     },
     flush,
     list: () => jobs,
+    stored: fresh,
     dismiss(key) {
       commit((cur) =>
         cur.filter((j) => !(j.key === key && j.status === "rejected"))

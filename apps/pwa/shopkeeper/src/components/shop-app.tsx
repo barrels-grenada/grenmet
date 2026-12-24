@@ -133,8 +133,15 @@ export function ShopApp({
       storage: browserLocalStorage(),
     });
     const next = sessionRef.current;
-    // Records a forced session end left behind: expired ones go at app start (#3881).
+    // Records a forced session end left behind: expired ones go when the app is opened
+    // (#3881). A home-screen app is mostly shown again without a new start.
+    const sweepOld = () => {
+      if (document.visibilityState === "visible") {
+        sweepExpiredAttempts(browserLocalStorage());
+      }
+    };
     sweepExpiredAttempts(browserLocalStorage());
+    document.addEventListener("visibilitychange", sweepOld);
     setSession(next);
     const stopEnded = next.onEnded((reason, by) =>
       setScreen({ name: "sign-in", notice: endedNotice(reason, by) })
@@ -143,6 +150,7 @@ export function ShopApp({
     const stop = () => {
       stopEnded();
       stopWatching();
+      document.removeEventListener("visibilitychange", sweepOld);
     };
     // A return from auth.barrels.gd is read once, even where React runs this
     // effect twice. The address is cleaned inside readCallback, before any request.

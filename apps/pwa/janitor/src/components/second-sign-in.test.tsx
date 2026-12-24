@@ -13,7 +13,7 @@ import { JanitorApp } from "@/components/janitor-app";
 import { grenadaDates } from "@/lib/cleaner-api";
 import { keepLabelFromPath } from "@/lib/pending-label";
 import { indexedDbPhotos } from "@/lib/photo-store";
-import { SESSION_STORAGE_KEY } from "@/lib/session";
+import { FRESH_SIGN_IN_KEY, SESSION_STORAGE_KEY } from "@/lib/session";
 import type { Routes } from "@/test/janitor-fetch";
 import { countCalls, json, loginBody, routeFetch } from "@/test/janitor-fetch";
 
@@ -35,8 +35,18 @@ const REDEEM = "POST /api/v1/auth/apps/janitor/handoff/redeem";
 const START = "POST /api/v1/janitorial/me/visits";
 const UPLOADS = "POST /api/v1/storage/uploads";
 const SIGN_IN = "Sign in with Barrels";
+const TICKET = {
+  expires_at: "2099-01-01T00:00:00Z",
+  headers: {},
+  id: "55555555-2222-4333-8444-555555555555",
+  max_bytes: 1000,
+  method: "PUT",
+  url: "https://storage.example.test/put",
+};
 const RE_FIRSTS =
   /Test Cleaner|Report \d|Washroom 1|waiting to send|not accepted|Dismiss/u;
+const RE_NOBODY_OUT = /Nobody was signed out/u;
+const RE_OPEN = /Washroom 1/u;
 const RE_REPORT = /Report a problem/u;
 const RE_SPILL = /Spill/u;
 const RE_SEND = /^Send/u;
@@ -296,6 +306,71 @@ describe("a second sign-in on a shared phone", () => {
       expect(countCalls(spy, LOGOUT)).toBe(0);
       expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-second");
       expect(window.localStorage.getItem(KEPT)).toContain('"k"');
+    });
+
+    it("signs nobody out without an answer to who is here, and says so", async () => {
+      let signal = true;
+      const spy = await open({
+        [REFRESH]: () =>
+          signal ? json(200, FIRST) : Promise.reject(new TypeError("offline")),
+      });
+      signal = false;
+      fireEvent.click(screen.getByRole("button", { name: "Me" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+
+      expect(await screen.findByText(RE_NOBODY_OUT)).toBeInTheDocument();
+      expect(countCalls(spy, LOGOUT)).toBe(0);
+      expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe(
+        "s-second-0"
+      );
+    });
+
+    it("keeps a scan that meets a 401 for the person who made it", async () => {
+      const startedAs: (string | null)[] = [];
+      await open({
+        [START]: (request) => {
+          startedAs.push(request.headers.get("Authorization"));
+          return json(401, { detail: "no" });
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Reports" }));
+      keepLabelFromPath("/a/v1.a7.sig");
+      fireEvent.click(screen.getByRole("button", { name: "Today" }));
+
+      expect(
+        await screen.findByText("Second Cleaner signed in on this phone.")
+      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(window.localStorage.getItem(KEPT)).toContain('"scan"')
+      );
+      expect(startedAs).toEqual(["Bearer access-first"]);
+    });
+
+    it("keeps a 'done' that meets a 401 for the person who tapped it", async () => {
+      const id = "66666666-2222-4333-8444-555555555555";
+      const visit = {
+        areaCode: "a7",
+        areaId: 7,
+        areaName: "Washroom 1",
+        completedAt: null,
+        id,
+        shiftAssignmentId: "44444444-2222-4333-8444-555555555555",
+        startedAt: new Date().toISOString(),
+      };
+      await open({
+        "GET /api/v1/janitorial/me/visits": () => json(200, [visit]),
+        [`POST /api/v1/janitorial/me/visits/${id}/complete`]: () =>
+          json(401, { detail: "no" }),
+      });
+      fireEvent.click(await screen.findByRole("button", { name: RE_OPEN }));
+      fireEvent.click(screen.getByRole("button", { name: "Done here" }));
+
+      expect(
+        await screen.findByText("Second Cleaner signed in on this phone.")
+      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(window.localStorage.getItem(KEPT)).toContain('"complete"')
+      );
     });
 
     it("sends a report that meets a 401 only as its writer, and keeps it for them", async () => {
@@ -635,6 +710,37 @@ describe("a second sign-in on a shared phone", () => {
       expect(keysAt(THIRD)).toEqual([]);
     });
 
+    it("does not start a visit from the second person's label after 'stay'", async () => {
+      comeBack();
+      keepReports(1);
+      keepLabelFromPath("/a/v1.a7.sig");
+      const { spy } = signalFor(0);
+      render(<JanitorApp navigate={vi.fn()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Stay with Test Cleaner" })
+      );
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Go on as Test Cleaner" })
+      );
+      await screen.findByRole("heading", { name: "Today" });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(countCalls(spy, START)).toBe(0);
+    });
+
+    it("asks for a fresh sign-in from the question on, until somebody goes on", async () => {
+      comeBack();
+      keepReports(1);
+      signalFor(0);
+      render(<JanitorApp />);
+      await screen.findByRole("alert");
+      expect(window.localStorage.getItem(FRESH_SIGN_IN_KEY)).toBe("1");
+      fireEvent.click(
+        screen.getByRole("button", { name: "Go on as Second Cleaner" })
+      );
+      await screen.findByRole("heading", { name: "Today" });
+      expect(window.localStorage.getItem(FRESH_SIGN_IN_KEY)).toBeNull();
+    });
+
     it("asks for a fresh sign-in after 'stay', also once the first person's session was renewed", async () => {
       comeBack();
       keepReports(1);
@@ -658,75 +764,88 @@ describe("a second sign-in on a shared phone", () => {
       expect(navigate.mock.calls[0]?.[0]).toContain("prompt=login");
     });
 
-    it("stops a slow photo of the first person for good after 'go on'", async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      try {
-        comeBack();
-        // jsdom has no IndexedDB.
-        vi.spyOn(indexedDbPhotos, "get").mockResolvedValue({
-          blob: new Blob(["x"], { type: "image/jpeg" }),
-          id: "blob-1",
-          ownerId: FIRST.user.id,
-          storedAt: new Date().toISOString(),
-        });
-        const payload = {
-          areaName: "Washroom 1",
-          blobId: "blob-1",
-          organisationId: "22222222-2222-4333-8444-555555555555",
-          target: { id: "33333333-2222-4333-8444-555555555555", kind: "visit" },
-          type: "photo",
-        };
-        window.localStorage.setItem(
-          KEPT,
-          JSON.stringify([
-            {
-              key: "p",
-              kind: "photo",
-              ownerId: FIRST.user.id,
-              payload,
-              status: "pending",
-              storedAt: new Date().toISOString(),
+    it.each([
+      ["a refusal", () => json(401, { detail: "no" })],
+      ["leave to send", () => json(201, TICKET)],
+    ])(
+      "stops a slow photo of the first person for good after 'go on', when the answer is %s",
+      async (_name, late) => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        try {
+          comeBack();
+          // jsdom has no IndexedDB.
+          vi.spyOn(indexedDbPhotos, "get").mockResolvedValue({
+            blob: new Blob(["x"], { type: "image/jpeg" }),
+            id: "blob-1",
+            ownerId: FIRST.user.id,
+            storedAt: new Date().toISOString(),
+          });
+          const payload = {
+            areaName: "Washroom 1",
+            blobId: "blob-1",
+            organisationId: "22222222-2222-4333-8444-555555555555",
+            target: {
+              id: "33333333-2222-4333-8444-555555555555",
+              kind: "visit",
             },
-          ])
-        );
-        let answer: (response: Response) => void = () => undefined;
-        const calls: string[] = [];
-        const note = (request: Request) => {
-          calls.push(
-            `${new URL(request.url).pathname} ${request.headers.get("Authorization")}`
+            type: "photo",
+          };
+          window.localStorage.setItem(
+            KEPT,
+            JSON.stringify([
+              {
+                key: "p",
+                kind: "photo",
+                ownerId: FIRST.user.id,
+                payload,
+                status: "pending",
+                storedAt: new Date().toISOString(),
+              },
+            ])
           );
-        };
-        signalFor(0, {
-          [UPLOADS]: (request) => {
-            note(request);
-            return new Promise<Response>((resolve) => {
-              answer = resolve;
-            });
-          },
-        });
-        render(<JanitorApp />);
-        await waitFor(() => expect(calls).toHaveLength(1));
-        await vi.advanceTimersByTimeAsync(10_000);
-        fireEvent.click(
-          await screen.findByRole("button", { name: "Go on as Second Cleaner" })
-        );
-        await screen.findByRole("heading", { name: "Today" });
-        const spy = vi.mocked(fetch);
-        const before = spy.mock.calls.length;
-        // The first step answers at last, with a 401: the old session is over.
-        answer(json(401, { detail: "no" }));
-        await vi.advanceTimersByTimeAsync(5000);
-        const later = spy.mock.calls
-          .slice(before)
-          .map(([request]) => new URL((request as Request).url).pathname);
-        expect(later.filter((path) => path.includes("/storage/"))).toEqual([]);
-        expect(calls).toEqual(["/api/v1/storage/uploads Bearer access-first"]);
-        expect(keysAt(KEPT)).toEqual([]);
-      } finally {
-        vi.restoreAllMocks();
-        vi.useRealTimers();
+          let answer: (response: Response) => void = () => undefined;
+          const calls: string[] = [];
+          const note = (request: Request) => {
+            calls.push(
+              `${new URL(request.url).pathname} ${request.headers.get("Authorization")}`
+            );
+          };
+          signalFor(0, {
+            [UPLOADS]: (request) => {
+              note(request);
+              return new Promise<Response>((resolve) => {
+                answer = resolve;
+              });
+            },
+          });
+          render(<JanitorApp />);
+          await waitFor(() => expect(calls).toHaveLength(1));
+          await vi.advanceTimersByTimeAsync(10_000);
+          fireEvent.click(
+            await screen.findByRole("button", {
+              name: "Go on as Second Cleaner",
+            })
+          );
+          await screen.findByRole("heading", { name: "Today" });
+          const spy = vi.mocked(fetch);
+          const before = spy.mock.calls.length;
+          // The first step answers at last.
+          answer(late());
+          await vi.advanceTimersByTimeAsync(5000);
+          const later = spy.mock.calls
+            .slice(before)
+            .map(([request]) => (request as Request).url);
+          expect(later.filter((url) => url.includes("storage"))).toEqual([]);
+          expect(calls).toEqual([
+            "/api/v1/storage/uploads Bearer access-first",
+          ]);
+          expect(keysAt(KEPT)).toEqual([]);
+        } finally {
+          vi.restoreAllMocks();
+          vi.useRealTimers();
+        }
       }
-    });
+    );
 
     it("asks after ten seconds when an answer does not come", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });

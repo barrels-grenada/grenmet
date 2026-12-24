@@ -80,6 +80,8 @@ type Panel =
     };
 
 const NO_PANEL: Panel = { name: "none" };
+/** Kept for the person who tapped: no signal, or their session ended just then. */
+const KEEP_KINDS: readonly Problem["kind"][] = ["no-signal", "session-ended"];
 const NO_SIGNAL = { ok: false, problem: { kind: "no-signal" } } as const;
 
 /** Problems that say nothing about the report itself: it is kept and sent later. */
@@ -476,7 +478,7 @@ export function CleanerWork(props: {
     problem: Problem | null,
     payload: WorkPayload,
     key?: string,
-    kinds: readonly Problem["kind"][] = ["no-signal"]
+    kinds: readonly Problem["kind"][] = KEEP_KINDS
   ): Promise<boolean> {
     if (queue && problem && kinds.includes(problem.kind)) {
       await queue.enqueue(payload.type, payload, key);

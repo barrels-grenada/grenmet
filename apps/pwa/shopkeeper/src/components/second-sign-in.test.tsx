@@ -373,4 +373,20 @@ describe("a second sign-in on a shared phone", () => {
     render(<ShopApp />);
     expect(await screen.findByText(RE_UNCONFIRMED)).toBeInTheDocument();
   });
+
+  it("drops an old sale record when the app is shown again without a new start", async () => {
+    routes();
+    render(<ShopApp />);
+    await screen.findByRole("button", { name: "Sign in with Barrels" });
+    const at = (business: string) =>
+      `shopkeeper.sale.${FIRST.user.id}.${business}`;
+    const day = 24 * 60 * 60 * 1000;
+    const savedAt = (age: number) =>
+      JSON.stringify({ savedAt: Date.now() - age });
+    window.localStorage.setItem(at("old"), savedAt(day + 1000));
+    window.localStorage.setItem(at("new"), savedAt(1000));
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(window.localStorage.getItem(at("old"))).toBeNull();
+    expect(window.localStorage.getItem(at("new"))).not.toBeNull();
+  });
 });

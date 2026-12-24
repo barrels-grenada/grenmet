@@ -174,6 +174,12 @@ export interface CountedJob {
   readonly refused: boolean;
 }
 
+export const countedJob = (job: WorkJobOf): CountedJob => ({
+  key: job.key,
+  ownerId: job.ownerId,
+  refused: job.status === "rejected",
+});
+
 /** The jobs on this phone, waiting or refused, of everyone `whose` accepts. */
 export function jobsOf(
   whose: (ownerId: string) => boolean,
@@ -192,11 +198,7 @@ export function jobsOf(
       workStore(ownerId, storage)
         .load()
         .filter((job) => !isWorkJobExpired(job, now))
-        .map((job) => ({
-          key: job.key,
-          ownerId,
-          refused: job.status === "rejected",
-        }))
+        .map((job) => ({ ...countedJob(job), ownerId }))
     );
   } catch {
     return []; // A phone that refuses storage has nothing waiting in it.

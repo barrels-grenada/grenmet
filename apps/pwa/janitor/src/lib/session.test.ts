@@ -407,3 +407,73 @@ describe("JanitorSession taking over from a session already on the phone", () =>
     expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-10");
   });
 });
+
+describe("JanitorSession after another person signed in", () => {
+  const OTHER = "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
+  const theirs = (sessionToken: string) =>
+    loginBody({
+      accessToken: "access-other",
+      email: "second@example.test",
+      sessionToken,
+      userId: OTHER,
+    });
+
+  /** The first person's window; the second one's sign-in is stored since. */
+  function replaced() {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    const login = parseLogin(loginBody({ sessionToken: "s-1" }));
+    session.adopt(login);
+    storage.setItem(SESSION_STORAGE_KEY, "s-other");
+    return { first: login.user.id, session, storage };
+  }
+
+  it("signs nobody out when it cannot ask who is here", async () => {
+    const { first, session, storage } = replaced();
+    routeFetch({ [REFRESH]: () => Promise.reject(new TypeError("offline")) });
+    const sure = vi.fn();
+    expect(await session.signOut(first, sure)).toBe("not-checked");
+    expect(sure).not.toHaveBeenCalled();
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-other");
+  });
+
+  it("asks again when another sign-in lands while a sign-out asks who is here", async () => {
+    const { first, session, storage } = replaced();
+    const ended: unknown[] = [];
+    const answers = [
+      () => {
+        // No Web Locks here: another window stores its sign-in meanwhile.
+        storage.setItem(SESSION_STORAGE_KEY, "s-third");
+        return loginBody({ sessionToken: "s-late" });
+      },
+      () => theirs("s-third-2"),
+    ];
+    routeFetch({
+      [LOGOUT]: async (request) => {
+        ended.push(await request.json());
+        return json(200, {});
+      },
+      [REFRESH]: () => json(200, answers.shift()?.()),
+    });
+    const sure = vi.fn();
+    expect(await session.signOut(first, sure)).toBe("somebody-else");
+    expect(sure).not.toHaveBeenCalled();
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-third-2");
+    expect(ended).toEqual([{ session_token: "s-late" }]);
+  });
+
+  it("does not bring a session back that ended while a sign-out asks who is here", async () => {
+    const { first, session, storage } = replaced();
+    routeFetch({
+      [LOGOUT]: () => json(200, {}),
+      [REFRESH]: () => {
+        storage.removeItem(SESSION_STORAGE_KEY);
+        return json(200, loginBody({ sessionToken: "s-late" }));
+      },
+    });
+    const sure = vi.fn();
+    expect(await session.signOut(first, sure)).toBe("ended");
+    expect(sure).not.toHaveBeenCalled();
+    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
+  });
+});

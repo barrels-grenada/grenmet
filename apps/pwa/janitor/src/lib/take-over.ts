@@ -79,6 +79,8 @@ export async function settleSignIn(
       ? await sendWaiting(session, waitMs)
       : null;
     if (workOfOthers(login).length > 0) {
+      // Also for a window closed at the question; `takeOver` takes it back.
+      session.askFresh(true);
       return {
         kind: "ask",
         before: before?.id === login.user.id ? null : before,

@@ -4,7 +4,7 @@
 // it is sent until the server gives a definite answer, so leaving the screen,
 // switching business, reloading or closing the app cannot mint a second id or
 // change a byte of the sale. It holds no token and no customer details. A sign-out
-// that has said so deletes it; otherwise it goes at the first start of the app after
+// that has said so deletes it; otherwise it goes when the app is opened after
 // 24 hours. Never IndexedDB (AGENTS.md).
 
 import { saleCreateSchema } from "@barrelsgd/api-client";
@@ -272,39 +272,52 @@ function sweep(
   }
 }
 
-/** The keys of this person's stored sales and voids: what their sign-out would delete. */
+/** One stored record: its storage key with the id of the sale or void now under it. */
+function recordOf(key: string, text: string | null): string {
+  let id: unknown;
+  try {
+    const value = JSON.parse(text ?? "null");
+    id = value?.body?.id ?? value?.voidId;
+  } catch {
+    // Unreadable: known by its key alone.
+  }
+  return `${key} ${typeof id === "string" ? id : ""}`;
+}
+
+/** This person's stored sales and voids: what their sign-out would delete. */
 export function unsettledRecords(
   storage: SessionStorageLike | null,
   userId: string
 ): string[] {
-  const keys: string[] = [];
-  sweep(storage, (key) => {
+  const records: string[] = [];
+  sweep(storage, (key, text) => {
     if (
       key.startsWith(`${ATTEMPT_KEY_PREFIX}${userId}.`) ||
       key.startsWith(`${VOID_KEY_PREFIX}${userId}.`)
     ) {
-      keys.push(key);
+      records.push(recordOf(key, text));
     }
     return false;
   });
-  return keys;
+  return records;
 }
 
 /**
- * Removes exactly the records a screen has counted. Any other stays under its own
- * person until the first start of the app after its 24 hours are over.
+ * Removes exactly the records a screen has counted (`unsettledRecords`), not another
+ * sale that has taken the same place since. Any other stays under its own person
+ * until the app is opened after its 24 hours are over.
  */
 export function deleteRecords(
   storage: SessionStorageLike | null,
   counted: readonly { readonly key: string }[]
 ): void {
-  const keys = new Set(counted.map((record) => record.key));
-  sweep(storage, (key) => keys.has(key));
+  const records = new Set(counted.map((record) => record.key));
+  sweep(storage, (key, text) => records.has(recordOf(key, text)));
 }
 
 /**
  * Removes stored sale and void records that are older than 24 hours, have no
- * save time or cannot be read. Run at app start: a session the server ended
+ * save time or cannot be read. Run when the app is opened: a session the server ended
  * leaves its records behind, and on a shared phone they must not linger.
  */
 export function sweepExpiredAttempts(

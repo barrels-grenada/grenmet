@@ -6,6 +6,7 @@ import {
   dayOf,
   nextArea,
   relevantDay,
+  visitWaitsAt,
   withVisit,
 } from "@/lib/day";
 import type { WorkJobOf } from "@/lib/work-queue";
@@ -75,6 +76,17 @@ describe("the shift a scan belongs to", () => {
     expect(areaOfLabel(data, LABEL, at("23:50"))?.shiftId).toBe("midnight");
   });
 
+  it("is none while no shift there is on", () => {
+    const early = at("23:44");
+    expect(areaOfLabel(data, LABEL, early)).toBeNull();
+    // Tomorrow's area is not shown as visited for a scan the server refuses.
+    const jobs = [scanAt(early)];
+    const now = at("23:50");
+    const day = dayOf(relevantDay(data, jobs, now), jobs, now);
+    expect(day.stays).toEqual([]);
+    expect(day.shifts.map(({ done }) => done.length)).toEqual([0, 0]);
+  });
+
   it("does not change while the scan waits", () => {
     const jobs = [scanAt(at("05:55"))];
     // The night shift is long over; without its scan it would not be shown.
@@ -132,6 +144,32 @@ describe("nextArea where two shifts follow each other in one area", () => {
       ],
     };
     expect(nextArea(dayOf(done, [], now), now)).toBeNull();
+  });
+});
+
+describe("visitWaitsAt", () => {
+  const known: TodayData = { shifts: [morning], visits: [visit] };
+  const job = (payload: WorkJobOf["payload"]): WorkJobOf => ({
+    ...scanAt(at("07:00")),
+    payload,
+  });
+  const scan = { key: "k", qrToken: LABEL, scannedAt: visit.startedAt };
+  const OTHER = "v1.a8.sig";
+
+  it.each([
+    ["scan", job({ qrToken: LABEL, type: "scan" })],
+    ["done", job({ areaName: "Lobby", type: "complete", visitId: "v" })],
+    ["done", job({ areaName: "Lobby", scan, type: "complete-scan" })],
+  ])("holds a new scan behind a waiting %s of that area only", (_, waiting) => {
+    expect(visitWaitsAt(LABEL, known, [waiting])).toBe(true);
+    expect(visitWaitsAt(OTHER, known, [waiting])).toBe(false);
+    const refused = { ...waiting, status: "rejected" as const };
+    expect(visitWaitsAt(LABEL, known, [refused])).toBe(false);
+  });
+
+  it("waits for a visit it cannot place", () => {
+    const waiting = job({ areaName: "x", type: "complete", visitId: "gone" });
+    expect(visitWaitsAt(OTHER, known, [waiting])).toBe(true);
   });
 });
 

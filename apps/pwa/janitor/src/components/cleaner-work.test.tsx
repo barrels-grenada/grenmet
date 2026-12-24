@@ -277,9 +277,11 @@ describe("Today tab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Read the label" }));
 
     const done = await screen.findByRole("button", { name: "Done here" });
-    expect(
-      screen.getByRole("heading", { name: "You are in Washroom 1" })
-    ).toHaveFocus();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: "You are in Washroom 1" })
+      ).toHaveFocus()
+    );
     expect(window.localStorage.getItem("pwa-kit.install.janitor")).toContain(
       "value"
     );

@@ -324,15 +324,19 @@ describe("one area, with signal", () => {
     const { spy } = server();
     const { onWholeScreen } = setup();
     await scan();
-    expect(
-      await screen.findByRole("heading", { name: "You are in Washroom 1" })
-    ).toHaveFocus();
+    // The heading takes the focus just after it is on the page.
+    const title = await screen.findByRole("heading", {
+      name: "You are in Washroom 1",
+    });
+    await waitFor(() => expect(title).toHaveFocus());
     expect(screen.getByText("Since 6:00 am")).toBeInTheDocument();
     expect(onWholeScreen).toHaveBeenLastCalledWith(true);
     fireEvent.click(screen.getByRole("button", { name: "Done here" }));
     expect(await screen.findByText("Washroom 1 is done.")).toBeInTheDocument();
     expect(onWholeScreen).toHaveBeenLastCalledWith(false);
-    expect(screen.getByRole("heading", { name: "Today" })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Today" })).toHaveFocus()
+    );
     await waitFor(() =>
       expect(screen.getByText("Go here next").parentElement).toHaveTextContent(
         "Lobby"
@@ -434,6 +438,68 @@ describe("one area, with signal", () => {
 });
 
 describe("one area, with no signal", () => {
+  it("keeps the first round when the same area is scanned again before it was sent", async () => {
+    // As the API does it: one visit per key, and one open visit per area.
+    const visits = new Map<string, ReturnType<typeof visit>>();
+    const slow = Promise.withResolvers<null>();
+    let refused = 0;
+    const FIRST_ID = `1${VISIT_ID.slice(1)}`;
+    const visitDone = (one: ReturnType<typeof visit>) => ({
+      ...one,
+      completedAt: "2026-12-10T10:20:00Z",
+    });
+    server({
+      [VISITS]: () => json(200, [...visits.values()]),
+      [START]: async (request) => {
+        const { idempotencyKey } = (await request.json()) as {
+          idempotencyKey: string;
+        };
+        await slow.promise;
+        const known = visits.get(idempotencyKey);
+        if (known) {
+          return json(201, known);
+        }
+        if ([...visits.values()].some((one) => one.completedAt === null)) {
+          refused += 1;
+          return json(409, { detail: "open" });
+        }
+        const id = `${visits.size + 1}${VISIT_ID.slice(1)}`;
+        const made = { ...visit(null), id };
+        visits.set(idempotencyKey, made);
+        return json(201, made);
+      },
+      [COMPLETE.replace(VISIT_ID, FIRST_ID)]: () => {
+        for (const [key, one] of visits) {
+          if (one.id === FIRST_ID) {
+            visits.set(key, visitDone(one));
+          }
+        }
+        return json(200, visitDone({ ...visit(null), id: FIRST_ID }));
+      },
+    });
+    const { queue } = setup();
+    await screen.findByText("Go here next");
+    setOnline(false);
+    await scan();
+    fireEvent.click(await screen.findByRole("button", { name: "Done here" }));
+    await screen.findByText("Washroom 1 is saved as done. It sends by itself.");
+    setOnline(true);
+    const sending = queue.flush();
+    // The second round, while the first is still on its way.
+    await scan();
+    expect(
+      await screen.findByRole("heading", { name: "You are in Washroom 1" })
+    ).toBeInTheDocument();
+    slow.resolve(null);
+    await act(() => sending);
+    await waitFor(() => expect(queue.list()).toEqual([]));
+    expect(refused).toBe(0);
+    expect([...visits.values()].map((one) => one.completedAt)).toEqual([
+      "2026-12-10T10:20:00Z",
+      null,
+    ]);
+  });
+
   it("scans, marks done and sends one visit when the signal is back", async () => {
     const { seen, spy } = server();
     const { queue } = setup();

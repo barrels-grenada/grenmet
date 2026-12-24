@@ -31,6 +31,7 @@ import {
   reportableAreas,
   stayOf,
   stayOfScan,
+  visitWaitsAt,
   withVisit,
 } from "@/lib/day";
 import { labelAreaCode } from "@/lib/label";
@@ -505,9 +506,7 @@ export function CleanerWork(props: {
       return;
     }
     show(NO_PANEL);
-    setNotice(
-      "Saved on this phone. The visit is recorded when you have signal."
-    );
+    setNotice("Saved on this phone. It sends when you have signal.");
   }
 
   /** Opened on another phone, or before this list was loaded: go to that visit. */
@@ -517,6 +516,11 @@ export function CleanerWork(props: {
     if (found) {
       enterFrom(screen, found);
     }
+  }
+
+  function scanNow(qrToken: string): ScanRef {
+    const at = clock ? clock() : new Date();
+    return { key: crypto.randomUUID(), qrToken, scannedAt: at.toISOString() };
   }
 
   async function onToken(token: string) {
@@ -538,12 +542,19 @@ export function CleanerWork(props: {
       return;
     }
     const screen = screens.current;
+    // Earlier work at this area goes first, so this scan joins the queue behind it.
+    if (queue && visitWaitsAt(token, data, queue.list())) {
+      const scan = scanNow(token);
+      const { key, qrToken, scannedAt } = scan;
+      void queue.enqueue("scan", { type: "scan", qrToken, scannedAt }, key);
+      enterWaiting(scan, screen);
+      return;
+    }
     busy.current = true;
     setScanning(true);
     // One key for the first try and any retry from the queue. The phone's time
     // goes only with a scan that waited: sent now, the server's clock is better.
-    const key = crypto.randomUUID();
-    const scannedAt = (clock ? clock() : new Date()).toISOString();
+    const { key, scannedAt } = scanNow(token);
     const outcome = isOffline()
       ? NO_SIGNAL
       : await startVisit(session, { key, qrToken: token });

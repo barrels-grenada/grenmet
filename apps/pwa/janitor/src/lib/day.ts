@@ -93,7 +93,10 @@ function byNearness(a: CleanerShift, b: CleanerShift, at: Date): number {
   return difference ?? (a.id < b.id ? -1 : 1);
 }
 
-/** The area a label names, on the shift that a scan made at `at` counts for. */
+/**
+ * The area a label names, on the shift that a scan made at `at` counts for. Null
+ * when no shift there was on: the server refuses such a scan, so it stands on none.
+ */
 export function areaOfLabel(
   data: TodayData,
   token: string,
@@ -101,6 +104,7 @@ export function areaOfLabel(
 ): { readonly area: CleanerArea; readonly shiftId: string } | null {
   const code = labelAreaCode(token);
   const [found] = data.shifts
+    .filter((shift) => shiftIsOn(shift, at))
     .flatMap((shift) =>
       shift.areas
         .filter((area) => area.code === code)
@@ -398,4 +402,34 @@ export function photoTargetOf(ref: VisitRef): PhotoTarget {
           scannedAt: ref.scannedAt,
         },
       };
+}
+
+/**
+ * Whether a scan or a "done" at this label's area is still waiting to be sent. A
+ * new scan sent before it would open a second visit, and the server would then
+ * refuse the first one for good. A visit this phone cannot place counts as here:
+ * the scan waits a little longer, and nothing is lost.
+ */
+export function visitWaitsAt(
+  token: string,
+  data: TodayData | null,
+  jobs: readonly WorkJobOf[]
+): boolean {
+  const code = labelAreaCode(token);
+  return jobs.some(({ payload, status }) => {
+    if (status !== "pending") {
+      return false;
+    }
+    if (payload.type === "scan") {
+      return labelAreaCode(payload.qrToken) === code;
+    }
+    if (payload.type === "complete-scan") {
+      return labelAreaCode(payload.scan.qrToken) === code;
+    }
+    if (payload.type === "complete") {
+      const visit = data?.visits.find(({ id }) => id === payload.visitId);
+      return visit === undefined || visit.areaCode === code;
+    }
+    return false;
+  });
 }

@@ -34,6 +34,7 @@ const RE_ASK_YOUR_SUPERVISOR = /Ask your supervisor/u;
 const RE_NOT_CONNECTED = /not connected to its service/u;
 const RE_SECOND_SIGNED_IN = /Second Cleaner signed in on this phone/u;
 const RE_WAITING_OF_FIRST = /1 waiting to send for Test Cleaner/u;
+const RE_TWO_OF_FIRST = /2 waiting to send for Test Cleaner/u;
 const RE_WAITING_OF_SECOND = /Signing Second Cleaner out deletes it/u;
 const RE_SESSION_ENDED = /session has ended/u;
 
@@ -471,6 +472,45 @@ describe("Janitor Me", () => {
         await theirs.findByRole("heading", { name: "Sign in to Janitor" })
       ).toBeInTheDocument();
       expect(window.localStorage.getItem(KEPT)).toBe(kept);
+    });
+
+    it("asks again when work came in after the screen had said how much", async () => {
+      const theirs = `janitor.work.${SECOND_ID}`;
+      const { navigate, spy } = open();
+      const button = await screen.findByRole("button", {
+        name: "Sign Second Cleaner out",
+      });
+      expect(screen.queryByText(RE_WAITING_OF_SECOND)).toBeNull();
+      // Reported in the second person's own window, after this screen was up.
+      const [job] = JSON.parse(window.localStorage.getItem(KEPT) ?? "[]");
+      window.localStorage.setItem(
+        theirs,
+        JSON.stringify([{ ...job, key: "later", ownerId: SECOND_ID }])
+      );
+      fireEvent.click(button);
+      expect(await screen.findByText(RE_WAITING_OF_SECOND)).toBeInTheDocument();
+      expect(countCalls(spy, LOGOUT)).toBe(0);
+      expect(window.localStorage.getItem(theirs)).toContain("later");
+      fireEvent.click(button);
+      await waitFor(() => expect(navigate).toHaveBeenCalled());
+      expect(window.localStorage.getItem(theirs)).toBeNull();
+    });
+
+    it("asks again before going on deletes more than it said", async () => {
+      open();
+      const button = await screen.findByRole("button", {
+        name: "Go on as Second Cleaner",
+      });
+      const [job] = JSON.parse(window.localStorage.getItem(KEPT) ?? "[]");
+      window.localStorage.setItem(
+        KEPT,
+        JSON.stringify([job, { ...job, key: "later" }])
+      );
+      fireEvent.click(button);
+      expect(await screen.findByText(RE_TWO_OF_FIRST)).toBeInTheDocument();
+      expect(window.localStorage.getItem(KEPT)).toContain("later");
+      fireEvent.click(button);
+      await waitFor(() => expect(window.localStorage.getItem(KEPT)).toBeNull());
     });
 
     it("says what signing the other one out deletes, and deletes only that", async () => {

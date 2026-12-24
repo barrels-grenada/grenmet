@@ -245,6 +245,7 @@ INVENTORY: dict[str, Decision] = {
     "src/subscriptions/models.py:ListSubscription.status": _table(
         "src/subscriptions/transitions.py"
     ),
+    "src/transport/models.py:Run.status": _table("src/transport/runs/transitions.py"),
     "src/transport/models.py:TimetableVersion.status": _table(
         "src/transport/timetable/transitions.py"
     ),

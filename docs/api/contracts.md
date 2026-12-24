@@ -3464,6 +3464,42 @@ convention) for night trips. Stop `timepoint: false` marks an approximate time;
 the v1 group times are migrated as approximate. Route 6 trips are migrated as
 `awaiting_confirmation` pending GAA HR.
 
+Publishing also moves runs that already have a driver, a check-in or a
+cancellation, and that are not due yet, to the same bus in the new version. The
+answer is the version plus `lostAssignments`: the drivers whose bus is not in it.
+Cancelled runs move in the same way. Of several buses that leave together, the one with
+the same stops is the same bus. When that leaves a doubt, nothing moves: the run is in
+`lostAssignments`, a cancelled one with `cancelled: true` and maybe without a driver.
+A run that one version dropped does not come back with a later one.
+
+### Staff bus runs
+
+A run is one published trip on one service date. Service dates are from
+2000-01-01 to 2199-12-31 (422 outside).
+
+- `GET /transport/admin/runs` (`transport.view`): the office board of one day, with
+  `lostAssignments` of that day.
+- `GET /transport/me/stops/{stop_id}/next-bus`: up to three buses still to call today.
+  With fewer than three, `firstBusTomorrow` is given too; null then means that no bus
+  calls there tomorrow. No arrival time is estimated. `justCalled` names the buses whose
+  driver marked the rider's boarding stop in the last ten minutes: a check-in is still
+  taken.
+- `POST /transport/me/run-steps`: a `stop` or `undo` names the stop by `stopSequence` and
+  `stopId`, one never without the other (422). When a new timetable has put another stop at
+  that place, the answer is 409 and nothing is marked.
+- `POST /transport/me/check-in-undos` takes back the check-in of the named trip, or of the
+  same bus in a newer timetable (409 when two buses fit). It never deletes two.
+- `pressedAt` (optional, the phone's time) on `POST /transport/me/check-ins` and
+  `/check-in-undos` names one check-in. An undo that names an older one leaves a newer
+  check-in alone (`removed: false`); a check-in that was taken back answers 409 when it is
+  sent again.
+- `PUT /transport/me/saved-stop`, check-ins and undos answer 409 when the account was
+  deleted meanwhile.
+- `GET /transport/me/stops/{stop_id}/timetable`: all times at a stop; `departs` is when
+  the bus leaves its first stop.
+- `scheduledAt` (next bus and cancelled buses) and `time` (timetable of a stop) are null
+  when the timetable gives no time for a stop on the way from the airport.
+
 ### Stores requisition
 
 The gaa-admin Stores module (routes still under `/salesbus`) is backed by the

@@ -9,8 +9,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
-  // Dispatch at :17 and check at :48 each weekday hour from 08 to 17 in Grenada.
-  // Use named days because Cloudflare numbers weekdays differently from GitHub (1 = Sunday).
-  "triggers": { "crons": ["17,48 12-21 * * MON-FRI"] }
+  // Dispatch at :17 and check at :48, every three hours, day and night
+  // (since 24 Dec 2026). A deploy replaces the times set in Cloudflare.
+  "triggers": { "crons": ["17,48 */3 * * *"] }
   // Secret GITHUB_DISPATCH_TOKEN is set with `wrangler secret put`, never here.
 }

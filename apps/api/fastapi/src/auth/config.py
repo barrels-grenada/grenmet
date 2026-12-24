@@ -116,6 +116,8 @@ class AuthConfig(BaseSettings):
     # Janitor app for cleaners (ADR-0079, #2891): the same kind of app as Salesbus.
     # The organisation is a path on this host (janitor.barrels.gd/<org>).
     JANITOR_APP_URL: str = "https://janitor.barrels.gd"
+    # Bus app for drivers and riders (ADR-0079, #2894), same kind of app as Janitor.
+    BUS_APP_URL: str = "https://bus.barrels.gd"
     # One-time codes by SMS/WhatsApp. "disabled" until a provider is chosen
     # (every message costs money); "console" logs codes for local development.
     PHONE_OTP_PROVIDER: Literal["disabled", "console"] = "disabled"

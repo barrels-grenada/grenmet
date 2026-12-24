@@ -1692,6 +1692,7 @@ UNCLASSIFIED: dict[Call, str] = {
     ): GUARD,
     ("src/transport/timetable/service.py", "access", "transport.view"): GUARD,
     ("src/wxproducts/router.py", "preview_product", "hr.setup.manage"): READ_ONLY,
+    ("src/transport/runs/router.py", "require_board_reader", "transport.view"): GUARD,
 }
 
 #: Function name -> kind, for every ``UNCLASSIFIED`` entry that is a real action. The

@@ -10,6 +10,7 @@ import { shiftProductSchema } from "./shiftProductSchema.js";
 import { shiftTafSchema } from "./shiftTafSchema.js";
 import { shiftTimesSchema } from "./shiftTimesSchema.js";
 import { shiftWarningSchema } from "./shiftWarningSchema.js";
+import { tafIssueTimeSchema } from "./tafIssueTimeSchema.js";
 
 /**
  * ShiftRecords
@@ -42,6 +43,13 @@ export const shiftRecordsSchema = z.object({
    * Tafs
    */
   tafs: z.array(shiftTafSchema),
+  /**
+   * TafIssueTime
+   * When a routine TAF goes out, by the procedures of the organisation.
+   *
+   * ``UNDECIDED`` is the default: nothing was chosen, so both times are accepted.
+   */
+  taf_issue_time: tafIssueTimeSchema,
   /**
    * Warnings
    */

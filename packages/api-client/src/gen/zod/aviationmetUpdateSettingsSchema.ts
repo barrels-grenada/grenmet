@@ -68,6 +68,7 @@ export const aviationmetUpdateSettingsErrorSchema = z.union([
 
 /**
  * AviationSettingsUpdate
+ * What is left out stays as it is.
  */
 export const aviationmetUpdateSettingsBodySchema = aviationSettingsUpdateSchema;
 

@@ -17,6 +17,7 @@ from .models import (
     WarningKind,
     WarningStatus,
 )
+from .taf_schedule import TafIssueTime
 
 #: Annex 3: a warning is valid for at most the period the local agreement sets;
 #: 24 hours is the outer limit this module accepts.
@@ -217,9 +218,18 @@ class AviationSettingsPublic(BaseModel):
             "issue it. Off by default: a second person may review but is not required."
         )
     )
+    taf_issue_time: TafIssueTime = Field(
+        description=(
+            "When routine TAFs go out before their validity. While `undecided`, they "
+            "are accepted from two hours before and are not late until one hour before."
+        )
+    )
     updated_by: uuid.UUID | None = Field(description="Who last changed the setting.")
     updated_at: UtcDateTime | None = Field(description="When it was last changed.")
 
 
 class AviationSettingsUpdate(BaseModel):
-    require_second_person: bool
+    """What is left out stays as it is."""
+
+    require_second_person: bool | None = None
+    taf_issue_time: TafIssueTime | None = None

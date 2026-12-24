@@ -3,6 +3,12 @@
  * Do not edit manually.
  */
 
+import type { TafIssueTime } from "./TafIssueTime.js";
+
+/**
+ * @description What is left out stays as it is.
+ */
 export type AviationSettingsUpdate = {
-  require_second_person: boolean;
+  require_second_person?: boolean | null;
+  taf_issue_time?: TafIssueTime | null;
 };

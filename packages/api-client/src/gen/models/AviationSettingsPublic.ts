@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { TafIssueTime } from "./TafIssueTime.js";
+
 /**
  * @description The organisation's aviation met settings.
  */
@@ -11,6 +13,10 @@ export type AviationSettingsPublic = {
    * @description When true, a drafter cannot check their own work and a checker cannot issue it. Off by default: a second person may review but is not required.
    */
   require_second_person: boolean;
+  /**
+   * @description When routine TAFs go out before their validity. While `undecided`, they are accepted from two hours before and are not late until one hour before.
+   */
+  taf_issue_time: TafIssueTime;
   /**
    * @description Who last changed the setting.
    */

@@ -1,3 +1,4 @@
+import type { TafIssueTime } from "@barrelsgd/api-client";
 import type { ProductKind } from "@barrelsgd/gms/products";
 import { ISSUE_TIMES, productTitle } from "@barrelsgd/gms/products";
 import { START_HOURS } from "@/lib/aviationmet/taf";
@@ -6,8 +7,12 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 /** Grenada is UTC-4 all year (no daylight saving). */
 const AST_OFFSET_HOURS = 4;
-/** Routine TAFs go out two hours before their validity starts. */
-const TAF_LEAD_HOURS = 2;
+/** Hours before its validity that a routine TAF may go out, and should be out. */
+const TAF_HOURS: Record<TafIssueTime, { due: number; from: number }> = {
+  one_hour: { due: 1, from: 1 },
+  two_hours: { due: 2, from: 2 },
+  undecided: { due: 1, from: 2 },
+};
 const TAF_VALIDITY_HOURS = 24;
 /** A deadline inside this window is "due now" and tinted. */
 const DUE_SOON_MS = HOUR;
@@ -75,7 +80,8 @@ function utcMidnight(date: Date, dayOffset: number): number {
   );
 }
 
-function tafDeadlines(now: Date): Deadline[] {
+function tafDeadlines(now: Date, issueTime: TafIssueTime): Deadline[] {
+  const { due, from } = TAF_HOURS[issueTime];
   const out: Deadline[] = [];
   for (const dayOffset of [0, 1, 2]) {
     for (const startHour of START_HOURS) {
@@ -83,13 +89,16 @@ function tafDeadlines(now: Date): Deadline[] {
         utcMidnight(now, dayOffset) + startHour * HOUR
       );
       const validTo = new Date(validFrom.getTime() + TAF_VALIDITY_HOURS * HOUR);
-      const at = new Date(validFrom.getTime() - TAF_LEAD_HOURS * HOUR);
+      const at = new Date(validFrom.getTime() - due * HOUR);
       out.push({
         at,
         clock: zuluClock(at),
         dueSoon: false,
         id: `taf-${at.toISOString()}`,
-        state: "Routine",
+        state:
+          from > due
+            ? `From ${zuluClock(new Date(validFrom.getTime() - from * HOUR))}`
+            : "Routine",
         title: `TAF ${AERODROME} ${dayHour(validFrom)}/${dayHour(validTo)}`,
       });
     }
@@ -143,8 +152,16 @@ function productDeadlines(now: Date): Deadline[] {
  * the hour is marked due. These are the desk's schedules, not issue records:
  * the page does not claim a draft was started or a product sent.
  */
-export function upcomingDeadlines(now: Date, count = 5): Deadline[] {
-  return [...tafDeadlines(now), metarDeadline(now), ...productDeadlines(now)]
+export function upcomingDeadlines(
+  now: Date,
+  count = 5,
+  tafIssueTime: TafIssueTime = "two_hours"
+): Deadline[] {
+  return [
+    ...tafDeadlines(now, tafIssueTime),
+    metarDeadline(now),
+    ...productDeadlines(now),
+  ]
     .filter((deadline) => deadline.at.getTime() >= now.getTime())
     .sort((a, b) => a.at.getTime() - b.at.getTime())
     .slice(0, count)

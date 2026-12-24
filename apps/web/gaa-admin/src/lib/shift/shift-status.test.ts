@@ -3,7 +3,7 @@ import { ISSUE_TIMES } from "@barrelsgd/gms/products";
 import { describe, expect, it } from "vitest";
 import { START_HOURS } from "@/lib/aviationmet/taf";
 import { grenadaClock } from "./clock";
-import { DUTIES, FALLBACK_HOURS, TAF_LEAD_HOURS } from "./duties";
+import { dutiesFor, FALLBACK_HOURS } from "./duties";
 import type {
   DutyStatus,
   ProductRecord,
@@ -26,6 +26,7 @@ const NONE: ShiftRecords = {
   observations: { data: [], ok: true },
   products: { data: [], ok: true },
   reports: { message: "no", ok: false },
+  tafIssueTime: "two_hours",
   tafs: { data: [], ok: true },
 };
 
@@ -69,7 +70,7 @@ describe("the duty settings", () => {
       "outlook",
       "marine-forecast",
     ] as const) {
-      const times = DUTIES.flatMap((one) =>
+      const times = dutiesFor("two_hours").flatMap((one) =>
         one.type === "product" && one.kind === kind ? [one.time] : []
       );
       expect(times.sort(), kind).toEqual([...(ISSUE_TIMES[kind] ?? [])].sort());
@@ -77,13 +78,13 @@ describe("the duty settings", () => {
   });
 
   it("cover each routine TAF once and every hour once", () => {
-    const starts = DUTIES.flatMap((one) =>
+    const starts = dutiesFor("two_hours").flatMap((one) =>
       one.type === "taf"
-        ? [(Number(one.time.slice(0, 2)) + 4 + TAF_LEAD_HOURS) % 24]
+        ? [(Number(one.time.slice(0, 2)) + 4 + one.leadHours) % 24]
         : []
     );
     expect(starts.sort((a, b) => a - b)).toEqual([...START_HOURS]);
-    const hours = DUTIES.flatMap((one) =>
+    const hours = dutiesFor("two_hours").flatMap((one) =>
       one.type === "observation" ? [Number(one.time.slice(0, 2))] : []
     );
     expect(hours.sort((a, b) => a - b)).toEqual(
@@ -219,6 +220,7 @@ describe("shiftStatus for products", () => {
         observations: failed,
         products: failed,
         reports: failed,
+        tafIssueTime: "undecided",
         tafs: failed,
       },
       at("2026-12-24T13:59")
@@ -325,6 +327,67 @@ describe("shiftStatus for TAFs", () => {
     expect(state(taf("checked"), true)).toBe("late");
     expect(state(taf("discarded"), true)).toBe("late");
     expect(state(taf("cancelled"), true)).toBe("issued");
+  });
+});
+
+describe("shiftStatus for TAFs by the time the office chose", () => {
+  const row = (tafIssueTime: ShiftRecords["tafIssueTime"], now: string) =>
+    shiftStatus(shiftAt(now), { ...NONE, tafIssueTime }, at(now), {
+      tafsIssuedHere: true,
+    }).find((one) => one.title === "TAF from 18Z");
+
+  it.each([
+    // Its validity starts at 14:00 in Grenada, and the grace is 15 minutes.
+    ["two_hours", "2026-12-24T12:15"],
+    ["undecided", "2026-12-24T13:15"],
+    ["one_hour", "2026-12-24T13:15"],
+  ] as const)("%s: late from %s and not before", (issueTime, late) => {
+    const before = late.replace(":15", ":14");
+    expect(row(issueTime, late)?.state).toBe("late");
+    expect(row(issueTime, before)?.state).toBe("not-started");
+  });
+
+  it("gives the last moment while both times are accepted", () => {
+    const open = row("undecided", "2026-12-24T12:30");
+    expect(open?.at).toEqual(at("2026-12-24T12:00"));
+    expect(open?.dueBy).toEqual(at("2026-12-24T13:00"));
+    expect(open?.forAt).toEqual(at("2026-12-24T14:00"));
+    expect(row("one_hour", "2026-12-24T12:30")?.dueBy).toBeUndefined();
+  });
+
+  it("does not call one that arrived at one hour late", () => {
+    const now = "2026-12-24T13:30";
+    const arrived = (tafIssueTime: ShiftRecords["tafIssueTime"]) =>
+      shiftStatus(
+        shiftAt(now),
+        {
+          ...NONE,
+          reports: {
+            data: {
+              can_record: false,
+              found: [
+                {
+                  for_at: "2026-12-24T18:00:00Z",
+                  found_at: "2026-12-24T17:06:00Z",
+                  kind: "TAF",
+                  received_at: "2026-12-24T17:02:00Z",
+                  text: "TAF TGPY",
+                  unreadable: null,
+                },
+              ],
+              metar_answered: [],
+              sent: [],
+              taf_answered: [],
+            },
+            ok: true,
+          },
+          tafIssueTime,
+        },
+        at(now)
+      ).find((one) => one.title === "TAF from 18Z")?.doubt;
+    expect(arrived("undecided")).toBeUndefined();
+    expect(arrived("one_hour")).toBeUndefined();
+    expect(arrived("two_hours")).toBe("arrived-late");
   });
 });
 

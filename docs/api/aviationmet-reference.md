@@ -78,7 +78,10 @@ The desk writes its text from fields, so it cannot make a period with a space, a
 the validity when a draft is saved. Only the copy that an amendment starts from can hold one. The rule still names them, for the plain-text composer and for reports read from outside
 (`report_lookup.unreadable` uses the same pattern).
 
-A routine TAF cannot be issued before `issue_from` (`taf_schedule.EARLIEST_ISSUE`).
+A routine TAF cannot be issued before `issue_from`. The organisation chooses that time with `taf_issue_time`
+(`PUT /aviationmet/org/settings`, owners and admins, kept in the change history): `two_hours` or `one_hour` before the
+validity, or `undecided`, the default. While it is undecided a TAF is accepted from two hours before and counts as late
+only after one hour before.
 
 Not written by the desk: `TX`/`TN` (only by regional agreement), `NIL`
 and `COR` (amend instead).

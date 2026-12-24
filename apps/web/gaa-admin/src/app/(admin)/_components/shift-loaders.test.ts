@@ -7,12 +7,14 @@ const mocks = vi.hoisted(() => ({
   report: vi.fn(),
   sent: vi.fn(),
   shifts: vi.fn(),
+  settings: vi.fn(),
   summary: vi.fn(),
   tafs: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@barrelsgd/api-client", () => ({
+  aviationmetGetSettings: mocks.settings,
   aviationmetGetShiftRecords: mocks.summary,
   aviationmetListSentReports: mocks.sent,
   aviationmetListWarnings: vi.fn(),
@@ -41,6 +43,7 @@ import {
   loadShiftCatalogue,
   loadShiftMetar,
   loadShiftRecords,
+  loadTafIssueTime,
 } from "./shift-loaders";
 
 const DAYS = { grenada: ["2026-12-24", "2026-12-25"], utc: ["2026-12-25"] };
@@ -57,6 +60,7 @@ const product = {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.summary.mockResolvedValue({ error: {}, response: { status: 403 } });
+  mocks.settings.mockResolvedValue({ error: {}, response: { status: 403 } });
   mocks.products.mockResolvedValue(ok({ products: [] }));
   mocks.hours.mockResolvedValue({ data: { hours: [] }, ok: true });
   mocks.mine.mockResolvedValue(
@@ -198,4 +202,13 @@ it("reads the records themselves for a source or a day it leaves out", async () 
   expect(mocks.hours).not.toHaveBeenCalled();
   await loadShiftRecords({ ...DAYS, utc: ["2026-12-20"] });
   expect(mocks.hours).toHaveBeenCalledWith("2026-12-20");
+});
+
+it("counts the issue time of TAFs as not decided when nobody can read it", async () => {
+  mocks.settings.mockResolvedValue({ error: {}, response: { status: 403 } });
+  expect(await loadTafIssueTime()).toBe("undecided");
+  mocks.settings.mockResolvedValue(ok({ taf_issue_time: "one_hour" }));
+  expect(await loadTafIssueTime()).toBe("one_hour");
+  mocks.summary.mockResolvedValue(ok({ taf_issue_time: "two_hours" }));
+  expect(await loadTafIssueTime()).toBe("two_hours");
 });

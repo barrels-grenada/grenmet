@@ -32,8 +32,9 @@ from .exceptions import SecondPersonError, TafNotFoundError, WarningConflictErro
 from .models import Taf, TafMessageType, TafStatus
 from .schemas import MAX_LEAD, PAST_TOLERANCE
 from .schemas_taf import MIN_VALIDITY, TafCreate, TafForecast, TafUpdate
-from .service import naive_utc, second_person_required
+from .service import naive_utc, second_person_required, taf_issue_time
 from .taf_schedule import (
+    TafIssueTime,
     issue_from,
     require_amendment_validity,
     require_issue_time,
@@ -193,10 +194,12 @@ def _require_coding(taf: Taf) -> None:
     raise AppValidationError(" ".join(["Correct the TAF first.", *named]))
 
 
-def opens_at(taf: Taf) -> datetime | None:
+def opens_at(taf: Taf, issue_time: TafIssueTime) -> datetime | None:
     """When a routine TAF that is not out yet may be issued."""
     routine = taf.message_type == TafMessageType.ORIGINAL.value
-    return issue_from(taf.valid_from) if routine and taf.status in _OPEN else None
+    if not routine or taf.status not in _OPEN:
+        return None
+    return issue_from(taf.valid_from, issue_time)
 
 
 async def get_taf(
@@ -372,7 +375,8 @@ async def issue_taf(
             # Again: it can have been checked before the rules stopped anything.
             _require_coding(taf)
             if taf.supersedes_id is None:
-                require_issue_time(taf.valid_from, utc_now())
+                issue_time = await taf_issue_time(session, organisation_id)
+                require_issue_time(taf.valid_from, utc_now(), issue_time)
     transitions.issue_taf(
         taf,
         actor_id=actor.id,

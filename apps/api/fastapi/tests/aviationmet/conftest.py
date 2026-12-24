@@ -29,7 +29,11 @@ def taf_issue_open_all_day(
     """These tests issue TAFs at the time they run. ``test_taf_code_rules.py`` tests the
     earliest time of issue."""
     if request.path.name != "test_taf_code_rules.py":
-        monkeypatch.setattr(taf_schedule, "EARLIEST_ISSUE", timedelta(hours=24))
+        monkeypatch.setitem(
+            taf_schedule._LEADS,
+            taf_schedule.TafIssueTime.UNDECIDED,
+            (timedelta(hours=24), timedelta(hours=1)),
+        )
 
 
 @pytest.fixture(autouse=True)

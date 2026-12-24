@@ -4,13 +4,16 @@
  */
 
 import * as z from "zod";
+import { tafIssueTimeSchema } from "./tafIssueTimeSchema.js";
 
 /**
  * AviationSettingsUpdate
+ * What is left out stays as it is.
  */
 export const aviationSettingsUpdateSchema = z.object({
   /**
    * Require Second Person
    */
-  require_second_person: z.boolean(),
+  require_second_person: z.union([z.boolean(), z.null().nullable()]).optional(),
+  taf_issue_time: z.union([tafIssueTimeSchema, z.null().nullable()]).optional(),
 });

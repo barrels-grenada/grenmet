@@ -10,8 +10,8 @@ import { REPORT_ARRIVES_MINUTES, REPORT_GRACE_MINUTES } from "./duties";
 const MINUTE = 60_000;
 /** An amended or a corrected report. */
 const CHANGED = /^(?:(?:METAR|SPECI|TAF) )?(?:AMD|COR) /u;
-/** The next TAF follows after six hours, and may go out a little early. */
-const TAF_SPACING = 5 * 60 * MINUTE;
+/** The next TAF is valid six hours later, and goes out up to three hours before. */
+const TAF_SPACING = 3 * 60 * MINUTE;
 const LISTED = 24 * 60 * MINUTE;
 /** Two rounds of the job that asks the public site. */
 const LOOKED_EVERY = 20 * MINUTE;
@@ -81,7 +81,7 @@ export function sendingOf(
   const lateFrom = due.getTime() + REPORT_GRACE_MINUTES[kind] * MINUTE;
   // The site shows only the newest TAF, so the next one takes its place. METARs and
   // SPECIs stay listed for a day.
-  const gone = due.getTime() + (kind === "TAF" ? TAF_SPACING : LISTED);
+  const gone = forAt.getTime() + (kind === "TAF" ? TAF_SPACING : LISTED);
   const versions = reports.found.filter(
     (report) =>
       report.kind === kind && Date.parse(report.for_at) === forAt.getTime()

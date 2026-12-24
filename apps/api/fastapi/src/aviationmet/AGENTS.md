@@ -116,9 +116,9 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   `tafs.issue` also holds `amend` and `cancel`; a bundle holding `check` never holds `issue`
   (a test enforces both).
 - **Routine validity** (`taf_schedule.py`, owner 16 Dec): the check refuses a TAF that is not valid
-  for exactly 24 h from 00, 06, 12 or 18Z (issue times 22, 04, 10, 16Z, two hours before). An AMD
+  for exactly 24 h from 00, 06, 12 or 18Z (when it goes out: see Earliest issue). An AMD
   keeps the original's validity end and never starts before it (it starts mid-period, so the start
-  rule does not apply). `GET /aviationmet/org/tafs/next-window` gives the next issue time and validity.
+  rule does not apply). `GET /aviationmet/org/tafs/next-window` gives the next validity, from when and by when to issue it.
 - Issue records `issued_at` and `lead_time_minutes` (valid start minus issue; negative when late).
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
   and archives the CNL row. A cancelled TAF that has not ended can be amended, only with
@@ -132,7 +132,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   (`_one_at_a_time`); keep that order.
 - **In force** (`taf_in_force.py`, the only place that decides it): the begun TAF that ends last, in the version issued last; a CNL there means none. Every `TafPublic` carries its `place`; pages show it and work out nothing. Change `tests/fixtures/taf_in_force.json` first.
 - **Coding findings** (`service_taf.findings_of`, #4102, #4980): a draft or checked TAF carries `findings`, what the coding rules say about its text. A `warning` is advice. An `error` stops the check and the issue (422, `stopped`) behind the release switch `met-taf-code-rules`; a fault in the rules themselves never does. Saving a draft is never stopped.
-- **Earliest issue** (`taf_schedule.EARLIEST_ISSUE`, same switch): a routine TAF is not issued before `issue_from`; an AMD has no such limit.
+- **Earliest issue** (`taf_schedule._LEADS`, same switch): a routine TAF is not issued before `issue_from`; an AMD has no such limit. The time is the setting `taf_issue_time`: `two_hours`, `one_hour` or `undecided` (default; opens at two, late after one). The shift and home pages count "late" from the same setting (`lib/shift/duties.ts`).
 - **Watch on the TAF in force** (`service_taf_watch.py`, #4102): reads carry `report_check` for the TAF whose `place` is `in_force`: how the newest METAR or SPECI of the last 90 minutes (`src.aerodrome_reports`, never a new fetch) differs from it, by `iwxxm/taf_watch.py`. Advice only: it sends and stores nothing. No answer within 2.5 s reads as "no report", what cannot be read as `not_compared`, never as a failed request.
 - **Verification** (`verification_source.py`, #4102): gives issued original TAFs (time and text only, one organisation) to forecast_verification; no author, checker or issuer leaves the module.
 - **IWXXM** (`GET /aviationmet/org/tafs/{id}/iwxxm`): built on request from `issued_text` with `src/iwxxm`; never stored, never sent.

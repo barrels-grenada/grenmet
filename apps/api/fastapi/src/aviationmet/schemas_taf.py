@@ -348,8 +348,9 @@ class TafIwxxm(BaseModel):
 
 
 class TafNextWindow(BaseModel):
-    """The next routine TAF: issue it by ``issue_at`` for this validity."""
+    """The next routine TAF: issue it from ``issue_from``, by ``issue_at``."""
 
+    issue_from: UtcDateTime
     issue_at: UtcDateTime
     valid_from: UtcDateTime
     valid_to: UtcDateTime

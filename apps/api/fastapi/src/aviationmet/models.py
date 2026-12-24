@@ -422,10 +422,17 @@ class Taf(Base):
 
 class AviationSettings(Base):
     """One row per organisation, made on first change (#4115). Absent means every
-    default: the second-person rule is off. Datetimes are naive UTC."""
+    default: the second-person rule is off and no issue time of TAFs is chosen.
+    Datetimes are naive UTC."""
 
     __tablename__ = "settings"
-    __table_args__ = ({"schema": SCHEMA},)
+    __table_args__ = (
+        sa.CheckConstraint(
+            "taf_issue_time IN ('undecided', 'two_hours', 'one_hour')",
+            name="taf_issue_time",
+        ),
+        {"schema": SCHEMA},
+    )
 
     organisation_id: Mapped[str] = mapped_column(
         String(100),
@@ -435,6 +442,10 @@ class AviationSettings(Base):
     #: When true, the drafter never checks and the checker never issues.
     require_second_person: Mapped[bool] = mapped_column(
         default=False, server_default=sa.false()
+    )
+    #: When routine TAFs go out (``taf_schedule.TafIssueTime``).
+    taf_issue_time: Mapped[str] = mapped_column(
+        String(20), default="undecided", server_default="undecided"
     )
     updated_by: Mapped[uuid.UUID | None]
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)

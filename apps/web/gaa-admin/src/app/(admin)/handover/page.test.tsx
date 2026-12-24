@@ -45,6 +45,7 @@ vi.mock("../_components/shift-loaders", () => {
       observations: { data: [], ok: true },
       products: { data: [], ok: true },
       reports: { message: "Not available.", ok: false },
+      tafIssueTime: "undecided",
       tafs: { message: "Not available.", ok: false },
     }),
   };

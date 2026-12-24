@@ -17556,6 +17556,7 @@ export { tafGroupElementSchema } from "./tafGroupElementSchema.js";
 export { tafGroupSchema } from "./tafGroupSchema.js";
 export { tafGustScoreSchema } from "./tafGustScoreSchema.js";
 export { tafHitScoreSchema } from "./tafHitScoreSchema.js";
+export { tafIssueTimeSchema } from "./tafIssueTimeSchema.js";
 export { tafIwxxmSchema } from "./tafIwxxmSchema.js";
 export { tafMessageTypeSchema } from "./tafMessageTypeSchema.js";
 export { tafNextWindowSchema } from "./tafNextWindowSchema.js";

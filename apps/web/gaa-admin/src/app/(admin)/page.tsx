@@ -32,7 +32,9 @@ export default async function Page() {
         title="Operations"
       />
 
-      <NextIssuesPanel />
+      <Suspense fallback={<PanelSkeleton rows={2} />}>
+        <NextIssuesPanel />
+      </Suspense>
 
       <Suspense fallback={<PanelSkeleton rows={4} />}>
         <ShiftPanel />

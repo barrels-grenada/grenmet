@@ -2219,6 +2219,8 @@ export type { TafGroupElement } from "./TafGroupElement.js";
 export { tafGroupElement } from "./TafGroupElement.js";
 export type { TafGustScore } from "./TafGustScore.js";
 export type { TafHitScore } from "./TafHitScore.js";
+export type { TafIssueTime } from "./TafIssueTime.js";
+export { tafIssueTime } from "./TafIssueTime.js";
 export type { TafIwxxm } from "./TafIwxxm.js";
 export type { TafMessageType } from "./TafMessageType.js";
 export { tafMessageType } from "./TafMessageType.js";

@@ -30,12 +30,14 @@ export const TAF_CHECK_KEY = "aviationmet.tafs.check";
 export const TAF_ISSUE_KEY = "aviationmet.tafs.issue";
 export const TAF_AMEND_KEY = "aviationmet.tafs.amend";
 export const TAF_CANCEL_KEY = "aviationmet.tafs.cancel";
+export const SETTINGS_KEY = "aviationmet.settings.manage";
 
 export interface TafAccess {
   canAmend: boolean;
   canCancel: boolean;
   canCheck: boolean;
   canIssue: boolean;
+  canManage: boolean;
   canRead: boolean;
   canWrite: boolean;
 }
@@ -51,6 +53,7 @@ export function tafAccess(keys: readonly string[] | undefined): TafAccess {
     canCancel: held.has(TAF_CANCEL_KEY),
     canCheck: held.has(TAF_CHECK_KEY),
     canIssue: held.has(TAF_ISSUE_KEY),
+    canManage: held.has(SETTINGS_KEY),
     canRead: held.has(TAF_READ_KEY),
     canWrite: held.has(TAF_WRITE_KEY),
   };

@@ -3,7 +3,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ComponentProps } from "react";
 import { grenadaClock } from "@/lib/shift/clock";
-import { INSTRUMENT_CONTACT, TAF_LEAD_HOURS } from "@/lib/shift/duties";
+import { INSTRUMENT_CONTACT } from "@/lib/shift/duties";
 import type {
   DutyState,
   DutyStatus,
@@ -36,6 +36,8 @@ const BADGES: Record<
   unknown: { label: "Cannot tell", variant: "light-light" },
 };
 
+const WAITING = new Set<DutyState>(["draft", "elsewhere", "not-started"]);
+
 function labelOf(duty: DutyStatus): string {
   if (duty.type === "report") {
     if (duty.state === "issued") return "Sent";
@@ -59,6 +61,11 @@ function DutyRow({ duty }: { duty: DutyStatus }) {
       >
         {duty.title}
       </Link>
+      {duty.dueBy && WAITING.has(duty.state) ? (
+        <span className="text-muted-foreground text-xs">
+          by {grenadaClock(duty.dueBy)} at the latest
+        </span>
+      ) : null}
       {duty.note ? (
         <span className="text-muted-foreground text-xs">{duty.note}</span>
       ) : null}
@@ -138,10 +145,9 @@ function sendable(duties: readonly DutyStatus[]): SendableReport[] {
         b.at.getTime() - a.at.getTime()
     )
     .map((duty) => {
-      const lead = duty.type === "taf" ? TAF_LEAD_HOURS * 3_600_000 : 0;
       const metar = duty.title.startsWith("METAR") ? "METAR" : "SPECI";
       return {
-        forAt: new Date(duty.at.getTime() + lead).toISOString(),
+        forAt: duty.forAt.toISOString(),
         kind: duty.type === "taf" ? "TAF" : metar,
         label: duty.title,
       };

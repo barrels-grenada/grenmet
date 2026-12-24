@@ -1,18 +1,18 @@
 import type {
   MissingHour,
   ShiftReportsPage,
+  TafIssueTime,
   TafPublic,
 } from "@barrelsgd/api-client";
 import type { ProductKind } from "@barrelsgd/gms/products";
 import { productTitle } from "@barrelsgd/gms/products";
 import { GRENADA_OFFSET } from "./clock";
-import type { Duty, ProductDuty, ShiftKey } from "./duties";
+import type { Duty, ProductDuty, ShiftKey, TafDuty } from "./duties";
 import {
   DEFAULT_GRACE_MINUTES,
-  DUTIES,
+  dutiesFor,
   FALLBACK_HOURS,
   SHIFTS,
-  TAF_LEAD_HOURS,
   TAFS_ARE_ISSUED_HERE,
 } from "./duties";
 import type { Sending } from "./sent-reports";
@@ -70,6 +70,8 @@ export interface ShiftRecords {
   products: Reading<ProductRecord[]>;
   /** Which METARs, SPECIs and TAFs left the office. */
   reports: Reading<ShiftReportsPage>;
+  /** When the office sends its routine TAFs. */
+  tafIssueTime: TafIssueTime;
   tafs: Reading<TafRecord[]>;
 }
 
@@ -94,6 +96,10 @@ export interface DutyStatus {
   doubt?: Sending["doubt"];
   /** True when a draft is saved, also when the duty is late. */
   draftSaved: boolean;
+  /** The last moment it is in time, where that is later than `at`. */
+  dueBy?: Date;
+  /** The start of what it is for: the validity of a TAF, the hour of a report. */
+  forAt: Date;
   /** Known from outside or by the word of staff, not from a desk here. */
   fromReports: boolean;
   href: string;
@@ -176,7 +182,7 @@ function inSeason(duty: Duty, at: Date): boolean {
 /** The duties of one shift with the moment each is due, soonest first. */
 export function dutiesOf(
   shift: ShiftWindow,
-  duties: readonly Duty[] = DUTIES
+  duties: readonly Duty[] = dutiesFor("undecided")
 ): { at: Date; duty: Duty }[] {
   return duties
     .filter((duty) => duty.shift === shift.key)
@@ -225,13 +231,19 @@ function findProduct(
   return mine.length > 0 ? DRAFT : NOTHING;
 }
 
-function findTaf(at: Date, records: readonly TafRecord[]): Found {
-  const from = at.getTime() + TAF_LEAD_HOURS * HOUR;
+/** When the validity of a TAF starts, and by when it should be out. */
+function tafTimes(duty: TafDuty, at: Date): { due: Date; from: Date } {
+  const from = new Date(at.getTime() + duty.leadHours * HOUR);
+  return { due: new Date(from.getTime() - duty.dueHours * HOUR), from };
+}
+
+function findTaf(from: Date, records: readonly TafRecord[]): Found {
   const states = new Set(
     records
       .filter(
         (taf) =>
-          taf.message_type === "TAF" && Date.parse(taf.valid_from) === from
+          taf.message_type === "TAF" &&
+          Date.parse(taf.valid_from) === from.getTime()
       )
       .map((taf) => taf.status)
   );
@@ -283,22 +295,23 @@ function find(
       ? findProduct(duty, at, records.products.data)
       : { state: "unknown" };
   }
-  const found = records.tafs.ok ? findTaf(at, records.tafs.data) : null;
+  const { due, from } = tafTimes(duty, at);
+  const found = records.tafs.ok ? findTaf(from, records.tafs.data) : null;
   if (tafsIssuedHere) return found ?? { state: "unknown" };
-  return findSentTaf(at, records.reports, found, now);
+  return findSentTaf(from, due, records.reports, found, now);
 }
 
 /** A TAF of the other system. One in the desk here is practice and hides no answer. */
 function findSentTaf(
-  at: Date,
+  from: Date,
+  due: Date,
   reports: ShiftRecords["reports"],
   desk: Found | null,
   now: Date
 ): Found {
   const practice = desk && desk.state !== "not-started" ? desk : null;
   if (!reports.ok) return practice ?? { state: "elsewhere" };
-  const from = new Date(at.getTime() + TAF_LEAD_HOURS * HOUR);
-  const sent = sendingOf("TAF", from, at, reports.data, now);
+  const sent = sendingOf("TAF", from, due, reports.data, now);
   if (sent.state === "unknown") return practice ?? { state: "elsewhere" };
   if (sent.state === "not-started" && practice) return practice;
   return { ...sent, fromReports: true };
@@ -309,7 +322,7 @@ function describe(duty: Duty, at: Date): { href: string; title: string } {
     return { href: "/wxproducts/hourly", title: "Observation" };
   }
   if (duty.type === "taf") {
-    const from = new Date(at.getTime() + TAF_LEAD_HOURS * HOUR);
+    const { from } = tafTimes(duty, at);
     return {
       href: "/wxproducts/taf",
       title: `TAF from ${from.toISOString().slice(11, 13)}Z`,
@@ -330,7 +343,7 @@ export function shiftStatus(
   records: ShiftRecords,
   now: Date,
   {
-    duties = DUTIES,
+    duties = dutiesFor(records.tafIssueTime),
     tafsIssuedHere = TAFS_ARE_ISSUED_HERE,
   }: { duties?: readonly Duty[]; tafsIssuedHere?: boolean } = {}
 ): DutyStatus[] {
@@ -338,8 +351,10 @@ export function shiftStatus(
   const statuses = owed.flatMap(({ at, duty }): DutyStatus[] => {
     const found = find(duty, at, records, tafsIssuedHere, now);
     if (!found) return [];
+    const taf = duty.type === "taf" ? tafTimes(duty, at) : null;
+    const due = taf?.due ?? at;
     const lateFrom =
-      at.getTime() + (duty.graceMinutes ?? DEFAULT_GRACE_MINUTES) * MINUTE;
+      due.getTime() + (duty.graceMinutes ?? DEFAULT_GRACE_MINUTES) * MINUTE;
     // Whether a TAF of another system is late was settled with its own time.
     const settled = duty.type === "taf" && !tafsIssuedHere;
     const open =
@@ -355,6 +370,8 @@ export function shiftStatus(
         at,
         doubt: found.doubt,
         draftSaved: found.draftSaved ?? false,
+        dueBy: due > at ? due : undefined,
+        forAt: taf?.from ?? at,
         fromReports: found.fromReports ?? false,
         id: `${duty.type}-${duty.type === "product" ? duty.kind : ""}-${at.toISOString()}`,
         note: found.note,
@@ -378,6 +395,7 @@ function reportsOf(
     ...sendingOf(kind, at, at, reports.data, now),
     at,
     draftSaved: false,
+    forAt: at,
     fromReports: true,
     href: "/wxproducts/hourly",
     id: `report-${kind}-${at.toISOString()}`,

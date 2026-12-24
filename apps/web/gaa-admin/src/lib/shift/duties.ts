@@ -1,3 +1,4 @@
+import type { TafIssueTime } from "@barrelsgd/api-client";
 import type { ProductKind } from "@barrelsgd/gms/products";
 
 /**
@@ -49,8 +50,12 @@ export interface ProductDuty extends DutyBase {
   type: "product";
 }
 
-/** The routine TAF due at `time`; its validity starts `TAF_LEAD_HOURS` later. */
+/** The routine TAF that may go out from `time`. */
 export interface TafDuty extends DutyBase {
+  /** It should be out this long before its validity starts. */
+  dueHours: 1 | 2;
+  /** Its validity starts this long after `time`. */
+  leadHours: 1 | 2;
   type: "taf";
 }
 
@@ -62,7 +67,6 @@ export type Duty = ObservationDuty | ProductDuty | TafDuty;
 
 /** The same grace as the "forecast overdue" notice of the API. */
 export const DEFAULT_GRACE_MINUTES = 15;
-export const TAF_LEAD_HOURS = 2;
 
 /**
  * Off while TAFs are issued outside this system: a TAF that is not found is
@@ -95,7 +99,7 @@ const observations = (
     type: "observation",
   }));
 
-export const DUTIES: readonly Duty[] = [
+const OTHER_DUTIES: readonly Duty[] = [
   { kind: "morning", shift: "morning", time: "07:00", type: "product" },
   {
     kind: "outlook",
@@ -105,7 +109,6 @@ export const DUTIES: readonly Duty[] = [
     type: "product",
   },
   { kind: "midday", shift: "morning", time: "12:00", type: "product" },
-  { shift: "morning", time: "12:00", type: "taf" },
   ...observations("morning", [7, 8, 9, 10, 11, 12, 13, 14]),
 
   {
@@ -117,7 +120,6 @@ export const DUTIES: readonly Duty[] = [
     type: "product",
   },
   { kind: "evening", shift: "evening", time: "18:00", type: "product" },
-  { shift: "evening", time: "18:00", type: "taf" },
   {
     kind: "outlook",
     season: HURRICANE_SEASON,
@@ -127,7 +129,6 @@ export const DUTIES: readonly Duty[] = [
   },
   ...observations("evening", [15, 16, 17, 18, 19, 20, 21, 22]),
 
-  { shift: "night", time: "00:00", type: "taf" },
   {
     kind: "outlook",
     season: HURRICANE_SEASON,
@@ -136,9 +137,43 @@ export const DUTIES: readonly Duty[] = [
     type: "product",
   },
   { kind: "marine-forecast", shift: "night", time: "05:00", type: "product" },
-  { shift: "night", time: "06:00", type: "taf" },
   ...observations("night", [23, 0, 1, 2, 3, 4, 5, 6]),
 ];
+
+/** The shift that sends each TAF, for the two times an office can choose. */
+const TWO_HOURS_BEFORE = [
+  { shift: "morning", time: "12:00" },
+  { shift: "evening", time: "18:00" },
+  { shift: "night", time: "00:00" },
+  { shift: "night", time: "06:00" },
+] as const;
+const ONE_HOUR_BEFORE = [
+  { shift: "morning", time: "07:00" },
+  { shift: "morning", time: "13:00" },
+  { shift: "evening", time: "19:00" },
+  { shift: "night", time: "01:00" },
+] as const;
+
+const tafs = (
+  times: readonly DutyBase[],
+  leadHours: 1 | 2,
+  dueHours: 1 | 2
+): TafDuty[] =>
+  times.map((duty) => ({ ...duty, dueHours, leadHours, type: "taf" }));
+
+/**
+ * The TAF setting of the TAF desk. While it is undecided a TAF may go out from two
+ * hours before its validity and is not late until one hour before.
+ */
+const TAF_DUTIES: Record<TafIssueTime, readonly TafDuty[]> = {
+  one_hour: tafs(ONE_HOUR_BEFORE, 1, 1),
+  two_hours: tafs(TWO_HOURS_BEFORE, 2, 2),
+  undecided: tafs(TWO_HOURS_BEFORE, 2, 1),
+};
+
+export function dutiesFor(issueTime: TafIssueTime): readonly Duty[] {
+  return [...OTHER_DUTIES, ...TAF_DUTIES[issueTime]];
+}
 
 /** Who a shift calls when an instrument fails. A role, never a name. */
 export const INSTRUMENT_CONTACT =

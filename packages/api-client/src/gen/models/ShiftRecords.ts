@@ -9,6 +9,7 @@ import type { ShiftProduct } from "./ShiftProduct.js";
 import type { ShiftTaf } from "./ShiftTaf.js";
 import type { ShiftTimes } from "./ShiftTimes.js";
 import type { ShiftWarning } from "./ShiftWarning.js";
+import type { TafIssueTime } from "./TafIssueTime.js";
 
 /**
  * @description What the handover fills in: where each record stands, never a draft's text or a
@@ -28,5 +29,11 @@ export type ShiftRecords = {
   metar: ShiftMetarReading | null;
   shifts: ShiftTimes[] | null;
   tafs: ShiftTaf[];
+  /**
+   * @description When a routine TAF goes out, by the procedures of the organisation.
+   *
+   * ``UNDECIDED`` is the default: nothing was chosen, so both times are accepted.
+   */
+  taf_issue_time: TafIssueTime;
   warnings: ShiftWarning[];
 };

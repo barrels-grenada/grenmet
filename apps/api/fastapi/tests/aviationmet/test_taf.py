@@ -697,7 +697,9 @@ async def test_next_window_names_the_next_issue_and_validity(
     start = datetime.fromisoformat(window["valid_from"])
     issue = datetime.fromisoformat(window["issue_at"])
     assert start.hour in (0, 6, 12, 18)
-    assert start - issue == timedelta(hours=2)
+    # Nothing chosen: accepted from two hours before (the fixture opens it), due by one.
+    assert start - issue == timedelta(hours=1)
+    assert datetime.fromisoformat(window["issue_from"]) < issue
     assert datetime.fromisoformat(window["valid_to"]) - start == timedelta(hours=24)
     assert issue.replace(tzinfo=None) >= utc_now() - timedelta(minutes=1)
 
@@ -715,9 +717,12 @@ async def test_next_window_names_the_next_issue_and_validity(
 def test_next_window_arithmetic(now: str, issue_at: str, valid_from: str) -> None:
     from datetime import UTC
 
-    from src.aviationmet.taf_schedule import next_window
+    from src.aviationmet.taf_schedule import TafIssueTime, next_window
 
-    window = next_window(datetime.fromisoformat(now).replace(tzinfo=UTC))
+    window = next_window(
+        datetime.fromisoformat(now).replace(tzinfo=UTC), TafIssueTime.TWO_HOURS
+    )
+    assert window["issue_from"] == window["issue_at"]
     assert window["issue_at"].replace(tzinfo=None).isoformat() == issue_at
     assert window["valid_from"].replace(tzinfo=None).isoformat() == valid_from
 
@@ -728,12 +733,14 @@ def test_next_window_reads_a_time_without_a_zone_as_utc(
     """The routes give a naive UTC time, and the computer can stand in Grenada."""
     import time
 
-    from src.aviationmet.taf_schedule import next_window
+    from src.aviationmet.taf_schedule import TafIssueTime, next_window
 
     try:
         monkeypatch.setenv("TZ", "America/Grenada")
         time.tzset()
-        window = next_window(datetime.fromisoformat("2026-12-23T01:16:00"))
+        window = next_window(
+            datetime.fromisoformat("2026-12-23T01:16:00"), TafIssueTime.TWO_HOURS
+        )
     finally:
         monkeypatch.undo()
         time.tzset()

@@ -133993,7 +133993,7 @@
           "aviationmet"
         ],
         "summary": "Next routine TAF window",
-        "description": "The next routine TAF to issue: valid 24 hours from 00, 06, 12 or 18Z, issued two hours before it starts (22, 04, 10, 16Z).",
+        "description": "The next routine TAF to issue: valid 24 hours from 00, 06, 12 or 18Z, issued from `issue_from` and by `issue_at`, which follow the organisation's `taf_issue_time`.",
         "operationId": "aviationmetNextTafWindow",
         "security": [
           {
@@ -135193,7 +135193,7 @@
           "aviationmet"
         ],
         "summary": "Aviation met settings",
-        "description": "`require_second_person` is off by default: a forecaster may check and issue their own work, and the record still names who did each step.",
+        "description": "`require_second_person` is off by default: a forecaster may check and issue their own work, and the record still names who did each step. `taf_issue_time` says when a routine TAF goes out: two hours before its validity, one hour, or `undecided`, when both are accepted.",
         "operationId": "aviationmetGetSettings",
         "security": [
           {
@@ -135288,7 +135288,7 @@
           "aviationmet"
         ],
         "summary": "Change aviation met settings",
-        "description": "Turn the second-person rule on (the drafter never checks and the checker never issues, for warnings and TAFs) or off. Needs `aviationmet.settings.manage`; the change is in the organisation history.",
+        "description": "Turn the second-person rule on (the drafter never checks and the checker never issues, for warnings and TAFs) or off, or set when routine TAFs go out. What is left out stays as it is. Needs `aviationmet.settings.manage`; the change is in the organisation history.",
         "operationId": "aviationmetUpdateSettings",
         "security": [
           {
@@ -150577,6 +150577,10 @@
             "title": "Require Second Person",
             "description": "When true, a drafter cannot check their own work and a checker cannot issue it. Off by default: a second person may review but is not required."
           },
+          "taf_issue_time": {
+            "$ref": "#/components/schemas/TafIssueTime",
+            "description": "When routine TAFs go out before their validity. While `undecided`, they are accepted from two hours before and are not late until one hour before."
+          },
           "updated_by": {
             "anyOf": [
               {
@@ -150607,6 +150611,7 @@
         "type": "object",
         "required": [
           "require_second_person",
+          "taf_issue_time",
           "updated_by",
           "updated_at"
         ],
@@ -150616,15 +150621,30 @@
       "AviationSettingsUpdate": {
         "properties": {
           "require_second_person": {
-            "type": "boolean",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Require Second Person"
+          },
+          "taf_issue_time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafIssueTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
-        "required": [
-          "require_second_person"
-        ],
-        "title": "AviationSettingsUpdate"
+        "title": "AviationSettingsUpdate",
+        "description": "What is left out stays as it is."
       },
       "AviationValidationRequest": {
         "properties": {
@@ -221946,6 +221966,9 @@
             "type": "array",
             "title": "Tafs"
           },
+          "taf_issue_time": {
+            "$ref": "#/components/schemas/TafIssueTime"
+          },
           "warnings": {
             "items": {
               "$ref": "#/components/schemas/ShiftWarning"
@@ -221963,6 +221986,7 @@
           "metar",
           "shifts",
           "tafs",
+          "taf_issue_time",
           "warnings"
         ],
         "title": "ShiftRecords",
@@ -229450,6 +229474,16 @@
         ],
         "title": "TafHitScore"
       },
+      "TafIssueTime": {
+        "type": "string",
+        "enum": [
+          "undecided",
+          "two_hours",
+          "one_hour"
+        ],
+        "title": "TafIssueTime",
+        "description": "When a routine TAF goes out, by the procedures of the organisation.\n\n``UNDECIDED`` is the default: nothing was chosen, so both times are accepted."
+      },
       "TafIwxxm": {
         "properties": {
           "taf_id": {
@@ -229533,6 +229567,11 @@
       },
       "TafNextWindow": {
         "properties": {
+          "issue_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issue From"
+          },
           "issue_at": {
             "type": "string",
             "format": "date-time",
@@ -229551,12 +229590,13 @@
         },
         "type": "object",
         "required": [
+          "issue_from",
           "issue_at",
           "valid_from",
           "valid_to"
         ],
         "title": "TafNextWindow",
-        "description": "The next routine TAF: issue it by ``issue_at`` for this validity."
+        "description": "The next routine TAF: issue it from ``issue_from``, by ``issue_at``."
       },
       "TafPage": {
         "properties": {

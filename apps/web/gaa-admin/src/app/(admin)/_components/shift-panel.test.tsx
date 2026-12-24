@@ -59,6 +59,7 @@ const RECORDS: ShiftRecords = {
     ok: true,
   },
   reports: { message: "Your account cannot read which were sent.", ok: false },
+  tafIssueTime: "undecided",
   tafs: { message: "Your account cannot read the TAFs.", ok: false },
 };
 
@@ -92,7 +93,7 @@ it("shows what this shift owes and where each duty stands", async () => {
   render(await ShiftPanel({}));
   expect(rowsOf(EVENING)).toEqual([
     "18:00Evening ForecastDraft",
-    "18:00TAF from 00ZNot recorded here",
+    "18:00TAF from 00Zby 19:00 at the latestNot recorded here",
     "15:00ObservationSentDone",
     "16:00ObservationNot started",
   ]);

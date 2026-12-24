@@ -29,6 +29,8 @@ import {
 import { queryClient as appClient } from "@/lib/query-client";
 import { TafDesk } from "./taf-desk";
 
+const RE_BOTH_TIMES = /^Routine TAFs go out from two hours to one hour/u;
+const RE_ONE_HOUR = /^Routine TAFs go out one hour before/u;
 const RE_ROW = /TAF TGPY/u;
 const RE_AMENDMENT = /AMD TGPY/u;
 const RE_MORE = /More TAFs exist/u;
@@ -177,6 +179,7 @@ const server = setupServer(
     const w = routineWindow();
     return HttpResponse.json({
       issue_at: new Date(Date.parse(w.from) - 7_200_000).toISOString(),
+      issue_from: new Date(Date.parse(w.from) - 7_200_000).toISOString(),
       valid_from: w.from,
       valid_to: w.to,
     });
@@ -249,10 +252,10 @@ function testClient() {
   });
 }
 
-function renderDesk(client = testClient()) {
+function renderDesk(client = testClient(), issueTimeSetting = false) {
   return render(
     <QueryClientProvider client={client}>
-      <TafDesk />
+      <TafDesk issueTimeSetting={issueTimeSetting} />
     </QueryClientProvider>
   );
 }
@@ -1727,5 +1730,46 @@ describe("TafDesk editing", () => {
     await openRow(RE_ROW);
     await screen.findByLabelText("TAF text");
     expect(screen.queryByRole("button", { name: "Edit draft" })).toBeNull();
+  });
+});
+
+describe("when routine TAFs go out", () => {
+  const CHOICE = "Routine TAFs go out";
+  let office = "undecided";
+  const settings = () =>
+    HttpResponse.json({
+      require_second_person: false,
+      taf_issue_time: office,
+      updated_at: null,
+      updated_by: null,
+    });
+
+  it("is told to everybody and changed by who may", async () => {
+    office = "undecided";
+    server.use(
+      http.get(`${API}/settings`, settings),
+      http.put(`${API}/settings`, async ({ request }) => {
+        const body = (await request.json()) as { taf_issue_time: string };
+        posts.push({ body, url: "settings" });
+        office = body.taf_issue_time;
+        return settings();
+      })
+    );
+    renderDesk(testClient(), true);
+    await screen.findByText(RE_BOTH_TIMES);
+    expect(screen.queryByLabelText(CHOICE)).toBeNull();
+    cleanup();
+
+    keys = [...ALL_KEYS, "aviationmet.settings.manage"];
+    renderDesk(testClient(), true);
+    fireEvent.change(await screen.findByLabelText(CHOICE), {
+      target: { value: "one_hour" },
+    });
+    expect(posts).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText(RE_ONE_HOUR);
+    expect(posts).toEqual([
+      { body: { taf_issue_time: "one_hour" }, url: "settings" },
+    ]);
   });
 });

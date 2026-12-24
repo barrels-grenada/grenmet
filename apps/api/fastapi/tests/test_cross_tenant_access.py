@@ -1378,7 +1378,11 @@ def _taf_body() -> dict[str, Any]:
 async def taf_draft(w: World) -> Params:
     """A draft TAF of A, drafted by a forecaster (not the owner who acts on it)."""
     # Whether it is refused must not depend on the hour at which the test runs.
-    w.monkeypatch.setattr(taf_schedule, "EARLIEST_ISSUE", timedelta(hours=24))
+    w.monkeypatch.setitem(
+        taf_schedule._LEADS,
+        taf_schedule.TafIssueTime.UNDECIDED,
+        (timedelta(hours=24), timedelta(hours=1)),
+    )
     forecaster = await _member_with(w, w.a, "aviationmet-forecaster")
     taf = await _made(w, "/aviationmet/org/tafs", _taf_body(), by=forecaster)
     return {"taf_id": taf["id"]}

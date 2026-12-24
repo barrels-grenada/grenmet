@@ -18,7 +18,7 @@ from src.notifications import gms
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
 
-from . import rendering
+from . import rendering, service
 from .models import AviationWarning, Taf, TafMessageType, WarningStatus
 from .schemas_handover import (
     ShiftHour,
@@ -107,6 +107,7 @@ async def shift_records(session: AsyncSession, *, organisation_id: str) -> Shift
             ShiftTimes(code=s.code, start_time=s.start, end_time=s.end) for s in shifts
         ],
         tafs=[ShiftTaf.model_validate(taf, from_attributes=True) for taf in tafs],
+        taf_issue_time=await service.taf_issue_time(session, organisation_id),
         warnings=[
             ShiftWarning(
                 text=warning.issued_text or rendering.render_warning(warning),

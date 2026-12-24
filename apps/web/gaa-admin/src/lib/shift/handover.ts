@@ -119,11 +119,14 @@ function dutyLine(
   at: string
 ): HandoverLine {
   const desk = duty.type === "taf" ? "TAF desk" : "Forecasts";
+  const due = duty.dueBy
+    ? `${grenadaClock(duty.at)} to ${grenadaClock(duty.dueBy)}`
+    : grenadaClock(duty.at);
   return {
     as_of: at,
     heading,
     source: duty.fromReports ? "Reports sent" : desk,
-    text: `${duty.title}, due ${grenadaClock(duty.at)}: ${stateOf(duty)}`,
+    text: `${duty.title}, due ${due}: ${stateOf(duty)}`,
   };
 }
 

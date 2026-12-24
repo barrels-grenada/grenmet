@@ -84,6 +84,7 @@ const SOURCES: HandoverSources = {
       ok: true,
     },
     reports: { data: REPORTS, ok: true },
+    tafIssueTime: "two_hours",
     tafs: { message: "Your account cannot read the TAFs.", ok: false },
   },
 };
@@ -185,6 +186,7 @@ it("says what it could not read instead of leaving it out", () => {
       observations: unavailable,
       products: unavailable,
       reports: unavailable,
+      tafIssueTime: "undecided",
       tafs: unavailable,
     },
   });

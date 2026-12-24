@@ -1198,11 +1198,6 @@ UNCLASSIFIED: dict[Call, str] = {
         "aviationmet.warnings.check",
     ): READ_ONLY,
     (
-        "src/aviationmet/taf_router.py",
-        "next_taf_window",
-        "aviationmet.tafs.read",
-    ): READ_ONLY,
-    (
         "src/baseline/catalogue.py",
         "apply",
         "hr.catalogue.apply",

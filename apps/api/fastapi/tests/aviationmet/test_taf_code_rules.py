@@ -13,6 +13,7 @@ from src.aviationmet import service_taf, taf_remaining, taf_schedule
 from src.aviationmet.models import Taf
 from src.aviationmet.rendering_taf import render_taf
 from src.aviationmet.schemas_taf import TafCreate
+from src.aviationmet.taf_schedule import TafIssueTime
 from src.exceptions import AppValidationError
 from src.iwxxm import taf as taf_reader
 from src.iwxxm.aviation_rules import validate_aviation
@@ -229,7 +230,7 @@ async def test_a_taf_checked_before_the_stop_is_not_issued_and_can_be_discarded(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     world = await _world(db_async)
-    monkeypatch.setattr(taf_schedule, "EARLIEST_ISSUE", timedelta(hours=24))
+    _opens(monkeypatch, timedelta(hours=24))
     draft = await _faulty(async_client, world, wind_direction_deg=95)
     with monkeypatch.context() as before:
         before.setattr(service_taf, "code_rules_on", _off)
@@ -250,6 +251,12 @@ async def test_a_taf_checked_before_the_stop_is_not_issued_and_can_be_discarded(
 
 async def _off(_session: object) -> bool:
     return False
+
+
+def _opens(monkeypatch: pytest.MonkeyPatch, before: timedelta) -> None:
+    monkeypatch.setitem(
+        taf_schedule._LEADS, TafIssueTime.UNDECIDED, (before, timedelta(0))
+    )
 
 
 @pytest.mark.asyncio
@@ -274,17 +281,86 @@ async def test_switched_off_the_findings_are_advice_as_before(
 # --- the earliest time of issue ------------------------------------------------------
 
 
-@pytest.mark.parametrize(("now", "early"), [("15:59", True), ("16:00", False)])
-def test_a_routine_taf_is_not_issued_before_its_time(now: str, early: bool) -> None:
-    at = datetime.fromisoformat(f"2026-12-24T{now}")
+@pytest.mark.parametrize(
+    ("office", "opens", "rule"),
+    [
+        (TafIssueTime.UNDECIDED, "16:00", "issue times of the Met Office"),
+        (TafIssueTime.TWO_HOURS, "16:00", "issue times of the Met Office"),
+        (TafIssueTime.ONE_HOUR, "17:00", "issue times of the Met Office"),
+    ],
+)
+def test_a_routine_taf_is_not_issued_before_its_time(
+    office: TafIssueTime, opens: str, rule: str
+) -> None:
+    first = datetime.fromisoformat(f"2026-12-24T{opens}")
     begins = START.replace(tzinfo=None)
-    if early:
-        with pytest.raises(AppValidationError, match="from 16:00Z on 24"):
-            taf_schedule.require_issue_time(begins, at)
-    else:
-        taf_schedule.require_issue_time(begins, at)
+    with pytest.raises(AppValidationError, match=f"from {opens}Z on 24.*{rule}"):
+        taf_schedule.require_issue_time(begins, first - timedelta(minutes=1), office)
+    taf_schedule.require_issue_time(begins, first, office)
     # Late is late, and still better than none.
-    taf_schedule.require_issue_time(begins, begins + timedelta(hours=1))
+    taf_schedule.require_issue_time(begins, begins + timedelta(hours=1), office)
+
+
+@pytest.mark.parametrize(
+    ("office", "opens", "due", "after_two_hours"),
+    [
+        # Who issues at one hour still finds this TAF on the desk at 16:30Z.
+        (TafIssueTime.UNDECIDED, 16, 17, 18),
+        (TafIssueTime.TWO_HOURS, 16, 16, 0),
+        (TafIssueTime.ONE_HOUR, 17, 17, 18),
+    ],
+)
+def test_the_next_taf_follows_the_time_of_the_office(
+    office: TafIssueTime, opens: int, due: int, after_two_hours: int
+) -> None:
+    window = taf_schedule.next_window(START.replace(hour=15), office)
+    assert (window["issue_from"].hour, window["issue_at"].hour) == (opens, due)
+    later = taf_schedule.next_window(START.replace(hour=16, minute=30), office)
+    assert later["valid_from"].hour == after_two_hours
+
+
+@pytest.mark.asyncio
+async def test_the_issue_time_is_a_setting(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    settings = "/api/v1/aviationmet/org/settings"
+
+    async def lead(field: str) -> timedelta:
+        window = (
+            await async_client.get(
+                f"{TAFS}/next-window", headers=world.h(world.forecaster)
+            )
+        ).json()
+        start = datetime.fromisoformat(window["valid_from"])
+        return start - datetime.fromisoformat(window[field])
+
+    shown = await async_client.get(settings, headers=world.h(world.forecaster))
+    assert shown.json()["taf_issue_time"] == "undecided"
+    assert [await lead(f) for f in ("issue_from", "issue_at")] == [
+        timedelta(hours=2),
+        timedelta(hours=1),
+    ]
+    one_hour = {"taf_issue_time": "one_hour"}
+    refused = await async_client.put(
+        settings, headers=world.h(world.forecaster), json=one_hour
+    )
+    assert refused.status_code == 403
+    changed = await async_client.put(
+        settings, headers=world.h(world.owner), json=one_hour
+    )
+    assert changed.status_code == 200, changed.text
+    # What was left out stays as it was, and who changed it is known.
+    assert changed.json()["require_second_person"] is False
+    assert changed.json()["updated_by"] == str(world.owner.id)
+    assert await lead("issue_from") == timedelta(hours=1)
+    draft = await _draft(async_client, world)
+    begins = datetime.fromisoformat(draft["valid_from"])
+    assert begins - datetime.fromisoformat(draft["issue_from"]) == timedelta(hours=1)
+    second = await async_client.put(
+        settings, headers=world.h(world.owner), json={"require_second_person": True}
+    )
+    assert second.json()["taf_issue_time"] == "one_hour"
 
 
 @pytest.mark.asyncio
@@ -294,20 +370,20 @@ async def test_too_early_the_issue_is_refused_and_later_it_goes_out(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     world = await _world(db_async)
-    monkeypatch.setattr(taf_schedule, "EARLIEST_ISSUE", timedelta(0))
+    _opens(monkeypatch, timedelta(0))
     draft = await _draft(async_client, world)
     assert draft["issue_from"] == draft["valid_from"]
     assert (await _check(async_client, world, draft["id"])).status_code == 200
     refused = await _issue(async_client, world, draft["id"])
     assert refused.status_code == 422, refused.text
-    assert taf_schedule.ISSUE_RULE in refused.json()["detail"]
-    monkeypatch.setattr(taf_schedule, "EARLIEST_ISSUE", timedelta(hours=24))
+    assert "issue times of the Met Office" in refused.json()["detail"]
+    _opens(monkeypatch, timedelta(hours=24))
     issued = await _issue(async_client, world, draft["id"])
     assert issued.status_code == 200, issued.text
     assert issued.json()["issue_from"] is None
 
     # An amendment of a TAF that has not begun goes out at once.
-    monkeypatch.setattr(taf_schedule, "EARLIEST_ISSUE", timedelta(0))
+    _opens(monkeypatch, timedelta(0))
     amended = await async_client.post(
         f"{TAFS}/{draft['id']}/amend",
         headers=world.h(world.forecaster),

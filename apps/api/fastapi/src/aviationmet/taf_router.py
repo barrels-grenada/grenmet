@@ -16,7 +16,7 @@ from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
 from src.utils.datetime import utc_now
 
-from . import service_taf, service_taf_watch, taf_in_force, taf_schedule
+from . import service, service_taf, service_taf_watch, taf_in_force, taf_schedule
 from .models import Taf, TafMessageType, TafStatus
 from .schemas_taf import (
     TafAmend,
@@ -30,6 +30,7 @@ from .schemas_taf import (
     TafPublic,
     TafUpdate,
 )
+from .taf_schedule import TafIssueTime
 
 router = APIRouter()
 
@@ -66,6 +67,7 @@ async def _public(
     ]
     checks = await service_taf_watch.checks(running) if watch else {}
     rules = await service_taf.code_rules_on(session)
+    issue_time = await service.taf_issue_time(session, org.organisation_id)
     shown = []
     for taf in tafs:
         text = service_taf.text_of(taf)
@@ -75,7 +77,7 @@ async def _public(
             "text": text,
             "findings": findings,
             "stopped": rules and bool(service_taf.errors_of(findings)),
-            "issue_from": service_taf.opens_at(taf) if rules else None,
+            "issue_from": service_taf.opens_at(taf, issue_time) if rules else None,
             "report_check": checks.get(taf.id),
             "place": places.get(taf.id),
         }
@@ -145,14 +147,19 @@ async def list_tafs(
     summary="Next routine TAF window",
     description=(
         "The next routine TAF to issue: valid 24 hours from 00, 06, 12 or 18Z, "
-        "issued two hours before it starts (22, 04, 10, 16Z)."
+        "issued from `issue_from` and by `issue_at`, which follow the organisation's "
+        "`taf_issue_time`."
     ),
     operation_id="aviationmetNextTafWindow",
     responses=READ_ERRORS,
-    dependencies=[Depends(require_org_permission("aviationmet.tafs.read"))],
 )
-async def next_taf_window() -> Any:
-    return TafNextWindow.model_validate(taf_schedule.next_window(utc_now()))
+async def next_taf_window(*, session: SessionDep, org: Reader) -> Any:
+    issue_time = (
+        await service.taf_issue_time(session, org.organisation_id)
+        if await service_taf.code_rules_on(session)
+        else TafIssueTime.TWO_HOURS
+    )
+    return TafNextWindow.model_validate(taf_schedule.next_window(utc_now(), issue_time))
 
 
 @router.post(

@@ -25,7 +25,7 @@ type AviationmetGetSettingsResponses = {
 
 /**
  * `GET /api/v1/aviationmet/org/settings`
- * @description `require_second_person` is off by default: a forecaster may check and issue their own work, and the record still names who did each step.
+ * @description `require_second_person` is off by default: a forecaster may check and issue their own work, and the record still names who did each step. `taf_issue_time` says when a routine TAF goes out: two hours before its validity, one hour, or `undecided`, when both are accepted.
  * @summary Aviation met settings
  */
 export function aviationmetGetSettings<ThrowOnError extends boolean = true>(

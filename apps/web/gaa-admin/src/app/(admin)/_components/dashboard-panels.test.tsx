@@ -6,6 +6,12 @@ vi.mock("./home-loaders", () => ({
   loadLatestMetar: () => loadLatestMetar(),
 }));
 
+const mocks = vi.hoisted(() => ({ on: new Set<string>() }));
+vi.mock("@/lib/switched-on", () => ({ switchedOn: async () => mocks.on }));
+vi.mock("./shift-loaders", () => ({
+  loadTafIssueTime: async () => "undecided",
+}));
+
 import { MetarPanel } from "./metar-panel";
 import { NextIssuesPanel } from "./next-issues-panel";
 
@@ -21,11 +27,25 @@ afterEach(() => {
 });
 
 describe("NextIssuesPanel", () => {
-  it("shows five deadlines with the clock and tints the one due", () => {
-    render(<NextIssuesPanel />);
+  it("shows five deadlines with the clock and tints the one due", async () => {
+    mocks.on = new Set();
+    render(await NextIssuesPanel());
     expect(screen.getByText("10:22Z · 06:22 AST")).toBeTruthy();
     expect(screen.getAllByRole("listitem")).toHaveLength(5);
     expect(screen.getAllByText("Due in 38 min")).toHaveLength(2);
+    expect(screen.getByText("TAF TGPY 1918/2018")).toBeTruthy();
+    expect(screen.getByText("16:00Z")).toBeTruthy();
+  });
+
+  it("keeps a TAF until one hour before while no issue time is chosen", async () => {
+    mocks.on = new Set(["met-shift-page"]);
+    vi.setSystemTime(new Date("2026-12-19T15:30:00Z"));
+    render(await NextIssuesPanel());
+    expect(screen.getByText("17:00Z")).toBeTruthy();
+    expect(screen.getByText("From 16:00Z")).toBeTruthy();
+    cleanup();
+    vi.setSystemTime(new Date("2026-12-19T16:30:00Z"));
+    render(await NextIssuesPanel());
     expect(screen.getByText("TAF TGPY 1918/2018")).toBeTruthy();
   });
 });

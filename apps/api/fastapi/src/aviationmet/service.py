@@ -28,7 +28,15 @@ from .models import (
     WarningKind,
     WarningStatus,
 )
-from .schemas import MAX_LEAD, PAST_TOLERANCE, WarningCreate, WarningUpdate, zoned
+from .schemas import (
+    MAX_LEAD,
+    PAST_TOLERANCE,
+    AviationSettingsUpdate,
+    WarningCreate,
+    WarningUpdate,
+    zoned,
+)
+from .taf_schedule import TafIssueTime
 
 
 def naive_utc(moment: datetime) -> datetime:
@@ -216,20 +224,37 @@ async def second_person_required(session: AsyncSession, organisation_id: str) ->
     return bool(value)
 
 
+async def taf_issue_time(session: AsyncSession, organisation_id: str) -> TafIssueTime:
+    """When the organisation's routine TAFs go out; both are accepted until it chooses."""
+    value = await session.scalar(
+        select(AviationSettings.taf_issue_time).where(
+            AviationSettings.organisation_id == organisation_id
+        )
+    )
+    return TafIssueTime(value or TafIssueTime.UNDECIDED)
+
+
 async def get_settings(session: AsyncSession, organisation_id: str) -> AviationSettings:
     found = await session.get(AviationSettings, organisation_id)
     if found is not None:
         return found
     return AviationSettings(
-        organisation_id=organisation_id, require_second_person=False, updated_by=None
+        organisation_id=organisation_id,
+        require_second_person=False,
+        taf_issue_time=TafIssueTime.UNDECIDED.value,
+        updated_by=None,
     )
 
 
-async def set_second_person(
-    session: AsyncSession, *, organisation_id: str, required: bool, actor: User
+async def update_settings(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    changes: AviationSettingsUpdate,
+    actor: User,
 ) -> AviationSettings:
-    """Turn the rule on or off. The row is locked so two changes settle in order;
-    the change history records who made it (``audit.py``)."""
+    """Change what was sent. The row is locked so two changes settle in order; the
+    change history records who made it (``audit.py``)."""
     row = await session.scalar(
         select(AviationSettings)
         .where(AviationSettings.organisation_id == organisation_id)
@@ -238,7 +263,10 @@ async def set_second_person(
     if row is None:
         row = AviationSettings(organisation_id=organisation_id)
         session.add(row)
-    row.require_second_person = required
+    if changes.require_second_person is not None:
+        row.require_second_person = changes.require_second_person
+    if changes.taf_issue_time is not None:
+        row.taf_issue_time = changes.taf_issue_time.value
     row.updated_by = actor.id
     row.updated_at = utc_now()
     await session.flush()

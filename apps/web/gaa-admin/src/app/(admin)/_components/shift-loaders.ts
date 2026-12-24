@@ -1,7 +1,12 @@
 import "server-only";
 
-import type { HandoverPage, WarningPublic } from "@barrelsgd/api-client";
+import type {
+  HandoverPage,
+  TafIssueTime,
+  WarningPublic,
+} from "@barrelsgd/api-client";
 import {
+  aviationmetGetSettings,
   aviationmetGetShiftRecords,
   aviationmetListHandovers,
   aviationmetListSentReports,
@@ -187,6 +192,26 @@ const loadSummary = cache(async () => {
   return summary.ok ? summary.data : null;
 });
 
+/**
+ * When the office sends its routine TAFs. Unread it counts as not decided, which
+ * calls nobody late too soon.
+ */
+export async function loadTafIssueTime(): Promise<TafIssueTime> {
+  const summary = await loadSummary();
+  if (summary) return summary.taf_issue_time;
+  const settings = await readMet(
+    "when TAFs go out",
+    async (organisationId) =>
+      aviationmetGetSettings({
+        client: await signedInClient(),
+        headers: { "X-Barrels-Organisation": organisationId },
+        throwOnError: false,
+      }),
+    (found) => found.taf_issue_time
+  );
+  return settings.ok ? settings.data : "undecided";
+}
+
 /** The active shifts of the roster's list. */
 export async function loadShiftCatalogue(): Promise<Reading<CatalogueShift[]>> {
   const shifts = (await loadSummary())?.shifts;
@@ -272,24 +297,26 @@ export async function loadShiftRecords(days: {
   // A day outside the answer would read as "nothing done".
   const found =
     summary && covers(days.grenada) && covers(days.utc) ? summary : null;
-  const [products, tafs, observations, reports] = await Promise.all([
-    found?.products
-      ? ok(
-          found.products.map((product) => ({
-            issuedAt: product.issued_at,
-            kind: product.kind as ProductRecord["kind"],
-            publishedRevision: product.published_revision,
-            revision: product.revision,
-          }))
-        )
-      : Promise.all(days.grenada.map(loadProducts)).then(together),
-    found
-      ? ok(found.tafs.filter((taf) => taf.aerodrome === AERODROME))
-      : loadTafs(),
-    found?.hours
-      ? ok(found.hours)
-      : Promise.all(days.utc.map(loadObservations)).then(together),
-    loadSentReports(),
-  ]);
-  return { observations, products, reports, tafs };
+  const [products, tafs, observations, reports, tafIssueTime] =
+    await Promise.all([
+      found?.products
+        ? ok(
+            found.products.map((product) => ({
+              issuedAt: product.issued_at,
+              kind: product.kind as ProductRecord["kind"],
+              publishedRevision: product.published_revision,
+              revision: product.revision,
+            }))
+          )
+        : Promise.all(days.grenada.map(loadProducts)).then(together),
+      found
+        ? ok(found.tafs.filter((taf) => taf.aerodrome === AERODROME))
+        : loadTafs(),
+      found?.hours
+        ? ok(found.hours)
+        : Promise.all(days.utc.map(loadObservations)).then(together),
+      loadSentReports(),
+      loadTafIssueTime(),
+    ]);
+  return { observations, products, reports, tafIssueTime, tafs };
 }

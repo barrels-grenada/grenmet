@@ -50479,7 +50479,7 @@
           "organisations"
         ],
         "summary": "Accept an organisation invitation",
-        "description": "Redeems the emailed token (sent in the body, never the path) for the signed-in person. 400 when the token is unknown, expired, used or revoked; 403 when it was sent to a different email address.",
+        "description": "Redeems the emailed token (sent in the body, never the path) for the signed-in person. 400 when the token is unknown, expired, used or revoked; 403 when it was sent to a different email address. At most 5 requests in 10 seconds per account.",
         "operationId": "organisationsAcceptInvitation",
         "requestBody": {
           "content": {
@@ -50538,6 +50538,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Organisationsacceptinvitation"
                 }
               }
             }
@@ -142572,7 +142590,7 @@
           "requests"
         ],
         "summary": "Export what is held about a sender",
-        "description": "Every request sent with the email in the body, internal notes included. Without `requests.assistance.read` it leaves assistance requests out and says how many. Anybody can type an address, so requests others sent with it are in it too. Check that the person asking owns the address first. It is audited and needs an account session with two-step sign-in.",
+        "description": "Every request sent with the email in the body, internal notes included. Without `requests.assistance.read` it leaves assistance requests out and says how many. Anybody can type an address, so requests others sent with it are in it too. Check that the person asking owns the address first. `collected_by` can name somebody else, who came for the item: decide on that name before you pass the export on. It is audited and needs an account session with two-step sign-in.",
         "operationId": "requestsExportRequestPerson",
         "security": [
           {
@@ -210507,6 +210525,13 @@
             },
             "type": "array",
             "title": "Collected Items"
+          },
+          "collected_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Collected By"
           }
         },
         "type": "object",
@@ -210522,7 +210547,8 @@
           "created_at",
           "closed_at",
           "texts",
-          "collected_items"
+          "collected_items",
+          "collected_by"
         ],
         "title": "RequestPersonRecord",
         "description": "Everything held about one person's request. Staff are not named."

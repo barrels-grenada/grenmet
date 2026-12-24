@@ -4,7 +4,6 @@ import { leaveTypeSchema } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { submitLeaveRequest } from "@/lib/hr-leave-request";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
-import { NO_ANSWER } from "@/lib/keep-on-loss";
 import type { LeaveRequestState } from "@/lib/leave-request-state";
 import {
   checkLeaveDates,
@@ -14,6 +13,7 @@ import {
   parseCoApprovers,
   parseDaysRequested,
 } from "@/lib/leave-request-state";
+import { NO_ANSWER } from "@/lib/loss-words";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { sentFields } from "@/lib/sent-fields";
 import { requireSession } from "@/lib/session";

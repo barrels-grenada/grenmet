@@ -11,8 +11,8 @@ import {
 } from "@/lib/absentee-report-state";
 import { submitAbsenteeReport } from "@/lib/hr-absentee-report";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
-import { NO_ANSWER } from "@/lib/keep-on-loss";
 import { isUuid } from "@/lib/leave-request-state";
+import { NO_ANSWER } from "@/lib/loss-words";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requestId, sentFields } from "@/lib/sent-fields";
 import { requireSession } from "@/lib/session";

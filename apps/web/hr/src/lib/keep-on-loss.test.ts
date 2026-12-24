@@ -1,12 +1,8 @@
 import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
 import { redirect } from "next/navigation";
 import { expect, it } from "vitest";
-import {
-  keepOnLoss,
-  NO_ANSWER,
-  OLDER_PAGE,
-  STILL_SIGNED_IN,
-} from "@/lib/keep-on-loss";
+import { keepOnLoss } from "@/lib/keep-on-loss";
+import { NO_ANSWER, OLDER_PAGE, STILL_SIGNED_IN } from "@/lib/loss-words";
 
 interface State {
   message: string;

@@ -4,7 +4,7 @@ import { fileAbsenteeReportAction } from "@/app/[orgSlug]/forms/absentee/actions
 import { fileShiftExchangeAction } from "@/app/[orgSlug]/forms/shift-exchange/actions";
 import { fileDailyStatusAction } from "@/app/[orgSlug]/forms/status/actions";
 import { requestLeaveAction } from "@/app/[orgSlug]/me/leave/actions";
-import { NO_ANSWER } from "@/lib/keep-on-loss";
+import { NO_ANSWER } from "@/lib/loss-words";
 import { sentFields } from "@/lib/sent-fields";
 import { AbsenteeReportForm } from "./absentee-report-form";
 import { DailyStatusForm } from "./daily-status-form";

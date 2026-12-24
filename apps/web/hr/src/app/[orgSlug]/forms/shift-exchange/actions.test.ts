@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { submitShiftExchange } from "@/lib/hr-shift-exchange";
-import { NO_ANSWER } from "@/lib/keep-on-loss";
+import { NO_ANSWER } from "@/lib/loss-words";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { fileShiftExchangeAction } from "./actions";
 

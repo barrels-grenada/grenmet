@@ -55,7 +55,11 @@ export function AnswerSheet({
     const [arrival] = performance.getEntriesByType(
       "navigation"
     ) as PerformanceNavigationTiming[];
-    const read = arrival?.responseStart
+    // After "Back" the page can be newer than the document it stands in.
+    const here =
+      arrival?.responseStart &&
+      new URL(arrival.name).pathname === window.location.pathname;
+    const read = here
       ? performance.timeOrigin + arrival.responseStart
       : Date.now();
     behind.current = now - read;

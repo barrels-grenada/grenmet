@@ -30,13 +30,15 @@ export function photoBodyLimit(
   request: Request,
   sessionCookie = "ops_session"
 ): number | null {
-  const { origin, pathname } = new URL(request.url);
+  const { pathname } = new URL(request.url);
+  const [, from] = (request.headers.get("origin") ?? "").split("//");
   const names = (request.headers.get("cookie") ?? "")
     .split(";")
     .map((pair) => pair.split("=", 1)[0]?.trim());
   return request.method === "POST" &&
     PHOTO_ADDRESS.test(pathname) &&
-    request.headers.get("origin") === origin &&
+    from !== undefined &&
+    from === request.headers.get("host") &&
     names.includes(sessionCookie)
     ? PHOTO_MAX_BYTES
     : null;

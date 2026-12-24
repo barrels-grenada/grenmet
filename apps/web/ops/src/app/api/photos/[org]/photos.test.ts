@@ -74,7 +74,12 @@ describe("keeping a photo", () => {
     const ask = (path: string, headers: object = {}, method = "POST") =>
       photoBodyLimit(
         new Request(`${SITE}${path}`, {
-          headers: { cookie: "a=1; ops_session=x", origin: SITE, ...headers },
+          headers: {
+            cookie: "a=1; ops_session=x",
+            host: "ops.test",
+            origin: SITE,
+            ...headers,
+          },
           method,
         })
       );

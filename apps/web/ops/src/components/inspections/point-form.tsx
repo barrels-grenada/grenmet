@@ -176,11 +176,21 @@ function SaveRow({
       >
         {words}
       </button>
-      <button className={LINK} onClick={onCancel} type="reset">
+      <button
+        className={`${LINK} disabled:opacity-60`}
+        disabled={disabled}
+        onClick={onCancel}
+        type="reset"
+      >
         Cancel
       </button>
     </div>
   );
+}
+
+/** The number or the words that were saved, as the field shows them. */
+function savedValue(saved: Shown | undefined) {
+  return String(saved?.number ?? saved?.text ?? "");
 }
 
 const UNJUDGED = new Set(["not_applicable", "not_checked"]);
@@ -274,9 +284,7 @@ export function PointForm({
 }>) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
-  const [value, setValue] = useState(
-    String(saved?.number ?? saved?.text ?? "")
-  );
+  const [value, setValue] = useState(savedValue(saved));
   const [note, setNote] = useState(saved?.note ?? "");
   const [photos, setPhotos] = useState(own ? (saved?.photo_ids ?? []) : []);
   /** Saved from this page, so its photos are this person's. */
@@ -293,7 +301,8 @@ export function PointForm({
     // Words and photos of one answer must not slip along with another.
     const changed =
       saved !== undefined &&
-      answer !== answerOf(saved) &&
+      (answer !== answerOf(saved) ||
+        (measured && value !== savedValue(saved))) &&
       (note !== "" || photos.length > 0);
     const more =
       changed ||
@@ -309,7 +318,7 @@ export function PointForm({
   /** Back to what is saved: nothing of the answer that was given up stays. */
   function cancel() {
     setDraft(null);
-    setValue(String(saved?.number ?? saved?.text ?? ""));
+    setValue(savedValue(saved));
     setNote(saved?.note ?? "");
     setPhotos(own || answeredHere ? (saved?.photo_ids ?? []) : []);
   }

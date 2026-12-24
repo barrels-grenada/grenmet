@@ -132,6 +132,7 @@ describe("answering a point", () => {
     expect(
       lights.getByRole("button", { name: "Save the fault" })
     ).toBeDisabled();
+    expect(lights.getByRole("button", { name: "Cancel" })).toBeDisabled();
     await lights.findByRole("img", { name: "Edge lights, photo 1" });
     expect(post.mock.calls[0]?.[0]).toBe("/api/photos/gaa?product=inspections");
     reply(201, { kind: "ok" });
@@ -191,6 +192,22 @@ describe("changing one's mind", () => {
     fireEvent.click(lights.getByRole("button", { name: "In order" }));
     expect(post).toHaveBeenCalledTimes(1);
     expect(lights.getByLabelText(NOTE)).toHaveValue("Aircraft on it");
+  });
+
+  it("shows the old note before another number is saved with it", async () => {
+    const { friction } = draw();
+    const field = friction.getByRole("spinbutton", { name: "Friction" });
+    fireEvent.change(field, { target: { value: "0.6" } });
+    fireEvent.change(friction.getByLabelText(NOTE), {
+      target: { value: "Dry" },
+    });
+    reply(201, { kind: "ok" });
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    await screen.findByText(COUNT);
+    fireEvent.change(field, { target: { value: "0.7" } });
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(friction.getByLabelText(NOTE)).toHaveValue("Dry");
   });
 
   it("cannot change the form while it is on its way", async () => {

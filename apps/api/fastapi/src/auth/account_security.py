@@ -26,6 +26,7 @@ from src.auth.lockout import (
 )
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
+from src.auth.sessions import is_session_active
 from src.auth.utils import decode_access_token, verify_password_async
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
@@ -164,6 +165,10 @@ async def require_recent_sign_in(
         LoginSession, session_id, populate_existing=read_again
     )
     if login_session is None or login_session.user_id != user.id:
+        raise recent_sign_in_required_error(message)
+    # Read again under the lock: a password change on another device, "sign out this
+    # device" and an ended lifetime only set ``revoked_at`` or pass the end date.
+    if read_again and not is_session_active(login_session):
         raise recent_sign_in_required_error(message)
     signed_in = login_session.signed_in_at or login_session.created_at
     if utc_now() - signed_in <= RECENT_SIGN_IN_WINDOW:

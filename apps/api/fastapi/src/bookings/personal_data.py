@@ -48,7 +48,7 @@ def _clock(minutes: int) -> str:
 
 
 async def about(session: AsyncSession, person: Person) -> list[Section]:
-    linked = await linked_contacts(session, person.user_id)
+    linked = await linked_contacts(session, person)
     made_since = made_since_link(linked, Contact.id, Booking.created_at)
     bookings = await read_pages(
         session,

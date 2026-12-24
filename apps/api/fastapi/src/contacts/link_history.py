@@ -10,7 +10,6 @@ those rows of the contact gives every row; a claim after any other row counts fr
 claim.
 """
 
-import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -18,7 +17,7 @@ from sqlalchemy import ColumnElement, SQLColumnExpression, and_, false, or_, sel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth.personal_data import read_pages
+from src.auth.personal_data import Person, read_pages
 from src.contacts.audit import SUBJECT
 from src.contacts.models import Contact
 
@@ -26,6 +25,7 @@ LINK = "link_account"
 UNLINK = "unlink_account"
 MERGE = "merge"
 CLAIM = "claim"
+_KEY = "linked_contacts"
 
 
 @dataclass(frozen=True)
@@ -49,15 +49,18 @@ def _by_claim(changes: object) -> bool:
     )
 
 
-async def linked_contacts(
-    session: AsyncSession, user_id: uuid.UUID
-) -> dict[str, Linked]:
+async def linked_contacts(session: AsyncSession, person: Person) -> dict[str, Linked]:
     """Contact id -> ``Linked`` for every live contact held by ``user_id``.
 
     The contacts are locked (shared) in id order, the order ``merge_contacts`` locks
     them in, and stay locked until the transaction ends. A merge that starts after
     this read waits for the file to be made, so the history read here still describes
-    the rows read next."""
+    the rows read next. The answer is kept on ``person`` for the rest of the download, so
+    the contacts are read and locked once."""
+    kept: dict[str, Linked] | None = person.shared.get(_KEY)
+    if kept is not None:
+        return kept
+    user_id = person.user_id
     held = (
         await session.execute(
             select(Contact.id, Contact.organisation_id)
@@ -67,6 +70,7 @@ async def linked_contacts(
         )
     ).all()
     if not held:
+        person.shared[_KEY] = {}
         return {}
     ids = [r.id for r in held]
     rows = await read_pages(
@@ -99,6 +103,7 @@ async def linked_contacts(
         action, changes, made_at = rows_of[-1]
         everything = len(rows_of) == 1 and action == LINK and _by_claim(changes)
         found[contact_id] = Linked(made_at, everything)
+    person.shared[_KEY] = found
     return found
 
 

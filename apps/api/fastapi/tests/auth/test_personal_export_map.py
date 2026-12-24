@@ -34,6 +34,7 @@ ON_THE_PAGE = {
     "Messages and data requests sent through a contact form": "Messages and data requests sent through a contact form, and request forms such as lost property or assistance",
     "The organisation's own records of its work": "The organisation's own records of its work, such as work orders",
     "Your saved stop, your check-ins": "Your saved stop, your check-ins and your undone check-ins on the staff bus, and the runs you drove",
+    "Safety reports sent without signing in": "Safety reports sent without signing in",
     "Mailing lists that are not confirmed": "Mailing lists that are not confirmed",
     "Bookings and business records that are not linked": "that are not linked to your account",
     "Bookings and business records from before": "before the business's record was linked to your account",

@@ -1,16 +1,16 @@
 ---
 title: A new weather site for phones, and one button to publish a warning
-summary: Version 1.29.0 gives the public weather site the new GMS look, built for the phone first. Forecasters can approve and publish a warning in one step when policy allows. Forecast forms fill in sun, moon and tides, HR keeps track of required training, Operations has a daily report, and everybody can download their data.
+summary: Version 1.29.0 gives the public weather site the new GMS look, built for the phone first. Forecasters can approve and publish a warning in one step when policy allows. Forecast forms fill in sun, moon and tides, and everybody can download the data their account holds. HR and Operations open on their own addresses in a separate step.
 date: 2026-12-24
 release: 1.29.0
-apps: [account, admin, api, events, gms]
+apps: [account, admin, api, gms]
 highlights:
   - "The public weather site has the new GMS look and is built for the phone first."
   - "When policy allows, a forecaster can check their own warning, then approve and publish it with one button."
-  - "HR shows who needs which training, and staff confirm the documents they have read."
-  - "Warning times are Grenada time on every computer. The desk offers Outlook, Watch and Warning."
+  - "GMS Admin has a shorter daily menu, with Home, Human Resources and Calendar first."
+  - "The warning desk offers three products: Outlook, Watch and Warning."
   - "Forecast forms fill in sun, moon and tides by themselves."
-  - "Everybody with an account can download what the Barrels products hold about them."
+  - "Everybody with an account can download the data it holds."
 ---
 
 {/* Covers dev up to fed72f041 (24 December 2026). Written as if 4970, 4968, 4795 and 4982 were merged: take out the entries of each one that is not in the release commit. Then set the date and count again. */}
@@ -18,7 +18,7 @@ highlights:
 Version 1.29.0 carries the work merged after v1.28.1: 1,556 commits, including 200
 pull requests. It includes 18 migrations for the main database, 11 for the smaller
 ones and one for the content system. Entries marked "Coming soon" are in the release
-and not open yet.
+and not open yet. HR and Operations open on their own addresses in a separate step.
 
 <New>
 <Entry app="gms">Gave the public weather site the new GMS look, built for the phone first. #4914</Entry>
@@ -32,21 +32,19 @@ and not open yet.
 <Entry app="gms">Added a Send a notice screen with the number of people it will reach and a confirmation step. #4620 #4791 #4837</Entry>
 <Entry app="gms">Let a pinned post on the weather site end by itself. #4946</Entry>
 <Entry app="gms" status="coming-soon">Added a check that tells the observer when an hour is not seen on WMO's network. #4849 #4853 #4859 #4945</Entry>
-<Entry>Added public weather warnings to the Operations desk and wall screen. #4893</Entry>
-<Entry>Added the checklist, notes and reopening to the incident page in Operations. #4790</Entry>
+<Entry status="coming-soon">Added public weather warnings to the Operations desk and wall screen. #4893</Entry>
+<Entry status="coming-soon">Added the checklist, notes and reopening to the incident page in Operations. #4790</Entry>
 <Entry app="gms">Gave people without GMS Pro access a first screen with the warnings in effect and the issued forecast. #4941</Entry>
-<Entry app="account">Added “Download your data”: one file with what the Barrels products hold about a person, as a page to read or for another service. #4968</Entry>
-<Entry>Added required training to HR, with a view of who needs what and reminders 60, 30 and 7 days before training ends. #4927 #4971</Entry>
-<Entry>Added read and sign to HR: staff confirm that they have read a document, and HR sees who still has to. #4927 #4971</Entry>
-<Entry>Added a daily report, a list of actions and weekly project notes to Operations, for each airport. #4930 #4973</Entry>
+<Entry app="account">Added “Download your data”: one file with the data an account holds, as a page to read or for another service. The page says what is not in it and whom to ask. #4968</Entry>
+<Entry status="coming-soon">Added required training to HR, with a view of who needs what and reminders 60, 30 and 7 days before training ends. #4927 #4971</Entry>
+<Entry status="coming-soon">Added read and sign to HR: staff confirm that they have read a document, and HR sees who still has to. #4927 #4971</Entry>
+<Entry status="coming-soon">Added a daily report, a list of actions and weekly project notes to Operations, for each airport. #4930 #4973</Entry>
 <Entry>Named the next area and when it is due in the cleaners' phone app, kept work and reports made without signal for later, and showed supervisors each area of a shift. #4939 #4956</Entry>
 <Entry app="admin">Added a Devices screen for making pairing codes, checking when an on-site device last made contact and revoking its access. #4631</Entry>
 <Entry app="api">Gave removing a staff photo, shift types and public holidays their own permissions and granted them to the roles that could already do this. #4712 #4812</Entry>
 <Entry app="api">Added blank copies of GAA forms for printing. #4920</Entry>
 <Entry app="api" status="coming-soon">Added an optional way to hand the weather service's own public alerts, updates and cancellations to WIS2. #4703</Entry>
 <Entry app="api">Added a read-only database check-up that is run by hand. #4907</Entry>
-<Entry app="api">Added invented weather, staff, stock and bookings for local development and staging. Production refuses them. #4932 #4944 #4948 #4950</Entry>
-<Entry app="api">Added a manual test that opens a real backup with the owner's key and reports table and row counts. #4729</Entry>
 <Entry app="api">Added a deployment option for point-in-time recovery of the main database, with a scanned image, a weekly base backup and a check before every restore. It is off by default. #4621 #4622 #4843</Entry>
 <Entry app="gms" status="coming-soon">Added advice on the coding of airport forecasts (TAFs), one TAF in force at an aerodrome, a comparison with the newest report and monthly scores. #4744 #4766 #4768 #4771</Entry>
 <Entry status="coming-soon">Added six request forms to the airport site, from lost property to filming, with a reference number to look up the state. #4928 #4972</Entry>
@@ -58,36 +56,28 @@ and not open yet.
 </New>
 
 <Improved>
-<Entry app="gms">Published only the version of a warning that the forecaster read, and named warnings that start later. #4805</Entry>
-<Entry app="gms">Checked the saved warning by itself and asked the forecaster to read it again when an edit came before or between the steps. #4748 #4765</Entry>
+<Entry app="gms">Named warnings that start later with their start. #4805</Entry>
 <Entry app="gms">Made the publish dialog say whether it is practice or real, what goes out and who acts next. #4896</Entry>
-<Entry app="gms">Kept Exercise and Test on copies of practice warnings and started other copies as Draft. #4748</Entry>
 <Entry app="gms">Narrowed the warning desk to Outlook, Watch and Warning and directed forecasters to GMS Admin for a green advisory. #4746</Entry>
 <Entry app="gms">Named every earlier message that an Update or Cancel replaces. #4807</Entry>
 <Entry app="gms">Showed every warning in effect on the page of its hazard and gave cancellations with their own text a page. #4818</Entry>
 <Entry app="gms">Labelled a warning's note as public and kept it apart from the audit note and the cancellation reason. #4817 #4844</Entry>
 <Entry app="gms">Sent warning email ahead of newsletters and other queued mail. #4836</Entry>
-<Entry app="gms">Sent only the newest message of a warning by email, browser alert and webhook. #4886</Entry>
 <Entry app="gms">Marked drafts past their end time, kept older reviews visible and linked the latest delivery failure to the warning. #4752 #4765</Entry>
 <Entry app="gms">Explained warnings in one way across the weather site and offered every year on record. #4813 #4789</Entry>
 <Entry app="gms">Made the page of an issued forecast readable and named forecast days by date. #4845 #4862</Entry>
 <Entry app="gms">Put GMS bulletins on one-page sheets with the alerts in force. The Climate Bulletin has two pages. #4919 #4955</Entry>
 <Entry app="gms">Suggested a bulletin number for a new alert at its issue time and kept a number that the forecaster typed. #4776</Entry>
-<Entry app="gms">Kept forecast times with the date they belong to. #4916</Entry>
-<Entry app="gms">Showed hand-entered observations on public pages after approval, and the approved value while a correction waits. Hours from the hourly sheet show as provisional. #4769</Entry>
-<Entry app="gms">Opened each new observation hour empty and accepted changes only to the version on the screen. #4811 #4711</Entry>
-<Entry app="gms">Applied the same limits when saving and reading observations and refused impossible winds and temperatures in typed airport reports. #4708 #4728</Entry>
-<Entry app="gms">Refused typed METAR groups that no report can have and listed fractions in the comparison with the hourly sheet. #4809 #4830</Entry>
+<Entry app="gms">Showed hand-entered observations on public pages after approval, and hours from the hourly sheet as provisional. #4769</Entry>
+<Entry app="gms">Named what an observation hour still needs and used the same limits for saving and importing. #4708 #4711 #4811</Entry>
 <Entry app="gms">Listed everybody on the staff page, kept one change at a time and added new people in one place. #4810 #4834 #4838 #4856</Entry>
-<Entry>Showed which warnings Operations and GMS Pro list and when an open page is old, with Grenada time in Operations. #4877</Entry>
+<Entry>Showed in GMS Pro when an open page was read, with a Refresh button. #4877</Entry>
 <Entry>Showed who is on duty and the status of staff in HR. #4876</Entry>
 <Entry>Kept what was typed in a refused shift handover for five minutes, and kept the oldest open and the newest closed items in a long report. #4718 #4725</Entry>
 <Entry>Accepted only PDF and images as new HR documents, with a clearer refusal. #4808 #4835</Entry>
 <Entry>Cleared the grade on a department move and kept what is typed in HR Setup. #4890 #4904</Entry>
 <Entry>Made changes to one HR form take turns and drew GAA forms on one shared sheet. #4892 #4920</Entry>
-<Entry>Said when a call failed, in the staff apps, Events and the account app. #4895</Entry>
 <Entry>Gave the airport site one list of questions and answers, and said when to ask the airline about lost items. #4732</Entry>
-<Entry app="events">Used one rule for names on member pages, leaderboards and gifts. #4695 #4825 #4841</Entry>
 <Entry app="admin">Let console staff who may read organisations open the list. #4792</Entry>
 <Entry app="api">Limited mail on staging to a list of testers and held its browser alerts, web hooks and social posts. #4933</Entry>
 <Entry app="api">Ended database transactions before waiting for an outside service. #4942</Entry>
@@ -98,30 +88,17 @@ and not open yet.
 <Entry app="api">Gave old keys in the cleaning and bus databases the names a new database has. #4906</Entry>
 <Entry>Grouped the core deployment and nine Cloudflare Workers in one release run so they could share one production approval. #4731</Entry>
 <Entry app="gms">Told the forecasters on duty when a daily forecast is late, and staff when the National Hurricane Center has a new product. #4816</Entry>
-<Entry app="gms">Showed warning times in Grenada time on every computer. #4861</Entry>
+<Entry app="gms">Labelled the times in the warning form as Grenada time. #4861</Entry>
 <Entry app="gms">Kept what was typed when there is no signal, and asked to press again. #4863 #4882</Entry>
 <Entry app="gms">Showed cancellations with the warnings they ended. #4752</Entry>
 <Entry app="gms">Explained how to update an older Advisory draft and kept the original product on imported warnings. #4746 #4765</Entry>
 <Entry app="gms">Redrew maps and shared pictures as parts of a warning end, and gave messages priority over drawing. #4700 #4772 #4823</Entry>
-<Entry app="gms">Saved the result of each browser alert, so that an interrupted run goes on where it stopped. #4778</Entry>
-<Entry app="gms">Kept the last buttons of the warning desk in reach on phones and named the sector choices for screen readers. #4764</Entry>
-<Entry app="gms">Showed today's highest and lowest once they are today's, and said why one is missing. #4860 #4894</Entry>
-<Entry app="gms">Said who issued a forecast, and said so when there is no current one. #4891</Entry>
-<Entry app="gms">Dated each moon phase by its moment in Grenada time. #4903</Entry>
-<Entry app="gms">Gave a copied forecast the tide, sun and moon times of its own date. #4847</Entry>
-<Entry app="gms">Said in GMS Pro when a report does not give the ceiling. #4925 #4938</Entry>
-<Entry app="gms">Suggested NSC for high cloud only, and vertical visibility for an obscured sky. #4938</Entry>
-<Entry app="gms">Marked an observation email COR when it corrects a report that went out. #4913</Entry>
-<Entry app="gms">Dated an observation by its own hour, also when it is typed early. #4857</Entry>
-<Entry app="gms">Measured wind changes around the compass and took days without rain as they are. #4761</Entry>
+<Entry app="gms">Said who issued a forecast. #4891</Entry>
 <Entry app="gms">Showed a METAR typed in a SYNOP entry on the home panel. #4912</Entry>
-<Entry app="gms">Opened the sign-up page with the result from the weather email confirmation link. #4820</Entry>
 <Entry>Showed the phone number of the account first in HR. #4922</Entry>
-<Entry app="events">Let the door page try a ticket again after a failed call and counted it once. #4895</Entry>
-<Entry app="api">Tried a message that failed again while the ones behind it went on. #4967</Entry>
 </Improved>
 
 <Breaking>
 <Notice app="gms" action="Reload any warning page that was open before the release, once.">A page that was left open gets the new rules when it is loaded again. #4805</Notice>
-<Notice app="gms" action="Check the times of older warning drafts before publishing them.">A draft saved on a computer in another time zone keeps the hours saved then. The form now shows them in Grenada time. #4861</Notice>
+<Notice app="gms" action="Check the start and end of saved warning drafts before publishing them.">The form shows all times in Grenada time. #4861</Notice>
 </Breaking>

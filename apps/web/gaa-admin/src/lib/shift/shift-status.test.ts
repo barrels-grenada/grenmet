@@ -1,0 +1,336 @@
+import { ISSUE_TIMES } from "@barrelsgd/gms/products";
+import { describe, expect, it } from "vitest";
+import { START_HOURS } from "@/lib/aviationmet/taf";
+import { DUTIES, FALLBACK_HOURS, TAF_LEAD_HOURS } from "./duties";
+import type {
+  DutyStatus,
+  ProductRecord,
+  ShiftRecords,
+  ShiftWindow,
+} from "./shift-status";
+import {
+  daysToRead,
+  dutiesOf,
+  grenadaClock,
+  shiftHours,
+  shiftStatus,
+  shiftsAround,
+  stillOpen,
+} from "./shift-status";
+
+/** A moment in Grenada time. */
+const at = (local: string) => new Date(`${local}:00-04:00`);
+
+const NONE: ShiftRecords = {
+  observations: { data: [], ok: true },
+  products: { data: [], ok: true },
+  tafs: { data: [], ok: true },
+};
+
+const issued = (
+  kind: ProductRecord["kind"],
+  issuedAt: string,
+  more: Partial<ProductRecord> = {}
+): ProductRecord => ({
+  issuedAt,
+  kind,
+  publishedRevision: 2,
+  revision: 2,
+  ...more,
+});
+
+const products = (...data: ProductRecord[]): ShiftRecords => ({
+  ...NONE,
+  products: { data, ok: true },
+});
+
+function shiftAt(local: string): ShiftWindow {
+  const [shift] = shiftsAround(at(local), FALLBACK_HOURS).current;
+  if (!shift) throw new Error("no shift");
+  return shift;
+}
+
+function duty(rows: DutyStatus[], title: string, clock?: string): DutyStatus {
+  const row = rows.find(
+    (one) => one.title === title && (!clock || grenadaClock(one.at) === clock)
+  );
+  if (!row) throw new Error(`no ${title}`);
+  return row;
+}
+
+describe("the duty settings", () => {
+  it("cover each daily issue time of the product desk once", () => {
+    for (const kind of [
+      "morning",
+      "midday",
+      "evening",
+      "outlook",
+      "marine-forecast",
+    ] as const) {
+      const times = DUTIES.flatMap((one) =>
+        one.type === "product" && one.kind === kind ? [one.time] : []
+      );
+      expect(times.sort(), kind).toEqual([...(ISSUE_TIMES[kind] ?? [])].sort());
+    }
+  });
+
+  it("cover each routine TAF once and every hour once", () => {
+    const starts = DUTIES.flatMap((one) =>
+      one.type === "taf"
+        ? [(Number(one.time.slice(0, 2)) + 4 + TAF_LEAD_HOURS) % 24]
+        : []
+    );
+    expect(starts.sort((a, b) => a - b)).toEqual([...START_HOURS]);
+    const hours = DUTIES.flatMap((one) =>
+      one.type === "observation" ? [Number(one.time.slice(0, 2))] : []
+    );
+    expect(hours.sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 24 }, (_, hour) => hour)
+    );
+  });
+});
+
+describe("shiftHours", () => {
+  const row = (code: string, start: string | null, end: string | null) => ({
+    code,
+    end_time: end,
+    is_active: true,
+    start_time: start,
+  });
+
+  it("takes the hours of the roster's shift list", () => {
+    const result = shiftHours([
+      row("M", "06:00:00", "14:00:00"),
+      row("E", "14:00:00", "22:00:00"),
+      row("N", "22:00:00", "06:00:00"),
+      row("D", "08:00:00", "16:00:00"),
+    ]);
+    expect(result.complete).toBe(true);
+    expect(result.hours.night).toEqual({ end: "06:00", start: "22:00" });
+  });
+
+  it("says so when a shift is missing, inactive or without times", () => {
+    const result = shiftHours([
+      row("M", null, null),
+      { ...row("E", "13:00", "21:00"), is_active: false },
+    ]);
+    expect(result).toEqual({ complete: false, hours: FALLBACK_HOURS });
+  });
+});
+
+describe("shiftsAround", () => {
+  it.each([
+    ["2026-12-24T05:29", ["night"], "evening"],
+    ["2026-12-24T05:30", ["morning", "night"], "evening"],
+    ["2026-12-24T06:00", ["morning"], "night"],
+    ["2026-12-24T14:00", ["evening"], "morning"],
+    ["2026-12-24T22:30", ["night"], "evening"],
+    ["2026-12-25T00:10", ["night"], "evening"],
+  ])("at %s", (now, current, previous) => {
+    const around = shiftsAround(at(now), FALLBACK_HOURS);
+    expect(around.current.map((shift) => shift.key)).toEqual(current);
+    expect(around.previous?.key).toBe(previous);
+  });
+
+  it("starts a night after midnight on the day before", () => {
+    const shift = shiftAt("2026-12-25T00:10");
+    expect(shift.start).toEqual(at("2026-12-24T22:30"));
+    expect(shift.end).toEqual(at("2026-12-25T06:00"));
+  });
+});
+
+describe("dutiesOf", () => {
+  it("puts the duties of a night on both sides of midnight", () => {
+    const due = dutiesOf(shiftAt("2026-12-31T23:00"));
+    expect(due[0]?.at).toEqual(at("2026-12-31T23:00"));
+    expect(due.at(-1)?.at).toEqual(at("2027-01-01T06:00"));
+    expect(due).toHaveLength(8 + 2 + 1);
+  });
+
+  it("owes the outlook from 1 June to 30 November only", () => {
+    const outlooks = (local: string) =>
+      dutiesOf(shiftAt(local)).filter(
+        ({ duty: one }) => one.type === "product" && one.kind === "outlook"
+      ).length;
+    expect(outlooks("2026-11-30T15:00")).toBe(2);
+    expect(outlooks("2026-12-01T15:00")).toBe(0);
+    // The night of 30 November owes its outlook at 02:00 on 1 December.
+    expect(outlooks("2026-11-30T23:00")).toBe(0);
+    expect(outlooks("2026-05-31T23:00")).toBe(1);
+  });
+
+  it("names every day that must be read", () => {
+    const { current, previous } = shiftsAround(
+      at("2026-12-25T00:10"),
+      FALLBACK_HOURS
+    );
+    const shifts = previous ? [...current, previous] : current;
+    expect(daysToRead(shifts)).toEqual({
+      grenada: ["2026-12-24", "2026-12-25"],
+      utc: ["2026-12-24", "2026-12-25"],
+    });
+  });
+});
+
+describe("shiftStatus for products", () => {
+  const morning = shiftAt("2026-12-24T09:00");
+  const state = (records: ShiftRecords, now: string) =>
+    duty(shiftStatus(morning, records, at(now)), "Morning Forecast");
+
+  it("is late 15 minutes after its time, not before", () => {
+    expect(state(NONE, "2026-12-24T06:30").state).toBe("not-started");
+    expect(state(NONE, "2026-12-24T07:14").state).toBe("not-started");
+    expect(state(NONE, "2026-12-24T07:15").state).toBe("late");
+  });
+
+  it("tells a draft, also when it is late", () => {
+    const records = products(
+      issued("morning", "2026-12-24T07:00", { publishedRevision: null })
+    );
+    expect(state(records, "2026-12-24T06:50").state).toBe("draft");
+    expect(state(records, "2026-12-24T08:00")).toMatchObject({
+      draftSaved: true,
+      state: "late",
+    });
+  });
+
+  it("is issued only by the publication of the same kind and day", () => {
+    const now = "2026-12-24T08:00";
+    const one = (kind: ProductRecord["kind"], day: string) =>
+      state(products(issued(kind, day)), now).state;
+    expect(one("morning", "2026-12-24T07:00")).toBe("issued");
+    expect(one("morning", "2026-12-23T07:00")).toBe("late");
+    expect(one("midday", "2026-12-24T12:00")).toBe("late");
+    expect(one("morning", "")).toBe("late");
+  });
+
+  it("asks for a look when it was saved again after it was published", () => {
+    const again = issued("morning", "2026-12-24T07:00", { revision: 3 });
+    expect(state(products(again), "2026-12-24T08:00").state).toBe("check");
+  });
+
+  it("never calls a duty late when the records could not be read", () => {
+    const failed = { message: "down", ok: false as const };
+    const rows = shiftStatus(
+      morning,
+      { observations: failed, products: failed, tafs: failed },
+      at("2026-12-24T13:59")
+    );
+    expect(new Set(rows.map((row) => row.state))).toEqual(
+      new Set(["elsewhere", "unknown"])
+    );
+    expect(stillOpen(rows)).toEqual([]);
+  });
+
+  it("keeps the outlooks of one day apart by their hour", () => {
+    const evening = shiftAt("2026-09-10T15:00");
+    const rows = (issuedAt: string) =>
+      shiftStatus(
+        evening,
+        products(issued("outlook", issuedAt)),
+        at("2026-09-10T21:00")
+      );
+    const title = "Tropical Weather Outlook";
+    const early = rows("2026-09-10T13:40");
+    expect(duty(early, title, "14:00").state).toBe("issued");
+    expect(duty(early, title, "20:00").state).toBe("late");
+    const evenings = rows("2026-09-10T20:10");
+    expect(duty(evenings, title, "14:00").state).toBe("late");
+    expect(duty(evenings, title, "20:00").state).toBe("issued");
+  });
+
+  it("gives the 14:00 outlook half an hour", () => {
+    const evening = shiftAt("2026-09-10T15:00");
+    const outlook = (now: string) =>
+      duty(
+        shiftStatus(evening, NONE, at(now)),
+        "Tropical Weather Outlook",
+        "14:00"
+      ).state;
+    expect(outlook("2026-09-10T14:29")).toBe("not-started");
+    expect(outlook("2026-09-10T14:30")).toBe("late");
+  });
+});
+
+describe("shiftStatus for TAFs", () => {
+  const morning = shiftAt("2026-12-24T13:00");
+  const now = at("2026-12-24T13:00");
+  const taf = (
+    status: "cancelled" | "checked" | "discarded" | "draft" | "issued",
+    validFrom = "2026-12-24T18:00:00Z"
+  ): ShiftRecords => ({
+    ...NONE,
+    tafs: {
+      data: [
+        {
+          aerodrome: "TGPY",
+          message_type: "TAF",
+          status,
+          valid_from: validFrom,
+        },
+      ],
+      ok: true,
+    },
+  });
+  const state = (records: ShiftRecords, tafsIssuedHere: boolean) =>
+    duty(shiftStatus(morning, records, now, { tafsIssuedHere }), "TAF from 18Z")
+      .state;
+
+  it("does not call a TAF late while they are issued elsewhere", () => {
+    expect(state(NONE, false)).toBe("elsewhere");
+    expect(state(taf("issued"), false)).toBe("issued");
+  });
+
+  it("follows the TAF of the same start once they are issued here", () => {
+    expect(state(NONE, true)).toBe("late");
+    expect(state(taf("issued"), true)).toBe("issued");
+    expect(state(taf("issued", "2026-12-24T12:00:00Z"), true)).toBe("late");
+    expect(state(taf("checked"), true)).toBe("late");
+    expect(state(taf("discarded"), true)).toBe("late");
+    expect(state(taf("cancelled"), true)).toBe("issued");
+  });
+});
+
+describe("shiftStatus for observations", () => {
+  const morning = shiftAt("2026-12-24T09:00");
+  const now = at("2026-12-24T09:50");
+  type Hour = Extract<
+    ShiftRecords["observations"],
+    { ok: true }
+  >["data"][number];
+  const row = (more: Partial<Hour>) =>
+    shiftStatus(
+      morning,
+      {
+        ...NONE,
+        observations: {
+          data: [{ hour: "2026-12-24T13:00:00Z", status: "pending", ...more }],
+          ok: true,
+        },
+      },
+      now
+    ).filter((one) => one.type === "observation");
+
+  it("leaves out the hours the station does not report", () => {
+    const rows = row({ status: "sent" });
+    expect(rows).toHaveLength(1);
+    expect(rows[0] && grenadaClock(rows[0].at)).toBe("09:00");
+  });
+
+  it.each([
+    [{ status: "sent" }, "issued", "Sent"],
+    [{ status: "late" }, "issued", "Sent late"],
+    [
+      { observation_state: "accepted", status: "recorded" },
+      "issued",
+      "Approved, not sent",
+    ],
+    [{ observation_state: "draft", status: "recorded" }, "late", undefined],
+    [{ status: "missing" }, "late", undefined],
+    // The register has its own, longer grace.
+    [{ status: "pending" }, "not-started", undefined],
+  ] as const)("reads %o", (hour, state, note) => {
+    expect(row(hour)[0]).toMatchObject({ state });
+    expect(row(hour)[0]?.note).toBe(note);
+  });
+});

@@ -24,7 +24,8 @@ const BASELINE = {
   cap: 52,
   cms: 4,
   events: 3,
-  "gaa-admin": 51,
+  // Three of these reached dev on 23 December, before this guard did.
+  "gaa-admin": 54,
   gms: 8,
   gmsdash: 8,
   hr: 83,

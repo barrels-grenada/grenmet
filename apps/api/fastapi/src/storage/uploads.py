@@ -581,7 +581,7 @@ async def private_read_url(
         # 404, not 403: the same answer as a file that is not there, so a member
         # who lost the key learns nothing about whether the file exists.
         raise NotFoundError("File not found")
-    if await holds.is_held(session, row.purpose, row.organisation_id, row.id):
+    if await holds.is_held(session, row.purpose, context.org.membership, row.id):
         raise NotFoundError("File not found")
     return row
 

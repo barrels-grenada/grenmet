@@ -49,9 +49,12 @@ from .schemas import (
     CaseCurrentRisk,
     CaseDecisionVersion,
     CaseDetail,
+    CaseEarlierOwner,
     CaseMemberListPublic,
     CaseMemberPublic,
     CaseOrder,
+    CaseOwnerCorrection,
+    CaseOwnerCorrectionCreate,
     CasePage,
     CasePublic,
     CaseRiskAcceptance,
@@ -202,6 +205,13 @@ def _assessment(row: CaseRiskAssessment, names: Names) -> CaseRiskAssessmentPubl
     )
 
 
+def _owner_correction(said: dict[str, str], names: Names) -> CaseOwnerCorrection:
+    found = CaseOwnerCorrection.model_validate(said)
+    found.name = names.get(found.user_id)
+    found.corrected_by_name = names.get(found.corrected_by)
+    return found
+
+
 def _action(row: CaseAction, names: Names, viewer: service.Viewer) -> CaseActionPublic:
     return CaseActionPublic(
         id=row.id,
@@ -221,6 +231,13 @@ def _action(row: CaseAction, names: Names, viewer: service.Viewer) -> CaseAction
         verified_by_name=names.get(row.verified_by) if row.verified_by else None,
         verified_at=row.verified_at,
         can_verify=service.may_verify(row, viewer),
+        correctable_owners=[
+            CaseEarlierOwner(user_id=user_id, name=names.get(user_id))
+            for user_id in service.correctable_owners(row, viewer)
+        ],
+        owner_corrections=[
+            _owner_correction(said, names) for said in row.owner_corrections
+        ],
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
@@ -910,6 +927,38 @@ async def change_action_status(
         version=payload,
         can_verify=await has_key(session, context, "actions.verify"),
         target=payload.status,
+    )
+    await session.commit()
+    return await _action_answer(session, context, action)
+
+
+@router.post(
+    "/cases/{case_id}/actions/{action_id}/owner-corrections",
+    response_model=CaseActionPublic,
+    summary="Record that an earlier owner had the action by mistake",
+    description=(
+        "With a reason and by somebody else, while the action is open. The person may then verify it. Refused for the present owner and for "
+        "whoever marked the action done or owned it when it was (409)."
+    ),
+    operation_id="casesCorrectActionOwner",
+    responses=WRITE_ERRORS,
+)
+async def correct_action_owner(
+    *,
+    session: SessionDep,
+    context: CaseWriter,
+    case_id: str,
+    action_id: str,
+    payload: CaseOwnerCorrectionCreate,
+) -> Any:
+    action = await service.correct_owner(
+        session,
+        organisation_id=context.organisation_id,
+        programme=context.programme,
+        case_id=case_id,
+        action_id=action_id,
+        actor=context.org.user,
+        payload=payload,
     )
     await session.commit()
     return await _action_answer(session, context, action)

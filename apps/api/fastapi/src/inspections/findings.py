@@ -26,6 +26,8 @@ from .exceptions import (
 )
 from .messages import (
     DONE_STATUSES,
+    FINDING_ACCEPTED_EVENT,
+    FINDING_CHANGED_EVENT,
     FINDING_KIND,
     FINDING_SOLVED_EVENT,
     MAX_PHOTOS,
@@ -33,6 +35,8 @@ from .messages import (
     REFUSED_STATUS,
     WORK_ORDER_OPEN_TOPIC,
     WORK_ORDERS_APP,
+    FindingAccepted,
+    FindingChanged,
     FindingSolved,
     WorkOrderOpen,
 )
@@ -264,6 +268,7 @@ async def update(
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if finding.status not in UNSOLVED:
         raise InspectionConflictError(f"A {finding.status} finding cannot change")
+    before = _ordered(finding)
     if body.photo_ids:
         added = await keep_photos(session, organisation_id, body.photo_ids)
         merged = list(dict.fromkeys([*finding.photo_ids, *added]))
@@ -281,8 +286,69 @@ async def update(
     for field, value in changes.items():
         if value is not None:
             setattr(finding, field, value)
+    changed = finding.work_order_requests > 0 and _ordered(finding) != before
+    if changed:
+        finding.work_order_changes += 1
     await session.flush()
+    if changed:
+        await tell_the_order(session, finding, changed_by=user_id)
     return finding
+
+
+def _ordered(finding: Finding) -> tuple[str, date, list[str]]:
+    """What the order of a finding follows."""
+    return finding.severity, due_date(finding), finding.photo_ids
+
+
+async def tell_the_order(
+    session: AsyncSession,
+    finding: Finding,
+    *,
+    changed_by: uuid.UUID | None = None,
+    first_news: bool = False,
+) -> None:
+    """Say how the finding stands. ``first_news`` says it again to an order that was
+    not there yet when it changed."""
+    of_a_person = await _person_work_label(session, finding) is not None
+    key = f"{finding.id}:{finding.work_order_changes}"
+    await integration_events.publish(
+        session,
+        publisher="inspections",
+        event=FINDING_CHANGED_EVENT,
+        organisation_id=finding.organisation_id,
+        key=f"{key}:{finding.work_order_request_id}" if first_news else key,
+        data=FindingChanged(
+            organisation_id=finding.organisation_id,
+            finding_id=finding.id,
+            number=finding.work_order_changes,
+            priority=PRIORITIES[finding.severity],
+            solve_before=due_date(finding).isoformat(),
+            photo_ids=[] if of_a_person else finding.photo_ids,
+            changed_by=changed_by,
+        ),
+    )
+
+
+async def tell_accepted(
+    session: AsyncSession, finding: Finding, *, first_news: bool = False
+) -> None:
+    """Tell whoever has the order that the fault was accepted. ``first_news`` says it
+    again to an order that was not there yet."""
+    assert finding.closed_by is not None  # an accepted finding
+    await integration_events.publish(
+        session,
+        publisher="inspections",
+        event=FINDING_ACCEPTED_EVENT,
+        organisation_id=finding.organisation_id,
+        key=f"{finding.id}:{finding.work_order_request_id}"
+        if first_news
+        else finding.id,
+        data=FindingAccepted(
+            organisation_id=finding.organisation_id,
+            finding_id=finding.id,
+            accepted_by=finding.closed_by,
+        ),
+    )
 
 
 async def _person_work_label(session: AsyncSession, finding: Finding) -> str | None:
@@ -357,6 +423,7 @@ async def order_work(
             source_id=finding.id,
             request_id=request_id,
             request_number=finding.work_order_requests,
+            change_number=finding.work_order_changes,
             title=title,
             description=description,
             place=finding.location,
@@ -416,6 +483,8 @@ async def close(
     finding.closed_at = utc_now()
     finding.closing_note = note
     await session.flush()
+    if target is FindingStatus.ACCEPTED and finding.work_order_requests > 0:
+        await tell_accepted(session, finding)
     if target is FindingStatus.SOLVED:
         await integration_events.publish(
             session,

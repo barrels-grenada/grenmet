@@ -181,6 +181,91 @@ async def test_an_action_with_two_owners(
     assert checked.status_code == 200, checked.text
 
 
+async def _correct(
+    client: httpx.AsyncClient,
+    world: World,
+    actor: User,
+    path: str,
+    person: User,
+    **more: str,
+) -> httpx.Response:
+    return await client.post(
+        f"{path}/owner-corrections",
+        headers=world.h(actor),
+        json={"user_id": str(person.id), "reason": "Picked the wrong name", **more},
+    )
+
+
+async def test_an_owner_by_mistake_may_verify_after_somebody_else_says_so(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    case_id = (await _case(async_client, world))["id"]
+    path = await _action(async_client, world, case_id, world.manager)
+    present = await _correct(async_client, world, world.officer, path, world.manager)
+    assert present.status_code == 409
+    assert "give it to somebody else first" in present.json()["detail"]
+    given = await _give(async_client, world, path, world.officer)
+    manager = str(world.manager.id)
+    assert [o["user_id"] for o in given.json()["correctable_owners"]] == [manager]
+
+    own = await _correct(async_client, world, world.manager, path, world.manager)
+    assert own.status_code == 403
+    never = await _correct(async_client, world, world.officer, path, world.owner)
+    assert never.status_code == 409
+    blank = await _correct(
+        async_client, world, world.officer, path, world.manager, reason="  "
+    )
+    assert blank.status_code == 422
+    plain = await _correct(async_client, world, world.plain, path, world.manager)
+    assert plain.status_code == 403
+
+    said = await _correct(async_client, world, world.officer, path, world.manager)
+    assert said.status_code == 200, said.text
+    body = said.json()
+    assert body["correctable_owners"] == []
+    assert [
+        (c["user_id"], c["corrected_by"], c["reason"], c["name"])
+        for c in body["owner_corrections"]
+    ] == [(manager, str(world.officer.id), "Picked the wrong name", "Test User")]
+    assert body["updated_at"] > given.json()["updated_at"]
+    again = await _correct(async_client, world, world.officer, path, world.manager)
+    assert again.status_code == 409
+
+    await _mark(async_client, world, world.officer, path, "done")
+    checked = await _mark(async_client, world, world.manager, path, "verified")
+    assert checked.status_code == 200, checked.text
+
+
+async def test_who_worked_on_an_action_is_never_called_a_mistake(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    case_id = (await _case(async_client, world))["id"]
+    # The manager owns it while the officer marks it done, then it is handed on.
+    path = await _action(async_client, world, case_id, world.manager)
+    await _mark(async_client, world, world.officer, path, "done")
+    done = await _correct(async_client, world, world.officer, path, world.manager)
+    assert done.status_code == 409
+    assert "open it again first" in done.json()["detail"]
+    await _mark(async_client, world, world.officer, path, "open")
+    given = await _give(async_client, world, path, world.officer)
+    assert given.json()["correctable_owners"] == []
+    refused = await _correct(async_client, world, world.owner, path, world.manager)
+    assert refused.status_code == 409
+
+    # Given back after a correction, the person is an owner like any other.
+    path = await _action(async_client, world, case_id, world.manager)
+    await _give(async_client, world, path, world.officer)
+    await _correct(async_client, world, world.officer, path, world.manager)
+    await _give(async_client, world, path, world.manager)
+    await _give(async_client, world, path, world.officer)
+    await _mark(async_client, world, world.officer, path, "done")
+    assert (
+        await _mark(async_client, world, world.manager, path, "verified")
+    ).status_code == 403
+
+
 async def test_done_without_a_recorded_person_is_opened_again_first(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

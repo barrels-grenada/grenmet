@@ -1875,6 +1875,11 @@ export {
   useCasesChangeCaseStatus,
 } from "./useCasesChangeCaseStatus.js";
 export {
+  casesCorrectActionOwnerMutationKey,
+  casesCorrectActionOwnerMutationOptions,
+  useCasesCorrectActionOwner,
+} from "./useCasesCorrectActionOwner.js";
+export {
   casesCreateActionMutationKey,
   casesCreateActionMutationOptions,
   useCasesCreateAction,

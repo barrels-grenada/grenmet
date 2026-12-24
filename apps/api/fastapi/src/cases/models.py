@@ -320,6 +320,16 @@ class CaseAction(Base):
     doer_ids: Mapped[list[str]] = mapped_column(
         JSONB, default=list, server_default="[]"
     )
+    #: Those of ``doer_ids`` who marked it done or owned it at that moment. The others
+    #: only had it for a while, so ``owner_corrections`` can take them out.
+    worker_ids: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default="[]"
+    )
+    #: Statements that somebody was made the owner by mistake, never changed:
+    #: ``{"user_id", "corrected_by", "corrected_at", "reason"}``.
+    owner_corrections: Mapped[list[dict[str, str]]] = mapped_column(
+        JSONB, default=list, server_default="[]"
+    )
     verified_by: Mapped[uuid.UUID | None]
     verified_at: Mapped[datetime | None]
     created_by: Mapped[uuid.UUID]

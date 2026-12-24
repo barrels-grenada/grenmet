@@ -30,6 +30,8 @@ superuser bypass.
   verified; the owner is notified (``cases.action_assigned``). Whoever is or
   was the owner, or ever marked it done (``doer_ids``, kept when it is opened
   again), may not verify it. What the checker checks is fixed while it is done.
+  An earlier owner who never worked on it (not in ``worker_ids``) is taken out of
+  ``doer_ids`` by a statement of somebody else (``service.correct_owner``); the statement stays in ``owner_corrections``.
 - Versions: every change takes an optional ``expected_updated_at``. Lock the case,
   then its child, compare before any write (``_check_version``) and set
   ``updated_at`` with ``_next_version``, also when only links change; ``onupdate``

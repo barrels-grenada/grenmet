@@ -14,7 +14,11 @@ from src.database import engine
 from tests.database_target import require_owned_database
 
 #: The migrations of this schema, oldest first.
-REVISIONS = ("workorders20270114", "wocheckchanged20270115")
+REVISIONS = (
+    "workorders20270114",
+    "wocheckchanged20270115",
+    "wosourcechange20270115",
+)
 
 SHAPE = text(
     "SELECT table_name::text, column_name::text, data_type::text, is_nullable::text "

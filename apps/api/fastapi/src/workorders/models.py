@@ -48,6 +48,8 @@ class WorkOrderStep(str, Enum):
     CANCELLED = "cancelled"
     EDITED = "edited"
     FINDING_SOLVED = "finding_solved"
+    FINDING_CHANGED = "finding_changed"
+    FINDING_ACCEPTED = "finding_accepted"
 
 
 class WorkOrderRow:
@@ -186,6 +188,11 @@ class WorkOrder(WorkOrderRow, Base):
     source_id: Mapped[str | None] = mapped_column(sa.String(100))
     #: The newest request this order answers; every message about it carries this.
     request_id: Mapped[str | None] = mapped_column(sa.String(100))
+    #: What the source said last. Its next news changes the order only where this
+    #: differs, so what a person set on the order stays.
+    source_change: Mapped[int | None]
+    source_priority: Mapped[str | None] = mapped_column(sa.String(10))
+    source_solve_before: Mapped[date | None]
     schedule_id: Mapped[str | None] = mapped_column(
         sa.ForeignKey("workorders.schedule.id")
     )

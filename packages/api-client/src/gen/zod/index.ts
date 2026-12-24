@@ -4547,9 +4547,12 @@ export { caseCreateSchema } from "./caseCreateSchema.js";
 export { caseCurrentRiskSchema } from "./caseCurrentRiskSchema.js";
 export { caseDecisionVersionSchema } from "./caseDecisionVersionSchema.js";
 export { caseDetailSchema } from "./caseDetailSchema.js";
+export { caseEarlierOwnerSchema } from "./caseEarlierOwnerSchema.js";
 export { caseMemberListPublicSchema } from "./caseMemberListPublicSchema.js";
 export { caseMemberPublicSchema } from "./caseMemberPublicSchema.js";
 export { caseOrderSchema } from "./caseOrderSchema.js";
+export { caseOwnerCorrectionCreateSchema } from "./caseOwnerCorrectionCreateSchema.js";
+export { caseOwnerCorrectionSchema } from "./caseOwnerCorrectionSchema.js";
 export { casePageSchema } from "./casePageSchema.js";
 export { casePublicSchema } from "./casePublicSchema.js";
 export { caseRecordRefSchema } from "./caseRecordRefSchema.js";
@@ -4636,6 +4639,24 @@ export {
   casesChangeCaseStatusStatus409Schema,
   casesChangeCaseStatusStatus422Schema,
 } from "./casesChangeCaseStatusSchema.js";
+export {
+  casesCorrectActionOwnerBodySchema,
+  casesCorrectActionOwnerErrorSchema,
+  casesCorrectActionOwnerHeadersSchema,
+  casesCorrectActionOwnerHeaderXBarrelsOrganisationSchema,
+  casesCorrectActionOwnerPathActionIdSchema,
+  casesCorrectActionOwnerPathCaseIdSchema,
+  casesCorrectActionOwnerPathProgrammeSchema,
+  casesCorrectActionOwnerPathSchema,
+  casesCorrectActionOwnerResponseSchema,
+  casesCorrectActionOwnerStatus200Schema,
+  casesCorrectActionOwnerStatus400Schema,
+  casesCorrectActionOwnerStatus401Schema,
+  casesCorrectActionOwnerStatus403Schema,
+  casesCorrectActionOwnerStatus404Schema,
+  casesCorrectActionOwnerStatus409Schema,
+  casesCorrectActionOwnerStatus422Schema,
+} from "./casesCorrectActionOwnerSchema.js";
 export {
   casesCreateActionBodySchema,
   casesCreateActionErrorSchema,

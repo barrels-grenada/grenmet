@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import outbox
 from src.integration_events import IntegrationEvent
 
+from . import findings
 from .messages import (
     CANCELLED_STATUS,
     DONE_STATUSES,
@@ -62,7 +63,7 @@ async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> 
     if payload.status == REFUSED_STATUS:
         _refused(finding, payload.reason)
     else:
-        _changed(finding, payload)
+        await _changed(session, finding, payload)
 
 
 def _refused(finding: Finding, reason: str | None) -> None:
@@ -75,7 +76,9 @@ def _refused(finding: Finding, reason: str | None) -> None:
         move_finding(finding, FindingStatus.OPEN)
 
 
-def _changed(finding: Finding, payload: WorkOrderChanged) -> None:
+async def _changed(
+    session: AsyncSession, finding: Finding, payload: WorkOrderChanged
+) -> None:
     if finding.work_order_id not in (None, payload.order_id):
         return
     stored = finding.work_order_version
@@ -95,5 +98,13 @@ def _changed(finding: Finding, payload: WorkOrderChanged) -> None:
         finding.work_order_number = None
         if finding.status == FindingStatus.WORK_ORDERED.value:
             move_finding(finding, FindingStatus.OPEN)
-    elif finding.status == FindingStatus.OPEN.value:
+        return
+    if finding.status == FindingStatus.OPEN.value:
         move_finding(finding, FindingStatus.WORK_ORDERED)
+    if stored is not None:
+        return
+    # What happened to the finding while there was no order to hear of it.
+    if finding.status == FindingStatus.ACCEPTED.value:
+        await findings.tell_accepted(session, finding, first_news=True)
+    elif finding.work_order_changes and finding.status in findings.UNSOLVED:
+        await findings.tell_the_order(session, finding, first_news=True)

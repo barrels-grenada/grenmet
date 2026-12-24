@@ -86,9 +86,9 @@ def move_action(
     if target is CaseActionStatus.DONE:
         action.done_at = now
         action.done_by = actor_id
-        action.doer_ids = sorted(
-            {*(action.doer_ids or []), str(actor_id), str(action.owner_user_id)}
-        )
+        worked = {str(actor_id), str(action.owner_user_id)}
+        action.doer_ids = sorted({*(action.doer_ids or []), *worked})
+        action.worker_ids = sorted({*(action.worker_ids or []), *worked})
     elif target is CaseActionStatus.VERIFIED:
         action.verified_at = now
         action.verified_by = actor_id

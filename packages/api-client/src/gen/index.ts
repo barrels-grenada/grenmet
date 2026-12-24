@@ -360,6 +360,7 @@ export { casesAcceptRisk } from "./clients/casesAcceptRisk.js";
 export { casesApproveInvestigation } from "./clients/casesApproveInvestigation.js";
 export { casesChangeActionStatus } from "./clients/casesChangeActionStatus.js";
 export { casesChangeCaseStatus } from "./clients/casesChangeCaseStatus.js";
+export { casesCorrectActionOwner } from "./clients/casesCorrectActionOwner.js";
 export { casesCreateAction } from "./clients/casesCreateAction.js";
 export { casesCreateCase } from "./clients/casesCreateCase.js";
 export { casesCreateContributingFactor } from "./clients/casesCreateContributingFactor.js";
@@ -3256,6 +3257,11 @@ export {
   casesChangeCaseStatusMutationOptions,
   useCasesChangeCaseStatus,
 } from "./hooks/useCasesChangeCaseStatus.js";
+export {
+  casesCorrectActionOwnerMutationKey,
+  casesCorrectActionOwnerMutationOptions,
+  useCasesCorrectActionOwner,
+} from "./hooks/useCasesCorrectActionOwner.js";
 export {
   casesCreateActionMutationKey,
   casesCreateActionMutationOptions,
@@ -9337,10 +9343,13 @@ export type { CaseCreate } from "./models/CaseCreate.js";
 export type { CaseCurrentRisk } from "./models/CaseCurrentRisk.js";
 export type { CaseDecisionVersion } from "./models/CaseDecisionVersion.js";
 export type { CaseDetail } from "./models/CaseDetail.js";
+export type { CaseEarlierOwner } from "./models/CaseEarlierOwner.js";
 export type { CaseMemberListPublic } from "./models/CaseMemberListPublic.js";
 export type { CaseMemberPublic } from "./models/CaseMemberPublic.js";
 export type { CaseOrder } from "./models/CaseOrder.js";
 export { caseOrder } from "./models/CaseOrder.js";
+export type { CaseOwnerCorrection } from "./models/CaseOwnerCorrection.js";
+export type { CaseOwnerCorrectionCreate } from "./models/CaseOwnerCorrectionCreate.js";
 export type { CasePage } from "./models/CasePage.js";
 export type { CasePublic } from "./models/CasePublic.js";
 export type { CaseRecordRef } from "./models/CaseRecordRef.js";
@@ -15907,9 +15916,12 @@ export { caseCreateSchema } from "./zod/caseCreateSchema.js";
 export { caseCurrentRiskSchema } from "./zod/caseCurrentRiskSchema.js";
 export { caseDecisionVersionSchema } from "./zod/caseDecisionVersionSchema.js";
 export { caseDetailSchema } from "./zod/caseDetailSchema.js";
+export { caseEarlierOwnerSchema } from "./zod/caseEarlierOwnerSchema.js";
 export { caseMemberListPublicSchema } from "./zod/caseMemberListPublicSchema.js";
 export { caseMemberPublicSchema } from "./zod/caseMemberPublicSchema.js";
 export { caseOrderSchema } from "./zod/caseOrderSchema.js";
+export { caseOwnerCorrectionCreateSchema } from "./zod/caseOwnerCorrectionCreateSchema.js";
+export { caseOwnerCorrectionSchema } from "./zod/caseOwnerCorrectionSchema.js";
 export { casePageSchema } from "./zod/casePageSchema.js";
 export { casePublicSchema } from "./zod/casePublicSchema.js";
 export { caseRecordRefSchema } from "./zod/caseRecordRefSchema.js";
@@ -15996,6 +16008,24 @@ export {
   casesChangeCaseStatusStatus409Schema,
   casesChangeCaseStatusStatus422Schema,
 } from "./zod/casesChangeCaseStatusSchema.js";
+export {
+  casesCorrectActionOwnerBodySchema,
+  casesCorrectActionOwnerErrorSchema,
+  casesCorrectActionOwnerHeadersSchema,
+  casesCorrectActionOwnerHeaderXBarrelsOrganisationSchema,
+  casesCorrectActionOwnerPathActionIdSchema,
+  casesCorrectActionOwnerPathCaseIdSchema,
+  casesCorrectActionOwnerPathProgrammeSchema,
+  casesCorrectActionOwnerPathSchema,
+  casesCorrectActionOwnerResponseSchema,
+  casesCorrectActionOwnerStatus200Schema,
+  casesCorrectActionOwnerStatus400Schema,
+  casesCorrectActionOwnerStatus401Schema,
+  casesCorrectActionOwnerStatus403Schema,
+  casesCorrectActionOwnerStatus404Schema,
+  casesCorrectActionOwnerStatus409Schema,
+  casesCorrectActionOwnerStatus422Schema,
+} from "./zod/casesCorrectActionOwnerSchema.js";
 export {
   casesCreateActionBodySchema,
   casesCreateActionErrorSchema,

@@ -146,6 +146,11 @@ def test_overcast_below_a_few_layers_takes_the_lowest_ceiling_layer() -> None:
         # No cloud group at all, and one that cannot be read.
         ("9999", None, None),
         ("9999 FEW020 BKN0I5", None, None),
+        ("9999 FEW020 OVC", None, None),
+        ("9999 FEW020 VV02", None, None),
+        ("9999 FEW020 VV0O2", None, None),
+        ("9999 FEW020 ///15", None, None),
+        ("9999 FEW020 /////////", None, None),
         # A stated layer stays the highest the ceiling can be.
         ("9999 BKN/// OVC010", 1000, None),
         # LIFR already: a lower ceiling changes nothing.
@@ -183,4 +188,10 @@ def test_a_measured_ceiling_is_known() -> None:
     for groups in ("BKN025", "OVC004///", "VV002", "VV000"):
         result = decode(f"METAR TGPY 221400Z 07015KT 9999 {groups} 27/23 Q1014")
         assert result.ceiling_ft is not None
+        assert not result.ceiling_unknown
+
+
+def test_an_aerodrome_or_a_missing_visibility_is_not_an_unknown_ceiling() -> None:
+    for typed in ("////", "////NDV", "9999"):
+        result = decode(f"METAR VVTS 221400Z 07015KT {typed} FEW020 27/23 Q1014")
         assert not result.ceiling_unknown

@@ -51,10 +51,10 @@ class DecodedMetar:
 
 _NO_CEILING = frozenset({"CAVOK", "NSC", "NCD", "SKC", "CLR"})
 # Cloud that can be a ceiling but does not say how high: BKN///, VV///, a layer whose
-# amount was not observed (///015, //////CB), or a BKN or OVC that cannot be read.
-_UNKNOWN_CEILING = re.compile(
-    r"^(?:(?:BKN|OVC)|VV///$|///(?:\d{3}|///)?(?:CB|TCU|///)?$)"
-)
+# amount was not observed (///015, //////CB), or one of these that cannot be read
+# (BKN0I5, VV02, ///15). VV needs a digit or slash: VVTS is an aerodrome. Four slashes
+# are a visibility.
+_UNKNOWN_CEILING = re.compile(r"^(?:BKN|OVC|VV.*[\d/]|///(?!/(?:NDV)?$))")
 
 
 def _rank(value: float, limits: tuple[float, float, float]) -> int:

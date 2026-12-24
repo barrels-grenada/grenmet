@@ -311,6 +311,7 @@ def _notify(session: AsyncSession, target: User, card: layout.EmailCard) -> None
     notification_service.enqueue_email(
         session=session,
         to_email=target.email,
+        kind="broadcast",
         subject=card.subject,
         transactional=True,
         template=layout.CARD_TEMPLATE,
@@ -421,7 +422,7 @@ async def confirm(session: AsyncSession, body: ActivationConfirm) -> None:
     if user_id is None:
         raise AppException(_INVALID_LINK, 400)
     # After the token lookup (no outbound call for a made-up link), before the link is spent.
-    await breached_passwords.refuse_if_breached(body.new_password)
+    await breached_passwords.refuse_if_breached(body.new_password, session=session)
     user = await _locked_target(session, user_id)
     if user is None:
         raise AppException(_INVALID_LINK, 400)

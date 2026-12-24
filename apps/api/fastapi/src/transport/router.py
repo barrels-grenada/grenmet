@@ -6,6 +6,7 @@ from src.openapi_responses import AUTHENTICATED
 
 from .dependencies import TransportSession as Session
 from .dependencies import get_session
+from .runs.router import router as runs_router
 from .schemas import RouteView, ShiftView, StopView, TripView
 from .timetable.router import router as timetable_router
 
@@ -13,6 +14,7 @@ __all__ = ["get_session", "router"]
 
 router = APIRouter(prefix="/transport", tags=["transport"])
 router.include_router(timetable_router)
+router.include_router(runs_router)
 
 
 @router.get(

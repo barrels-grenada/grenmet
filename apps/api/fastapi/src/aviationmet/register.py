@@ -40,6 +40,7 @@ DOMAIN = Domain(
     registrations=(
         "src.aviationmet.audit",
         "src.aviationmet.approval_source",
+        "src.aviationmet.day_section",
         # Issued TAFs for forecast_verification (#4102).
         "src.aviationmet.verification_source",
     ),

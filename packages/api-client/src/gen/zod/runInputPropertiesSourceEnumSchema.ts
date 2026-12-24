@@ -12,4 +12,5 @@ export const runInputPropertiesSourceEnumSchema = z.enum([
   "trackthetropics",
   "uwyo",
   "gnca",
+  "ecmwf_charts",
 ]);

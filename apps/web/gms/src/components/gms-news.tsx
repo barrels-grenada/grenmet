@@ -28,7 +28,7 @@ export async function GmsNews() {
       {result.status === "unavailable" ? (
         <p role="status">News cannot be retrieved right now.</p>
       ) : (
-        <ProductUpdateFeed mobileCarousel posts={posts} />
+        <ProductUpdateFeed homeFeed posts={posts} />
       )}
       {result.status === "ok" && !posts.length && (
         <p>No published articles are available.</p>

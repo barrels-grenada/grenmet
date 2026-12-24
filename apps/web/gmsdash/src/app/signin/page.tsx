@@ -5,6 +5,7 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";
+import { ALERTS_URL } from "@/lib/weather-links";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -43,14 +44,18 @@ export default async function SignIn({ searchParams }: SignInPageProps) {
       >
         <h1 className="text-2xl font-semibold">Sign-in did not finish</h1>
         <p className="text-muted-foreground" role="alert">
-          The sign-in link expired or was refused. Try again, or contact the
-          Grenada Meteorological Service if it keeps happening.
+          Your session may have ended or the sign-in link may have expired. Try
+          again, or contact the Grenada Meteorological Service if it keeps
+          happening.
         </p>
         <a
           className="hover:bg-muted w-fit rounded-md border px-3 py-1.5 text-sm"
           href={start}
         >
           Try again
+        </a>
+        <a className="text-sm underline underline-offset-4" href={ALERTS_URL}>
+          Read warnings without signing in
         </a>
       </main>
     </>

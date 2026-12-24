@@ -28,7 +28,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import outbox, recipients
 from src.utils import secret_box
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, is_exhausted
@@ -118,6 +118,8 @@ async def send(
     event_type: str,
 ) -> SendResult:
     """One signed POST. Never raises for network or guard failures."""
+    if recipients.held("webhook"):
+        return SendResult(error=recipients.HELD)
     try:
         parts = ssrf.parse_url(url)
         assert parts.hostname is not None
@@ -191,6 +193,12 @@ async def deliver(session: AsyncSession, message: outbox.OutboxMessage) -> None:
     )
     if delivery is None or endpoint is None:
         return  # endpoint deleted since the event was queued
+    if recipients.held("webhook"):
+        # The delivery table's only terminal unsent state is DEAD.
+        _set_status(delivery, DeliveryStatus.DEAD)
+        delivery.last_error = recipients.HELD
+        delivery.next_attempt_at = None
+        return
     now = utc_now()
     if endpoint.status != EndpointStatus.ACTIVE.value:
         _set_status(delivery, DeliveryStatus.DEAD)

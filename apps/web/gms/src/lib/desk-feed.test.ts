@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublishedContent } from "@/lib/cms";
-import {
-  buildDeskFeed,
-  nextForecastDue,
-  nextIssueLabel,
-} from "@/lib/desk-feed";
-import { STOCK_PICTURES } from "@/lib/stock-pictures";
+import { buildDeskFeed, nextForecastDue } from "@/lib/desk-feed";
 
 const product = (
   kind:
@@ -14,7 +9,9 @@ const product = (
     | "evening"
     | "outlook"
     | "marine-forecast"
-    | "climate-bulletin",
+    | "climate-bulletin"
+    | "marine"
+    | "wind",
   publishedAt: string,
   values: Record<string, string>
 ) => ({
@@ -59,7 +56,6 @@ describe("buildDeskFeed", () => {
         }),
         product("midday", "2026-11-01T16:00:00Z", {
           issuedAt: "2026-11-01T12:00",
-          summary: " Hazy. ",
         }),
         product("outlook", "2026-11-01T12:00:00Z", {
           systems: "A wave near 55W.",
@@ -70,8 +66,6 @@ describe("buildDeskFeed", () => {
       ["briefing", "Midday Forecast"],
       ["outlook", "Tropical Weather Outlook"],
     ]);
-    expect(feed.official[0]?.summary).toBe("Hazy.");
-    expect(feed.official[1]?.summary).toBe("A wave near 55W.");
     expect(feed.posts.map((item) => item.id)).toEqual(["b", "a"]);
     expect(feed.earlierPosts).toEqual([]);
   });
@@ -195,7 +189,7 @@ describe("buildDeskFeed", () => {
     ]);
   });
 
-  it("leads with at most three pinned posts; extra pins sort by date", () => {
+  it("leads with at most three pinned posts, then the newest", () => {
     const pinned = (id: string, publishedAt: string) => ({
       ...post(id, publishedAt),
       pinned: true,
@@ -219,11 +213,10 @@ describe("buildDeskFeed", () => {
       "p3",
       "u1",
       "p4",
-      "u2",
     ]);
   });
 
-  it("keeps pinned posts inside the eight shown", () => {
+  it("keeps pinned posts inside the five shown", () => {
     const others = Array.from({ length: 9 }, (_, i) =>
       post(`other-${i}`, `2026-11-01T0${i % 9}:00:00Z`)
     );
@@ -236,17 +229,17 @@ describe("buildDeskFeed", () => {
       ],
       products: [],
     });
-    expect(feed.posts).toHaveLength(8);
+    expect(feed.posts).toHaveLength(5);
     expect(feed.posts[0]?.id).toBe("old-pin");
   });
 
-  it("shows at most eight posts", () => {
+  it("shows at most five posts", () => {
     const posts = Array.from({ length: 10 }, (_, i) =>
       post(String(i), `2026-10-2${i % 10}T12:00:00Z`)
     );
     expect(
       buildDeskFeed({ level: "none", now: NOW, posts, products: [] }).posts
-    ).toHaveLength(8);
+    ).toHaveLength(5);
   });
 });
 
@@ -327,102 +320,6 @@ describe("red warning split of desk posts", () => {
   });
 });
 
-describe("official card pictures", () => {
-  const midday = product("midday", "2026-11-01T16:00:00Z", {
-    issuedAt: "2026-11-01T12:00",
-  });
-  const basedOnMidday = {
-    productId: midday.id,
-    title: "Midday Forecast",
-  };
-  const pinnedPicture: PublishedContent = {
-    ...post("pic", "2026-11-01T13:00:00Z"),
-    pinned: true,
-    basedOn: basedOnMidday,
-    imageUrl: "https://cms.example/media/rain-map.png",
-    imageAlt: "Rain map for the afternoon",
-    imageCredit: "Photo: Kendra Mitchell",
-  };
-  const briefingPicture = (posts: PublishedContent[]) =>
-    buildDeskFeed({
-      level: "none",
-      now: NOW,
-      posts,
-      products: [midday],
-    }).official[0]?.picture;
-
-  it("takes the picture of the pinned desk post based on the product", () => {
-    expect(briefingPicture([pinnedPicture])).toEqual({
-      src: "https://cms.example/media/rain-map.png",
-      alt: "Rain map for the afternoon",
-      credit: "Photo: Kendra Mitchell",
-    });
-  });
-
-  it("falls back to the CMS picture for the kind, which outlasts an issue", () => {
-    const standing = {
-      src: "https://cms.example/media/standing.png",
-      alt: "An invented standing picture",
-      credit: "Photo: GMS",
-    };
-    const withStanding = (posts: PublishedContent[]) =>
-      buildDeskFeed({
-        cardPictures: { briefing: standing },
-        level: "none",
-        now: NOW,
-        posts,
-        products: [midday],
-      }).official[0]?.picture;
-    expect(withStanding([])).toEqual(standing);
-    // The issue's own picture still wins.
-    expect(withStanding([pinnedPicture])?.src).toBe(
-      "https://cms.example/media/rain-map.png"
-    );
-  });
-
-  it("credits a picture with no credit to GMS", () => {
-    expect(
-      briefingPicture([{ ...pinnedPicture, imageCredit: null }])?.credit
-    ).toBe("Photo: GMS");
-  });
-
-  it("falls back to the standard forecast photo when no pinned desk post is based on the product", () => {
-    const standard = STOCK_PICTURES.briefing;
-    expect(briefingPicture([{ ...pinnedPicture, pinned: false }])).toEqual(
-      standard
-    );
-    expect(briefingPicture([{ ...pinnedPicture, basedOn: null }])).toEqual(
-      standard
-    );
-    expect(
-      briefingPicture([
-        { ...pinnedPicture, basedOn: { productId: "other", title: null } },
-      ])
-    ).toEqual(standard);
-    expect(briefingPicture([{ ...pinnedPicture, imageUrl: null }])).toEqual(
-      standard
-    );
-  });
-
-  it("uses desk posts only, not report write-ups", () => {
-    expect(
-      briefingPicture([{ ...pinnedPicture, collection: "report-notes" }])
-    ).toEqual(STOCK_PICTURES.briefing);
-  });
-
-  it("uses the newest matching pinned post", () => {
-    const older = {
-      ...pinnedPicture,
-      id: "older",
-      publishedAt: "2026-11-01T09:00:00Z",
-      imageUrl: "https://cms.example/media/older.png",
-    };
-    expect(briefingPicture([older, pinnedPicture])?.src).toBe(
-      "https://cms.example/media/rain-map.png"
-    );
-  });
-});
-
 describe("nextForecastDue", () => {
   it("names the next scheduled public forecast in Grenada time", () => {
     expect(nextForecastDue(new Date("2026-11-01T10:00:00Z"))).toBe("7:00 a.m."); // 6:00 a.m.
@@ -485,19 +382,37 @@ describe("Marine Forecast and Climate Bulletin cards", () => {
       ["marine", "Marine Forecast"],
       ["climate", "Climate Bulletin"],
     ]);
-    expect(feed.official[0]?.summary).toBe("Moderate trades.");
-    expect(feed.official[1]?.summary).toBe(
-      "Rainfall totals for the next quarter are uncertain."
-    );
-    expect(feed.official[1]?.valid).toBe("Next issue 15 November");
     expect(feed.official[1]?.staleNote).toBeNull();
   });
 
-  it("names the next 15th after the issue day", () => {
-    expect(nextIssueLabel("2026-12-15T10:00")).toBe("Next issue 15 January");
-    expect(nextIssueLabel("2026-11-10T10:00")).toBe(
-      "Issued outside the monthly schedule"
-    );
-    expect(nextIssueLabel(undefined)).toBe("");
+  it("puts special bulletins in force first and shows four products at most", () => {
+    const bulletin = (kind: "marine" | "wind", hour: string, validTo: string) =>
+      product(kind, `2026-11-01T${hour}:00:00Z`, {
+        issuedAt: `2026-11-01T${hour}:00`,
+        validFrom: `2026-11-01T${hour}:00`,
+        validTo,
+      });
+    const feed = buildDeskFeed({
+      level: "none",
+      now: NOW,
+      posts: [],
+      products: [
+        climate,
+        marine,
+        product("outlook", "2026-11-01T12:00:00Z", {}),
+        product("midday", "2026-11-01T16:00:00Z", {
+          issuedAt: "2026-11-01T12:00",
+        }),
+        bulletin("marine", "08", "2026-11-02T08:00"),
+        // Over since 9 a.m.: it stands on the products page only.
+        bulletin("wind", "07", "2026-11-01T09:00"),
+      ],
+    });
+    expect(feed.official.map((card) => card.kind)).toEqual([
+      "bulletin",
+      "briefing",
+      "marine",
+      "outlook",
+    ]);
   });
 });

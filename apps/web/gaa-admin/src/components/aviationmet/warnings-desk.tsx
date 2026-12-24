@@ -21,6 +21,7 @@ import {
   sectionOf,
   statusLabel,
 } from "@/lib/aviationmet/warnings";
+import { startOrganisation } from "@/lib/start-organisation";
 import { WarningPanel } from "./warning-detail";
 import { WarningForm } from "./warning-form";
 
@@ -391,7 +392,7 @@ export function WarningsDesk() {
   // `checked_by` (the same user row), so it decides who may check and issue.
   const identity = useAuthGetUserMe({ query: { retry: false } });
   const memberships = (mine.data ?? []).filter((m) => m.status === "active");
-  const organisationId = chosenOrg ?? memberships[0]?.organisation.id ?? null;
+  const organisationId = chosenOrg ?? startOrganisation(memberships);
   // The keys are the caller's in this organisation, so the key names it.
   const effective = useAviationmetGetMyAccess(
     { headers: { "X-Barrels-Organisation": organisationId ?? "" } },

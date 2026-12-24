@@ -108,6 +108,7 @@ async def confirm_paid(
         managed,
         emails.customer_received(mail, confirmed=confirmed),
         f"booking-confirmation:{booking.id}",
+        kind="requested",
     )
     await public.queue_studio_email(
         session,
@@ -136,6 +137,7 @@ async def _confirm_accepted(session: AsyncSession, managed: public.Managed) -> s
         managed,
         emails.customer_confirmed(mail, paid=True),
         f"booking-confirmed:{booking.id}",
+        kind="requested",
     )
     await public.queue_studio_email(
         session,
@@ -158,6 +160,7 @@ async def _tell_lapsed(session: AsyncSession, booking: Booking) -> None:
         managed,
         emails.customer_payment_lapsed(mail, lifecycle.book_again_url(managed.profile)),
         f"booking-payment-lapsed:{booking.id}",
+        kind="broadcast",
     )
     await public.queue_studio_email(
         session,

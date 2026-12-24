@@ -66,7 +66,8 @@ export function usePolledRead<T>(
       }
       inFlight = true;
       clearTimeout(timer);
-      load().then((outcome) => {
+      // An Outcome never rejects: a failure is kept in `problem`.
+      void load().then((outcome) => {
         inFlight = false;
         if (!active) {
           return;

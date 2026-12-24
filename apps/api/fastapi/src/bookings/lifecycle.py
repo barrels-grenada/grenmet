@@ -129,6 +129,7 @@ async def expire_stale_requests(
                     public.build_mail(managed), book_again_url(managed.profile)
                 ),
                 f"booking-expired:{booking.id}",
+                kind="broadcast",
             )
         expired += 1
     await session.flush()

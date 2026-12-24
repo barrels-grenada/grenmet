@@ -1,20 +1,7 @@
+import { HOME_SECTIONS } from "@barrelsgd/gms/home-sections";
 import type { GlobalConfig } from "payload";
 import { HOMEPAGE_KEY, hasPermission } from "../access";
 import { recordGlobalSave } from "../lib/publication-log";
-
-export const HOMEPAGE_SECTIONS = [
-  { label: "Weather now", value: "weather-now" },
-  { label: "From the Desk", value: "desk" },
-  { label: "News", value: "stories" },
-  { label: "Questions about the weather", value: "questions" },
-  { label: "Discover", value: "discover" },
-  { label: "Report write-ups (in From the Desk)", value: "reports" },
-  {
-    label: "Plan your week (card in From the Desk)",
-    value: "explore-today",
-  },
-  { label: "Grenada in data", value: "grenada-in-data" },
-] as const;
 
 /** Hide a homepage section for now; what leads a section is set on the posts. */
 export const Homepage: GlobalConfig = {
@@ -39,7 +26,7 @@ export const Homepage: GlobalConfig = {
       name: "hiddenSections",
       type: "select",
       hasMany: true,
-      options: [...HOMEPAGE_SECTIONS],
+      options: [...HOME_SECTIONS],
       admin: { description: "Sections to hide from the homepage for now." },
     },
   ],

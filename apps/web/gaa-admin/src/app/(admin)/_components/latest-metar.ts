@@ -48,26 +48,57 @@ export function decodeMetar(
   };
 }
 
-/** Newest METAR for the aerodrome that has coded text, or `null`. */
+/** A time further ahead than this is a typing mistake, not a current report. */
+const FUTURE_TOLERANCE_MS = 15 * 60_000;
+
+/** The METAR a register row carries: the text typed in a SYNOP entry's
+ *  `metar_text` (flat or under `workbook`), or the code of a METAR or SPECI. */
+function metarText(row: RegisterObservationRead): string {
+  if (row.kind !== "SYNOP") {
+    return row.raw_tac?.trim() ?? "";
+  }
+  const nested = row.body?.workbook;
+  const workbook =
+    typeof nested === "object" && nested !== null && !Array.isArray(nested)
+      ? (nested as Record<string, unknown>)
+      : row.body;
+  const typed = workbook?.metar_text;
+  return typeof typed === "string" ? typed.trim() : "";
+}
+
+/** Newest accepted METAR for the aerodrome, or `null`. The same rule as
+ *  `_LATEST_METAR` in the API (`eregister/gmspro_router.py`): an original with
+ *  a correction that is not rejected is skipped, and so is a future time.
+ *  `observations` must hold every state, so a pending correction is seen. */
 export function pickLatestMetar(
   observations: RegisterObservationRead[],
-  aerodrome: string
+  aerodrome: string,
+  now: Date = new Date()
 ): LatestMetar | null {
+  const corrected = new Set(
+    observations
+      .filter((item) => item.state !== "rejected" && item.supersedes_id)
+      .map((item) => item.supersedes_id)
+  );
+  const latest = now.getTime() + FUTURE_TOLERANCE_MS;
   const match = observations
     .filter(
       (item) =>
-        item.kind === "METAR" &&
+        item.state === "accepted" &&
+        !corrected.has(item.id) &&
         (item.aerodrome_icao === aerodrome ||
           item.station_id === TGPY_STATION_ID) &&
-        Boolean(item.raw_tac?.trim())
+        new Date(item.observed_at).getTime() <= latest &&
+        metarText(item) !== ""
     )
     .sort(
       (a, b) =>
-        new Date(b.observed_at).getTime() - new Date(a.observed_at).getTime()
+        new Date(b.observed_at).getTime() - new Date(a.observed_at).getTime() ||
+        Date.parse(b.created_at) - Date.parse(a.created_at)
     )[0];
-  if (!match?.raw_tac) {
+  if (!match) {
     return null;
   }
-  const raw = match.raw_tac.trim();
+  const raw = metarText(match);
   return { ...decodeMetar(raw), observedAt: match.observed_at, raw };
 }

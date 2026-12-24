@@ -42,7 +42,13 @@ test("a duty manager works the ops log and the incident pages", {
     // The Now view.
     await page.goto(base);
     await expect(page.getByText(NOW_TITLE)).toBeVisible();
-    await expect(page.getByText("No active warnings")).toBeVisible();
+    await expect(page.getByText("No active aviation warnings")).toBeVisible();
+    const publicPanel = page.getByRole("region", {
+      name: "Public weather warnings",
+    });
+    await expect(publicPanel).toBeVisible();
+    // The public list was read: a panel that says it cannot be fails here.
+    await expect(publicPanel).not.toContainText("cannot be read");
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
 
     // Add an entry from the Now view.

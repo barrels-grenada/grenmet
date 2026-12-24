@@ -77,6 +77,7 @@ services:
       - SMTP_HOST=grenmet-mailcatcher
       - SMTP_PORT=1025
       - SMTP_TLS=false
+      - NON_PRODUCTION_RECIPIENTS=${NON_PRODUCTION_RECIPIENTS:-}
       - EMAILS_FROM_EMAIL=noreply@barrels.gd
       - REDIS_URL=redis://grenmet-redis:6379/0
     volumes:

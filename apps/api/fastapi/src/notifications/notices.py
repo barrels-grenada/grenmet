@@ -198,6 +198,7 @@ async def send_notice(
     payload: NoticeCreate,
 ) -> NoticeSentPublic:
     from src.auth import organisation_scope, shown_names
+    from src.organisations import grants
 
     organisation_id = await organisation_scope.resolve_organisation(
         session, actor, organisation_id
@@ -207,6 +208,7 @@ async def send_notice(
     )
     if payload.department_id is None and payload.role is None:
         raise AppException("Name a department, a role, or both", 400)
+    await grants.refuse_deleted_account(session, actor.id)
     # Serialise one sender's sends: parallel requests would all count the same
     # total before any audit row exists. The lock lasts until this transaction
     # commits the audit entry, so the next request counts it.

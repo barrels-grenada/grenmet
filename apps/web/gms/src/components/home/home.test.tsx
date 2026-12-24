@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 vi.mock("@/lib/env", () => ({ env: { CMS_API_URL: "" } }));
 vi.mock("@/lib/products", () => ({
   fetchMonthSummary: async () => null,
+  fetchPublishedProducts: async () => ({ status: "ok", products: [] }),
   fetchSectorOutlook: async () => null,
 }));
 

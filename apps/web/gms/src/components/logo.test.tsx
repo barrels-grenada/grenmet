@@ -72,22 +72,11 @@ describe("Logo", () => {
     }
   });
 
-  it.each([
-    ["icon", "gm-logo-blue"],
-    ["monogram", "gm-logo"],
-  ] as const)(
-    "renders the %s as one themed inline vector",
-    (variant, inkClass) => {
-      // One element whose ink comes from foundation.css, so no light/dark pair.
-      render(<Logo className="size-7" variant={variant} />);
+  it("renders the bare icon at the caller's size", () => {
+    render(<Logo className="size-7" variant="icon" />);
 
-      const [mark, ...rest] = screen.getAllByRole("img", {
-        name: SERVICE_NAME,
-      });
-      expect(rest).toHaveLength(0);
-      expect(mark?.tagName.toLowerCase()).toBe("svg");
-      expect(mark).toHaveClass("gm-logo", inkClass, "size-7");
-      expect(mark).toHaveAttribute("fill", "currentColor");
-    }
-  );
+    const [mark, ...rest] = screen.getAllByRole("img", { name: SERVICE_NAME });
+    expect(rest).toHaveLength(0);
+    expect(mark).toHaveClass("size-7");
+  });
 });

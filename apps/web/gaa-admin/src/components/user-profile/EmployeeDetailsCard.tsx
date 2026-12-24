@@ -2,6 +2,16 @@ import type { EmploymentPublic } from "@barrelsgd/api-client";
 import { grenadaToday } from "@/components/hr/expiry";
 import { endDateState, formatLastDay } from "@/lib/employment-end";
 
+const EXPECTED_FACTS: ReadonlySet<string> = new Set([
+  "Department",
+  "Grade",
+  "Employee number",
+  "Employment type",
+  "Start date",
+  "Supervisor",
+  "Duty station",
+]);
+
 export function EmployeeDetailsCard({
   employment,
 }: {
@@ -27,9 +37,15 @@ export function EmployeeDetailsCard({
       employment.service_details_source,
     ],
     ["Supervisor", employment.supervisor_name],
-    ["Work location", employment.work_location],
+    ["Duty station", employment.work_location],
     ["Employment status", employment.status],
   ];
+  const recorded = fields.filter(([, value]) => value);
+  // Named only for facts everyone in post has: a last day, or probation dates,
+  // can be absent for good reason.
+  const missing = fields
+    .filter(([label, value]) => !value && EXPECTED_FACTS.has(label ?? ""))
+    .map(([label]) => label?.toLowerCase());
   return (
     <section className="border-border space-y-4 rounded-xl border p-5 lg:p-6">
       <h2 className="text-lg font-semibold">Employment information</h2>
@@ -40,13 +56,18 @@ export function EmployeeDetailsCard({
         </p>
       )}
       <dl className="grid gap-5 sm:grid-cols-2">
-        {fields.map(([label, value]) => (
+        {recorded.map(([label, value]) => (
           <div key={label}>
             <dt className="text-muted-foreground text-xs">{label}</dt>
-            <dd className="mt-1 text-sm">{value || "Not recorded"}</dd>
+            <dd className="mt-1 text-sm">{value}</dd>
           </div>
         ))}
       </dl>
+      {missing.length > 0 ? (
+        <p className="text-sm">
+          Not recorded yet: {missing.join(", ")}. Ask HR to add what is missing.
+        </p>
+      ) : null}
       {lastDay && lastDayState === "today" ? (
         <p className="text-sm">
           Last day is today. Access ends at midnight tonight.
@@ -63,8 +84,8 @@ export function EmployeeDetailsCard({
       ) : null}
       <p className="text-muted-foreground text-sm">
         An administrator manages employment details in HR Setup. You can update
-        your personal and contact information below. Recorded service and
-        probation facts do not determine leave entitlement automatically.
+        your emergency contact and home address under Personal. Recorded service
+        and probation facts do not determine leave entitlement automatically.
       </p>
     </section>
   );

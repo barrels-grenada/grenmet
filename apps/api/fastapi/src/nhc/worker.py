@@ -18,7 +18,6 @@ from arq.connections import RedisSettings
 from src import provider_health
 from src.redis_config import redis_config
 from src.worker.main import startup
-from src.wxwatch.config import wxwatch_settings
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,9 +33,10 @@ FAMILY_GROUPS = {
 
 @asynccontextmanager
 async def archive_session() -> AsyncIterator[AsyncSession]:
-    from src.wxwatch import database
+    # Imported here: the health CLI loads this module without SQLAlchemy.
+    from src import weather_archive
 
-    session = database.create_session()
+    session = weather_archive.create_session()
     if session is None:
         raise RuntimeError("NHC archive unavailable")
     async with session:
@@ -60,11 +60,11 @@ def import_run(root: Path, manifest: str) -> dict[str, Any]:
     from sqlalchemy import create_engine, text
     from sqlalchemy.engine import make_url
 
-    from src import db_timeouts
+    from src import db_timeouts, weather_archive
     from src.nhc import importer as nhc_import
 
     engine = create_engine(
-        make_url(wxwatch_settings.DATABASE_URL or "").set(
+        make_url(weather_archive.database_url() or "").set(
             drivername="postgresql+psycopg"
         ),
         connect_args=db_timeouts.sync_connect_args("worker"),
@@ -172,8 +172,10 @@ async def execute(payload: dict[str, Any], kind: str, root: Path) -> dict[str, A
 async def drain_requests(_ctx: dict[Any, Any]) -> None:
     from sqlalchemy import text
 
-    root = wxwatch_settings.NHC_ROOT
-    if root is None or not wxwatch_settings.DATABASE_URL:
+    from src import weather_archive
+
+    root = weather_archive.nhc_root()
+    if root is None or not weather_archive.database_url():
         return
     token = uuid4()
     async with archive_session() as session:

@@ -12,7 +12,7 @@ export default function ItSupportPage() {
         },
         {
           title: "Access or sign-in trouble",
-          body: "Record whether the issue occurs locally, in staging or in production. Note the hostname shown after sign-in or logout. Do not include passwords, cookies or access tokens in a report.",
+          body: "Record the address in the browser's address bar, and whether it happened while you signed in, afterwards or when you signed out. Do not include passwords, cookies or access tokens in a report.",
           links: [
             { label: "Your profile", href: "/profile" },
             { label: "Operations resources", href: "/resources" },

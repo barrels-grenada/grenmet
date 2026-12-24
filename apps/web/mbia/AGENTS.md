@@ -32,7 +32,7 @@ light mode, no DB. No sign-in, cookies, route handlers (except the prerendered `
   `src/lib/content-utils.ts` (unit-testable without the generated module —
   component tests must not import `content.ts`).
 - Hand-crafted routes: `/` (home), `/flights`, `/airports{,/mbia,/lauriston,
-  /pearls}`, `/contact`. MDX routes: `/[section]` + `/[section]/[slug]`.
+  /pearls}`, `/contact`, `/requests{,/[kind]}`. MDX routes: `/[section]` + `/[section]/[slug]`.
 
 ## Flight data
 
@@ -86,6 +86,15 @@ gone). Turnstile: the form renders the widget when `NEXT_PUBLIC_TURNSTILE_SITE_K
 and sends the token as `turnstile_token`; FastAPI verifies it (`src.turnstile.require_turnstile`)
 against the site's Turnstile policy (`turnstile_mode`). A failed or missing token is a 400,
 shown as "Verification failed".
+
+## Requests (#1892)
+
+`/requests` lists the open forms and looks up a state; `/requests/[kind]` is one form.
+`src/lib/request-kinds.ts` holds the words and fields, `src/lib/requests.ts` the checks
+(limits from the generated schemas), `src/lib/requests-api.ts` the calls. The browser asks
+the API which kinds are open first: a closed kind is never offered, so do not link a kind
+from content pages before the airport has opened it. A form renders only after that answer, so
+nothing can be sent before the page is ready. Assistance asks for the kind of help only.
 
 ## Static export
 

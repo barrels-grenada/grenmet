@@ -144,8 +144,8 @@ async def complete_upload(
     summary="Get a short-lived link to a file",
     description=(
         "Presigned GET for a completed file of the caller's organisation. A file a "
-        "platform product owns (operations and incident photos) also needs that "
-        "product's read key, `opslog.entries.read` or `incidents.incidents.read`; "
+        "platform product owns also needs that product's read key, including "
+        "`tenancies.documents.read` for tenancy documents. "
         "without it the answer is the same 404 as for a file that does not exist. "
         "At most 120 a minute per account (429 after that)."
     ),

@@ -26,6 +26,7 @@ from sqlalchemy import text
 
 from src import verification_sources
 from src.verification_sources import ForecastDay
+from src.worker import cron_monitor
 
 from . import database as wx_database
 from .validation import GRENADA
@@ -86,6 +87,9 @@ async def forecast_days(first: date, last: date) -> list[ForecastDay]:
     """The day-ahead forecast of each Grenada day from ``first`` to ``last``."""
     session = wx_database.create_session()
     if session is None:
+        await cron_monitor.missing_database(
+            "score_forecasts", "WXPRODUCTS_DATABASE_URL"
+        )
         return []
     window = {
         "kind": EVENING_KIND,

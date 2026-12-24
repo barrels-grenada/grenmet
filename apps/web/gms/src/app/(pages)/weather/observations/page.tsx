@@ -28,7 +28,7 @@ export default async function ObservationsPage() {
           <Provenance
             kind="observation"
             source="GMS observation register, Maurice Bishop International Airport"
-            status={reading.provisional ? "provisional" : "verified"}
+            status={reading.provisional ? "provisional" : "accepted"}
             time={reading.observedAtIso}
           />
           <InfoTable

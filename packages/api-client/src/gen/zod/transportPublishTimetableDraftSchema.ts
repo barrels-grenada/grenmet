@@ -5,8 +5,8 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { timetablePublishedSchema } from "./timetablePublishedSchema.js";
 import { timetablePublishSchema } from "./timetablePublishSchema.js";
-import { timetableVersionDetailSchema } from "./timetableVersionDetailSchema.js";
 
 /**
  * Version Id
@@ -14,10 +14,10 @@ import { timetableVersionDetailSchema } from "./timetableVersionDetailSchema.js"
 export const transportPublishTimetableDraftPathVersionIdSchema = z.int();
 
 /**
- * TimetableVersionDetail
+ * TimetablePublished
  */
 export const transportPublishTimetableDraftStatus200Schema =
-  timetableVersionDetailSchema;
+  timetablePublishedSchema;
 
 /**
  * ApiError

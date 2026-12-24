@@ -1,6 +1,8 @@
 @import "tailwindcss";
 /* Native-app touch behaviour shared by every app (no PWA features). */
 @import "@barrelsgd/ui/styles/app-feel";
+/* Screen sizes, page column, card and the other parts every app can share. */
+@import "@barrelsgd/ui/styles/layout";
 
 /* GMS brand palette — this is the public Grenada Meteorological Service site. */
 @import "@barrelsgd/gms/styles/foundation";
@@ -339,9 +341,11 @@
     --brand-primary: var(--gm-navy);
     --brand-primary-accent: var(--gm-blue-ink);
     --brand-accent: var(--gm-sky);
-    --brand-highlight: var(--gm-lime);
+    --brand-highlight: var(--gm-accent);
 
     --brand-surface-page: var(--gm-surface-page);
+    --brand-shadow-card: var(--gm-shadow-card);
+    --card-radius: var(--gm-radius-card);
     --brand-surface: var(--gm-surface);
     --brand-surface-panel: var(--gm-surface-panel);
     --brand-surface-secondary: var(--gm-surface-secondary);
@@ -362,10 +366,10 @@
     --status-negative: var(--gm-risk-red);
     --status-neutral: var(--gm-risk-grey);
 
-    /* The one correction layer 1 cannot express. --accent is the kit sky, a
-       light hue, so it must carry dark ink (6.46:1); the inverse text that
-       layer 2 defaults to would be 2.75:1. */
-    --accent-foreground: var(--gm-text-primary);
+    /* The one correction layer 1 cannot express. --accent is the brand sky,
+       so it carries navy text; the inverse text that layer 2 defaults to
+       would be 2.7:1. */
+    --accent-foreground: var(--gm-navy);
 
     /* Inputs are identified by their outline, so they take the 3:1 input
        border rather than the 1.47:1 hairline --brand-border resolves to. */
@@ -383,7 +387,7 @@
 .gm-site.dark {
   --background: var(--gm-surface-page);
   --foreground: var(--gm-text-primary);
-  --card: var(--gm-surface);
+  --card: var(--gm-surface-card);
   --card-foreground: var(--gm-text-primary);
   --popover: var(--gm-surface);
   --popover-foreground: var(--gm-text-primary);
@@ -416,29 +420,147 @@ html[data-units="imperial"] [data-units-only="metric"] {
 }
 
 /*
- * The phone menu (components/nav-drawer.tsx) fades in and out in 0.15 s.
+ * One set of movement for the whole site: `ease-ui-out` for what appears or
+ * answers a tap, `ease-ui-move` for what travels on the screen. Nothing the
+ * reader is looking up moves on its own, and nothing repeats.
+ */
+/* The small sky picture arrives once with its panel (home/sky-scene.tsx). */
+@keyframes gm-sky-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes gm-sky-drift {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+@keyframes gm-sky-fall {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gm-sky-sun {
+    animation: gm-sky-rise 600ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  .gm-sky-cloud {
+    animation: gm-sky-drift 600ms cubic-bezier(0.23, 1, 0.32, 1) 80ms both;
+  }
+
+  .gm-sky-rain {
+    animation: gm-sky-fall 400ms cubic-bezier(0.23, 1, 0.32, 1) 280ms both;
+  }
+
+  /* A panel that is not shown waits, so its picture arrives when it is. */
+  .invisible .gm-sky-sun,
+  .invisible .gm-sky-cloud,
+  .invisible .gm-sky-rain {
+    animation-name: none;
+  }
+}
+
+/*
+ * The phone menu (components/nav-drawer.tsx) comes down from under the bar
+ * like a drawer (0.28 s) and goes back up (0.2 s).
  * Only when the visitor has not asked for reduced motion: otherwise it
- * appears and goes at once, and the component does not wait for a fade.
+ * appears and goes at once, and the component does not wait.
  */
 @keyframes gm-menu-in {
   from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes gm-menu-row {
+  from {
     opacity: 0;
+    transform: translateY(10px);
   }
 }
 
 @keyframes gm-menu-out {
+  from {
+    transform: none;
+  }
   to {
-    opacity: 0;
+    transform: translateY(-100%);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   /* Not when reopened during its fade-out: that would flash. */
   .gm-menu-sheet[data-state="open"]:not([data-resumed]) {
-    animation: gm-menu-in 150ms ease-out;
+    animation: gm-menu-in 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  /* Its rows follow, one just after the other. */
+  .gm-menu-sheet[data-state="open"]:not([data-resumed]) .gm-menu-row {
+    animation: gm-menu-row 280ms cubic-bezier(0.23, 1, 0.32, 1) both;
+    animation-delay: calc(60ms + var(--row, 0) * 30ms);
+  }
+
+  /* A section that opens brings its links in, and its symbol grows a little. */
+  .gm-menu-group {
+    animation: gm-menu-row 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+    animation-delay: calc(var(--row, 0) * 30ms);
+  }
+
+  .gm-menu-icon {
+    transition: scale 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  [data-panel-open] .gm-menu-icon {
+    scale: 1.12;
   }
 
   .gm-menu-sheet[data-state="closed"] {
-    animation: gm-menu-out 150ms ease-out forwards;
+    animation: gm-menu-out 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  }
+}
+
+/*
+ * A row of cards that swipes sideways (From the Desk): each card grows to full
+ * size as it comes in and eases back as it leaves, tied to the finger, not to a
+ * clock. Size only: a faded card made its small print hard to read. Browsers
+ * without scroll-driven animation show the plain row.
+ */
+@keyframes gm-swipe-card {
+  entry 0% {
+    transform: scale(0.94);
+    transform-origin: left center;
+  }
+  entry 100% {
+    transform: none;
+    transform-origin: left center;
+  }
+  exit 0% {
+    transform: none;
+    transform-origin: right center;
+  }
+  exit 100% {
+    transform: scale(0.94);
+    transform-origin: right center;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    @media (width < 64rem) {
+      .gm-swipe > li {
+        animation: gm-swipe-card linear both;
+        animation-timeline: view(inline);
+      }
+    }
   }
 }

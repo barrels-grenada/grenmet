@@ -11,7 +11,7 @@ import { reportError } from "@/lib/report-error";
 
 let indexPromise: Promise<SearchEntry[]> | null = null;
 
-/** Fetch the search index once per page load, on first use. */
+/** Fetch the search index once per page load, on first use; a failure is reported and can be tried again. */
 function loadIndex(): Promise<SearchEntry[]> {
   indexPromise ??= fetch("/search-index.json")
     .then((response) => {
@@ -21,7 +21,7 @@ function loadIndex(): Promise<SearchEntry[]> {
     .catch((error: unknown) => {
       indexPromise = null;
       reportError(error, "constituency-search");
-      return [];
+      throw error;
     });
   return indexPromise;
 }
@@ -50,6 +50,7 @@ export function ConstituencySearch({
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [index, setIndex] = useState<SearchEntry[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
@@ -58,7 +59,9 @@ export function ConstituencySearch({
   const showList = open && query.trim().length >= 2;
 
   function prime() {
-    if (!index) loadIndex().then(setIndex);
+    if (index) return;
+    setFailed(false);
+    loadIndex().then(setIndex, () => setFailed(true));
   }
 
   function go(entry: SearchEntry | undefined) {
@@ -113,6 +116,7 @@ export function ConstituencySearch({
         )}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onChange={(event) => {
+          prime();
           setQuery(event.target.value);
           setActive(0);
           setOpen(true);
@@ -142,7 +146,9 @@ export function ConstituencySearch({
         >
           {index === null && (
             <p className="text-el-muted px-3 py-2 text-base leading-relaxed">
-              Loading…
+              {failed
+                ? "The search could not load. Check your connection, then type again."
+                : "Loading…"}
             </p>
           )}
           {index !== null && matches.length === 0 && (

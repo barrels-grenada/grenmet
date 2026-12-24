@@ -551,9 +551,9 @@ async def _build_profile_response(
         identity=ProfileIdentityPublic(
             username=user.username,
             email=user.email,
-            # The phone the person saved on the HR profile (#2732): free text kept in
-            # the legacy column is what they see; otherwise the Account number.
-            phone=profile.phone or user.contact_phone,
+            # The Account number (#2732). The older free text in the legacy column
+            # is shown only while the account has no number.
+            phone=user.contact_phone or profile.phone,
             avatar_url=avatar_url,
             status=UserStatus.ACTIVE if user.is_active else UserStatus.INACTIVE,
         ),
@@ -631,7 +631,7 @@ def _save_hr_phone(*, user: User, profile: UserProfile, phone: object) -> None:
     A recognised Grenadian local form, or any valid E.164 number, is the Account
     number: it goes to ``user.contact_phone`` and ``profile.phone`` is cleared. Any
     other text is kept as typed in ``profile.phone`` and the Account number is left
-    alone (it may drive reminders). Blank clears both.
+    alone (it may drive reminders), so it is still the one shown. Blank clears both.
     """
     if not isinstance(phone, str) or not phone.strip():
         user.contact_phone = None
@@ -1131,7 +1131,25 @@ async def update_employment_for_user(
                 # Checked above together with transfer and end date.
                 console_guard=TRUSTED,
             )
+        old_grade = (
+            await session.get(Grade, employment.grade_id)
+            if transfer and employment.grade_id
+            else None
+        )
+        old_position = employment.position
         _apply_employment_update(employment, employment_update)
+        if transfer:
+            # A grade belongs to one department: the old one does not follow the
+            # person. HR Setup writes the grade label into ``position`` and the
+            # profile shows it as the grade, so that label goes too, unless this
+            # request names a position (#2274).
+            employment.grade_id = None
+            if (
+                "position" not in employment_update.model_fields_set
+                and old_grade is not None
+                and old_position == old_grade.label
+            ):
+                employment.position = None
         session.add(employment)
         if transfer:
             await end_assignments_for_employment(

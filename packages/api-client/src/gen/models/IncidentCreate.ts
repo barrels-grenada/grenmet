@@ -14,6 +14,10 @@ export type IncidentCreate = {
   summary?: string | null;
   location?: string | null;
   /**
+   * @description ICAO location indicator of the airport it happened at.
+   */
+  airport?: string | null;
+  /**
    * @default false
    */
   exercise?: boolean;

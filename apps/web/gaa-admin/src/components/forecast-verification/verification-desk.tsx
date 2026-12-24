@@ -9,6 +9,7 @@ import {
   useOrganisationsListMine,
 } from "@barrelsgd/api-client";
 import { useState } from "react";
+import { startOrganisation } from "@/lib/start-organisation";
 
 const WINDOWS = [7, 30, 90] as const;
 
@@ -67,7 +68,7 @@ function Summary({ report }: { report: ForecastVerification }) {
           label={`Min temperature error (MAE, ${s.min_scored_days} days)`}
           value={num(s.min_mae_c, " °C")}
         />
-        <Stat label="Rain days scored" value={String(s.rain_scored_days)} />
+        <Stat label="Days scored for rain" value={String(s.rain_scored_days)} />
         <Stat label="Rain hit rate (POD)" value={rate(s.hit_rate)} />
         <Stat
           label="False alarm ratio (FAR)"
@@ -86,19 +87,22 @@ function Summary({ report }: { report: ForecastVerification }) {
 function DayRow({ day }: { day: VerificationDay }) {
   return (
     <tr>
-      <th className="px-3 py-2 text-left font-medium" scope="row">
+      <th
+        className="px-3 py-2 text-left font-medium whitespace-nowrap"
+        scope="row"
+      >
         {day.day}
       </th>
-      <td className="px-3 py-2 text-right tabular-nums">
+      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
         {num(day.forecast_max_c)} / {num(day.observed_max_c)}
       </td>
-      <td className="px-3 py-2 text-right tabular-nums">
+      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
         {num(day.max_abs_error_c)}
       </td>
-      <td className="px-3 py-2 text-right tabular-nums">
+      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
         {num(day.forecast_min_c)} / {num(day.observed_min_c)}
       </td>
-      <td className="px-3 py-2 text-right tabular-nums">
+      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
         {num(day.min_abs_error_c)}
       </td>
       <td className="px-3 py-2">
@@ -131,16 +135,16 @@ function Days({ days }: { days: VerificationDay[] }) {
               Max °C (forecast / observed)
             </th>
             <th className="px-3 py-2 text-right" scope="col">
-              Max error
+              Max error (°C)
             </th>
             <th className="px-3 py-2 text-right" scope="col">
               Min °C (forecast / observed)
             </th>
             <th className="px-3 py-2 text-right" scope="col">
-              Min error
+              Min error (°C)
             </th>
             <th className="px-3 py-2" scope="col">
-              Rain
+              Rain (forecast, observed)
             </th>
             <th className="px-3 py-2" scope="col">
               Rain result
@@ -195,10 +199,7 @@ export function VerificationDesk() {
   const mine = useOrganisationsListMine({ query: { retry: false } });
   if (mine.isPending) return <p role="status">Loading…</p>;
   const memberships = (mine.data ?? []).filter((m) => m.status === "active");
-  // Prefer the GAA platform organisation; otherwise the first active one.
-  const organisationId =
-    (memberships.find((m) => m.organisation.slug === "gaa") ?? memberships[0])
-      ?.organisation.id ?? null;
+  const organisationId = startOrganisation(memberships);
   if (mine.isError || organisationId === null) {
     return (
       <p role="alert">

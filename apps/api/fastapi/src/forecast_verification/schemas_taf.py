@@ -9,8 +9,10 @@ from datetime import date
 
 from src.models import BaseModel
 
+from .taf.accuracy import AccuracyElement
 from .taf.conditions import TafPhenomenon
 from .taf.groups import TafGroupElement
+from .taf.score import SkillElement
 
 
 class TafCategoryScore(BaseModel):
@@ -76,6 +78,8 @@ class TafScore(BaseModel):
     light_wind: TafEventScore
     gusts: TafGustScore
     weather: list[TafWeatherScore]
+    #: Rain or showers that are not light: light rain, forecast or observed, is no rain.
+    moderate_rain: TafEventScore
 
 
 class TafProjectionScore(BaseModel):
@@ -128,6 +132,31 @@ class TafProbWeatherScore(BaseModel):
     verified_rate: float | None
 
 
+class TafAccuracy(BaseModel):
+    """One element against ICAO's operationally desirable accuracy."""
+
+    element: AccuracyElement
+    #: Hours verified, for example only those with BKN or OVC forecast and observed for
+    #: the cloud height.
+    hours: float
+    within_rate: float | None
+    #: The share ICAO asks for.
+    minimum_rate: float
+
+
+class TafSkill(BaseModel):
+    """Hours in the right category, against keeping the last report as the forecast."""
+
+    element: SkillElement
+    #: Hours in which both the TAF and the last report can be verified.
+    hours: float
+    taf_rate: float | None
+    persistence_rate: float | None
+    #: 1 is a perfect TAF, 0 no better than the last report and below 0 worse. Null
+    #: when the last report was right all the time.
+    skill: float | None
+
+
 class TafCoverage(BaseModel):
     tafs_expected: int
     tafs_scored: int
@@ -152,6 +181,8 @@ class TafVerification(BaseModel):
     coverage: TafCoverage
     overall: TafScore
     projections: list[TafProjectionScore]
+    icao_accuracy: list[TafAccuracy]
+    skill: list[TafSkill]
     tempo: list[TafTempoScore]
     prob: list[TafProbScore]
     prob_weather: list[TafProbWeatherScore]

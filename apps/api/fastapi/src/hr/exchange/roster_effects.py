@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.hr.exceptions import HRValidationError
-from src.hr.models import EmploymentRecord, EmploymentStatus
+from src.hr.organisations import working_in_department
 from src.hr.roster import service as roster_service
 from src.hr.roster.models import (
     ROSTER_VISIBLE_PERIOD_STATUSES,
@@ -78,22 +78,8 @@ async def validate_participants(
 ) -> None:
     if request.requesting_user_id == request.counterpart_user_id:
         raise HRValidationError("Select another employee for the exchange")
-    employment = list(
-        (
-            await session.execute(
-                select(EmploymentRecord).where(
-                    EmploymentRecord.user_id.in_(
-                        [request.requesting_user_id, request.counterpart_user_id]
-                    ),
-                    EmploymentRecord.department_id == request.department_id,
-                    EmploymentRecord.status == EmploymentStatus.ACTIVE,
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-    if len(employment) != 2:
+    parties = {request.requesting_user_id, request.counterpart_user_id}
+    if await working_in_department(session, parties, request.department_id) != parties:
         raise HRValidationError("Both employees must belong to the request department")
     if (
         request.swap_type != SwapType.TEMPORARY

@@ -20,14 +20,20 @@ class Goes19Spider(WeatherSpider):
         "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/taw/09/",
         "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/taw/10/",
         "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/taw/13/",
+        "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/taw/GEOCOLOR/",
     ]
 
     target_suffix = "7200x4320.jpg"
+    # The public weather site draws this one on phones: about 0.5 MB, not 20.
+    web_suffix = "900x540.jpg"
+    # These views are kept in that size too; true colour only in that size.
+    web_directories = ("GEOCOLOR", "13", "Dust", "EXTENT3")
+    web_only = ("GEOCOLOR",)
 
     # Pattern to match: filename followed by date and size
     # Example: 20253302126_GOES19-ABI-taw-13-7200x4320.jpg 26-Nov-2025 21:26 11234567
     line_pattern = re.compile(
-        r'<a[^>]*href="([^"]*7200x4320\.jpg)"[^>]*>([^<]+)</a>\s+'
+        r'<a[^>]*href="([^"]*-(?:7200x4320|900x540)\.jpg)"[^>]*>([^<]+)</a>\s+'
         r"(\d{2}-\w{3}-\d{4}\s+\d{2}:\d{2})\s+(\d+)"
     )
 
@@ -60,11 +66,23 @@ class Goes19Spider(WeatherSpider):
     def parse(self, response):
         # Parse the <pre> block content using regex
         pre_content = response.xpath("//pre").get() or response.text
-        matches = self.line_pattern.findall(pre_content)
+        directory = response.url.rstrip("/").rsplit("/", 1)[-1]
+        if directory not in self.web_only:
+            yield from self._latest(response, pre_content, self.target_suffix)
+        if directory in self.web_directories:
+            yield from self._latest(response, pre_content, self.web_suffix)
+
+    def _latest(self, response, pre_content, suffix):
+        """Ask for the newest picture of one size in a directory listing."""
+        matches = [
+            match
+            for match in self.line_pattern.findall(pre_content)
+            if match[0].endswith(suffix)
+        ]
 
         if not matches:
             self.logger.warning(
-                "No files matching *%s found in %s", self.target_suffix, response.url
+                "No files matching *%s found in %s", suffix, response.url
             )
             return
 

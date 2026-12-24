@@ -302,8 +302,8 @@ class ProfileDetailsUpdate(BaseModel):
     nationality: str | None = Field(default=None, max_length=100)
     gender: Gender | None = None
     #: A Grenadian local form or a valid E.164 number is saved as the Account number;
-    #: any other text is kept as typed in the legacy profile column and shown in place
-    #: of it. Blank removes both. No new refusal (#2732).
+    #: any other text is kept as typed in the legacy profile column and shown only
+    #: while the account has no number. Blank removes both. No new refusal (#2732).
     phone: str | None = Field(default=None, max_length=30)
 
     @field_validator("middle_name", mode="before")

@@ -83,7 +83,8 @@ export function StudioConfirmItsYou({
     data.set("password", password);
     data.set("email_code", emailCode);
     data.set("code", code);
-    run(() => confirmItsYouAction(data), onConfirmed);
+    // run() shows its own failure and keeps what was typed.
+    void run(() => confirmItsYouAction(data), onConfirmed);
   }
 
   return (

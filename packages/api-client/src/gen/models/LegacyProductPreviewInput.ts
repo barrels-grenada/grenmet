@@ -7,6 +7,7 @@ import type { ProductGuidance } from "./ProductGuidance.js";
 
 export type LegacyProductPreviewInput = {
   guidance?: ProductGuidance | null;
+  id?: string | null;
   values: {
     [key: string]: string;
   };

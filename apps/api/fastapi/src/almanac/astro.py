@@ -1,34 +1,26 @@
-"""Sun, twilight, moon events and principal phases (pure; Astral, no I/O).
+"""Sun, twilight, moon events and principal phases (pure, no I/O).
 
 Everything here is UTC-aware. ``local_date`` values are Grenada calendar dates
 (America/Grenada, UTC-4 all year), the day a table row or an API day stands for.
 
-Principal phases are found by scanning daily ``astral.moon.phase`` values. Astral
-resolves phase to a whole date, so a phase date can be a day early or late. That is
-inside the accepted +/-1 day tolerance; it is not an instant.
+Astral supplies rise, set and twilight. Principal phases use the UTC instants
+from Astronomical Algorithms, chapter 49. Each principal name applies only on
+the Grenada date containing that instant.
 """
 
-import itertools
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from math import cos, radians, sin
 
 from astral import Observer, moon, sun
 
 from src.utils.timezones import GRENADA
 
-#: Astral's phase scale: 0 new, 7 first quarter, 14 full, 21 last quarter.
-CYCLE = 28.0
+SYNODIC_MONTH = 29.530588853
+PRINCIPAL_PHASES = ("new", "first_quarter", "full", "last_quarter")
 
-#: Principal phase keys (API and table values) and their phase-scale targets.
-PRINCIPAL_PHASES: tuple[tuple[str, float], ...] = (
-    ("new", 0.0),
-    ("first_quarter", 7.0),
-    ("full", 14.0),
-    ("last_quarter", 21.0),
-)
-
-#: Eight names, one per 3.5-unit band centred on 0, 3.5, 7 ... (see ``phase_name``).
+#: Each principal name is followed by the name for the days until the next phase.
 PHASE_NAMES: tuple[str, ...] = (
     "New Moon",
     "Waxing Crescent",
@@ -63,40 +55,175 @@ def year_days(year: int) -> list[date]:
     return days
 
 
-def phase_name(value: float) -> str:
-    """Name of the moon's phase on the Astral scale, one of ``PHASE_NAMES``."""
-    # Bands are 3.5 wide and centred on 0, 3.5, 7 ... so shift by half a band first.
-    index = int(((value + CYCLE / 16) % CYCLE) // (CYCLE / 8))
-    return PHASE_NAMES[index]
+def _quarter_correction(m: float, mp: float, f: float, e: float, first: bool) -> float:
+    """First and last quarter corrections in days, including opposite signs of W."""
+    w = (
+        0.00306
+        - 0.00038 * e * cos(m)
+        + 0.00026 * cos(mp)
+        - 0.00002 * cos(mp - m)
+        + 0.00002 * cos(mp + m)
+        + 0.00002 * cos(2 * f)
+    )
+    return (
+        -0.62801 * sin(mp)
+        + 0.17172 * e * sin(m)
+        - 0.01183 * e * sin(mp + m)
+        + 0.00862 * sin(2 * mp)
+        + 0.00804 * sin(2 * f)
+        + 0.00454 * e * sin(mp - m)
+        + 0.00204 * e**2 * sin(2 * m)
+        - 0.00180 * sin(mp - 2 * f)
+        - 0.00070 * sin(mp + 2 * f)
+        - 0.00040 * sin(3 * mp)
+        - 0.00034 * e * sin(2 * mp - m)
+        + 0.00032 * e * sin(m + 2 * f)
+        + 0.00032 * e * sin(m - 2 * f)
+        - 0.00028 * e**2 * sin(mp + 2 * m)
+        + 0.00027 * e * sin(2 * mp + m)
+        - 0.00005 * sin(mp - m - 2 * f)
+        + 0.00004 * sin(2 * mp + 2 * f)
+        - 0.00004 * sin(mp + m + 2 * f)
+        + 0.00004 * sin(mp - 2 * m)
+        + 0.00003 * sin(mp + m - 2 * f)
+        + 0.00003 * sin(3 * m)
+        + 0.00002 * sin(2 * mp - 2 * f)
+        + 0.00002 * sin(mp - m + 2 * f)
+        - 0.00002 * sin(3 * mp + m)
+        + (w if first else -w)
+    )
 
 
-def _offset(value: float, target: float) -> float:
-    """Signed distance from ``target`` on the cycle, in [-CYCLE/2, CYCLE/2)."""
-    return (value - target + CYCLE / 2) % CYCLE - CYCLE / 2
+def _new_full_correction(m: float, mp: float, f: float, e: float, full: bool) -> float:
+    """New and full moon corrections in days. Only the first seven weights differ."""
+    return (
+        -(0.40614 if full else 0.40720) * sin(mp)
+        + (0.17302 if full else 0.17241) * e * sin(m)
+        + (0.01614 if full else 0.01608) * sin(2 * mp)
+        + (0.01043 if full else 0.01039) * sin(2 * f)
+        + (0.00734 if full else 0.00739) * e * sin(mp - m)
+        - (0.00515 if full else 0.00514) * e * sin(mp + m)
+        + (0.00209 if full else 0.00208) * e**2 * sin(2 * m)
+        - 0.00111 * sin(mp - 2 * f)
+        - 0.00057 * sin(mp + 2 * f)
+        + 0.00056 * e * sin(2 * mp + m)
+        - 0.00042 * sin(3 * mp)
+        + 0.00042 * e * sin(m + 2 * f)
+        + 0.00038 * e * sin(m - 2 * f)
+        - 0.00024 * e * sin(2 * mp - m)
+        - 0.00007 * sin(mp + 2 * m)
+        + 0.00004 * sin(2 * mp - 2 * f)
+        + 0.00004 * sin(3 * m)
+        + 0.00003 * sin(mp + m - 2 * f)
+        + 0.00003 * sin(2 * mp + 2 * f)
+        - 0.00003 * sin(mp + m + 2 * f)
+        + 0.00003 * sin(mp - m + 2 * f)
+        - 0.00002 * sin(mp - m - 2 * f)
+        - 0.00002 * sin(3 * mp + m)
+        + 0.00002 * sin(4 * mp)
+    )
+
+
+def _planetary_correction(k: float, t: float) -> float:
+    """Additional periodic terms common to all four phases, in days."""
+    return (
+        0.000325 * sin(radians(299.77 + 0.107408 * k - 0.009173 * t**2))
+        + 0.000165 * sin(radians(251.88 + 0.016321 * k))
+        + 0.000164 * sin(radians(251.83 + 26.651886 * k))
+        + 0.000126 * sin(radians(349.42 + 36.412478 * k))
+        + 0.000110 * sin(radians(84.66 + 18.206239 * k))
+        + 0.000062 * sin(radians(141.74 + 53.303771 * k))
+        + 0.000060 * sin(radians(207.14 + 2.453732 * k))
+        + 0.000056 * sin(radians(154.84 + 7.306860 * k))
+        + 0.000047 * sin(radians(34.52 + 27.261239 * k))
+        + 0.000042 * sin(radians(207.19 + 0.121824 * k))
+        + 0.000040 * sin(radians(291.34 + 1.844379 * k))
+        + 0.000037 * sin(radians(161.72 + 24.198154 * k))
+        + 0.000035 * sin(radians(239.56 + 25.513099 * k))
+        + 0.000023 * sin(radians(331.55 + 3.592518 * k))
+    )
+
+
+def principal_phase_utc(quarter: int) -> datetime:
+    """UTC instant to within a few minutes, counting from new moon 6 Jan 2000.
+
+    One lunation advances the integer quarter count by four. Keep the calculation
+    in sync with the public site's sky.ts.
+    """
+    k = quarter / 4
+    t = k / 1236.85  # Julian centuries from J2000
+    mean = (
+        2451550.09765
+        + SYNODIC_MONTH * k
+        + 0.0001337 * t**2
+        - 0.000000150 * t**3
+        + 0.00000000073 * t**4
+    )
+    # Solar and lunar mean anomalies, argument of latitude and ascending node.
+    e = 1 - 0.002516 * t - 0.0000074 * t**2
+    m = radians(2.5534 + 29.10535670 * k - 0.0000014 * t**2 - 0.00000011 * t**3)
+    mp = radians(
+        201.5643
+        + 385.81693528 * k
+        + 0.0107582 * t**2
+        + 0.00001238 * t**3
+        - 0.000000058 * t**4
+    )
+    f = radians(
+        160.7108
+        + 390.67050284 * k
+        - 0.0016118 * t**2
+        - 0.00000227 * t**3
+        + 0.000000011 * t**4
+    )
+    node = radians(124.7746 - 1.56375588 * k + 0.0020672 * t**2 + 0.00000215 * t**3)
+    if quarter % 2:
+        correction = _quarter_correction(m, mp, f, e, first=quarter % 4 == 1)
+    else:
+        correction = _new_full_correction(m, mp, f, e, full=quarter % 4 == 2)
+    jde = mean + correction - 0.00017 * sin(node) + _planetary_correction(k, t)
+
+    # Delta T in seconds (2005–2050 polynomial). UT1 and UTC differ by under 1 s.
+    years = 100 * t
+    delta_t = 62.92 + 0.32217 * years + 0.005589 * years**2
+    return datetime(2000, 1, 1, 12, tzinfo=UTC) + timedelta(
+        days=jde - 2451545, seconds=-delta_t
+    )
+
+
+def _nearest_quarter(day: date) -> int:
+    """Estimate the nearest phase from the January 2000 new moon.
+
+    Periodic corrections move a phase by less than a day, so the date can only
+    be on this phase or in one of the two intervals bordering it.
+    """
+    return round((day - date(2000, 1, 6)).days * 4 / SYNODIC_MONTH)
+
+
+def _phase_date(quarter: int) -> date:
+    return principal_phase_utc(quarter).astimezone(GRENADA).date()
+
+
+def phase_name(local_date: date) -> str:
+    """The principal name on its Grenada day, otherwise the adjacent phase."""
+    quarter = _nearest_quarter(local_date)
+    event = _phase_date(quarter)
+    index = 2 * (quarter % 4)
+    if local_date == event:
+        return PHASE_NAMES[index]
+    return PHASE_NAMES[index - 1] if local_date < event else PHASE_NAMES[index + 1]
 
 
 def principal_phase_dates(first_year: int, last_year: int) -> list[tuple[str, date]]:
-    """Principal phases whose Grenada local date falls in the given years, in order.
-
-    A phase is dated to the first day its phase value reaches the target. The date is
-    accurate to +/-1 day.
-    """
-    day = date(first_year, 1, 1) - timedelta(days=1)
-    end = date(last_year, 12, 31)
-    samples: list[tuple[date, float]] = []
-    while day <= end:
-        samples.append((day, moon.phase(day)))
-        day += timedelta(days=1)
-
+    """Principal phases in order, filtering by Grenada year after conversion."""
+    first = _nearest_quarter(date(first_year, 1, 1))
+    last = _nearest_quarter(date(last_year, 12, 31))
     found: list[tuple[str, date]] = []
-    for key, target in PRINCIPAL_PHASES:
-        for (_, before), (day_now, now) in itertools.pairwise(samples):
-            if (
-                _offset(before, target) < 0 <= _offset(now, target)
-                and first_year <= day_now.year <= last_year
-            ):
-                found.append((key, day_now))
-    return sorted(found, key=lambda item: item[1])
+    for quarter in range(first - 1, last + 2):
+        day = _phase_date(quarter)
+        if first_year <= day.year <= last_year:
+            found.append((PRINCIPAL_PHASES[quarter % 4], day))
+    return found
 
 
 def compute_day(latitude: float, longitude: float, local_date: date) -> AstroDay:
@@ -115,7 +242,7 @@ def compute_day(latitude: float, longitude: float, local_date: date) -> AstroDay
         civil_dusk_utc=_utc(sun.dusk(observer, local_date, tzinfo=GRENADA)),
         moonrise_utc=_moon_event(moon.moonrise, observer, local_date),
         moonset_utc=_moon_event(moon.moonset, observer, local_date),
-        moon_phase=phase_name(moon.phase(local_date)),
+        moon_phase=phase_name(local_date),
     )
 
 

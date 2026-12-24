@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Shell } from "@/components/shell";
 import { loadLogScreen } from "@/lib/actions";
+import { mayChangeLogs } from "@/lib/log-airports";
 import { dayWindow, grenadaToday } from "@/lib/log-day";
+import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -74,12 +76,15 @@ export default async function LogPage({
   const q = (query.q ?? "").trim().slice(0, 200);
   const here = `/${org}/log`;
   const session = await requireSession(here);
+  const safetyMenu = hasSafety(session.accessToken, org);
+  const airportsLink = mayChangeLogs(session.accessToken, org);
   const result = await loadLogScreen(session.accessToken, org, {
     logId: query.log,
     from: window?.from,
     to: window?.to,
     q: q || undefined,
   });
+  const [safety, mayChange] = await Promise.all([safetyMenu, airportsLink]);
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -90,6 +95,7 @@ export default async function LogPage({
       email={session.email}
       name={session.name}
       org={org}
+      safety={safety}
       title={
         result.kind === "ok" ? `${result.organisationName}, ops log` : "Ops log"
       }
@@ -107,6 +113,14 @@ export default async function LogPage({
         >
           Shift handover
         </a>
+        {mayChange ? (
+          <a
+            className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+            href={`${base}/log/airports`}
+          >
+            Airports of the logs
+          </a>
+        ) : null}
       </div>
       {result.kind === "ok" ? (
         <>

@@ -1,3 +1,4 @@
+import { MoreInSection } from "@/components/more-in-section";
 import { PageTransition } from "@/components/page-transition";
 import { SiteBreadcrumbs } from "@/components/site-breadcrumbs";
 
@@ -14,9 +15,10 @@ export default function ArticlesLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 xl:px-8">
+    <div className="ui-column pb-8 sm:pb-12">
       <SiteBreadcrumbs />
       <PageTransition>{children}</PageTransition>
+      <MoreInSection />
     </div>
   );
 }

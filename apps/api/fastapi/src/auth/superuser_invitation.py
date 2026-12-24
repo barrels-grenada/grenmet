@@ -160,6 +160,7 @@ def _notice(session: AsyncSession, admin: User, title: str, body: str) -> None:
     notification_service.enqueue_email(
         session=session,
         to_email=admin.email,
+        kind="broadcast",
         subject=title,
         transactional=True,
         template=NOTICE_TEMPLATE,
@@ -354,6 +355,7 @@ async def create_invitation(
     notification_service.enqueue_email(
         session=session,
         to_email=clean_email,
+        kind="requested",
         subject=f"You are invited to sign in to {email_settings.PROJECT_NAME}",
         transactional=True,
         template=INVITE_TEMPLATE,

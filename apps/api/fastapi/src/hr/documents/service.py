@@ -14,6 +14,8 @@ import logging
 import mimetypes
 import unicodedata
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import date
 from urllib.parse import quote
 
@@ -211,6 +213,68 @@ async def wait_for_orphan_cleanups() -> None:
         await asyncio.gather(*_ORPHAN_CLEANUPS)
 
 
+@asynccontextmanager
+async def organisation_files() -> AsyncIterator[list[EmployeeDocument]]:
+    """Files stored for the organisation inside the block, removed again unless the
+    block ends well. The caller commits inside it: the bytes go to storage before the
+    row, so a failure in between must not leave a file nobody points at (#2862)."""
+    stored: list[EmployeeDocument] = []
+    finished = False
+    try:
+        yield stored
+        finished = True
+    finally:
+        if not finished:
+            for document in stored:
+                _schedule_orphan_cleanup(
+                    document_id=document.id, key=document.object_key
+                )
+
+
+async def store_organisation_file(
+    *,
+    session: AsyncSession,
+    files: list[EmployeeDocument],
+    organisation_id: str,
+    title: str,
+    upload: DocumentUpload,
+    entity_type: str,
+    entity_id: uuid.UUID,
+    uploaded_by: uuid.UUID,
+) -> EmployeeDocument:
+    """Store a file that belongs to the organisation and return its unsaved row.
+
+    The same checks and storage as a person's document. Category OTHER keeps the row
+    out of every employee document route. Ends the caller's transaction first: no
+    connection is held while storage answers (#2842)."""
+    _validate_upload(upload)
+    _sniff_upload(upload)
+    document_id = uuid.uuid4()
+    key = (
+        f"{STORAGE_PREFIX}/organisations/{organisation_id}/{document_id}"
+        f"{_extension_for(upload.content_type, upload.filename)}"
+    )
+    document = EmployeeDocument(
+        id=document_id,
+        organisation_id=organisation_id,
+        user_id=None,
+        category=DocumentCategory.OTHER,
+        sensitivity=sensitivity_for(DocumentCategory.OTHER),
+        title=title,
+        object_key=key,
+        original_filename=upload.filename,
+        content_type=upload.content_type,
+        size_bytes=len(upload.data),
+        entity_type=entity_type,
+        entity_id=entity_id,
+        uploaded_by_user_id=uploaded_by,
+    )
+    await end_transaction(session)
+    files.append(document)
+    await _store_object(key=key, upload=upload)
+    return document
+
+
 async def ensure_can_read(
     *, session: AsyncSession, current_user: User, document: EmployeeDocument
 ) -> None:
@@ -396,6 +460,16 @@ async def download_url(
     document = await get_document(
         session=session, current_user=current_user, document_id=document_id
     )
+    url = issue_download(session, document, current_user.id)
+    await session.commit()
+    return url
+
+
+def issue_download(
+    session: AsyncSession, document: EmployeeDocument, actor_id: uuid.UUID
+) -> str:
+    """A short-lived download link, with its audit entry in the caller's transaction.
+    The caller has already decided that the actor may read the document."""
     # Presigning is local signing, no network call — safe to await directly.
     name = safe_download_filename(document)
     # Always a download, never rendered inline from the storage origin; the
@@ -415,15 +489,14 @@ async def download_url(
         record_id=str(document.id),
         organisation_id=document.organisation_id,
         action="download",
-        actor_user_id=current_user.id,
+        actor_user_id=actor_id,
         changes=[],
     )
-    await session.commit()
     logger.info(
         "Employee document download issued",
         extra={
             "document_id": str(document.id),
-            "requested_by": str(current_user.id),
+            "requested_by": str(actor_id),
         },
     )
     return url

@@ -76,6 +76,7 @@ export function ArchiveBrowser({
               ? ["nhc"]
               : [
                   "goes19",
+                  "ecmwf_charts",
                   "sfcana",
                   "cimss",
                   "trackthetropics",

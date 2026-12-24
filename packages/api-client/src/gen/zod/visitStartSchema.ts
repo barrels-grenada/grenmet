@@ -26,4 +26,8 @@ export const visitStartSchema = z.object({
       z.null().nullable(),
     ])
     .optional(),
+  /**
+   * Scannedat
+   */
+  scannedAt: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

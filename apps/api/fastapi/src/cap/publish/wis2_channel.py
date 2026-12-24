@@ -43,6 +43,7 @@ from src.cap.publish.publishers import (
     _resolve_alert,
 )
 from src.cap.tasks import WIS2_MSG_TYPES
+from src.db_io import end_transaction
 from src.storage.wis2box_incoming import (
     Sink,
     Wis2boxIncomingConfig,
@@ -344,11 +345,15 @@ async def publish_wis2box_job(
         raise PublishError(
             {"error": "snapshot not found", "identifier": alert.identifier}
         )
+    xml, identifier, sent = snapshot.xml, alert.identifier, alert.sent
+    msg_type, status, scope = alert.msg_type, alert.status, alert.scope
+    # Everything is read: no transaction while the target is written to (#2842).
+    await end_transaction(session)
     return await publish_wis2box(
-        xml=snapshot.xml,
-        identifier=alert.identifier,
-        msg_type=alert.msg_type,
-        status=alert.status,
-        scope=alert.scope,
-        sent=alert.sent,
+        xml=xml,
+        identifier=identifier,
+        msg_type=msg_type,
+        status=status,
+        scope=scope,
+        sent=sent,
     )

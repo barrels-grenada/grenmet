@@ -1,14 +1,16 @@
 # ADR-0090: The entry point owns the commit; services only flush
 
 **Owner:** Barrels Grenada engineering
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-23
 
 ## Status
 
-Proposed 21 Dec 2026 (#2597). The owner delegated the choice on 14 Dec 2026, and the
-direction was set that day: one unit of work per request and per worker job, services
-only flush, the commit runs before the response. This record adds how it is done and how
-it is checked. Related: [ADR-0026](0026-platform-reliability-primitives.md) (outbox),
+Accepted 23 Dec 2026 (#2597), proposed 21 Dec 2026. The lead of Sprint 4, an agent,
+accepted it on the owner's general instruction to decide technical questions that can be
+undone. The owner delegated the choice on 14 Dec 2026, and the direction was set that
+day: one unit of work per request and per worker job, services only flush, the commit
+runs before the response. This record adds how it is done and how it is checked. Related:
+[ADR-0026](0026-platform-reliability-primitives.md) (outbox),
 [ADR-0032](0032-canonical-observation-store-and-publish-gate.md) (observation store),
 [ADR-0077](0077-module-boundaries.md).
 
@@ -29,6 +31,13 @@ Two cases put a wrong or missing reading at risk, both in eRegister:
   other database. A crash between the two left the replaced reading queued.
 
 Whether either has happened in production is not known. Both are fixed (#4589, #4590).
+
+Three more were fixed when this record was accepted:
+
+- The Update of a warning was saved before its entry in the audit trail.
+- A CAP feed that failed was marked without undoing first. That kept what was half done,
+  and after a database error the marking failed too and stopped every feed behind it.
+- A roster period was saved before the first line of its history.
 
 FastAPI runs the exit code of a `yield` dependency after the response is sent (default
 scope, since 0.118). A commit there can fail after the client was told it worked.
@@ -51,7 +60,8 @@ scope, since 0.118). A commit there can fail after the client was told it worked
    row, a station, a feed entry). The loop that takes the items is the entry point
    wherever it lives, and so is a command.
 2. **Services only `flush()`**, when they need an ID or a constraint check. A step that
-   may fail without failing the whole unit runs in a savepoint (`begin_nested()`).
+   may fail without failing the whole unit runs in a savepoint (`begin_nested()`). The
+   one exception is `end_transaction` before an outside call (rule 4).
 3. **No automatic commit** in `get_db` or any other session dependency.
 4. **What must survive the error that follows keeps its own commit**, and says why with
    `# commit: <reason>` on its line or in the comment directly above:
@@ -85,7 +95,7 @@ scope, since 0.118). A commit there can fail after the client was told it worked
    account, and are queued today. A handler never commits the session the runner gives it;
    one that writes to another database commits that one and is safe to repeat.
 7. **Existing services change when they are touched**, not in one sweep. Partial saves
-   that can lose data or send a wrong value come first (listed on #2597).
+   that can lose data or send a wrong value come first; those listed on #2597 are fixed.
 
 ## How it is checked
 
@@ -110,8 +120,3 @@ file, `end_transaction` in a service, or a commit written as SQL text.
   second session. When the service ends a session, spends a code or records a refusal, a
   second test does the same after the refusal.
 - Longer transactions hold row locks longer, so outside calls stay out of them (#2596).
-
-## Open question for the owner
-
-Accept this record as written, or keep it Proposed until the two eRegister fixes have run
-in production?

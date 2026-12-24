@@ -68,7 +68,7 @@ async def test_a_plain_http_feed_is_flagged_on_first_poll_and_still_fetched(
     requested: list[str] = []
     before = utc_now()
     async with _client(requested) as client:
-        await cap_service.ingest_feed(
+        await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
     assert feed.insecure_since is not None
@@ -86,7 +86,7 @@ async def test_the_flag_time_is_not_reset_by_later_polls(
     requested: list[str] = []
     async with _client(requested) as client:
         for _ in range(2):
-            await cap_service.ingest_feed(
+            await cap_service.import_feed(
                 session=db_async, feed=feed, system_user=su, http_client=client
             )
     await db_async.refresh(feed)
@@ -103,7 +103,7 @@ async def test_a_feed_inside_the_grace_period_is_fetched_on_day_13(
     )
     requested: list[str] = []
     async with _client(requested) as client:
-        await cap_service.ingest_feed(
+        await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
     assert len(requested) == 1
@@ -120,7 +120,7 @@ async def test_a_feed_after_the_grace_period_is_skipped_logged_and_kept(
     cap_service.logger.disabled = False
     with caplog.at_level(logging.WARNING, logger=cap_service.logger.name):
         async with _client(requested) as client:
-            result = await cap_service.ingest_feed(
+            result = await cap_service.import_feed(
                 session=db_async, feed=feed, system_user=su, http_client=client
             )
     assert result == {"created": 0, "skipped": 0}
@@ -136,7 +136,7 @@ async def test_an_https_feed_is_never_flagged(db_async: AsyncSession) -> None:
     feed = await _feed(db_async, url=HTTPS_FEED)
     requested: list[str] = []
     async with _client(requested) as client:
-        await cap_service.ingest_feed(
+        await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
     assert feed.insecure_since is None
@@ -385,7 +385,7 @@ async def test_a_stale_flag_on_an_https_feed_is_cleared_at_the_next_poll(
     )
     requested: list[str] = []
     async with _client(requested) as client:
-        await cap_service.ingest_feed(
+        await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
     await db_async.refresh(feed)
@@ -426,7 +426,7 @@ async def test_odd_spellings_of_http_expire_like_any_other_http_feed(
     feed = await _feed(db_async, url=url, insecure_since=utc_now() - timedelta(days=15))
     requested: list[str] = []
     async with _client(requested) as client:
-        result = await cap_service.ingest_feed(
+        result = await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
     assert result == {"created": 0, "skipped": 0}
@@ -442,7 +442,7 @@ async def test_an_odd_http_spelling_is_flagged_by_the_first_poll(
     su = await make_user(db_async, superuser=True)
     feed = await _feed(db_async, url=url)
     async with _client([]) as client:
-        await cap_service.ingest_feed(
+        await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
     assert feed.insecure_since is not None

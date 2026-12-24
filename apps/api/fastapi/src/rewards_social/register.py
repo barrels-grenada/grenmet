@@ -13,4 +13,6 @@ DOMAIN = Domain(
     mounts=(Mount("rewards_social.social", "src.rewards_social.router:router"),),
     schemas=("rewards",),
     model_modules=("src.rewards_social.models",),
+    # Account deletion step (src/auth/account_deletion.py): the leaderboard alias is public, so the opt-in rows go.
+    account_deletion=("src.rewards_social.account_deletion:on_account_deleted",),
 )

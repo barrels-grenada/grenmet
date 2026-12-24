@@ -22,8 +22,16 @@ describe("employee details", () => {
     );
     expect(screen.getByText("Senior Technician")).toBeInTheDocument();
     expect(screen.getByText(PENDING_DETAILS)).toBeInTheDocument();
-    // Ten blank fields now include the last day, shown as an empty value.
-    expect(screen.getAllByText("Not recorded")).toHaveLength(10);
+    // Blank facts are one sentence, and only the ones everyone in post has.
+    expect(
+      screen.getByText(
+        "Not recorded yet: employee number, employment type, start date, supervisor, duty station. Ask HR to add what is missing."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Last day")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Recorded probation end date")
+    ).not.toBeInTheDocument();
   });
   it("shows recorded employee and supervisor information", () => {
     render(

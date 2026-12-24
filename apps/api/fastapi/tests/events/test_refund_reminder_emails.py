@@ -11,7 +11,9 @@ import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import outbox, recipients
 from src.auth.models import User
+from src.email_config import email_settings
 from src.events import emails, reminders
 from src.events.models import Listing, Rsvp, Ticket
 from src.notifications.config import notification_settings
@@ -418,6 +420,48 @@ async def test_a_cancelled_ticket_and_an_event_that_started_are_skipped(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("production_delivery", "sent_emails")
+@pytest.mark.parametrize("environment", ["production", "staging"])
+async def test_reminder_and_order_confirmation_take_different_paths(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    environment: str,
+) -> None:
+    """The buyers of the demo on staging are made-up people at example.com. They get the
+    receipt that they asked for, and no reminder, however often the job runs."""
+    from src.notifications.models import OutboundEmail
+
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", environment)
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
+    monkeypatch.setattr(
+        notification_settings, "NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS", ""
+    )
+    _, buyer = await _rsvp_shop(db_async, events_db, NOW + timedelta(hours=10))
+    await db_async.execute(
+        update(User).where(User.id == buyer).values(email="demo-buyer1@example.com")
+    )
+    await db_async.commit()
+    assert await _run(db_async) == 1
+    assert await _run(db_async, NOW + timedelta(hours=1)) == 0
+    await outbox.drain(db_async, only_topics={"email.send"})
+    rows = list(await db_async.scalars(select(OutboundEmail)))
+    [reminder] = [row for row in rows if row.subject.startswith("Reminder:")]
+    [receipt] = [row for row in rows if row.subject.startswith("Your tickets for")]
+    assert receipt.status == "sent"
+    assert reminder.to_email == "demo-buyer1@example.com"
+    left = [mail["subject"] for mail in request.getfixturevalue("sent_emails")]
+    reminded = [subject for subject in left if subject.startswith("Reminder:")]
+    assert len(reminded) == (1 if environment == "production" else 0)
+    if environment == "production":
+        assert reminder.status == "sent"
+    else:
+        assert reminder.status == "skipped"
+        assert reminder.last_error == "Held: test environment"
+
+
+@pytest.mark.asyncio
 async def test_a_suppressed_address_gets_no_reminder_but_still_gets_a_receipt(
     db_async: AsyncSession,
     events_db: SessionFactory,
@@ -457,6 +501,7 @@ async def test_a_suppressed_address_gets_no_reminder_but_still_gets_a_receipt(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("production_delivery")
 async def test_pages_cover_every_recipient_and_the_domain_guard_applies(
     db_async: AsyncSession,
     events_db: SessionFactory,

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MobileTabBar } from "@/components/mobile-tab-bar";
 import { WarningRibbon } from "@/components/warning-ribbon";
 import type { AlertsResult } from "@/lib/cap-alerts";
+import { isUnfinishedPath } from "@/lib/nav-sections";
 
 const route = vi.hoisted(() => ({ pathname: "/alerts" }));
 vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }));
@@ -82,6 +83,16 @@ describe("MobileTabBar", () => {
   it("adds no status text when nothing is in effect", () => {
     render(<MobileTabBar alerts={NONE} onOpenMenu={() => undefined} />);
     expect(screen.getByRole("link", { name: "Alerts" })).toBeInTheDocument();
+  });
+
+  it("has no tab for an unfinished page", () => {
+    render(<MobileTabBar alerts={NONE} onOpenMenu={() => undefined} />);
+    expect(
+      screen
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href") ?? "")
+        .filter(isUnfinishedPath)
+    ).toEqual([]);
   });
 
   it("opens the menu from the Menu tab", async () => {

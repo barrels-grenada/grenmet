@@ -328,6 +328,23 @@ The URL is built as `authApiBaseUrl + authApiPrefix + path`. Do not include the 
 
 ---
 
+### `requestApiClient(config, request?)`
+
+A generated `@barrelsgd/api-client` client for one incoming request, with the headers, timeout and `AuthApiError` of `authApiFetch`. Prefer it to a typed path: a renamed route then fails the type check.
+
+```ts
+const client = await requestApiClient(authConfig, {
+  accessToken,
+  organisationId, // X-Barrels-Organisation
+});
+const picture = await opspictureGetPicture({
+  client,
+  validator: { response: opsPictureSchema }, // or parse the result
+}).unwrap();
+```
+
+`request` also takes `idempotencyKey`, `background` and `timeoutMs`. Make a new client for every request and never keep it: it carries that person's token. Never put a token into `configureApiClient`.
+
 ## Types
 
 ```ts

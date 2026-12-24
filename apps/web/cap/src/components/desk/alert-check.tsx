@@ -57,7 +57,8 @@ export function useAlertCheck(
         if (!dropped) setAnswer({ error: describeDeskError(caught), key });
       }
     }
-    check();
+    // check() puts its own failure on the screen.
+    void check();
     return () => {
       dropped = true;
       clearTimeout(timer);

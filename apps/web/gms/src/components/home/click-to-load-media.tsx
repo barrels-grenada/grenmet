@@ -44,7 +44,7 @@ export function ClickToLoadMedia({
   }
   return (
     <button
-      className={`rounded-gm-card bg-gm-navy text-body text-gm-text-inverse leading-body hover:bg-gm-navy-raised focus-visible:ring-gm-blue flex items-center justify-center gap-2 font-semibold outline-none focus-visible:ring-2 ${SIZE[kind]}`}
+      className={`ui-press rounded-gm-card bg-gm-navy text-body text-gm-text-inverse leading-body hover:bg-gm-navy-raised focus-visible:ring-gm-blue flex items-center justify-center gap-2 font-semibold outline-none focus-visible:ring-2 ${SIZE[kind]}`}
       onClick={() => setPlaying(true)}
       type="button"
     >

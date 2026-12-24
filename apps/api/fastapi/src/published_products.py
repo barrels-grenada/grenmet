@@ -10,7 +10,7 @@ Plain data in, plain data out. With no source registered (weather products
 switched off) the answer is an empty list and there is no session.
 """
 
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, aclosing, asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -57,9 +57,11 @@ def is_current(issue: PublishedIssue, now: datetime) -> bool:
         return False
 
 
-#: ``(session, now)`` to the products in force at ``now`` (now by default).
+#: ``(session, now, also_at, at_the_read)`` to the products in force at ``now`` (now by
+#: default), at one of the other times or, when asked, just after the read.
 PublishedSource = Callable[
-    [AsyncSession, datetime | None], Awaitable[list[PublishedIssue]]
+    [AsyncSession, datetime | None, Sequence[datetime], bool],
+    Awaitable[list[PublishedIssue]],
 ]
 #: FastAPI-style dependency body: yields the weather session, or None when there is none.
 WeatherSessionSource = Callable[[], AsyncGenerator[AsyncSession | None]]
@@ -85,10 +87,21 @@ def register_session(session: WeatherSessionSource) -> None:
 
 
 async def list_current(
-    session: AsyncSession, *, now: datetime | None = None
+    session: AsyncSession,
+    *,
+    now: datetime | None = None,
+    also_at: Sequence[datetime] = (),
+    at_the_read: bool = False,
 ) -> list[PublishedIssue]:
-    """Products in force, oldest issue first; none with no source registered."""
-    return [] if _source is None else await _source(session, now)
+    """Products in force, newest issue first; none with no source registered.
+
+    ``also_at`` adds what is in force at other times, judged on the same read.
+    ``at_the_read`` adds what is in force just after it: the read may wait, and what
+    was replaced meanwhile is gone from it, so the replacement must count.
+    """
+    if _source is None:
+        return []
+    return await _source(session, now, also_at, at_the_read)
 
 
 async def weather_session() -> AsyncGenerator[AsyncSession | None]:

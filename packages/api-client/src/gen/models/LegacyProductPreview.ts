@@ -12,6 +12,7 @@ export type LegacyProductPreview = {
     [key: string]: string;
   };
   errors: string[];
+  warnings?: string[];
   /**
    * Format: `date-time`
    */

@@ -23,3 +23,11 @@ describe("hrNavigation leave approvals", () => {
     expect(ids(null)).not.toContain("leave-approvals");
   });
 });
+
+describe("hrNavigation read and sign", () => {
+  it("shows everybody their own list, and the follow-up only with a key", () => {
+    expect(ids(null)).toContain("my-read-and-sign");
+    expect(ids(null)).not.toContain("read-and-sign");
+    expect(ids(new Set(["hr.read_sign.read"]))).toContain("read-and-sign");
+  });
+});

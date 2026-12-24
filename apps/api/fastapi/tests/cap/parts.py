@@ -44,12 +44,14 @@ async def add_part(
     *,
     all_clear: bool = False,
     language: str = "en",
+    now: datetime | None = None,
 ) -> datetime:
     """Give a message a part for ``area``, from and until so many hours from now.
 
-    Returns its start.
+    Parts that must have equal times take one ``now``: a minute can pass between two
+    calls. Returns its start.
     """
-    now = utc_now().replace(second=0, microsecond=0)
+    now = (now or utc_now()).replace(second=0, microsecond=0)
     info = CapInfo(
         alert_id=row.id,
         # Written in the order of the start, so the first part is never the answer by

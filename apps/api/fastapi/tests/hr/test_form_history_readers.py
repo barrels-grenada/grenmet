@@ -2,6 +2,7 @@
 and by the people on its own approval while they may open that approval."""
 
 import uuid
+from collections.abc import Callable
 from datetime import date, timedelta
 
 import httpx
@@ -14,10 +15,18 @@ from src.audit.schemas import AuditChangePublic
 from src.auth.models import RoleAssignmentScope, User
 from src.config import settings
 from src.exceptions import AppException, AuthorizationError
+from src.hr.absentee.models import AbsenteeReport
 from src.hr.attendance import service as attendance
-from src.hr.attendance.models import AttendanceRecord
+from src.hr.attendance.models import AttendanceCorrection, AttendanceRecord
 from src.hr.dailystatus.models import StatusReport
-from src.hr.models import EmploymentRecord, EmploymentStatus, Organisation
+from src.hr.leave.models import LeaveRequest, LeaveType
+from src.hr.models import (
+    EmploymentRecord,
+    EmploymentStatus,
+    Organisation,
+    RequestStatus,
+)
+from src.hr.parking.models import ParkingPermit
 from src.hr.roster.models import RosterAssignment, WorkerType
 from src.hr.roster.rule_service import update_rule_profile
 from src.hr.roster.schemas import RosterRuleProfileUpdate
@@ -396,6 +405,71 @@ async def test_a_form_sent_again_is_read_by_its_present_reviewer(
     assert readable == [[True, False], [False, True]]
 
 
+type SentForm = LeaveRequest | AbsenteeReport | ParkingPermit | StatusReport
+SENT_FORMS: dict[str, Callable[[uuid.UUID, str], SentForm]] = {
+    "leave_request": lambda person, department: LeaveRequest(
+        user_id=person,
+        department_id=department,
+        leave_type=LeaveType.VACATION,
+        start_date=date(2026, 9, 1),
+        end_date=date(2026, 9, 3),
+    ),
+    "absentee_report": lambda person, department: AbsenteeReport(
+        user_id=person,
+        department_id=department,
+        report_date=date(2026, 9, 1),
+        submitted_by_user_id=person,
+    ),
+    "parking_permit": lambda person, department: ParkingPermit(
+        user_id=person,
+        department_id=department,
+        vehicle_registration_no="P1234",
+        submitted_by_user_id=person,
+    ),
+    "status_report": lambda person, department: StatusReport(
+        department_id=department,
+        report_date=date(2026, 9, 1),
+        shift_code="N",
+        submitted_by_user_id=person,
+    ),
+}
+
+
+@pytest.mark.parametrize("entity_type", list(SENT_FORMS))
+async def test_a_returned_form_leaves_its_reviewer_until_it_is_sent_again(
+    db_async: AsyncSession, entity_type: str
+) -> None:
+    employee, record, like, _ = await _in_approval(db_async)
+    department_id = record.department_id
+    form = SENT_FORMS[entity_type](employee.id, department_id)
+    db_async.add(form)
+    await db_async.commit()
+    reviewer = await _reader(db_async, department_id, "workflow.instance.view")
+    approval = await _approval_for(
+        db_async,
+        like,
+        reviewer,
+        entity_type=entity_type,
+        entity_id=form.id,
+        department_id=department_id,
+    )
+    form.workflow_instance_id = approval.id
+
+    readable = {}
+    for status in RequestStatus:
+        form.status = status
+        await db_async.commit()
+        assert await _history(db_async, employee, entity_type, form.id) is not None
+        readable[status] = (
+            await _history(db_async, reviewer, entity_type, form.id) is not None
+        )
+
+    assert {status for status, reads in readable.items() if not reads} == {
+        RequestStatus.DRAFT,
+        RequestStatus.RETURNED,
+    }
+
+
 async def test_a_timesheets_history_is_read_by_whoever_may_open_the_timesheet(
     db_async: AsyncSession,
 ) -> None:
@@ -455,8 +529,7 @@ async def test_a_timesheets_history_is_read_by_whoever_may_open_the_timesheet(
 async def test_only_the_forms_own_approval_opens_its_history(
     db_async: AsyncSession, other: str
 ) -> None:
-    """An approval made for something else, even when the form points to it: after an
-    approved correction an attendance points to the approval of the correction."""
+    """An approval made for something else, even when the form points to it."""
     _, record, like, _ = await _in_approval(db_async)
     record_id = record.id
     department_id = record.department_id
@@ -486,6 +559,54 @@ async def test_only_the_forms_own_approval_opens_its_history(
     await db_async.commit()
 
     assert await _history(db_async, reader, "attendance", record_id) is None
+
+
+async def test_whoever_approved_a_correction_reads_the_attendance_history(
+    db_async: AsyncSession,
+) -> None:
+    """After an approved correction an attendance points to the correction's approval."""
+    employee, record, like, _ = await _in_approval(db_async)
+    record_id, department_id = record.id, record.department_id
+    reviewers = {
+        name: await _reader(db_async, department_id, "workflow.instance.view")
+        for name in ("approved", "another round")
+    }
+    corrections = {}
+    for name, reviewer in reviewers.items():
+        correction = AttendanceCorrection(
+            attendance_id=record_id,
+            proposed_by_user_id=employee.id,
+            expected_revision=1,
+            arrived_at=record.arrived_at,
+            departed_at=record.arrived_at + timedelta(hours=7),
+            break_minutes=0,
+            reason="Left early",
+        )
+        db_async.add(correction)
+        await db_async.flush()
+        approval = await _approval_for(
+            db_async,
+            like,
+            reviewer,
+            entity_type="attendance_correction",
+            entity_id=correction.id,
+            department_id=department_id,
+        )
+        correction.workflow_instance_id = approval.id
+        corrections[name] = correction
+    await db_async.commit()
+
+    async def readers() -> list[bool]:
+        return [
+            await _history(db_async, reviewer, "attendance", record_id) is not None
+            for reviewer in reviewers.values()
+        ]
+
+    assert await readers() == [False, False]
+
+    record.workflow_instance_id = corrections["approved"].workflow_instance_id
+    await db_async.commit()
+    assert await readers() == [True, False]
 
 
 def test_every_form_opened_by_an_approval_points_to_its_own() -> None:

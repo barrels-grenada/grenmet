@@ -12,9 +12,12 @@ import { ADD_TRAINING_IDLE } from "@/lib/add-training-state";
  * it submits with scripts off.
  */
 export function AddTrainingRecord({
+  courses = [],
   orgSlug,
   userId,
 }: {
+  /** Names of required courses: the matrix matches a record by its name. */
+  courses?: string[];
   orgSlug: string;
   userId: string;
 }) {
@@ -34,11 +37,17 @@ export function AddTrainingRecord({
         Course
         <Input
           id={`${id}-course`}
+          list={`${id}-courses`}
           maxLength={200}
           name="course_name"
           required
         />
       </label>
+      <datalist id={`${id}-courses`}>
+        {courses.map((course) => (
+          <option key={course} value={course} />
+        ))}
+      </datalist>
       <label htmlFor={`${id}-provider`}>
         Training provider
         <Input id={`${id}-provider`} maxLength={200} name="provider" required />

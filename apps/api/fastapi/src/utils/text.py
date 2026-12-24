@@ -73,6 +73,14 @@ def refuse_nul(value: str) -> str:
     return value
 
 
+def refuse_nul_inside(value: object) -> object:
+    """``refuse_nul`` for any field: text, a list of texts, or something else."""
+    for item in value if isinstance(value, list) else [value]:
+        if isinstance(item, str):
+            refuse_nul(item)
+    return value
+
+
 def bounded_text(max_length: int, min_length: int = 0) -> AfterValidator:
     """Refuse NUL and text outside ``min_length``..``max_length`` with a ValueError
     (a 422). A validator, not ``Field(max_length=...)``, so the published OpenAPI

@@ -23,6 +23,7 @@ from src.cap.service import (
 from src.hazard_library.cap_codes import CapSeverity
 from src.notifications import gms
 from src.notifications.models import Notification, NotificationSetting
+from src.utils.datetime import utc_now
 from tests.cap.parts import add_part, message, now_and_later, refer
 from tests.cap.test_cap_state_machine import _VALID_PAYLOAD_DICT
 from tests.factories import (
@@ -138,9 +139,17 @@ async def test_a_translation_is_no_other_area(db_async: AsyncSession) -> None:
     staff = await _gms_staff(db_async)
     warning = await message(db_async)
     identifier = warning.identifier
+    now = utc_now()
     for language in ("en", "fr"):
         await add_part(
-            db_async, warning, "North", CapSeverity.SEVERE, -1, 6, language=language
+            db_async,
+            warning,
+            "North",
+            CapSeverity.SEVERE,
+            -1,
+            6,
+            language=language,
+            now=now,
         )
 
     await notify_warning_changed(session=db_async, alert=warning, actor=author)

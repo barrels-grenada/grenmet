@@ -22,27 +22,28 @@ function Loading({ title }: { title: string }) {
 }
 
 /**
- * The sections under the hero (homepage v2, owner 1 Nov 2026): the
- * forecasters' words and the issued products first (one feed), then the
- * live imagery, stories, the climate record and
- * explore. The alerts sign-up lives at the top of the footer.
- * Backgrounds alternate white / surface in this order. Shared by the home page
+ * The sections under the hero, in the order a visitor's questions come: what is
+ * it like now (pictures), what does the forecaster say (the desk blog), how does
+ * it compare (figures at a glance), then stories, play and help. Looking,
+ * reading and glancing take turns, so no two rows of articles stand together
+ * (owner, 23 Dec 2026). The alerts sign-up lives at the top of the footer.
+ * Backgrounds alternate surface / white in this order. Shared by the home page
  * and the dated forecast days, so picking a day in the strip swaps only the
  * hero's selection and keeps the page like a tab.
  */
 export function HomeSections() {
   return (
     <>
+      <WeatherNow />
       <Suspense fallback={<Loading title="From the forecast desk" />}>
         <ForecastDesk />
       </Suspense>
-      <WeatherNow />
+      <GrenadaInData />
       <Suspense fallback={<Loading title="Weather news" />}>
         <Stories />
       </Suspense>
-      <GrenadaInData />
-      <Explained />
       <Discover />
+      <Explained />
     </>
   );
 }

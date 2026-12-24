@@ -321,6 +321,7 @@ async def request_code(
         props=layout.to_props(message),
         transactional=True,
         dedupe_key=f"booking-email-code:{uuid.uuid4().hex}",
+        kind="requested",
         organisation_id=binding.organisation_id,
         from_name=from_name,
         reply_to=reply_to,

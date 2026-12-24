@@ -66,6 +66,7 @@ export function deskAlert(
   const lifecycleState = overrides.lifecycle_state ?? "DRAFT";
   return {
     allowed_actions: OFFERED_BY_STATE[lifecycleState],
+    content_version: "version-1",
     created_at: "2026-11-01T11:00:00Z",
     created_by_user_id: "author-id",
     id: ALERT_ID,

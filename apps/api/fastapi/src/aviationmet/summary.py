@@ -62,7 +62,7 @@ async def public_weather(
 async def _current_taf(
     session: AsyncSession, now: datetime
 ) -> AerodromeReportPublic | None:
-    rows = await service_taf.latest_issued_for_gmspro(session, aerodrome=AERODROME)
+    rows = await service_taf.in_force_for_gmspro(session, aerodrome=AERODROME)
     for taf in rows:
         if taf.issued_at is not None and taf.valid_to > now:
             return AerodromeReportPublic(
@@ -140,7 +140,12 @@ async def _request(
     expires = min(taf.valid_until, metar.valid_until)
     await summary_store.queue(
         digest,
-        {"taf": taf.text, "metar": metar.text, "expires_at": expires.isoformat()},
+        {
+            "taf": taf.text,
+            "metar": metar.text,
+            "expires_at": expires.isoformat(),
+            "taf_ends": taf.valid_until.isoformat(),
+        },
     )
     return SummaryStatus.PENDING, None
 
@@ -171,11 +176,14 @@ async def generate_queued(session: AsyncSession) -> int:
             )
             if ttl <= 0:
                 continue  # the report has expired meanwhile: nothing to write
+            # Missing from what an older release queued.
+            ends = request.get("taf_ends")
             if await _generate(
                 digest,
                 api_key=_key(),
                 taf=request["taf"],
                 metar=request["metar"],
+                taf_ends=datetime.fromisoformat(ends) if ends else None,
                 ttl=ttl,
             ):
                 tried += 1
@@ -185,7 +193,13 @@ async def generate_queued(session: AsyncSession) -> int:
 
 
 async def _generate(
-    digest: str, *, api_key: str, taf: str, metar: str, ttl: int
+    digest: str,
+    *,
+    api_key: str,
+    taf: str,
+    metar: str,
+    taf_ends: datetime | None,
+    ttl: int,
 ) -> bool:
     """One report pair, once: ``True`` when a billed attempt was made. Never raises
     for a provider problem. A caller that does not get the lock leaves it to the holder."""
@@ -211,14 +225,22 @@ async def _generate(
                 digest, None, ttl=min(ttl, summary_store.ERROR_TTL_SECONDS)
             )
             return False
-        await _call_and_store(digest, api_key=api_key, taf=taf, metar=metar, ttl=ttl)
+        await _call_and_store(
+            digest, api_key=api_key, taf=taf, metar=metar, taf_ends=taf_ends, ttl=ttl
+        )
         return True
     finally:
         await summary_store.release_lock(digest, token)
 
 
 async def _call_and_store(
-    digest: str, *, api_key: str, taf: str, metar: str, ttl: int
+    digest: str,
+    *,
+    api_key: str,
+    taf: str,
+    metar: str,
+    taf_ends: datetime | None,
+    ttl: int,
 ) -> None:
     result = await summary_client.generate(api_key=api_key, taf=taf, metar=metar)
     if result.text is None:
@@ -229,7 +251,9 @@ async def _call_and_store(
         )
         await summary_store.save(digest, None, ttl=min(ttl, wait))
         return
-    reason = summary_check.rejection_reason(result.text, taf=taf, metar=metar)
+    reason = summary_check.rejection_reason(
+        result.text, taf=taf, metar=metar, taf_ends=taf_ends
+    )
     if reason is not None:
         logger.warning(
             "aviationmet summary rejected: %s",

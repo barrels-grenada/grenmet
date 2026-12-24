@@ -157,12 +157,10 @@ def test_an_unreadable_row_counts_beside_another_row_of_the_same_hour(
     pressure: object, dry_bulb: object
 ) -> None:
     unread, good = cells(c12=pressure, c13=dry_bulb), cells()
-    first, second = check([unread, good])
-    assert (first.status, second.status) == ("blocked", "blocked")
-    assert errors(second) == {"time_utc": "duplicate_hour"}
-    first, second = check([good, unread])
-    assert (first.status, second.status) == ("ready", "blocked")
-    assert errors(second)["time_utc"] == "duplicate_hour"
+    for rows in ([unread, good], [good, unread]):
+        reports = check(rows)
+        assert [r.status for r in reports] == ["blocked", "blocked"]
+        assert [errors(r)["time_utc"] for r in reports] == ["duplicate_hour"] * 2
 
 
 def test_weather_is_not_coded_when_the_indicator_says_it_is_omitted() -> None:
@@ -295,12 +293,31 @@ def test_a_fraction_in_the_hour_is_no_time(cell: str, earlier: datetime | None) 
 
 @pytest.mark.parametrize(
     "changes",
-    [{"c0": "1e30"}, {"c2": "1e300"}, {"c0": 9999, "c1": 12, "c2": 31, "c3": 23}],
+    [
+        {"c0": "1e30"},
+        {"c2": "1e300"},
+        {"c0": 9999, "c1": 12, "c2": 31, "c3": 23},
+        {"c0": 9999},
+        {"c0": 2101},
+        {"c0": 1899},
+        {"c0": 1},
+    ],
 )
 def test_a_time_outside_the_calendar_names_its_row(changes: dict[str, object]) -> None:
     (report, good) = check([cells(**changes), cells()])
     assert (report.row, report.status) == (2, "unreadable")
+    assert "1900 to 2100" in report.errors[0].message
     assert good.status == "ready"
+
+
+def test_a_whole_sheet_of_the_year_9999_is_reported_not_a_crash(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The month's last hours in UTC are in the year 10000, which no date can hold."""
+    reports = check([cells(c0=9999, c1=12), cells(c0=9999, c1=12, c3=13)])
+    import_cl1_synop.summary(reports)
+    assert "Not saved: sheet row 2, unknown time" in capsys.readouterr().out
+    assert import_cl1_synop.unsaved_hours(reports) == {}
 
 
 def test_what_a_formula_leaves_behind_the_point_is_no_fraction() -> None:
@@ -328,6 +345,16 @@ def test_a_pressure_of_zero_in_an_observed_hour_warns(cell: str) -> None:
     assert report.status == "ready"
     assert "1000.0 hPa" in warnings(report)["pressure_of_zero"]
     assert "pressure_of_zero" not in warnings(good)
+
+
+@pytest.mark.parametrize("cell", ["0", "0.0", "0.00000001"])
+def test_a_dry_bulb_of_zero_beside_a_pressure_warns(cell: str) -> None:
+    """A reading that was left at 0 looks like a real 0.0 C."""
+    (report, good) = check([cells(c13=cell), cells(c3=13)])
+    assert "0.0 °C" in warnings(report)["dry_bulb_of_zero"]
+    assert "dry_bulb_of_zero" not in warnings(good)
+    (empty,) = check([cells(c13="")])
+    assert "dry_bulb_of_zero" not in warnings(empty)
 
 
 def test_a_layer_height_between_two_codes_warns() -> None:
@@ -365,6 +392,10 @@ def test_a_row_outside_the_month_of_the_sheet_is_refused(
     assert [r.status for r in reports] == ["ready", "blocked", "ready"]
     assert errors(reports[1])["time_utc"] == "other_month"
     assert "2026-10" in reports[1].errors[0].message
+    # Its hour can be a good one, saved from the sheet of that other month.
+    held = import_cl1_synop.unsaved_hours(reports)
+    assert reports[1].observed_at is not None
+    assert held[reports[1].observed_at] == "sheet row 3, dated in another month"
 
 
 @pytest.mark.parametrize("later_first", [False, True])
@@ -465,11 +496,36 @@ def test_a_blocked_hour_is_not_used_as_history() -> None:
     assert "temperature_jump" not in {i.code for i in reports[1].issues}
 
 
-def test_two_rows_for_the_same_hour_block_the_later_one() -> None:
-    first, second = check([cells(), cells(c13=303)])
-    assert first.status == "ready"
-    assert second.status == "blocked"
-    assert errors(second) == {"time_utc": "duplicate_hour"}
+def test_no_row_is_saved_when_two_or_more_are_for_the_same_hour() -> None:
+    """The first one was saved, and with a mistyped day that can be the wrong one."""
+    reports = check([cells(), cells(c3=13), cells(c13=303), cells(c13=304)])
+    assert [r.status for r in reports] == ["blocked", "ready", "blocked", "blocked"]
+    assert [r.saveable() is None for r in reports] == [True, False, True, True]
+    same = [reports[0], *reports[2:]]
+    assert [errors(r) for r in same] == [{"time_utc": "duplicate_hour"}] * 3
+    for report in same:
+        assert "Sheet rows 2, 4 and 5" in report.errors[0].message
+    # An earlier import may still hold the hour, so it is looked up.
+    hour = datetime(2026, 10, 1, 16, tzinfo=UTC)
+    assert import_cl1_synop.unsaved_hours(reports)[hour] == "sheet row 2, blocked"
+
+
+def test_a_row_of_zeros_does_not_refuse_the_observed_row_of_its_hour() -> None:
+    zeros = [*cells()[:4], *["0"] * 33]
+    for rows in ([zeros, cells()], [cells(), zeros]):
+        assert {r.status for r in check(rows)} == {"not_observed", "ready"}
+
+
+def test_a_row_with_any_value_counts_beside_another_row_of_its_hour() -> None:
+    """Nothing is saved from it without a pressure and a dry bulb, but it was typed: the
+    day or the hour of the full row beside it can be the slip."""
+    wind = [*cells()[:4], *[""] * 33]
+    wind[6], wind[7] = "9", "12"
+    for rows in ([wind, cells()], [cells(), wind]):
+        reports = check(rows)
+        assert [r.status for r in reports] == ["blocked", "blocked"]
+        assert [r.saveable() for r in reports] == [None, None]
+        assert [errors(r)["time_utc"] for r in reports] == ["duplicate_hour"] * 2
 
 
 def test_a_value_too_long_for_the_register_blocks_the_hour_without_crashing() -> None:
@@ -512,14 +568,33 @@ def test_group_909_and_remarks_are_carried_over() -> None:
     assert "s3_group_909" in errors(wide)
 
 
+def test_a_remark_that_is_cut_is_named() -> None:
+    limit = cl1_import.MAX_REMARK_LENGTH
+    (fits, cut) = check([cells(c35="x" * limit), cells(c3=13, c35="x" * (limit + 1))])
+    assert "remark_cut" not in warnings(fits)
+    assert cut.status == "ready"
+    assert cut.workbook is not None
+    assert cut.workbook.s3_remarks == "x" * limit
+    assert "4001 characters" in warnings(cut)["remark_cut"]
+
+
+def test_a_long_text_in_a_cell_for_a_number_is_not_repeated_in_full() -> None:
+    (report,) = check([cells(c7="x" * 5000)])
+    (message,) = [i.message for i in report.errors if i.field == "wind_speed"]
+    assert message.startswith("Cannot read 'xxx")
+    assert len(message) < 100
+
+
 def test_the_importer_only_refreshes_its_own_unreviewed_drafts() -> None:
     note = f"{cl1_import.IMPORT_NOTE_PREFIX}, row 5, 2026-10-01 12:00 local time."
-    assert cl1_import.may_update("draft", note, None)
-    assert not cl1_import.may_update("draft", "typed by an observer", None)
-    assert not cl1_import.may_update("draft", None, None)
-    assert not cl1_import.may_update("draft", note, "reviewed")
-    assert not cl1_import.may_update("qc_pending", note, None)
-    assert not cl1_import.may_update("accepted", note, None)
+    assert cl1_import.may_update("draft", note, None, supersedes_id=None)
+    assert not cl1_import.may_update(
+        "draft", "typed by an observer", None, supersedes_id=None
+    )
+    assert not cl1_import.may_update("draft", None, None, supersedes_id=None)
+    assert not cl1_import.may_update("draft", note, "reviewed", supersedes_id=None)
+    assert not cl1_import.may_update("qc_pending", note, None, supersedes_id=None)
+    assert not cl1_import.may_update("accepted", note, None, supersedes_id=None)
 
 
 @pytest.mark.parametrize(
@@ -573,9 +648,44 @@ def test_a_row_with_too_few_columns_is_named(width: int) -> None:
         cl1_import.read_sheet(short)
 
 
+def test_values_beyond_the_last_column_are_named() -> None:
+    """One comma too many moves every value after it to the next column."""
+    blank = [*cells(), "", " "]
+    assert len(cl1_import.read_sheet(as_csv(blank, cells(c3=13)))) == 2
+    wide = as_csv(cells(), [*cells(c3=13), "", "SMITH"], blank, [*cells(), *"abc"])
+    with pytest.raises(cl1_import.Cl1FormatError) as refused:
+        cl1_import.read_sheet(wide)
+    why = str(refused.value)
+    assert "row 3 in column AM, row 5 in column AL" in why
+    assert "SMITH" not in why
+    with pytest.raises(cl1_import.Cl1FormatError, match="column BA and 2 more rows"):
+        cl1_import.read_sheet(as_csv(*[[*cells(), *[""] * 15, "1"]] * 7))
+
+
+def test_a_heading_beyond_the_last_column_refuses_the_file() -> None:
+    """A column put in before the last one moves what stands under it, and a row whose
+    own last cell is empty is no wider than before."""
+
+    def headed(header: list[str]) -> str:
+        buffer = io.StringIO()
+        csv.writer(buffer).writerows([header, cells()])
+        return buffer.getvalue()
+
+    with pytest.raises(cl1_import.Cl1FormatError, match="row 1 in column AL"):
+        cl1_import.read_sheet(headed([*HEADER[:36], "NEW", *HEADER[36:]]))
+    # Empty cells after the last heading are left as they are.
+    assert len(cl1_import.read_sheet(headed([*HEADER, "", " "]))) == 1
+
+
+# The last cell of the file starts with a quotation mark, and the rest is missing.
+CUT_OFF = as_csv(cells(), cells(c3=13, c36=30)).rstrip()[:-2] + '"3'
+
+
 @pytest.mark.parametrize(
     ("sheet", "why"),
     [
+        (CUT_OFF.encode(), "Sheet row 3"),
+        (as_csv([*cells(), "1"]).encode(), "row 2 in column AL"),
         (as_csv(cells(), cells()[:14]).encode(), "row 3 has 14"),
         (as_csv(cells(c35="10 °C")).encode("cp1252"), "CSV UTF-8"),
         (as_csv(cells(), cells(c35="x" * 200_000)).encode(), "Sheet row 3"),

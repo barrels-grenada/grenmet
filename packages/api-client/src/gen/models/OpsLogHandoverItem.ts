@@ -26,4 +26,16 @@ export type OpsLogHandoverItem = {
   updates: OpsLogHandoverUpdateLine[];
   updates_omitted: number;
   edited_since: boolean;
+  owner_name?: string | null;
+  team?: string | null;
+  due_on?: string | null;
+  /**
+   * @default false
+   */
+  late?: boolean;
+  /**
+   * @default false
+   */
+  started?: boolean;
+  dropped_reason?: string | null;
 };

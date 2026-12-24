@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesCreateRiskAssessment } from "../clients/casesCreateRiskAssessment.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { CaseRiskAssessmentCreate } from "../models/CaseRiskAssessmentCreate.js";
 import type { CaseRiskAssessmentPublic } from "../models/CaseRiskAssessmentPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -25,6 +26,7 @@ type CasesCreateRiskAssessmentOptions = {
   query?: never;
   headers?: {
     "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
   };
 };
 
@@ -49,7 +51,7 @@ export function casesCreateRiskAssessmentMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateRiskAssessmentOptions,
@@ -70,7 +72,7 @@ export function casesCreateRiskAssessmentMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/cases/org/{programme}/cases/{case_id}/risk-assessments`
- * @description `initial` before controls, `residual` after them. The band comes from the programme's grid. Assessments are never changed; assess again instead.
+ * @description `initial` before controls, `residual` after them. The band comes from the programme's grid; `expected_band` refuses (409) when the grid changed since the page showed it, and so does `expected_grid_updated_at` when only its words changed. `expected_latest_id` refuses (409) when somebody assessed the risk since. A repeat with the same `Idempotency-Key` answers with the assessment of the first request. Assessments are never changed; assess again instead.
  * @summary Assess the risk of a case
  */
 export function useCasesCreateRiskAssessment<TContext>(
@@ -82,7 +84,7 @@ export function useCasesCreateRiskAssessment<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesCreateRiskAssessmentOptions,
@@ -116,7 +118,7 @@ export function useCasesCreateRiskAssessment<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateRiskAssessmentOptions,
@@ -130,7 +132,7 @@ export function useCasesCreateRiskAssessment<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateRiskAssessmentOptions,
@@ -149,7 +151,7 @@ export function useCasesCreateRiskAssessment<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateRiskAssessmentOptions,

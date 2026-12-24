@@ -11,6 +11,8 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
+import type { CaseDecisionVersion } from "../models/CaseDecisionVersion.js";
 import type { InvestigationPublic } from "../models/InvestigationPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -20,7 +22,7 @@ type CasesSubmitInvestigationResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": CaseConflictPublic;
   "422": ValidationErrorResponse;
 };
 
@@ -32,7 +34,7 @@ type CasesSubmitInvestigationResponses = {
 export function casesSubmitInvestigation<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: never;
+      body?: CaseDecisionVersion;
       path: {
         case_id: string;
         programme: string;
@@ -54,6 +56,7 @@ export function casesSubmitInvestigation<ThrowOnError extends boolean = true>(
       method: "POST",
       url: "/api/v1/cases/org/{programme}/cases/{case_id}/investigation/submit",
       security: [securitySchemes.OAuth2PasswordBearer],
+      contentType: { request: "application/json" },
       ...config,
       throwOnError: resolveThrowOnError(config.throwOnError, true),
     })

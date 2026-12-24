@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  LeaveType,
   RosterRuleWarningsErrorPublic,
   WorkflowAction,
   WorkflowInboxItem,
@@ -38,6 +39,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { TableSkeleton } from "@/components/data-table/table-skeleton";
+import { formatLastDay } from "@/lib/employment-end";
+import { JURY_DUTY_LABEL } from "./leave/leave-values";
 import { ruleWarningsFrom } from "./roster/rule-codes";
 import { RuleOverrideDialog } from "./roster/rule-override-dialog";
 import { SwapRuleWarnings } from "./shift/swap-rule-warnings";
@@ -58,6 +61,43 @@ const WORKFLOW_TYPE_LABELS: Record<WorkflowType, string> = {
   PARKING_PERMIT: "Parking permit",
   PAYROLL_RUN: "Payroll inputs",
 };
+
+const LEAVE_LABELS: Record<LeaveType, string> = {
+  VACATION: "Vacation",
+  SICK: "Sick leave",
+  CASUAL: "Casual leave",
+  MATERNITY: "Maternity leave",
+  PATERNITY: "Paternity leave",
+  STUDY: "Study leave",
+  COMPASSIONATE: "Compassionate leave",
+  PROFESSIONAL_APPOINTMENT: "Professional appointment",
+  BEREAVEMENT: "Bereavement leave",
+  WITHOUT_PAY: "Leave without pay",
+  JURY_DUTY: JURY_DUTY_LABEL,
+  OTHER: "Other leave",
+};
+
+function leaveSummary(item: WorkflowInboxItem) {
+  const parts: string[] = [];
+  if (item.leave_type && Object.hasOwn(LEAVE_LABELS, item.leave_type)) {
+    parts.push(LEAVE_LABELS[item.leave_type as LeaveType]);
+  }
+  if (item.starts_on && item.ends_on) {
+    const start = formatLastDay(item.starts_on);
+    parts.push(
+      item.starts_on === item.ends_on
+        ? start
+        : `${start} to ${formatLastDay(item.ends_on)}`
+    );
+  }
+  const days = Number(item.days);
+  if (days === 0.5) {
+    parts.push("half a day");
+  } else if (Number.isFinite(days) && days > 0) {
+    parts.push(`${days} ${days === 1 ? "day" : "days"}`);
+  }
+  return parts.join(" · ");
+}
 
 function formatDate(value: string | null | undefined): string {
   if (!value) {
@@ -201,11 +241,18 @@ export function ApprovalsInbox() {
         <TableBody>
           {items.map((item) => {
             const busy = pendingId === item.instance_id;
+            const summary =
+              item.workflow_type === "LEAVE_REQUEST" && leaveSummary(item);
             return (
               <TableRow key={item.step_id ?? item.instance_id}>
                 <TableCell className="font-medium">
                   {WORKFLOW_TYPE_LABELS[item.workflow_type] ??
                     item.workflow_type}
+                  {summary ? (
+                    <p className="text-muted-foreground mt-1 max-w-56 min-w-44 font-normal whitespace-normal">
+                      {summary}
+                    </p>
+                  ) : null}
                   {item.entity_type === "shift_swap" && (
                     <SwapRuleWarnings swapId={item.entity_id} />
                   )}

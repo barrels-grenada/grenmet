@@ -22,7 +22,7 @@ describe("inline profile editing", () => {
     const save = vi.fn().mockResolvedValue(undefined);
     render(<UserInfoCard isSaving={false} onSave={save} profile={profile} />);
     fireEvent.click(screen.getByRole("button", { name: EDIT_BUTTON }));
-    fireEvent.change(screen.getByLabelText("First Name"), {
+    fireEvent.change(screen.getByLabelText("Middle Name"), {
       target: { value: "Updated" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
@@ -31,12 +31,14 @@ describe("inline profile editing", () => {
     ).toBeInTheDocument();
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({
-        profile: expect.objectContaining({
-          first_name: "Updated",
-          last_name: "Staff",
-        }),
+        profile: expect.objectContaining({ middle_name: "Updated" }),
       })
     );
+    // Account details are never sent from this portal.
+    const sent = save.mock.calls[0]?.[0]?.profile;
+    for (const key of ["first_name", "last_name", "phone"]) {
+      expect(sent).not.toHaveProperty(key);
+    }
   });
 
   it("keeps address focus and the same input while typing", () => {
@@ -89,11 +91,11 @@ describe("inline profile editing", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: EDIT_BUTTON }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByDisplayValue("Test"), {
+    fireEvent.change(screen.getByLabelText("Nationality"), {
       target: { value: "Unsaved" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("button", { name: EDIT_BUTTON }));
-    expect(screen.getByDisplayValue("Test")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nationality")).toHaveValue("");
   });
 });

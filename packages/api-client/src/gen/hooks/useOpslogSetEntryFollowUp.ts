@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { opslogSetEntryFollowUp } from "../clients/opslogSetEntryFollowUp.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogActionConflict } from "../models/OpsLogActionConflict.js";
 import type { OpsLogEntryPublic } from "../models/OpsLogEntryPublic.js";
 import type { OpsLogFollowUpUpdate } from "../models/OpsLogFollowUpUpdate.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -46,7 +47,7 @@ export function opslogSetEntryFollowUpMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | OpsLogActionConflict
       | ValidationErrorResponse
     >,
     OpslogSetEntryFollowUpOptions,
@@ -67,7 +68,7 @@ export function opslogSetEntryFollowUpMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/opslog/org/entries/{entry_id}/follow-up`
- * @description An open item is listed on every shift handover until it is closed. The entry's text does not change, so every edit rule allows this; archived logs refuse. Repeating a call changes nothing.
+ * @description An open item is listed on every shift handover until it is closed. The entry's text does not change, so every edit rule allows this; archived logs refuse. Repeating a call changes nothing. With `expected_updated_at`, a call that would change an item somebody changed since is 409.
  * @summary Mark an entry as an open item, or close it
  */
 export function useOpslogSetEntryFollowUp<TContext>(
@@ -79,7 +80,7 @@ export function useOpslogSetEntryFollowUp<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | OpsLogActionConflict
         | ValidationErrorResponse
       >,
       OpslogSetEntryFollowUpOptions,
@@ -113,7 +114,7 @@ export function useOpslogSetEntryFollowUp<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | OpsLogActionConflict
       | ValidationErrorResponse
     >,
     OpslogSetEntryFollowUpOptions,
@@ -127,7 +128,7 @@ export function useOpslogSetEntryFollowUp<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | OpsLogActionConflict
       | ValidationErrorResponse
     >,
     OpslogSetEntryFollowUpOptions,
@@ -146,7 +147,7 @@ export function useOpslogSetEntryFollowUp<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | OpsLogActionConflict
       | ValidationErrorResponse
     >,
     OpslogSetEntryFollowUpOptions,

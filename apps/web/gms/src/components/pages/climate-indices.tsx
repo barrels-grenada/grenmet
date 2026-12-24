@@ -177,7 +177,7 @@ export function ClimateIndicesSection({
       className="mb-8 space-y-3 lg:mb-12"
     >
       <h2
-        className="font-gm-display text-gm-heading text-heading-sm leading-heading-sm font-bold"
+        className="font-gm-heading text-gm-heading text-heading-sm leading-heading-sm font-bold"
         id="climate-indices"
       >
         Climate indices for Grenada
@@ -217,7 +217,7 @@ export function ClimateIndicesSection({
         <Body data={result.data} />
       ) : (
         <p
-          className="rounded-gm-card border-gm-border text-body leading-body text-gm-text-secondary border p-4"
+          className="ui-card text-body leading-body text-gm-text-secondary p-4"
           role="status"
         >
           {result.status === "no-data"
@@ -304,10 +304,7 @@ function Body({ data }: { data: ClimateIndicesYear }) {
   return (
     <>
       {data.provisional && (
-        <p
-          className="rounded-gm-card border-gm-border bg-gm-surface text-body-sm leading-body-sm border p-3"
-          role="status"
-        >
+        <p className="ui-note text-body-sm leading-body-sm p-3" role="status">
           <span className="font-semibold">Provisional:</span> not every reading
           for {data.year} has been accepted yet, so these figures may change.
         </p>

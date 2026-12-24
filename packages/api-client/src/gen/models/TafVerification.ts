@@ -3,11 +3,13 @@
  * Do not edit manually.
  */
 
+import type { TafAccuracy } from "./TafAccuracy.js";
 import type { TafCoverage } from "./TafCoverage.js";
 import type { TafProbScore } from "./TafProbScore.js";
 import type { TafProbWeatherScore } from "./TafProbWeatherScore.js";
 import type { TafProjectionScore } from "./TafProjectionScore.js";
 import type { TafScore } from "./TafScore.js";
+import type { TafSkill } from "./TafSkill.js";
 import type { TafTempoScore } from "./TafTempoScore.js";
 
 export type TafVerification = {
@@ -26,6 +28,8 @@ export type TafVerification = {
   coverage: TafCoverage;
   overall: TafScore;
   projections: TafProjectionScore[];
+  icao_accuracy: TafAccuracy[];
+  skill: TafSkill[];
   tempo: TafTempoScore[];
   prob: TafProbScore[];
   prob_weather: TafProbWeatherScore[];

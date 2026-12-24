@@ -28,16 +28,17 @@ from .models import (
     WarningKind,
     WarningStatus,
 )
-from .schemas import MAX_LEAD, PAST_TOLERANCE, WarningCreate, WarningUpdate
+from .schemas import MAX_LEAD, PAST_TOLERANCE, WarningCreate, WarningUpdate, zoned
 
 
 def naive_utc(moment: datetime) -> datetime:
     """Convert a zoned time to UTC and drop the zone: the columns hold naive UTC.
 
     A time without a zone is refused (the schema does too), never read as UTC."""
-    if moment.tzinfo is None:
-        raise ValueError("A time without a time zone is not accepted")
-    return moment.astimezone(UTC).replace(tzinfo=None)
+    try:
+        return zoned(moment).astimezone(UTC).replace(tzinfo=None)
+    except ValueError as exc:
+        raise AppValidationError(str(exc)) from exc
 
 
 def _require_window(warning: AviationWarning) -> None:

@@ -1,4 +1,11 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { notSentMessage, refuseWhenOffline } from "@barrelsgd/ui/lib/not-sent";
+import {
+  MutationCache,
+  onlineManager,
+  QueryCache,
+  QueryClient,
+} from "@tanstack/react-query";
+import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
 
 function getErrorDetail(error: unknown): string | null {
@@ -55,9 +62,20 @@ const queryCache = new QueryCache({
   },
 });
 
+const NOT_SENT_TOAST = "not-sent";
+
 const mutationCache = new MutationCache({
+  // Runs before the call of every mutation: what it throws ends the press.
+  onMutate: () => {
+    refuseWhenOffline(onlineManager.isOnline());
+    // This press goes out: "not sent" would be read as said about it.
+    toast.dismiss(NOT_SENT_TOAST);
+  },
   onError: (error) => {
     if (isAuthFailure(error)) handleAuthFailure();
+    // Said here for every page; one toast also for many presses.
+    const words = notSentMessage(error);
+    if (words) toast.error(words, { duration: 15_000, id: NOT_SENT_TOAST });
   },
 });
 
@@ -72,6 +90,12 @@ export const queryClient = new QueryClient({
         if (isAuthFailure(error)) return false;
         return failureCount < 1;
       },
+    },
+    mutations: {
+      // The default "online" holds a press without signal and sends it by itself
+      // when the network returns. A mutation that retried would be sent twice.
+      networkMode: "always",
+      retry: false,
     },
   },
 });

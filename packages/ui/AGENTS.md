@@ -67,6 +67,17 @@ reduced motion. Every Tailwind web app imports it right after Tailwind
 (`scripts/guardrails/app-feel.test.mjs` enforces this). Keep colours, spacing and
 type out of it.
 
+## Layout stylesheet
+
+`@barrelsgd/ui/styles/layout` holds the brand-neutral layout mechanism: the phone screen sizes
+(`2xs`, `xs`, `phone`), the page column (`ui-column`), the card (`ui-card`), the note (`ui-note`), the small capitals
+(`ui-kicker`), the press answer (`ui-press`), the finger-sized area (`ui-tap`) and the two easings.
+Rules for space, columns, screen sizes, Tailwind, shadcn and Base UI: `docs/design-system.md`,
+"Layout (every app)" and the two sections after it. A row that goes
+sideways is `components/swipe-row` (`SwipeRow`), which adds arrows for a mouse. A shared part asks
+for its own room
+(`@container`, `@md:`), never for the screen (`lg:`).
+
 ## Token rules
 
 All apps receive the design system's foundation block when they import `@barrelsgd/ui`. Use tokens — not hardcoded values.

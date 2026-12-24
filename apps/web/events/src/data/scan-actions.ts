@@ -6,7 +6,7 @@ import { apiOptions } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { SIGN_IN_REQUIRED } from "./action-result";
 import { resolveOrgContext } from "./org-context";
-import { SCAN_FORBIDDEN } from "./scan-messages";
+import { COULDNT_OPEN_SCAN, SCAN_FORBIDDEN } from "./scan-messages";
 import { detailOfData } from "./validation-detail";
 
 /**
@@ -29,7 +29,6 @@ export type OpenScanResult =
 const NO_ORGANISATION =
   "This organiser isn't linked to an organisation yet, so Scan can't be opened.";
 const NOT_CONFIGURED = "Scan isn't set up on this server yet. Try again later.";
-const COULDNT_OPEN = "Couldn't open Scan. Try again.";
 const NOT_FOUND = "That event isn't in your organisation.";
 
 const listingId = z.uuid();
@@ -66,7 +65,7 @@ function refusal(error: ResponseError): OpenScanResult {
       return { ok: false, error: NOT_CONFIGURED };
     default:
       reportError(error, "events-open-scan");
-      return { ok: false, error: COULDNT_OPEN };
+      return { ok: false, error: COULDNT_OPEN_SCAN };
   }
 }
 
@@ -76,7 +75,7 @@ export async function openScan(
 ): Promise<OpenScanResult> {
   const parsed = listingId.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: COULDNT_OPEN };
+    return { ok: false, error: COULDNT_OPEN_SCAN };
   }
   const context = await resolveOrgContext();
   if (!context.ok) {
@@ -98,7 +97,7 @@ export async function openScan(
         new Error("Scan grant link was not an https address"),
         "events-open-scan"
       );
-      return { ok: false, error: COULDNT_OPEN };
+      return { ok: false, error: COULDNT_OPEN_SCAN };
     }
     return { ok: true, grantLink: link };
   } catch (error) {
@@ -106,6 +105,6 @@ export async function openScan(
       return refusal(error);
     }
     reportError(error, "events-open-scan");
-    return { ok: false, error: COULDNT_OPEN };
+    return { ok: false, error: COULDNT_OPEN_SCAN };
   }
 }

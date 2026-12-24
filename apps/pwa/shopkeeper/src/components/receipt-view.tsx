@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { BUTTON_QUIET } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 import { reportError } from "@/lib/report-error";
@@ -57,19 +58,22 @@ interface ReceiptViewProps {
 export function ReceiptView({ businessName, receipt }: ReceiptViewProps) {
   const isVoid = receipt.kind === "void";
   const voided = receipt.voided_by_sale_id !== null;
+  const [shareFailed, setShareFailed] = useState(false);
   const canShare =
     typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   async function share() {
+    setShareFailed(false);
     try {
       await navigator.share({
         title: `Receipt ${receipt.receipt_number}`,
         text: receiptText(receipt, businessName),
       });
     } catch (error) {
-      // Closing the share sheet rejects with AbortError; anything else is reported.
+      // Closing the share sheet rejects with AbortError; anything else is reported and shown.
       if (!(error instanceof DOMException && error.name === "AbortError")) {
         reportError(error, "shopkeeper-share");
+        setShareFailed(true);
       }
     }
   }
@@ -148,6 +152,11 @@ export function ReceiptView({ businessName, receipt }: ReceiptViewProps) {
         >
           Share receipt
         </button>
+      ) : null}
+      {shareFailed ? (
+        <p className="text-pwa-bad" role="alert">
+          The receipt was not shared. Try again.
+        </p>
       ) : null}
     </article>
   );

@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesCreateContributingFactor } from "../clients/casesCreateContributingFactor.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { ContributingFactorCreate } from "../models/ContributingFactorCreate.js";
 import type { ContributingFactorPublic } from "../models/ContributingFactorPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -48,7 +49,7 @@ export function casesCreateContributingFactorMutationOptions<
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateContributingFactorOptions,
@@ -81,7 +82,7 @@ export function useCasesCreateContributingFactor<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesCreateContributingFactorOptions,
@@ -115,7 +116,7 @@ export function useCasesCreateContributingFactor<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateContributingFactorOptions,
@@ -129,7 +130,7 @@ export function useCasesCreateContributingFactor<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateContributingFactorOptions,
@@ -148,7 +149,7 @@ export function useCasesCreateContributingFactor<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateContributingFactorOptions,

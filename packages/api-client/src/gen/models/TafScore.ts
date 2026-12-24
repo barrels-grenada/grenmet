@@ -22,4 +22,8 @@ export type TafScore = {
   light_wind: TafEventScore;
   gusts: TafGustScore;
   weather: TafWeatherScore[];
+  /**
+   * @description Something that happens or does not: rain, a gust, light wind.
+   */
+  moderate_rain: TafEventScore;
 };

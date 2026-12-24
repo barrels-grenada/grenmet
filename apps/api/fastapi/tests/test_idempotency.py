@@ -193,3 +193,47 @@ def test_hash_request_is_canonical_and_sensitive() -> None:
     )
     assert idempotency.hash_request({"a": 1}) != idempotency.hash_request({"a": 2})
     assert len(idempotency.hash_request({})) == 64
+
+
+async def test_find_stored_reads_the_finished_answer_and_claims_nothing(
+    db_async: AsyncSession,
+) -> None:
+    org = await _org(db_async)
+    where = {"scope": "t.create", "organisation_id": org, "key": "key-find"}
+    body = {"a": 1}
+    assert await idempotency.find_stored(db_async, **where, request_body=body) is None
+    assert await db_async.scalar(select(func.count(IdempotencyKey.id))) == 0
+
+    counter = Counter()
+    first = await run_idempotent(
+        db_async, **where, request_body=body, handler=counter.handler
+    )
+    await db_async.commit()
+    found = await idempotency.find_stored(db_async, **where, request_body=body)
+    assert found is not None
+    assert (found.status_code, found.body, found.replayed) == (
+        first.status_code,
+        first.body,
+        True,
+    )
+    assert counter.calls == 1
+
+
+async def test_find_stored_refuses_another_request_and_skips_an_expired_row(
+    db_async: AsyncSession,
+) -> None:
+    org = await _org(db_async)
+    where = {"scope": "t.create", "organisation_id": org, "key": "key-find-2"}
+    await run_idempotent(
+        db_async, **where, request_body={"a": 1}, handler=Counter().handler
+    )
+    await db_async.commit()
+    with pytest.raises(IdempotencyKeyReuseError):
+        await idempotency.find_stored(db_async, **where, request_body={"a": 2})
+    later = utc_now() + idempotency.TTL + timedelta(minutes=1)
+    assert (
+        await idempotency.find_stored(
+            db_async, **where, request_body={"a": 2}, now=later
+        )
+        is None
+    )

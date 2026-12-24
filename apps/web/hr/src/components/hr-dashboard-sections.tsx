@@ -9,7 +9,11 @@ import type {
   PayrollSummary,
   StepState,
 } from "@/lib/hr-dashboard-model";
-import { MAX_DEPARTMENTS, waitingWords } from "@/lib/hr-dashboard-model";
+import {
+  DEPARTMENT_LIST_LIMIT,
+  MAX_DEPARTMENTS,
+  waitingWords,
+} from "@/lib/hr-dashboard-model";
 import { dayHeading } from "@/lib/roster-format";
 
 const LINK_CLASS =
@@ -215,6 +219,50 @@ export function PayrollPeriod({
   );
 }
 
+function coverNotice(cover: RosterCover) {
+  const { departmentsRead, departmentsTotal, failed } = cover;
+  if (departmentsRead === departmentsTotal) {
+    return null;
+  }
+  const total =
+    departmentsTotal >= DEPARTMENT_LIST_LIMIT
+      ? `${DEPARTMENT_LIST_LIMIT} or more`
+      : departmentsTotal;
+  const notes = [`Showing ${departmentsRead} of ${total} departments.`];
+  if (departmentsTotal > MAX_DEPARTMENTS) {
+    notes.push(`This page checks up to ${MAX_DEPARTMENTS} departments.`);
+  }
+  if (failed > 0) {
+    notes.push(
+      failed === 1
+        ? "One department could not be read."
+        : `${failed} departments could not be read.`
+    );
+  }
+  return notes.join(" ");
+}
+
+/** "No one" is said only when every department was read, and there was one. */
+function emptyCover({ departmentsRead, departmentsTotal }: RosterCover) {
+  if (departmentsTotal === 0) {
+    return {
+      title: "No departments to show",
+      description: "There is no department whose roster you can see here.",
+    };
+  }
+  if (departmentsRead < departmentsTotal) {
+    return {
+      title: "Not every department was read",
+      description:
+        "The departments that were read have no published shifts today. Others may have people on duty.",
+    };
+  }
+  return {
+    title: "No published shifts today",
+    description: "No one is on a published roster today.",
+  };
+}
+
 export function RosterGaps({
   load,
   rosterHref,
@@ -224,7 +272,8 @@ export function RosterGaps({
       <Unavailable title="Roster cover today" />
     ) : null;
   }
-  const { date, departmentsTotal, failed, rows } = load.value;
+  const { date, rows } = load.value;
+  const notice = coverNotice(load.value);
   const { weekday, day } = dayHeading(date);
   return (
     <PageSection
@@ -234,11 +283,13 @@ export function RosterGaps({
         </Link>
       }
       className="lg:col-span-2"
-      description={`${weekday} ${day}`}
-      empty={{
-        title: "No shifts today",
-        description: "No one is rostered to work today.",
-      }}
+      description={
+        <>
+          {`${weekday} ${day}`}
+          {notice ? <p role="status">{notice}</p> : null}
+        </>
+      }
+      empty={emptyCover(load.value)}
       isEmpty={rows.length === 0}
       title="Roster cover today"
     >
@@ -283,18 +334,6 @@ export function RosterGaps({
           </tbody>
         </table>
       </div>
-      {departmentsTotal > MAX_DEPARTMENTS ? (
-        <p className="text-muted-foreground mt-3 text-xs" role="status">
-          Showing {MAX_DEPARTMENTS} of {departmentsTotal} departments.
-        </p>
-      ) : null}
-      {failed > 0 ? (
-        <p className="text-muted-foreground mt-3 text-xs" role="status">
-          {failed === 1
-            ? "One department could not be read."
-            : `${failed} departments could not be read.`}
-        </p>
-      ) : null}
     </PageSection>
   );
 }

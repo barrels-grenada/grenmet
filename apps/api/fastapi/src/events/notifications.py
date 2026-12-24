@@ -3,6 +3,11 @@
 Bodies carry public listing details only: a title, an organiser name and a time.
 """
 
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from src.notifications import events
 from src.notifications.events import EventDef
 
@@ -12,6 +17,18 @@ LISTING_POSTPONED = "events.listing_postponed"
 ORGANISER_APPROVED = "events.organiser_approved"
 ORGANISER_REJECTED = "events.organiser_rejected"
 TICKET_ISSUED = "events.ticket_issued"
+
+
+async def _claimed_by(
+    session: AsyncSession, receiver: uuid.UUID, order_id: str | None
+) -> bool:
+    """Whether the tickets of this order are the receiver's own."""
+    from .models import Order
+
+    if order_id is None:
+        return False
+    owner = select(Order.user_id).where(Order.id == uuid.UUID(order_id))
+    return await session.scalar(owner) == receiver
 
 
 def register() -> None:
@@ -82,6 +99,7 @@ def register() -> None:
     events.register(
         EventDef(
             key=TICKET_ISSUED,
+            asked_for=_claimed_by,
             label="Tickets issued",
             description="You claimed tickets for an event.",
             audience="The member who claimed the tickets",

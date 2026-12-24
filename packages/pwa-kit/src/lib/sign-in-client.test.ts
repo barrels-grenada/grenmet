@@ -4,9 +4,12 @@ import type { PendingStorage } from "./sign-in-client";
 import {
   buildContinueUrl,
   createChallenge,
+  FINISHING_KEY,
   RedeemError,
   readCallback,
+  readSignIn,
   redeemCode,
+  signInFinished,
   startSignIn,
 } from "./sign-in-client";
 
@@ -99,7 +102,48 @@ describe("buildContinueUrl", () => {
   });
 });
 
+describe("readSignIn", () => {
+  const PAGE = config.redirectUri;
+
+  async function finishing() {
+    const storage = memoryStorage();
+    const navigate = vi.fn();
+    await startSignIn(config, storage, navigate);
+    const state = new URL(navigate.mock.calls[0]?.[0]).searchParams.get(
+      "state"
+    );
+    const back = `${PAGE}?code=one-use&state=${state}`;
+    expect(readSignIn(back, storage, noScrub, true).kind).toBe("code");
+    return storage;
+  }
+
+  it("says that a sign-in did not finish when the window is reloaded in between, once", async () => {
+    const storage = await finishing();
+    // The mark holds nothing of the code, the state or the verifier.
+    expect(storage.getItem(FINISHING_KEY)).toBe("1");
+    expect(readSignIn(PAGE, storage, noScrub, true)).toEqual({
+      kind: "invalid",
+    });
+    expect(readSignIn(PAGE, storage, noScrub, true)).toEqual({ kind: "none" });
+  });
+
+  it("says nothing after the sign-in had an outcome", async () => {
+    const storage = await finishing();
+    signInFinished(storage);
+    expect(readSignIn(PAGE, storage, noScrub, true)).toEqual({ kind: "none" });
+  });
+});
+
 describe("readCallback", () => {
+  it("cleans an address with an empty code, and signs nobody in or out", () => {
+    const scrub = vi.fn();
+    const back = `${config.redirectUri}?code=&state=x`;
+    expect(readCallback(back, memoryStorage(), scrub, true)).toEqual({
+      kind: "none",
+    });
+    expect(scrub).toHaveBeenCalledWith(config.redirectUri);
+  });
+
   async function pending() {
     const storage = memoryStorage();
     const navigate = vi.fn();
@@ -166,6 +210,53 @@ describe("readCallback", () => {
     expect(
       readCallback(`${config.redirectUri}?code=x&state=y`, storage, noScrub)
     ).toEqual({ kind: "invalid" });
+  });
+});
+
+describe("readCallback while a session is stored on the phone", () => {
+  const back = `${config.redirectUri}?code=one-use&state=abc`;
+  function started() {
+    const storage = memoryStorage();
+    storage.setItem(
+      "barrels:sign-in:pending",
+      JSON.stringify({ state: "abc", verifier: "v" })
+    );
+    return storage;
+  }
+
+  it("gives back a return this window started, once", () => {
+    const storage = started();
+    expect(readCallback(back, storage, noScrub, true).kind).toBe("code");
+    expect(readCallback(back, storage, noScrub, true).kind).toBe("none");
+  });
+
+  it("ignores a pasted, used or foreign return, and still cleans the address", () => {
+    const seen: string[] = [];
+    for (const [query, storage] of [
+      ["?code=one-use&state=abc", memoryStorage()],
+      ["?code=one-use&state=other", started()],
+      ["?code=one-use", started()],
+      ["?error=access_denied", started()],
+      ["?error=access_denied&state=other", started()],
+    ] as const) {
+      const result = readCallback(
+        `${config.redirectUri}${query}`,
+        storage,
+        (url) => seen.push(url),
+        true
+      );
+      expect(result).toEqual({ kind: "none" });
+      expect(storage.size()).toBe(0);
+    }
+    expect(new Set(seen)).toEqual(new Set([config.redirectUri]));
+    expect(seen).toHaveLength(5);
+  });
+
+  it("does not hide that a sign-in this window started was refused", () => {
+    const refused = `${config.redirectUri}?error=access_denied&state=abc`;
+    expect(readCallback(refused, started(), noScrub, true)).toEqual({
+      kind: "invalid",
+    });
   });
 });
 

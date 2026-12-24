@@ -30,7 +30,7 @@ const RECORD = {
   mailbox_ready: true,
   email_verified: true,
   employment_ready: true,
-  status: "active",
+  status: "ready",
   employee_number: "E-100",
   employment_type: "FULL_TIME" as const,
   start_date: "2019-03-04",

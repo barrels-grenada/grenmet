@@ -8,6 +8,7 @@ Each route needs one organisation key: ``aviationmet.tafs.read`` (list, read),
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
@@ -15,13 +16,14 @@ from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
 from src.utils.datetime import utc_now
 
-from . import service_taf, taf_schedule
+from . import service_taf, service_taf_watch, taf_in_force, taf_schedule
 from .models import Taf, TafMessageType, TafStatus
 from .schemas_taf import (
     TafAmend,
     TafCancel,
     TafCheck,
     TafCreate,
+    TafDetail,
     TafIwxxm,
     TafNextWindow,
     TafPage,
@@ -52,27 +54,49 @@ READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 
 
-def _public(taf: Taf) -> TafPublic:
-    text = service_taf.text_of(taf)
-    return TafPublic.model_validate(
-        {
-            **{
-                name: getattr(taf, name)
-                for name in TafPublic.model_fields
-                if name not in {"text", "forecast", "findings"}
-            },
+async def _public(
+    session: AsyncSession, org: OrgContext, *tafs: Taf, watch: bool = False
+) -> list[TafPublic]:
+    """With ``watch``, on reads, the TAF in force is held against the newest report."""
+    places = await taf_in_force.places(
+        session, organisation_id=org.organisation_id, tafs=tafs
+    )
+    running = [
+        taf for taf in tafs if places.get(taf.id) is taf_in_force.TafPlace.IN_FORCE
+    ]
+    checks = await service_taf_watch.checks(running) if watch else {}
+    shown = []
+    for taf in tafs:
+        text = service_taf.text_of(taf)
+        worked_out = {
             "forecast": taf.forecast or None,
             "text": text,
             "findings": service_taf.findings_of(taf, text),
+            "report_check": checks.get(taf.id),
+            "place": places.get(taf.id),
         }
-    )
+        stored = {
+            name: getattr(taf, name)
+            for name in TafPublic.model_fields
+            if name not in worked_out
+        }
+        shown.append(TafPublic.model_validate({**stored, **worked_out}))
+    return shown
+
+
+async def _one(session: AsyncSession, org: OrgContext, taf: Taf) -> TafPublic:
+    [shown] = await _public(session, org, taf)
+    return shown
 
 
 @router.get(
     "/org/tafs",
     response_model=TafPage,
     summary="List TAFs",
-    description="Newest first, every message (TAF, AMD, CNL) of the archive.",
+    description=(
+        "Newest first, every message (TAF, AMD, CNL) of the archive, each with its "
+        "`place` among the TAFs of its aerodrome."
+    ),
     operation_id="aviationmetListTafs",
     responses=READ_ERRORS,
 )
@@ -84,6 +108,13 @@ async def list_tafs(
     status_filter: Annotated[TafStatus | None, Query(alias="status")] = None,
     message_type: TafMessageType | None = None,
     aerodrome: Annotated[str | None, Query(min_length=4, max_length=4)] = None,
+    current: Annotated[
+        bool,
+        Query(
+            description="Only the TAFs whose `place` is `in_force`, `next` or "
+            "`cancelled`, whenever they were drafted."
+        ),
+    ] = False,
 ) -> Any:
     rows, count = await service_taf.list_tafs(
         session,
@@ -91,11 +122,12 @@ async def list_tafs(
         status=status_filter,
         message_type=message_type,
         aerodrome=aerodrome,
+        current=current,
         pagination=pagination,
     )
     size = pagination.size
     return TafPage(
-        data=[_public(r) for r in rows],
+        data=await _public(session, org, *rows, watch=True),
         count=count,
         page=pagination.page,
         size=size,
@@ -137,22 +169,32 @@ async def create_taf(*, session: SessionDep, org: Writer, payload: TafCreate) ->
         session, organisation_id=org.organisation_id, author=org.user, payload=payload
     )
     await session.commit()
-    return _public(taf)
+    return await _one(session, org, taf)
 
 
 @router.get(
     "/org/tafs/{taf_id}",
-    response_model=TafPublic,
+    response_model=TafDetail,
     summary="Read a TAF",
-    description="The TAF with its rendered text, authorship and lead time.",
+    description=(
+        "The TAF with its rendered text, authorship and lead time. The TAF in force "
+        "also carries `report_check`: how it compares with the newest METAR or SPECI, "
+        "by the limits at which ICAO amends a TAF."
+    ),
     operation_id="aviationmetGetTaf",
     responses=READ_ERRORS,
 )
 async def get_taf(*, session: SessionDep, org: Reader, taf_id: str) -> Any:
-    return _public(
-        await service_taf.get_taf(
-            session, organisation_id=org.organisation_id, taf_id=taf_id
-        )
+    taf = await service_taf.get_taf(
+        session, organisation_id=org.organisation_id, taf_id=taf_id
+    )
+    [shown] = await _public(session, org, taf, watch=True)
+    return TafDetail.model_validate(
+        {
+            **shown.model_dump(),
+            "overtaken": await service_taf.overtaken(session, taf),
+            "changes_taken_in_at": await service_taf.changes_taken_in_at(session, taf),
+        }
     )
 
 
@@ -200,7 +242,7 @@ async def update_taf(
         payload=payload,
     )
     await session.commit()
-    return _public(taf)
+    return await _one(session, org, taf)
 
 
 @router.post(
@@ -225,7 +267,7 @@ async def check_taf(
         revision=payload.revision,
     )
     await session.commit()
-    return _public(taf)
+    return await _one(session, org, taf)
 
 
 @router.post(
@@ -235,7 +277,9 @@ async def check_taf(
     description=(
         "Needs a check by a different person (403 when the issuer is the "
         "checker). Records the issue time and the lead time; issuing an AMD "
-        "supersedes the TAF it amends and records the delta."
+        "supersedes the TAF it amends and records the delta. An AMD is refused "
+        "(409) once a newer TAF was issued for the same aerodrome and period, or the "
+        "next TAF has begun."
     ),
     operation_id="aviationmetIssueTaf",
     responses=WRITE_ERRORS,
@@ -245,7 +289,7 @@ async def issue_taf(*, session: SessionDep, org: Issuer, taf_id: str) -> Any:
         session, organisation_id=org.organisation_id, taf_id=taf_id, actor=org.user
     )
     await session.commit()
-    return _public(taf)
+    return await _one(session, org, taf)
 
 
 @router.post(
@@ -254,9 +298,14 @@ async def issue_taf(*, session: SessionDep, org: Issuer, taf_id: str) -> Any:
     status_code=status.HTTP_201_CREATED,
     summary="Amend an issued TAF (AMD)",
     description=(
-        "Creates an AMD draft copied from the issued TAF, owned by the caller, "
-        "with the reason. Edit, check and issue it as any draft. One open "
-        "amendment per TAF (409); only an issued TAF that has not ended."
+        "Creates an AMD draft from the issued TAF for the hours that are left, "
+        "owned by the caller, with the reason: a TEMPO or PROB that is over is "
+        "left out, a BECMG or FM that is complete is part of the base forecast, "
+        "and a group under way begins with the amendment. Edit, check and issue "
+        "it as any draft. One open amendment per TAF (409); only an issued or "
+        "cancelled TAF that has not ended and that no newer TAF for the same "
+        "period or begun next TAF has replaced. The amendment of a cancelled TAF "
+        "replaces the cancellation, and needs `amends_cancelled` (409 without it)."
     ),
     operation_id="aviationmetAmendTaf",
     responses=WRITE_ERRORS,
@@ -270,9 +319,10 @@ async def amend_taf(
         taf_id=taf_id,
         actor=org.user,
         reason=payload.reason,
+        amends_cancelled=payload.amends_cancelled,
     )
     await session.commit()
-    return _public(taf)
+    return await _one(session, org, taf)
 
 
 @router.post(
@@ -281,7 +331,8 @@ async def amend_taf(
     status_code=status.HTTP_201_CREATED,
     summary="Cancel an issued TAF (CNL)",
     description=(
-        "Withdraws an issued TAF that has not ended. Returns the CNL message, "
+        "Withdraws an issued TAF that has not ended and that no newer TAF for the "
+        "same period or begun next TAF has replaced (409). Returns the CNL message, "
         "issued at once and archived; the TAF becomes `cancelled`."
     ),
     operation_id="aviationmetCancelTaf",
@@ -298,7 +349,7 @@ async def cancel_taf(
         reason=payload.reason,
     )
     await session.commit()
-    return _public(cnl)
+    return await _one(session, org, cnl)
 
 
 @router.post(
@@ -307,7 +358,8 @@ async def cancel_taf(
     summary="Discard a draft TAF",
     description=(
         "Sets a draft aside; the record is kept as `discarded`. Only its "
-        "drafter may (403), and only while it is a draft (409)."
+        "drafter may (403), and only while it is a draft (409), or a checked "
+        "amendment that can no longer be issued (`overtaken`)."
     ),
     operation_id="aviationmetDiscardTaf",
     responses=WRITE_ERRORS,
@@ -317,4 +369,4 @@ async def discard_taf(*, session: SessionDep, org: Writer, taf_id: str) -> Any:
         session, organisation_id=org.organisation_id, taf_id=taf_id, actor=org.user
     )
     await session.commit()
-    return _public(taf)
+    return await _one(session, org, taf)

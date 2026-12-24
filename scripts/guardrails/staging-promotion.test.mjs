@@ -139,13 +139,12 @@ test("promotion is off by default and the hold switch stops it", () => {
   assert.ok(promote.includes("concurrency:"));
   // Weekday hourly cuts 08:17 to 17:17 Grenada time (UTC-4): 12:17 to 21:17 UTC
   // Monday to Friday. The next hourly slot is the backup for a dropped one
-  // (#2537). The Cloudflare Worker numbers weekdays differently (1 = Sunday),
-  // so it uses named days.
+  // (#2537). The Cloudflare Worker starts it every three hours, day and night.
   assert.ok(promote.includes('cron: "17 12-21 * * 1-5"'));
   assert.equal(promote.match(CRON_LINE).length, 1);
   assert.ok(
     read("infra/workers/promote-trigger/wrangler.jsonc").includes(
-      '"crons": ["17,48 12-21 * * MON-FRI"]'
+      '"crons": ["17,48 */3 * * *"]'
     )
   );
   assert.match(promote, SERIAL_CONCURRENCY);
@@ -212,25 +211,23 @@ test("a manual check rejects invalid and future times", (t) => {
   assert.throws(() => promotionSlot("2026-02-30T15:48Z"));
 });
 
-test("a check 50 minutes late uses the latest slot over 25 minutes old", (t) => {
-  fixCheckClock(t);
+test("a late check uses the latest three-hour slot over 25 minutes old", (t) => {
+  fixCheckClock(t, "2026-12-22T19:00Z");
   assert.equal(promotionSlot("2026-12-22T16:38Z"), slot);
-  assert.equal(promotionSlot("2026-12-22T16:42Z"), slot);
+  assert.equal(promotionSlot("2026-12-22T18:42Z"), slot);
   assert.equal(
-    promotionSlot("2026-12-22T16:42:00.001Z"),
-    "2026-12-22T16:17:00.000Z"
+    promotionSlot("2026-12-22T18:42:00.001Z"),
+    "2026-12-22T18:17:00.000Z"
   );
 });
 
-test("Friday's last slot stays eligible for at most one day", (t) => {
+test("nights and weekends have slots too", (t) => {
   fixCheckClock(t);
   assert.equal(promotionSlot("2026-12-18T17:48:00-04:00"), friday);
-  assert.equal(promotionSlot("2026-12-19T15:48Z"), friday);
-  assert.equal(promotionSlot("2026-12-19T21:17Z"), friday);
-  assert.equal(promotionSlot("2026-12-19T21:17:00.001Z"), null);
-  assert.equal(promotionSlot("2026-12-20T15:48Z"), null);
-  assert.equal(promotionSlot("2026-12-21T12:42Z"), null);
-  assert.equal(promotionSlot("2026-12-22T11:48Z"), "2026-12-21T21:17:00.000Z");
+  assert.equal(promotionSlot("2026-12-19T00:42Z"), friday);
+  assert.equal(promotionSlot("2026-12-19T00:48Z"), "2026-12-19T00:17:00.000Z");
+  assert.equal(promotionSlot("2026-12-20T15:48Z"), "2026-12-20T15:17:00.000Z");
+  assert.equal(promotionSlot("2026-12-22T00:20Z"), "2026-12-21T21:17:00.000Z");
 });
 
 const label = "staging-promotion-missed";
@@ -419,7 +416,7 @@ const CHECK_TRIGGERS = /^ {2}[\w-]+:/gmu;
 const CHECK_RUN = /^ +run: .*$/gmu;
 const expression = (name) => `\${{ ${name} }}`;
 
-test("only default-branch dispatches and the weekday :48 schedule can check promotions", () => {
+test("only default-branch dispatches and the three-hourly :48 schedule can check promotions", () => {
   const job = jobKeys(monitor, "check");
   assert.equal(job.if, jobKeys(promote, "promote").if);
   assert.equal(job["timeout-minutes"], "5");
@@ -443,7 +440,7 @@ test("only default-branch dispatches and the weekday :48 schedule can check prom
     "  schedule:",
     "  workflow_dispatch:",
   ]);
-  assert.ok(triggers.includes('cron: "48 12-21 * * 1-5"'));
+  assert.ok(triggers.includes('cron: "48 */3 * * *"'));
   assert.equal(triggers.match(CRON_LINE).length, 1);
   assert.deepEqual(
     monitor.match(CHECK_RUN).map((line) => line.trim()),
@@ -677,6 +674,24 @@ test("CI gate needs the latest run of each workflow to be green", () => {
     ""
   );
   assert.notEqual(ciProblem("w", []), "");
+  // The promotion PR's own run on the same commit neither blocks nor counts.
+  const own = { databaseId: 3, event: "pull_request", status: "in_progress" };
+  assert.equal(
+    ciProblem("w", [
+      own,
+      {
+        databaseId: 1,
+        event: "push",
+        status: "completed",
+        conclusion: "success",
+      },
+    ]),
+    ""
+  );
+  assert.equal(
+    ciProblem("w", [{ ...own, status: "completed", conclusion: "success" }]),
+    "w: no run for this commit yet"
+  );
   assert.notEqual(
     ciProblem("w", [
       { databaseId: 1, status: "completed", conclusion: "success" },
@@ -930,6 +945,13 @@ function fakeGh({
           databaseId: 1,
           status: "completed",
           conclusion: red ? "failure" : "success",
+        },
+        // The promotion PR's own run, known by its event: it must not hold the cut.
+        {
+          databaseId: 2,
+          ...(line.includes("event") ? { event: "pull_request" } : {}),
+          status: "in_progress",
+          conclusion: "",
         },
       ]);
     }

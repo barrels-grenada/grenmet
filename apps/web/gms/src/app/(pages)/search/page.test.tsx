@@ -38,9 +38,9 @@ describe("/search", () => {
   });
 
   it("lists the pages that match the query, using the site search ranking", async () => {
-    await renderSearch("radar");
+    await renderSearch("satellite");
     const results = screen.getByRole("heading", {
-      name: "Results for “radar”",
+      name: "Results for “satellite”",
     });
     expect(results).toBeInTheDocument();
     const list = screen.getByRole("list");
@@ -57,16 +57,16 @@ describe("/search", () => {
   });
 
   it("reads the first value when the query repeats in the address", async () => {
-    await renderSearch(["radar", "marine"]);
+    await renderSearch(["satellite", "marine"]);
     expect(
-      screen.getByRole("heading", { name: "Results for “radar”" })
+      screen.getByRole("heading", { name: "Results for “satellite”" })
     ).toBeInTheDocument();
   });
 
   it("keeps the query in the search box so it can be refined", async () => {
-    await renderSearch("radar");
+    await renderSearch("satellite");
     expect(
       screen.getByRole("searchbox", { name: "Search the site" })
-    ).toHaveValue("radar");
+    ).toHaveValue("satellite");
   });
 });

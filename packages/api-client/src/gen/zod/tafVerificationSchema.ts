@@ -4,11 +4,13 @@
  */
 
 import * as z from "zod";
+import { tafAccuracySchema } from "./tafAccuracySchema.js";
 import { tafCoverageSchema } from "./tafCoverageSchema.js";
 import { tafProbScoreSchema } from "./tafProbScoreSchema.js";
 import { tafProbWeatherScoreSchema } from "./tafProbWeatherScoreSchema.js";
 import { tafProjectionScoreSchema } from "./tafProjectionScoreSchema.js";
 import { tafScoreSchema } from "./tafScoreSchema.js";
+import { tafSkillSchema } from "./tafSkillSchema.js";
 import { tafTempoScoreSchema } from "./tafTempoScoreSchema.js";
 
 /**
@@ -51,6 +53,14 @@ export const tafVerificationSchema = z.object({
    * Projections
    */
   projections: z.array(tafProjectionScoreSchema),
+  /**
+   * Icao Accuracy
+   */
+  icao_accuracy: z.array(tafAccuracySchema),
+  /**
+   * Skill
+   */
+  skill: z.array(tafSkillSchema),
   /**
    * Tempo
    */

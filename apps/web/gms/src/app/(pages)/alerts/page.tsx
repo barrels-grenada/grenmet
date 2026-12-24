@@ -42,10 +42,7 @@ export default async function WarningsPage() {
       <ExerciseBanner result={alerts} />
       <Suspense
         fallback={
-          <p
-            className="rounded-gm-card border-gm-border mb-6 border p-5"
-            role="status"
-          >
+          <p className="ui-card mb-6 p-5" role="status">
             {CHECKING}
           </p>
         }
@@ -58,14 +55,14 @@ export default async function WarningsPage() {
             <AlertLists alerts={alerts} green={green} />
           </Suspense>
           {alertsLevel(alerts) === "none" && (
-            <div className="rounded-gm-card border-gm-border text-body leading-body flex flex-col gap-1 border p-4">
+            <div className="ui-card text-body leading-body flex flex-col gap-1 p-4">
               <b className="text-gm-heading">What we are watching</b>
               <span>
                 The tropical weather outlook covers systems that could affect us
                 over the next seven days.
               </span>
               <Link
-                className="text-gm-blue-ink flex w-fit items-center gap-1 font-semibold hover:underline"
+                className="ui-tap text-gm-blue-ink flex w-fit items-center gap-1 font-semibold hover:underline"
                 href="/weather/tropics"
               >
                 Tropical weather outlook
@@ -84,7 +81,7 @@ export default async function WarningsPage() {
       <PageSection heading="How to use this page">
         <Prose
           paragraphs={[
-            "Warnings are listed by hazard and, within each hazard, most severe first. Select a warning for what to expect, what to do, where and when. A warning stays here until it expires or the Grenada Meteorological Service cancels it, then shows under “Ended” for 24 hours as the all-clear.",
+            "Warnings are listed by hazard and, within each hazard, most severe first. Select a warning for what to expect, what to do, where and when. A warning that starts later is named below them, with its start. A warning stays here until it expires or the Grenada Meteorological Service cancels it, then shows under “Ended” for 24 hours as the all-clear.",
             "If we cannot read our warning feed or the Green alerts, this page says so. A list we could not read is never an all-clear.",
           ]}
         />

@@ -12,6 +12,7 @@ vi.mock("@/data/volunteer-actions", () => ({
   revokeVolunteerInvite: (...a: unknown[]) => revokeVolunteerInvite(...a),
   listVolunteerInvites: (...a: unknown[]) => listVolunteerInvites(...a),
 }));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/navigation", () => ({
   goToSignIn: (...a: unknown[]) => goToSignIn(...a),
 }));
@@ -24,6 +25,8 @@ const LINK =
   "https://scan.example.test/volunteer#invite=invite-secret-tests-01";
 const TAKE_BACK = /take the link back/u;
 const COULDNT_MAKE = /Couldn't make/u;
+const COULDNT_LOAD = /Couldn't load the volunteer links/u;
+const MAYBE_MADE = /may have been made/u;
 const EVENT_ENDED = /event has ended/u;
 const OPEN_PHONE = /Open on a phone/u;
 const NOT_OPENED = /Not opened yet/u;
@@ -161,6 +164,55 @@ describe("VolunteerInvites", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(TAKE_BACK);
     expect(screen.getByRole("button", REVOKE)).toBeTruthy();
+  });
+
+  describe("when a call gets no answer", () => {
+    const lost = new TypeError("Failed");
+
+    it("says that the list could not be loaded", async () => {
+      listVolunteerInvites.mockRejectedValue(lost);
+      show();
+      expect(await screen.findByRole("alert")).toHaveTextContent(COULDNT_LOAD);
+    });
+
+    it("re-enables make, says a link may exist and reads the list again", async () => {
+      createVolunteerInvite.mockRejectedValue(lost);
+      show();
+      await waitFor(() =>
+        expect(listVolunteerInvites).toHaveBeenCalledTimes(1)
+      );
+      lists(row("a1"));
+      fireEvent.click(screen.getByRole("button", MAKE));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(MAYBE_MADE);
+      expect(screen.getByRole("button", MAKE)).toBeEnabled();
+      expect(await screen.findAllByRole("button", REVOKE)).toHaveLength(1);
+    });
+
+    it("keeps the first reason when the list cannot be read either", async () => {
+      createVolunteerInvite.mockRejectedValue(lost);
+      show();
+      await waitFor(() =>
+        expect(listVolunteerInvites).toHaveBeenCalledTimes(1)
+      );
+      listVolunteerInvites.mockRejectedValue(lost);
+      fireEvent.click(screen.getByRole("button", MAKE));
+
+      await waitFor(() =>
+        expect(listVolunteerInvites).toHaveBeenCalledTimes(2)
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(MAYBE_MADE);
+    });
+
+    it("re-enables revoke, keeps the row and says why", async () => {
+      lists(row("a1"));
+      revokeVolunteerInvite.mockRejectedValue(lost);
+      show();
+      fireEvent.click(await screen.findByRole("button", REVOKE));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(TAKE_BACK);
+      expect(screen.getByRole("button", REVOKE)).toBeEnabled();
+    });
   });
 
   it("removes the controls on a 403 from the list", async () => {

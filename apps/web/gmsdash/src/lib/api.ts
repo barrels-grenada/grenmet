@@ -10,6 +10,8 @@ import {
   guidanceOrganisationPublicSchema,
   meteogramPublicSchema,
 } from "@barrelsgd/api-client";
+import { redirect } from "next/navigation";
+import { cache } from "react";
 import { z } from "zod";
 import { getAuthConfig } from "@/lib/auth-config";
 
@@ -84,15 +86,21 @@ async function call<T>(
   return parser.parse(await response.json());
 }
 
-export function listMyOrganisations(accessToken: string) {
-  return call(
-    "/models/organisations",
-    z.array(guidanceOrganisationPublicSchema),
-    {
-      accessToken,
+// The shell and page must use the same standing within this request.
+export const listMyOrganisations = cache(async (accessToken: string) => {
+  try {
+    return await call(
+      "/models/organisations",
+      z.array(guidanceOrganisationPublicSchema),
+      { accessToken }
+    );
+  } catch (error) {
+    if (error instanceof GuidanceApiError && error.status === 401) {
+      redirect("/signin?sign_in=expired");
     }
-  );
-}
+    throw error;
+  }
+});
 
 export function getCatalogue(accessToken: string, organisationId: string) {
   return call("/models/catalogue", guidanceCatalogueSchema, {

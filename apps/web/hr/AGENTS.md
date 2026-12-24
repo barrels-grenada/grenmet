@@ -41,7 +41,7 @@ This file holds the rules in short form. The route-by-route map (every page, its
 | Roster and roster rules | Routes (`roster`, `setup/roster-rules`) |
 | Payroll screens, step-up | Routes (`payroll`) |
 | Forms (status, shift exchange, absentee) | Routes (`forms/*`) |
-| Training, terminal | Routes (`training`, `terminal`) |
+| Training, read and sign, terminal | Routes (`training`, `read-and-sign`, `terminal`) |
 | Setup (departments, grades, holidays, shifts, notifications, policies, baseline) | Routes (`setup/*`) |
 | Not built yet, commands | Not built yet; Commands |
 

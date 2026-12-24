@@ -182,7 +182,9 @@ test("the allow-listed status is not a required context of any ruleset", () => {
   assert.ok(required.size > 0, "no required contexts read from the snapshot");
 });
 
-test("CODEOWNERS routes workflow files to the owner", () => {
+// Workflows are open to an agent merge with the Security review line (owner,
+// 24 Dec 2026, ADR-0042); the rulesets and CODEOWNERS itself are not.
+test("CODEOWNERS keeps the rulesets with the owner and leaves workflows open", () => {
   const codeowners = readFileSync(new URL(".github/CODEOWNERS", ROOT), "utf8");
   const owned = (path) => {
     let owner = null;
@@ -194,8 +196,9 @@ test("CODEOWNERS routes workflow files to the owner", () => {
     }
     return owner;
   };
-  assert.deepEqual(owned(".github/workflows/ci-web.yml"), ["@Marcus100"]);
-  assert.match(codeowners, /^\/\.github\/workflows\/\s+@Marcus100$/mu);
+  assert.deepEqual(owned("infra/github/rulesets.json"), ["@Marcus100"]);
+  assert.match(codeowners, /^CODEOWNERS\s+@Marcus100$/mu);
+  assert.equal(owned(".github/workflows/ci-web.yml"), null);
 });
 
 test("the parser reads flow-style, quoted and nested permission blocks", () => {

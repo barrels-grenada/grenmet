@@ -66,4 +66,28 @@ export const opsLogHandoverItemSchema = z.object({
    * Edited Since
    */
   edited_since: z.boolean(),
+  /**
+   * Owner Name
+   */
+  owner_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Team
+   */
+  team: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Due On
+   */
+  due_on: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Late
+   */
+  late: z.boolean().optional().default(false),
+  /**
+   * Started
+   */
+  started: z.boolean().optional().default(false),
+  /**
+   * Dropped Reason
+   */
+  dropped_reason: z.union([z.string(), z.null().nullable()]).optional(),
 });

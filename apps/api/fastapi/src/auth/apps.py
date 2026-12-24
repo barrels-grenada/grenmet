@@ -94,6 +94,10 @@ class AppDefinition:
     #: Off for the account app: every person belongs to it (ADR-0057), so its
     #: default role is granted on first sign-in. Access rules are unchanged.
     join_prompt: bool = True
+    #: This app has a database of its own with the name and address of the people who
+    #: opened it (the CMS), so its server may ask which of them deleted their account
+    #: (``deleted_accounts.py``). No other app has a reason to ask.
+    keeps_account_copies: bool = False
     #: Whether this app's sign-in form shows the agreement line and sends the
     #: terms and privacy versions (#3695). Any other app ignores versions sent to
     #: its email-code start, so a request cannot write a consent record for a
@@ -271,6 +275,10 @@ def _janitor_redirect_uris() -> tuple[str, ...]:
     return _public_redirect_uris(auth_settings.JANITOR_APP_URL, 3061)
 
 
+def _bus_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.BUS_APP_URL, 3062)
+
+
 def _apps() -> dict[str, AppDefinition]:
     methods: set[SignInMethod] = {"email_code", "password"}
     if auth_settings.GOOGLE_CLIENT_ID and auth_settings.EVENTS_GOOGLE_REDIRECT_URI:
@@ -310,6 +318,7 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset(),
         client_secret=auth_settings.CMS_SSO_CLIENT_SECRET.get_secret_value(),
         scope="app",
+        keeps_account_copies=True,
     )
     # Barrels control plane: staff-scope token (superuser routes keep working).
     # Superusers sign in; so do holders of ``app.barrels-admin.access`` (the console-*
@@ -447,6 +456,21 @@ def _apps() -> dict[str, AppDefinition]:
         public_client=True,
         redirect_uris=_janitor_redirect_uris(),
     )
+    # Bus (ADR-0079 decision 2, #2894): the drivers' and riders' phone app, the same
+    # kind of app as Janitor. A Barrels admin gives the bus-member role.
+    bus = AppDefinition(
+        key="bus",
+        label="Bus",
+        url=auth_settings.BUS_APP_URL.rstrip("/"),
+        self_signup=False,
+        default_role="bus-member",
+        google_redirect_uri="",
+        methods=frozenset({"email_code"}),
+        client_secret="",
+        scope="app",
+        public_client=True,
+        redirect_uris=_bus_redirect_uris(),
+    )
     sites = [
         AppDefinition(
             key=key,
@@ -518,6 +542,7 @@ def _apps() -> dict[str, AppDefinition]:
             shopkeeper,
             salesbus,
             janitor,
+            bus,
             *sites,
         )
     }

@@ -5,9 +5,11 @@ import type {
 import Link from "next/link";
 import { InfoTable } from "@/components/pages/info-table";
 import { PageSection } from "@/components/pages/page-section";
-import { wallDateLabel } from "@/lib/clock";
+import { clock12, wallDateLabel } from "@/lib/clock";
 import { watchWhenIssued } from "@/lib/weather-pages";
 
+/** A clock time that does not say a.m. or p.m. itself. */
+const BARE_TIME = /\b\d{1,2}:\d{2}\b(?!\s*[ap]\.?m)/giu;
 const HEADINGS = {
   morning: "Today and tonight",
   midday: "This afternoon and tonight",
@@ -26,22 +28,24 @@ function temperature(value?: string) {
   return value?.trim() ? `${value}\u00a0°C` : undefined;
 }
 
+/** "05:18 and 17:32" as "5:18 a.m. and 5:32 p.m."; other words stay as typed. */
+function clockTimes(value?: string, afternoon = false) {
+  return value?.replace(BARE_TIME, (time) => clock12(time, { afternoon }));
+}
+
+/** What the top of the report does not say already (`reportSummary`). */
 function ForecastFacts({ values }: { values: ProductValues }) {
   const facts = [
     // Midday forecasts only: the reading at noon, before what is expected.
     ["Midday temperature at MBIA", temperature(values.observedTemperature)],
-    ["Maximum temperature", temperature(values.maxTemperature)],
-    ["Minimum temperature", temperature(values.minTemperature)],
-    ["Chance of rain", values.rainChance],
-    ["Wind", values.wind],
     ["Sea", values.seaState],
-    ["High tides", values.highTides],
-    ["Low tides", values.lowTides],
+    ["High tides", clockTimes(values.highTides)],
+    ["Low tides", clockTimes(values.lowTides)],
     // Morning issues since December 2026 hold the next two; older ones the last two.
-    ["Sunset today", values.sunsetToday],
-    ["Sunrise tomorrow", values.sunriseTomorrow],
-    ["Sunrise", values.sunrise],
-    ["Sunset", values.sunset],
+    ["Sunset today", clockTimes(values.sunsetToday, true)],
+    ["Sunrise tomorrow", clockTimes(values.sunriseTomorrow)],
+    ["Sunrise", clockTimes(values.sunrise)],
+    ["Sunset", clockTimes(values.sunset, true)],
   ].filter(([, value]) => value?.trim());
   if (!facts.length) return null;
   return (
@@ -105,11 +109,6 @@ export function ForecastReading({
   return (
     <div className="tabular-nums">
       <PageSection heading={headingFor(kind, values.issuedAt)}>
-        {values.summary?.trim() && (
-          <p className="text-body-base leading-body-base max-w-prose whitespace-pre-wrap">
-            {values.summary}
-          </p>
-        )}
         <ForecastFacts values={values} />
       </PageSection>
       <NextDays values={values} />

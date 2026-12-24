@@ -34,3 +34,35 @@ export WALG_S3_PREFIX
 # walg-archive.sh writes here and pitr-health.sh reports it until someone deletes it. On
 # the data volume, so it outlives the container, and beside PGDATA, so no backup holds it.
 PITR_ALREADY_ARCHIVED=/var/lib/postgresql/pitr-already-archived
+# The result of the last base backup, and the list of all that this server made, as
+# "<time> <name> made" and, once it is checked, "<time> <name> good". For the
+# same reasons in the same place. The times are by this server's clock: they never decide
+# what is removed, but a restore compares its base backup with them (pitr-fetch.sh).
+PITR_BASE_BACKUP=/var/lib/postgresql/pitr-base-backup
+PITR_BASE_BACKUPS=/var/lib/postgresql/pitr-base-backups
+# The oldest base backup that has to be in the bucket, as "<name> <generation>/<system
+# identifier>". When it is gone a restore cannot go back as far as it should, and nothing
+# in the bucket says so. It stays reported until someone names another one here.
+PITR_BASE_BACKUP_OLDEST=/var/lib/postgresql/pitr-base-backup-oldest
+# Prints that name, or nothing when none is remembered for this generation and cluster.
+pitr_oldest() {
+  [ ! -f "$PITR_BASE_BACKUP_OLDEST" ] ||
+    awk -v here="$gen/$sysid" '$2 == here && $1 ~ /^base_[0-9A-F]+$/ {print $1}' "$PITR_BASE_BACKUP_OLDEST"
+}
+# Reads `wal-g backup-list --json`; prints "<time> <name>" per base backup, oldest first.
+# The time is the bucket's: when it stored the file that finishes the backup.
+# It leaves out every name and time that WAL-G would not write itself.
+pitr_backups() {
+  tr '{' '\n' | sed -n 's/.*"backup_name":"\(base_[0-9A-F]\{24\}\)".*"time":"\([0-9TZ:.+-]*\)".*/\2 \1/p' | sort
+}
+# Reads the same; prints how many entries are not on this server's list.
+pitr_unknown() {
+  tr '{' '\n' | grep '"backup_name":' | {
+    entries=$(cat)
+    known=$({
+      sed 's/^/own /' "$PITR_BASE_BACKUPS" 2>/dev/null || true
+      printf '%s\n' "$entries" | pitr_backups | sed 's/^/bucket /'
+    } | awk '$1 == "own" {own[$3] = 1} $1 == "bucket" && ($3 in own) {n++} END {print n + 0}')
+    echo $(($(printf '%s' "$entries" | grep -c '' || true) - known))
+  }
+}

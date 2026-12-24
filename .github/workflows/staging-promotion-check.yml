@@ -2,7 +2,7 @@ name: Staging promotion check
 
 on:
   schedule:
-    - cron: "48 12-21 * * 1-5"
+    - cron: "48 */3 * * *"
   workflow_dispatch:
     inputs:
       now:

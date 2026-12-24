@@ -31,7 +31,7 @@ function pr(number, files, extra = {}) {
 }
 
 const HOOK = ".claude/hooks/a.mjs";
-const WORKFLOW = ".github/workflows/ci.yml";
+const WORKFLOW = "infra/github/rulesets.json";
 const ordinary = "apps/web/gms/page.tsx";
 
 function fakeGh(prs) {

@@ -43,13 +43,13 @@ export function AerodromeSummaryCard({
   return (
     <section
       aria-labelledby="aerodrome-summary-heading"
-      className="rounded-gm-card border-gm-border bg-gm-surface mb-6 border p-4 lg:p-6"
+      className="ui-note mb-6 p-4 lg:p-6"
     >
       <p className="text-body-sm text-gm-text-secondary leading-body-sm mb-2 font-semibold">
         {SUMMARY_LABEL}
       </p>
       <h2
-        className="font-gm-display text-gm-heading text-heading-md leading-heading-md mb-3 font-bold text-balance"
+        className="font-gm-heading text-gm-heading text-heading-md leading-heading-md mb-3 font-bold text-balance"
         id="aerodrome-summary-heading"
       >
         {summary.headline}
@@ -99,10 +99,10 @@ function OfficialReport({
 }) {
   return (
     <section className="mb-6">
-      <h3 className="text-gm-heading text-body-lg leading-body-lg mb-2 font-semibold">
+      <h3 className="text-gm-heading text-nav leading-nav mb-2 font-semibold">
         {heading}
       </h3>
-      <pre className="rounded-gm-card border-gm-border bg-gm-surface text-body-sm leading-body-sm overflow-x-auto border p-3 font-mono whitespace-pre-wrap">
+      <pre className="ui-note text-body-sm leading-body-sm overflow-x-auto p-3 font-mono whitespace-pre-wrap">
         {report.text}
       </pre>
       {kind === "taf" ? (
@@ -110,7 +110,7 @@ function OfficialReport({
           kind="forecast"
           now={now}
           source="Grenada Meteorological Service, TAF for Maurice Bishop International (TGPY)"
-          status="verified"
+          status="issued"
           time={report.reported_at}
           validTo={report.valid_until}
         />

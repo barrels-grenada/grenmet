@@ -21,6 +21,10 @@ export const legacyProductPreviewSchema = z.object({
    */
   errors: z.array(z.string()),
   /**
+   * Warnings
+   */
+  warnings: z.array(z.string()).optional(),
+  /**
    * Checked At
    */
   checked_at: z.iso.datetime(),

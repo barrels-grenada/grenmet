@@ -1141,19 +1141,19 @@ async def updated_at_of(client: httpx.AsyncClient, observation: str) -> str:
 
 
 async def _edit_after_opening(client: httpx.AsyncClient) -> tuple[str, str]:
+    """Two saves within one second: whole seconds would not tell them apart."""
     observation = await save(client)
-    # Saved a minute ago, so the re-save below moves the second the API reports.
-    await register_exec(
-        "UPDATE register_observations SET updated_at = now() - interval '1 minute'"
-        " WHERE id = :i",
-        i=observation,
-    )
+    opened = datetime.now(UTC).replace(microsecond=100_000) - timedelta(minutes=1)
+    saved_at = "UPDATE register_observations SET updated_at = :at WHERE id = :i"
+    await register_exec(saved_at, at=opened, i=observation)
     seen = await updated_at_of(client, observation)
     # The observer re-saves after the reviewer opened the record.
     edited = {**FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
     again = await client.post(OBS_URL, json=record(body=edited))
     assert again.status_code == 200, again.text
     assert again.json()["id"] == observation
+    assert again.json()["updated_at"] != seen
+    await register_exec(saved_at, at=opened.replace(microsecond=900_000), i=observation)
     return observation, seen
 
 
@@ -1341,7 +1341,7 @@ async def test_a_version_without_a_time_zone_is_refused(
         assert refused.status_code == 422, refused.text
 
 
-async def test_a_correction_keeps_the_name_and_aerodrome_of_the_station(
+async def test_a_correction_keeps_the_station_values_that_it_does_not_send(
     send_client: tuple[httpx.AsyncClient, User],
 ) -> None:
     client, _ = send_client
@@ -1351,6 +1351,10 @@ async def test_a_correction_keeps_the_name_and_aerodrome_of_the_station(
     for sent, kept in (
         ({}, named),
         ({"station_name": "New name"}, {**named, "station_name": "New name"}),
+        ({"station_name": None}, {**named, "station_name": None}),
+        (named, named),
+        ({"station_name": ""}, {**named, "station_name": None}),
+        ({"aerodrome_icao": None}, dict.fromkeys(named)),
     ):
         corrected = await client.post(
             qc_url(observation, "correct"), json={"body": body, **sent}

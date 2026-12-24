@@ -10,6 +10,7 @@ accepted.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from src.exceptions import AppValidationError
@@ -55,6 +56,7 @@ class Grid:
     severities: list[dict[str, Any]]
     cells: dict[str, str]
     custom: bool
+    updated_at: datetime | None = None
 
     def rate(self, likelihood: int, severity: str) -> tuple[str, str, CaseRiskBand]:
         """``(likelihood label, severity label, band)`` for one cell; 422 if the
@@ -89,6 +91,7 @@ def from_row(row: CaseRiskGrid | None) -> Grid:
         severities=list(row.severities),
         cells=dict(row.cells),
         custom=True,
+        updated_at=row.updated_at,
     )
 
 

@@ -20,6 +20,8 @@ export function weatherForLocation(
     ...national,
     current: null,
     observation: null,
+    // The tide table is Prickly Bay's; it does not speak for another island.
+    days: national.days.map((day) => ({ ...day, tides: [] })),
     label: `National forecast for Grenada, Carriacou and Petite Martinique. ${national.label}`,
   };
 }
@@ -45,5 +47,8 @@ export function alertsForLocation(
     status: "ok",
     groups,
     activeCount: groups.reduce((sum, group) => sum + group.alerts.length, 0),
+    later: alerts.later?.filter((alert) =>
+      alertCoversLocation(alert.areas, location)
+    ),
   };
 }

@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import outbox, recipients
 from src.auth.config import auth_settings
 from src.email_config import email_settings
 from src.notifications import service as notification_service
@@ -179,20 +179,26 @@ async def test_bad_tokens_get_a_plain_refusal_and_change_nothing(
     assert row.status == SubscriptionStatus.CONFIRMED.value
 
 
+@pytest.mark.usefixtures("production_delivery")
+@pytest.mark.parametrize("environment", ["production", "staging"])
 async def test_newsletter_mail_is_sent_with_one_click_list_headers(
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
     outbound_email_calls: list[dict[str, object]],
+    environment: str,
 ) -> None:
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", environment)
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
     monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.com")
     monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
     monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
     address = _address()
     reader = await _confirmed_newsletter_reader(db_async, address)
-    notification_service.enqueue_email(
+    mail = notification_service.enqueue_email(
         session=db_async,
         to_email=address,
         subject="Daily update",
+        kind="broadcast",
         transactional=False,
         template=NEWSLETTER_TEMPLATE,
         props={
@@ -213,6 +219,12 @@ async def test_newsletter_mail_is_sent_with_one_click_list_headers(
     )
 
     calls = [c for c in outbound_email_calls if c["email_to"] == address]
+    if environment == "staging":
+        assert calls == []
+        await db_async.refresh(mail)
+        assert mail.status == "skipped"
+        assert mail.last_error == "Held: test environment"
+        return
     assert len(calls) == 1
     headers = calls[0]["headers"]
     assert isinstance(headers, dict)

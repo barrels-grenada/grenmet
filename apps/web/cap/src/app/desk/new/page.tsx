@@ -46,6 +46,7 @@ export default async function NewWarningPage() {
         defaultStatus={defaultAlertStatus(env.NEXT_PUBLIC_SENTRY_ENVIRONMENT)}
         eventTerms={eventTerms}
         mode="create"
+        publicHost={new URL(env.GMS_SITE_URL).host}
         settings={settings}
       />
     </GmsCatalogueProvider>

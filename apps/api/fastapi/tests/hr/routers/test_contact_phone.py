@@ -40,24 +40,59 @@ async def test_the_hr_read_returns_the_account_phone(
     assert response.json()["identity"]["phone"] == "+14735550199"
 
 
-async def test_the_hr_read_shows_saved_free_text_over_the_account_number(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+async def _save_old_text(
+    async_client: httpx.AsyncClient, db: AsyncSession, user, value: str
+) -> None:
+    await async_client.get(URL, headers=_headers(user))  # creates the HR profile row
+    await db.execute(
+        text("UPDATE hr.user_profile SET phone = :phone WHERE user_id = :id"),
+        {"phone": value, "id": user.id},
+    )
+    await db.commit()
+
+
+@pytest.mark.parametrize(
+    ("account", "old_text", "shown"),
+    [
+        ("+14735550199", "call the office", "+14735550199"),
+        (None, "call the office", "call the office"),
+        ("", "call the office", "call the office"),
+    ],
+    ids=["both", "old-text-only", "empty-account-number"],
+)
+async def test_the_hr_read_prefers_the_account_number_to_the_old_text(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    account: str | None,
+    old_text: str,
+    shown: str,
 ) -> None:
     user = await make_user(db_async)
-    user.contact_phone = "+14735550199"
+    user.contact_phone = account
     await db_async.commit()
-    await async_client.get(URL, headers=_headers(user))  # creates the HR profile row
-    await db_async.execute(
-        text(
-            "UPDATE hr.user_profile SET phone = 'call the office' WHERE user_id = :id"
-        ),
-        {"id": user.id},
-    )
-    await db_async.commit()
+    await _save_old_text(async_client, db_async, user, old_text)
 
     response = await async_client.get(URL, headers=_headers(user))
 
-    assert response.json()["identity"]["phone"] == "call the office"
+    assert response.json()["identity"]["phone"] == shown
+
+
+async def test_a_number_changed_in_the_account_is_the_one_hr_shows(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    await _save_old_text(async_client, db_async, user, "old desk 12")
+
+    saved = await async_client.patch(
+        f"{settings.API_V1_STR}/auth/users/me/profile",
+        headers=_headers(user),
+        json={"phone": "+14735550123"},
+    )
+    response = await async_client.get(URL, headers=_headers(user))
+
+    assert saved.status_code == 200, saved.text
+    assert response.json()["identity"]["phone"] == "+14735550123"
+    assert await _legacy_profile_phone(db_async, user.id) == "old desk 12"
 
 
 async def test_the_hr_read_shows_the_account_number_when_nothing_else_is_saved(
@@ -90,7 +125,7 @@ async def test_an_international_hr_phone_becomes_the_account_number_and_is_shown
     assert await _legacy_profile_phone(db_async, user.id) is None
 
 
-async def test_free_text_is_shown_and_the_account_number_is_unchanged(
+async def test_free_text_is_kept_and_the_account_number_is_still_shown(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     user = await make_user(db_async)
@@ -102,7 +137,7 @@ async def test_free_text_is_shown_and_the_account_number_is_unchanged(
     )
 
     assert response.status_code == 200, response.text
-    assert response.json()["identity"]["phone"] == "ext 12"
+    assert response.json()["identity"]["phone"] == "+14735550199"
     await db_async.refresh(user)
     assert user.contact_phone == "+14735550199"
     assert await _legacy_profile_phone(db_async, user.id) == "ext 12"

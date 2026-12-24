@@ -2,15 +2,15 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-23
 
 Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight critical operations (deploy, roll back, restore, rotate a secret, add a permission key, issue and cancel a warning, diagnose CI, add a station) in one place.
 
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
-(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the hourly
-weekday cuts (08:17 to 17:17 Grenada) (while `PROMOTE_STAGING_ENABLED` is `true`,
+(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it every
+three hours at :17, day and night (while `PROMOTE_STAGING_ENABLED` is `true`,
 read with `gh variable get PROMOTE_STAGING_ENABLED`; `docs/scrum.md` → Daily release train).
 Agents never open, edit or merge it by hand while that is on, and do
 not arm auto-merge; a manual cut (section 2) happens only when the owner asks
@@ -30,6 +30,35 @@ journey skipped outside the written list
 incident is open. The request quotes its report and the run link; a failing
 check means no request. For a staging commit made before the skip check reached
 staging, the script on `main` decides, only until the check is released.
+
+## Releases stop after 31 January 2027 unless the skip list is renewed
+
+All four entries in `scripts/ops/accepted-journey-skips.json` have the review date
+2027-01-31 (#4343). The date counts to the end of that day in Grenada. From
+**1 February 2027** the readiness check says NOT READY for every release,
+hotfixes included, while any of those journeys still skips. The failing check is
+"No required journey skipped", with "review date 2027-01-31 passed".
+
+| Journeys | Why they skip | What clears them |
+| --- | --- | --- |
+| Admin console: audit, people, sign-in (3) | The staging admin sign-in secrets are not set | The owner sets the secrets and the journeys pass, or the date is renewed |
+| Events Scanner (`printix`) rehearsal (1) | It is run by hand, never by the release gate | The date is renewed |
+
+So setting the secrets is not enough: the rehearsal entry needs a new date too.
+
+1. Review each entry on #4343: is the reason still true?
+2. Open a pull request into `dev` that changes `reviewBy`. The new date may be at
+   most 120 days after the day of the check; a later date is refused as well.
+   The owner merges it (`docs/testing.md`, "Skips and the release").
+3. Get it onto staging. The check reads the list at the staging commit it judges,
+   so a merge into `dev` alone changes nothing. Do it before 31 January. The
+   automatic cuts run every three hours, day and night. If the new date is not on
+   staging in time, the summary says NOT READY until a cut brings it there and
+   its Staging Smoke run is green.
+
+The dates in `scripts/ops/parked-journeys.json` are also 2027-01-31, but no
+script enforces them: when they pass, parked products still only warn. Review
+them at the same time.
 
 ## Daily release approval and the Sunday snapshot
 
@@ -88,7 +117,7 @@ current staging commit is recorded and frozen as the review tree, named
 review pack and in a comment on the sprint tracking issue, not a pushed git
 tag (agents never push tags). The review pack shows exactly that commit on
 staging, so the owner reviews a tree that does not move while staging keeps
-receiving hourly cuts on weekdays; stories merged afterwards belong to the next
+receiving cuts every three hours; stories merged afterwards belong to the next
 review. If staging has moved when the owner reviews, the pack still names the
 snapshot sha, and any finding is checked against that sha.
 
@@ -237,8 +266,8 @@ is how to recover from a bad one.
 ## 2. Promote dev → staging
 
 - **Automated (when `PROMOTE_STAGING_ENABLED` is `true`):** `promote-staging.yml`
-  creates or updates the `dev` to `staging` PR every weekday hour at :17 from 08:17 to 17:17
-  Grenada time and arms auto-merge on it (staging only). Agents then do not open, edit or
+  creates or updates the `dev` to `staging` PR every three hours at :17, day and night,
+  and arms auto-merge on it (staging only). Agents then do not open, edit or
   merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
   result; review that and do the signed-in checks. Setup, hold and recovery:
   `docs/operations/staging-promotion-automation.md`. The steps below apply
@@ -672,6 +701,21 @@ existing release, dispatch **Deploy** with `image_tag=sha-<commit>`, the
 `image_digests` from the original promotion run summary and, only when you have
 no digest list, `manual_redeploy`. A tree that never passed through dev has no
 fallback: merge it into dev first.
+
+**Rolling staging back below the test recipient list (#3041).** Older images write to
+anybody. So take away what staging needs to send before they start, and give it back
+only when the rule is deployed again. In the GitHub environment `staging`:
+
+- `RESEND_API_KEY`: a key that Resend refuses. A deploy does not go on without one.
+- `WEBPUSH_VAPID_PRIVATE_KEY`, `META_PAGE_ACCESS_TOKEN` and
+  `WIS2BOX_S3_SECRET_ACCESS_KEY`: removed.
+- `ORG_SECRET_ENCRYPTION_KEYS`: removed. Then no signed webhook leaves. A CAP webhook
+  without a signing secret, or with one from before the encryption, needs no key: switch
+  those off on the warning desk.
+
+Keep the values that you take away: what is stored under the last one opens only with
+the same keys. Then deploy the older images. Until the rule is back, nobody on staging
+gets a code by email. Production holds nothing and needs none of this.
 
 **Rollback by digest.**
 

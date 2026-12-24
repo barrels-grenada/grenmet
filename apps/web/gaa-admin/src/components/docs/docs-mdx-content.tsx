@@ -10,6 +10,7 @@ import {
   Libraries,
   Note,
   Resources,
+  Table,
 } from "./docs-components";
 import { DocsProse } from "./docs-prose";
 
@@ -21,6 +22,7 @@ const components = {
   Libraries,
   Note,
   Resources,
+  table: Table,
   wrapper: DocsProse,
 };
 

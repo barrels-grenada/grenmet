@@ -118,8 +118,13 @@ export function gate(env) {
   return { run: true, reason: "" };
 }
 
-/** The latest run of a workflow for the commit must have completed with success. */
-export function ciProblem(workflow, runs) {
+/**
+ * The latest run of a workflow for the commit must have completed with success.
+ * Runs of the promotion PR itself are left out: its head is dev, so opening it
+ * starts new runs on the same commit, and the re-check would wait for those.
+ */
+export function ciProblem(workflow, allRuns) {
+  const runs = allRuns.filter((run) => run.event !== "pull_request");
   if (runs.length === 0) {
     return `${workflow}: no run for this commit yet`;
   }
@@ -446,7 +451,7 @@ function devCiGreen(sha) {
         "--commit",
         sha,
         "--json",
-        "databaseId,status,conclusion",
+        "databaseId,event,status,conclusion",
         "--limit",
         "20",
       ])

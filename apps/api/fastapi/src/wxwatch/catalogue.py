@@ -8,20 +8,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
-from uuid import NAMESPACE_URL, UUID, uuid5
+from uuid import UUID
 
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
-
-def identifier(kind: str, key: str) -> UUID:
-    return uuid5(NAMESPACE_URL, f"grenmet:wxwatch:{kind}:{key}")
+from src.archive_identity import identifier
 
 
 def product_identity(row: dict[str, Any]) -> tuple[str, str, str | None]:
     source, name = row.get("spider_name") or "unknown", row.get("name") or ""
-    if source == "goes19" and re.match(r"^\d+_.+", name):
+    if source in {"goes19", "ecmwf_charts"} and re.match(r"^\d+_.+", name):
         return source + ":" + re.sub(r"^\d+_", "", name), "goes_filename", None
     if source == "uwyo":
         station = re.fullmatch(r"\d{12}_skewt_(\d{5})\.png", name)

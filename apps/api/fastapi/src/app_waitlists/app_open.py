@@ -29,7 +29,7 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import outbox, recipients
 from src.email_config import email_settings
 from src.email_layout import CARD_TEMPLATE, Action, EmailCard, to_props
 from src.notifications import dispatch
@@ -166,6 +166,9 @@ async def send_batch(session: AsyncSession, message: outbox.OutboxMessage) -> No
             ),
             run_at=_naive(base + index * spacing),
         )
+        if created and recipients.held("broadcast", email=row.email):
+            service.set_aside_row(row, "held", now)
+            continue
         if created:
             service.mark_notified(row, now)
             queued += 1

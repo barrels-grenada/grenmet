@@ -84,6 +84,7 @@ jobs:
           CORE_PRIVATE_IP: ${{ vars.CORE_PRIVATE_IP }}
           POSTGIS_RESTORE_VERIFIED: ${{ vars.POSTGIS_RESTORE_VERIFIED }}
           NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS: ${{ vars.NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS }}
+          NON_PRODUCTION_RECIPIENTS: ${{ inputs.environment == 'staging' && secrets.NON_PRODUCTION_RECIPIENTS || '' }}
           # render-env.py refuses a production render without the bot check (#2665),
           # so this render needs the same four settings Deploy passes.
           TURNSTILE_ENABLED: ${{ vars.TURNSTILE_ENABLED }}

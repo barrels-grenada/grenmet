@@ -184,7 +184,7 @@ async def test_a_refused_host_records_a_generic_last_error_and_logs_the_detail(
     cap_service.logger.disabled = False
     with caplog.at_level(logging.WARNING, logger=cap_service.logger.name):
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            await cap_service.ingest_feed(
+            await cap_service.import_feed(
                 session=db_async, feed=feed, system_user=su, http_client=client
             )
 
@@ -208,7 +208,7 @@ async def test_a_fetch_failure_records_a_generic_last_error(
         return httpx.Response(503)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        await cap_service.ingest_feed(
+        await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
     assert feed.last_error == "could not fetch"
@@ -227,7 +227,7 @@ async def test_an_unexpected_ingest_error_records_a_generic_last_error(
     async def boom(**_kwargs: object) -> None:
         raise RuntimeError("socket to 10.9.8.7 reset")
 
-    monkeypatch.setattr(cap_service, "ingest_feed", boom)
+    monkeypatch.setattr(cap_service, "import_feed", boom)
     await cap_service.ingest_all_active_feeds(session=db_async, http_client=None)
     await db_async.refresh(feed)
     assert feed.last_error == "ingest failed"

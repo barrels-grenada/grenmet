@@ -2,6 +2,7 @@ import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
+import { reportFormPage } from "@/lib/report-pages";
 
 /** Match the sign-in state lifetime so a slow sign-in still shows the notice. */
 const SIGN_IN_MAX_AGE = 10 * 60;
@@ -30,6 +31,10 @@ const ENTRY_POST =
 const HANDOVER_POST =
   /^handovers\/([A-Za-z0-9_-]{1,100})\/(?:acknowledge|take-back)$/u;
 const NEW_HANDOVER_POST = /^log\/[A-Za-z0-9_-]{1,100}\/handovers$/u;
+const LOG_AIRPORT_POST = /^log\/[A-Za-z0-9_-]{1,100}\/airport$/u;
+
+const SAFETY_POST =
+  /^safety\/([a-z-]{1,40}\/[A-Za-z0-9_-]{1,100})\/[a-z-]{1,40}$/u;
 
 /** Both session checks use the path because the proxy has no route params. */
 function formPage(pathname: string): string {
@@ -42,8 +47,12 @@ function formPage(pathname: string): string {
   if (entry) return `/${org}/log/entries/${entry[1]}`;
   const handover = HANDOVER_POST.exec(route);
   if (handover) return `/${org}/log/handovers/${handover[1]}`;
+  if (route === "safety/new") return `/${org}/safety/new`;
+  const issue = SAFETY_POST.exec(route);
+  if (issue) return `/${org}/safety/${issue[1]}`;
   if (NEW_HANDOVER_POST.test(route)) return `/${org}/log/handovers`;
-  return "/";
+  if (LOG_AIRPORT_POST.test(route)) return `/${org}/log/airports`;
+  return reportFormPage(org, route) ?? "/";
 }
 
 export function signInAfterPost(request: Request) {

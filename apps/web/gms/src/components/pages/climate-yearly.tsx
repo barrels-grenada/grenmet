@@ -105,7 +105,7 @@ function YearChart({
   return (
     <div
       aria-hidden="true"
-      className="rounded-gm-card border-gm-border space-y-2 border p-3"
+      className="ui-card space-y-2 p-3"
       data-testid={`chart-${metric.key}`}
     >
       <p className="text-gm-heading text-label leading-label font-bold">

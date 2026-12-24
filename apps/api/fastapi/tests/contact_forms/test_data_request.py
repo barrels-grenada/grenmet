@@ -9,6 +9,7 @@ from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import outbox, recipients
 from src.auth import service as auth_service
 from src.auth.config import auth_settings
 from src.auth.permissions import seed_permissions_and_roles_async
@@ -17,7 +18,9 @@ from src.contact_forms.config import contact_settings
 from src.contact_forms.models import ContactDataRequest
 from src.email_config import email_settings
 from src.main import app
+from src.notifications import service as notification_service
 from src.notifications.models import OutboundEmail
+from tests.conftest import EmailSendCall
 from tests.email_payload import payload_html
 
 _URL = "/api/v1/contact/data-requests"
@@ -275,3 +278,51 @@ async def test_me_route_stores_a_long_account_name_without_truncating(
     stored = await _stored(db_async, str(payload["organisation"]))
     assert stored is not None
     assert stored.name == f"{'A' * 100} {'B' * 100}"
+
+
+@pytest.mark.parametrize(
+    ("environment", "signed_in", "written"),
+    [
+        ("production", False, True),
+        ("production", True, True),
+        ("staging", False, False),
+        ("staging", True, True),
+    ],
+)
+async def test_outside_production_only_the_signed_in_person_is_answered(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    outbound_email_calls: list[EmailSendCall],
+    normal_user_token_headers_async: dict[str, str],
+    environment: str,
+    signed_in: bool,
+    written: bool,
+) -> None:
+    """In a test environment the answer to the older route follows the list of testers
+    (#3041). The request is stored either way."""
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.org")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "tester@team.test")
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", environment)
+    if signed_in:
+        payload, address = _me_payload(), email_settings.EMAIL_TEST_USER.lower()
+        answer = await async_client.post(
+            _ME_URL, json=payload, headers=normal_user_token_headers_async
+        )
+    else:
+        payload = _payload()
+        address = str(payload["email"])
+        answer = await async_client.post(_URL, json=payload)
+    assert answer.status_code == 202, answer.text
+    assert await _stored(db_async, str(payload["organisation"])) is not None
+
+    await outbox.drain(db_async, only_topics=[notification_service.EMAIL_DELIVER])
+    confirmations = [
+        call
+        for call in outbound_email_calls
+        if call["email_to"] == address
+        and call["subject"] == "We received your climate data request"
+    ]
+    assert len(confirmations) == int(written)

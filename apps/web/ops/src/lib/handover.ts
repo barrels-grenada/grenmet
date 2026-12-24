@@ -26,7 +26,7 @@ import {
 /** What a 409 means for each handover write; shared with the pages' notices. */
 export const HANDOVER_CONFLICTS = {
   followUp:
-    "That could not be changed: the log is archived, or it is not an open item.",
+    "That could not be changed: somebody changed the item after you opened this page, the log is archived, or it is not an open item. Read the item as it is now.",
   create:
     "That log is archived, or this shift already has a handover. Check the list.",
   acknowledge:
@@ -60,15 +60,16 @@ export function changeFollowUp(
   accessToken: string,
   slug: string,
   entryId: string,
-  change: "open" | "close"
+  { change, version }: { change: "open" | "close"; version: string }
 ) {
   return write(
     accessToken,
     slug,
     HANDOVER_CONFLICTS.followUp,
     async (orgId) => {
-      await setLogEntryFollowUp(accessToken, orgId, entryId, change === "open");
-      return change === "open" ? "Marked as an open item." : "Item closed.";
+      const open = change === "open";
+      await setLogEntryFollowUp(accessToken, orgId, entryId, open, version);
+      return open ? "Marked as an open item." : "Item closed.";
     }
   );
 }

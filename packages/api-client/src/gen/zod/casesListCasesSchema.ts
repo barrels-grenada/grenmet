@@ -5,7 +5,9 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { caseOrderSchema } from "./caseOrderSchema.js";
 import { casePageSchema } from "./casePageSchema.js";
+import { caseRiskFilterSchema } from "./caseRiskFilterSchema.js";
 import { caseStatusSchema } from "./caseStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -17,6 +19,26 @@ export const casesListCasesPathProgrammeSchema = z
   .string()
   .max(40)
   .regex(/^[a-z]+(-[a-z]+)*$/);
+
+/**
+ * Source Kind
+ */
+export const casesListCasesQuerySourceKindSchema = z
+  .union([
+    z
+      .string()
+      .max(60)
+      .regex(/^[a-z_]+\.[a-z_]+$/),
+    z.null().nullable(),
+  ])
+  .optional();
+
+/**
+ * Source Id
+ */
+export const casesListCasesQuerySourceIdSchema = z
+  .union([z.string().min(1).max(100), z.null().nullable()])
+  .optional();
 
 /**
  * Status
@@ -31,6 +53,25 @@ export const casesListCasesQueryStatusSchema = z
 export const casesListCasesQueryQSchema = z
   .union([z.string().max(200), z.null().nullable()])
   .optional();
+
+/**
+ * Open Only
+ */
+export const casesListCasesQueryOpenOnlySchema = z
+  .boolean()
+  .optional()
+  .default(false);
+
+/**
+ * Risk
+ */
+export const casesListCasesQueryRiskSchema = z
+  .union([caseRiskFilterSchema, z.null().nullable()])
+  .optional();
+
+export const casesListCasesQueryOrderSchema = caseOrderSchema
+  .optional()
+  .default("newest");
 
 /**
  * Page
@@ -112,8 +153,13 @@ export const casesListCasesPathSchema = z.object({
 });
 
 export const casesListCasesQuerySchema = z.object({
+  source_kind: casesListCasesQuerySourceKindSchema,
+  source_id: casesListCasesQuerySourceIdSchema,
   status: casesListCasesQueryStatusSchema,
   q: casesListCasesQueryQSchema,
+  open_only: casesListCasesQueryOpenOnlySchema,
+  risk: casesListCasesQueryRiskSchema,
+  order: casesListCasesQueryOrderSchema,
   page: casesListCasesQueryPageSchema,
   size: casesListCasesQuerySizeSchema,
 });

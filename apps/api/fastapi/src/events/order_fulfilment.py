@@ -181,6 +181,7 @@ async def _queue_receipt(
         props=layout.to_props(message),
         transactional=True,
         dedupe_key=f"events-order-paid:{order.id}",
+        kind="requested",
         organisation_id=organisation_id,
         from_name=from_name or None,
     )
@@ -319,6 +320,7 @@ async def _queue_refund_receipt(
         props=layout.to_props(message),
         transactional=True,
         dedupe_key=f"events-order-refunded:{refund_id}",
+        kind="broadcast",
         organisation_id=organisation_id,
         from_name=from_name or None,
     )

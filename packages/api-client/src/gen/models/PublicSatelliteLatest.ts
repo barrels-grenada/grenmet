@@ -6,7 +6,7 @@
 import type { PublicSatelliteImage } from "./PublicSatelliteImage.js";
 
 /**
- * @description The newest image per GOES product; empty when nothing has been ingested.
+ * @description The newest picture per public product; empty when nothing has been ingested.
  */
 export type PublicSatelliteLatest = {
   images: PublicSatelliteImage[];

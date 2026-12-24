@@ -8,7 +8,7 @@ area you change before editing it, and update it in the same PR.
 
 ## Layout
 Sub-packages, each with its own `router.py`/`service.py`/`schemas.py`/`models.py`:
-`absentee`, `attendance`, `calendar`, `dailystatus`, `dashboard`, `documents`, `exchange`, `leave`, `parking`, `payroll` (pay-input quantities for HrPlus; see Payroll below), `roster`, `signatures`, `timesheet`, `training`, `workflow`. Profile/employment routes are in `routers/profile.py`; organisations in `organisations.py`.
+`absentee`, `attendance`, `calendar`, `dailystatus`, `dashboard`, `documents`, `exchange`, `leave`, `parking`, `payroll` (pay-input quantities for HrPlus; see Payroll below), `read_sign`, `roster`, `signatures`, `timesheet`, `training`, `workflow`. Profile/employment routes are in `routers/profile.py`; organisations in `organisations.py`.
 All tables live in the `hr` schema of the main database (main Alembic history).
 
 ## Invariants
@@ -20,7 +20,7 @@ All tables live in the `hr` schema of the main database (main Alembic history).
 - **Terminal punches (ADR-0040):** store only the device user ID and punch time, never biometric data. Every write is made as the employee through `save_attendance`, only after the HR actor passes `timesheet.submit.proxy` and `can_act_on_user`; otherwise the punch is REFUSED and nothing is written.
 - **Document files (#2922, ADR-0091):** new uploads are PDF or images only (`ALLOWED_CONTENT_TYPES`); `STORED_CONTENT_TYPES` also covers Office files filed earlier, for downloads. `documents/sniff.py` checks magic bytes and extension on upload. Download redirects to a presigned `attachment` URL and writes a `download` audit entry (ids only).
 - **Self-read:** `GET /hr/me/employment` and `GET /hr/leave-requests/me` return only the caller's own data, take no user ID and have no superuser shortcut.
-- **One phone number (#2732):** `user.contact_phone` is the only stored number Account and reminders use; other text stays in `user_profile.phone`.
+- **One phone number (#2732):** `user.contact_phone` is the only stored number Account and reminders use; other text stays in `user_profile.phone`, shown only while there is no account number.
 - **Notifications** are declared in `hr/notifications.py` and sent through `notify` in the same transaction. Permission keys (`roster.*`, `timesheet.*`, `leave.*`, `calendar.*`, …) are declared in `src/hr/register.py`; default roles stay in `src/auth/permissions.py`.
 
 ## Ending employment
@@ -28,7 +28,7 @@ All tables live in the `hr` schema of the main database (main Alembic history).
 - **One status writer:** every change of `EmploymentRecord.status` goes through `baseline/employment_status.set_employment_status`; it ends the user's live assignments in that organisation (except SELF-scope `staff` and `account-member`, #2361), audited. INACTIVE is permanent for roles.
 - **Console step-up (#3344, #3347, #3453):** a change that stops or restores a console role needs console step-up, asked of a superuser only. A department-scope HR admin gets 403 for any status change of someone who holds a live ALL-scope assignment (#3352). Plain global `user_role` links count as organisation-wide for this refusal when the change flips liveness (ACTIVE to not ACTIVE or back): they pause and come back without step-up, so a department admin gets 403 (#3627; any end-date edit is refused the same way).
 - **End date** is the last day; roles end at midnight after it (Grenada time, never UTC). `end_due_employment_records` (04:10 UTC) terminates due records, each in its own savepoint. Reinstating with a past end date is 400.
-- **Never delete an `EmploymentRecord`;** account deletion anonymises (ADR-0058). A person with an unended employment cannot delete their own account (403). A user cannot change their own employment status.
+- **Never delete an `EmploymentRecord`;** account deletion anonymises (ADR-0058). A person with an unended employment cannot delete their own account (403). A user cannot change their own employment status. The deletion step (`hr/account_deletion.py`) also deletes the saved signature; signed documents are kept and verify on their own copy. A new notice that can name a person (one of its `variables`) goes into `NAME_THE_REQUESTER` or that step (`tests/notifications/test_named_people.py`). A new form starts with `grants.refuse_deleted_account`, then `lock_form`; never take an account lock after a row (`tests/hr/test_deletion_takes_turns.py`).
 - **Personal details on deletion (ADR-0058 s7):** deletion clears `user_profile` emergency contact, phone, gender and nationality, always. Date of birth and `user_address` are kept for a person who has or had an employment record, for 6 years after employment ends (`FORMER_STAFF_PERSONAL_DETAILS_RETENTION_YEARS`, `hr/retention.py`; core statements, audited with ids only), and deleted for anyone with no employment record.
 
 ## Payroll (`payroll/`)

@@ -1,7 +1,14 @@
+import { ModelMap } from "@/components/model-map";
 import { PageHeader } from "@/components/page-header";
 import { LinkList } from "@/components/pages/link-list";
 import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
+import { SeaToday } from "@/components/pages/sea-today";
+import { dayRange, fetchPublicTides, grenadaDay } from "@/lib/almanac";
+import { fetchPublishedProducts } from "@/lib/products";
+import { fetchSatelliteLatest, modelMap } from "@/lib/satellite";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Marine",
@@ -9,13 +16,31 @@ export const metadata = {
     "Sea state, swell and wind services for fishers, sailors, ferry operators and ports.",
 };
 
-export default function MarinePage() {
+export default async function MarinePage() {
+  const now = new Date();
+  const [{ images }, forecast, tides] = await Promise.all([
+    fetchSatelliteLatest(),
+    fetchPublishedProducts("marine-forecast"),
+    fetchPublicTides(grenadaDay(now), dayRange(grenadaDay(now), 2)[1] ?? ""),
+  ]);
+  const waves = modelMap(images, "waves");
   return (
     <>
       <PageHeader
         description="Sea state and swell for fishers, sailors and ports."
         title="Marine"
       />
+      <SeaToday
+        now={now}
+        products={forecast.products}
+        status={forecast.status}
+        tides={tides.status === "ok" ? tides.tides.events : []}
+      />
+      {waves && (
+        <PageSection heading="Waves around us now">
+          <ModelMap image={waves} kind="waves" />
+        </PageSection>
+      )}
       <PageSection heading="Forecasts and safety">
         <LinkList
           links={[

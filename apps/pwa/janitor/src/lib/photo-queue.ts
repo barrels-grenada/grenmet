@@ -26,6 +26,9 @@ function sameTarget(a: PhotoTarget, b: PhotoTarget): boolean {
   if (a.kind === "problem-key" && b.kind === "problem-key") {
     return a.key === b.key;
   }
+  if (a.kind === "visit-key" && b.kind === "visit-key") {
+    return a.scan.key === b.scan.key;
+  }
   return a.kind === b.kind && "id" in a && "id" in b && a.id === b.id;
 }
 

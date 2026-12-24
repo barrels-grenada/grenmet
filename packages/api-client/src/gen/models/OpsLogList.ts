@@ -7,4 +7,8 @@ import type { OpsLogPublic } from "./OpsLogPublic.js";
 
 export type OpsLogList = {
   data: OpsLogPublic[];
+  /**
+   * @default false
+   */
+  can_manage?: boolean;
 };

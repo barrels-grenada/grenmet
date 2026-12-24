@@ -827,6 +827,7 @@ async def _queue_notice(
     return await outbox_handlers.enqueue_email(
         session,
         to_email=contact_email,
+        kind="broadcast",
         subject=card.subject,
         template=layout.CARD_TEMPLATE,
         props=props,

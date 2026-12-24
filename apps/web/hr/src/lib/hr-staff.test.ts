@@ -32,7 +32,7 @@ const STAFF = {
   mailbox_ready: true,
   email_verified: true,
   employment_ready: true,
-  status: "active",
+  status: "ready",
   organisation_id: ORGANISATION_ID,
   account_active: true,
   registration_pending: false,

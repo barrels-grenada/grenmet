@@ -39,10 +39,11 @@ RESCORE_DAYS = 7
 MAX_DAYS = 90
 DEFAULT_DAYS = 30
 BASIS = (
-    "The published forecast is national; the observation is the approved eRegister "
+    "The published forecast is national; the observation is the approved wxRegister "
     "record at MBIA (78958). Scores show how the national forecast fared at the "
     "airport, not how accurate it is across Grenada. The forecast matched is the "
-    "evening outlook of the day before, as last published before the day began. "
+    "evening outlook of the day before, as last published before the day began; a "
+    "day runs from midnight to midnight in Grenada. "
     "Rain is a 24 hour total of 0.2 mm or more; the forecast calls for rain on "
     "Medium or High, or 50 % and over (provisional until GMS defines the event). "
     "A day with no approved record of a value has no score for it."

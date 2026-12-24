@@ -1,9 +1,9 @@
-import { TabLink } from "@/components/home/hero-selection";
+import { TabHighlight, TabLink } from "@/components/home/hero-selection";
 import { SkyGlyph } from "@/components/home/sky-glyph";
 import { Temperature } from "@/components/measure";
 import type { ForecastDay } from "@/lib/forecast-days";
 import { cn } from "@/lib/utils";
-import type { WeatherCondition } from "@/lib/weather-icons";
+import type { ForecastCondition, WeatherCondition } from "@/lib/weather-icons";
 import { WEATHER_CONDITION_LABEL } from "@/lib/weather-icons";
 
 export interface StripDay extends ForecastDay {
@@ -38,11 +38,10 @@ const ICON_ROW_CLASS = "h-10";
 const LIFT = 7;
 
 const TAB =
-  "flex h-full flex-col items-center px-0 pt-2 pb-2 text-center outline-none hover:bg-gm-text-inverse/10 focus-visible:ring-2 focus-visible:ring-gm-lime focus-visible:ring-inset";
+  "flex h-full flex-col items-center px-0 pt-2 pb-2 text-center outline-none hover:bg-gm-text-inverse/10 active:bg-gm-text-inverse/15 focus-visible:ring-2 focus-visible:ring-gm-accent focus-visible:ring-inset";
 
-/** The selected tab is a lighter column; there is no other marker. */
-const CURRENT = "bg-gm-text-inverse/20";
-const IDLE = "";
+/** The selected tab is a lighter column (`TabHighlight`); there is no other marker. */
+const HIGHLIGHT = "bg-gm-text-inverse/20";
 
 const LINE = {
   className: "fill-none stroke-gm-text-inverse/25",
@@ -92,7 +91,8 @@ function IconRow({
   after: number | null;
   before: number | null;
   hidden?: boolean;
-  sky: WeatherCondition;
+  /** Null when the forecast names no sky: the line without a picture. */
+  sky: ForecastCondition | null;
   y: number | null;
 }) {
   const { left, right } = lineSegments(y, before, after);
@@ -114,7 +114,9 @@ function IconRow({
         className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
         style={{ top: `${((y ?? ICON_ROW / 2) / ICON_ROW) * 100}%` }}
       >
-        <SkyGlyph className={cn("size-7", hidden && "invisible")} sky={sky} />
+        {sky && (
+          <SkyGlyph className={cn("size-7", hidden && "invisible")} sky={sky} />
+        )}
       </span>
     </span>
   );
@@ -134,10 +136,11 @@ export function SkyDayStrip({
   now,
 }: {
   days: StripDay[];
-  now: StripNow;
+  /** Null for a place without a station: the tabs are then the days alone. */
+  now: StripNow | null;
 }) {
   const top = (day: StripDay) => (day.tonight ? day.low : day.high);
-  const temperatures = [now.temperature, ...days.map(top)];
+  const temperatures = [now?.temperature ?? null, ...days.map(top)];
   const known = temperatures.filter((value): value is number => value !== null);
   const coolest = known.length ? Math.min(...known) : 0;
   const warmest = known.length ? Math.max(...known) : 0;
@@ -145,42 +148,46 @@ export function SkyDayStrip({
   const small = "text-caption tabular-nums leading-caption";
 
   return (
-    <nav aria-label="Forecast days">
-      <ul className="rounded-gm-card bg-gm-scrim grid grid-cols-6 overflow-hidden">
-        <li className="min-w-0">
-          <TabLink
-            className={TAB}
-            currentClassName={CURRENT}
-            data-analytics-day="now"
-            data-analytics-event="forecast_tab_selected"
-            href={now.href}
-            idleClassName={IDLE}
-            slug="now"
-          >
-            <span className="text-body-base leading-body-base font-bold tabular-nums">
-              <Temperature showUnit value={now.temperature} />
-            </span>
-            <IconRow
-              after={ys[1] ?? null}
-              before={null}
-              sky={now.sky}
-              y={ys[0] ?? null}
-            />
-            {/* No low for a reading: keep the row so tabs line up. */}
-            <span aria-hidden="true" className={small}>
-              {"\u00a0"}
-            </span>
-            <span className="text-body-base leading-body-base mt-1 font-bold">
-              {now.label ?? "Now"}
-              {now.label === "Last" && (
-                <span className="sr-only"> reading</span>
-              )}
-            </span>
-            <span className={cn(small, "text-gm-text-inverse/85")}>
-              {now.time ?? "\u00a0"}
-            </span>
-          </TabLink>
-        </li>
+    <nav aria-label="Forecast days" className="relative isolate">
+      <ul
+        className={`rounded-gm-card bg-gm-scrim grid overflow-hidden ${now ? "grid-cols-6" : "grid-cols-5"}`}
+      >
+        {now && (
+          <li className="min-w-0">
+            <TabLink
+              className={TAB}
+              currentClassName=""
+              data-analytics-day="now"
+              data-analytics-event="forecast_tab_selected"
+              href={now.href}
+              idleClassName=""
+              slug="now"
+            >
+              <span className="text-body-base leading-body-base font-bold tabular-nums">
+                <Temperature showUnit value={now.temperature} />
+              </span>
+              <IconRow
+                after={ys[1] ?? null}
+                before={null}
+                sky={now.sky}
+                y={ys[0] ?? null}
+              />
+              {/* No low for a reading: keep the row so tabs line up. */}
+              <span aria-hidden="true" className={small}>
+                {"\u00a0"}
+              </span>
+              <span className="text-body-base leading-body-base mt-1 font-bold">
+                {now.label ?? "Now"}
+                {now.label === "Last" && (
+                  <span className="sr-only"> reading</span>
+                )}
+              </span>
+              <span className={cn(small, "text-gm-text-inverse/85")}>
+                {now.time ?? "\u00a0"}
+              </span>
+            </TabLink>
+          </li>
+        )}
         {days.map((day, index) => {
           const missing = day.high === null && day.low === null;
           const column = index + 1;
@@ -191,11 +198,11 @@ export function SkyDayStrip({
             >
               <TabLink
                 className={TAB}
-                currentClassName={CURRENT}
+                currentClassName=""
                 data-analytics-day={day.isToday ? "today" : "next"}
                 data-analytics-event="forecast_tab_selected"
                 href={day.href}
-                idleClassName={IDLE}
+                idleClassName=""
                 slug={day.slug}
               >
                 <span className="text-body-base leading-body-base font-bold tabular-nums">
@@ -236,7 +243,7 @@ export function SkyDayStrip({
                 <span className={cn(small, "text-gm-text-inverse/85")}>
                   {day.date}
                   <span className="sr-only"> {day.month}</span>
-                  {!missing && (
+                  {!missing && day.condition && (
                     <span className="sr-only">
                       , {WEATHER_CONDITION_LABEL[day.condition]}
                     </span>
@@ -247,6 +254,10 @@ export function SkyDayStrip({
           );
         })}
       </ul>
+      <TabHighlight
+        className={cn("rounded-gm-card", HIGHLIGHT)}
+        slugs={[...(now ? ["now"] : []), ...days.map((day) => day.slug)]}
+      />
     </nav>
   );
 }

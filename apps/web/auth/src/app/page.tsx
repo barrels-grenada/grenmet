@@ -1,3 +1,4 @@
+import { appById } from "@barrelsgd/ui/lib/app-catalogue";
 import type { Metadata, Route } from "next";
 import { unstable_noStore as noStore } from "next/cache";
 import { redirect } from "next/navigation";
@@ -18,6 +19,7 @@ import {
   MoreWaysToSignIn,
 } from "@/components/sign-in-options";
 import { accountPageUrl } from "@/lib/account-links";
+import { getAppHrefs } from "@/lib/app-links";
 import {
   APP_LABEL_TIMEOUT_MS,
   fetchAppLabel,
@@ -171,6 +173,21 @@ function NoticeBanner({ notice }: { notice: string | null }) {
   );
 }
 
+function PublicWarningsLink({ app }: { app: string | null }) {
+  if (app !== "gmsdash") return null;
+  return (
+    <a
+      className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+      href={
+        new URL("/alerts", getAppHrefs().weather ?? appById("weather")?.url)
+          .href
+      }
+    >
+      Read warnings without signing in
+    </a>
+  );
+}
+
 function PasswordScreen({
   heading,
   iconKey,
@@ -202,6 +219,7 @@ function PasswordScreen({
         }
         returnTo={returnTo}
       />
+      <PublicWarningsLink app={requestedApp} />
       {iconKey ? <BarrelsAppsRow current={iconKey} /> : null}
     </AuthShell>
   );
@@ -244,6 +262,7 @@ function CodeScreen({
           returnTo,
         })}
       />
+      <PublicWarningsLink app={requestedApp} />
       {iconKey ? <BarrelsAppsRow current={iconKey} /> : null}
     </AuthShell>
   );

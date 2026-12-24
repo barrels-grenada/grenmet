@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="{{ density | default('normal') }}{% if sheet_class %} {{ sheet_class }}{% endif %}">
 <head>
   <meta charset="utf-8">
   <title>{{ title }} · {{ issued }}</title>
@@ -9,18 +9,15 @@
   <div class="runhead">{{ title }}{% if subtitle %} · {{ subtitle }}{% endif %} · Issued {{ issued }}</div>
 
   <footer class="footer">
-    <div class="contact">
-      <div><span class="label">Product</span>{{ product_code }}</div>
-      <div class="c"><span class="label">Issuing desk</span>Forecast desk · {{ forecaster or "—" }}</div>
-      <div class="r"><span class="label">Next update</span>{{ next_update or "As required" }}</div>
-      <div><span class="label">Phone</span>{{ contact.Phone }}</div>
-      <div class="c"><span class="label">Email</span>{{ contact.Email }}</div>
-      <div class="r"><span class="label">Website</span>{{ contact.Website }}</div>
-    </div>
-    <div class="legal">
-      <span>© Grenada Meteorological Service · {{ revision }}</span>
+    <p class="src">{% block note %}{% endblock %}
+      Forecast desk · {{ forecaster or "—" }} · {{ revision }} · © Grenada Meteorological Service</p>
+    <p class="bar">
+      <span>{{ contact.Website }}</span>
+      <span>{{ contact.Phone }}</span>
+      <span>{{ contact.Email }}</span>
+      <span>{{ product_code }}</span>
       <span class="pageno">Page </span>
-    </div>
+    </p>
   </footer>
 
   <header class="band">
@@ -28,11 +25,15 @@
     <div class="band-text">
       <h1>{{ title }}</h1>
       {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
-      <p>Issued {{ issued }}</p>
-      <p>Valid {{ valid }}</p>
+      {% if status %}<p><span class="status">{{ status }}</span></p>{% endif %}
     </div>
-    {% if status %}<span class="status">{{ status }}</span>{% endif %}
   </header>
+  {% block banner %}{% endblock %}
+  <p class="facts">
+    <span><b>Issued</b> {{ issued }}</span>
+    <span><b>Valid</b> {{ valid_short | default(valid) }}</span>
+    <span><b>Next</b> {{ next_update or "As required" }}</span>
+  </p>
 
   <main>
     {% block content %}{% endblock %}

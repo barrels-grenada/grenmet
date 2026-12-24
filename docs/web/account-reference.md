@@ -41,6 +41,8 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
   The helpers come from gaa-admin (`api-proxy-target.ts`, `request-guards.ts`)
   and are copies; extracting one shared proxy is a follow-up.
 - The generated client points at the same origin (`src/lib/api-client-setup.ts`).
+  A panel makes its client with `createPanelQueryClient` (`src/lib/query-client.ts`):
+  a press without signal fails at once and is never sent later.
   Only mutations (upload, remove) use React Query hooks from
   `@barrelsgd/api-client`. The photo is read on the server
   (`src/lib/profile-photo-api.ts`, `authApiFetch` with the generated Zod schema).

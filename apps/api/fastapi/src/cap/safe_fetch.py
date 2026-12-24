@@ -29,6 +29,15 @@ def _message(error: PinnedFetchError, max_bytes: int) -> str:
     return messages.get(error.code, "source was refused")
 
 
+def _may_pass(error: PinnedFetchError) -> bool:
+    """No answer, a late one, or one that says "not now": the same address may work later."""
+    cause = error.__cause__
+    if isinstance(cause, httpx.HTTPStatusError):
+        status = cause.response.status_code
+        return status >= 500 or status in {408, 425, 429}
+    return error.code in {"deadline", "transport"}
+
+
 async def fetch_pinned(
     client: httpx.AsyncClient,
     url: str,
@@ -54,4 +63,6 @@ async def fetch_pinned(
             total_timeout=total_timeout,
         )
     except PinnedFetchError as exc:
-        raise CapImportError(_message(exc, max_bytes)) from exc
+        raise CapImportError(
+            _message(exc, max_bytes), temporary=_may_pass(exc)
+        ) from exc

@@ -3,11 +3,13 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertEditor } from "@/components/desk/alert-editor";
+import { CopyNotice } from "@/components/desk/copy-notice";
 import { DeskRefused, DeskUnavailable } from "@/components/desk/desk-panels";
 import { GmsCatalogueProvider } from "@/components/desk/gms-catalogue";
 import { isEditable } from "@/lib/desk/allowed-actions";
 import { getAlert, getCatalogs, getGmsCatalogue } from "@/lib/desk/api";
 import { requireDeskGate } from "@/lib/desk/gate";
+import { env } from "@/lib/env";
 import { fetchEventIcons } from "@/lib/event-icons";
 import { reportError } from "@/lib/report-error";
 
@@ -18,10 +20,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 export default async function EditDraftPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  /** `copy` only adds a sentence; it changes nothing that is saved. */
+  searchParams: Promise<{ copy?: string | string[] }>;
 }) {
   const { id } = await params;
+  const { copy } = await searchParams;
   if (!UUID.test(id)) notFound();
   const gate = await requireDeskGate(`/desk/alerts/${id}/edit`);
   if (gate.status === "refused" || !gate.permissions.edit) {
@@ -64,11 +70,13 @@ export default async function EditDraftPage({
   }
   return (
     <GmsCatalogueProvider catalogue={catalogue}>
+      {copy === "1" ? <CopyNotice status={alert.status} /> : null}
       <AlertEditor
         alert={alert}
         catalogs={catalogs}
         eventTerms={eventTerms}
         mode="edit"
+        publicHost={new URL(env.GMS_SITE_URL).host}
       />
     </GmsCatalogueProvider>
   );

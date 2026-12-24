@@ -1,6 +1,10 @@
 import { PageHeader } from "@/components/page-header";
 import { PublishedProducts } from "@/components/pages/published-products";
-export const metadata = { title: "Marine forecast" };
+export const metadata = {
+  title: "Marine forecast",
+  description:
+    "Grenada's official marine forecast: wind, seas, swell and advice for boats, issued every day.",
+};
 export const dynamic = "force-dynamic";
 export default function MarineForecastPage() {
   return (

@@ -15,7 +15,7 @@ export function TransactionSummaryCard({
   href,
 }: TransactionSummaryCardProps) {
   return (
-    <div className="from-gm-blue to-gm-navy rounded-2xl bg-gradient-to-br p-5 text-white sm:p-6">
+    <div className="from-gm-blue-ink to-gm-navy rounded-2xl bg-gradient-to-br p-5 text-white sm:p-6">
       <div className="mb-2">
         <h3 className="text-base font-bold tracking-wide uppercase sm:text-lg">
           {title}

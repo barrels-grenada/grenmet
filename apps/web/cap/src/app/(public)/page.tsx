@@ -67,9 +67,9 @@ export default async function HomePage() {
 
           {actual.length === 0 ? (
             <p className="text-body text-gm-text-secondary">
-              {later.length === 0
+              {later.every((view) => view.level === "all-clear")
                 ? "There are no weather alerts in effect for Grenada, Carriacou and Petite Martinique at the time shown above."
-                : "No alert is in effect yet at the time shown above. Read now where and when it starts."}
+                : "Read below where and when it starts."}
             </p>
           ) : (
             <ul className="space-y-4">

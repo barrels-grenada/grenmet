@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { InvestigationPublic } from "../models/InvestigationPublic.js";
 import type { InvestigationReturn } from "../models/InvestigationReturn.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -21,7 +22,7 @@ type CasesReturnInvestigationResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": CaseConflictPublic;
   "422": ValidationErrorResponse;
 };
 

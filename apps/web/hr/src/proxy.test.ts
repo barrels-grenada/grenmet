@@ -33,6 +33,24 @@ describe("proxy", () => {
     expect(proxy(request("/", "hr_session=abc")).status).toBe(200);
   });
 
+  it("refuses a large form everywhere but on the two upload pages", () => {
+    const post = (path: string, megabytes: number) =>
+      proxy(
+        new NextRequest(`http://localhost:3016${path}`, {
+          headers: {
+            "content-length": String(megabytes * 1024 * 1024),
+            cookie: "hr_session=abc",
+          },
+          method: "POST",
+        })
+      ).status;
+    expect(post("/gaa/read-and-sign/new", 8)).toBe(200);
+    expect(post("/gaa/read-and-sign/new", 10)).toBe(413);
+    expect(post("/gaa/training/requirements", 1)).toBe(200);
+    expect(post("/gaa/training/requirements", 3)).toBe(413);
+    expect(post("/signin", 3)).toBe(413);
+  });
+
   it("does not treat the API paths as public", () => {
     expect(isPublicPath("/api/v1/hr/me/organisations")).toBe(false);
   });

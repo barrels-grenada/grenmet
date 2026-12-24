@@ -12,6 +12,7 @@ export const STATIC_ROUTES = [
   "/airports/lauriston",
   "/airports/pearls",
   "/contact",
+  "/requests",
   "/privacy",
 ] as const;
 

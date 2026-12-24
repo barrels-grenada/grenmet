@@ -27,6 +27,13 @@ describe("contentToArticle", () => {
     expect(contentToArticle(draftish).published).toBe("29 October 2026");
   });
 
+  it("takes the formatted text, and the plain text from an older feed", () => {
+    expect(
+      contentToArticle({ ...post, bodyMarkdown: "**Full** text." }).body
+    ).toBe("**Full** text.");
+    expect(contentToArticle(post).body).toBe("Full text.");
+  });
+
   it("carries the article's own text through", () => {
     const article = contentToArticle(post);
     expect(article.title).toBe("Showers ease");

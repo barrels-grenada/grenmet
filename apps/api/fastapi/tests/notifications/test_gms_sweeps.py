@@ -13,9 +13,10 @@ from datetime import UTC, date, datetime, timedelta
 from typing import cast
 
 import pytest
-from sqlalchemy import event, select, text
+from sqlalchemy import delete, event, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import telemetry
 from src.auth.models import RoleAssignmentScope, User
 from src.baseline import product_access
 from src.baseline.models import ApprovalPolicy
@@ -35,7 +36,12 @@ from src.hr.roster.models import (
     ShiftCategory,
 )
 from src.notifications import gms, gms_sweeps
-from src.notifications.models import Notification
+from src.notifications.models import (
+    Notification,
+    NotificationDelivery,
+    NotificationPreference,
+    NotificationSetting,
+)
 from src.utils.datetime import utc_now
 from src.worker.config import worker_settings
 from src.wxproducts import gms_sweeps as wxproducts_sweeps
@@ -48,6 +54,8 @@ from tests.factories import (
     make_role_with_permission,
     make_user,
 )
+
+PUBLISH_KEY = "wxproducts.products.publish"
 
 # 11:20 UTC is 07:20 in Grenada (UTC-4): the morning forecast is 20 minutes late.
 LATE_MORNING = datetime(2026, 10, 23, 11, 20, tzinfo=UTC)
@@ -90,10 +98,14 @@ async def sources(db_async: AsyncSession) -> AsyncGenerator[AsyncSession]:
         await db_async.commit()
 
 
-async def _staff(db: AsyncSession) -> User:
+async def _staff(db: AsyncSession, *, can_publish: bool = True) -> User:
+    """A GMS employee; by default one who may publish products (the key the overdue notice needs)."""
     user = await make_user(db)
     await make_department(db, "gms")
     await make_employee(db, user=user, department_id="gms")
+    if can_publish:
+        role, _ = await make_role_with_permission(db, PUBLISH_KEY)
+        await assign_role(db, user=user, role=role, scope=RoleAssignmentScope.ALL)
     return user
 
 
@@ -337,6 +349,72 @@ async def test_only_people_allowed_to_author_marine_are_paged_for_it(
     assert "marine-forecast" in asked  # duty_forecasters asked about the marine kind
     assert await _told(sources, morning_only, gms.FORECAST_OVERDUE) == []
     assert len(await _told(sources, marine_author, gms.FORECAST_OVERDUE)) == 1
+
+
+async def test_the_overdue_notice_goes_to_people_who_can_publish_it(
+    sources: AsyncSession,
+) -> None:
+    # Everyone may author (autouse fixture); only the key decides here.
+    on_duty_without_key = await _staff(sources, can_publish=False)
+    off_duty_with_key = await _staff(sources)
+    superuser = await _staff(sources, can_publish=False)
+    superuser.is_superuser = True
+    sources.add(superuser)
+    await sources.commit()
+    await _on_roster(
+        sources, on_duty_without_key, LATE_MORNING.date(), "06:00", "14:00"
+    )
+
+    told = await gms.duty_forecasters(sources, "morning", now=LATE_MORNING)
+
+    assert off_duty_with_key.id in told
+    assert superuser.id in told  # a superuser passes require_permission
+    assert on_duty_without_key.id not in told
+
+
+async def test_the_overdue_notice_falls_back_when_nobody_can_publish(
+    sources: AsyncSession,
+) -> None:
+    nobody_publishes = await _staff(sources, can_publish=False)
+    reviewer = await _holder(sources, "eregister.qc")
+
+    told = await gms.duty_forecasters(sources, "morning", now=LATE_MORNING)
+
+    assert told == {reviewer.id}
+    assert nobody_publishes.id not in told
+
+
+@pytest.mark.parametrize(
+    ("kind", "area"),
+    [
+        ("morning", "gms.forecast_overdue.morning"),
+        ("marine-forecast", "gms.forecast_overdue.marine_forecast"),
+    ],
+)
+async def test_a_department_only_publish_grant_is_not_told_and_nobody_logs_once(
+    sources: AsyncSession, caplog: pytest.LogCaptureFixture, kind: str, area: str
+) -> None:
+    gms._warned_kinds.clear()
+    staff = await _staff(sources, can_publish=False)
+    role, _ = await make_role_with_permission(sources, PUBLISH_KEY)
+    await assign_role(
+        sources,
+        user=staff,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id="gms",
+    )
+
+    with caplog.at_level("WARNING", logger="src.notifications.gms"):
+        told = await gms.duty_forecasters(sources, kind, now=LATE_MORNING)
+        await gms.duty_forecasters(sources, kind, now=LATE_MORNING)
+
+    assert told == set()  # the route would refuse a department-only key
+    warnings = [r for r in caplog.records if "Nobody can publish" in r.message]
+    assert len(warnings) == 1  # not repeated by the next sweep
+    assert warnings[0].area == area
+    assert telemetry._log_field_allowed("area", area)  # it reaches Sentry
+    assert str(staff.id) not in warnings[0].getMessage()
 
 
 async def test_duty_forecasters_is_asked_about_the_marine_kind(
@@ -784,7 +862,352 @@ async def test_new_nhc_product_tells_gms_staff_once(sources: AsyncSession) -> No
     assert told.body == "tropical-outlook was collected."
 
 
+async def test_nhc_products_send_one_email_per_sweep_with_bell_off(
+    sources: AsyncSession,
+) -> None:
+    staff = await _staff(sources)
+    sources.add(
+        NotificationPreference(
+            user_id=staff.id,
+            event_key=gms.NHC_PRODUCT,
+            bell_enabled=False,
+            email_enabled=True,
+        )
+    )
+    now = datetime.now(UTC)
+    download = text(
+        "INSERT INTO archive_nhc_events VALUES (:id, :product, 'downloaded', :now)"
+    )
+    products = ["outlook", "discussion", "advisory", "track", "wind"]
+    await sources.execute(
+        download,
+        [
+            {"id": str(index), "product": product, "now": now}
+            for index, product in enumerate(products)
+        ],
+    )
+    await sources.commit()
+    emails = (
+        select(Notification)
+        .join(NotificationDelivery)
+        .where(
+            Notification.recipient_user_id == staff.id,
+            Notification.event_key == gms.NHC_PRODUCT,
+        )
+    )
+
+    await wxwatch_sweeps.nhc_products(sources, sources, now)
+    await sources.commit()
+    notice = (await sources.scalars(emails)).one()
+    assert not notice.in_bell
+    assert notice.repeat_count == 5
+    assert all(product in notice.body for product in products)
+    assert notice.link_path == "/wxproducts/nhc"
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 0
+
+    later = now + timedelta(minutes=5)
+    await sources.execute(download, {"id": "5", "product": "rainfall", "now": later})
+    await wxwatch_sweeps.nhc_products(sources, sources, later)
+    await sources.commit()
+    later_emails = emails.where(Notification.id != notice.id)
+    next_notice = (await sources.scalars(later_emails)).one()
+    assert next_notice.body == "rainfall was collected."
+
+
+async def test_a_long_nhc_list_counts_what_it_cannot_name(
+    sources: AsyncSession,
+) -> None:
+    staff = await _staff(sources)
+    now = datetime.now(UTC)
+    products = [f"al012026-forecastGraphics-product-{n:02}" for n in range(50)]
+    await sources.execute(
+        text(
+            "INSERT INTO archive_nhc_events"
+            " VALUES (:product, :product, 'downloaded', :now)"
+        ),
+        [{"product": product, "now": now} for product in products],
+    )
+    await sources.commit()
+
+    await wxwatch_sweeps.nhc_products(sources, sources, now)
+    await sources.commit()
+
+    (told,) = await _told(sources, staff, gms.NHC_PRODUCT)
+    named = [product for product in products if product in told.body]
+    assert told.body.endswith(f" and {50 - len(named)} more were collected.")
+    assert told.repeat_count == 50
+
+
+async def test_announced_nhc_products_do_not_hide_later_ones(
+    sources: AsyncSession,
+) -> None:
+    await _staff(sources)
+    now = datetime.now(UTC)
+    download = text(
+        "INSERT INTO archive_nhc_events VALUES (:id, :id, 'downloaded', :at)"
+    )
+    earlier = now - timedelta(minutes=10)
+    await sources.execute(
+        download, [{"id": f"fixed-{n:02}", "at": earlier} for n in range(50)]
+    )
+    await sources.commit()
+    await wxwatch_sweeps.nhc_products(sources, sources, now)
+    await sources.commit()
+
+    await sources.execute(download, {"id": "storm-track", "at": now})
+    await sources.commit()
+
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 1
+
+
+async def _nhc_until_quiet(sources: AsyncSession, now: datetime) -> int:
+    """Run the NHC sweep as the job would, every 5 minutes, until it tells nothing."""
+    total = 0
+    for run in range(100):
+        # The clock moves five minutes per run, as the cron does.
+        told = await wxwatch_sweeps.nhc_products(
+            sources, sources, now + timedelta(minutes=5 * run)
+        )
+        await sources.commit()
+        if not told:
+            return total
+        total += told
+    raise AssertionError("the NHC sweep never settled")
+
+
+async def test_a_backlog_of_nhc_products_is_told_in_small_runs_exactly_once(
+    sources: AsyncSession,
+) -> None:
+    staff = await _staff(sources)
+    now = datetime.now(UTC)
+    count = wxwatch_sweeps.NHC_MAX_ROWS * 2 + 7
+    await sources.execute(
+        text("INSERT INTO archive_nhc_events VALUES (:id, :id, 'downloaded', :at)"),
+        [{"id": f"p-{n:03}", "at": now - timedelta(minutes=n)} for n in range(count)],
+    )
+    await sources.commit()
+
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == (
+        wxwatch_sweeps.NHC_MAX_ROWS
+    )  # one run never takes more than the cap
+    await sources.commit()
+    assert await _nhc_until_quiet(sources, now) == count - wxwatch_sweeps.NHC_MAX_ROWS
+
+    # Products of one kind group into one notice; its repeat count is how many.
+    told = await _told(sources, staff, gms.NHC_PRODUCT)
+    assert sum(notice.repeat_count for notice in told) == count
+    assert await _nhc_until_quiet(sources, now) == 0
+
+
+async def test_snoozed_nhc_products_do_not_take_up_the_places(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.notifications.models import NotificationSnooze
+
+    await _staff(sources)
+    monkeypatch.setattr(wxwatch_sweeps, "NHC_MAX_ROWS", 2)
+    # The real archive keys its products by uuid; the snooze stores text.
+    await sources.execute(
+        text("ALTER TABLE archive_nhc_events ALTER COLUMN id TYPE uuid USING id::uuid")
+    )
+    now = datetime.now(UTC)
+    snoozed = [str(uuid.uuid4()) for _ in range(2)]
+    opened = [str(uuid.uuid4()) for _ in range(2)]
+    await sources.execute(
+        text(
+            "INSERT INTO archive_nhc_events VALUES"
+            " (cast(:id as uuid), :id, 'downloaded', :at)"
+        ),
+        [
+            {"id": snoozed[0], "at": now - timedelta(minutes=30)},
+            {"id": snoozed[1], "at": now - timedelta(minutes=29)},
+            {"id": opened[0], "at": now - timedelta(minutes=2)},
+            {"id": opened[1], "at": now - timedelta(minutes=1)},
+        ],
+    )
+    for entity in snoozed:
+        sources.add(
+            NotificationSnooze(
+                organisation_id=gms.organisation_id(),
+                event_key=gms.NHC_PRODUCT,
+                entity_type="nhc_event",
+                entity_id=entity,
+                until=utc_now() + timedelta(hours=1),
+            )
+        )
+    await sources.commit()
+
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 2
+    await sources.commit()
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 0
+
+
+async def test_announced_nhc_products_cost_one_query_not_one_each(
+    sources: AsyncSession,
+) -> None:
+    await _staff(sources)
+    now = datetime.now(UTC)
+    download = text(
+        "INSERT INTO archive_nhc_events VALUES (:id, :id, 'downloaded', :at)"
+    )
+    earlier = now - timedelta(hours=2)
+    await sources.execute(
+        download, [{"id": f"old-{n:03}", "at": earlier} for n in range(490)]
+    )
+    await sources.commit()
+    assert await _nhc_until_quiet(sources, now) == 490
+    await sources.execute(download, [{"id": f"new-{n}", "at": now} for n in range(10)])
+    await sources.commit()
+
+    statements: list[str] = []
+
+    def record(*args: object) -> None:
+        statements.append(str(args[2]))
+
+    engine = (await sources.connection()).sync_engine
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 10
+        await sources.commit()
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    # A few for each of the ten new products; 490 old ones would add thousands.
+    assert len(statements) < 150
+
+
+async def test_the_nhc_sweep_runs_after_the_others(sources: AsyncSession) -> None:
+    ran: list[str] = []
+
+    def sweep(module: str) -> gms_sweeps.Sweep:
+        async def run(_session: AsyncSession, _now: datetime | None) -> int:
+            ran.append(module)
+            return 0
+
+        run.__module__ = module
+        return run
+
+    modules = ["src.wxwatch.gms_sweeps", "src.cap.gms_sweeps", "src.wxproducts.x"]
+    await gms_sweeps.run(sources, [sweep(module) for module in modules])
+
+    assert ran == [modules[1], modules[2], modules[0]]
+
+
+@pytest.fixture
+async def nhc_role_holder(db_async: AsyncSession) -> AsyncGenerator[tuple[User, str]]:
+    """Someone who hears of NHC products by role alone, and that role's name."""
+    role, _ = await make_role_with_permission(db_async)
+    person = await make_user(db_async)
+    await assign_role(db_async, user=person, role=role, scope=RoleAssignmentScope.ALL)
+    setting = NotificationSetting(
+        organisation_id=gms.organisation_id(),
+        event_key=gms.NHC_PRODUCT,
+        recipient_roles=[role.name],
+    )
+    db_async.add(setting)
+    await db_async.commit()
+    try:
+        yield person, role.name
+    finally:
+        await db_async.rollback()
+        await db_async.execute(
+            delete(NotificationSetting).where(
+                NotificationSetting.event_key == gms.NHC_PRODUCT
+            )
+        )
+        await db_async.commit()
+
+
+@pytest.mark.usefixtures("nhc_role_holder")
+async def test_an_nhc_product_is_announced_once_everyone_was_told(
+    sources: AsyncSession,
+) -> None:
+    await _staff(sources)
+    now = datetime.now(UTC)
+    await sources.execute(
+        text(
+            "INSERT INTO archive_nhc_events VALUES ('e1', 'outlook', 'downloaded', :now)"
+        ),
+        {"now": now},
+    )
+    await sources.commit()
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 2
+    await sources.commit()
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 0
+
+    newcomer = await _staff(sources)
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 1
+    await sources.commit()
+
+    (told,) = await _told(sources, newcomer, gms.NHC_PRODUCT)
+    assert told.entity_id == "e1"
+
+
+async def test_an_audience_named_by_role_does_not_crowd_out_later_products(
+    sources: AsyncSession,
+    nhc_role_holder: tuple[User, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    person, _ = nhc_role_holder
+    monkeypatch.setattr(wxwatch_sweeps, "NHC_MAX_ROWS", 1)
+    now = datetime.now(UTC)
+    await sources.execute(
+        text("INSERT INTO archive_nhc_events VALUES (:id, :id, 'downloaded', :at)"),
+        [
+            {"id": "first", "at": now - timedelta(minutes=10)},
+            {"id": "second", "at": now},
+        ],
+    )
+    await sources.commit()
+
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 1
+    await sources.commit()
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 1
+    await sources.commit()
+
+    told = await _told(sources, person, gms.NHC_PRODUCT)
+    assert {notice.entity_id for notice in told} >= {"second"}
+
+
 # ── Runner ───────────────────────────────────────────────────────────────────
+
+
+async def test_first_weather_sweep_only_notifies_for_today_and_three_hours(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.database import async_session_factory
+
+    staff = await _staff(sources)
+    # Already tomorrow in UTC, still 21:00 on the 23rd in Grenada.
+    now = datetime(2026, 10, 24, 1, tzinfo=UTC)
+    await _publish(sources, "evening", "2026-10-22T18:00")
+    since = now - timedelta(hours=3)
+    await sources.execute(
+        text(
+            "INSERT INTO archive_nhc_events VALUES"
+            " ('old', 'outlook', 'downloaded', :old),"
+            " ('recent', 'outlook', 'downloaded', :since),"
+            " ('future', 'outlook', 'downloaded', :future)"
+        ),
+        {
+            "old": since - timedelta(seconds=1),
+            "since": since,
+            "future": now + timedelta(seconds=1),
+        },
+    )
+    await sources.commit()
+    for module in ("wxproducts", "wxwatch"):
+        monkeypatch.setattr(
+            f"src.{module}.database.create_session", async_session_factory
+        )
+    sweeps = [wxproducts_sweeps.run, wxwatch_sweeps.run]
+    assert await gms_sweeps.run(sources, sweeps, now) == 2
+    (forecast,) = await _told(sources, staff, gms.FORECAST_OVERDUE)
+    assert forecast.entity_id == "evening:2026-10-23"
+    (product,) = await _told(sources, staff, gms.NHC_PRODUCT)
+    assert product.entity_id == "recent"
+    assert product.repeat_count == 1
+    assert await gms_sweeps.run(sources, sweeps, now) == 0
 
 
 class _Broken:
@@ -880,6 +1303,19 @@ async def test_failed_sends_are_told_without_an_eregister_database(
     monkeypatch.setattr(register_database, "create_session", lambda: None)
 
     assert await eregister_sweeps.run(sources) == 1
+    assert len(await _told(sources, sender, gms.SEND_FAILED)) == 1
+
+
+async def test_missing_deployed_register_fails_after_sending_failure_alerts(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.config import settings
+
+    sender = await _failed_wis2_send(sources)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr("src.eregister.database.create_session", lambda: None)
+    with pytest.raises(RuntimeError, match="EREGISTER_DATABASE_URL"):
+        await gms_sweeps.run(sources, [eregister_sweeps.run])
     assert len(await _told(sources, sender, gms.SEND_FAILED)) == 1
 
 

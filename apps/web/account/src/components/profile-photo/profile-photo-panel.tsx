@@ -17,7 +17,7 @@ import {
   FieldLabel,
 } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import type { ChangeEvent } from "react";
 import { useId, useState } from "react";
@@ -31,6 +31,7 @@ import {
   profilePhotoType,
 } from "@/lib/profile-photo-rules";
 import { profilePhotoSrc } from "@/lib/profile-photo-src";
+import { createPanelQueryClient } from "@/lib/query-client";
 
 // The browser calls /api/v1/* on this host; the proxy adds the session token.
 ensureSameOriginApiClient();
@@ -198,7 +199,7 @@ function PhotoPanel({ email, initialPhoto, name }: ProfilePhotoPanelProps) {
 
 /** The panel owns its client cache: only mutations and their results use it (no polling). */
 export function ProfilePhotoPanel(props: ProfilePhotoPanelProps) {
-  const [client] = useState(() => new QueryClient());
+  const [client] = useState(createPanelQueryClient);
   return (
     <QueryClientProvider client={client}>
       <PhotoPanel {...props} />

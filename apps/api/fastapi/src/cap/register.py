@@ -1,7 +1,5 @@
 """What the cap module adds to the app (ADR-0031 manifest).
 
-Routers and permission keys so far (#2873): its models and registrations
-are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
@@ -12,6 +10,8 @@ PUBLISHER = "cap"
 
 DOMAIN = Domain(
     name="cap",
+    schemas=("cap",),
+    model_modules=("src.cap.models",),
     events=(
         EventDef("cap.alert_issued", "src.cap.events:AlertEvent"),
         EventDef("cap.alert_updated", "src.cap.events:AlertEvent"),

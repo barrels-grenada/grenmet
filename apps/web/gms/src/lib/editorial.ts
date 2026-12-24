@@ -60,6 +60,6 @@ export function contentToArticle(content: PublishedContent): WeatherArticle {
       year: "numeric",
     }),
     href: contentHref(content),
-    body: content.body,
+    body: content.bodyMarkdown ?? content.body,
   };
 }

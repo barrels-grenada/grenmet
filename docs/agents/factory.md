@@ -28,8 +28,8 @@ flowchart LR
   B --> P[PR into dev, marked ready]
   P --> R[Fresh-context review + security-reviewer pass]
   R -->|finding| B
-  R -->|clean| G[review-gate.mjs: Security review line on risk:high and agent-rules PRs]
-  G -->|enforcement files: hooks, settings, .github, package.json, scripts/agents| OM[Owner merges]
+  R -->|clean| G[review-gate.mjs: Security review line on risk:high, agent-rules and sensitive PRs]
+  G -->|enforcement files: hooks, settings, .codex, rulesets, CODEOWNERS| OM[Owner merges]
   G -->|everything else| Q[Merge queue: full CI on dev + PR]
   OM --> Q
   Q -->|red| B

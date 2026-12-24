@@ -1,6 +1,9 @@
 """Storage service tests — config gating + local presigned-URL signing (no network)."""
 
+from typing import Any
+
 import pytest
+from botocore.exceptions import ClientError
 
 from src.storage.config import StorageConfig
 from src.storage.service import StorageNotConfiguredError, StorageService
@@ -112,3 +115,25 @@ def test_the_client_limits_connecting_waiting_and_attempts() -> None:
     assert config.retries["mode"] == "standard"
     # botocore's "max_attempts" counts retries only; the total includes the first try.
     assert config.retries["total_max_attempts"] == 3
+
+
+class _Raising:
+    def __init__(self, code: str) -> None:
+        self.code = code
+
+    def get_object(self, **_kwargs: Any) -> Any:
+        raise ClientError({"Error": {"Code": self.code}}, "GetObject")
+
+
+@pytest.mark.parametrize("code", ["404", "NoSuchKey", "NotFound"])
+def test_get_object_says_none_for_an_absent_key(code: str) -> None:
+    service = _configured()
+    service._client = _Raising(code)
+    assert service.get_object("k") is None
+
+
+def test_get_object_still_raises_for_any_other_storage_error() -> None:
+    service = _configured()
+    service._client = _Raising("InternalError")
+    with pytest.raises(Exception, match="GetObject"):
+        service.get_object("k")

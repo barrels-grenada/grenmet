@@ -3,6 +3,13 @@
  * Do not edit manually.
  */
 
+/**
+ * @description Submit or approve.
+ */
 export type CapAlertAction = {
   note?: string | null;
+  /**
+   * @description The `content_version` that was read with the warning. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared.
+   */
+  expected_content_version?: string | null;
 };

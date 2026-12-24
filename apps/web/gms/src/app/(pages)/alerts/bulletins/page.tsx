@@ -4,7 +4,11 @@ import {
   PublishedProducts,
   WARNINGS_ELSEWHERE,
 } from "@/components/pages/published-products";
-export const metadata = { title: "GMS alerts" };
+export const metadata = {
+  title: "GMS alerts",
+  description:
+    "Alerts issued by the Grenada Meteorological Service, by hazard.",
+};
 export const dynamic = "force-dynamic";
 export default function BulletinProductsPage() {
   return (

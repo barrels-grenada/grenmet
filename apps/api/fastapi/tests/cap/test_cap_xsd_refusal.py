@@ -424,7 +424,7 @@ async def test_feed_imports_a_non_conforming_entry_flagged_and_keeps_going(
         links[1]: _ENTRY_XML.replace(b"FEED-001", b"FEED-GOOD"),
     }
     async with httpx.AsyncClient(transport=_feed_handler(links, bodies)) as client:
-        result = await cap_service.ingest_feed(
+        result = await cap_service.import_feed(
             session=db_async, feed=row, system_user=su, http_client=client
         )
 
@@ -471,7 +471,7 @@ async def test_a_feed_entry_with_a_dtd_is_still_skipped(
     async with httpx.AsyncClient(
         transport=_feed_handler(links, {links[0]: _DTD_XML})
     ) as client:
-        result = await cap_service.ingest_feed(
+        result = await cap_service.import_feed(
             session=db_async, feed=row, system_user=su, http_client=client
         )
 

@@ -74,8 +74,8 @@ class PermissionDef:
     * ``risk``: ``elevated`` keys need two-step sign-in from their holders;
       ``privileged`` keys are ``elevated`` and, from slice S6, also need a step-up
       at the moment of use. ``auth.privileged_mfa`` derives its list from this.
-    * ``grant_only``: never part of the implicit owner/admin set (ADR-0069). The
-      resolver does not read it before slice S5; no key sets it yet.
+    * ``grant_only``: never part of the implicit owner/admin set (ADR-0069). A named
+      grant is required even when the organisation holds the entitlement.
     * ``audit_reads``: each read through the key writes an audit row (slice S7);
       only ``hr.staff.read`` sets it so far (#3899), written by its routes, not generically.
     """

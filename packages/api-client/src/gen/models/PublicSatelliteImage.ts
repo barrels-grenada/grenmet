@@ -4,7 +4,7 @@
  */
 
 /**
- * @description One ingested GOES image, with only fields that are safe to publish.
+ * @description One ingested public picture, with only fields that are safe to publish.
  */
 export type PublicSatelliteImage = {
   id: number;

@@ -7,7 +7,6 @@ import {
   CANCEL_ALERT_BUTTON,
   CANCEL_REASON,
   CANCELLED_MESSAGE,
-  CHECKED_TICK,
   CONFIRM_CANCEL_BUTTON,
   CONFIRM_PUBLISH_BUTTON,
   DESK_ERROR,
@@ -129,8 +128,9 @@ function deskCall(
  * Where the warning stands once no call from the closed page can still be
  * running: a call that had already left may publish some seconds later, so an
  * unpublished answer is read again until the time is up. The poll only waits: a
- * read that fails there is tried again. The answer is the read after it, which
- * must succeed and name a state, so an unread warning never passes as a draft.
+ * read that fails there is tried again. The answer is the read after it, made
+ * once more when it fails. Empty when the warning could not be read: that never
+ * passes as a draft, and the caller cancels.
  */
 async function settledState(page: Page, alertId: string): Promise<string> {
   const read = () => deskCall(page, "GET", `/cap/alerts/${alertId}`);
@@ -146,12 +146,12 @@ async function settledState(page: Page, alertId: string): Promise<string> {
     .toBe(true)
     // Not final when the time is up: the read below decides.
     .catch(() => undefined);
-  const last = await read();
-  expect(
-    last.ok && last.state !== "",
-    "the exercise warning could not be read"
-  ).toBe(true);
-  return last.state;
+  const stateNow = () =>
+    read().then(
+      ({ ok, state }) => (ok ? state : ""),
+      () => ""
+    );
+  return (await stateNow()) || (await stateNow());
 }
 
 test.describe("CAP desk, warning cycle", {
@@ -160,8 +160,9 @@ test.describe("CAP desk, warning cycle", {
   test.afterEach(
     async ({ browser, cloudflareAccess, page: journeyPage, stagingDomain }) => {
       // Closed first: "Approve and publish" makes its calls from the page, so an
-      // open page could still publish after the check below.
-      await journeyPage.close();
+      // open page could still publish after the check below. A close that fails
+      // must not skip the cancel.
+      await journeyPage.close().catch(() => undefined);
       const { alertId, session } = run;
       run.alertId = "";
       run.session = undefined;
@@ -178,7 +179,8 @@ test.describe("CAP desk, warning cycle", {
         await page.goto(host(stagingDomain, "cap", "/desk"));
         const state = await settledState(page, alertId);
         // A draft that never reached publication needs no cancel and is harmless.
-        if (state !== "PUBLISHED") return;
+        // A warning that could not be read may be public, so it is cancelled too.
+        if (state && state !== "PUBLISHED") return;
         const outcome = await deskCall(
           page,
           "POST",
@@ -189,7 +191,7 @@ test.describe("CAP desk, warning cycle", {
         );
         expect(
           outcome.ok,
-          "a published exercise warning could not be cancelled"
+          "an exercise warning that may be public could not be cancelled"
         ).toBe(true);
       } finally {
         await context.close();
@@ -335,8 +337,8 @@ test.describe("CAP desk, warning cycle", {
 });
 
 /**
- * Publish as the author does: the check runs by itself, then one button, one
- * tick and one button take the draft through review, approval and publishing.
+ * Publish as the author does: the check runs by itself, then two buttons take the
+ * draft through review, approval and publishing. Practice has no tick.
  * The button stays off until the check has passed. This journey and the desk
  * page it reads reach staging together, in one pull request: it does not know
  * the older page with its Validate button.
@@ -349,7 +351,6 @@ async function approveAndPublish(page: Page): Promise<void> {
   const dialog = page.getByRole("alertdialog");
   // Hard stop: the dialog itself must say this is a drill.
   await expect(dialog.getByText(PRACTICE_NOTICE)).toBeVisible();
-  await dialog.getByLabel(CHECKED_TICK).check();
   await dialog.getByRole("button", { name: CONFIRM_PUBLISH_BUTTON }).click();
   // One press makes a read and three calls, the last of which publishes.
   await expect(page.getByText(PUBLISHED_MESSAGE, { exact: true })).toBeVisible({

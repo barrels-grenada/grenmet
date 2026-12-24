@@ -1,12 +1,12 @@
 import { DayPanel } from "@/components/home/day-panel";
 import type { TodayLink } from "@/components/home/hero-card";
-import { DayCard, NowCard } from "@/components/home/hero-card";
+import { DayCard, NowCard, shortDate } from "@/components/home/hero-card";
 import { ByTab, HeroSelectionProvider } from "@/components/home/hero-selection";
 import { NowPanel } from "@/components/home/now-card";
 import type { StripDay } from "@/components/home/sky-day-strip";
 import { isTonight, SkyDayStrip } from "@/components/home/sky-day-strip";
 import { UnitsToggle } from "@/components/units-toggle";
-import { clock12 } from "@/lib/clock";
+import { clock12, relativeDay } from "@/lib/clock";
 import {
   isOtherGrenadaDay,
   localDay,
@@ -34,6 +34,11 @@ const STATION_CODE = /^.*\((.+)\)$/u;
  * small text always sits on `bg-gm-scrim` (the gradient's light stop is under
  * AA for small type).
  */
+/** "5 p.m.", or "5:30 p.m.": the site's one clock, short enough for a tab. */
+function stripClock(iso: string): string {
+  return clock12(localTime(iso)).replace(":00 ", " ");
+}
+
 /**
  * The first tab's label and time. A reading older than two hours says
  * "Last" over its time (or its weekday from an earlier day), never "Now"
@@ -45,7 +50,7 @@ function stripTime(
 ): { label: "Now" | "Last"; time: string | null } {
   if (!observedAt) return { label: "Now", time: null };
   if (!isStale(observedAt, now)) {
-    return { label: "Now", time: localTime(observedAt) };
+    return { label: "Now", time: stripClock(observedAt) };
   }
   return {
     label: "Last",
@@ -53,7 +58,7 @@ function stripTime(
     // weekday, so a reading from weeks ago is not mistaken for today's.
     time: isOtherGrenadaDay(observedAt, now)
       ? `${localWeekday(observedAt)} ${localDay(observedAt)}`
-      : localTime(observedAt),
+      : stripClock(observedAt),
   };
 }
 
@@ -79,18 +84,25 @@ export function todayStatusLine(
 /**
  * The link under the Now card: today's forecast with its high, or after the
  * evening forecast, tonight with its low (owner, 10 Nov 2026). None without an
- * issued first day.
+ * issued first day. Before the 07:00 issue the first day can be yesterday: it
+ * then goes by its date, never as today.
  */
 export function todayLink(
   today: StripDay | undefined,
-  issued: boolean
+  issued: boolean,
+  now?: Date
 ): TodayLink | undefined {
   if (!(today && issued)) return undefined;
   const base = { href: today.href, sky: today.condition, slug: today.slug };
   if (today.tonight && today.low !== null) {
     return { ...base, low: today.low, tonight: true };
   }
-  return today.high === null ? undefined : { ...base, high: today.high };
+  if (today.high === null) return undefined;
+  const dayName =
+    relativeDay(today.slug, now) === "Today"
+      ? undefined
+      : shortDate(today.slug);
+  return { ...base, dayName, high: today.high };
 }
 
 export function SkyHero({
@@ -117,7 +129,10 @@ export function SkyHero({
   );
   const wanted = selected === "today" ? days[0]?.slug : selected;
   const index = days.findIndex((day) => day.slug === wanted);
-  const tab = days[index]?.slug ?? "now";
+  // A place without a station has nothing measured now: no Now tab, and today's
+  // forecast is what its page opens on.
+  const hasNow = location.station !== null;
+  const tab = days[index]?.slug ?? (hasNow ? "now" : days[0]?.slug) ?? "now";
   const station = location.station?.replace(STATION_CODE, "$1") ?? null;
   const nowHref = locationHref(location, "/");
   const current = weather.current;
@@ -125,20 +140,20 @@ export function SkyHero({
   const status = todayStatusLine(weather);
 
   // Every tab's content is rendered up front so switching tabs needs no server trip.
-  const cards: Record<string, React.ReactNode> = {
-    now: (
+  const cards: Record<string, React.ReactNode> = {};
+  const panels: Record<string, React.ReactNode> = {};
+  if (hasNow) {
+    cards.now = (
       <NowCard
         current={current}
         fallbackTemperature={weather.observation?.temperature ?? null}
         now={now}
         station={station}
-        today={todayLink(today, Boolean(weather.days[0]))}
+        today={todayLink(today, Boolean(weather.days[0]), now)}
       />
-    ),
-  };
-  const panels: Record<string, React.ReactNode> = {
-    now: <NowPanel weather={weather} />,
-  };
+    );
+    panels.now = <NowPanel weather={weather} />;
+  }
   days.forEach((day, dayIndex) => {
     const issued = weather.days[dayIndex];
     if (!issued) return;
@@ -165,46 +180,52 @@ export function SkyHero({
         aria-labelledby="sky-hero-title"
         className="bg-gm-gradient-sky text-gm-text-inverse"
       >
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-2 px-4 pt-2 pb-4 sm:px-6 lg:gap-2.5 lg:pt-3 lg:pb-6 xl:px-8">
+        <div className="ui-column grid grid-cols-1 gap-2 pt-2 pb-2 sm:pt-2 sm:pb-4 lg:gap-3 lg:pt-3 lg:pb-6">
           {/* The place is shown in the card; the heading is for screen readers. */}
           <h1 className="sr-only" id="sky-hero-title">
             {station
               ? `${location.name} weather, ${station}`
               : `${location.name} weather`}
           </h1>
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 sm:gap-y-1">
             {/* Brand line: large bold type, readable on the gradient. */}
-            <p className="font-gm-display text-heading-md leading-heading-md font-bold tracking-wide uppercase">
+            <p className="font-gm-heading text-heading-md leading-heading-md font-bold tracking-wide uppercase">
               Your spice weather
             </p>
             {switcher}
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-cols-[25rem_minmax(0,1fr)] lg:gap-2.5">
-            <div className="rounded-gm-card bg-gm-scrim px-4 py-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-cols-[25rem_minmax(0,1fr)] lg:gap-3">
+            <div className="rounded-gm-card bg-gm-scrim relative px-4 py-3 sm:py-3">
               {/* Units switch sits in the card's top corner on every tab: it
-                  is the card header's control, not part of the day's words. */}
-              <div className="-mt-2 -mr-2 flex justify-end">
+                  is the card header's control, not part of the day's words. On
+                  phones it lies over the corner, so it takes no row. */}
+              <div className="absolute top-0.5 right-1 sm:static sm:-mt-2 sm:-mr-2 sm:flex sm:justify-end">
                 <UnitsToggle />
               </div>
-              <ByTab fit panels={cards} />
+              <ByTab panels={cards} />
             </div>
-            <div className="grid min-w-0 content-start gap-2 lg:gap-2.5">
+            <div className="grid min-w-0 content-start gap-2 lg:gap-3">
               <SkyDayStrip
                 days={days}
-                now={{
-                  href: nowHref,
-                  sky: skyFromWords(
-                    current?.weather ??
-                      current?.extra.find((t) => t.label === "Cloud")?.value ??
-                      null
-                  ),
-                  temperature:
-                    current?.temperature ??
-                    weather.observation?.temperature ??
-                    null,
-                  ...stripTime(current?.observedAt ?? null, now),
-                }}
+                now={
+                  hasNow
+                    ? {
+                        href: nowHref,
+                        sky: skyFromWords(
+                          current?.weather ??
+                            current?.extra.find((t) => t.label === "Cloud")
+                              ?.value ??
+                            null
+                        ),
+                        temperature:
+                          current?.temperature ??
+                          weather.observation?.temperature ??
+                          null,
+                        ...stripTime(current?.observedAt ?? null, now),
+                      }
+                    : null
+                }
               />
               {status && (
                 <p
@@ -214,7 +235,7 @@ export function SkyHero({
                   {status}
                 </p>
               )}
-              <ByTab fit panels={panels} />
+              <ByTab panels={panels} />
             </div>
           </div>
 

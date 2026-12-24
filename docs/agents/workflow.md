@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-24
 
 The one home of the merge procedure, the review records, the file groups, the
 blast-radius gate and the hooks. Other docs link here and do not restate it.
@@ -265,6 +265,12 @@ one home for that schedule. Scheduled workflows run from the default branch,
 | `main` | Hourly at :17, 08:17 to 17:17, Monday to Friday (owner, 15 Dec 2026) | Yes         |
 | `dev`  | Same                                                                 | Same        |
 
+GitHub drops many of those slots, so a Cloudflare timer also starts the same
+workflow **every three hours at :17, day and night, every day** (since 24 Dec 2026;
+`docs/operations/staging-promotion-automation.md` → Cloudflare cron trigger).
+A start does nothing when `dev` is not ahead of `staging` or while a staging
+deploy or smoke is running.
+
 Check with `git show origin/main:.github/workflows/promote-staging.yml`
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).
 While it is on, agents never open, update or merge that PR by hand and never arm
@@ -280,12 +286,13 @@ valid only for the summary it replies to; owner decision 21 Dec 2026; `docs/scru
 | Group       | Files                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Who merges                                         |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | Ordinary    | everything not listed below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | the agent, under steps 0 to 5                      |
-| Agent rules | skills, role briefs and other `.claude/` or `.agents/` files not listed as enforcement, `docs/agents/`, the root `AGENTS.md`, guardrail tests (`scripts/guardrails/*.test.mjs`)                                                                                                                                                                                                                                                                                                                                                                                                                                    | the agent, after the security review line below    |
-| Enforcement | hooks, `.claude/settings.json`, `.codex/`, `.github/`, all of `infra/`, `.husky/`, `.devcontainer/`, `.mcp.json`, root `package.json`, workspace and lock files, `scripts/agents/`, `scripts/ci/`, `scripts/production/`, `scripts/ops/`, `scripts/monitoring/`, `scripts/verification/` (except `e2e-api.sh`, agent-merge with a security review on any change to its guards), guardrail scripts that are not tests; also `.gitleaks.toml`, `.vscode/`, `skills-lock.json`, `CODEOWNERS`, `.npmrc` and `.agents/` settings files; the one list is `.github/CODEOWNERS` (last matching line wins; a line without an owner leaves the path open), which `review-gate.mjs` and `land.mjs` read from the base branch | the owner, always; the hook also refuses an agent merge of the paths in its own `OWNER_ONLY_PATHS` |
+| Agent rules and sensitive files | skills, role briefs and other `.claude/` or `.agents/` files not listed as enforcement, `docs/agents/`, the root `AGENTS.md`, `.github/`, `infra/` (except `infra/github/` and `age-recipients.txt`), `.devcontainer/`, `.vscode/`, `.zed/`, `.gitleaks.toml`, root `package.json`, workspace and lock files, `.npmrc`, `skills-lock.json`, `scripts/agents/`, `scripts/ci/`, `scripts/production/`, `scripts/ops/` (except the files below), `scripts/monitoring/`, `scripts/guardrails/`, `scripts/verification/` (`e2e-api.sh` needs the review, the hook does not check its line) | the agent, after the security review line below (owner, 24 Dec 2026) |
+| Enforcement | the locks themselves: hooks (`.claude/hooks/`, `.husky/`), `.claude/settings.json`, `.codex/`, `.agents/` settings files, `scripts/agents/settings/`, `.mcp.json`, `infra/github/`, `CODEOWNERS`, `scripts/lib/newest-checks.mjs`, `scripts/agents/gh-as-app`, `scripts/agents/app-token.mjs`; and three lists: `infra/backups/age-recipients.txt`, `scripts/ops/accepted-journey-skips.json`, `scripts/ops/parked-journeys.json`; the one list is `.github/CODEOWNERS`, which `review-gate.mjs` and `land.mjs` read from the base branch | the owner, always; the hook also refuses an agent merge of the paths in its own `OWNER_ONLY_PATHS` |
 
 Agents never edit the hooks, `.claude/settings.json`, `.codex/` or
 `scripts/agents/settings/` (`protect-files.mjs` refuses it); they may prepare a
-proposal. Dependency bumps, Dependabot's included, go to the owner.
+proposal. A dependency bump, Dependabot's included, changes the lockfile, so it needs the
+security review line.
 `apps/api/fastapi/module-tiers.json` is ordinary but `risk:high`, and a tier
 may never loosen (`risk-tier.mjs`). `node scripts/agents/owner-queue.mjs` lists
 open owner-merge PRs with a merge order.

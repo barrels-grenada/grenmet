@@ -44,6 +44,25 @@ describe("ExerciseBanner", () => {
     expect(screen.getByText(NO_ACTION)).toBeVisible();
   });
 
+  it("does not hide a real warning that starts later behind a drill", () => {
+    const [flood] = warning("Flood / Heavy Rain", "Actual").alerts;
+    const result = {
+      ...feed(warning("Tsunami", "Exercise")),
+      later: [
+        {
+          ...flood,
+          group: "Flood / Heavy Rain",
+          starts: "2026-10-18T22:00:00Z",
+        },
+      ],
+    } as AlertsResult;
+    render(<ExerciseBanner result={result} />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "A real warning starts later. An exercise is also running."
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("keeps dark text on its yellow in the dark theme too", () => {
     render(<ExerciseBanner result={feed(warning("Tsunami", "Exercise"))} />);
     const banner = screen.getByRole("alert");

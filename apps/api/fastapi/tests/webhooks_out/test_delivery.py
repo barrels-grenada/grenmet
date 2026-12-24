@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import outbox, recipients
 from src.outbox import Outbox, OutboxStatus
 from src.utils.datetime import utc_now
 from src.utils.signing import verify_timestamped
@@ -22,6 +22,8 @@ from src.webhooks_out.models import (
 from src.webhooks_out.schemas import WebhookEndpointCreate
 from tests.email_payload import payload_html, payload_text
 from tests.webhooks_out.support import RECEIVER, Receiver, Resolver, setup_org
+
+pytestmark = pytest.mark.usefixtures("production_delivery")
 
 TOPIC = service.DELIVER_TOPIC
 BOOKING = {"booking_id": "bk_1", "status": "confirmed"}
@@ -124,6 +126,26 @@ async def test_emit_skips_unentitled_organisations_and_rejects_bad_input(
 
 
 # --- delivery ---------------------------------------------------------------------------
+
+
+async def test_held_delivery_never_counts_against_the_endpoint(
+    db_async: AsyncSession, receiver: Receiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin, org = await setup_org(db_async)
+    endpoint, _ = await _endpoint(db_async, admin, org)
+    await _emit(db_async, org)
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    assert await _drain(db_async) == 1
+    assert receiver.requests == []
+    [row] = await db_async.scalars(select(WebhookDelivery))
+    assert row.status == DeliveryStatus.DEAD.value
+    assert row.last_error == "Held: test environment"
+    assert row.next_attempt_at is None
+    assert row.attempts == 0
+    await db_async.refresh(endpoint)
+    assert endpoint.consecutive_failures == 0
+    [queued] = await _rows(db_async, TOPIC)
+    assert queued.status == OutboxStatus.DONE.value
 
 
 async def test_delivery_is_signed_pinned_and_clears_the_payload(

@@ -19,7 +19,7 @@ from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import outbox, recipients
 from src.content_distribution import meta_graph, service
 from src.content_distribution.config import (
     content_distribution_settings as settings,
@@ -38,6 +38,8 @@ from src.feature_flags import service as flag_service
 from src.feature_flags.models import FeatureFlag
 from src.outbox import Outbox
 from tests.naive_time import naive_utc
+
+pytestmark = pytest.mark.usefixtures("production_delivery")
 
 _URL = "/api/v1/content-distribution/internal/posts"
 _STAFF_URL = "/api/v1/content-distribution/admin/posts"
@@ -212,6 +214,25 @@ def _form(request: httpx.Request) -> dict[str, list[str]]:
 
 
 # --- The switch: flag and credentials ------------------------------------------
+
+
+async def test_live_post_is_held_outside_production(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    cms_secret: dict[str, str],
+    fake_meta: FakeMeta,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _switch_live_on(db_async)
+    await _intake_and_release(async_client, db_async, cms_secret, "held", ["facebook"])
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    assert await _drain(db_async, TOPIC_FB) == 1
+    assert fake_meta.requests == []
+    row = await _one(db_async, "held", "facebook")
+    assert row.status == "skipped"
+    assert row.reason == "Held: test environment"
+    assert row.external_id is None
+    assert await _outbox_status(db_async, "held", "facebook") == "done"
 
 
 async def test_flag_off_is_a_dry_run_that_says_why(

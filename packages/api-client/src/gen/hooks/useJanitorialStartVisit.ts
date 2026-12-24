@@ -53,7 +53,7 @@ export function janitorialStartVisitMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/janitorial/me/visits`
- * @description Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409). Retrying with the same idempotencyKey and label returns the first visit even after the window closes; the key with another label is 409.
+ * @description Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409). Retrying with the same idempotencyKey and label returns the first visit even after the window closes; the key with another label is 409. A scan that waited for signal sends scannedAt (with its offset): the shift is chosen by that time, the visit keeps the server's; older than 12 hours is 422.
  * @summary Start an area visit
  */
 export function useJanitorialStartVisit<TContext>(

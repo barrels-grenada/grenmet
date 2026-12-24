@@ -10,7 +10,7 @@ handed over in between.
 
 import uuid
 from collections.abc import Iterable, Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import NamedTuple
 
 import sqlalchemy as sa
@@ -21,7 +21,9 @@ from sqlalchemy.orm import defer
 from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.models import BaseModel, UtcDateTime
+from src.organisations.models import Membership, MembershipStatus
 from src.utils.datetime import utc_now
+from src.utils.timezones import GRENADA, utc_to_local
 
 from . import service
 from .exceptions import (
@@ -29,7 +31,14 @@ from .exceptions import (
     OpsLogForbiddenError,
     OpsLogHandoverNotFoundError,
 )
-from .models import OpsLog, OpsLogCategory, OpsLogComment, OpsLogEntry, OpsLogHandover
+from .models import (
+    OpsLog,
+    OpsLogCategory,
+    OpsLogComment,
+    OpsLogEntry,
+    OpsLogFollowUpPeriod,
+    OpsLogHandover,
+)
 from .schemas import (
     OpsLogHandoverCreate,
     OpsLogHandoverItem,
@@ -69,6 +78,12 @@ class StoredItem(BaseModel):
     closed_by_id: uuid.UUID | None
     updates: list[StoredUpdate]
     updates_omitted: int
+    #: From the action list (#1873); rows made before it have none.
+    owner_id: uuid.UUID | None = None
+    team: str | None = None
+    due_on: date | None = None
+    started_at: UtcDateTime | None = None
+    dropped_reason: str | None = None
 
 
 class Counts(BaseModel):
@@ -84,6 +99,21 @@ class Counts(BaseModel):
     private_closed_omitted: int
 
 
+async def _still_a_member(session: AsyncSession, entry: OpsLogEntry) -> bool:
+    """Whether the person named for the action is an active member today. An action
+    can be opened again long after they left or deleted their account."""
+    return (
+        await session.scalar(
+            select(Membership.id).where(
+                Membership.organisation_id == entry.organisation_id,
+                Membership.user_id == entry.follow_up_owner_id,
+                Membership.status == MembershipStatus.ACTIVE.value,
+            )
+        )
+        is not None
+    )
+
+
 async def set_follow_up(
     session: AsyncSession,
     *,
@@ -92,9 +122,11 @@ async def set_follow_up(
     user: User,
     can_read_private: bool,
     open_item: bool,
+    expected_updated_at: datetime | None = None,
 ) -> service.EntryView:
     """Mark an entry as an open item, or close it. Repeating a call changes
-    nothing. The entry's text is untouched, so every edit rule allows it."""
+    nothing; a repeated call that would undo what somebody did since is refused when
+    it says which version it was based on. The entry's text is untouched, so every edit rule allows it."""
     entry = await service.locked_entry(
         session,
         organisation_id=organisation_id,
@@ -106,14 +138,33 @@ async def set_follow_up(
     )
     is_open = entry.follow_up_at is not None and entry.follow_up_closed_at is None
     if open_item and not is_open:
+        service.require_version(entry, expected_updated_at)
+        if entry.follow_up_at is not None and entry.follow_up_closed_at is not None:
+            session.add(
+                OpsLogFollowUpPeriod(
+                    entry_id=entry.id,
+                    organisation_id=entry.organisation_id,
+                    opened_at=entry.follow_up_at,
+                    started_at=entry.follow_up_started_at,
+                    closed_at=entry.follow_up_closed_at,
+                    dropped_reason=entry.follow_up_dropped_reason,
+                )
+            )
         entry.follow_up_at = utc_now()
         entry.follow_up_by = user.id
         entry.follow_up_closed_at = None
         entry.follow_up_closed_by = None
+        # Who does it and by when still stand, unless that person is no longer a
+        # member; how far it got does not.
+        entry.follow_up_started_at = None
+        entry.follow_up_dropped_reason = None
+        if not await _still_a_member(session, entry):
+            entry.follow_up_owner_id = None
     elif not open_item:
         if entry.follow_up_at is None:
             raise OpsLogConflictError("This entry is not an open item")
         if is_open:
+            service.require_version(entry, expected_updated_at)
             entry.follow_up_closed_at = utc_now()
             entry.follow_up_closed_by = user.id
     await session.flush()
@@ -190,6 +241,11 @@ async def _copy(
             closed_by_id=e.follow_up_closed_by,
             updates=updates.get(e.id, []),
             updates_omitted=totals.get(e.id, 0) - len(updates.get(e.id, [])),
+            owner_id=e.follow_up_owner_id,
+            team=e.follow_up_team,
+            due_on=e.follow_up_due_on,
+            started_at=e.follow_up_started_at,
+            dropped_reason=e.follow_up_dropped_reason,
         )
         for e in entries
         if e.follow_up_at is not None
@@ -469,9 +525,11 @@ async def _public(
         _people([handover])
         | {i.author_id for i in visible if i.author_id}
         | {i.closed_by_id for i in visible if i.closed_by_id}
+        | {i.owner_id for i in visible if i.owner_id}
         | {u.author_id for i in visible for u in i.updates},
     )
     edited = await _edited_since(session, handover, [i.entry_id for i in visible])
+    made_on = utc_to_local(handover.created_at, GRENADA).date()
     items = [
         OpsLogHandoverItem(
             entry_id=i.entry_id,
@@ -495,6 +553,12 @@ async def _public(
             ],
             updates_omitted=i.updates_omitted,
             edited_since=i.entry_id in edited,
+            owner_name=names.get(i.owner_id) if i.owner_id else None,
+            team=i.team,
+            due_on=i.due_on,
+            late=i.closed_at is None and i.due_on is not None and i.due_on < made_on,
+            started=i.started_at is not None,
+            dropped_reason=i.dropped_reason,
         )
         for i in visible
     ]

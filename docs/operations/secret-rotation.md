@@ -518,7 +518,7 @@ Steps (owner, on an offline machine for 1 and 5):
 2. In a pull request, **add** the new public line to `infra/backups/age-recipients.txt`
    (age encrypts to every line, so new backups are readable by both keys); for a routine
    rotation keep the old line for now. **This file is owner-merge only**: the hook
-   `.claude/hooks/block-dangerous-git.mjs` lists `infra/backups/` as owner-only, so an
+   `.claude/hooks/block-dangerous-git.mjs` lists this file as owner-only, so an
    agent cannot merge the change; the owner does. The repository is public: only a public
    recipient goes in. The same pull request also changes the public line in
    `scripts/production/backup-encryption.test.mjs`, and its description needs the

@@ -82,8 +82,8 @@ export default async function BulletinPage({
           />
         </PageSection>
       ) : null}
-      <section className="rounded-gm-card border-gm-border bg-gm-surface text-body-base leading-body-base max-w-prose space-y-3 border p-5">
-        <h2 className="font-gm-display text-gm-heading text-heading-md leading-heading-md font-bold">
+      <section className="ui-note text-body-base leading-body-base max-w-prose space-y-3 p-5">
+        <h2 className="font-gm-heading text-gm-heading text-heading-md leading-heading-md font-bold">
           Reading an alert
         </h2>
         <p>

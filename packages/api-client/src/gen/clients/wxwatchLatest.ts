@@ -15,7 +15,7 @@ type WxwatchLatestResponses = {
 
 /**
  * `GET /api/v1/wxwatch/public/latest`
- * @description The newest ingested GOES image for each product (or one product), with observation time and NOAA/NESDIS attribution. No authentication. An empty list means nothing has been ingested, never that the sky is clear.
+ * @description The newest ingested picture for each product (or one product): GOES satellite images and ECMWF model maps, each with its credit. For a model map, `observed_at` is the time the map is valid for. No authentication. An empty list means nothing has been ingested, never that the sky is clear.
  * @summary Latest public satellite images
  */
 export function wxwatchLatest<ThrowOnError extends boolean = true>(

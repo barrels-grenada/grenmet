@@ -240,6 +240,17 @@ jobs:
       - name: Setup Node.js with pnpm
         uses: ./.github/actions/setup-node
 
+      # Without it the tests that encrypt and decrypt a backup with the real age are skipped.
+      # Only a warning: the runner's Ubuntu mirrors have failed for whole afternoons (#1262).
+      - name: Install age for the backup tests
+        run: |
+          # packages.microsoft.com returns 403 Forbidden and apt-get update fails hard on it; age does not come from there (#1989).
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources
+          for attempt in 1 2; do
+            sudo timeout 60 apt-get update && sudo timeout 60 apt-get install -y --no-install-recommends age && exit 0
+          done
+          echo "::warning::age could not be installed: the backup tests with the real age are skipped"
+
       - name: Test delivery guardrails
         run: pnpm test:delivery
 

@@ -1,0 +1,85 @@
+/*
+ * Layout: the mechanism every app's pages are built with, without a brand.
+ * Import it after Tailwind. An app or client gives the colours, the radius and
+ * the shadow through its own tokens (`--card`, `--border`, `--card-radius`,
+ * `--brand-shadow-card`) and never writes a part out again.
+ * Rules and examples: docs/design-system.md, "Layout".
+ *
+ * Spacing is Tailwind's 4px unit: steps of 8px (2, 4, 6, 8 ...), with 4px and
+ * 12px as the half steps inside small parts.
+ */
+
+@theme {
+  /* Tailwind's own sizes stay: sm 640, md 768, lg 1024, xl 1280. Three more for
+     phones, so no page writes a width in brackets. */
+  --breakpoint-2xs: 19rem;
+  --breakpoint-xs: 22.5rem;
+  --breakpoint-phone: 24.375rem;
+
+  /* `ease-ui-out` for what appears or answers, `ease-ui-move` for what travels. */
+  --ease-ui-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-ui-move: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* The page's column: one width and one edge for the bar, the page and the footer. */
+@utility ui-column {
+  width: 100%;
+  max-width: var(--page-width, 72rem);
+  padding-inline: 1rem;
+  margin-inline: auto;
+
+  @media (width >= 40rem) {
+    padding-inline: 1.5rem;
+  }
+
+  @media (width >= 80rem) {
+    padding-inline: 2rem;
+  }
+}
+
+/* A card: its own fill, a hairline and one soft lift, light and dark. */
+@utility ui-card {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 0.75rem);
+  box-shadow: var(--brand-shadow-card);
+}
+
+/* A note: a quiet tinted box for words beside the page's own content, never lifted. */
+@utility ui-note {
+  background-color: var(--brand-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 0.75rem);
+}
+
+/* The small line of capitals above a title or a figure. */
+@utility ui-kicker {
+  font-size: var(--font-size-label);
+  font-weight: 700;
+  line-height: var(--line-height-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* A control gives a little under the finger, at once. */
+@utility ui-press {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      scale 140ms var(--ease-ui-out),
+      background-color 140ms ease,
+      border-color 140ms ease;
+    &:active {
+      scale: 0.97;
+    }
+  }
+}
+
+/* A small text link keeps its size and gets a finger-sized area around it. */
+@utility ui-tap {
+  position: relative;
+  &::after {
+    position: absolute;
+    inset: -12px -8px;
+    content: "";
+  }
+}

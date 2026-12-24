@@ -40,7 +40,7 @@ export function capSubmitAlertMutationOptions<TContext = unknown>(
   return mutationOptions<
     CapAlertPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapSubmitAlertOptions,
     TContext
@@ -67,7 +67,7 @@ export function useCapSubmitAlert<TContext>(
     mutation?: UseMutationOptions<
       CapAlertPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapSubmitAlertOptions,
       TContext
@@ -96,7 +96,7 @@ export function useCapSubmitAlert<TContext>(
   ) as UseMutationOptions<
     CapAlertPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapSubmitAlertOptions,
     TContext
@@ -105,7 +105,7 @@ export function useCapSubmitAlert<TContext>(
   return useMutation<
     CapAlertPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapSubmitAlertOptions,
     TContext
@@ -119,7 +119,7 @@ export function useCapSubmitAlert<TContext>(
   ) as UseMutationResult<
     CapAlertPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapSubmitAlertOptions,
     TContext

@@ -12,7 +12,17 @@ on record.
 
 from src.audit import registry
 
-from .models import OpsLog, OpsLogCategory, OpsLogComment, OpsLogEntry, OpsLogHandover
+from .models import (
+    OpsLog,
+    OpsLogCategory,
+    OpsLogComment,
+    OpsLogDailyReport,
+    OpsLogDailyReportVersion,
+    OpsLogEntry,
+    OpsLogHandover,
+    OpsLogProject,
+    OpsLogProjectNote,
+)
 
 SUBJECT = "platform_organisation"
 
@@ -38,6 +48,8 @@ def register() -> None:
         entity_type=SUBJECT,
         entity_id_attr="organisation_id",
         label="Operations log entry",
+        # Free text about who does it; the entry's own text is kept.
+        exclude=("follow_up_team",),
     )
     registry.track(
         OpsLogComment,
@@ -54,4 +66,36 @@ def register() -> None:
         entity_id_attr="organisation_id",
         label="Operations log shift handover",
         exclude=("items", "counts"),
+    )
+    # What was written stays in the versions, which are never changed or removed.
+    registry.track(
+        OpsLogDailyReport,
+        record_type="opslog_daily_report",
+        entity_type=SUBJECT,
+        entity_id_attr="organisation_id",
+        label="Daily operations report",
+        exclude=("staffing", "equipment", "works", "remark"),
+    )
+    registry.track(
+        OpsLogDailyReportVersion,
+        record_type="opslog_daily_report_version",
+        entity_type=SUBJECT,
+        entity_id_attr="organisation_id",
+        label="Daily operations report version",
+        exclude=("content", "reason"),
+    )
+    registry.track(
+        OpsLogProject,
+        record_type="opslog_project",
+        entity_type=SUBJECT,
+        entity_id_attr="organisation_id",
+        label="Project in the daily report",
+    )
+    registry.track(
+        OpsLogProjectNote,
+        record_type="opslog_project_note",
+        entity_type=SUBJECT,
+        entity_id_attr="organisation_id",
+        label="Weekly project note",
+        exclude=("next_step", "risk"),
     )

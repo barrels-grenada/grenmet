@@ -17,7 +17,9 @@ from redis.exceptions import RedisError
 
 
 class MetricsSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="TELEMETRY_", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="TELEMETRY_", env_ignore_empty=True, extra="ignore"
+    )
     ENABLED: bool = False
     WORKER_HEARTBEAT_URL: str = ""
     ENVIRONMENT: str = "development"
@@ -76,6 +78,9 @@ JOBS = frozenset(
         "expire_cap_alerts",
         "send_notification_emails",
         "run_notification_sweeps",
+        "run_gms_notification_sweeps",
+        "check_feed_freshness",
+        "check_nhc_failures",
         "purge_scan_log",
         "enqueue_booking_reminders",
         "refresh_external_calendars",

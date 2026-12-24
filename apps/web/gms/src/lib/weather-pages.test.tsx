@@ -12,6 +12,7 @@ import {
 } from "@/lib/forecast-selection";
 import type { UnitSystem } from "@/lib/units";
 import {
+  FORECAST_TABLE_DAYS,
   forecastRows,
   hasIssuedForecast,
   latestSynopsis,
@@ -75,9 +76,16 @@ function forecast(issuedDays: number): PublicForecast {
   };
 }
 
+/** 06:30 in Grenada on the first day of `forecast()`. */
+const FIRST_DAY = new Date("2026-09-14T10:30:00Z");
+
 describe("forecast rows", () => {
   it("maps API periods to table rows in the visitor's units", () => {
-    const rows = forecastRows(weatherFromForecast(forecast(5)).days, 3);
+    const rows = forecastRows(
+      weatherFromForecast(forecast(5)).days,
+      3,
+      FIRST_DAY
+    );
     expect(rows).toHaveLength(3);
     const first = rows[0] ?? [];
     expect(first[0]).toBe("Today");
@@ -97,7 +105,36 @@ describe("forecast rows", () => {
   it("shows tonight plus four days by default", () => {
     const rows = forecastRows(weatherFromForecast(forecast(5)).days);
     expect(rows).toHaveLength(5);
-    expect(rows[0]?.[0]).toBe("Today");
+  });
+
+  it.each([
+    ["23:50 in Grenada", "2026-09-15T03:50:00Z", "Today", "Tomorrow"],
+    ["after midnight", "2026-09-15T04:10:00Z", "Mon 14 Sep", "Today"],
+    ["before the 07:00 issue", "2026-09-15T10:59:00Z", "Mon 14 Sep", "Today"],
+  ])("names the days by their date at %s", (_when, now, first, second) => {
+    const names = forecastRows(
+      weatherFromForecast(forecast(5)).days,
+      FORECAST_TABLE_DAYS,
+      new Date(now)
+    ).map(([name]) => String(name).replace(",", "").replace("Sept", "Sep"));
+    expect(names.slice(0, 2)).toEqual([first, second]);
+    expect(names[2]).toBe(first === "Today" ? "Wed 16 Sep" : "Tomorrow");
+  });
+
+  it("goes over the new year by date", () => {
+    const [day] = weatherFromForecast(forecast(1)).days;
+    if (!day) throw new Error("expected a day");
+    const rows = forecastRows(
+      ["2026-12-31", "2027-01-01", "2027-01-02"].map((date) => ({
+        ...day,
+        date,
+      })),
+      FORECAST_TABLE_DAYS,
+      new Date("2027-01-01T04:20:00Z")
+    );
+    expect(String(rows[0]?.[0])).toContain("31 Dec");
+    expect(rows[1]?.[0]).toBe("Today");
+    expect(rows[2]?.[0]).toBe("Tomorrow");
   });
 
   it("falls back to the feed's text for a wind tile with no numbers", () => {

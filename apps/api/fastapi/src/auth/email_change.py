@@ -177,6 +177,7 @@ def notify_old_address(session: AsyncSession, *, old_email: str) -> None:
     notification_service.enqueue_email(
         session=session,
         to_email=old_email,
+        kind="requested",
         subject=NOTICE_SUBJECT,
         transactional=True,
         template=NOTICE_TEMPLATE,

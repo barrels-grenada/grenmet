@@ -25,10 +25,10 @@ router = APIRouter()
 @router.get(
     "/gmspro/tafs/latest",
     response_model=GmsProTafList,
-    summary="Latest issued TAF per aerodrome (GMS Pro)",
+    summary="TAF in force per aerodrome (GMS Pro)",
     description=(
-        "The most recently issued TAF or AMD of each aerodrome, issued messages "
-        "only. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled "
+        "The TAF or AMD in force at each aerodrome. One that was issued ahead "
+        "appears when it begins. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled "
         "organisation, or GMS staff with `gmsdash.guidance.view`)."
     ),
     operation_id="aviationmetGmsProLatestTafs",
@@ -36,7 +36,7 @@ router = APIRouter()
 )
 async def latest_tafs(*, session: SessionDep, caller: GmsProReader) -> Any:
     del caller
-    rows = await service_taf.latest_issued_for_gmspro(session)
+    rows = await service_taf.in_force_for_gmspro(session)
     return GmsProTafList(
         data=[
             GmsProTaf(

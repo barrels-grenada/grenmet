@@ -8,6 +8,7 @@ import type { ProductGuidance } from "./ProductGuidance.js";
 
 export type OutlookProductPreviewInput = {
   guidance?: ProductGuidance | null;
+  id?: string | null;
   values: OutlookValuesDraft;
   /**
    * @minimum 0

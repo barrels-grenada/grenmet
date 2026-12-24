@@ -1,8 +1,12 @@
 """Organisation context shared by personnel and scoped access services."""
 
-from sqlalchemy import or_, select
+import uuid
+from collections.abc import Collection
+
+from sqlalchemy import ColumnElement, or_, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from src.audit import service as audit_service
 from src.auth.models import RoleAssignmentScope, User
@@ -19,6 +23,7 @@ from src.auth.organisation_scope import (
 from src.auth.policy import require_permission
 from src.exceptions import AppException
 from src.hr.models import (
+    Department,
     EmploymentRecord,
     Organisation,
     live_employment_clause,
@@ -28,6 +33,42 @@ from src.organisations import service as organisations_service
 from src.organisations.models import PlatformOrganisation
 from src.utils.reserved_names import is_reserved
 from src.utils.timezones import local_today
+
+
+async def working_in_department(
+    session: AsyncSession, user_ids: Collection[uuid.UUID], department_id: str
+) -> set[uuid.UUID]:
+    """Those of ``user_ids`` who work in the department today."""
+    found = await session.scalars(
+        select(EmploymentRecord.user_id).where(
+            EmploymentRecord.user_id.in_(user_ids),
+            EmploymentRecord.department_id == department_id,
+            live_employment_clause(local_today()),
+        )
+    )
+    return set(found.all())
+
+
+def works_where_filed(
+    actor: User, filed_in: InstrumentedAttribute[str]
+) -> ColumnElement[bool]:
+    """The actor works today for the organisation of the department ``filed_in``.
+
+    What someone filed about a colleague stays open to them only while this holds. The
+    organisation, not the department: HR files for people in other departments."""
+    if actor.is_superuser:
+        return true()
+    return filed_in.in_(
+        select(Department.id)
+        .join(
+            EmploymentRecord,
+            EmploymentRecord.organisation_id == Department.organisation_id,
+        )
+        .where(
+            EmploymentRecord.user_id == actor.id,
+            live_employment_clause(local_today()),
+        )
+    )
 
 
 async def organisation_choices(

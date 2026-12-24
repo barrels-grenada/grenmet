@@ -14,6 +14,8 @@ owner from `infra/github/rulesets.json`. The text below is the original
 analysis, kept as written. Related: [ADR-0041](0041-agent-autonomy.md),
 [ADR-0042](0042-agents-merge-into-dev.md).
 
+Amended 24 Dec 2026 (owner decision, [ADR-0042](0042-agents-merge-into-dev.md)): `.github/CODEOWNERS` now names only the locks themselves, including the two files that choose the agents' identity (`gh-as-app`, `app-token.mjs`), and three lists the owner keeps. The ruleset is unchanged; GitHub asks for the owner's review only on those paths.
+
 ## Context
 
 Agents open pull requests and merge them into `dev` under the owner's own

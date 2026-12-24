@@ -62,7 +62,8 @@ export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
         className={BUTTON_PRIMARY}
         disabled={busy}
         onClick={() => {
-          start();
+          // start() shows its own failure.
+          void start();
         }}
         type="button"
       >

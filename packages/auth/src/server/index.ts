@@ -22,6 +22,7 @@ export {
   isSameOrigin,
 } from "./auth-redirect";
 export { isCloudflareWorker } from "./cloudflare-worker";
+export { type ApiRequest, requestApiClient } from "./request-api-client";
 export {
   createSession,
   exchangeSessionForAccessToken,

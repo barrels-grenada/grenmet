@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { caseConflictPublicSchema } from "./caseConflictPublicSchema.js";
 import { caseRiskAssessmentCreateSchema } from "./caseRiskAssessmentCreateSchema.js";
 import { caseRiskAssessmentPublicSchema } from "./caseRiskAssessmentPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -29,6 +30,14 @@ export const casesCreateRiskAssessmentPathProgrammeSchema = z
  */
 export const casesCreateRiskAssessmentHeaderXBarrelsOrganisationSchema = z
   .union([z.string(), z.null().nullable()])
+  .optional();
+
+/**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const casesCreateRiskAssessmentHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
   .optional();
 
 /**
@@ -64,10 +73,12 @@ export const casesCreateRiskAssessmentStatus403Schema = apiErrorSchema;
 export const casesCreateRiskAssessmentStatus404Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * CaseConflictPublic
+ * ``updated_at`` comes with a stale ``expected_updated_at``, ``current_band`` with
+ * a stale ``expected_band``; other conflicts carry ``detail`` only.
  */
-export const casesCreateRiskAssessmentStatus409Schema = apiErrorSchema;
+export const casesCreateRiskAssessmentStatus409Schema =
+  caseConflictPublicSchema;
 
 /**
  * ValidationErrorResponse
@@ -102,4 +113,5 @@ export const casesCreateRiskAssessmentPathSchema = z.object({
 export const casesCreateRiskAssessmentHeadersSchema = z.object({
   "X-Barrels-Organisation":
     casesCreateRiskAssessmentHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": casesCreateRiskAssessmentHeaderIdempotencyKeySchema,
 });

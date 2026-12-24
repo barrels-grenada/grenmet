@@ -19,11 +19,9 @@ const NOT_REPORTED = "Not reported";
 const NOT_OFFICIAL =
   "This is not a GMS product and not a GMS warning. It is shown for information only and never replaces an official alert or warning from GMS or the National Disaster Management Agency.";
 const HEADING_CLASS =
-  "font-gm-display text-gm-heading text-heading-sm leading-heading-sm font-bold";
-const NOTE_CLASS =
-  "rounded-gm-card border-gm-border text-body leading-body text-gm-text-secondary border p-4";
-const STALE_CLASS =
-  "rounded-gm-card border-gm-border bg-gm-surface text-body-sm leading-body-sm border p-3";
+  "font-gm-heading text-gm-heading text-heading-sm leading-heading-sm font-bold";
+const NOTE_CLASS = "ui-card text-body leading-body text-gm-text-secondary p-4";
+const STALE_CLASS = "ui-note text-body-sm leading-body-sm p-3";
 const LINK_CLASS =
   "text-gm-blue-ink font-semibold underline underline-offset-2";
 
@@ -320,7 +318,7 @@ function SpaceWeatherBody({ data }: { data: SpaceWeatherResponse }) {
           scale.note,
         ])}
       />
-      <h3 className="font-gm-display text-gm-heading text-body leading-body font-bold">
+      <h3 className="font-gm-heading text-gm-heading text-body leading-body font-bold">
         Alerts in the last 48 hours
       </h3>
       {alerts.length === 0 ? (
@@ -330,10 +328,7 @@ function SpaceWeatherBody({ data }: { data: SpaceWeatherResponse }) {
       ) : (
         <ul className="space-y-3">
           {alerts.map((alert) => (
-            <li
-              className="rounded-gm-card border-gm-border border p-3"
-              key={alert.id}
-            >
+            <li className="ui-card p-3" key={alert.id}>
               <details>
                 <summary className="text-body leading-body cursor-pointer font-semibold">
                   {alert.headline?.trim() || alert.product_id} · issued{" "}

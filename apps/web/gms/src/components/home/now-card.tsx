@@ -131,7 +131,7 @@ export function NowPanel({ weather }: { weather: WeatherSnapshot }) {
   return (
     <section
       aria-label="Current conditions"
-      className="rounded-gm-card bg-gm-scrim grid h-full content-start gap-3 px-4 py-3 lg:px-5"
+      className="rounded-gm-card bg-gm-scrim grid h-full content-start gap-3 px-4 py-3 sm:py-3 lg:px-5"
     >
       {current ? (
         <ReadingGrid

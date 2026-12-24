@@ -145,7 +145,15 @@ async def _point_row_at(
     A new row is inserted, or the existing one is locked before it is repointed,
     so the replaced files are always known. If the row disappears between the
     two steps (a concurrent removal), the insert is tried again.
+
+    The account lock comes first, as account deletion takes it: a photo saved while the
+    deletion ran is refused (409), and the uploaded files are cleaned up as for any
+    save that did not finish.
     """
+
+    from src.organisations import grants
+
+    await grants.refuse_deleted_account(session, user_id)
     for _ in range(2):
         now = utc_now()
         inserted = await session.scalar(

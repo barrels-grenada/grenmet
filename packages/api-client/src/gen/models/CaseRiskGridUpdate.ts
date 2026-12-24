@@ -8,6 +8,10 @@ import type { CaseRiskLikelihood } from "./CaseRiskLikelihood.js";
 import type { CaseRiskSeverity } from "./CaseRiskSeverity.js";
 
 export type CaseRiskGridUpdate = {
+  /**
+   * @description Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.
+   */
+  expected_updated_at?: string | null;
   likelihoods: CaseRiskLikelihood[];
   severities: CaseRiskSeverity[];
   cells: {

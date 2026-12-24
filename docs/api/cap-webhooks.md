@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-23
 
 Audience: partners that receive CAP alert webhooks (#3396, #3245).
 
@@ -31,6 +31,13 @@ Trust these two only from a body whose V2 signature you have checked, or from th
 public JSON view on the GMS origin (`/api/cap/alerts/{identifier}`, same fields).
 The XML itself never says whether signing failed: a copy could forge that.
 Signing is off today, so `signed` is false.
+
+## A message you may never receive
+
+When GMS cancels or replaces a warning while its delivery to you is still waiting for a
+retry, that delivery is not sent any more. You get the cancellation or the update as a
+delivery of its own. So a cancellation or an update can be the first you hear of a
+warning: handle it without waiting for the message that it refers to.
 
 ## Planned change (not yet in effect)
 

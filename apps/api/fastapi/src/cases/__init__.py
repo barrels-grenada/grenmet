@@ -22,12 +22,25 @@ superuser bypass.
   check).
 - Closing (``service._check_may_close``): every action verified, and the latest
   residual risk acceptable, or tolerable and accepted; or ``no_risk`` with a
-  reason, refused once any risk above acceptable was assessed. After a reopening
+  reason, refused once any risk above acceptable was assessed. An initial
+  assessment above acceptable, newer than that residual, asks for a new residual first. After a reopening
   (``reopened_at``) the residual risk must be assessed again. Closing and reopening need ``<programme>.cases.close``; verifying an action needs ``<programme>.actions.verify``; closed cases are locked.
 - Status moves go through ``transitions.py`` (case, action and investigation tables).
 - Corrective actions: an owner (active member), a due date, open to done to
-  verified; verified by an approver who is not the owner; the owner is notified
-  (``cases.action_assigned``).
+  verified; the owner is notified (``cases.action_assigned``). Whoever is or
+  was the owner, or ever marked it done (``doer_ids``, kept when it is opened
+  again), may not verify it. What the checker checks is fixed while it is done.
+- Versions: every change takes an optional ``expected_updated_at``. Lock the case,
+  then its child, compare before any write (``_check_version``) and set
+  ``updated_at`` with ``_next_version``, also when only links change; ``onupdate``
+  alone can repeat a value. A version covers its own row only; a
+  decision also takes ``expected_case_updated_at`` (``_check_case``). Keep microseconds on
+  the wire (``schemas.CaseTimestamp``).
+- Reads: ``current_risk``, late actions and the urgent order are SQL in
+  ``list_cases`` and Python in ``CaseDetailView.summary``; change both. ``work.py``
+  counts what waits for the caller with the same rules as ``may_verify`` and
+  ``may_decide``. Names go through ``shown_names``; ``/members`` never shows an email
+  address, a role or a key.
 - Investigation (one per case, ADR-0069 decision 5): written as a draft while the
   case is investigating; submitted by a writer (needs what happened, at least one
   answered why, a root cause); approved or returned with a reason by a ``<programme>.investigation.approve``
@@ -35,7 +48,7 @@ superuser bypass.
   reopening the case returns them to draft. Contributing factors are an
   organisation's programme list (seeded from ICAO Doc 9859 categories on first read),
   managed with ``settings.manage``; reads never write (suggestions until the first
-  write seeds the list). Creator, editors and submitter may not approve or return
+  write seeds the list). Creator, editors and submitters may not approve or return
   (``editor_ids``). Moving to ``actions`` needs an approved or not-needed investigation;
   the waiver (not needed) needs a reason, the investigation approval key and an empty draft. Decided
   investigations keep the factor names of approval. Reopening resets the draft.

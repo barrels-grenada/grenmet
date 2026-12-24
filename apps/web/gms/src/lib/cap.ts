@@ -67,7 +67,12 @@ export const fetchActiveAlerts = cache(async (): Promise<AlertsResult> => {
       );
     }
     const body = publicWarningsSchema.parse(await response.json());
-    return { activeCount: body.activeCount, groups: body.groups, status: "ok" };
+    return {
+      activeCount: body.activeCount,
+      groups: body.groups,
+      later: body.later,
+      status: "ok",
+    };
   } catch (error) {
     return reportUnavailable(error);
   }

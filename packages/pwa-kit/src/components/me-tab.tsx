@@ -290,12 +290,15 @@ export function MeTab({
   outbox,
   text,
   clock = true,
+  notices = true,
 }: {
   source: MeSource;
   outbox: PunchOutbox;
   text?: Partial<MeTabText>;
   /** False hides clock-in, for a host whose people cannot clock in yet. */
   clock?: boolean;
+  /** False leaves Notices out, for a host whose app token cannot read them. */
+  notices?: boolean;
 }) {
   const t = { ...DEFAULT_ME_TAB_TEXT, ...text };
   const online = useOnline();
@@ -392,25 +395,27 @@ export function MeTab({
           text={t}
         />
       ) : null}
-      <Section
-        heading={t.noticesHeading}
-        loader={source.loadNotices}
-        render={(items) => (
-          <List
-            empty={t.empty}
-            items={items.map((n) => ({
-              id: n.id,
-              node: (
-                <>
-                  <p className="font-semibold">{n.title}</p>
-                  <p className="text-pwa-muted">{n.body}</p>
-                </>
-              ),
-            }))}
-          />
-        )}
-        text={t}
-      />
+      {notices ? (
+        <Section
+          heading={t.noticesHeading}
+          loader={source.loadNotices}
+          render={(items) => (
+            <List
+              empty={t.empty}
+              items={items.map((n) => ({
+                id: n.id,
+                node: (
+                  <>
+                    <p className="font-semibold">{n.title}</p>
+                    <p className="text-pwa-muted">{n.body}</p>
+                  </>
+                ),
+              }))}
+            />
+          )}
+          text={t}
+        />
+      ) : null}
     </div>
   );
 }

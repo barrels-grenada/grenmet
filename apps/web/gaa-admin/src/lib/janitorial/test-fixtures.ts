@@ -4,8 +4,11 @@ import type {
   JanitorialBuilding,
   JanitorialCatalogue,
   JanitorialGrant,
+  JanitorialOverviewArea,
   JanitorialShiftBoard,
+  JanitorialShiftOverview,
   JanitorialStaffList,
+  SupervisorProblem,
 } from "@barrelsgd/api-client";
 
 // Shared janitorial catalogue fixtures for unit and page tests.
@@ -261,3 +264,139 @@ export const shiftBoard: JanitorialShiftBoard = {
     },
   ],
 };
+
+/** A cleaner's report at the terminal's restrooms, with two photos. */
+export const openProblem: SupervisorProblem = {
+  id: "2f1e0d9c-8b7a-4f6e-9d5c-4b3a2f1e0d9c",
+  areaId: 10,
+  areaCode: "GND-A0010",
+  areaName: "Restrooms",
+  buildingId: 1,
+  category: "broken_fixture",
+  description: "The left tap does not close.",
+  photos: [
+    {
+      id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      fileId: "b1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      organisationId: "contractor",
+      createdAt: "2027-01-12T13:12:30Z",
+    },
+    {
+      id: "a2b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      fileId: "b2b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      organisationId: "contractor",
+      createdAt: "2027-01-12T13:12:40Z",
+    },
+  ],
+  reportedAt: "2027-01-12T13:12:00Z",
+  reporterStaffId: "5f2b8e0a-7c1d-4e3f-8a9b-0c1d2e3f4a5b",
+  resolutionNote: null,
+  resolvedAt: null,
+  source: "cleaner",
+  status: "open",
+};
+
+/** A visitor's report from the printed label, without a photo. */
+export const visitorProblem: SupervisorProblem = {
+  ...openProblem,
+  id: "3f1e0d9c-8b7a-4f6e-9d5c-4b3a2f1e0d9c",
+  areaId: 20,
+  areaCode: "GND-A0020",
+  areaName: "Whole building",
+  buildingId: 3,
+  category: "supplies_empty",
+  description: "No soap.",
+  photos: [],
+  reportedAt: "2027-01-12T12:50:00Z",
+  reporterStaffId: null,
+  source: "public",
+};
+
+/** Ann has had the left tap in hand since 9:30 am. */
+export const handledProblem: SupervisorProblem = {
+  ...openProblem,
+  handledBy: "Ann Charles",
+  handledSince: "2027-01-12T13:30:00Z",
+};
+
+/** Seen at 8:40 am without signal; the phone sent it at 9:12 am. */
+export const lateProblem: SupervisorProblem = {
+  ...openProblem,
+  scannedAt: "2027-01-12T12:40:00Z",
+};
+
+export const sortedProblem: SupervisorProblem = {
+  ...openProblem,
+  resolutionNote: "New washer fitted.",
+  resolvedAt: "2027-01-12T15:42:00Z",
+  resolvedBy: "Ann Charles",
+  status: "resolved",
+};
+
+/** Maria's restrooms: every 30 minutes, last done at 9:00 am, 18 minutes late. */
+export const overviewArea: JanitorialOverviewArea = {
+  areaCode: "GND-A0010",
+  areaId: 10,
+  areaName: "Restrooms",
+  assigned: [
+    {
+      lastScanArea: "Reception Area",
+      lastScanAt: "2027-01-12T13:38:00Z",
+      name: "Maria Joseph",
+      staffId: "5f2b8e0a-7c1d-4e3f-8a9b-0c1d2e3f4a5b",
+    },
+  ],
+  dueAt: "2027-01-12T13:30:00Z",
+  lastCompletedAt: "2027-01-12T13:00:00Z",
+  lastStartedAt: "2027-01-12T12:50:00Z",
+  minutesLate: 18,
+  openProblems: 0,
+  rhythmMinutes: 30,
+  sentLater: false,
+  status: "late",
+  visitedBy: [],
+  visits: [
+    {
+      completedAt: "2027-01-12T13:00:00Z",
+      name: "Maria Joseph",
+      photos: 1,
+      scannedAt: null,
+      staffId: "5f2b8e0a-7c1d-4e3f-8a9b-0c1d2e3f4a5b",
+      startedAt: "2027-01-12T12:50:00Z",
+      visitId: "7a1e0d9c-8b7a-4f6e-9d5c-4b3a2f1e0d9c",
+    },
+  ],
+};
+
+/** A morning shift at the terminal with these areas, counted as the API does. */
+export function overview(
+  areas: JanitorialOverviewArea[],
+  change: Partial<JanitorialShiftOverview> = {}
+): JanitorialShiftOverview {
+  const count = (status: JanitorialOverviewArea["status"]) =>
+    areas.filter((value) => value.status === status).length;
+  return {
+    areas,
+    buildingId: 1,
+    cleanersRostered: new Set(
+      areas.flatMap((value) => value.assigned.map((person) => person.staffId))
+    ).size,
+    counts: {
+      done: count("done"),
+      due: count("due"),
+      late: count("late"),
+      missed: count("missed"),
+      notPlanned: count("not_planned"),
+      openProblems: areas.reduce((sum, value) => sum + value.openProblems, 0),
+      underWay: count("under_way"),
+      unfinished: count("unfinished"),
+      unknown: count("unknown"),
+    },
+    endsAt: "2027-01-12T18:00:00Z",
+    shiftName: "Morning",
+    shiftPatternId: 1,
+    startsAt: "2027-01-12T10:00:00Z",
+    workDate: "2027-01-12",
+    ...change,
+  };
+}

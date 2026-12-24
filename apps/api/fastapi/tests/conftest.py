@@ -145,7 +145,7 @@ from sqlalchemy.engine import URL, Engine
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
-from src import operational_metrics
+from src import operational_metrics, recipients
 from src.auth import service as auth_service
 from src.auth.config import auth_settings
 from src.auth.models import User
@@ -972,9 +972,10 @@ def stub_email_sender(
         from_name: str | None = None,
         reply_to: str | None = None,
         idempotency_key: str | None = None,
+        kind: str | None = None,
     ) -> None:
         # Not recorded: tests that check the key capture the sender themselves.
-        del idempotency_key
+        del idempotency_key, kind
         call: EmailSendCall = {
             "email_to": email_to,
             "subject": subject,
@@ -1011,6 +1012,16 @@ def stub_email_sender(
     monkeypatch.setattr(smtplib, "SMTP", block_provider)
     monkeypatch.setattr(smtplib, "SMTP_SSL", block_provider)
     return record_send
+
+
+@pytest.fixture(autouse=True)
+def production_delivery(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test delivers as production does, whatever else the environment is.
+
+    A test about a test environment sets ``recipients.settings.ENVIRONMENT``: this is a
+    copy of the settings, so sign-in and hashing keep theirs."""
+    production = settings.model_copy(update={"ENVIRONMENT": "production"})
+    monkeypatch.setattr(recipients, "settings", production)
 
 
 @pytest.fixture

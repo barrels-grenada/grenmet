@@ -12,7 +12,7 @@ from PIL import Image, UnidentifiedImageError
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
-from src.wxwatch.catalogue import identifier
+from src.archive_identity import identifier
 
 MAX_BYTES = 10 * 1024 * 1024
 

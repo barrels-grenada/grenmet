@@ -17,7 +17,8 @@ Rules per row:
   ``skipped``, so it is never sent to the placeholder. Its ``email.deliver`` outbox
   row then finds nothing to send.
 - ``email.send`` outbox rows for the address lose their payload; a pending one is
-  marked done so it is never sent.
+  marked done so it is never sent. A key that ends in the address becomes
+  ``erased:<row id>`` too.
 
 Ordering and races. The ``email.send`` outbox rows are locked first. A drain that
 is sending one of them holds that row's lock until its handler commits, and that
@@ -35,10 +36,11 @@ touched. Other tables that hold the address are listed in the notifications AGEN
 file, not handled here.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Final
 
-from sqlalchemy import String, cast, func, select
+from sqlalchemy import String, cast, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.sql.elements import ColumnElement
@@ -77,6 +79,17 @@ async def _clear_queued(session: AsyncSession, clean: str, now: datetime) -> int
     ).all()
     for message in queued:
         outbox.erase_payload(message, now)
+    # The key of a mail can end in the address too (``webhook-disabled:<endpoint>:<time>:
+    # <address>``). Only the exact address after the last colon counts.
+    await session.execute(
+        update(Outbox)
+        .where(
+            Outbox.topic == outbox_handlers.EMAIL_SEND,
+            func.lower(func.right(Outbox.dedupe_key, len(clean) + 1)) == f":{clean}",
+        )
+        .values(dedupe_key=func.concat("erased:", cast(Outbox.id, String)))
+        .execution_options(synchronize_session=False)
+    )
     return len(queued)
 
 
@@ -123,7 +136,11 @@ CONTACT_ERASED_SUBJECT: Final = "Email to an erased contact"
 
 
 async def clear_contact_mail(
-    session: AsyncSession, *, organisation_id: str, email: str
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    email: str,
+    key_prefixes: Sequence[str] | None = None,
 ) -> int:
     """Erase one business's mail to a contact who asked it to forget them (#1963), in
     the caller's transaction. Returns the number of rows changed.
@@ -140,16 +157,27 @@ async def clear_contact_mail(
     contact's own, matched on the same normalised form the tombstone hash uses, and
     nothing else (no name, no phone). Locks follow the drain's order (outbox rows, then
     the delivery log), so a send in flight finishes first and its log row is then
-    redacted. A second run finds nothing."""
+    redacted. A second run finds nothing.
+
+    ``key_prefixes`` limits it to the mail whose ``dedupe_key`` starts with one of
+    them: the mail about some records of one module, for example. The organisation's
+    other mail to the address then stays."""
     clean = service.normalise_email(email)
     now = utc_now()
     placeholder = placeholders.placeholder_email(placeholders.new_placeholder_token())
     changed = 0
     # Delivery-log rows of this organisation at this address.
-    logged_ids = select(cast(OutboundEmail.id, String)).where(
+    logged = [
         _address_is(OutboundEmail.to_email, clean),
         OutboundEmail.organisation_id == organisation_id,
-    )
+    ]
+    if key_prefixes is not None:
+        starts = [
+            OutboundEmail.dedupe_key.startswith(prefix, autoescape=True)
+            for prefix in key_prefixes
+        ]
+        logged.append(or_(false(), *starts))
+    logged_ids = select(cast(OutboundEmail.id, String)).where(*logged)
     # The outbox first, the order the drain takes its locks in.
     deliver_rows = (
         await session.scalars(
@@ -166,18 +194,23 @@ async def clear_contact_mail(
         if message.status == OutboxStatus.PENDING.value:
             await session.delete(message)
             changed += 1
+    # These rows carry no key, so a limited run cannot tell whose they are.
     send_rows = (
-        await session.scalars(
-            select(Outbox)
-            .where(
-                Outbox.topic == outbox_handlers.EMAIL_SEND,
-                Outbox.organisation_id == organisation_id,
-                _address_is(Outbox.payload["to_email"].astext, clean),
+        (
+            await session.scalars(
+                select(Outbox)
+                .where(
+                    Outbox.topic == outbox_handlers.EMAIL_SEND,
+                    Outbox.organisation_id == organisation_id,
+                    _address_is(Outbox.payload["to_email"].astext, clean),
+                )
+                .order_by(Outbox.id)
+                .with_for_update()
             )
-            .order_by(Outbox.id)
-            .with_for_update()
-        )
-    ).all()
+        ).all()
+        if key_prefixes is None
+        else ()
+    )
     for message in send_rows:
         if message.status == OutboxStatus.PENDING.value:
             await session.delete(message)
@@ -186,14 +219,7 @@ async def clear_contact_mail(
         changed += 1
     # Then the delivery log: an unsent mail is deleted, a final one redacted.
     log_rows = (
-        await session.scalars(
-            select(OutboundEmail)
-            .where(
-                _address_is(OutboundEmail.to_email, clean),
-                OutboundEmail.organisation_id == organisation_id,
-            )
-            .with_for_update()
-        )
+        await session.scalars(select(OutboundEmail).where(*logged).with_for_update())
     ).all()
     for row in log_rows:
         if dispatch.is_unsent(row):

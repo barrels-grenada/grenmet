@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.aviationmet import jobs, service
 from src.aviationmet.models import AviationWarning
 from src.utils.datetime import utc_now
+from tests.aviationmet import test_briefing, test_taf
 from tests.aviationmet.test_warning_routes import API, World, _body, _draft, _world
 
 pytestmark = pytest.mark.asyncio
@@ -212,3 +213,62 @@ async def test_cancel_reason_uses_the_aftn_rule(
         json={"reason": "Storm moved away (cleared)."},
     )
     assert ok.status_code == 200, ok.text
+
+
+#: The first is before the year 1 in UTC, the second after the year 9999.
+@pytest.mark.parametrize(
+    "zone", ["0001-01-0{}T00:00:00+05:00", "9999-12-3{}T23:00:00-05:00"]
+)
+async def test_a_time_that_has_no_utc_is_refused_and_not_a_fault(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, zone: str
+) -> None:
+    world = await _world(db_async)
+    h = world.h(world.forecaster)
+    first, second = (
+        zone.format(0 if "9999" in zone else 1),
+        zone.format(1 if "9999" in zone else 2),
+    )
+    taf = test_taf._body(valid_from=first, valid_to=second)
+    group = test_taf._body()
+    group["forecast"]["changes"][0].update(from_time=first, to_time=second)
+    both = test_taf._body(valid_from=first, valid_to=second)
+    both["forecast"]["changes"][0].update(from_time=first, to_time=second)
+    for path, body in [
+        ("tafs", taf),
+        ("tafs", group),
+        ("tafs", both),
+        ("warnings", _body(valid_from=first, valid_to=second)),
+        ("briefings", test_briefing._briefing(briefed_at=first)),
+        ("briefings", test_briefing._briefing(briefed_at=second)),
+        ("sigmet-coordination", test_briefing._entry(coordinated_at=first)),
+        ("sigmet-coordination", test_briefing._entry(coordinated_at=second)),
+    ]:
+        made = await async_client.post(f"{API}/{path}", headers=h, json=body)
+        assert made.status_code == 422, (path, body, made.text)
+    for name in ("since", "until"):
+        for moment in (first, second):
+            read = await async_client.get(
+                f"{API}/briefings", headers=h, params={name: moment}
+            )
+            assert read.status_code in {200, 422}, (name, moment, read.text)
+
+
+async def test_a_taf_time_without_a_zone_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    good = test_taf._body()
+    change = good["forecast"]["changes"][0]
+    for part, name in [
+        (good, "valid_from"),
+        (good, "valid_to"),
+        (change, "from_time"),
+        (change, "to_time"),
+    ]:
+        kept = part[name]
+        part[name] = kept.removesuffix("Z")
+        made = await async_client.post(
+            f"{API}/tafs", headers=world.h(world.forecaster), json=good
+        )
+        assert made.status_code == 422, (name, made.text)
+        part[name] = kept

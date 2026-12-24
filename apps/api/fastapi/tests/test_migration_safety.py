@@ -7,9 +7,10 @@ baseline freezes the migrations on origin/dev when the expand-then-contract rule
 landed (#1147). Only frozen files may be grandfathered, and a new migration is
 checked, never exempted.
 
-A locking operation (non-concurrent index, constraint without NOT VALID) takes a
-reviewed `# migration-safety: <why this is safe>` on its own line: a trailing comment
-or a line inside the call. A comment on the line above does not count.
+A locking operation (non-concurrent index, constraint without NOT VALID, another name
+for a constraint) takes a reviewed `# migration-safety: <why this is safe>` on its own
+line: a trailing comment or a line inside the call. A comment on the line above does not
+count. The reason for another name says that no code of the running release uses it.
 
 Destructive operations (drop, rename, type change, NOT NULL on an existing column,
 TRUNCATE, and raw SQL doing these) cannot be waived. They need a contract step: a
@@ -51,6 +52,13 @@ DESTRUCTIVE_SQL = re.compile(
 # Locks a live table or builds an index on it without deleting anything: waivable.
 LOCKING_SQL = re.compile(
     r"\b(LOCK\s+TABLE|CREATE\s+(UNIQUE\s+)?INDEX(?!\s+CONCURRENTLY))\b",
+    re.IGNORECASE,
+)
+# The whole text gives one constraint another name: no data is touched, so it is
+# waivable like a lock. Anything beside it in the same text makes it destructive again.
+CONSTRAINT_NAME_SQL = re.compile(
+    r"\s*ALTER\s+TABLE\s+[\w.\"{}]+\s+RENAME\s+CONSTRAINT\s+[\w\"{}]+"
+    r"\s+TO\s+[\w\"{}]+\s*;?\s*",
     re.IGNORECASE,
 )
 # SQLAlchemy Core builders cannot express DDL, so executing one is data work.
@@ -279,7 +287,11 @@ def _destructive(
             return "alter_column makes an existing column NOT NULL (fails on existing NULLs)"
     if method == "execute":
         text = sql.text(call.args[0] if call.args else None)
-        if text is not None and DESTRUCTIVE_SQL.search(text):
+        if (
+            text is not None
+            and DESTRUCTIVE_SQL.search(text)
+            and not CONSTRAINT_NAME_SQL.fullmatch(text)
+        ):
             return "raw SQL drops, renames, truncates, retypes or sets NOT NULL"
     return None
 
@@ -324,6 +336,8 @@ def _call_problem(
         return f"{method} on an existing table takes a lock and validates every row; add it NOT VALID and validate in a later release"
     if method == "execute":
         text = sql.text(call.args[0] if call.args else None)
+        if text is not None and CONSTRAINT_NAME_SQL.fullmatch(text):
+            return "raw SQL renames a constraint the running release may name"
         if text is not None and LOCKING_SQL.search(text):
             return "raw SQL locks a table or builds an index without CONCURRENTLY"
     return None
@@ -595,6 +609,10 @@ def test_baseline_lists_only_existing_files() -> None:
         ('op.execute("ALTER TABLE users ALTER age TYPE text")', "raw SQL"),
         ('op.execute("CREATE UNIQUE INDEX ix ON users (age)")', "raw SQL"),
         ('op.execute("ALTER TABLE users DROP CONSTRAINT fk")', "raw SQL"),
+        (
+            'op.execute("ALTER TABLE users RENAME CONSTRAINT a TO b")',
+            "renames a constraint",
+        ),
         ('op.execute("TRUNCATE users")', "raw SQL"),
         ('op.get_bind().execute(sa.text("DROP TABLE users"))', "raw SQL"),
         ('op.execute("ALTER TABLE users " + "DROP COLUMN age")', "raw SQL"),
@@ -624,10 +642,30 @@ def test_unsafe_operations_are_reported(body: str, expected: str) -> None:
         # Waived after review, on the line or the line above (locking ops only:
         # destructive ops need a CONTRACT marker, see below).
         'op.create_index("ix_age", "users", ["age"])  # migration-safety: table is empty',
+        'op.execute("ALTER TABLE users RENAME CONSTRAINT a TO b")  # migration-safety: no code uses it',
     ],
 )
 def test_safe_or_waived_operations_pass(body: str) -> None:
     assert check_source(f"def upgrade():\n    {body}\n", "x.py") == []
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "ALTER TABLE users RENAME CONSTRAINT a TO b; DELETE FROM users",
+        "ALTER TABLE users RENAME CONSTRAINT a TO b;TRUNCATE users",
+        "ALTER TABLE users RENAME constraint$old TO age",
+        "ALTER TABLE users/* RENAME CONSTRAINT */RENAME TO people",
+        "ALTER TABLE users RENAME COLUMN age TO years",
+        "ALTER TABLE users RENAME TO people",
+    ],
+)
+def test_a_reason_for_the_name_of_a_constraint_covers_nothing_else(
+    statement: str,
+) -> None:
+    body = f'op.execute("{statement}")  # migration-safety: no code uses it'
+    [problem] = check_source(f"def upgrade():\n    {body}\n", "x.py")
+    assert "raw SQL drops, renames" in problem.message
 
 
 def test_tables_created_in_the_same_migration_are_free_to_shape() -> None:

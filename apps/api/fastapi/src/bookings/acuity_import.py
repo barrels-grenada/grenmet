@@ -609,6 +609,7 @@ class _Importer:
                         public.build_mail(managed), confirmed=True
                     ),
                     f"booking-confirmation:{booking.id}",
+                    kind="broadcast",
                 )
                 self.report.emails_queued += 1
 

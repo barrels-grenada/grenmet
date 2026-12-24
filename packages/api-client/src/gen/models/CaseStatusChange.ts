@@ -10,10 +10,18 @@ import type { CaseStatus } from "./CaseStatus.js";
  * Reopening a closed case (to ``assessing``) needs ``reason`` too.
  */
 export type CaseStatusChange = {
+  /**
+   * @description Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.
+   */
+  expected_updated_at?: string | null;
   status: CaseStatus;
   /**
    * @default false
    */
   no_risk?: boolean;
   reason?: string | null;
+  /**
+   * @description The newest assessment of either kind the page showed; null expects none. 409 when there is another by now. Omit to skip the check.
+   */
+  expected_latest_id?: string | null;
 };

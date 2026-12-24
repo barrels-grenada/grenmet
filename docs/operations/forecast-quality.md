@@ -98,13 +98,15 @@ A nightly job (`score_forecasts`, 02:20 Grenada) now matches each day's publishe
 forecast to the approved eRegister record at MBIA and stores the errors; the org
 route `GET /forecast-verification/org/mbia` returns the days and a summary
 (mean absolute error of maximum and minimum temperature, rain hit rate, false
-alarm ratio and critical success index). The gaa-admin screen is a later slice.
+alarm ratio and critical success index). GMS Admin shows them at `/forecast-verification`.
 Provisional choices, pending GMS approval of the definitions above:
 
 - Forecast matched: the evening outlook of the day before (`day1Max`, `day1Min`,
   `day1RainChance`), the newest revision saved before the day began.
 - Observation: `accepted` register readings only, the recorded section 3 maximum
-  and minimum (an hourly temperature never substitutes) and the 24 hour rainfall.
+  and minimum (an hourly temperature never substitutes) and the 24 hour rainfall. A
+  maximum from before 14:00 or a minimum from before 08:00 repeats the day before and
+  does not count.
   A day without a value has no score for it; it is never zero.
 - Rain: observed when the 24 hour total is 0.2 mm or more (WMO rain day); forecast
   when the rain chance is Medium or High, or 50 % and over.

@@ -33,7 +33,7 @@ from resend.exceptions import (
 )
 from resend.http_client import HTTPClient
 
-from src import provider_health
+from src import provider_health, recipients
 from src.config import settings
 from src.email_config import email_settings
 
@@ -469,6 +469,7 @@ def _resend_send(
 def send_email(
     *,
     email_to: str,
+    kind: recipients.EmailKind | None = None,
     subject: str = "",
     html_content: str = "",
     headers: dict[str, str] | None = None,
@@ -492,6 +493,9 @@ def send_email(
     Blocking: call it from async code through :func:`run_send`. Never log the
     address or the subject (the sign-in code email's subject starts with the code).
     """
+    if recipients.held(kind, email=email_to):
+        logger.info(recipients.HELD)
+        return
     if not email_settings.emails_enabled:
         raise RuntimeError(
             "Email is not configured: set RESEND_API_KEY or SMTP_HOST + EMAILS_FROM_EMAIL"

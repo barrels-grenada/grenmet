@@ -1,6 +1,16 @@
 import type { CapAlertCreate, CapAlertUpdate } from "@barrelsgd/api-client";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GmsCatalogueProvider } from "@/components/desk/gms-catalogue";
+import { gmsCatalogueFixture } from "@/test/cap-gms-catalogue.fixture";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { renderWithGmsCatalogue as render } from "@/test/with-gms-catalogue";
 
@@ -26,6 +36,7 @@ vi.mock("@barrelsgd/api-client", () => api);
 
 import { AlertEditor } from "./alert-editor";
 
+const EXPIRES = /^Expires/u;
 const PATTERN_1 = /Headline/u;
 const PATTERN_2 = /^Description/u;
 const PATTERN_3 = /^Status/u;
@@ -37,6 +48,13 @@ const CANNOT_BE_PUBLISHED =
   /cannot be published: a new warning cannot refer to an earlier one, and it refers to urn:original.*Duplicate as draft/u;
 const KEPT_AS_WRITTEN = /refers to urn:original\. The reference is kept/u;
 const MISSING_LEVEL = /This warning has no/u;
+const STILL_ALL_CLEAR = /Is it still one\?/u;
+const YES_ALL_CLEAR = /^Yes\. It warns of nothing/u;
+const NO_IT_WARNS = /^No, it warns/u;
+const ANSWER_FIRST = /Say whether this text is still an All Clear/u;
+const ASKED_AGAIN = /so answer again/u;
+const LATER_ALL_CLEAR =
+  /Marked as an All Clear, and saved as one: “Over in the south”/u;
 
 function clickSave() {
   const [button] = screen.getAllByRole("button", { name: "Save draft" });
@@ -83,6 +101,71 @@ function refused(status: number, detail: unknown) {
 beforeEach(() => {
   vi.clearAllMocks();
 });
+
+describe.each(["Europe/London", "Pacific/Auckland"])(
+  "the times on a computer that is set to %s",
+  (zone) => {
+    // July: in December a clock in London shows the same as the server.
+    const saved = deskAlert({
+      info: [
+        deskInfo({
+          effective: "2026-07-01T18:00:00Z",
+          expires: "2026-07-01T22:00:00Z",
+          onset: "2026-07-01T19:30:00Z",
+        }),
+      ],
+    });
+    const container = document.createElement("div");
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      container.remove();
+    });
+
+    it("are Grenada times, and each field says so", async () => {
+      vi.stubEnv("TZ", zone);
+      api.capUpdateAlert.mockReturnValue(ok(saved));
+      render(<AlertEditor alert={saved} catalogs={CATALOGS} mode="edit" />);
+      expect(screen.getByLabelText("Effective (Grenada time)")).toHaveValue(
+        "2026-07-01T14:00"
+      );
+      expect(screen.getByLabelText("Onset (Grenada time)")).toHaveValue(
+        "2026-07-01T15:30"
+      );
+      const expires = screen.getByLabelText("Expires (Grenada time)*");
+      expect(expires).toHaveValue("2026-07-01T18:00");
+      fireEvent.change(expires, { target: { value: "2026-07-01T20:00" } });
+      clickSave();
+      await waitFor(() => expect(api.capUpdateAlert).toHaveBeenCalled());
+      const [{ body }] = firstCall<{ body: CapAlertUpdate }>(
+        api.capUpdateAlert.mock.calls
+      );
+      expect(body.info?.[0]).toMatchObject({
+        effective: "2026-07-01T18:00:00.000Z",
+        expires: "2026-07-02T00:00:00.000Z",
+        onset: "2026-07-01T19:30:00.000Z",
+      });
+    });
+
+    it("are the same in the page from the server, which runs in UTC", async () => {
+      const page = (
+        <GmsCatalogueProvider catalogue={gmsCatalogueFixture}>
+          <AlertEditor alert={saved} catalogs={CATALOGS} mode="edit" />
+        </GmsCatalogueProvider>
+      );
+      vi.stubEnv("TZ", "UTC");
+      container.innerHTML = renderToString(page);
+      document.body.append(container);
+      vi.stubEnv("TZ", zone);
+      const onRecoverableError = vi.fn();
+      const root = await act(async () =>
+        hydrateRoot(container, page, { onRecoverableError })
+      );
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(container).toHaveTextContent("2026-07-01T18:00");
+      act(() => root.unmount());
+    });
+  }
+);
 
 describe("creating a warning", () => {
   it("says what is missing instead of saving", () => {
@@ -148,6 +231,43 @@ describe("creating a warning", () => {
     ).toBeVisible();
   });
 
+  it.each([
+    ["Exercise", "The public site labels this message as a drill"],
+    ["Test", "The public site labels this message as a drill"],
+    ["Draft", "No public page shows it."],
+    ["System", "No public page shows it."],
+  ])("says where a warning with status %s is seen", (status, words) => {
+    render(<AlertEditor catalogs={CATALOGS} mode="create" />);
+    fireEvent.change(screen.getByLabelText(PATTERN_3), {
+      target: { value: status },
+    });
+    const notice = screen.getByText(
+      `Status: ${status}. This is not a live warning`
+    ).parentElement;
+    expect(notice).toHaveTextContent(words);
+    expect(notice).toHaveTextContent(
+      "Set the status to Actual before issuing a real warning."
+    );
+  });
+
+  it("is not ready without an expiry time, as after copying", () => {
+    render(
+      <AlertEditor
+        alert={deskAlert({
+          info: [deskInfo({ effective: null, expires: null })],
+        })}
+        catalogs={CATALOGS}
+        mode="edit"
+      />
+    );
+    const line = () => screen.getByText("Expiry time set").closest("li");
+    expect(line()?.querySelector("svg")).toBeNull();
+    fireEvent.change(screen.getByLabelText(EXPIRES), {
+      target: { value: "2099-10-18T12:00" },
+    });
+    expect(line()?.querySelector("svg")).not.toBeNull();
+  });
+
   it("names the chosen status in the ready-to-submit list", () => {
     render(<AlertEditor catalogs={CATALOGS} mode="create" />);
     expect(screen.getByText("Status is Actual: a real warning")).toBeVisible();
@@ -210,7 +330,7 @@ describe("editing a saved draft", () => {
     };
     const info = deskInfo({
       areas: [{ ...area, id: "a1", sequence: 0 }],
-      headline: "Copy of E2E exercise",
+      headline: "E2E exercise",
       parameters: [
         { value: "Warning", value_name: "GMS:product" },
         { value: "3; orange; Severe", value_name: "awareness_level" },
@@ -226,7 +346,7 @@ describe("editing a saved draft", () => {
       "true"
     );
     expect(screen.getByText("4 points")).toBeInTheDocument();
-    expect(screen.getByLabelText("areaDesc")).toHaveValue(area.area_desc);
+    expect(screen.getByLabelText("Area in words")).toHaveValue(area.area_desc);
     expect(screen.queryByText(MISSING_LEVEL)).not.toBeInTheDocument();
     clickSave();
 
@@ -267,6 +387,118 @@ describe("editing a saved draft", () => {
     ]);
     expect(api.capCreateAlert).not.toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith(`/desk/alerts/${alert.id}`);
+  });
+
+  describe("a text with the All Clear mark", () => {
+    const edit = () => {
+      const alert = deskAlert({
+        info: [deskInfo({ response_types: ["AllClear", "Prepare"] })],
+      });
+      api.capUpdateAlert.mockReturnValue(ok(alert));
+      render(<AlertEditor alert={alert} catalogs={CATALOGS} mode="edit" />);
+      const group = screen.getByRole("group", { name: STILL_ALL_CLEAR });
+      const answer = (name: RegExp) =>
+        within(group).getByRole("radio", { name });
+      return answer;
+    };
+    const sent = async () => {
+      await waitFor(() => expect(api.capUpdateAlert).toHaveBeenCalled());
+      const [{ body }] = firstCall<{ body: CapAlertUpdate }>(
+        api.capUpdateAlert.mock.calls
+      );
+      return body.info?.[0]?.response_types;
+    };
+
+    it("shows the mark, chooses nothing and is not saved before an answer", () => {
+      const answer = edit();
+      expect(answer(YES_ALL_CLEAR)).not.toBeChecked();
+      expect(answer(NO_IT_WARNS)).not.toBeChecked();
+      clickSave();
+      expect(screen.getByText(ANSWER_FIRST)).toBeVisible();
+      expect(api.capUpdateAlert).not.toHaveBeenCalled();
+    });
+
+    it("keeps the mark after a yes, and the preview names no colour", async () => {
+      const answer = edit();
+      expect(screen.queryByText("ALL CLEAR")).toBeNull();
+      fireEvent.click(answer(YES_ALL_CLEAR));
+      expect(screen.getByText("ALL CLEAR")).toBeVisible();
+      clickSave();
+      expect(await sent()).toEqual(["AllClear", "Prepare"]);
+    });
+
+    it("takes the mark off after a no", async () => {
+      const answer = edit();
+      fireEvent.click(answer(NO_IT_WARNS));
+      expect(screen.queryByText("ALL CLEAR")).toBeNull();
+      clickSave();
+      expect(await sent()).toEqual(["Prepare"]);
+    });
+
+    it("asks again when the level changes after a yes, not after a no", () => {
+      const answer = edit();
+      fireEvent.click(answer(YES_ALL_CLEAR));
+      fireEvent.click(screen.getByRole("radio", { name: "Red" }));
+      expect(answer(YES_ALL_CLEAR)).not.toBeChecked();
+      fireEvent.click(answer(NO_IT_WARNS));
+      fireEvent.click(screen.getByRole("radio", { name: "Orange" }));
+      expect(answer(NO_IT_WARNS)).toBeChecked();
+    });
+
+    it("asks again, aloud, when the words are rewritten after a yes", async () => {
+      const answer = edit();
+      fireEvent.click(answer(YES_ALL_CLEAR));
+      expect(screen.queryByText(ASKED_AGAIN)).toBeNull();
+      fireEvent.change(screen.getByLabelText(PATTERN_1), {
+        target: { value: "Flood over the south" },
+      });
+
+      expect(answer(YES_ALL_CLEAR)).not.toBeChecked();
+      expect(
+        screen.getByText(ASKED_AGAIN).closest('[aria-live="polite"]')
+      ).not.toBeNull();
+      clickSave();
+      expect(screen.getByText(ANSWER_FIRST)).toBeVisible();
+      expect(api.capUpdateAlert).not.toHaveBeenCalled();
+
+      fireEvent.click(answer(NO_IT_WARNS));
+      expect(screen.queryByText(ASKED_AGAIN)).toBeNull();
+      clickSave();
+      expect(await sent()).toEqual(["Prepare"]);
+    });
+
+    it("keeps what was typed before the answer", async () => {
+      const answer = edit();
+      fireEvent.change(screen.getByLabelText(PATTERN_1), {
+        target: { value: "Flood over the south" },
+      });
+      expect(screen.queryByText(ASKED_AGAIN)).toBeNull();
+      fireEvent.click(answer(YES_ALL_CLEAR));
+      clickSave();
+
+      expect(await sent()).toEqual(["AllClear", "Prepare"]);
+      const [{ body }] = firstCall<{ body: CapAlertUpdate }>(
+        api.capUpdateAlert.mock.calls
+      );
+      expect(body.info?.[0]?.headline).toBe("Flood over the south");
+    });
+
+    it("names a later part that has it, and asks nothing about the first", () => {
+      const later = deskInfo({
+        headline: "Over in the south",
+        id: "i2",
+        response_types: ["AllClear"],
+      });
+      render(
+        <AlertEditor
+          alert={deskAlert({ info: [deskInfo(), later] })}
+          catalogs={CATALOGS}
+          mode="edit"
+        />
+      );
+      expect(screen.getByText(LATER_ALL_CLEAR)).toBeVisible();
+      expect(screen.queryByRole("group", { name: STILL_ALL_CLEAR })).toBeNull();
+    });
   });
 
   it("says when Advisory was removed from the blocks it does not edit", () => {

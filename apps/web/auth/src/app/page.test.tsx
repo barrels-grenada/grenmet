@@ -67,6 +67,9 @@ vi.mock("@/components/auth-shell", () => ({
 const accountUrl = vi.hoisted(() =>
   vi.fn((path: string): string | null => `https://account.barrels.gd${path}`)
 );
+vi.mock("@/lib/app-links", () => ({
+  getAppHrefs: () => ({ weather: "https://weather.example.test" }),
+}));
 vi.mock("@/lib/account-links", () => ({ accountPageUrl: accountUrl }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 const agreeDestination = vi.hoisted(() =>
@@ -80,6 +83,7 @@ const FOR_BARRELS_ACCOUNT = /for Barrels account/u;
 
 const BARRELS_BOOKINGS = /Barrels Bookings/u;
 const AGREEMENT = /By continuing, you agree to the/u;
+const PUBLIC_WARNINGS = "Read warnings without signing in";
 
 it("shows a fresh sign-in despite an existing session when MFA reauthentication is requested", async () => {
   const returnTo = "/continue?app=gaa-admin&state=verified-handoff-state";
@@ -98,6 +102,25 @@ it("shows a fresh sign-in despite an existing session when MFA reauthentication 
     screen.getByRole("heading", { name: "Sign in to GMS Admin" })
   ).toBeInTheDocument();
 });
+
+it.each(["code", "password"])(
+  "links to public warnings on the GMS Pro %s screen",
+  async (method) => {
+    session.mockResolvedValueOnce(null);
+    render(
+      await Home({
+        searchParams: Promise.resolve({
+          method,
+          returnTo: `/continue?app=gmsdash&state=${"s".repeat(32)}`,
+        }),
+      })
+    );
+    expect(screen.getByRole("link", { name: PUBLIC_WARNINGS })).toHaveAttribute(
+      "href",
+      "https://weather.example.test/alerts"
+    );
+  }
+);
 
 it("is one screen for a new and a returning person: email, Google, more ways", async () => {
   render(
@@ -475,6 +498,7 @@ it("shows no icon or app row for another organisation's app or no app", async ()
     })
   );
   expect(screen.queryByTestId("app-identity")).toBeNull();
+  expect(screen.queryByRole("link", { name: PUBLIC_WARNINGS })).toBeNull();
   expect(screen.queryByRole("region", { name: "Barrels apps" })).toBeNull();
 });
 

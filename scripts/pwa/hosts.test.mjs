@@ -31,7 +31,7 @@ const PRODUCTION_API = "https://api.barrels.gd";
 
 const STATIC_EXPORT = /output: "export"/u;
 const FINISHES_EXPORT =
-  /next build && pwa-kit-pages-headers && pwa-kit-staging-gate$/u;
+  /next build && pwa-kit-pages-headers && pwa-kit-staging-gate( && pwa-kit-service-worker)?$/u;
 const CONNECT_SRC = /connect-src 'self'((?: https:\/\/[^\s;]+)+);/u;
 const OBJECT_STORE = "https://nyc3.digitaloceanspaces.com";
 const SERVICE_KEY = /^ {2}([a-z0-9-]+):$/gmu;

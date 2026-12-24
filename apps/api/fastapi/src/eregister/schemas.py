@@ -578,10 +578,32 @@ class PublicObservation(BaseModel):
     # Register item 11, the gust cell, converted like the wind speed.
     wind_gust_kt: int | None = None
     wind_gust_mph: int | None = None
-    # Section 3 maximum and minimum temperature (items 39-42): the observing
-    # day's extremes as the observer entered them.
+    # Section 3 maximum and minimum temperature (items 39-42). On the current
+    # conditions: the highest and lowest so far today (``public._day_extremes``).
     max_temperature_c: float | None = None
     min_temperature_c: float | None = None
+    max_temperature_provisional: bool = Field(
+        default=False,
+        description="`max_temperature_c` comes from an hour that is not accepted yet.",
+    )
+    min_temperature_provisional: bool = Field(
+        default=False,
+        description="`min_temperature_c` comes from an hour that is not accepted yet.",
+    )
+    max_temperature_due_at: UtcDateTime | None = Field(
+        default=None,
+        description=(
+            "When the day's first maximum is read, while `observed_at` is before it. "
+            "`max_temperature_c` is null until then."
+        ),
+    )
+    min_temperature_due_at: UtcDateTime | None = Field(
+        default=None,
+        description=(
+            "When the day's first minimum is read, while `observed_at` is before it. "
+            "`min_temperature_c` is null until then."
+        ),
+    )
     # Register item 7 (h): the band the lowest cloud base is in. The upper
     # bound is null for "2500 m or more"; both are null when the sky is clear.
     cloud_base_min_m: int | None = None

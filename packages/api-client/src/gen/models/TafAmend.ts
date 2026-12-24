@@ -9,4 +9,9 @@ export type TafAmend = {
    * @maxLength 300
    */
   reason: string;
+  /**
+   * @description True to amend a TAF that was cancelled: the amendment then takes the place of the cancellation. Without it that is refused (409), because the TAF may have been cancelled after it was read.
+   * @default false
+   */
+  amends_cancelled?: boolean;
 };

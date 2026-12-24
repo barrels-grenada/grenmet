@@ -12,6 +12,7 @@ from collections.abc import Callable
 
 import httpx
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import breached_passwords
 from src.auth.breached_passwords import BreachedPasswordError
@@ -52,37 +53,41 @@ def _raise(exc: Exception) -> Handler:
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("check_on")
-async def test_a_breached_password_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_breached_password_is_refused(
+    monkeypatch: pytest.MonkeyPatch, db_async: AsyncSession
+) -> None:
     _use(
         monkeypatch,
         _answer(f"0018A45C4D1DEF81644B54AB7F969B88D65:1\r\n{SUFFIX}:3861493\r\n"),
     )
     with pytest.raises(BreachedPasswordError) as raised:
-        await breached_passwords.refuse_if_breached(PASSWORD)
+        await breached_passwords.refuse_if_breached(PASSWORD, session=db_async)
     assert raised.value.status_code == 400
     assert "data breach" in raised.value.message
 
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("check_on")
-async def test_an_unseen_password_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_an_unseen_password_is_accepted(
+    monkeypatch: pytest.MonkeyPatch, db_async: AsyncSession
+) -> None:
     _use(monkeypatch, _answer("0018A45C4D1DEF81644B54AB7F969B88D65:1\r\nFFFF:2\r\n"))
-    await breached_passwords.refuse_if_breached(PASSWORD)
+    await breached_passwords.refuse_if_breached(PASSWORD, session=db_async)
 
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("check_on")
 async def test_a_padding_entry_with_count_zero_is_not_a_breach(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, db_async: AsyncSession
 ) -> None:
     _use(monkeypatch, _answer(f"{SUFFIX}:0\r\n"))
-    await breached_passwords.refuse_if_breached(PASSWORD)
+    await breached_passwords.refuse_if_breached(PASSWORD, session=db_async)
 
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("check_on")
 async def test_only_the_prefix_leaves_the_server_with_padding(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, db_async: AsyncSession
 ) -> None:
     seen: list[httpx.Request] = []
 
@@ -91,7 +96,7 @@ async def test_only_the_prefix_leaves_the_server_with_padding(
         return httpx.Response(200, text="")
 
     _use(monkeypatch, handler)
-    await breached_passwords.refuse_if_breached(PASSWORD)
+    await breached_passwords.refuse_if_breached(PASSWORD, session=db_async)
     [request] = seen
     assert request.url.host == "api.pwnedpasswords.com"
     assert request.url.path == f"/range/{PREFIX}"
@@ -116,33 +121,35 @@ async def test_only_the_prefix_leaves_the_server_with_padding(
     ids=["timeout", "connect-error", "unparseable-200"],
 )
 async def test_a_transport_failure_fails_open(
-    monkeypatch: pytest.MonkeyPatch, outcome: Handler
+    monkeypatch: pytest.MonkeyPatch, outcome: Handler, db_async: AsyncSession
 ) -> None:
     _use(monkeypatch, outcome)
-    await breached_passwords.refuse_if_breached(PASSWORD)
+    await breached_passwords.refuse_if_breached(PASSWORD, session=db_async)
 
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("check_on")
 @pytest.mark.parametrize("status_code", [429, 500, 503], ids=["429", "500", "503"])
 async def test_an_error_answer_fails_open(
-    monkeypatch: pytest.MonkeyPatch, status_code: int
+    monkeypatch: pytest.MonkeyPatch, status_code: int, db_async: AsyncSession
 ) -> None:
     def handler(_: httpx.Request) -> httpx.Response:
         return httpx.Response(status_code, text=f"{SUFFIX}:9")
 
     _use(monkeypatch, handler)
-    await breached_passwords.refuse_if_breached(PASSWORD)
+    await breached_passwords.refuse_if_breached(PASSWORD, session=db_async)
 
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("check_on")
 async def test_failures_log_no_secret(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    db_async: AsyncSession,
 ) -> None:
     _use(monkeypatch, _raise(httpx.ReadTimeout("slow")))
     with caplog.at_level(logging.DEBUG):
-        await breached_passwords.refuse_if_breached(PASSWORD)
+        await breached_passwords.refuse_if_breached(PASSWORD, session=db_async)
     assert "Breached password check skipped" in caplog.text
     for secret in (PASSWORD, DIGEST, PREFIX, SUFFIX):
         assert secret not in caplog.text
@@ -151,18 +158,20 @@ async def test_failures_log_no_secret(
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("check_on")
 async def test_a_refusal_logs_no_secret(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    db_async: AsyncSession,
 ) -> None:
     _use(monkeypatch, _answer(f"{SUFFIX}:5\r\n"))
     with caplog.at_level(logging.DEBUG), pytest.raises(BreachedPasswordError):
-        await breached_passwords.refuse_if_breached(PASSWORD)
+        await breached_passwords.refuse_if_breached(PASSWORD, session=db_async)
     for secret in (PASSWORD, DIGEST, PREFIX, SUFFIX):
         assert secret not in caplog.text
 
 
 @pytest.mark.asyncio
 async def test_disabled_setting_makes_no_request(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, db_async: AsyncSession
 ) -> None:
     calls: list[httpx.Request] = []
 
@@ -172,7 +181,7 @@ async def test_disabled_setting_makes_no_request(
 
     _use(monkeypatch, handler)
     monkeypatch.setattr(auth_settings, "BREACH_CHECK_ENABLED", False)
-    await breached_passwords.refuse_if_breached(PASSWORD)
+    await breached_passwords.refuse_if_breached(PASSWORD, session=db_async)
     assert calls == []
 
 
@@ -215,27 +224,31 @@ class _SlowTransport(httpx.AsyncBaseTransport):
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("check_on")
 async def test_a_slow_provider_is_cut_off_and_fails_open(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, db_async: AsyncSession
 ) -> None:
     monkeypatch.setattr(breached_passwords, "_transport", _SlowTransport())
     monkeypatch.setattr(breached_passwords, "TIMEOUT_SECONDS", 0.05)
     started = asyncio.get_running_loop().time()
-    await breached_passwords.refuse_if_breached(PASSWORD)
+    await breached_passwords.refuse_if_breached(PASSWORD, session=db_async)
     assert asyncio.get_running_loop().time() - started < 2
 
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("check_on")
-async def test_an_oversized_answer_fails_open(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_an_oversized_answer_fails_open(
+    monkeypatch: pytest.MonkeyPatch, db_async: AsyncSession
+) -> None:
     # The listing is at the top; the size cap still makes the answer unusable.
     body = f"{SUFFIX}:5\r\n" + "0" * (breached_passwords.MAX_BODY_BYTES + 10)
     _use(monkeypatch, _answer(body))
-    await breached_passwords.refuse_if_breached(PASSWORD)
+    await breached_passwords.refuse_if_breached(PASSWORD, session=db_async)
 
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("check_on")
-async def test_a_redirect_is_not_followed(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_redirect_is_not_followed(
+    monkeypatch: pytest.MonkeyPatch, db_async: AsyncSession
+) -> None:
     calls: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -243,5 +256,5 @@ async def test_a_redirect_is_not_followed(monkeypatch: pytest.MonkeyPatch) -> No
         return httpx.Response(302, headers={"Location": "https://example.invalid/x"})
 
     _use(monkeypatch, handler)
-    await breached_passwords.refuse_if_breached(PASSWORD)
+    await breached_passwords.refuse_if_breached(PASSWORD, session=db_async)
     assert len(calls) == 1

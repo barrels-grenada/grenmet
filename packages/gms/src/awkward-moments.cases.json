@@ -1,0 +1,221 @@
+{
+  "about": "One table of the moments where a date goes wrong, for the staff pages (apps/web/gaa-admin/src/components/wxproducts/eregister-time.test.ts) and the API (apps/api/fastapi/tests/test_eregister_awkward_moments.py). `now`: the clock, UTC. `day` and `hour`: what the observer types. `observedAt`: the full time the form must give it. `accepted`: whether the register takes that time at `now` (from one hour before it). `grenadaDay`: the day in Grenada (UTC-4) that the reading belongs to.",
+  "cases": [
+    {
+      "name": "the hour before the end of the year: the coming hour",
+      "now": "2026-12-31T21:55:00Z",
+      "day": "31",
+      "hour": "22",
+      "observedAt": "2026-12-31T22:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-12-31"
+    },
+    {
+      "name": "the end of the year: the last hour, typed early",
+      "now": "2026-12-31T22:55:00Z",
+      "day": "31",
+      "hour": "23",
+      "observedAt": "2026-12-31T23:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-12-31"
+    },
+    {
+      "name": "the end of the year: the first hour of the new year, too early for the register",
+      "now": "2026-12-31T22:55:00Z",
+      "day": "01",
+      "hour": "00",
+      "observedAt": "2027-01-01T00:00:00Z",
+      "accepted": false,
+      "grenadaDay": "2026-12-31"
+    },
+    {
+      "name": "the end of the year: the first hour of the new year",
+      "now": "2026-12-31T23:55:00Z",
+      "day": "01",
+      "hour": "00",
+      "observedAt": "2027-01-01T00:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-12-31"
+    },
+    {
+      "name": "the hour after the end of the year: the last hour, typed late",
+      "now": "2027-01-01T00:55:00Z",
+      "day": "31",
+      "hour": "23",
+      "observedAt": "2026-12-31T23:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-12-31"
+    },
+    {
+      "name": "the hour after the end of the year: the coming hour",
+      "now": "2027-01-01T00:55:00Z",
+      "day": "01",
+      "hour": "01",
+      "observedAt": "2027-01-01T01:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-12-31"
+    },
+    {
+      "name": "the hour before the end of a month: the coming hour",
+      "now": "2026-11-30T21:55:00Z",
+      "day": "30",
+      "hour": "22",
+      "observedAt": "2026-11-30T22:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-11-30"
+    },
+    {
+      "name": "the end of a month: the first hour of the next, too early for the register",
+      "now": "2026-11-30T22:55:00Z",
+      "day": "01",
+      "hour": "00",
+      "observedAt": "2026-12-01T00:00:00Z",
+      "accepted": false,
+      "grenadaDay": "2026-11-30"
+    },
+    {
+      "name": "the end of a month: the first hour of the next",
+      "now": "2026-11-30T23:55:00Z",
+      "day": "01",
+      "hour": "00",
+      "observedAt": "2026-12-01T00:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-11-30"
+    },
+    {
+      "name": "the hour after the end of a month: the last hour, typed late",
+      "now": "2026-12-01T00:55:00Z",
+      "day": "30",
+      "hour": "23",
+      "observedAt": "2026-11-30T23:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-11-30"
+    },
+    {
+      "name": "the evening before a 31st that the month before does not have",
+      "now": "2026-12-30T22:55:00Z",
+      "day": "31",
+      "hour": "00",
+      "observedAt": "2026-12-31T00:00:00Z",
+      "accepted": false,
+      "grenadaDay": "2026-12-30"
+    },
+    {
+      "name": "the hour before midnight in Grenada: still the day before",
+      "now": "2026-12-16T02:55:00Z",
+      "day": "16",
+      "hour": "03",
+      "observedAt": "2026-12-16T03:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-12-15"
+    },
+    {
+      "name": "midnight in Grenada, typed early",
+      "now": "2026-12-16T03:55:00Z",
+      "day": "16",
+      "hour": "04",
+      "observedAt": "2026-12-16T04:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-12-16"
+    },
+    {
+      "name": "midnight in Grenada, on the minute",
+      "now": "2026-12-16T04:00:00Z",
+      "day": "16",
+      "hour": "04",
+      "observedAt": "2026-12-16T04:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-12-16"
+    },
+    {
+      "name": "the hour after midnight in Grenada",
+      "now": "2026-12-16T04:55:00Z",
+      "day": "16",
+      "hour": "05",
+      "observedAt": "2026-12-16T05:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-12-16"
+    },
+    {
+      "name": "the last hour of the old year in Grenada",
+      "now": "2027-01-01T02:55:00Z",
+      "day": "01",
+      "hour": "03",
+      "observedAt": "2027-01-01T03:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2026-12-31"
+    },
+    {
+      "name": "the new year in Grenada",
+      "now": "2027-01-01T03:55:00Z",
+      "day": "01",
+      "hour": "04",
+      "observedAt": "2027-01-01T04:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2027-01-01"
+    },
+    {
+      "name": "the evening before 29 February: its first hour, too early for the register",
+      "now": "2028-02-28T22:55:00Z",
+      "day": "29",
+      "hour": "00",
+      "observedAt": "2028-02-29T00:00:00Z",
+      "accepted": false,
+      "grenadaDay": "2028-02-28"
+    },
+    {
+      "name": "the hour before 29 February: its first hour",
+      "now": "2028-02-28T23:55:00Z",
+      "day": "29",
+      "hour": "00",
+      "observedAt": "2028-02-29T00:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2028-02-28"
+    },
+    {
+      "name": "midnight in Grenada on 29 February",
+      "now": "2028-02-29T03:55:00Z",
+      "day": "29",
+      "hour": "04",
+      "observedAt": "2028-02-29T04:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2028-02-29"
+    },
+    {
+      "name": "the end of 29 February: its last hour, typed early",
+      "now": "2028-02-29T22:55:00Z",
+      "day": "29",
+      "hour": "23",
+      "observedAt": "2028-02-29T23:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2028-02-29"
+    },
+    {
+      "name": "the end of 29 February: the first hour of March, too early for the register",
+      "now": "2028-02-29T22:55:00Z",
+      "day": "01",
+      "hour": "00",
+      "observedAt": "2028-03-01T00:00:00Z",
+      "accepted": false,
+      "grenadaDay": "2028-02-29"
+    },
+    {
+      "name": "the hour after 29 February: its last hour, typed late",
+      "now": "2028-03-01T00:55:00Z",
+      "day": "29",
+      "hour": "23",
+      "observedAt": "2028-02-29T23:00:00Z",
+      "accepted": true,
+      "grenadaDay": "2028-02-29"
+    },
+    {
+      "name": "the end of February in a year without a 29th",
+      "now": "2027-02-28T22:55:00Z",
+      "day": "01",
+      "hour": "00",
+      "observedAt": "2027-03-01T00:00:00Z",
+      "accepted": false,
+      "grenadaDay": "2027-02-28"
+    }
+  ]
+}

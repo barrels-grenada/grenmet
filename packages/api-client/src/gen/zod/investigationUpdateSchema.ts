@@ -13,6 +13,13 @@ import { whyStepSchema } from "./whyStepSchema.js";
  */
 export const investigationUpdateSchema = z.object({
   /**
+   * Expected Updated At
+   * Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.
+   */
+  expected_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
    * What Happened
    */
   what_happened: z

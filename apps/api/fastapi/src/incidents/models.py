@@ -172,6 +172,8 @@ class Incident(Base):
     title: Mapped[str] = mapped_column(String(200))
     summary: Mapped[str | None] = mapped_column(Text)
     location: Mapped[str | None] = mapped_column(String(200))
+    #: The airport it happened at (ICAO location indicator); NULL when not stated.
+    airport: Mapped[str | None] = mapped_column(String(4))
     occurred_at: Mapped[datetime]
     #: A training exercise uses the same forms and is reported apart.
     exercise: Mapped[bool] = mapped_column(default=False)

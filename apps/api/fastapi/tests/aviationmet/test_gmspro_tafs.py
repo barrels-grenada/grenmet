@@ -44,6 +44,19 @@ async def _reader(db: AsyncSession) -> tuple[User, str]:
     return user, org.id
 
 
+async def _begin(db: AsyncSession, *only: str) -> None:
+    """Seven hours on: the routine TAF issued for the next start has begun. That start is
+    up to six hours and a minute ahead (``_routine_start``), so six would not do."""
+    earlier = timedelta(hours=7)
+    moved = update(Taf).where(Taf.id.in_(only)) if only else update(Taf)
+    await db.execute(
+        moved.values(
+            valid_from=Taf.valid_from - earlier, valid_to=Taf.valid_to - earlier
+        )
+    )
+    await db.commit()
+
+
 async def _get(client: httpx.AsyncClient, db: AsyncSession) -> httpx.Response:
     user, org_id = await _reader(db)
     return await client.get(LATEST, headers=app_headers(user, org_id))
@@ -115,6 +128,9 @@ async def test_issued_taf_is_returned_with_a_narrow_body(
     world = await _world(db_async)
     _issuer_is(monkeypatch, world)
     taf_id = await _issued(async_client, world)
+    # Issued ahead: it waits for its start.
+    assert (await _get(async_client, db_async)).json()["data"] == []
+    await _begin(db_async)
     issued = (
         await async_client.get(f"{TAFS}/{taf_id}", headers=world.h(world.forecaster))
     ).json()
@@ -144,6 +160,7 @@ async def test_open_amendment_is_hidden_then_replaces_the_taf_once_issued(
     world = await _world(db_async)
     _issuer_is(monkeypatch, world)
     original = await _issued(async_client, world)
+    await _begin(db_async)
     made = await async_client.post(
         f"{TAFS}/{original}/amend",
         headers=world.h(world.forecaster),
@@ -174,6 +191,7 @@ async def test_cancelled_taf_is_not_returned(
     world = await _world(db_async)
     _issuer_is(monkeypatch, world)
     original = await _issued(async_client, world)
+    await _begin(db_async)
     cancelled = await async_client.post(
         f"{TAFS}/{original}/cancel",
         headers=world.h(world.forecaster),
@@ -192,9 +210,11 @@ async def test_another_entitled_organisations_taf_is_not_returned(
     gms = await _world(db_async)
     other = await _world(db_async)
     await _issued(async_client, other, aerodrome="tgpy")
+    await _begin(db_async)
     _issuer_is(monkeypatch, gms)
     assert (await _get(async_client, db_async)).json()["data"] == []
-    await _issued(async_client, gms, aerodrome="tglb")
+    own = await _issued(async_client, gms, aerodrome="tglb")
+    await _begin(db_async, own)
     rows = (await _get(async_client, db_async)).json()["data"]
     assert [r["aerodrome"] for r in rows] == ["TGLB"]
 
@@ -204,6 +224,7 @@ async def test_nothing_is_returned_when_no_issuer_is_configured(
 ) -> None:
     world = await _world(db_async)
     await _issued(async_client, world)
+    await _begin(db_async)
     # The autouse fixture leaves the setting empty: fail closed.
     assert (await _get(async_client, db_async)).json()["data"] == []
 
@@ -217,6 +238,7 @@ async def test_latest_per_aerodrome_across_stations(
     _issuer_is(monkeypatch, world)
     await _issued(async_client, world, aerodrome="tgpy")
     await _issued(async_client, world, aerodrome="tglb")
+    await _begin(db_async)
     rows = (await _get(async_client, db_async)).json()["data"]
     assert sorted(r["aerodrome"] for r in rows) == ["TGLB", "TGPY"]
 
@@ -229,6 +251,7 @@ async def test_an_expired_taf_is_not_returned(
     world = await _world(db_async)
     _issuer_is(monkeypatch, world)
     taf_id = await _issued(async_client, world)
+    await _begin(db_async)
     assert len((await _get(async_client, db_async)).json()["data"]) == 1
     now = utc_now()
     await db_async.execute(
@@ -248,6 +271,7 @@ async def test_a_newer_cnl_hides_an_older_still_valid_taf(
     world = await _world(db_async)
     _issuer_is(monkeypatch, world)
     original = await _issued(async_client, world)
+    await _begin(db_async)
     cancelled = await async_client.post(
         f"{TAFS}/{original}/cancel",
         headers=world.h(world.forecaster),

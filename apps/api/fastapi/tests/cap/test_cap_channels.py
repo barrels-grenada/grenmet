@@ -18,8 +18,8 @@ from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
-from src import outbox
-from src.cap import public_queries
+from src import outbox, recipients
+from src.cap import delivery, public_queries
 from src.cap import service as cap_service
 from src.cap.models import (
     CapAlert,
@@ -35,7 +35,7 @@ from src.cap.models import (
     CapStatus,
     CapUrgency,
 )
-from src.cap.publish import dispatch as publish_dispatch
+from src.cap.publish import in_force
 from src.cap.publish.content import format_time
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.schemas import CapAlertAction
@@ -61,6 +61,8 @@ from tests.cap.test_cap_lineage import (
 )
 from tests.cap.test_dispatch import _add_published_alert
 from tests.factories import make_user
+
+pytestmark = pytest.mark.usefixtures("production_delivery")
 
 _LIST = "gms-alerts"
 
@@ -140,9 +142,74 @@ def test_unconfigured_channels_are_reported_as_not_configured() -> None:
     }
 
 
+@pytest.mark.parametrize("listed", [False, True])
+async def test_held_warning_is_final_and_other_subscribers_still_get_mail(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    outbound_email_calls: list[dict[str, str]],
+    listed: bool,
+) -> None:
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "sender@example.test")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    alert = await _add_published_alert(db_async)
+    blocked = await _subscriber(db_async)
+    other = await _subscriber(db_async)
+    assert blocked.email
+    assert other.email
+    monkeypatch.setattr(
+        email_settings, "NON_PRODUCTION_RECIPIENTS", other.email if listed else ""
+    )
+    job = await _run(db_async, alert, "publish.email")
+    assert job.status == (CapJobStatus.SUCCEEDED if listed else CapJobStatus.SKIPPED)
+    assert job.result is not None
+    assert job.result["queued"] == int(listed)
+    assert job.next_retry_at is None
+    channel = delivery._from_job(key="email", label="Email", job=job)
+    assert "Held: test environment" in channel.label
+    topics = [notification_service.EMAIL_DELIVER]
+    await outbox.drain(db_async, only_topics=topics)
+    assert await outbox.drain(db_async, only_topics=topics) == 0
+    mails = {m.to_email: m for m in await _mails(db_async, alert.identifier)}
+    held = mails[blocked.email]
+    assert held.status == "skipped"
+    assert held.last_error == "Held: test environment"
+    assert held.sent_at is held.next_retry_at is None
+    assert held.props == {}
+    assert [m["email_to"] for m in outbound_email_calls] == (
+        [other.email] if listed else []
+    )
+
+
+async def test_delivery_list_includes_holds_decided_after_fan_out(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alert = await _add_published_alert(db_async)
+    await _subscriber(db_async)
+    job = await _run(db_async, alert, "publish.email")
+    assert job.status == CapJobStatus.SUCCEEDED
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
+    await outbox.drain(db_async, only_topics=[notification_service.EMAIL_DELIVER])
+    user = await make_user(db_async, superuser=True)
+    view = await delivery.get_delivery(
+        session=db_async, current_user=user, alert_id=alert.id
+    )
+    channel = next(row for row in view.channels if row.key == "email")
+    assert channel.status == "skipped"
+    assert "Held: test environment" in channel.label
+
+
 async def test_email_fans_out_to_confirmed_subscribers_only(
     db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    outbound_email_calls: list[dict[str, str]],
 ) -> None:
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "sender@example.test")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
     alert = await _add_published_alert(db_async)
     ident = alert.identifier
     confirmed = await _subscriber(db_async)
@@ -163,6 +230,10 @@ async def test_email_fans_out_to_confirmed_subscribers_only(
     assert mail.props["alertLink"].endswith(f"/alerts/{quote(ident, safe='')}")
     assert mail.props["capLink"].endswith(f"/api/cap/{quote(ident, safe='')}.xml")
     assert "/subscriptions/unsubscribe?token=" in mail.props["unsubscribeLink"]
+    await outbox.drain(db_async, only_topics=[notification_service.EMAIL_DELIVER])
+    assert [call["email_to"] for call in outbound_email_calls] == [confirmed.email]
+    await db_async.refresh(mail)
+    assert mail.status == "sent"
 
 
 async def test_email_carries_the_most_severe_block(db_async: AsyncSession) -> None:
@@ -321,6 +392,25 @@ async def test_push_skipped_when_disabled(
 
 
 @pytest.mark.usefixtures("push_on")
+async def test_warning_push_is_held_without_touching_the_browser(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    alert = await _add_published_alert(db_async)
+    browser = await _browser(db_async, "held")
+    sent = _fake_webpush(monkeypatch, {})
+    job = await _run(db_async, alert, "publish.push")
+    assert sent == []
+    assert job.status == CapJobStatus.SKIPPED
+    assert job.result is not None
+    assert job.result["reason"] == "Held: test environment"
+    assert job.next_retry_at is None
+    await db_async.refresh(browser)
+    assert browser.last_success_at is None
+    assert browser.failure_count == 0
+
+
+@pytest.mark.usefixtures("push_on")
 async def test_push_success_updates_state_and_payload(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -423,7 +513,8 @@ async def test_a_cancellation_is_sent_with_its_own_text_and_never_the_old_instru
         (CapMessageType.CANCEL, -5, -1, "What the message said to do"),
         (CapMessageType.CANCEL, -1, 6, "What to do until {end}"),
         (CapMessageType.CANCEL, 4, 9, "What to do from {start} until {end}"),
-        # An Alert that is over is not sent any more; an Update is.
+        # An Alert that is over is not sent any more; an Update is, to end the
+        # warning it names, which would still be running (#4783).
         (CapMessageType.UPDATE, -5, -1, "What the warning said to do"),
         # Its times stand in the email; what to do before it starts counts now.
         (CapMessageType.ALERT, 4, 9, "What to do"),
@@ -443,6 +534,12 @@ async def test_an_email_that_goes_out_late_gives_no_advice_that_is_over(
     info.instruction = "Keep away from the river."
     end = start + timedelta(hours=ends - starts)
     identifier = row.identifier
+    if msg_type == CapMessageType.UPDATE:
+        earlier = await message(db_async)
+        await add_part(db_async, earlier, "North", CapSeverity.SEVERE, -6, 6)
+        await refer(
+            db_async, row, earlier, hours_ago=5, state=CapLifecycleState.EXPIRED
+        )
     await db_async.commit()
     await _subscriber(db_async)
 
@@ -731,7 +828,8 @@ async def test_push_failure_retries_only_undelivered_browsers(
     assert job.result is not None
     assert job.result["delivered"] == [str(ok.id)]
     await db_async.refresh(flaky)
-    assert flaky.failure_count == 1
+    # A push service that is down says nothing about the browser.
+    assert flaky.failure_count == 0
 
     # The browser recovers; the retry must not push to the first one again.
     _fake_webpush(monkeypatch, {})
@@ -772,8 +870,8 @@ async def test_push_retry_skips_committed_deliveries(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     alert = await _add_published_alert(db_async)
-    first = await _browser(db_async, "first")
-    second = await _browser(db_async, "second")
+    rows = [await _browser(db_async, "first"), await _browser(db_async, "second")]
+    first, second = sorted(rows, key=lambda row: str(row.id))
     first_id, second_id = str(first.id), str(second.id)
     second_endpoint = second.endpoint
     record = push_service.record_outcome
@@ -850,7 +948,7 @@ async def test_push_commits_progress_after_each_browser(
     job = await _run(db_async, alert, "publish.push")
 
     assert job.status == CapJobStatus.SUCCEEDED
-    assert sent == [str(first.id), str(second.id), str(third.id)]
+    assert sent == sorted([str(first.id), str(second.id), str(third.id)])
 
 
 @pytest.mark.parametrize("status", [404, 410, 503])
@@ -889,8 +987,15 @@ async def test_push_outcome_preserves_a_concurrent_subscription_change(
     # Also for 404 and 410: the retry must reach the renewed subscription.
     assert job.status == CapJobStatus.FAILED
     assert job.result is not None
-    assert job.result["delivered"] == [str(gone.id)]
-    assert sent[1]["subscription_info"]["keys"] == old_keys
+    # The one that left is removed, neither served nor failed (#4783).
+    assert job.result["delivered"] == []
+    assert job.result["removed"] == 1
+    assert [f["subscription_id"] for f in job.result["failures"]] == [str(renewed.id)]
+    used = {
+        kw["subscription_info"]["endpoint"]: kw["subscription_info"]["keys"]
+        for kw in sent
+    }
+    assert used[renewed.endpoint] == old_keys
     async with AsyncSession(bind=db_async.bind) as reader:
         assert await reader.get(PushSubscription, gone.id) is None
         current = await reader.get(PushSubscription, renewed.id)
@@ -899,10 +1004,17 @@ async def test_push_outcome_preserves_a_concurrent_subscription_change(
         assert current.failure_count == 0
 
 
-@pytest.mark.parametrize("prior_count", [1, 2])
+@pytest.mark.parametrize(
+    ("prior_count", "counts", "left"),
+    [(1, True, 2), (2, True, None), (2, False, 2), (3, False, 3)],
+)
 @pytest.mark.usefixtures("push_on")
 async def test_push_failure_increments_the_current_count(
-    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, prior_count: int
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    prior_count: int,
+    counts: bool,
+    left: int | None,
 ) -> None:
     monkeypatch.setattr(push_settings, "WEBPUSH_MAX_FAILURES", 3)
     alert = await _add_published_alert(db_async)
@@ -918,17 +1030,17 @@ async def test_push_failure_increments_the_current_count(
                 .values(failure_count=prior_count)
             )
             await other.commit()
-        return push_service.SendOutcome(ok=False, error="HTTP 503")
+        return push_service.SendOutcome(ok=False, counts=counts, error="no")
 
     monkeypatch.setattr(push_service, "send", send)
     job = await _run(db_async, alert, "publish.push")
 
     async with AsyncSession(bind=db_async.bind) as reader:
         current = await reader.get(PushSubscription, browser.id)
-        if prior_count == 1:
+        if left is not None:
             assert job.status == CapJobStatus.FAILED
             assert current is not None
-            assert current.failure_count == 2
+            assert current.failure_count == left
         else:
             assert job.status == CapJobStatus.SUCCEEDED
             assert current is None
@@ -1054,7 +1166,9 @@ async def test_a_held_update_is_dropped_once_it_is_withdrawn(
     monkeypatch.setattr(email_module, "send_email", refuse)
     topics = [notification_service.EMAIL_DELIVER]
     moment = utc_now() + timedelta(seconds=1)
+    # The replaced warning was never mailed. The Update's mail is refused and held.
     assert await outbox.drain(db_async, now=moment, only_topics=topics) == 0
+    assert await _mails(db_async, alert.identifier) == []
     [held] = await _mails(db_async, update_message.identifier)
     assert held.status == "pending"
 
@@ -1106,7 +1220,7 @@ async def test_a_warning_mail_is_sent_when_its_check_fails(
         await session.execute(text("select 1/0"))
         return "not reached"
 
-    monkeypatch.setattr(publish_dispatch, "alert_not_in_force", broken)
+    monkeypatch.setattr(in_force, "reason_not_to_send", broken)
     alert_id = alert.id
     key = f"cap-mail:{alert_id}:{reader.id}"
 

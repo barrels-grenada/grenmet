@@ -6,20 +6,21 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Check, Printer, ScanLine } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useMemberAction } from "@/components/community/use-member-action";
+import { SIGN_IN_REQUIRED } from "@/data/action-result";
 import { admitTicket } from "@/data/actions";
 import type { DoorManifest } from "@/domain/types";
 import { formatTime } from "@/lib/datetime";
+import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { DoorCamera } from "./door-camera";
 
 const REFRESH_MS = 15_000;
+const NO_ANSWER =
+  "No answer arrived. Scan or enter the same ticket again. It will not count twice.";
 
 type Outcome =
   | { readonly kind: "ok"; readonly text: string }
   | { readonly kind: "error"; readonly text: string };
-
-function newKey(): string {
-  return globalThis.crypto.randomUUID();
-}
 
 /**
  * The door page: a text field that takes a barcode scanner's keyboard input
@@ -38,8 +39,9 @@ export function DoorConsole({
   const input = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
   const [filter, setFilter] = useState("");
-  const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const { pending, perform } = useMemberAction(NO_ANSWER);
+  const { keyFor, rotate } = useIdempotencyKey();
 
   useEffect(() => {
     input.current?.focus();
@@ -55,18 +57,25 @@ export function DoorConsole({
     if (!trimmed || pending) {
       return;
     }
-    setPending(true);
-    const result = await admitTicket(listingId, trimmed, newKey());
-    setPending(false);
+    const result = await perform(() =>
+      admitTicket(listingId, trimmed, keyFor(trimmed))
+    );
     if (result.ok) {
+      // The API keeps a key with an admission only, so a try that was refused or
+      // got no answer sends the same one again. A confirmed one is used up:
+      // a copy of the ticket must be a new scan.
+      rotate();
       const { data } = result;
+      const guest = `${data.holderName ?? "Guest"} · ${data.tierName} · ${data.code}`;
       setOutcome({
         kind: "ok",
-        text: `${data.holderName ?? "Guest"} · ${data.tierName} · ${data.code}`,
+        text: data.repeat
+          ? `${guest} · already counted at ${formatTime(data.admittedAt)}`
+          : guest,
       });
       setCode("");
       router.refresh();
-    } else {
+    } else if (result.error !== SIGN_IN_REQUIRED) {
       setOutcome({ kind: "error", text: result.error });
     }
     if (fromCamera) {
@@ -101,7 +110,8 @@ export function DoorConsole({
         className="space-y-2 print:hidden"
         onSubmit={(event) => {
           event.preventDefault();
-          admit(code);
+          // admit() shows its own failures: useMemberAction never rejects.
+          void admit(code);
         }}
       >
         <label className="text-body font-medium" htmlFor="door-code">

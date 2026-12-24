@@ -527,9 +527,17 @@ test("commits pass without and fail with a co-author trailer", () => {
 
 // 8. Owner paths, classified by the real safety hook
 test("the safety hook classifies enforcement, agent-rules and ordinary paths", () => {
-  assert.equal(classifyPath(".github/workflows/ci.yml", HEAD), "owner");
-  assert.equal(classifyPath("scripts/agents/review-gate.mjs", HEAD), "owner");
-  assert.equal(classifyPath("package.json", HEAD), "owner");
+  assert.equal(classifyPath(".claude/settings.json", HEAD), "owner");
+  assert.equal(classifyPath(".github/CODEOWNERS", HEAD), "owner");
+  assert.equal(classifyPath("infra/github/rulesets.json", HEAD), "owner");
+  // Sensitive, and open to an agent with the Security review line (24 Dec 2026).
+  for (const path of [
+    ".github/workflows/ci.yml",
+    "infra/docker/docker-compose.deploy.yml",
+    "scripts/agents/review-gate.mjs",
+    "package.json",
+  ])
+    assert.equal(classifyPath(path, HEAD), "agent-rules", path);
   assert.equal(classifyPath("docs/agents/workflow.md", HEAD), "agent-rules");
   assert.equal(
     classifyPath(".claude/skills/commit/SKILL.md", HEAD),
@@ -542,7 +550,7 @@ test("the safety hook classifies enforcement, agent-rules and ordinary paths", (
 
 test("owner paths pass for ordinary files and stop on owner-merge files", () => {
   assert.equal(checkOwnerPaths(data()).status, "PASS");
-  const enforcement = data({ files: [{ filename: "package.json" }] });
+  const enforcement = data({ files: [{ filename: ".mcp.json" }] });
   assert.equal(checkOwnerPaths(enforcement).status, "OWNER-MERGE");
   const renamedOut = data({
     files: [
@@ -571,7 +579,7 @@ test("agent-rules paths pass with the Security review line for the head, else fa
   // Enforcement wins even when the line is present.
   const mixed = checkOwnerPaths(
     data({
-      files: [...files, { filename: "package.json" }],
+      files: [...files, { filename: ".mcp.json" }],
       pull: { body: line },
     })
   );
@@ -670,7 +678,7 @@ test("runGate exits 1 on FAIL, 1 with a WAIT line on pending CI, and 3 on owner-
   assert.match(render(7, waiting), WAIT);
   const owner = runGate(7, {
     api: fakeApi(
-      pagesFor({ "pulls/7/files": [{ filename: ".github/workflows/ci.yml" }] })
+      pagesFor({ "pulls/7/files": [{ filename: ".husky/pre-push" }] })
     ),
   });
   assert.equal(owner.exitCode, EXIT_OWNER_MERGE);
@@ -682,7 +690,7 @@ test("FAIL and OWNER-MERGE together exit 3 and still print the FAIL", () => {
     api: fakeApi(
       pagesFor({
         "issues/7/comments": [],
-        "pulls/7/files": [{ filename: ".github/workflows/ci.yml" }],
+        "pulls/7/files": [{ filename: ".husky/pre-push" }],
       })
     ),
   });
@@ -693,7 +701,7 @@ test("FAIL and OWNER-MERGE together exit 3 and still print the FAIL", () => {
 test("the structured result carries the verdict and matches the exit code", () => {
   const owner = runGate(7, {
     api: fakeApi(
-      pagesFor({ "pulls/7/files": [{ filename: ".github/workflows/ci.yml" }] })
+      pagesFor({ "pulls/7/files": [{ filename: ".husky/pre-push" }] })
     ),
   });
   assert.equal(owner.verdict, "owner-merge");
@@ -1061,7 +1069,7 @@ test("every check other than CodeRabbit stays as strict", () => {
   assert.equal(failing.exitCode, EXIT_FAIL);
   // owner-paths: enforcement files still stop at owner-merge.
   const owner = exitOf({
-    "pulls/7/files": [{ filename: ".github/workflows/ci.yml" }],
+    "pulls/7/files": [{ filename: ".husky/pre-push" }],
   });
   assert.equal(owner.exitCode, EXIT_OWNER_MERGE);
   // high-risk: risk:high without the security reviewer still fails.

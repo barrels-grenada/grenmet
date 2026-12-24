@@ -1,6 +1,6 @@
 import { ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
 import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
-import { alertsLevel, alertsSummary } from "@/lib/cap-alerts";
+import { alertsLevel, alertsSummary, laterWarnings } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
 import type { WarningLevel } from "@/lib/warning-level";
 import {
@@ -47,6 +47,15 @@ function bandCopy(alerts: AlertsResult, green?: GreenStatus): BandCopy {
       headline: alertsSummary(alerts),
       guidance: WARNING_LEVEL_GUIDANCE["be-aware"],
       level: "be-aware",
+      allClear: false,
+      unavailable: false,
+    };
+  }
+  if (laterWarnings(alerts).length > 0) {
+    return {
+      headline: alertsSummary(alerts, green),
+      guidance: "Read below where and when it starts.",
+      level: "unknown",
       allClear: false,
       unavailable: false,
     };
@@ -158,7 +167,7 @@ export function WarningStatusBand({
       )}
       role="status"
     >
-      <p className="font-gm-display text-gm-display flex items-center gap-2 font-bold tracking-wide uppercase">
+      <p className="font-gm-heading text-gm-display flex items-center gap-2 font-bold tracking-wide uppercase">
         <StatusIcon aria-hidden="true" className="size-8 shrink-0" />
         {copy.headline}
       </p>

@@ -13,4 +13,9 @@ export const tafAmendSchema = z.object({
    * Reason
    */
   reason: z.string().min(1).max(300),
+  /**
+   * Amends Cancelled
+   * True to amend a TAF that was cancelled: the amendment then takes the place of the cancellation. Without it that is refused (409), because the TAF may have been cancelled after it was read.
+   */
+  amends_cancelled: z.boolean().optional().default(false),
 });

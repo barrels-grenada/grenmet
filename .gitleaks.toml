@@ -40,6 +40,9 @@ regexes = [
   # Idempotency keys are request ids, not credentials.
   '''^5b1d0f6c-0c0a-4c53-9a51-6a2ee2b3c001$''',
   '''^deposit-double-click-1$''',
+  # The made-up request_key of a public request form test
+  # (apps/web/mbia/src/lib/requests-api.test.ts, #1892): also a request id.
+  '''^6f0c2f0e-6a0e-4a57-9d55-0d6a4c5b7a10$''',
   # CAP webhook golden-test signing key (tests/cap/test_webhook_wire_format.py):
   # made up. The file now uses a plainly fake key; this exact value only matches
   # in commit 79733a42d, which the new-commits scan still covers (#3245).
@@ -48,6 +51,8 @@ regexes = [
   # line 115 of commit 58e73ed5 (#2902). HEAD no longer has it; this exact value only
   # matches in that commit, which the new-commits scan still covers.
   '''^correct-horse-battery-9xq$''',
+  # A made-up account id in apps/pwa/bus/src/lib/session.test.ts (#2895), an opaque id, not a credential.
+  '''^7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e$''',
 ]
 
 [[allowlists]]

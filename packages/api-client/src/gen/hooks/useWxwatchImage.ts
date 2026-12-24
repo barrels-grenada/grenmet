@@ -68,7 +68,7 @@ export function wxwatchImageQueryOptions(
 
 /**
  * `GET /api/v1/wxwatch/public/images/{image_id}`
- * @description Image bytes for one GOES image listed by the latest endpoint: the archive file, or a 60-second signed redirect.
+ * @description Image bytes for one picture listed by the latest endpoint: the archive file, or a 60-second signed redirect.
  * @summary Download a public satellite image
  */
 export function useWxwatchImage<

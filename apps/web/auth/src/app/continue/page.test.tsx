@@ -378,6 +378,21 @@ describe('/continue asks "Continue as" for everyday phone apps (#3755)', () => {
     expect(startHandoff).not.toHaveBeenCalled();
   });
 
+  it.each(["bus", "janitor", "salesbus", "shopkeeper"])(
+    "never opens %s as the last account without asking",
+    async (app) => {
+      readSessionCookie.mockResolvedValue("account-session");
+      exchangeSessionForAccessToken.mockResolvedValue({
+        user: { full_name: "Ada Lovelace", email: "ada@example.com" },
+      });
+      render(await page({ ...phone, app }));
+      expect(
+        screen.getByRole("button", { name: "Use another account" })
+      ).toBeTruthy();
+      expect(startHandoff).not.toHaveBeenCalled();
+    }
+  );
+
   it("falls back to the email when the name is blank", async () => {
     readSessionCookie.mockResolvedValue("account-session");
     exchangeSessionForAccessToken.mockResolvedValue({

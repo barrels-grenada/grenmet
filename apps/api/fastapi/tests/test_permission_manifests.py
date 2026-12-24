@@ -41,6 +41,7 @@ from src.auth.permissions import (
 from src.database import engine
 from src.domain_manifest import Domain, PermissionDef
 from src.domains import DOMAINS, declared_domains, permission_catalogue
+from src.organisations import role_bundles
 from src.organisations.role_bundles import ROLE_BUNDLES
 from src.setup_steps import SetupStep
 from tests import permission_manifest_boot as boot_script
@@ -455,3 +456,26 @@ def test_the_app_boots_and_fails_closed_with_modules_switched_off(
         assert boot[check] == {ORG_BOUND_KEY: False, control: True}, check
     assert boot["editor_hides"] is True
     assert boot["guard_blocks"] is True
+
+
+#: Products whose roles nobody can give out yet. Do not add to this list.
+_WITHOUT_TEAM_MANAGE = {"rewards"}
+
+
+def test_every_product_with_a_role_bundle_declares_team_manage() -> None:
+    """Without ``<product>.team.manage`` nobody can give out that product's roles:
+    ``grants.required_keys`` asks for it."""
+    products = {
+        role_bundles.product_of_key(key)
+        for bundle in role_bundles.ROLE_BUNDLES.values()
+        for key in bundle
+    }
+    missing = sorted(
+        f"{product}.team.manage"
+        for product in products - _WITHOUT_TEAM_MANAGE
+        if f"{product}.team.manage" not in ALL_PERMISSION_KEYS
+    )
+    assert not missing, (
+        f"Declare {', '.join(missing)}: add a PermissionDef with "
+        "binding='organisation' and the product's entitlement to its register.py"
+    )

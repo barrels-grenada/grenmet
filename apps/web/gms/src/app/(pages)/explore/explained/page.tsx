@@ -5,7 +5,7 @@ import { fetchQuestions, questionHref, TOPIC_LABELS } from "@/lib/cms";
 import { groupByTopic } from "@/lib/questions";
 
 export const metadata = {
-  title: "Questions about the weather",
+  title: "Weather questions",
   description:
     "Plain answers from the Grenada Meteorological Service to the questions people ask about our weather and climate.",
 };
@@ -16,7 +16,7 @@ export default async function QuestionsPage() {
     <>
       <PageHeader
         description="Plain answers from the forecast desk to the questions people ask about Grenada's weather and climate."
-        title="Questions about the weather"
+        title="Weather questions"
       />
       {result.status === "unavailable" && (
         <p className="text-body-base leading-body-base py-4" role="status">
@@ -39,6 +39,7 @@ export default async function QuestionsPage() {
               description: item.shortAnswer,
               href: questionHref(item.slug),
             }))}
+            reading
           />
         </PageSection>
       ))}

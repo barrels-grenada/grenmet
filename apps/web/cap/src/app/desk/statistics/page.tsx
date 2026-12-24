@@ -170,7 +170,9 @@ function CountTable({
           <thead>
             <tr className="text-muted-foreground border-b text-left">
               <th className="py-1 font-medium" scope="col">
-                {caption.replace("By ", "")}
+                <span className="inline-block first-letter:uppercase">
+                  {caption.replace("By ", "")}
+                </span>
               </th>
               <th className="py-1 text-right font-medium" scope="col">
                 Warnings

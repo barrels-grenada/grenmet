@@ -26,6 +26,7 @@ type AviationmetListTafsOptions = {
     status?: TafStatus | null;
     message_type?: TafMessageType | null;
     aerodrome?: string | null;
+    current?: boolean;
     page?: number;
     size?: number;
   };
@@ -79,7 +80,7 @@ export function aviationmetListTafsQueryOptions(
 
 /**
  * `GET /api/v1/aviationmet/org/tafs`
- * @description Newest first, every message (TAF, AMD, CNL) of the archive.
+ * @description Newest first, every message (TAF, AMD, CNL) of the archive, each with its `place` among the TAFs of its aerodrome.
  * @summary List TAFs
  */
 export function useAviationmetListTafs<

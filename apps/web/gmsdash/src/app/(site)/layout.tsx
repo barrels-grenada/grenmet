@@ -5,6 +5,7 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import Link from "next/link";
 import { AppShell, DISCLAIMER } from "@/components/shell/app-shell";
+import { listMyOrganisations } from "@/lib/api";
 import { getSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +18,13 @@ export default async function SiteLayout({
   // Signed in: the shared dashboard shell. Signed out: only the public
   // explainer at "/" reaches here (src/proxy.ts), so the plain header stays.
   if (session) {
+    const organisations = await listMyOrganisations(session.accessToken);
     return (
-      <AppShell email={session.email} name={session.name}>
+      <AppShell
+        email={session.email}
+        entitled={organisations.some((org) => org.entitled)}
+        name={session.name}
+      >
         {children}
       </AppShell>
     );

@@ -3,7 +3,7 @@
 import {
   HouseIcon,
   MenuIcon,
-  RadarIcon,
+  SatelliteIcon,
   TriangleAlertIcon,
   WavesIcon,
 } from "lucide-react";
@@ -16,13 +16,13 @@ import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 
 const TABS = [
   { href: "/", label: "Today", Icon: HouseIcon },
-  { href: "/weather/radar", label: "Radar", Icon: RadarIcon },
+  { href: "/weather/satellite", label: "Satellite", Icon: SatelliteIcon },
   { href: "/alerts", label: "Alerts", Icon: TriangleAlertIcon },
   { href: "/marine", label: "Marine", Icon: WavesIcon },
 ] as const;
 
 const TAB =
-  "relative flex min-h-14 flex-col items-center justify-center gap-0.5 font-semibold text-caption leading-caption outline-none focus-visible:ring-2 focus-visible:ring-gm-lime focus-visible:ring-inset";
+  "relative flex min-h-14 flex-col items-center justify-center gap-0.5 font-semibold text-caption leading-caption outline-none focus-visible:ring-2 focus-visible:ring-gm-accent focus-visible:ring-inset";
 
 function isCurrent(pathname: string, href: string) {
   return href === "/"
@@ -59,7 +59,7 @@ export function MobileTabBar({
         return (
           <Link
             aria-current={current ? "page" : undefined}
-            className={cn(TAB, current && "text-gm-lime")}
+            className={cn(TAB, current && "text-gm-accent")}
             href={href}
             key={href}
           >

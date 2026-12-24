@@ -7,6 +7,7 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import { captureException } from "@sentry/nextjs";
 import { useEffect } from "react";
+import { ALERTS_URL } from "@/lib/weather-links";
 
 // Renders inside the root layout.
 export default function RouteError({
@@ -43,6 +44,11 @@ export default function RouteError({
           <Button onClick={() => retry()} type="button">
             Try again
           </Button>
+          <p>
+            <a className="underline underline-offset-4" href={ALERTS_URL}>
+              Read the public warnings
+            </a>
+          </p>
         </div>
       </main>
     </>

@@ -74,4 +74,8 @@ export const opsLogEntryPublicSchema = z.object({
   follow_up_closed_at: z
     .union([z.iso.datetime(), z.null().nullable()])
     .optional(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
 });

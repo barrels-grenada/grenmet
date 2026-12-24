@@ -67,7 +67,7 @@ export function organisationsGrantMemberRoleMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/organisations/org/members/{membership_id}/grants`
- * @description You must hold every permission in the bundle and its product's team-manage permission, you cannot change your own roles (403), and the grant cannot outlast your own access (422). `expires_at` is UTC and must be in the future. 409 when the member already holds the role or another request changed it at the same time.
+ * @description Grant-only roles require an owner with two-step sign-in instead of the bundle. Otherwise you must hold every permission in the bundle and its product's team-manage permission, you cannot change your own roles (403), and the grant cannot outlast your own access (422). `expires_at` is UTC and must be in the future. 409 when the member already holds the role or another request changed it at the same time.
  * @summary Grant a role bundle to a member
  */
 export function useOrganisationsGrantMemberRole<TContext>(

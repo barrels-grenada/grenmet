@@ -665,7 +665,10 @@ async def registration_verify(
             await record_security(session, user, "recovery_replaced")
     else:
         account_notices.notify(
-            session, email=user.email, change=account_notices.Change.PASSKEY_ADDED
+            session,
+            email=user.email,
+            change=account_notices.Change.PASSKEY_ADDED,
+            kind="requested",
         )
     await _audit(session, user, AUDIT_ADDED, row.id)
     await session.commit()
@@ -725,7 +728,10 @@ async def _disable(
     await end_step_up_requests(session, user.id, [row.id])
     await _audit(session, user, AUDIT_CLONE, row.id)
     account_notices.notify(
-        session, email=user.email, change=account_notices.Change.PASSKEY_REFUSED
+        session,
+        email=user.email,
+        change=account_notices.Change.PASSKEY_REFUSED,
+        kind="requested",
     )
     logger.warning("Passkey disabled: %s", reason)
 
@@ -753,7 +759,10 @@ async def _apply_sign_count(
         session.add(row)
         await _audit(session, user, AUDIT_FAILED, row.id)
         account_notices.notify(
-            session, email=user.email, change=account_notices.Change.PASSKEY_REFUSED
+            session,
+            email=user.email,
+            change=account_notices.Change.PASSKEY_REFUSED,
+            kind="requested",
         )
         await _count_failure(user)
         await session.commit()
@@ -966,6 +975,9 @@ async def remove(
     await _audit(session, user, AUDIT_REMOVED, row.id)
     await session.delete(row)
     account_notices.notify(
-        session, email=user.email, change=account_notices.Change.PASSKEY_REMOVED
+        session,
+        email=user.email,
+        change=account_notices.Change.PASSKEY_REMOVED,
+        kind="requested",
     )
     await session.commit()

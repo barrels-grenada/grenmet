@@ -10,6 +10,10 @@ import type { FactorCategory } from "./FactorCategory.js";
  * the investigations that chose it but cannot be chosen again.
  */
 export type ContributingFactorUpdate = {
+  /**
+   * @description Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.
+   */
+  expected_updated_at?: string | null;
   category?: FactorCategory | null;
   name?: string | null;
   is_active?: boolean | null;

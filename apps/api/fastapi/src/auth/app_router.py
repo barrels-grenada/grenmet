@@ -12,7 +12,14 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Path, status
 from starlette.requests import Request
 
-from src.auth import app_consent, app_service, cms_access, shown_names, terms
+from src.auth import (
+    app_consent,
+    app_service,
+    cms_access,
+    deleted_accounts,
+    shown_names,
+    terms,
+)
 from src.auth.app_dependencies import OptionalBearer, unauthorized, user_for_app
 from src.auth.app_schemas import (
     AccountAppPublic,
@@ -31,6 +38,8 @@ from src.auth.app_schemas import (
     AppPhoneCodeVerify,
     AppPublic,
     AppShelfPublic,
+    DeletedAccountsPublic,
+    DeletedAccountsRequest,
 )
 from src.auth.apps import AppDefinition, get_app
 from src.auth.models import User
@@ -357,6 +366,33 @@ async def app_handoff_redeem(
     return await app_service.handoff_redeem(
         request=request, session=session, app=app, body=body
     )
+
+
+@router.post(
+    "/deleted-accounts/check",
+    response_model=DeletedAccountsPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Which of an app's accounts are deleted",
+    description="For the web server of a staff app that keeps its own copy of the people who opened it (the CMS). It presents its client secret and the account ids it has, and gets back the ids of those who deleted their account, so that it can clear its copy. An id this server does not know is left out.",
+    operation_id="authCheckDeletedAccounts",
+    responses={
+        **_PUBLIC,
+        401: {"model": ApiError, "description": "Wrong app client secret"},
+        403: {"model": ApiError, "description": "This app keeps no copy of accounts"},
+    },
+)
+@limiter.limit("10/minute")
+async def app_deleted_accounts(
+    *, request: Request, session: SessionDep, app: AppDep, body: DeletedAccountsRequest
+) -> DeletedAccountsPublic:
+    _ = request
+    deleted = await deleted_accounts.among(
+        session,
+        app=app,
+        client_secret=body.client_secret,
+        account_ids=body.account_ids,
+    )
+    return DeletedAccountsPublic(deleted=deleted)
 
 
 @router.get(

@@ -108,21 +108,38 @@ describe("handover writes", () => {
     expect(await fetchHandoverPdf("tok", "other", "olh_1")).toBe(404);
   });
 
+  const VERSION = "2026-12-23T10:00:00.123456Z";
+
   it("marks and closes an open item", async () => {
-    expect(await changeFollowUp("tok", "gaa", "ole_1", "open")).toEqual({
+    expect(
+      await changeFollowUp("tok", "gaa", "ole_1", {
+        change: "open",
+        version: VERSION,
+      })
+    ).toEqual({
       kind: "ok",
       message: "Marked as an open item.",
     });
-    expect(await changeFollowUp("tok", "gaa", "ole_1", "close")).toEqual({
+    expect(
+      await changeFollowUp("tok", "gaa", "ole_1", {
+        change: "close",
+        version: VERSION,
+      })
+    ).toEqual({
       kind: "ok",
       message: "Item closed.",
     });
     expect(api.setLogEntryFollowUp.mock.calls).toEqual([
-      ["tok", "org_1", "ole_1", true],
-      ["tok", "org_1", "ole_1", false],
+      ["tok", "org_1", "ole_1", true, VERSION],
+      ["tok", "org_1", "ole_1", false, VERSION],
     ]);
     api.setLogEntryFollowUp.mockRejectedValue(new api.OpsApiError(409));
-    expect(await changeFollowUp("tok", "gaa", "ole_1", "close")).toEqual({
+    expect(
+      await changeFollowUp("tok", "gaa", "ole_1", {
+        change: "close",
+        version: VERSION,
+      })
+    ).toEqual({
       kind: "conflict",
       message: HANDOVER_CONFLICTS.followUp,
     });

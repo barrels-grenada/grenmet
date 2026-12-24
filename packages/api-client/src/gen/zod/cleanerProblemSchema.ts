@@ -43,6 +43,22 @@ export const cleanerProblemSchema = z.object({
    */
   resolvedAt: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Handledby
+   */
+  handledBy: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Handledsince
+   */
+  handledSince: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Resolvedby
+   */
+  resolvedBy: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Scannedat
+   */
+  scannedAt: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * Photos
    */
   photos: z.array(proofPhotoSchema),

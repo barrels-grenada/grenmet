@@ -1,16 +1,15 @@
 """Weather image and edition exceptions for messages raised from more than one route."""
 
-from fastapi import status
+from src.exceptions import NotFoundError
 
-from src.exceptions import AppException, NotFoundError
+# In the kernel with the archive session that raises it (#2873).
+from src.weather_archive import ImageMetadataUnavailableError
 
-
-class ImageMetadataUnavailableError(AppException):
-    def __init__(self) -> None:
-        super().__init__(
-            "Weather image metadata is unavailable",
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-        )
+__all__ = [
+    "EditionNotFoundError",
+    "ImageMetadataUnavailableError",
+    "ImageNotFoundError",
+]
 
 
 class ImageNotFoundError(NotFoundError):

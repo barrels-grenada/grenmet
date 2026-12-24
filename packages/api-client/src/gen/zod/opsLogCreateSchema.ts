@@ -33,4 +33,11 @@ export const opsLogCreateSchema = z.object({
    * Automatic Entries
    */
   automatic_entries: z.boolean().optional().default(true),
+  /**
+   * Airport
+   * ICAO location indicator of the airport the log is about.
+   */
+  airport: z
+    .union([z.string().regex(/^[A-Z]{4}$/), z.null().nullable()])
+    .optional(),
 });

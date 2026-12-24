@@ -11,10 +11,12 @@ found" with a reason. Every corrective action must be verified first.
 import re
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, FromClause, and_, func, select, true
+from sqlalchemy import case as sql_case
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,10 +25,11 @@ from src.auth import shown_names
 from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.notifications import service as notification_service
-from src.organisations import record_links
-from src.organisations.models import Membership, MembershipStatus
+from src.organisations import grants, record_links
+from src.organisations.models import Membership, MembershipStatus, PlatformOrganisation
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 
 from . import notifications as case_notifications
 from . import risk, transitions
@@ -55,12 +58,18 @@ from .schemas import (
     CaseActionCreate,
     CaseActionUpdate,
     CaseCreate,
+    CaseOrder,
     CaseRiskAssessmentCreate,
+    CaseRiskFilter,
     CaseRiskGridUpdate,
+    CaseSeen,
+    CaseStatusChange,
     CaseUpdate,
+    CaseVersion,
     ContributingFactorCreate,
     ContributingFactorUpdate,
     InvestigationUpdate,
+    version_stamp,
 )
 
 REFERENCE_PREFIX: dict[Programme, str] = {
@@ -75,6 +84,69 @@ def naive_utc(moment: datetime) -> datetime:
     if moment.tzinfo is None:
         return moment
     return moment.astimezone(UTC).replace(tzinfo=None)
+
+
+def _check_version(current: datetime | None, version: CaseVersion | None) -> None:
+    """Call after locking the target. An explicit null guards a first write."""
+    if version is None or "expected_updated_at" not in version.model_fields_set:
+        return
+    expected = version.expected_updated_at
+    if (naive_utc(expected) if expected else None) != current:
+        error = CaseConflictError(
+            "This record has changed. Read it again before saving."
+        )
+        error.extra["updated_at"] = version_stamp(current) if current else None
+        raise error
+
+
+def _check_case(case: Case, seen: CaseVersion | CaseSeen | None) -> None:
+    """Call with the case locked, before a decision about it."""
+    if isinstance(seen, CaseSeen) and seen.expected_case_updated_at is not None:
+        _check_version(
+            case.updated_at,
+            CaseVersion(expected_updated_at=seen.expected_case_updated_at),
+        )
+
+
+def _rate(grid: risk.Grid, payload: CaseRiskAssessmentCreate) -> tuple[str, str, str]:
+    likelihood, severity, band = grid.rate(payload.likelihood, payload.severity)
+    if payload.expected_band not in (None, band):
+        error = CaseConflictError(
+            "The risk grid has changed: this square has another level now"
+        )
+        error.extra["current_band"] = band.value
+        raise error
+    if "expected_grid_updated_at" in payload.model_fields_set:
+        expected = payload.expected_grid_updated_at
+        if (naive_utc(expected) if expected else None) != grid.updated_at:
+            raise CaseConflictError(
+                "The risk grid has changed. Read it again before assessing."
+            )
+    return likelihood, severity, band.value
+
+
+async def _check_latest(
+    session: AsyncSession,
+    case: Case,
+    payload: CaseRiskAssessmentCreate | CaseStatusChange,
+) -> None:
+    """Call after locking the case: the person decided on what the page showed."""
+    if "expected_latest_id" not in payload.model_fields_set:
+        return
+    latest = await session.scalar(
+        select(CaseRiskAssessment.id)
+        .where(CaseRiskAssessment.case_id == case.id)
+        .order_by(CaseRiskAssessment.created_at.desc(), CaseRiskAssessment.id.desc())
+        .limit(1)
+    )
+    if latest != payload.expected_latest_id:
+        raise CaseConflictError("This record has changed. Read it again before saving.")
+
+
+def _next_version(current: datetime) -> datetime:
+    # The ORM's onupdate clock can repeat or go backwards. Explicitly advance
+    # even for edits that only change links, or submit identical values.
+    return max(utc_now(), current + timedelta(microseconds=1))
 
 
 def _text(value: str | None, message: str) -> str:
@@ -92,6 +164,69 @@ async def names(
     session: AsyncSession, user_ids: set[uuid.UUID]
 ) -> dict[uuid.UUID, str | None]:
     return await shown_names.names_of(session, user_ids)
+
+
+@dataclass(frozen=True)
+class MemberChoice:
+    user_id: uuid.UUID
+    name: str | None
+    can_open_issues: bool
+
+
+async def list_members(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    programme: Programme,
+    q: str | None,
+    pagination: PaginationParams,
+) -> tuple[list[MemberChoice], int]:
+    """Active members by name, unnamed ones last. The search looks only at what
+    ``shown_names`` shows, so a hidden sign-up name cannot be found by trying."""
+    first, last = func.trim(User.first_name), func.trim(User.last_name)
+    starts_email = func.lower(first) == func.lower(
+        func.left(func.split_part(User.email, "@", 1), 100)
+    )
+    shown_first = sql_case(
+        ((first == func.lower(first)) | ((last == "") & starts_email), ""), else_=first
+    )
+    full = func.trim(func.concat(shown_first, " ", last))
+    display = sql_case((full.contains("@"), ""), else_=full)
+    query = (
+        select(
+            User.id,
+            User.first_name,
+            User.last_name,
+            User.email,
+            grants.holds_key(
+                organisation_id=organisation_id,
+                permission_key=f"{programme.value}.cases.read",
+            ).label("can_open_issues"),
+        )
+        .join(Membership, Membership.user_id == User.id)
+        .where(
+            Membership.organisation_id == organisation_id,
+            Membership.status == MembershipStatus.ACTIVE.value,
+            User.is_active.is_(True),
+        )
+    )
+    term = (q or "").strip()
+    if term:
+        query = query.where(display.ilike(f"%{_escaped(term)}%", escape="\\"))
+    count = await session.scalar(select(func.count()).select_from(query.subquery()))
+    rows = await session.execute(
+        query.order_by(display == "", func.lower(display), User.id)
+        .offset(pagination.skip)
+        .limit(pagination.limit)
+    )
+    return [
+        MemberChoice(
+            row.id,
+            shown_names.shown_name(row.first_name, row.last_name, row.email),
+            row.can_open_issues,
+        )
+        for row in rows
+    ], int(count or 0)
 
 
 async def _require_member(
@@ -135,8 +270,21 @@ async def set_grid(
         key=lambda item: item["code"],
     )
     cells = {index: band.value for index, band in payload.cells.items()}
+    # There may be no grid yet, so first writers queue on the organisation. key_share
+    # keeps every other insert that points at the organisation going meanwhile.
+    await session.scalar(
+        select(PlatformOrganisation.id)
+        .where(PlatformOrganisation.id == organisation_id)
+        .with_for_update(key_share=True)
+    )
+    row = await session.get(
+        CaseRiskGrid,
+        (organisation_id, programme.value),
+        with_for_update=True,
+        populate_existing=True,
+    )
+    _check_version(row.updated_at if row else None, payload)
     risk.validate(likelihoods, severities, cells)
-    row = await session.get(CaseRiskGrid, (organisation_id, programme.value))
     if row is None:
         row = CaseRiskGrid(
             organisation_id=organisation_id,
@@ -148,6 +296,7 @@ async def set_grid(
         )
         session.add(row)
     else:
+        row.updated_at = _next_version(row.updated_at)
         row.likelihoods = likelihoods
         row.severities = severities
         row.cells = cells
@@ -157,6 +306,19 @@ async def set_grid(
 
 
 # --- cases --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Viewer:
+    """Who reads, and their keys in this programme without its prefix."""
+
+    user_id: uuid.UUID
+    keys: frozenset[str]
+
+
+#: What the routes that verify an action and that decide an investigation ask for.
+VERIFY_KEYS = frozenset({"cases.write", "actions.verify"})
+DECIDE_KEY = "investigation.approve"
 
 
 @dataclass(frozen=True)
@@ -171,6 +333,8 @@ class FactorLink:
 class InvestigationView:
     investigation: CaseInvestigation
     factors: Sequence[FactorLink]
+    #: False when the case left the investigating stage, so nobody can decide it.
+    investigating: bool = True
 
 
 @dataclass(frozen=True)
@@ -180,6 +344,24 @@ class CaseDetailView:
     actions: Sequence[CaseAction]
     names: dict[uuid.UUID, str | None]
     investigation: InvestigationView | None
+
+    def summary(self) -> CaseSummary:
+        current = self.assessments[-1] if self.assessments else None
+        today = local_today()
+        return CaseSummary(
+            current.band if current else None,
+            f"{current.likelihood}{current.severity}" if current else None,
+            sum(is_overdue(a, today) for a in self.actions),
+            next(
+                (
+                    a.due_date
+                    for a in self.actions
+                    if a.status == CaseActionStatus.OPEN.value
+                ),
+                None,
+            ),
+            self.investigation.investigation.status if self.investigation else None,
+        )
 
 
 async def _next_reference(
@@ -216,7 +398,7 @@ async def get_case(
         Case.programme == programme.value,
     )
     if lock:
-        query = query.with_for_update()
+        query = query.with_for_update().execution_options(populate_existing=True)
     case = await session.scalar(query)
     if case is None:
         raise CaseNotFoundError()
@@ -228,6 +410,46 @@ def _require_unlocked(case: Case) -> None:
         raise CaseConflictError("This case is closed; reopen it to change it")
 
 
+@dataclass(frozen=True)
+class CaseSummary:
+    band: str | None
+    index: str | None
+    overdue: int
+    next_due: date | None
+    investigation_status: str | None
+
+
+def newest_assessment(kind: CaseRiskKind | None = None) -> FromClause:
+    """The risk of a case now: its newest assessment of either kind, or of ``kind``."""
+    of_kind = true() if kind is None else CaseRiskAssessment.kind == kind.value
+    return (
+        select(
+            CaseRiskAssessment.id,
+            CaseRiskAssessment.band,
+            func.concat(
+                CaseRiskAssessment.likelihood, CaseRiskAssessment.severity
+            ).label("risk_index"),
+            CaseRiskAssessment.kind,
+            CaseRiskAssessment.assessed_by,
+            CaseRiskAssessment.accepted_at,
+            CaseRiskAssessment.created_at,
+        )
+        .where(CaseRiskAssessment.case_id == Case.id, of_kind)
+        .order_by(CaseRiskAssessment.created_at.desc(), CaseRiskAssessment.id.desc())
+        .limit(1)
+        .correlate(Case)
+        .lateral("risk_now" if kind is None else f"risk_{kind.value}")
+    )
+
+
+def is_late() -> ColumnElement[bool]:
+    """``is_overdue`` as a condition, by the date in Grenada."""
+    return and_(
+        CaseAction.status == CaseActionStatus.OPEN.value,
+        CaseAction.due_date < local_today(),
+    )
+
+
 async def list_cases(
     session: AsyncSession,
     *,
@@ -236,25 +458,87 @@ async def list_cases(
     status: CaseStatus | None,
     q: str | None,
     pagination: PaginationParams,
-) -> tuple[Sequence[Case], int]:
-    query = select(Case).where(
-        Case.organisation_id == organisation_id, Case.programme == programme.value
-    )
+    source_kind: str | None = None,
+    source_id: str | None = None,
+    open_only: bool = False,
+    risk_now: CaseRiskFilter | None = None,
+    order: CaseOrder = CaseOrder.NEWEST,
+) -> tuple[list[tuple[Case, CaseSummary]], int]:
+    """One page with its summaries in one query. Both orders end on the id, so no
+    case is on two pages or on none."""
+    newest = newest_assessment()
+    where = [Case.organisation_id == organisation_id, Case.programme == programme.value]
+    if source_kind is not None:
+        where.append(Case.source_kind == source_kind)
+    if source_id is not None:
+        where.append(Case.source_id == source_id)
     if status is not None:
-        query = query.where(Case.status == status.value)
+        where.append(Case.status == status.value)
+    if open_only:
+        where.append(Case.status != CaseStatus.CLOSED.value)
+    if risk_now is CaseRiskFilter.NONE:
+        where.append(newest.c.band.is_(None))
+    elif risk_now is not None:
+        where.append(newest.c.band == risk_now.value)
     if q:
         term = f"%{_escaped(q)}%"
-        query = query.where(
+        where.append(
             Case.title.ilike(term, escape="\\")
             | Case.reference.ilike(term, escape="\\")
         )
-    count = await session.scalar(select(func.count()).select_from(query.subquery()))
-    rows = await session.scalars(
-        query.order_by(Case.created_at.desc(), Case.id.desc())
+    count = await session.scalar(
+        select(func.count()).select_from(Case).outerjoin(newest, true()).where(*where)
+    )
+    # Aggregates without a group: exactly one row per case.
+    actions = (
+        select(
+            func.count().filter(is_late()).label("overdue"),
+            func.min(CaseAction.due_date).label("next_due"),
+        )
+        .where(
+            CaseAction.case_id == Case.id,
+            CaseAction.status == CaseActionStatus.OPEN.value,
+        )
+        .correlate(Case)
+        .lateral("open_actions")
+    )
+    ordering: tuple[Any, ...]
+    if order is CaseOrder.URGENT:
+        ordering = (
+            actions.c.overdue == 0,
+            sql_case(
+                (newest.c.band == CaseRiskBand.INTOLERABLE.value, 0),
+                (newest.c.band == CaseRiskBand.TOLERABLE.value, 1),
+                (newest.c.band.is_(None), 2),
+                else_=3,
+            ),
+            Case.created_at,
+            Case.id,
+        )
+    else:
+        ordering = (Case.created_at.desc(), Case.id.desc())
+    rows = await session.execute(
+        select(
+            Case,
+            newest.c.band,
+            newest.c.risk_index,
+            actions.c.overdue,
+            actions.c.next_due,
+            CaseInvestigation.status,
+        )
+        .select_from(Case)
+        .outerjoin(newest, true())
+        .join(actions, true())
+        .outerjoin(CaseInvestigation, CaseInvestigation.case_id == Case.id)
+        .where(*where)
+        .order_by(*ordering)
         .offset(pagination.skip)
         .limit(pagination.limit)
     )
-    return rows.all(), int(count or 0)
+    return [
+        (case, CaseSummary(band, index, overdue, due, investigation))
+        for case, band, index, overdue, due, investigation in rows
+    ], int(count or 0)
 
 
 async def create_case(
@@ -316,6 +600,7 @@ async def update_case(
         case_id=case_id,
         lock=True,
     )
+    _check_version(case.updated_at, payload)
     _require_unlocked(case)
     sent = payload.model_fields_set
     if "title" in sent:
@@ -328,6 +613,7 @@ async def update_case(
         case.occurred_at = (
             naive_utc(payload.occurred_at) if payload.occurred_at else None
         )
+    case.updated_at = _next_version(case.updated_at)
     await session.flush()
     return case
 
@@ -343,6 +629,8 @@ async def _latest_residual(
         )
         .order_by(CaseRiskAssessment.created_at.desc(), CaseRiskAssessment.id.desc())
         .limit(1)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     return assessment
 
@@ -390,6 +678,23 @@ async def _check_may_close(session: AsyncSession, case: Case, *, no_risk: bool) 
         raise CaseConflictError(
             "Assess the residual risk first, or close the case as no risk found"
         )
+    # The risk now is the newest assessment of either kind (``current_risk``). An
+    # initial one above acceptable, newer than the residual, was accepted by nobody.
+    newest = await session.scalar(
+        select(CaseRiskAssessment)
+        .where(CaseRiskAssessment.case_id == case.id)
+        .order_by(CaseRiskAssessment.created_at.desc(), CaseRiskAssessment.id.desc())
+        .limit(1)
+    )
+    if (
+        newest is not None
+        and newest.id != residual.id
+        and newest.band != CaseRiskBand.ACCEPTABLE.value
+    ):
+        raise CaseConflictError(
+            "The risk was assessed again since: assess the residual risk again "
+            "before closing"
+        )
     if residual.band == CaseRiskBand.INTOLERABLE.value:
         raise CaseConflictError(
             "The residual risk is intolerable: mitigate it and assess it again"
@@ -411,6 +716,7 @@ async def change_status(
     target: CaseStatus,
     no_risk: bool,
     reason: str | None,
+    version: CaseStatusChange | None = None,
 ) -> Case:
     case = await get_case(
         session,
@@ -419,6 +725,9 @@ async def change_status(
         case_id=case_id,
         lock=True,
     )
+    _check_version(case.updated_at, version)
+    if version is not None:
+        await _check_latest(session, case, version)
     cleaned = (reason or "").strip() or None
     closing = target is CaseStatus.CLOSED
     reopening = case.status == CaseStatus.CLOSED.value
@@ -445,9 +754,11 @@ async def change_status(
     if reopening:
         # A reopened case reassesses its investigation: an approved or not-needed
         # one returns to draft and must be decided again (ADR-0069 decision 5).
-        investigation = await investigation_of(session, case)
+        investigation = await investigation_of(session, case, lock=True)
         if investigation is not None:
+            investigation.updated_at = _next_version(investigation.updated_at)
             _reopen_investigation(investigation, actor_id=actor.id)
+    case.updated_at = _next_version(case.updated_at)
     await session.flush()
     return case
 
@@ -471,11 +782,11 @@ async def add_assessment(
         case_id=case_id,
         lock=True,
     )
+    _check_case(case, payload)
     _require_unlocked(case)
+    await _check_latest(session, case, payload)
     grid = await get_grid(session, organisation_id=organisation_id, programme=programme)
-    likelihood_label, severity_label, band = grid.rate(
-        payload.likelihood, payload.severity
-    )
+    likelihood_label, severity_label, band = _rate(grid, payload)
     assessment = CaseRiskAssessment(
         case_id=case.id,
         organisation_id=organisation_id,
@@ -485,7 +796,7 @@ async def add_assessment(
         likelihood_label=likelihood_label,
         severity=payload.severity,
         severity_label=severity_label,
-        band=band.value,
+        band=band,
         rationale=(payload.rationale or "").strip() or None,
         assessed_by=actor.id,
     )
@@ -503,6 +814,7 @@ async def accept_risk(
     assessment_id: str,
     actor: User,
     note: str,
+    version: CaseVersion | None = None,
 ) -> CaseRiskAssessment:
     """Management accepts a tolerable residual risk (Doc 9859). Only the latest
     residual assessment can be accepted, and never an intolerable one."""
@@ -513,8 +825,25 @@ async def accept_risk(
         case_id=case_id,
         lock=True,
     )
-    _require_unlocked(case)
+    _check_case(case, version)
     latest = await _latest_residual(session, case)
+    if version is not None and "expected_updated_at" in version.model_fields_set:
+        # A later assessment may have arrived since this one was accepted.
+        # Return the version of the requested row, never a different risk.
+        target = latest
+        if latest is None or latest.id != assessment_id:
+            target = await session.scalar(
+                select(CaseRiskAssessment)
+                .where(
+                    CaseRiskAssessment.id == assessment_id,
+                    CaseRiskAssessment.case_id == case.id,
+                )
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        if target is not None:
+            _check_version(target.accepted_at or target.created_at, version)
+    _require_unlocked(case)
     if latest is None or latest.id != assessment_id:
         raise CaseConflictError("Only the latest residual assessment can be accepted")
     if latest.band == CaseRiskBand.INTOLERABLE.value:
@@ -528,7 +857,7 @@ async def accept_risk(
             "A risk is accepted by someone other than the person who assessed it"
         )
     latest.accepted_by = actor.id
-    latest.accepted_at = utc_now()
+    latest.accepted_at = _next_version(latest.created_at)
     latest.acceptance_note = _text(note, "Say why the risk is accepted")
     await session.flush()
     return latest
@@ -537,15 +866,24 @@ async def accept_risk(
 # --- corrective actions -------------------------------------------------------------
 
 
-async def _get_action(session: AsyncSession, case: Case, action_id: str) -> CaseAction:
+async def _get_action(
+    session: AsyncSession, case: Case, action_id: str, version: CaseVersion | None
+) -> CaseAction:
     action: CaseAction | None = await session.scalar(
-        select(CaseAction).where(
+        select(CaseAction)
+        .where(
             CaseAction.id == action_id,
             CaseAction.case_id == case.id,
             CaseAction.organisation_id == case.organisation_id,
             CaseAction.programme == case.programme,
         )
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
+    if action is not None:
+        _check_version(action.updated_at, version)
+        _check_case(case, version)
+    _require_unlocked(case)
     if action is None:
         raise CaseNotFoundError("Action")
     return action
@@ -625,11 +963,17 @@ async def update_action(
         case_id=case_id,
         lock=True,
     )
-    _require_unlocked(case)
-    action = await _get_action(session, case, action_id)
-    if action.status == CaseActionStatus.VERIFIED.value:
-        raise CaseConflictError("A verified action must be sent back to open first")
+    action = await _get_action(session, case, action_id, payload)
     sent = payload.model_fields_set
+    # What the checker checks must not change under the check. The progress note
+    # may still answer the checker's question while the action is done.
+    if action.status == CaseActionStatus.VERIFIED.value or (
+        action.status == CaseActionStatus.DONE.value
+        and sent & {"title", "description", "owner_user_id", "due_date"}
+    ):
+        raise CaseConflictError(
+            "This action is marked done or verified: open it again first"
+        )
     if "title" in sent:
         action.title = _text(payload.title, "An action needs a title")
     if "description" in sent:
@@ -648,12 +992,29 @@ async def update_action(
             await _require_member(
                 session, organisation_id=organisation_id, user_id=payload.owner_user_id
             )
-            action.owner_user_id = payload.owner_user_id
+            transitions.change_owner(action, payload.owner_user_id)
             new_owner = True
+    action.updated_at = _next_version(action.updated_at)
     await session.flush()
     if new_owner:
         await _tell_owner(session, case, action, actor=actor)
     return action
+
+
+def _did_the_work(action: CaseAction, actor_id: uuid.UUID) -> bool:
+    """The owner, every earlier owner and whoever ever marked the action done may not
+    verify it, however often it was opened again or handed on."""
+    return actor_id == action.owner_user_id or str(actor_id) in set(action.doer_ids)
+
+
+def may_verify(action: CaseAction, viewer: Viewer) -> bool:
+    """Whether ``change_action_status`` would let the viewer verify it now."""
+    return (
+        action.status == CaseActionStatus.DONE.value
+        and action.done_by is not None
+        and viewer.keys >= VERIFY_KEYS
+        and not _did_the_work(action, viewer.user_id)
+    )
 
 
 async def change_action_status(
@@ -666,6 +1027,7 @@ async def change_action_status(
     actor: User,
     can_verify: bool,
     target: CaseActionStatus,
+    version: CaseVersion | None = None,
 ) -> CaseAction:
     case = await get_case(
         session,
@@ -674,8 +1036,7 @@ async def change_action_status(
         case_id=case_id,
         lock=True,
     )
-    _require_unlocked(case)
-    action = await _get_action(session, case, action_id)
+    action = await _get_action(session, case, action_id, version)
     if target is CaseActionStatus.VERIFIED:
         if not can_verify:
             raise CaseForbiddenError("Verifying an action needs the verify key")
@@ -683,12 +1044,49 @@ async def change_action_status(
             raise CaseForbiddenError(
                 "An action is verified by someone other than its owner"
             )
+        if _did_the_work(action, actor.id):
+            raise CaseForbiddenError(
+                "An action is verified by someone who never marked it done or owned "
+                "it when it was"
+            )
+        if action.status == CaseActionStatus.DONE.value and action.done_by is None:
+            raise CaseConflictError(
+                "It is not recorded who marked this action done: open it again first"
+            )
     transitions.move_action(action, target, actor_id=actor.id)
+    action.updated_at = _next_version(action.updated_at)
     await session.flush()
     return action
 
 
 # --- reading ------------------------------------------------------------------------
+
+
+async def actor_names(
+    session: AsyncSession,
+    *,
+    case: Case | None = None,
+    assessments: Sequence[CaseRiskAssessment] = (),
+    actions: Sequence[CaseAction] = (),
+    investigation: InvestigationView | None = None,
+) -> dict[uuid.UUID, str | None]:
+    people = {case.reported_by} if case else set()
+    for assessment in assessments:
+        people.add(assessment.assessed_by)
+        if assessment.accepted_by:
+            people.add(assessment.accepted_by)
+    for action in actions:
+        people.add(action.owner_user_id)
+        if action.done_by:
+            people.add(action.done_by)
+        if action.verified_by:
+            people.add(action.verified_by)
+    if investigation:
+        row = investigation.investigation
+        people.update(
+            uid for uid in (row.submitted_by, row.returned_by, row.decided_by) if uid
+        )
+    return await names(session, people)
 
 
 async def detail_of(session: AsyncSession, case: Case) -> CaseDetailView:
@@ -706,15 +1104,18 @@ async def detail_of(session: AsyncSession, case: Case) -> CaseDetailView:
             .order_by(CaseAction.due_date, CaseAction.created_at, CaseAction.id)
         )
     ).all()
-    people = {case.reported_by} | {a.owner_user_id for a in actions}
     investigation = await investigation_view_of(session, case)
-    if investigation is not None:
-        people.add(investigation.investigation.created_by)
     return CaseDetailView(
         case=case,
         assessments=assessments,
         actions=actions,
-        names=await names(session, people),
+        names=await actor_names(
+            session,
+            case=case,
+            assessments=assessments,
+            actions=actions,
+            investigation=investigation,
+        ),
         investigation=investigation,
     )
 
@@ -835,11 +1236,14 @@ async def _get_factor(
     session: AsyncSession, *, organisation_id: str, programme: Programme, factor_id: str
 ) -> ContributingFactor:
     factor = await session.scalar(
-        select(ContributingFactor).where(
+        select(ContributingFactor)
+        .where(
             ContributingFactor.id == factor_id,
             ContributingFactor.organisation_id == organisation_id,
             ContributingFactor.programme == programme.value,
         )
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if factor is None:
         raise CaseNotFoundError("Contributing factor")
@@ -915,14 +1319,15 @@ async def update_factor(
     factor_id: str,
     payload: ContributingFactorUpdate,
 ) -> ContributingFactor:
-    await seed_default_factors(
-        session, organisation_id=organisation_id, programme=programme
-    )
     factor = await _get_factor(
         session,
         organisation_id=organisation_id,
         programme=programme,
         factor_id=factor_id,
+    )
+    _check_version(factor.updated_at, payload)
+    await seed_default_factors(
+        session, organisation_id=organisation_id, programme=programme
     )
     sent = payload.model_fields_set
     if "name" in sent:
@@ -944,6 +1349,7 @@ async def update_factor(
         if payload.is_active is None:
             raise AppValidationError("Say whether the factor is active")
         factor.is_active = payload.is_active
+    factor.updated_at = _next_version(factor.updated_at)
     await _flush_factor(session)
     return factor
 
@@ -954,15 +1360,24 @@ _READ_ONLY = "The investigation is decided and read-only; reopen the case to cha
 
 
 async def investigation_of(
-    session: AsyncSession, case: Case
+    session: AsyncSession,
+    case: Case,
+    *,
+    lock: bool = False,
+    version: CaseVersion | None = None,
 ) -> CaseInvestigation | None:
-    row: CaseInvestigation | None = await session.scalar(
-        select(CaseInvestigation).where(
-            CaseInvestigation.case_id == case.id,
-            CaseInvestigation.organisation_id == case.organisation_id,
-            CaseInvestigation.programme == case.programme,
-        )
+    query = select(CaseInvestigation).where(
+        CaseInvestigation.case_id == case.id,
+        CaseInvestigation.organisation_id == case.organisation_id,
+        CaseInvestigation.programme == case.programme,
     )
+    if lock:
+        # The caller already holds the case lock, including on first write.
+        query = query.with_for_update().execution_options(populate_existing=True)
+    row = await session.scalar(query)
+    if lock:
+        _check_version(row.updated_at if row else None, version)
+        _check_case(case, version)
     return row
 
 
@@ -972,7 +1387,8 @@ async def investigation_view_of(
     investigation = await investigation_of(session, case)
     if investigation is None:
         return None
-    return await _view(session, investigation)
+    view = await _view(session, investigation)
+    return replace(view, investigating=case.status == CaseStatus.INVESTIGATING.value)
 
 
 async def _view(
@@ -1053,6 +1469,16 @@ def _is_party(investigation: CaseInvestigation, actor_id: uuid.UUID) -> bool:
     return str(actor_id) in set(investigation.editor_ids or [])
 
 
+def may_decide(view: InvestigationView, viewer: Viewer) -> bool:
+    """Whether ``_review_target`` would let the viewer approve or return it now."""
+    return (
+        view.investigating
+        and view.investigation.status == InvestigationStatus.SUBMITTED.value
+        and DECIDE_KEY in viewer.keys
+        and not _is_party(view.investigation, viewer.user_id)
+    )
+
+
 def _record_edit(investigation: CaseInvestigation, actor: User) -> None:
     investigation.last_edited_by = actor.id
     editors = list(investigation.editor_ids or [])
@@ -1061,23 +1487,21 @@ def _record_edit(investigation: CaseInvestigation, actor: User) -> None:
     investigation.editor_ids = editors
 
 
-async def _investigation_for_write(
+async def _new_investigation(
     session: AsyncSession, case: Case, actor: User
 ) -> CaseInvestigation:
-    investigation = await investigation_of(session, case)
-    if investigation is None:
-        investigation = CaseInvestigation(
-            case_id=case.id,
-            organisation_id=case.organisation_id,
-            programme=case.programme,
-            status=InvestigationStatus.DRAFT.value,
-            why_steps=[],
-            created_by=actor.id,
-            last_edited_by=actor.id,
-            editor_ids=[str(actor.id)],
-        )
-        session.add(investigation)
-        await session.flush()
+    investigation = CaseInvestigation(
+        case_id=case.id,
+        organisation_id=case.organisation_id,
+        programme=case.programme,
+        status=InvestigationStatus.DRAFT.value,
+        why_steps=[],
+        created_by=actor.id,
+        last_edited_by=actor.id,
+        editor_ids=[str(actor.id)],
+    )
+    session.add(investigation)
+    await session.flush()
     return investigation
 
 
@@ -1171,12 +1595,14 @@ async def update_investigation(
         case_id=case_id,
         lock=True,
     )
+    investigation = await investigation_of(session, case, lock=True, version=payload)
     _require_unlocked(case)
     _require_investigating(case)
     await seed_default_factors(
         session, organisation_id=organisation_id, programme=programme
     )
-    investigation = await _investigation_for_write(session, case, actor)
+    if investigation is None:
+        investigation = await _new_investigation(session, case, actor)
     _require_draft(investigation)
     sent = payload.model_fields_set
     if "what_happened" in sent:
@@ -1198,6 +1624,7 @@ async def update_investigation(
             investigation=investigation,
             factor_ids=payload.contributing_factor_ids or [],
         )
+    investigation.updated_at = _next_version(investigation.updated_at)
     _record_edit(investigation, actor)
     await session.flush()
     return await _view(session, investigation)
@@ -1225,6 +1652,7 @@ async def submit_investigation(
     programme: Programme,
     case_id: str,
     actor: User,
+    version: CaseVersion | None = None,
 ) -> InvestigationView:
     """Send the draft for approval. Needs what happened, at least one why with every
     answer, and a root cause."""
@@ -1235,9 +1663,9 @@ async def submit_investigation(
         case_id=case_id,
         lock=True,
     )
+    investigation = await investigation_of(session, case, lock=True, version=version)
     _require_unlocked(case)
     _require_investigating(case)
-    investigation = await investigation_of(session, case)
     if investigation is None:
         raise CaseConflictError("Write the investigation before submitting it")
     _require_draft(investigation)
@@ -1249,6 +1677,7 @@ async def submit_investigation(
         raise AppValidationError("Answer every why before submitting")
     if investigation.root_cause is None:
         raise AppValidationError("State the root cause before submitting")
+    investigation.updated_at = _next_version(investigation.updated_at)
     transitions.move_investigation(
         investigation, InvestigationStatus.SUBMITTED, actor_id=actor.id
     )
@@ -1263,6 +1692,7 @@ async def _review_target(
     programme: Programme,
     case_id: str,
     actor: User,
+    version: CaseVersion | None = None,
 ) -> CaseInvestigation:
     case = await get_case(
         session,
@@ -1271,9 +1701,9 @@ async def _review_target(
         case_id=case_id,
         lock=True,
     )
+    investigation = await investigation_of(session, case, lock=True, version=version)
     _require_unlocked(case)
     _require_investigating(case)
-    investigation = await investigation_of(session, case)
     if investigation is None:
         raise CaseConflictError("There is no investigation to review")
     if investigation.status != InvestigationStatus.SUBMITTED.value:
@@ -1295,6 +1725,7 @@ async def approve_investigation(
     programme: Programme,
     case_id: str,
     actor: User,
+    version: CaseVersion | None = None,
 ) -> InvestigationView:
     investigation = await _review_target(
         session,
@@ -1302,7 +1733,9 @@ async def approve_investigation(
         programme=programme,
         case_id=case_id,
         actor=actor,
+        version=version,
     )
+    investigation.updated_at = _next_version(investigation.updated_at)
     transitions.move_investigation(
         investigation, InvestigationStatus.APPROVED, actor_id=actor.id
     )
@@ -1319,6 +1752,7 @@ async def return_investigation(
     case_id: str,
     actor: User,
     reason: str,
+    version: CaseVersion | None = None,
 ) -> InvestigationView:
     cleaned = _text(reason, "Say why the investigation is returned")
     investigation = await _review_target(
@@ -1327,7 +1761,9 @@ async def return_investigation(
         programme=programme,
         case_id=case_id,
         actor=actor,
+        version=version,
     )
+    investigation.updated_at = _next_version(investigation.updated_at)
     transitions.move_investigation(
         investigation,
         InvestigationStatus.DRAFT,
@@ -1365,6 +1801,7 @@ async def waive_investigation(
     case_id: str,
     actor: User,
     reason: str,
+    version: CaseVersion | None = None,
 ) -> InvestigationView:
     """Record, with a reason, that the case needs no investigation. Allowed while the
     case is assessing or investigating. It is a decision for a case that needs none,
@@ -1378,6 +1815,7 @@ async def waive_investigation(
         case_id=case_id,
         lock=True,
     )
+    investigation = await investigation_of(session, case, lock=True, version=version)
     _require_unlocked(case)
     if case.status not in (
         CaseStatus.ASSESSING.value,
@@ -1388,9 +1826,8 @@ async def waive_investigation(
             "investigating"
         )
     cleaned = _text(reason, "Say why no investigation is needed")
-    investigation = await investigation_of(session, case)
     if investigation is None:
-        investigation = await _investigation_for_write(session, case, actor)
+        investigation = await _new_investigation(session, case, actor)
     else:
         if investigation.status != InvestigationStatus.DRAFT.value:
             raise CaseConflictError(
@@ -1407,6 +1844,7 @@ async def waive_investigation(
                 "waived; approve it instead"
             )
         _record_edit(investigation, actor)
+    investigation.updated_at = _next_version(investigation.updated_at)
     transitions.move_investigation(
         investigation,
         InvestigationStatus.NOT_NEEDED,
@@ -1431,6 +1869,7 @@ def _reopen_investigation(
     investigation.return_reason = None
     investigation.returned_by = None
     investigation.returned_at = None
+    transitions.keep_submitter(investigation)
     investigation.submitted_by = None
     investigation.submitted_at = None
 

@@ -1,8 +1,10 @@
 "use client";
 
-import type { OpsPicture, PictureItemPublic } from "@barrelsgd/api-client";
-import { useCallback, useEffect, useState } from "react";
+import type { PictureItemPublic } from "@barrelsgd/api-client";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { QuickActions } from "@/components/quick-actions";
+import { AviationPanel, PublicPanel } from "@/components/warning-panels";
+import type { ScreenPicture } from "@/lib/picture";
 import {
   formatTime,
   isSevere,
@@ -11,8 +13,14 @@ import {
   WARNINGS_SECTION,
   warningsSection,
 } from "@/lib/picture";
+import {
+  inDoubt,
+  isOlderNews,
+  learn,
+  PUBLIC_SITE,
+} from "@/lib/public-warnings";
 
-/** The warnings banner must show a new warning within 30 s (#3783): poll at half that. */
+/** The aviation warnings must show a new warning within 30 s (#3783): poll at half that. */
 export const POLL_MS = 15_000;
 /** A poll that hangs must not pass for a live screen: give up on it after this long. */
 export const FETCH_TIMEOUT_MS = 10_000;
@@ -31,10 +39,14 @@ interface NowViewProps {
     logs: readonly { id: string; name: string }[];
   };
   initialNotice?: { good: boolean; text: string } | null;
-  initialPicture: OpsPicture;
+  initialPicture: ScreenPicture;
+  /** Use the same read time on the server and during hydration. */
+  initialReadAt?: number;
   /** The organisation's address segment, used for the polling route. */
   org: string;
   pollMs?: number;
+  /** The weather site, where each public warning has its page. */
+  publicSite?: string;
   staleMs?: number;
   /** Wall-screen mode (#3785): large type, no forms, no pointer needed. */
   wall?: boolean;
@@ -90,43 +102,6 @@ function useWakeLock(active: boolean) {
       lock?.release().catch(() => undefined);
     };
   }, [active]);
-}
-
-function Banner({
-  items,
-  size,
-}: {
-  items: readonly PictureItemPublic[];
-  size: Size;
-}) {
-  if (items.length === 0) {
-    return (
-      <p
-        className={`text-muted-foreground rounded-md border px-4 py-3 ${size.body}`}
-      >
-        No active warnings
-      </p>
-    );
-  }
-  return (
-    <ul aria-label="Active warnings" className="space-y-2">
-      {newestFirst(items).map((item) => (
-        <li
-          className={`rounded-md border-l-8 px-4 py-3 ${
-            isSevere(item.severity)
-              ? "border-destructive bg-destructive/10"
-              : "border-warning bg-warning/10"
-          }`}
-          key={item.id}
-        >
-          <p className={size.title}>{item.title}</p>
-          <p className={`text-muted-foreground ${size.body}`}>
-            {item.severity}, issued {formatTime(item.occurred_at)}
-          </p>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 /** Incidents as cards: title, a written severity and the opening time, each linking to the incident. */
@@ -288,27 +263,97 @@ function Section({
   );
 }
 
+/** One card for each section of the picture that is not a warning. */
+function OtherSections({
+  className,
+  org,
+  picture,
+  size,
+  wall,
+}: {
+  className: string;
+  org: string;
+  picture: ScreenPicture;
+  size: Size;
+  wall: boolean;
+}) {
+  return (
+    <div className={className}>
+      {picture.sections
+        .filter((s) => s.key !== WARNINGS_SECTION)
+        .map((s) => (
+          <Section
+            countOnly={wall && s.key === OPSLOG_SECTION}
+            enabled={s.enabled}
+            items={s.items}
+            key={s.key}
+            org={org}
+            sectionKey={s.key}
+            size={size}
+            title={sectionTitle(s.key)}
+            wall={wall}
+          />
+        ))}
+    </div>
+  );
+}
+
 /**
- * The Now view: the warnings banner, then one card per section. It re-reads the
- * picture on a timer. A failed refresh keeps the last picture and says so, so a
- * stale screen never passes for a live one.
+ * The timer's read and the one after a saved form can be under way together. Each takes
+ * a turn and asks, when it has its answer, whether a later one answered before it: then
+ * its news is older than what is on the screen.
+ */
+function useTurns() {
+  const asked = useRef(0);
+  const answered = useRef(0);
+  return useCallback(() => {
+    asked.current += 1;
+    const turn = asked.current;
+    return () => {
+      if (turn < answered.current) return true;
+      answered.current = turn;
+      return false;
+    };
+  }, []);
+}
+
+/**
+ * The Now view: the aviation and the public warnings side by side, then one card per
+ * section. It re-reads them on a timer. A failed refresh keeps the last picture and
+ * says so, so a stale screen never passes for a live one, and an unread list of
+ * warnings never passes for an empty one.
  */
 export function NowView({
   choices,
   initialNotice,
   initialPicture,
+  initialReadAt,
   org,
   pollMs = POLL_MS,
+  publicSite = PUBLIC_SITE,
   staleMs = STALE_MS,
   wall = false,
 }: NowViewProps) {
   const size = wall ? SIZE.wall : SIZE.desk;
   const [picture, setPicture] = useState(initialPicture);
-  const [lastGood, setLastGood] = useState(() => new Date());
+  const [publicWarnings, setPublicWarnings] = useState(() =>
+    learn(null, initialPicture.public_warnings)
+  );
+  const [lastGood, setLastGood] = useState(
+    () => new Date(initialReadAt ?? Date.now())
+  );
   const [failed, setFailed] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(lastGood.getTime());
+  // The browser's own clock at the last good read. The first one came with the
+  // page, by the server's clock: comparing the two would call it old at once.
+  const [readHere, setReadHere] = useState(now);
+
+  const takeTurn = useTurns();
+  // When the picture on the screen was made.
+  const madeAt = useRef(initialPicture.generated_at);
 
   const refresh = useCallback(async () => {
+    const overtaken = takeTurn();
     const timeout = timeoutSignal(FETCH_TIMEOUT_MS);
     try {
       const response = await fetch(
@@ -320,15 +365,23 @@ export function NowView({
         return;
       }
       if (!response.ok) throw new Error(`status ${response.status}`);
-      setPicture((await response.json()) as OpsPicture);
+      const next = (await response.json()) as ScreenPicture;
+      if (overtaken()) return;
+      // The list and the picture are each judged by their own time.
+      setPublicWarnings((known) => learn(known, next.public_warnings));
+      if (isOlderNews(next.generated_at, madeAt.current)) return;
+      madeAt.current = next.generated_at;
+      setPicture(next);
       setLastGood(new Date());
+      setReadHere(Date.now());
       setFailed(false);
     } catch {
+      if (overtaken()) return;
       setFailed(true);
     } finally {
       timeout.clear();
     }
-  }, [org, wall]);
+  }, [org, takeTurn, wall]);
 
   useEffect(() => {
     const timer = setInterval(refresh, pollMs);
@@ -337,6 +390,9 @@ export function NowView({
 
   // A clock tick, so age is judged even when a poll never returns; also on waking.
   useEffect(() => {
+    const opened = Date.now();
+    setReadHere(opened);
+    setNow(opened);
     const timer = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
     const onVisible = () => {
       if (document.visibilityState === "visible") setNow(Date.now());
@@ -349,13 +405,12 @@ export function NowView({
   }, []);
   const generated = Date.parse(picture.generated_at);
   // Missing, unreadable or future-dated (over 1 minute) generation time is untrustworthy too.
-  const dataOld =
-    !Number.isFinite(generated) ||
-    now - generated > DATA_STALE_MS ||
-    generated - now > FUTURE_SKEW_MS;
-  const lastGoodAt = lastGood.getTime();
-  const shownSince =
-    dataOld && Number.isFinite(generated) ? generated : lastGoodAt;
+  const dated = Number.isFinite(generated) && generated - now <= FUTURE_SKEW_MS;
+  const dataOld = !dated || now - generated > DATA_STALE_MS;
+  // Without a time to trust, nothing is said about what was so at some moment.
+  const shownAt = dated ? formatTime(new Date(generated).toISOString()) : null;
+  const unanswered = failed || now - readHere > staleMs;
+  const stale = unanswered || dataOld;
 
   useWakeLock(wall);
 
@@ -370,7 +425,9 @@ export function NowView({
     return () => window.removeEventListener("keydown", onKey);
   }, [wall, org]);
 
-  const warnings = warningsSection(picture);
+  // On the wall the public warnings have the right half to themselves, and the other
+  // sections stand below the aviation warnings: so everything fits without scrolling.
+  const panels = `grid items-start gap-4 ${wall ? "lg:grid-cols-2 lg:grid-rows-[auto_1fr]" : "md:grid-cols-2"}`;
   const href = wall
     ? `/${encodeURIComponent(org)}`
     : `/${encodeURIComponent(org)}?wall=1`;
@@ -404,40 +461,42 @@ export function NowView({
           {wall ? "Exit wall screen (Esc)" : "Wall screen"}
         </a>
       </div>
-      {failed || dataOld || now - lastGood.getTime() > staleMs ? (
+      {stale ? (
         <p
           className={`border-warning rounded-md border px-4 py-2 ${size.body}`}
           role="alert"
         >
           Could not refresh, showing the picture from{" "}
-          {dataOld && !Number.isFinite(generated)
-            ? "an unknown time"
-            : formatTime(new Date(shownSince).toISOString())}
+          {shownAt ?? "an unknown time"}
         </p>
       ) : null}
-      {warnings?.enabled ? (
-        <div aria-live="polite">
-          <Banner items={warnings.items} size={size} />
+      <div className={panels}>
+        <AviationPanel
+          knownAt={shownAt}
+          section={warningsSection(picture)}
+          size={size}
+          stale={stale}
+        />
+        <div className={wall ? "lg:row-span-2" : undefined}>
+          <PublicPanel
+            known={publicWarnings}
+            site={publicSite}
+            size={size}
+            stale={inDoubt(publicWarnings, unanswered, now)}
+            wall={wall}
+          />
         </div>
-      ) : null}
-      <div
-        className={`grid gap-4 ${wall ? "lg:grid-cols-2" : "md:grid-cols-2"}`}
-      >
-        {picture.sections
-          .filter((s) => s.key !== WARNINGS_SECTION)
-          .map((s) => (
-            <Section
-              countOnly={wall && s.key === OPSLOG_SECTION}
-              enabled={s.enabled}
-              items={s.items}
-              key={s.key}
-              org={org}
-              sectionKey={s.key}
-              size={size}
-              title={sectionTitle(s.key)}
-              wall={wall}
-            />
-          ))}
+        <OtherSections
+          className={
+            wall
+              ? "space-y-4"
+              : "grid items-start gap-4 md:col-span-2 md:grid-cols-2"
+          }
+          org={org}
+          picture={picture}
+          size={size}
+          wall={wall}
+        />
       </div>
       {choices && !wall ? (
         <QuickActions
@@ -447,11 +506,6 @@ export function NowView({
           onDone={refresh}
           org={org}
         />
-      ) : null}
-      {warnings && !warnings.enabled ? (
-        <p className={`text-muted-foreground ${size.body}`}>
-          Aerodrome warnings are not switched on for this organisation.
-        </p>
       ) : null}
     </div>
   );

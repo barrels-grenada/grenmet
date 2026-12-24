@@ -7,14 +7,20 @@ Runs are derandomised so CI is reproducible; a failure prints the smallest
 reading that breaks the rule, to copy into an example test.
 """
 
+import cmath
+import re
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from math import isclose
+from math import degrees, isclose, radians
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from src.eregister import derive, metar
+from src.eregister import cl1_import, derive, metar, obs_qc, parallel_compare
+from src.eregister.schemas import SynopDecoded, SynopValidationIssue, SynopWorkbook
+from tests import test_eregister_cl1_import as cl1_tests
+from tests import test_eregister_metar as metar_tests
 
 PROPERTY = settings(max_examples=500, deadline=None, derandomize=True)
 
@@ -156,6 +162,158 @@ def test_the_metar_visibility_of_a_reading_is_allowed_by_its_synop_code(
     allowed = metar.visibility_values(code)
     assert allowed is not None
     assert metar_visibility_m(km) in allowed
+
+
+def degrees_apart(first: int, second: int) -> float:
+    """The angle between two directions, worked out from their vectors."""
+    turn = cmath.exp(1j * radians(second - first))
+    return abs(degrees(cmath.phase(turn)))
+
+
+@PROPERTY
+@given(
+    before=st.integers(min_value=27, max_value=36),
+    after=st.integers(min_value=1, max_value=9),
+    back=st.booleans(),
+    max_step=st.integers(min_value=5, max_value=175),
+)
+def test_a_wind_that_turns_through_north_is_judged_by_its_turn(
+    before: int, after: int, back: bool, max_step: int
+) -> None:
+    """350 to 010 is a turn of 20 degrees, in both directions, and not one of 340."""
+    first, second = (after, before) if back else (before, after)
+    limits = obs_qc.fitted(
+        "wind_direction",
+        obs_qc.Limits(max_step=float(max_step) + 0.5, step_window_minutes=60),
+    )
+    hour = datetime(2026, 12, 16, 12, tzinfo=UTC)
+    earlier = obs_qc.Reading(hour - timedelta(hours=1), first * 10.0)
+    flags = obs_qc.check_value(hour, second * 10.0, [earlier], limits)
+    turned = degrees_apart(first * 10, second * 10)
+    assert flags == ([obs_qc.STEP] if turned > max_step + 0.5 else [])
+
+
+# Whole numbers an observer types in the hourly sheet: column, field, possible values.
+VISIBILITY_CELL = (
+    cl1_import.VISIBILITY,
+    "visibility",
+    [code for code in range(1, 90) if not 51 <= code <= 55],
+)
+TYPED_CELLS = [
+    VISIBILITY_CELL,
+    VISIBILITY_CELL,  # twice: the cell that matters most gets the most tries
+    (cl1_import.WIND_DIR, "wind_dir", list(range(1, 37))),
+    (cl1_import.WIND_SPEED, "wind_speed", list(range(1, 60))),
+    (cl1_import.DRY_BULB, "air_temp", list(range(200, 360))),
+]
+
+
+@st.composite
+def typed_fractions(draw: st.DrawFn) -> tuple[int, str, str]:
+    """A typed cell with a fraction, from 66.002 to 66.998: (column, field, cell)."""
+    column, field, values = draw(st.sampled_from(TYPED_CELLS))
+    whole = draw(st.sampled_from(values))
+    thousandths = draw(st.integers(min_value=2, max_value=998))
+    return column, field, f"{whole + Decimal(thousandths) / 1000}"
+
+
+@PROPERTY
+@given(typed_fractions())
+def test_a_fraction_in_a_typed_cell_is_never_rounded_into_a_reading(
+    typed: tuple[int, str, str],
+) -> None:
+    """Neither saved by the import nor called equal by the comparison."""
+    column, field, cell = typed
+    row = cl1_tests.cells(**{f"c{column}": cell})
+    (report,) = cl1_tests.check([row])
+    assert report.status == "blocked"
+    assert cl1_tests.errors(report)[field] == "unreadable_cell"
+    old, _ = parallel_compare.old_hours(cl1_tests.as_csv(row))
+    (hour,) = old.values()
+    assert hour[field] == parallel_compare.UNREADABLE
+
+
+@PROPERTY
+@given(st.sampled_from(VISIBILITY_CELL[2]), st.integers(min_value=0, max_value=1000))
+def test_what_a_formula_leaves_behind_a_visibility_is_no_fraction(
+    code: int, millionths: int
+) -> None:
+    cell = f"{code + Decimal(millionths) / 1_000_000:.6f}"
+    (report,) = cl1_tests.check([cl1_tests.cells(c8=cell)])
+    assert "visibility" not in cl1_tests.errors(report)
+    assert report.workbook is not None
+    assert report.workbook.visibility == f"{code:02d}"
+
+
+@st.composite
+def metar_reports(draw: st.DrawFn) -> tuple[SynopWorkbook, SynopDecoded, str]:
+    """An observation, its decoded values and the METAR that the register writes."""
+    dew = draw(st.integers(min_value=100, max_value=280))
+    workbook = metar_tests.workbook(
+        wind_dir=f"{draw(st.integers(min_value=1, max_value=36)):02d}",
+        wind_speed=f"{draw(st.integers(min_value=1, max_value=60)):02d}",
+        visibility=f"{draw(st.sampled_from(VISIBILITY_CELL[2])):02d}",
+        air_temp=f"{draw(st.integers(min_value=dew, max_value=360)):03d}",
+        dew_point=f"{dew:03d}",
+        s3_layer1_amount="1",
+        s3_layer1_form="1",
+        s3_layer1_height=f"{draw(st.integers(min_value=1, max_value=49)):02d}",
+    )
+    qnh = draw(st.integers(min_value=980, max_value=1040))
+    decoded = metar_tests.decoded(float(qnh), workbook)
+    text = metar.text(workbook, decoded)
+    assert text is not None
+    return workbook, decoded, text
+
+
+def notes_on(
+    typed: str, workbook: SynopWorkbook, decoded: SynopDecoded
+) -> list[SynopValidationIssue]:
+    """Everything the register says about a typed METAR."""
+    book = workbook.model_copy(update={"metar_text": typed})
+    return [*metar.impossible(book), *metar.compare(book, decoded)]
+
+
+# 090015KT: the last digit of the direction typed twice gives the right speed with a
+# zero before it. The register says nothing about it (the test below).
+SPEED_WITH_A_ZERO = re.compile(r"\d{3}0\d\dKT")
+
+
+@PROPERTY
+@given(
+    report=metar_reports(),
+    place=st.integers(min_value=0, max_value=10_000),
+    slip=st.sampled_from(["left out", "typed twice", "?", "#", "Ø"]),
+)
+def test_a_metar_with_a_broken_group_never_passes_in_silence(
+    report: tuple[SynopWorkbook, SynopDecoded, str], place: int, slip: str
+) -> None:
+    """One letter or digit left out, typed twice or replaced, anywhere in the report."""
+    workbook, decoded, text = report
+    assert notes_on(text, workbook, decoded) == []
+    letters = [at for at, char in enumerate(text) if char not in " ="]
+    at = letters[place % len(letters)]
+    put = {"left out": "", "typed twice": text[at] * 2}.get(slip, slip)
+    broken = text[:at] + put + text[at + 1 :]
+    assume(not SPEED_WITH_A_ZERO.search(broken))
+    assert notes_on(broken, workbook, decoded) != [], broken
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="a wind speed typed as 015 is read as 15 and saved without a note",
+)
+def test_a_wind_speed_with_a_zero_before_it_gets_a_note() -> None:
+    """070015KT is not a wind group (FM 15): the speed has three digits from 100 only.
+
+    Strict: the repair makes this pass, which fails the run until the mark goes.
+    """
+    workbook = metar_tests.workbook()
+    decoded = metar_tests.decoded(wb=workbook)
+    text = metar.text(workbook, decoded)
+    assert text is not None
+    assert notes_on(text.replace("07015KT", "070015KT"), workbook, decoded) != []
 
 
 @st.composite

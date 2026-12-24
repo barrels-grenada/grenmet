@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  LostAssignment,
   TimetableTripView,
   TimetableVersionDetail,
   TransportAccess,
@@ -45,6 +46,7 @@ import {
   removeTrip,
   saveDraftDetails,
 } from "./api";
+import { LostAssignmentList } from "./lost-assignments";
 import { IssueList } from "./portal";
 import { TimetableView } from "./timetable-view";
 import { TripDialog } from "./trip-dialog";
@@ -83,6 +85,7 @@ export function DraftEditor({
     sourceRef: detail.version.sourceRef ?? "",
   });
   const [publishError, setPublishError] = useState("");
+  const [lost, setLost] = useState<readonly LostAssignment[]>([]);
 
   const detailsMutation = useMutation({
     mutationFn: () =>
@@ -130,10 +133,15 @@ export function DraftEditor({
     event.preventDefault();
     setPublishError("");
     try {
-      await publishMutation.mutateAsync();
+      const { lostAssignments } = await publishMutation.mutateAsync();
       setPublishing(false);
       toast.success("Timetable published");
-      router.refresh();
+      if (lostAssignments.length > 0) {
+        // The refresh takes this page away, so it waits until the names are read.
+        setLost(lostAssignments);
+      } else {
+        router.refresh();
+      }
     } catch (error) {
       setPublishError(errorMessage(error, "Could not publish the timetable"));
     }
@@ -295,6 +303,32 @@ export function DraftEditor({
               }}
             >
               Remove trip
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={lost.length > 0}>
+        <AlertDialogContent>
+          <AlertDialogTitle>
+            Published. Runs without a bus, {lost.length}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            Tell these drivers: their app does not show the run any more. Where
+            several buses leave at that time, choose the right one. The board of
+            that day lists them too.
+          </AlertDialogDescription>
+          <div className="max-h-[50vh] overflow-y-auto">
+            <LostAssignmentList items={lost} withDay />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogAction
+              onClick={() => {
+                setLost([]);
+                router.refresh();
+              }}
+            >
+              I have read this
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

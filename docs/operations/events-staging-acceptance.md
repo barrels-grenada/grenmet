@@ -58,7 +58,7 @@ Names are exactly what `.github/workflows/deploy.yml` reads and
 | 8 | `AUTH_PRIVILEGED_MFA_MODE` | variable | `disabled` (default) or `enforce`. Follow the [privileged MFA gates](privileged-mfa.md) before `enforce`. Moderation decisions need an MFA-enrolled superuser (#511, #523); see 1d. | `render-env.py`, compose |
 | 9 | `STORAGE_ENDPOINT_URL`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_PUBLIC_BASE_URL` | secrets | S3-compatible bucket for event images. `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` must be set together or the deploy is rejected. `deploy.yml` falls back to the `DO_SPACES_*` secrets. Without storage, image upload answers 503 "Uploads are not configured". | `render-env.py`, `deploy.yml` |
 | 10 | `RESEND_API_KEY` | secret | Required by `render-env.py` (deploy fails without it). Sender `noreply@barrels.gd` (`EMAILS_FROM_EMAIL` in `staging.env`) needs a verified Resend domain. | `render-env.py`, `staging.env` |
-| 11 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | variable | Comma-separated domain names, no wildcards or addresses. Blank defaults to `barrels.gd` on staging. Add the domain of every tester address (for example `gmail.com`), or notification mail to them is skipped (they still see in-app notices). | `render-env.py`, `notifications/config.py` |
+| 11 | `NON_PRODUCTION_RECIPIENTS` | secret | List only intended testers for the email of notices and reminders. Leave empty to hold all copies. Everybody still sees notices in the app. | [Test recipients](../env.md#test-recipients) |
 | 12 | `ORG_SECRET_ENCRYPTION_KEYS` | secret | Optional for Events (only public-site secrets use it). | `render-env.py` |
 | 13 | `TRUSTED_WEB_SECRET` | secret | 32+ characters. Without it all visitors share the rate-limit bucket of the web server. | `deploy.yml`, `docs/env.md`; Events sends it with `X-Visitor-IP` (`apps/web/events/src/lib/visitor-headers.ts`) |
 
@@ -105,17 +105,14 @@ Events then falls back to the manual rail (section 6).
 | Account | Purpose | How |
 | --- | --- | --- |
 | Staff superuser (yours), MFA-enrolled | Moderation approve/reject, entitlements, payments page | The staging `FIRST_SUPERUSER`. Enrol in two-step sign-in on `https://auth.staging.barrels.gd/security` (route exists in `apps/web/auth/src/app/security`); needs `AUTH_TOTP_ENCRYPTION_KEYS` (row 7). |
-| Attendee A, attendee B | Buying, RSVP, cancel | Two tester emails on a domain in row 11. Sign in with the email code at `events.staging.barrels.gd/sign-in`. |
+| Attendee A, attendee B | Buying, RSVP, cancel | Use two tester addresses. List one for reminders and leave one unlisted. Sign in by email code. |
 | Organiser | Sign up as a new organiser | A third tester email. |
 | Demo accounts | Seeded data (section 4) | Random passwords nobody knows; you are added to the demo organiser with `--member-email`. |
 
 ### 1e. Unknowns to verify before trusting a result
 
 - Cloudflare mode and the wildcard/explicit records (1b).
-- Resend: the `barrels.gd` domain is verified. `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS`
-  gates the email of in-app notifications (`notifications/dispatch.py:105`);
-  outbox mail, including the T3 receipt, is not domain-gated
-  (`dispatch.py:256-262`). Confirm live with T3.
+- Verify both testers can receive their own order confirmation in T3.
 - The worker runs the crons `drain_outbox` (seconds 10 and 40 of every minute)
   and `expire_unpaid_event_orders` (`src/worker/main.py`). Check it is up with `"${C[@]}" logs worker --tail 50`.
 - The Stripe account's currency handling for XCD test payments. Events orders
@@ -296,8 +293,8 @@ creates synthetic data through the same service functions the API uses:
 Guards (all must hold or it refuses, exit code 2): `ENVIRONMENT=staging`,
 `DEMO_SEED_ENABLED=true` in the environment of the command, and
 `POSTGRES_DB` ending in `_staging` (`app_staging` does). Idempotent; safe to
-repeat. The seed forces the **manual rail**, so it never calls Stripe, and it
-marks its own outbox rows done so no mail leaves.
+repeat. The seed forces the **manual rail**, so it never calls Stripe or WiPay.
+It queues nothing in the outbox while it runs, so no mail leaves.
 
 Run from the droplet (using the `"${C[@]}"` invocation defined in section 3, which
 the `cd` to `infra/docker` makes work):
@@ -456,9 +453,7 @@ are **not** bugs to file during acceptance.
   pending" label gap; re-arming a dead refund with a changed amount.
   #514: a partial refund followed by a `charge.refunded` webhook after a crash
   can double count. #515: `order_payments.refund_in_full` uses a random refund id.
-- **Notification email only reaches `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS`.**
-  Staging defaults to `barrels.gd`. Other addresses get in-app notices only.
-  Outbox mail such as the receipt is not domain-gated (1e).
+- Check that only the listed tester receives an event reminder.
 - **Receipts carry no QR, by design.** The QR lives behind sign-in in My tickets.
 - **Online-paid tickets cannot be self-cancelled**; there is no in-app refund
   request for attendees. They ask the organiser, who refunds from the order.

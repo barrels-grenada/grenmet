@@ -22,4 +22,8 @@ export type OpsLogCreate = {
    * @default true
    */
   automatic_entries?: boolean;
+  /**
+   * @description ICAO location indicator of the airport the log is about.
+   */
+  airport?: string | null;
 };

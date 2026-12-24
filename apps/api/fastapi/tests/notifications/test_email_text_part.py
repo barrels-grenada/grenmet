@@ -10,6 +10,8 @@ import resend
 from src import email as email_module
 from src.email_config import email_settings
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 # Captured before conftest swaps send_email for a recorder.
 _real_send_email = email_module.send_email
 

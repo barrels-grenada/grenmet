@@ -25,4 +25,8 @@ export const cleanerAreaSchema = z.object({
    * Buildingid
    */
   buildingId: z.int(),
+  /**
+   * Dueat
+   */
+  dueAt: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

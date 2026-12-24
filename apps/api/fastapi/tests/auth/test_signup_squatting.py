@@ -6,7 +6,7 @@ an account, and the first verified emailed code clears any password that was
 set before the mailbox was proven, revokes every session and audits it.
 """
 
-import time
+import threading
 from datetime import timedelta
 
 import pytest
@@ -194,19 +194,24 @@ async def test_password_setup_reply_does_not_wait_for_the_mail_provider(
         first_name="S",
         last_name="L",
     )
-    monkeypatch.setattr(
-        modern_service,
-        "send_email",
-        lambda **_kwargs: time.sleep(1.5),  # sleep-ok: stub slow mail provider
-    )
-    started = time.perf_counter()
-    response = await async_client.post(
-        f"{BASE}/password/setup", json={"email": "slow.setup@example.com"}
-    )
-    elapsed = time.perf_counter() - started
-    assert response.status_code == 200
-    assert elapsed < 1.0, f"reply waited {elapsed:.2f}s on the mail provider"
+    let_go = threading.Event()
+    answered: list[bool] = []
+
+    def held_provider(**_kwargs: object) -> None:
+        # The limit only ends a reply that does wait: the test then fails, not hangs.
+        answered.append(let_go.wait(30))
+
+    monkeypatch.setattr(modern_service, "send_email", held_provider)
+    try:
+        response = await async_client.post(
+            f"{BASE}/password/setup", json={"email": "slow.setup@example.com"}
+        )
+        assert response.status_code == 200
+        assert answered == [], "the reply waited on the mail provider"
+    finally:
+        let_go.set()
     await drain_setup_emails()
+    assert answered == [True]
 
 
 @pytest.mark.asyncio

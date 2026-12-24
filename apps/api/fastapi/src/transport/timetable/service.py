@@ -34,7 +34,7 @@ from src.transport.models import (
 )
 from src.utils.timezones import GRENADA
 
-from . import schemas, transitions
+from . import follow, schemas, transitions
 
 logger = logging.getLogger(__name__)
 
@@ -47,8 +47,12 @@ def _coordinate(value: float | None) -> Decimal | None:
 WEEKDAYS = tuple(schemas.TransportWeekday)
 
 
+def now() -> datetime:
+    return datetime.now(GRENADA)
+
+
 def today() -> date:
-    return datetime.now(GRENADA).date()
+    return now().date()
 
 
 def to_seconds(value: str) -> int:
@@ -89,11 +93,16 @@ def _require_manage(user: User) -> None:
 
 
 async def current_version_id(session: AsyncSession) -> int | None:
+    return await version_id_on(session, today())
+
+
+async def version_id_on(session: AsyncSession, day: date) -> int | None:
+    """The published version in force on ``day``, or ``None``."""
     version_id: int | None = await session.scalar(
         select(TimetableVersion.id)
         .where(
             TimetableVersion.status == TimetableVersionStatus.PUBLISHED,
-            TimetableVersion.effective_date <= today(),
+            TimetableVersion.effective_date <= day,
         )
         .order_by(
             TimetableVersion.effective_date.desc(),
@@ -634,10 +643,12 @@ async def discard_draft(
 
 async def publish_draft(
     session: AsyncSession,
+    main: AsyncSession,
     user: User,
     version_id: int,
     payload: schemas.TimetablePublish,
-) -> schemas.TimetableVersionDetail:
+) -> schemas.TimetablePublished:
+    """Publish, and take the runs of those days along (``follow.py``)."""
     require_permission(current_user=user, permission_key="transport.timetable.publish")
     draft = await _draft(session, version_id)
     if payload.effectiveDate < today():
@@ -656,14 +667,30 @@ async def publish_draft(
     transitions.move_version(draft, "publish")
     draft.effective_date = payload.effectiveDate
     draft.published_by = user.id
-    draft.published_at = func.now()
+    # One moment for both: which runs were due then is asked again later.
+    moment = now()
+    draft.published_at = moment
+    await session.flush()
+    lost = await follow.take_runs_along(
+        session, version_id, payload.effectiveDate, moment
+    )
     await session.commit()
     await session.refresh(draft)
     logger.info(
         "Timetable published",
-        extra={"version_id": version_id, "effective_date": str(payload.effectiveDate)},
+        extra={
+            "version_id": version_id,
+            "effective_date": str(payload.effectiveDate),
+            "lost_assignments": len(lost),
+        },
     )
-    return await _detail(session, draft)
+    detail = await _detail(session, draft)
+    return schemas.TimetablePublished(
+        version=detail.version,
+        trips=detail.trips,
+        issues=detail.issues,
+        lostAssignments=await follow.lost_views(session, main, lost),
+    )
 
 
 # --- Trips in a draft -------------------------------------------------------

@@ -448,7 +448,9 @@ describe("AttendanceTimesheet", () => {
           screen.queryByRole("list", { name: "Rule warnings" })
         ).not.toBeInTheDocument()
       );
-      expect(await screen.findByRole("alert")).toHaveTextContent("Down");
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The server did not answer. Check whether it was saved before you try again."
+      );
 
       await userEvent.click(
         screen.getByRole("button", { name: "Submit shift for review" })

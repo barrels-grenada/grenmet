@@ -17,11 +17,11 @@ export function EndedWarnings({ ended }: { ended: EndedWarning[] }) {
       {ended.map((warning) => (
         <li key={warning.identifier}>
           <Link
-            className="rounded-gm-card border-gm-border bg-gm-surface hover:bg-gm-surface-muted flex flex-col gap-1 border p-4 lg:p-5"
+            className="ui-card hover:border-gm-blue-ink flex flex-col gap-1 p-4 lg:p-5"
             href={warningHref(warning.identifier) as Route}
           >
             <span className="flex flex-wrap items-center gap-2">
-              <span className="bg-gm-warning-grey-bg text-gm-warning-grey-fg text-label leading-label rounded-full px-2.5 py-0.5 font-bold tracking-wide uppercase">
+              <span className="ui-kicker bg-gm-warning-grey-bg text-gm-warning-grey-fg rounded-full px-3 py-0.5">
                 {warning.how === "cancelled" ? "Cancelled" : "Ended"}
               </span>
               <span className="text-body-base text-gm-heading leading-body-base font-bold">

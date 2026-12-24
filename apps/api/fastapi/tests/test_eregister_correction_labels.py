@@ -21,6 +21,11 @@ def test_bbb_indicator_is_none_for_an_original() -> None:
     assert corrections.bbb_indicator(0) is None
 
 
+@pytest.mark.parametrize("sequence", [0, 1, 2, 26])
+def test_the_number_behind_an_indicator_is_read_back(sequence: int) -> None:
+    assert corrections.sequence_of(corrections.bbb_indicator(sequence)) == sequence
+
+
 def test_bbb_indicator_stays_at_the_last_letter_past_26() -> None:
     assert corrections.bbb_indicator(40) == "CCZ"
 

@@ -1,3 +1,4 @@
+import { NotSentError } from "@barrelsgd/ui/lib/not-sent";
 import { describe, expect, it } from "vitest";
 import {
   DEPARTMENT_TRANSFER_WARNING,
@@ -208,6 +209,13 @@ describe("employmentSaveFailure", () => {
     expect(employmentSaveFailure({ status: 404 })).toEqual({
       message:
         "This employment record could not be found. Refresh the page and try again.",
+      unexpected: false,
+    });
+  });
+
+  it("knows that a press without signal saved nothing", () => {
+    expect(employmentSaveFailure(new NotSentError())).toEqual({
+      message: "You are offline. This was not saved.",
       unexpected: false,
     });
   });

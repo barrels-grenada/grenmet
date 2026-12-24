@@ -59,7 +59,7 @@ describe("CurrentConditions", () => {
         now={NOW}
       />
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(STALE);
+    expect(screen.getByRole("alert").parentElement).toHaveTextContent(STALE);
     expect(screen.getByText("Instrument conditions")).toBeInTheDocument();
   });
 
@@ -104,7 +104,9 @@ describe("WarningsPanel", () => {
 
   it("states none in effect and a failed call", () => {
     const { rerender } = render(<WarningsPanel warnings={[]} />);
-    expect(screen.getByRole("status")).toHaveTextContent("No GMS warnings");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "No public GMS warnings are in effect."
+    );
     rerender(<WarningsPanel warnings={null} />);
     expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded");
   });
@@ -121,7 +123,7 @@ describe("CurrentConditions at the edges", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("Observed 1 h 30 min ago.")).toBeInTheDocument();
     rerender(<CurrentConditions metar={metar(ago(91))} now={NOW} />);
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(screen.getByRole("alert").parentElement).toHaveTextContent(
       "This report is 1 h 31 min ago. It may no longer reflect conditions at TGPY."
     );
     expect(screen.queryByText(OBSERVED)).toBeNull();
@@ -129,7 +131,9 @@ describe("CurrentConditions at the edges", () => {
 
   it("flags a report from the same clock time a day earlier", () => {
     render(<CurrentConditions metar={metar(ago(24 * 60))} now={NOW} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("24 h 0 min ago");
+    expect(screen.getByRole("alert").parentElement).toHaveTextContent(
+      "24 h 0 min ago"
+    );
   });
 
   it("dates a new year's eve report by the Grenada calendar", () => {
@@ -140,7 +144,9 @@ describe("CurrentConditions at the edges", () => {
       />
     );
     expect(screen.getByText(NEW_YEARS_EVE)).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("3 h 0 min ago");
+    expect(screen.getByRole("alert").parentElement).toHaveTextContent(
+      "3 h 0 min ago"
+    );
   });
 
   it("shows no value, never a zero, for what the report does not give", () => {
@@ -161,5 +167,43 @@ describe("CurrentConditions at the edges", () => {
     expect(screen.getAllByText("No value")).toHaveLength(3);
     expect(screen.queryByText(A_SPEED)).toBeNull();
     expect(screen.queryByText("Calm")).toBeNull();
+  });
+
+  it("does not call a ceiling that was not observed no ceiling", () => {
+    const report = metar(ago(10), null);
+    render(
+      <CurrentConditions
+        metar={{
+          metar: {
+            ...(report.metar as NonNullable<GmsProLatestMetar["metar"]>),
+            ceiling_unknown: true,
+          },
+        }}
+        now={NOW}
+      />
+    );
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(screen.queryByText("No ceiling")).toBeNull();
+  });
+
+  it("keeps IFR and its attention colour when the ceiling is not known", () => {
+    const report = metar(ago(10), "IFR");
+    render(
+      <CurrentConditions
+        metar={{
+          metar: {
+            ...(report.metar as NonNullable<GmsProLatestMetar["metar"]>),
+            ceiling_unknown: true,
+            visibility_m: 3000,
+          },
+        }}
+        now={NOW}
+      />
+    );
+    expect(screen.getByText("IFR")).toBeInTheDocument();
+    expect(screen.getByText("Instrument conditions or worse")).toHaveClass(
+      "text-destructive"
+    );
+    expect(screen.getByText("Cloud not fully reported")).toBeInTheDocument();
   });
 });

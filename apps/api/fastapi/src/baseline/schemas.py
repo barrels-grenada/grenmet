@@ -44,6 +44,13 @@ class StaffSetup(BaseModel):
     service_details_source: str | None = Field(default=None, max_length=500)
     supervisor_id: uuid.UUID | None = None
     status: str
+    version: str | None = Field(
+        default=None,
+        description=(
+            "Opaque version of the stored state this row shows. Send it back as "
+            "expected_version; a save made on an older state is refused with 409."
+        ),
+    )
 
 
 class StaffRecord(StaffSetup):
@@ -93,6 +100,14 @@ class StaffInput(BaseModel):
     service_details_source: str | None = Field(default=None, max_length=500)
     supervisor_id: uuid.UUID | None = None
     mailbox_ready: bool | None = None
+    expected_version: str | None = Field(
+        default=None,
+        max_length=64,
+        description=(
+            "Optional: the version of the row the page showed. When the stored "
+            "state has changed since, nothing is written and the answer is 409."
+        ),
+    )
 
 
 class StaffAddInput(BaseModel):
@@ -116,6 +131,14 @@ class StaffAddInput(BaseModel):
     role_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
+    expected_version: str | None = Field(
+        default=None,
+        max_length=64,
+        description=(
+            "Optional: the version of the person's row the page showed (a known "
+            "person only). When it has changed since, the answer is 409."
+        ),
+    )
 
 
 class StaffAddResult(BaseModel):

@@ -2,7 +2,7 @@
 
 **Status:** Active reference. A one-page index, not a replacement for the runbooks it links. Nothing here has been practised unaided yet (see "Practice record").  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22  
+**Last updated:** 2026-12-23  
 
 One person runs this platform, sometimes from a phone at night. This page lists
 the eight operations that person must be able to do alone before hurricane season
@@ -356,10 +356,12 @@ Exercise.
    parish, **Expires**, description. **Save draft**. On production a new warning
    starts as **Actual**. Check Status before you save.
 3. On the alert page the check runs by itself. Press **Approve and publish**,
-   read the summary, tick **I have checked this warning**, then press **Approve
-   and publish now** (steps 3 to 8 of the acceptance sheet). You may approve your
-   own warning while the self-approval policy is on; a colleague reviews it
-   afterwards. When it is off, the page offers **Request review** instead.
+   read the summary, then: for practice press **Publish practice warning**; for a
+   real warning tick **This is real. …**, which names the level, areas and end, and
+   press **Publish real warning** (steps 3 to 8 of the acceptance sheet). You may
+   approve your own warning while the self-approval policy is on; a colleague
+   reviews it afterwards. When it is off, the page offers **Request review** instead
+   and says who acts next.
 4. Emergency only: open **Emergency**, press **Emergency publish**, write the
    reason and confirm. It needs `cap.alert.publish_emergency`
    (`cap-duty-supervisor`) and skips approval.
@@ -381,8 +383,11 @@ holds the card and, for an Actual public alert, the CAP XML opens at
 
 **Gap.**
 
-- The acceptance sheet is marked **Not yet run**. The cycle has never been
-  executed by anyone, on staging or production.
+- The owner ran the cycle once on staging, on 22 December 2026, with an Exercise
+  and the separate steps
+  ([run record](cap-desk-acceptance.md#run-record)). The one-button
+  **Approve and publish** in step 3 came later and has no recorded run by hand.
+  The sheet is not signed off, and the docs record no run on production.
 - The acceptance sheet covers staging only, and no production desk checklist
   exists.
 - If publishing fails with a CAP format or signing problem, the sheet says what

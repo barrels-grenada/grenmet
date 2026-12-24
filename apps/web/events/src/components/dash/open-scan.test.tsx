@@ -9,6 +9,7 @@ const goToSignIn = vi.fn();
 vi.mock("@/data/scan-actions", () => ({
   openScan: (...a: unknown[]) => openScan(...a),
 }));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/navigation", () => ({
   goToScan: (...a: unknown[]) => goToScan(...a),
   goToSignIn: (...a: unknown[]) => goToSignIn(...a),
@@ -53,6 +54,16 @@ describe("OpenScan", () => {
       "can't open Scan"
     );
     expect(screen.queryByRole("button", { name: "Open Scan" })).toBeNull();
+    expect(goToScan).not.toHaveBeenCalled();
+  });
+
+  it("frees the button and says so when no answer arrives", async () => {
+    openScan.mockRejectedValue(new TypeError("Failed"));
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Open Scan" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try again");
+    expect(screen.getByRole("button", { name: "Open Scan" })).toBeEnabled();
     expect(goToScan).not.toHaveBeenCalled();
   });
 

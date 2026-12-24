@@ -82,23 +82,37 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
         "climate_bulletins",
         "eregister",
         "events",
+        "fleet",
         "forecasts",
         "forecast_verification",
         "hr",
         "incidents",
+        "inspections",
         "janitorial",
         "models_guidance",
         "nhc",
         "opslog",
+        "passes",
+        "requests",
         "salesbus",
         "stores",
+        "tenancies",
         "ticketing",
         "transport",
         "tropical_systems",
+        "workorders",
         "wxproducts",
         "wxwatch",
     }
 )
+
+# Products taken out on purpose. To take one out, add its name here and delete its
+# folder in the same change; it stays in PRODUCT_MODULES. ``src/domains.py`` stops
+# the API and the workers when a product folder is missing and not named here, so
+# a packaging mistake never starts with routes missing. Not usable yet:
+# tests/test_product_removal.py lists what must be settled before the first name
+# goes in.
+REMOVED_PRODUCTS: frozenset[str] = frozenset()
 
 # Imports that are never allowed, whatever the layers say, with no allowlist.
 # HR and the staff directory never read safety cases or incidents: ICAO Annex 19

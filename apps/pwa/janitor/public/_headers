@@ -23,3 +23,7 @@
 # reaches phones. (Pages already revalidates the page itself on every visit.)
 /manifest.webmanifest
   Cache-Control: no-cache
+
+# Check the generated worker for a new build on every visit.
+/sw.js
+  Cache-Control: no-cache

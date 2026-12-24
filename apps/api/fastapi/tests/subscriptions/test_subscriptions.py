@@ -334,6 +334,7 @@ async def test_worker_skips_suppressed_marketing_but_sends_transactional(
         session=db_async,
         to_email=address,
         subject="Sign-in code",
+        kind="requested",
         transactional=True,
         html="<p>code</p>",
     )

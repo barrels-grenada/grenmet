@@ -3,6 +3,7 @@ import type {
   CapAuditEventPublic,
 } from "@barrelsgd/api-client";
 import Link from "next/link";
+import { isAllClear } from "@/lib/desk/alert-form";
 import { grenadaTime } from "@/lib/desk/board-time";
 import { readSourceBulletinLink } from "@/lib/desk/cap/cap-bulletin-link";
 
@@ -170,6 +171,12 @@ export function SavedAlert({ alert }: { alert: CapAlertPublic }) {
               {info.event} · Severity {info.severity} · Urgency {info.urgency} ·
               Certainty {info.certainty}
             </p>
+            {isAllClear(info) ? (
+              <p className="font-semibold">
+                All Clear: it warns of nothing, so the weather site does not
+                list it.
+              </p>
+            ) : null}
             <p>
               Effective {grenadaTime(info.effective)} · Onset{" "}
               {grenadaTime(info.onset)} · Expires {grenadaTime(info.expires)}

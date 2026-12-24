@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GuidanceApiError,
   getLatestTafs,
@@ -7,6 +7,8 @@ import {
 } from "@/lib/api";
 import AviationPage from "./page";
 
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/api", () => {
   class GuidanceApiError extends Error {
     readonly status: number;
@@ -32,7 +34,8 @@ const ORG = {
   request_status: null,
   role: "admin",
 };
-const NONE_ISSUED = /No TAF has been issued yet/u;
+const READ_AT = /^This page was read at /u;
+const NONE_ISSUED = /No TAF is in force/u;
 const COULD_NOT_LOAD = /could not be loaded/u;
 const NOT_ENABLED = "Access is not enabled yet";
 const props = { searchParams: Promise.resolve({}) };
@@ -44,7 +47,12 @@ describe("aviation page", () => {
     vi.mocked(listMyOrganisations).mockResolvedValue([ORG]);
   });
 
-  it("renders each issued TAF in the official frame", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("says when an open TAF was read, and drops it once it is cancelled", async () => {
+    vi.useFakeTimers();
     vi.mocked(getLatestTafs).mockResolvedValue({
       data: [
         {
@@ -57,13 +65,26 @@ describe("aviation page", () => {
         },
       ],
     });
-    render(await AviationPage(props));
+    const { rerender } = render(await AviationPage(props));
     expect(
       screen.getByRole("heading", { level: 2, name: "TAF TGPY" })
     ).toBeInTheDocument();
     expect(
       screen.getByText("Grenada Meteorological Service")
     ).toBeInTheDocument();
+    expect(screen.queryByText(READ_AT)).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(6 * 60_000);
+    });
+    expect(screen.getByText(READ_AT)).toBeInTheDocument();
+    expect(router.refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(router.refresh).toHaveBeenCalledOnce();
+    vi.mocked(getLatestTafs).mockResolvedValue({ data: [] });
+    rerender(await AviationPage(props));
+    expect(screen.queryByText(READ_AT)).toBeNull();
+    expect(screen.queryByText("TAF TGPY")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(NONE_ISSUED);
   });
 
   it("shows the empty state", async () => {

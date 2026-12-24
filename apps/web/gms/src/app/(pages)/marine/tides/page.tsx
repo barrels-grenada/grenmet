@@ -1,14 +1,18 @@
+import { ArrowDownToLineIcon, ArrowUpToLineIcon } from "lucide-react";
 import { Measure } from "@/components/measure";
 import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
+import { TideNow } from "@/components/pages/tide-now";
 import type { TidesResult } from "@/lib/almanac";
 import {
+  dayBefore,
   dayRange,
   fetchPublicTides,
   grenadaDay,
   TIDE_DAYS,
 } from "@/lib/almanac";
+import { clock12 } from "@/lib/clock";
 import { localDay, localTime, localWeekday } from "@/lib/current-conditions";
 
 export const metadata = {
@@ -46,45 +50,33 @@ function TideTables({ days, result }: { days: string[]; result: TidesResult }) {
       </p>
     );
   return (
-    <div className="grid gap-6">
+    <ul className="divide-gm-border border-gm-border divide-y border-y">
       {byDay
         .filter((entry) => entry.events.length > 0)
         .map(({ day, events: dayEvents }) => (
-          <section key={day}>
-            <h3 className="text-gm-heading mb-2 font-semibold">
+          <li className="py-3 md:flex md:items-center md:gap-6" key={day}>
+            <h3 className="text-body text-gm-heading leading-body mb-1 font-bold md:mb-0 md:w-24">
               {dayHeading(day)}
             </h3>
-            <table className="text-body w-full max-w-md border-collapse text-left">
-              <caption className="sr-only">
-                Predicted high and low tides for Prickly Bay on{" "}
-                {dayHeading(day)}
-              </caption>
-              <thead>
-                <tr className="border-gm-border text-gm-text-secondary border-b">
-                  <th className="py-1.5 font-semibold" scope="col">
-                    Tide
-                  </th>
-                  <th className="py-1.5 font-semibold" scope="col">
-                    Time (Grenada)
-                  </th>
-                  <th className="py-1.5 font-semibold" scope="col">
-                    Height
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {dayEvents.map((event) => (
-                  <tr
-                    className="border-gm-border border-b"
+            {/* Four turns at most stand on one line, so a week fits a phone. */}
+            <ol className="grid flex-1 grid-cols-4 gap-2">
+              {dayEvents.map((event) => {
+                const isHigh = event.event_type === "HIGH";
+                const Arrow = isHigh ? ArrowUpToLineIcon : ArrowDownToLineIcon;
+                return (
+                  <li
+                    className="text-body-sm leading-body-sm flex flex-col tabular-nums"
                     key={event.time_utc}
                   >
-                    <td className="py-1.5">
-                      {event.event_type === "HIGH" ? "High" : "Low"}
-                    </td>
-                    <td className="py-1.5 tabular-nums">
-                      {localTime(event.time_local)}
-                    </td>
-                    <td className="py-1.5 tabular-nums">
+                    <span className="text-gm-heading font-semibold whitespace-nowrap">
+                      {clock12(localTime(event.time_local))}
+                    </span>
+                    <span className="text-gm-text-secondary flex items-center gap-1 whitespace-nowrap">
+                      <Arrow
+                        aria-hidden="true"
+                        className={`size-3.5 shrink-0 ${isHigh ? "text-gm-blue-ink" : ""}`}
+                      />
+                      <span className="sr-only">{isHigh ? "High" : "Low"}</span>
                       <Measure
                         measure={{
                           low: event.height_m_mllw,
@@ -92,21 +84,22 @@ function TideTables({ days, result }: { days: string[]; result: TidesResult }) {
                           quantity: "height",
                         }}
                       />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </li>
         ))}
-    </div>
+    </ul>
   );
 }
 
 export default async function TidesPage() {
-  const first = grenadaDay();
+  const now = new Date();
+  const first = grenadaDay(now);
   const days = dayRange(first, TIDE_DAYS);
-  const result = await fetchPublicTides(first, days.at(-1) ?? first);
+  const result = await fetchPublicTides(dayBefore(first), days.at(-1) ?? first);
   return (
     <>
       <PageHeader
@@ -114,7 +107,10 @@ export default async function TidesPage() {
         title="Tide information"
       />
       <PageSection heading="Next seven days">
-        <p className="text-gm-heading mb-3 font-semibold" role="note">
+        {result.status === "ok" && (
+          <TideNow events={result.tides.events} now={now} />
+        )}
+        <p className="text-gm-heading mb-1 font-semibold" role="note">
           Predicted tides for Prickly Bay. Provisional, not for navigation.
         </p>
         {result.status === "ok" ? (

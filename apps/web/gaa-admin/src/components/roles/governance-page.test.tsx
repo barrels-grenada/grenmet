@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { GovernancePage } from "./governance-page";
 
@@ -27,6 +27,19 @@ describe("GovernancePage", () => {
     expect(screen.queryByRole("tab", { name: "Roles" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Access reviews" })).toBeNull();
     expect(screen.getByRole("tab", { name: "Permission sets" })).toBeTruthy();
+  });
+
+  it("links to staff accounts only for a person who may open them", () => {
+    show(<GovernancePage staffAccounts />);
+    expect(
+      screen.getByRole("heading", { name: "Organisation settings" })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Staff accounts" })
+    ).toHaveAttribute("href", "/users");
+    cleanup();
+    show(<GovernancePage />);
+    expect(screen.queryByRole("link", { name: "Staff accounts" })).toBeNull();
   });
 
   it("shows the notice without links off the deployed hosts", () => {

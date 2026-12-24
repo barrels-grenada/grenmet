@@ -11,6 +11,20 @@ import { caseActionStatusSchema } from "./caseActionStatusSchema.js";
  */
 export const caseActionStatusChangeSchema = z.object({
   /**
+   * Expected Updated At
+   * Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.
+   */
+  expected_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Expected Case Updated At
+   * Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check.
+   */
+  expected_case_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
    * CaseActionStatus
    */
   status: caseActionStatusSchema,

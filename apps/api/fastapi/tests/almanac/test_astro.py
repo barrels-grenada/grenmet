@@ -1,8 +1,4 @@
-"""Pure almanac calculations (Astral). No database, no network.
-
-Anchors are published new and full moon instants (UTC). Principal-phase dates
-are the Grenada local date of the phase, accepted within one day.
-"""
+"""Pure almanac calculations against UTC instants and exact Grenada dates."""
 
 import itertools
 import json
@@ -25,41 +21,64 @@ def _local(value: datetime) -> datetime:
 
 
 @pytest.mark.parametrize(
-    ("phase_key", "instant_utc"),
+    ("quarter", "phase_key", "instant_utc"),
     [
-        ("new", datetime(2000, 1, 6, 18, 14, tzinfo=UTC)),
-        ("full", datetime(2000, 1, 21, 4, 40, tzinfo=UTC)),
-        ("new", datetime(2024, 4, 8, 18, 21, tzinfo=UTC)),
-        ("full", datetime(2024, 5, 23, 6, 53, tzinfo=UTC)),
+        (0, "new", datetime(2000, 1, 6, 18, 14, tzinfo=UTC)),
+        (2, "full", datetime(2000, 1, 21, 4, 40, tzinfo=UTC)),
+        (1200, "new", datetime(2024, 4, 8, 18, 21, tzinfo=UTC)),
+        (1206, "full", datetime(2024, 5, 23, 13, 53, tzinfo=UTC)),
+        (1286, "full", datetime(2026, 1, 3, 10, 3, tzinfo=UTC)),
+        (1287, "last_quarter", datetime(2026, 1, 10, 15, 48, tzinfo=UTC)),
+        (1289, "first_quarter", datetime(2026, 1, 26, 4, 47, tzinfo=UTC)),
+        # 00:18 on 28 August and 23:27 on 10 September in Grenada.
+        (1318, "full", datetime(2026, 8, 28, 4, 18, tzinfo=UTC)),
+        (1320, "new", datetime(2026, 9, 11, 3, 27, tzinfo=UTC)),
+        (1334, "full", datetime(2026, 12, 24, 1, 28, tzinfo=UTC)),
     ],
 )
 def test_principal_phase_dates_match_published_instants(
-    phase_key: str, instant_utc: datetime
+    quarter: int, phase_key: str, instant_utc: datetime
 ) -> None:
+    instant = astro.principal_phase_utc(quarter)
+    assert instant.tzinfo is UTC
+    assert abs(instant - instant_utc) <= timedelta(minutes=2)
     expected = _local(instant_utc).date()
     found = astro.principal_phase_dates(expected.year, expected.year)
-    dates = [day for key, day in found if key == phase_key]
-    assert any(abs((day - expected).days) <= 1 for day in dates), (
-        f"{phase_key} near {expected} not found in {dates}"
-    )
+    assert (phase_key, expected) in found
 
 
-def test_principal_phases_are_about_a_week_apart_and_in_order() -> None:
-    found = astro.principal_phase_dates(2026, 2026)
+def test_principal_phases_are_complete_and_in_order_across_new_year() -> None:
+    found = astro.principal_phase_dates(2026, 2027)
+    first = astro.principal_phase_dates(2026, 2026)
+    second = astro.principal_phase_dates(2027, 2027)
+    assert found == first + second
+    assert first[-1] == ("last_quarter", date(2026, 12, 30))
+    assert second[0] == ("new", date(2027, 1, 7))
+    assert len(found) == 99
+    cycle = ("full", "last_quarter", "new", "first_quarter")
+    assert [key for key, _ in found] == [cycle[i % 4] for i in range(99)]
     days = [day for _, day in found]
-    assert days == sorted(days)
-    assert 48 <= len(found) <= 52  # four principal phases per ~29.5-day lunation
     gaps = [(b - a).days for a, b in itertools.pairwise(days)]
     assert all(5 <= gap <= 9 for gap in gaps), gaps
 
 
-def test_phase_name_bins_cover_the_cycle() -> None:
-    assert astro.phase_name(0.0) == "New Moon"
-    assert astro.phase_name(7.0) == "First Quarter"
-    assert astro.phase_name(14.0) == "Full Moon"
-    assert astro.phase_name(21.0) == "Last Quarter"
-    assert astro.phase_name(3.0) == "Waxing Crescent"
-    assert astro.phase_name(27.5) == "New Moon"
+def test_daily_names_follow_the_principal_dates() -> None:
+    names = {
+        "new": ("New Moon", "Waxing Crescent"),
+        "first_quarter": ("First Quarter", "Waxing Gibbous"),
+        "full": ("Full Moon", "Waning Gibbous"),
+        "last_quarter": ("Last Quarter", "Waning Crescent"),
+    }
+    events = {day: key for key, day in astro.principal_phase_dates(2026, 2027)}
+    between = "Waxing Gibbous"  # Before the full moon on 3 January.
+    for day in astro.year_days(2026) + astro.year_days(2027):
+        if day in events:
+            expected, between = names[events[day]]
+        else:
+            expected = between
+        assert astro.phase_name(day) == expected, day
+        computed = astro.compute_day(MBIA.latitude, MBIA.longitude, day)
+        assert computed.moon_phase == expected, day
 
 
 def test_compute_day_sun_times_are_ordered_and_plausible_for_grenada() -> None:
@@ -143,12 +162,5 @@ def test_sun_and_moon_match_reference_ephemeris_within_tolerance() -> None:
             actual = getattr(computed, f"{field}_utc")
             assert abs((actual - expected).total_seconds()) <= 120, (day, field)
         expected_phase_date = date.fromisoformat(case["phase_date"])
-        dates = [
-            found
-            for key, found in astro.principal_phase_dates(day.year, day.year)
-            if key == case["phase"]
-        ]
-        assert any(abs((d - expected_phase_date).days) <= 1 for d in dates), (
-            day,
-            case["phase"],
-        )
+        phases = astro.principal_phase_dates(day.year, day.year)
+        assert (case["phase"], expected_phase_date) in phases, day

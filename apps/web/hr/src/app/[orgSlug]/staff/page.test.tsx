@@ -44,7 +44,7 @@ const ADA = {
   mailbox_ready: true,
   email_verified: true,
   employment_ready: true,
-  status: "active",
+  status: "ready",
   account_active: true,
   registration_pending: false,
   employee_number: "E-100",
@@ -59,7 +59,7 @@ const PENDING = {
   mailbox_ready: false,
   email_verified: false,
   employment_ready: false,
-  status: "pending",
+  status: "draft",
   account_active: false,
   registration_pending: true,
 };
@@ -112,7 +112,7 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
     ).getAllByRole("listitem");
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("Ada Example");
-    expect(items[0]).toHaveTextContent("Active");
+    expect(items[0]).toHaveTextContent("HR details ready");
     expect(items[0]).toHaveTextContent("Account:enabled");
     expect(items[0]).toHaveTextContent("Employee number:E-100");
     expect(
@@ -120,10 +120,36 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
     ).toHaveAttribute("href", `/gaa/staff/${ADA.user_id}`);
 
     expect(items[1]).toHaveTextContent("Ben Example");
-    expect(items[1]).toHaveTextContent("Pending");
+    expect(items[1]).toHaveTextContent("HR details incomplete");
     expect(items[1]).toHaveTextContent("Staff access:approval needed");
     expect(items[1]).toHaveTextContent("Email:verification pending");
     expect(items[1]).toHaveTextContent("Employee number:not set");
+  });
+
+  it("shows a withdrawn credential, and someone whose employment is not active", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+      ok: true,
+      staff: [
+        { ...ADA, employment_ready: false, status: "inactive" },
+        {
+          ...ADA,
+          employment_ready: false,
+          employment_type: "FULL_TIME",
+          start_date: "2019-03-04",
+          status: "draft",
+          user_id: PENDING.user_id,
+        },
+      ],
+    });
+    render(await OrganisationStaffPage(params("gaa")));
+    const [withdrawn] = screen.getAllByRole("listitem");
+    expect(withdrawn).toHaveTextContent("Staff credential withdrawn");
+    expect(withdrawn).not.toHaveTextContent("Staff access");
+    expect(screen.getByText("Employment not active")).toBeInTheDocument();
   });
 
   it("says plainly when the organisation has no staff records yet", async () => {

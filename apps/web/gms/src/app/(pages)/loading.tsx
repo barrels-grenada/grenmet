@@ -12,11 +12,14 @@ export default function Loading() {
     <div
       aria-busy="true"
       aria-label="Loading"
-      className="min-h-svh space-y-6 py-8"
+      className="min-h-svh space-y-6 pb-8"
       role="status"
     >
-      <Skeleton className="h-8 w-1/3" />
-      <Skeleton className="h-4 w-2/3" />
+      {/* The band of the page header, so the top does not turn from white to navy. */}
+      <div className="gm-band-end space-y-3 pt-2 pb-6 lg:pb-9">
+        <Skeleton className="bg-gm-text-inverse/20 h-8 w-1/2" />
+        <Skeleton className="bg-gm-text-inverse/20 h-4 w-2/3" />
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Skeleton className="h-32" />
         <Skeleton className="h-32" />

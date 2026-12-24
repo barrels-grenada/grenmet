@@ -85,7 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$BACKUP_DIR"
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="app_prod_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
@@ -123,7 +123,7 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
         run: |
           set -euo pipefail
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="wxwatch_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
@@ -161,7 +161,7 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
         run: |
           set -euo pipefail
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="wxproducts_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
@@ -199,7 +199,7 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
         run: |
           set -euo pipefail
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="janitorial_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
@@ -237,7 +237,7 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
         run: |
           set -euo pipefail
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="transport_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
@@ -274,7 +274,7 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
         run: |
           set -euo pipefail
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="eregister_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
@@ -312,7 +312,7 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
         run: |
           set -euo pipefail
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="gms_cms_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.

@@ -28,3 +28,11 @@ Stripe runs in **test mode only**. `providers/stripe.py` refuses (503) any `PAYM
 
 ## Tests
 `tests/payments/`: `test_payment_retries.py`, `test_payments.py`, `test_providers.py`, `test_refund_check.py`, `test_payments_migration.py`, `test_transitions.py`, `test_webhook_order.py`, `test_connect.py`, `test_refund_topics.py`, `test_wipay.py`, `test_wipay_migration_rollback.py`.
+
+## Outside calls with a transaction open (#2842)
+
+The guard `tests/test_no_outside_calls_in_transaction_guard.py` lists these as exceptions; each reason below is checked word for word.
+
+- `service.py::create_intent`: Payments are parked: the callers own the transaction (savepoints, the outbox handler, run_idempotent), so the provider call needs the prepare, send and settle design in the issue (#2842), not a commit here.
+- `service.py::refund_intent`: Payments are parked: the callers own the transaction (savepoints, the outbox handler, run_idempotent), so the provider call needs the prepare, send and settle design in the issue (#2842), not a commit here.
+- `service.py::_adopt_provider_refund`: Payments are parked: the provider listing runs under the intent lock inside refund_intent and moves into its send step with it (#2842).

@@ -11,8 +11,8 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { CapAlertAction } from "../models/CapAlertAction.js";
 import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { CapWithdrawAction } from "../models/CapWithdrawAction.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CapCancelAlertResponses = {
@@ -31,7 +31,7 @@ type CapCancelAlertResponses = {
 export function capCancelAlert<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: CapAlertAction;
+      body: CapWithdrawAction;
       path: {
         alert_id: string;
       };

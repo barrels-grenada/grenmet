@@ -10,8 +10,12 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import User
-from src.auth.organisation_scope import holds_organisation_wide, permitted_departments
+from src.auth.models import RoleAssignmentScope, User
+from src.auth.organisation_scope import (
+    active_assignments,
+    holds_organisation_wide,
+    permitted_departments,
+)
 from src.auth.policy import has_permission
 from src.staff.models import Department, EmploymentRecord, EmploymentStatus
 
@@ -21,6 +25,18 @@ VIEW = "stores.view"
 REQUEST = "stores.request"
 APPROVE = "stores.approve"
 MANAGE = "stores.manage"
+
+# Budget requests (one action each).
+BUDGET_READ = "stores.budget_request.read"
+#: Opens only what is asked of the named deputy, never a department's requests.
+BUDGET_READ_AS_DEPUTY = "stores.budget_request.read_as_deputy"
+BUDGET_WRITE = "stores.budget_request.write"
+BUDGET_SUBMIT = "stores.budget_request.submit"
+BUDGET_APPROVE_MANAGER = "stores.budget_request.approve_manager"
+BUDGET_APPROVE_DIRECTOR = "stores.budget_request.approve_director"
+BUDGET_APPROVE_GENERAL = "stores.budget_request.approve_general"
+BUDGET_RECEIVE = "stores.budget_request.receive"
+BUDGET_DEPUTY_MANAGE = "stores.budget_deputy.manage"
 
 
 @dataclass(frozen=True)
@@ -44,11 +60,68 @@ def require(ctx: Context, key: str) -> None:
         raise StoresPermissionError("Insufficient permission")
 
 
+async def holds_in_organisation(
+    session: AsyncSession, ctx: Context, key: str, *, at_own_desk: bool = False
+) -> bool:
+    """The caller holds ``key`` through a grant in effect now of the organisation they
+    work for. A grant another organisation gave them counts for nothing here.
+
+    ``at_own_desk`` leaves out grants for a department that is not their own: a
+    request is always filed under the department of the person who asks."""
+    if not has_permission(current_user=ctx.user, permission_key=key):
+        return False
+    if ctx.user.is_superuser:
+        return True
+    roles = {
+        role.id
+        for role in ctx.user.roles
+        if any(p.key.lower() == key for p in role.permissions)
+    }
+    return any(
+        grant.organisation_id == ctx.organisation_id
+        and grant.role_id in roles
+        and (
+            not at_own_desk
+            or grant.scope != RoleAssignmentScope.DEPARTMENT
+            or grant.department_id == ctx.department_id
+        )
+        for grant in await active_assignments(session, ctx.user.id)
+    )
+
+
+async def require_at_own_desk(session: AsyncSession, ctx: Context, key: str) -> None:
+    if not await holds_in_organisation(session, ctx, key, at_own_desk=True):
+        raise StoresPermissionError("Insufficient permission")
+
+
+async def may_open_budget_requests(session: AsyncSession, ctx: Context) -> bool:
+    """Holds one of the two reading keys in the organisation they work for. What they
+    may then see is another question (``budget.read_reach``)."""
+    return any(
+        [
+            await holds_in_organisation(session, ctx, key)
+            for key in (BUDGET_READ, BUDGET_READ_AS_DEPUTY)
+        ]
+    )
+
+
+async def require_budget_reading(session: AsyncSession, ctx: Context) -> None:
+    if not await may_open_budget_requests(session, ctx):
+        raise StoresPermissionError("Insufficient permission")
+
+
 async def scoped_departments(session: AsyncSession, ctx: Context, key: str) -> set[str]:
     """Departments of the caller's organisation where the caller holds ``key``."""
     if not has_permission(current_user=ctx.user, permission_key=key):
         return set()
     return await permitted_departments(session, ctx.user, ctx.organisation_id, key)
+
+
+async def holds_wide(session: AsyncSession, ctx: Context, key: str) -> bool:
+    """The caller holds ``key`` for the whole organisation (``ALL`` scope)."""
+    return has_permission(
+        current_user=ctx.user, permission_key=key
+    ) and await holds_organisation_wide(session, ctx.user, ctx.organisation_id, key)
 
 
 async def organisation_departments(session: AsyncSession, ctx: Context) -> set[str]:

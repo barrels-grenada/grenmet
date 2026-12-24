@@ -15,6 +15,7 @@ from src.auth.policy import require_permission
 from src.hr.constants import ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED
 from src.hr.exceptions import HRPermissionDeniedError
 from src.hr.models import EDITABLE_STATUSES
+from src.hr.organisations import working_in_department
 from src.hr.roster import rule_service
 from src.hr.roster.rules import (
     RosterRules,
@@ -77,12 +78,16 @@ async def check_swap_rules(
     *, session: AsyncSession, current_user: User, swap: ShiftSwapRequest
 ) -> tuple[RosterRules, list[RuleViolation]]:
     parties = {swap.requesting_user_id, swap.counterpart_user_id}
-    if swap.status in EDITABLE_STATUSES:
-        # Still being written: its author's alone, as in the list of requests.
+    being_written = swap.status in EDITABLE_STATUSES
+    if being_written:
+        # Its author's alone, as in the list of requests.
         parties = {swap.requesting_user_id}
-        if current_user.id not in parties and not current_user.is_superuser:
-            raise HRPermissionDeniedError(ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED)
+    # The check reads both people's present shifts, so a name on the exchange counts
+    # only while that person works there.
+    parties = await working_in_department(session, parties, swap.department_id)
     if current_user.id not in parties:
+        if being_written and not current_user.is_superuser:
+            raise HRPermissionDeniedError(ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED)
         require_permission(current_user=current_user, permission_key="roster.view")
         await require_roster_read_scope(session, current_user, swap.department_id)
     return await swap_violations(session, swap)

@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { CaseRiskAssessmentCreate } from "../models/CaseRiskAssessmentCreate.js";
 import type { CaseRiskAssessmentPublic } from "../models/CaseRiskAssessmentPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -21,13 +22,13 @@ type CasesCreateRiskAssessmentResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": CaseConflictPublic;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `POST /api/v1/cases/org/{programme}/cases/{case_id}/risk-assessments`
- * @description `initial` before controls, `residual` after them. The band comes from the programme's grid. Assessments are never changed; assess again instead.
+ * @description `initial` before controls, `residual` after them. The band comes from the programme's grid; `expected_band` refuses (409) when the grid changed since the page showed it, and so does `expected_grid_updated_at` when only its words changed. `expected_latest_id` refuses (409) when somebody assessed the risk since. A repeat with the same `Idempotency-Key` answers with the assessment of the first request. Assessments are never changed; assess again instead.
  * @summary Assess the risk of a case
  */
 export function casesCreateRiskAssessment<ThrowOnError extends boolean = true>(
@@ -41,6 +42,7 @@ export function casesCreateRiskAssessment<ThrowOnError extends boolean = true>(
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

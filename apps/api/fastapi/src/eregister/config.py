@@ -37,6 +37,10 @@ class Wis2boxConfig(Wis2boxIncomingConfig, BaseSettings):
     Where it goes is the shared module's part.
     """
 
+    # Said again: the second base brings its own defaults and would win. A deployment
+    # passes what nobody set as an empty text, and that must mean the value below.
+    model_config = Wis2boxIncomingConfig.model_config
+
     # Must equal the wis2box dataset topic exactly (object key prefix).
     WIS2BOX_TOPIC_HIERARCHY: str = (
         "origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop"

@@ -317,3 +317,35 @@ async def test_stale_flag_and_latest_selection(
     assert result.stale is True
     assert result.latest is not None
     assert result.latest.wave_height_m == 2.0
+
+
+async def test_the_providers_are_asked_with_no_transaction_open(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2842: the refresh jobs wait on Copernicus; no transaction is held meanwhile."""
+    from sqlalchemy import text
+
+    from src.db_io import assert_no_open_transaction
+
+    _enabled(monkeypatch)
+    now = START + timedelta(hours=1)
+
+    def marine(*_a: object, **_k: object) -> object:
+        assert_no_open_transaction(db_async)
+        return _wave_ds(), _sst_ds()
+
+    def cams(*_a: object, **_k: object) -> object:
+        assert_no_open_transaction(db_async)
+        return _cams_ds()
+
+    monkeypatch.setattr(providers, "fetch_marine", marine)
+    monkeypatch.setattr(providers, "fetch_cams", cams)
+    await db_async.execute(text("select 1"))
+    assert (
+        await service.refresh_marine(db_async, config=environmental_settings, now=now)
+        == 4
+    )
+    await db_async.execute(text("select 1"))
+    assert (
+        await service.refresh_air(db_async, config=environmental_settings, now=now) == 4
+    )

@@ -2,7 +2,7 @@
 
 import re
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from pydantic import Field, field_validator, model_validator
 
@@ -49,6 +49,18 @@ def aftn_text(value: str | None, name: str) -> str | None:
     return value
 
 
+def zoned(value: datetime) -> datetime:
+    """A time that can be told in UTC: it has a zone, and it is not in the first or last
+    hours of the calendar with a zone that puts it outside."""
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError("Times need a time zone, for example a trailing Z")
+    try:
+        value.astimezone(UTC)
+    except OverflowError as exc:
+        raise ValueError("That time is outside the calendar in UTC") from exc
+    return value
+
+
 class WarningFields(BaseModel):
     """What a person writes into a warning; the same fields on create."""
 
@@ -90,12 +102,7 @@ class WarningFields(BaseModel):
             raise ValueError("The aerodrome is a four-letter ICAO indicator")
         return value
 
-    @field_validator("valid_from", "valid_to")
-    @classmethod
-    def _zoned(cls, value: datetime) -> datetime:
-        if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError("Times need a time zone, for example a trailing Z")
-        return value
+    _zoned = field_validator("valid_from", "valid_to")(zoned)
 
     @model_validator(mode="after")
     def _consistent(self) -> WarningFields:

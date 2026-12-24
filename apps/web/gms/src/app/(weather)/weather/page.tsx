@@ -1,13 +1,19 @@
+import { HomeSections } from "@/components/home/home-sections";
 import { WeatherSurface } from "@/components/home/weather-surface";
 import { defaultLocation } from "@/lib/locations";
 
-export const metadata = { title: "Today's forecast" };
+export const metadata = {
+  title: "Today's forecast",
+  description:
+    "Today's official forecast for Grenada, Carriacou and Petite Martinique: sky, temperature, rain, wind and seas.",
+};
 
-/** Today at the Weather section root: the hero with today's forecast tab selected. */
+/** Today: the home page, opened on today's forecast tab. */
 export default function TodayPage() {
   return (
-    <div className="pb-12">
+    <>
       <WeatherSurface location={defaultLocation()} selected="today" />
-    </div>
+      <HomeSections />
+    </>
   );
 }

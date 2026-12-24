@@ -11,6 +11,7 @@ export interface DeskError {
   items: string[];
   /** What kind of problem, so the caller can offer the right next step. */
   kind:
+    | "changed"
     | "imported-confirm"
     | "not-allowed"
     | "schema"
@@ -41,6 +42,18 @@ function readCode(error: unknown): string | null {
   const { code } = data as { code?: unknown };
   return typeof code === "string" ? code : null;
 }
+
+/** The API's code for a warning that was edited after the page read it. */
+export const ALERT_CHANGED = "CAP_ALERT_CHANGED";
+
+/** Found by the desk's own comparison or by the API's, the words are the same. */
+export const CHANGED: DeskError = {
+  items: [],
+  kind: "changed",
+  status: null,
+  title:
+    "This warning was changed after you opened it. Read it again before you go on.",
+};
 
 /** The API's code for an author approving their own warning while the policy forbids it. */
 export const SELF_APPROVAL_REFUSED = "CAP_SELF_APPROVAL_NOT_ALLOWED";
@@ -154,6 +167,9 @@ export function describeDeskError(error: unknown): DeskError {
     };
   }
   if (status === 422) return describeValidation(status, text, detail);
+  if (status === 409 && readCode(error) === ALERT_CHANGED) {
+    return { ...CHANGED, status };
+  }
   if (status === 409 && text.includes("confirm_imported")) {
     return {
       items: [],

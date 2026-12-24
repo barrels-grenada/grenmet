@@ -86,7 +86,7 @@ async def test_a_hand_saved_hour_loses_the_import_mark(send_client):
     assert notes == f"{EDITED}, row 4, 2026-03-30 08:00."
     assert not cl1_import.is_imported(notes)
     # The importer no longer takes the row for its own, and the public does not show it.
-    assert not cl1_import.may_update("draft", notes, None)
+    assert not cl1_import.may_update("draft", notes, None, supersedes_id=None)
     assert await public_temperature() is None
 
 

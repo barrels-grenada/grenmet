@@ -6,12 +6,14 @@ import { PayrollStepUpForm } from "./payroll-step-up";
 
 /** Shown in place of a section the person cannot read. Never hidden silently. */
 export function PayrollNoAccess({ what }: { what: string }) {
+  // Only the first letter: "Bank and GL export settings" keeps its GL.
+  const inside = what.charAt(0).toLowerCase() + what.slice(1);
   return (
     <section
       aria-label={what}
       className="bg-card rounded-xl border p-4 text-sm"
     >
-      <p className="font-medium">No access to {what.toLowerCase()}</p>
+      <p className="font-medium">No access to {inside}</p>
       <p className="text-muted-foreground">
         Your account does not have the payroll permission this needs. Ask the
         owner to assign it if you need it.

@@ -4,13 +4,29 @@
  */
 
 import * as z from "zod";
+import { caseCurrentRiskSchema } from "./caseCurrentRiskSchema.js";
 import { caseSourcePublicSchema } from "./caseSourcePublicSchema.js";
 import { caseStatusSchema } from "./caseStatusSchema.js";
+import { investigationStatusSchema } from "./investigationStatusSchema.js";
 
 /**
  * CasePublic
  */
 export const casePublicSchema = z.object({
+  current_risk: z
+    .union([caseCurrentRiskSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Overdue Actions
+   */
+  overdue_actions: z.int().optional().default(0),
+  /**
+   * Next Due Date
+   */
+  next_due_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  investigation_status: z
+    .union([investigationStatusSchema, z.null().nullable()])
+    .optional(),
   /**
    * Id
    */
@@ -52,6 +68,11 @@ export const casePublicSchema = z.object({
    * Reported By Name
    */
   reported_by_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Reopened At
+   * When the case was last opened again. Closing needs a residual assessment made since.
+   */
+  reopened_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   /**
    * Closed At
    */

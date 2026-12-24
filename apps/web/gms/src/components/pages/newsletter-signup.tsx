@@ -80,7 +80,7 @@ export function NewsletterSignup() {
   if (state.status === "success") {
     return (
       <p
-        className="border-gm-border bg-gm-surface text-body-base text-gm-heading rounded border-l-4 px-4 py-3"
+        className="ui-note text-body-base text-gm-heading border-l-4 px-4 py-3"
         role="status"
       >
         Check your email to confirm. Nothing is sent until you click the link.

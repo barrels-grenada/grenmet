@@ -5,6 +5,7 @@ import {
   incidentTimelineCreateSchema,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
+import { STALE_FORM } from "@/lib/once";
 import { wantsJson } from "@/lib/request-guards";
 
 const optional = (max: number) =>
@@ -96,6 +97,8 @@ export const handoverFormSchema = z
 /** Mark as an open item ("open") or close it ("close"). */
 export const followUpFormSchema = z.object({
   change: z.enum(["open", "close"]),
+  /** The entry's `updated_at` as it was shown, sent back unchanged. */
+  version: z.string(STALE_FORM).min(1, STALE_FORM).max(40),
 });
 
 /** Acknowledging sends nothing but the confirmation. */

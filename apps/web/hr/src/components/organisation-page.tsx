@@ -1,3 +1,4 @@
+import { WideContent } from "@barrelsgd/admin-kit/components/wide-content";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -11,6 +12,11 @@ const PAGE_CLASS = "mx-auto flex w-full max-w-3xl flex-col gap-8";
  */
 export function OrganisationPage({ children }: { children: ReactNode }) {
   return <div className={PAGE_CLASS}>{children}</div>;
+}
+
+/** The same body for a page that holds a wide table. */
+export function WideOrganisationPage({ children }: { children: ReactNode }) {
+  return <WideContent className="flex flex-col gap-8">{children}</WideContent>;
 }
 
 /** Back to the organisation picker. Wording depends on how many organisations the person has. */

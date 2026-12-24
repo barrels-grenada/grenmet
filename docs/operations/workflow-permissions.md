@@ -34,10 +34,11 @@ merged, and they do not prevent the forged check from appearing.
 
    The test is a guardrail for honest changes. The branch under attack can
    edit or delete the test itself.
-2. **CODEOWNERS (review routing at merge time).** `/.github/` and
-   `/scripts/guardrails/` are owned by the owner. The `dev` ruleset requires
-   code-owner review once the owner applies it (ADR-0084; the owner is the only
-   bypass, the agent App is not), so an agent cannot merge an owner-merge path.
+2. **CODEOWNERS (a lock at merge time).** The hooks, agent settings, rulesets and
+   CODEOWNERS itself are owned by the owner. The `dev` ruleset requires
+   code-owner review (ADR-0084; the owner is the only bypass, the agent App is
+   not), so an agent cannot merge those. Since 24 Dec 2026 workflows and guardrail
+   scripts are not owned: an agent merges them with a clean security review.
    The `staging` and `main` rulesets still only route a review request.
 3. **Require workflows to pass (owner step, below).** The result then comes
    from the workflow file on the base branch, not from a name a branch claims.
@@ -63,7 +64,7 @@ only detect it at merge time.
    `.github/workflows/ci-web.yml`, ref `refs/heads/dev`. Repeat for
    `ci-api.yml` and `ci-api-client.yml`.
 3. Save, then export the ruleset into `infra/github/rulesets.json` so
-   `Rulesets match snapshot` stays green (a PR that touches `infra/` is
+   `Rulesets match snapshot` stays green (a PR that touches `infra/github/` is
    owner-merge).
 4. Open a test PR that changes a CI workflow on its branch and confirm the
    merge box runs the workflow from `dev`, not the branch copy.

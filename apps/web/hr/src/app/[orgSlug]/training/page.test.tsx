@@ -1,7 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
-import { loadTrainingEmployees, loadTrainingRecords } from "@/lib/hr-training";
+import {
+  loadTrainingEmployees,
+  loadTrainingRecords,
+  loadTrainingRequirements,
+} from "@/lib/hr-training";
 import TrainingPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -18,6 +22,7 @@ vi.mock("@/lib/hr-training", () => ({
   TRAINING_PAGE_SIZE: 20,
   loadTrainingEmployees: vi.fn(),
   loadTrainingRecords: vi.fn(),
+  loadTrainingRequirements: vi.fn(),
 }));
 vi.mock("./actions", () => ({ addTrainingRecordAction: vi.fn() }));
 
@@ -65,6 +70,9 @@ beforeEach(() => {
   });
   vi.mocked(loadTrainingEmployees).mockReset();
   vi.mocked(loadTrainingRecords).mockReset();
+  vi.mocked(loadTrainingRequirements)
+    .mockReset()
+    .mockResolvedValue({ ok: false, reason: "unavailable" });
 });
 
 describe("Training (/<orgSlug>/training)", () => {

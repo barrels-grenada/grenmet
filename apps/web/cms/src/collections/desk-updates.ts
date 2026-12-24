@@ -1,4 +1,10 @@
-import { HOMEPAGE_KEY, hasPermission, PUBLISH_KEYS } from "../access";
+import type { FieldAccess } from "payload";
+import {
+  HOMEPAGE_KEY,
+  hasPermission,
+  PUBLISH_KEYS,
+  staffField,
+} from "../access";
 import {
   bodyField,
   coverFields,
@@ -9,6 +15,10 @@ import {
 import type { MediaKind } from "../lib/media-links";
 import { checkMediaLink } from "../lib/media-links";
 import { editorialCollection } from "./editorial";
+
+const homepageEditors: FieldAccess = ({ req }) =>
+  hasPermission(req.user, HOMEPAGE_KEY);
+const pinAccess = { create: homepageEditors, update: homepageEditors };
 
 /** "From the Desk": the forecast office blogging about what it issues. */
 const base = editorialCollection({
@@ -99,15 +109,35 @@ const base = editorialCollection({
       type: "checkbox",
       label: "Pin to the top of From the Desk",
       defaultValue: false,
-      // Pinning moves the homepage, so only homepage editors can change it.
-      access: {
-        create: ({ req }) => hasPermission(req.user, HOMEPAGE_KEY),
-        update: ({ req }) => hasPermission(req.user, HOMEPAGE_KEY),
-      },
+      access: pinAccess,
       admin: {
         position: "sidebar",
         description:
           "Shows this post right after the official forecast cards, ahead of newer posts. Several pinned posts show newest first. Only homepage editors can pin.",
+      },
+    },
+    {
+      name: "pinUntil",
+      type: "date",
+      label: "Pin until",
+      access: pinAccess,
+      timezone: {
+        defaultTimezone: "America/Grenada",
+        supportedTimezones: [
+          { label: "Grenada (AST)", value: "America/Grenada" },
+        ],
+        // Payload adds this field after the collection's reader rules run.
+        override: ({ baseField }) => ({
+          ...baseField,
+          access: { ...pinAccess, read: staffField },
+        }),
+      },
+      admin: {
+        position: "sidebar",
+        condition: (_data, sibling) => sibling?.pinned === true,
+        date: { pickerAppearance: "dayAndTime" },
+        description:
+          "Use Grenada time. Leave blank to pin indefinitely. When the pin ends, the post returns to date order.",
       },
     },
     summaryField(200),

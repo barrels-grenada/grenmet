@@ -33,6 +33,10 @@ export const gmsProMetarSchema = z.object({
    */
   ceiling_ft: z.union([z.int(), z.null().nullable()]).optional(),
   /**
+   * Ceiling Unknown
+   */
+  ceiling_unknown: z.boolean().optional().default(false),
+  /**
    * Flight Category
    */
   flight_category: z

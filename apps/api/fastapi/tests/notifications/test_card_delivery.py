@@ -15,6 +15,8 @@ from src import email_layout as layout
 from src.email_config import email_settings
 from src.notifications import dispatch
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 # A transactional row never reads the session (no suppression lookup).
 NO_SESSION: Any = None
 

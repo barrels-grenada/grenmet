@@ -3,7 +3,7 @@
 import type { NotificationPreferencePublic } from "@barrelsgd/api-client";
 import { useNotificationsUpdateNotificationPreferences } from "@barrelsgd/api-client";
 import { Switch } from "@barrelsgd/ui/components/ui/switch";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { ensureSameOriginApiClient } from "@/lib/api-client-setup";
 import type { PreferenceChannel } from "@/lib/notification-preferences";
@@ -11,6 +11,7 @@ import {
   preferenceErrorMessage,
   shouldReportPreferenceError,
 } from "@/lib/notification-preferences";
+import { createPanelQueryClient } from "@/lib/query-client";
 import { reportError } from "@/lib/report-error";
 
 // The browser calls /api/v1/* on this host; the proxy adds the session token.
@@ -177,7 +178,7 @@ function PreferencesList({ initialPreferences }: PanelProps) {
  * The panel owns its client cache: only the mutation uses it (no polling).
  */
 export function NotificationPreferencesPanel(props: PanelProps) {
-  const [client] = useState(() => new QueryClient());
+  const [client] = useState(createPanelQueryClient);
   return (
     <QueryClientProvider client={client}>
       <PreferencesList {...props} />

@@ -170,6 +170,7 @@ services:
       WXWATCH_LOCAL_ASSET_ROOTS: '{"nhc-local":"/app/nhc-archive"}'
       WXWATCH_INGEST_TOKEN: ${WXWATCH_INGEST_TOKEN:-}
       WXWATCH_RECEIVER_TOKEN: ${WXWATCH_RECEIVER_TOKEN:-}
+      WXWATCH_FEED_IGNORED_SOURCES: ${WXWATCH_FEED_IGNORED_SOURCES:-}
       # Better Stack freshness probe (#1718); unset or short, the probe answers 404.
       MONITORING_PROBE_TOKEN: ${MONITORING_PROBE_TOKEN:-}
       # Runtime login without ownership (#3420); prestart above keeps the owner URL for migrations.
@@ -178,6 +179,8 @@ services:
       EREGISTER_DATABASE_URL: ${EREGISTER_DATABASE_URL:?EREGISTER_DATABASE_URL required}
       JANITORIAL_DATABASE_URL: ${JANITORIAL_DB_URL:?JANITORIAL_DB_URL required}
       TRANSPORT_DATABASE_URL: ${TRANSPORT_DB_URL:?TRANSPORT_DB_URL required}
+      # The number the Bus phone app offers to call; empty shows no call button.
+      TRANSPORT_OFFICE_PHONE: ${TRANSPORT_OFFICE_PHONE:-}
       EREGISTER_DB_NAME: ${EREGISTER_DB_NAME:-eregister}
       WXPRODUCTS_DB_NAME: ${WXPRODUCTS_DB_NAME:-wxproducts}
       POSTGRES_SERVER: db
@@ -200,9 +203,10 @@ services:
       ORG_SECRET_ENCRYPTION_KEYS: ${ORG_SECRET_ENCRYPTION_KEYS:-[]}
       FIRST_SUPERUSER: ${FIRST_SUPERUSER}
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD}
-      ENVIRONMENT: ${ENVIRONMENT}
+      ENVIRONMENT: ${ENVIRONMENT:?ENVIRONMENT required}
       DOMAIN: ${DOMAIN}
       SENTRY_DSN: ${SENTRY_DSN_API:-}
+      NON_PRODUCTION_RECIPIENTS: ${NON_PRODUCTION_RECIPIENTS:-}
       API_BASE_URL: https://api.${BASE_DOMAIN}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
       BILLING_STRIPE_SECRET_KEY: ${BILLING_STRIPE_SECRET_KEY:-}
@@ -286,6 +290,8 @@ services:
       # Janitor cleaners' app (ADR-0079, #2891): janitor.barrels.gd in production,
       # janitor.staging.barrels.gd on staging (the organisation is a path on it).
       JANITOR_APP_URL: https://janitor.${BASE_DOMAIN}
+      # Bus app for drivers and riders (ADR-0079, #2894).
+      BUS_APP_URL: https://bus.${BASE_DOMAIN}
       RESEND_API_KEY: ${RESEND_API_KEY}
       # Optional integrations (2026-10-18); empty values fall back to defaults.
       MBIA_CONTACT_RECIPIENT: ${MBIA_CONTACT_RECIPIENT:-}
@@ -474,8 +480,21 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${FASTAPI_DB_USER:?FASTAPI_DB_USER required}
       POSTGRES_PASSWORD: ${FASTAPI_DB_PASSWORD:?FASTAPI_DB_PASSWORD required}
+      # GMS sweeps, forecast scoring and draft cleanup use the API runtime login.
+      WXPRODUCTS_DATABASE_URL: ${WXPRODUCTS_RUNTIME_DB_URL:?WXPRODUCTS_RUNTIME_DB_URL required}
+      WXWATCH_DATABASE_URL: ${WXWATCH_DB_URL:?WXWATCH_DB_URL required}
+      WXWATCH_FEED_IGNORED_SOURCES: ${WXWATCH_FEED_IGNORED_SOURCES:-}
+      # Small weather pools: a few short jobs use them (docs/env.md connection budget).
+      WXPRODUCTS_DATABASE_POOL_SIZE: "2"
+      WXPRODUCTS_DATABASE_MAX_OVERFLOW: "2"
+      WXWATCH_DATABASE_POOL_SIZE: "2"
+      WXWATCH_DATABASE_MAX_OVERFLOW: "2"
       # The WIS2 publisher reads each station's sending switch in the register (#4261).
       EREGISTER_DATABASE_URL: ${EREGISTER_DATABASE_URL:?EREGISTER_DATABASE_URL required}
+      # Staff bus: a deleted account's saved stop and check-ins, and the nightly deletion
+      # of old check-ins, which stays off until the environment sets the switch.
+      TRANSPORT_DATABASE_URL: ${TRANSPORT_DB_URL:?TRANSPORT_DB_URL required}
+      TRANSPORT_CHECK_IN_PURGE_ENABLED: ${TRANSPORT_CHECK_IN_PURGE_ENABLED:-false}
       # Main pool per worker process (docs/env.md connection budget).
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
@@ -491,6 +510,7 @@ services:
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD}
       ENVIRONMENT: ${ENVIRONMENT}
       SENTRY_DSN: ${SENTRY_DSN_WORKER:-}
+      NON_PRODUCTION_RECIPIENTS: ${NON_PRODUCTION_RECIPIENTS:-}
       API_BASE_URL: https://api.${BASE_DOMAIN}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
       # Seat sync job (#2898): the same Stripe settings as the api, no values here.
@@ -544,6 +564,10 @@ services:
       EMAIL_RENDER_URL: ${EMAIL_RENDER_URL:-}
       EMAIL_RENDER_SECRET: ${EMAIL_RENDER_SECRET:-}
       NOTIFICATIONS_WEB_BASE_URL: https://gms.${BASE_DOMAIN}
+      # Booking invitations, rebooking links and event tickets in worker emails.
+      AUTH_FRONTEND_URL: https://auth.${BASE_DOMAIN}
+      BOOKINGS_APP_URL: https://bookings.${BASE_DOMAIN}
+      EVENTS_APP_URL: https://events.${BASE_DOMAIN}
       # Notification emails keep a link only to the portal or a registered app
       # (notifications/dispatch.py link_url); without this, an HR app link (flag
       # hr-app-notification-links) is dropped from the email (#4265).
@@ -606,6 +630,7 @@ services:
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD}
       ENVIRONMENT: ${ENVIRONMENT}
       SENTRY_DSN: ${SENTRY_DSN_WORKER:-}
+      NON_PRODUCTION_RECIPIENTS: ${NON_PRODUCTION_RECIPIENTS:-}
       API_BASE_URL: https://api.${BASE_DOMAIN}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
       PROJECT_NAME: ${PROJECT_NAME}
@@ -747,7 +772,7 @@ services:
       # lands back in it instead of on this app's home page. Each one must match its
       # entry in the api service. scripts/production/auth-return-origins.test.mjs
       # checks the two lists agree. EXTRA_RETURN_HOSTS, if set, must start with a comma.
-      AUTH_ALLOWED_RETURN_HOSTS: https://account.${BASE_DOMAIN},https://admin.${BASE_DOMAIN},https://bookings.${BASE_DOMAIN},https://cap.${BASE_DOMAIN},https://cms.${BASE_DOMAIN},https://gmspro.${BASE_DOMAIN},https://scan.${BASE_DOMAIN},https://shopkeeper.${BASE_DOMAIN},https://salesbus.${BASE_DOMAIN},https://janitor.${BASE_DOMAIN},https://hr.${BASE_DOMAIN},https://ops.${BASE_DOMAIN}${EXTRA_RETURN_HOSTS:-}
+      AUTH_ALLOWED_RETURN_HOSTS: https://account.${BASE_DOMAIN},https://admin.${BASE_DOMAIN},https://bookings.${BASE_DOMAIN},https://cap.${BASE_DOMAIN},https://cms.${BASE_DOMAIN},https://gmspro.${BASE_DOMAIN},https://scan.${BASE_DOMAIN},https://shopkeeper.${BASE_DOMAIN},https://salesbus.${BASE_DOMAIN},https://janitor.${BASE_DOMAIN},https://bus.${BASE_DOMAIN},https://hr.${BASE_DOMAIN},https://ops.${BASE_DOMAIN}${EXTRA_RETURN_HOSTS:-}
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.web-auth${ROUTER_SUFFIX}.rule=Host(`auth.${BASE_DOMAIN}`)"
@@ -841,6 +866,8 @@ services:
       GAA_ADMIN_SSO_CLIENT_SECRET: ${GAA_ADMIN_SSO_CLIENT_SECRET:?GAA_ADMIN_SSO_CLIENT_SECRET required}
       # Advanced-page link to the HR desk (apps/web/gaa-admin/src/lib/env.ts).
       HR_APP_URL: https://hr.${BASE_DOMAIN}
+      # Area QR labels link to the cleaners' app, so a phone's camera opens it.
+      JANITOR_APP_URL: https://janitor.${BASE_DOMAIN}
       RESEND_API_KEY: ${RESEND_API_KEY}
       # Browser calls still use the public API hostname.
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
@@ -1160,6 +1187,7 @@ services:
       AUTH_API_URL: http://api:8000
       AUTH_API_V1_STR: /api/v1
       AUTH_APP_URL: https://auth.${BASE_DOMAIN}
+      NEXT_PUBLIC_GMS_APP_URL: https://weather.${BASE_DOMAIN}
       # Optional: empty keeps sign-in off (single sign-on, ADR-0017).
       GMSDASH_SSO_CLIENT_SECRET: ${GMSDASH_SSO_CLIENT_SECRET:-}
       NEXT_PUBLIC_SENTRY_DSN: ${SENTRY_DSN_GMSDASH:-}

@@ -576,13 +576,23 @@ async def test_the_ops_app_knows_every_refusal_of_a_new_handover(
     listed = (Path(__file__).parents[5] / "apps/web/ops/src/lib/draft.ts").read_text()
     world = await _world(db_async)
     log_id = (await _log(async_client, world))["id"]
-    assert (await _hand_over(async_client, world, log_id)).status_code == 201
+    # One body for both: a second _period() can fall in the next minute, a new shift.
+    shift = _period(8)
+
+    async def same_shift() -> httpx.Response:
+        return await async_client.post(
+            f"{API}/logs/{log_id}/handovers",
+            headers=world.h(world.writer),
+            json=shift,
+        )
+
+    assert (await same_shift()).status_code == 201
 
     async def hand_over(**ago: float) -> httpx.Response:
         return await _hand_over(async_client, world, log_id, **ago)
 
     refused = [
-        await hand_over(),
+        await same_shift(),
         await hand_over(started_ago=5, ended_ago=-1),
         await hand_over(started_ago=1, ended_ago=2),
         await hand_over(started_ago=24 * 32),

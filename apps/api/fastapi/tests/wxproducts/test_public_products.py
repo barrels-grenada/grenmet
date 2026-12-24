@@ -1,5 +1,7 @@
+import json
 from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 from uuid import uuid4
 
 import httpx
@@ -8,7 +10,9 @@ from sqlalchemy import bindparam, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.forecasts import advisories
 from src.main import app
+from src.utils.timezones import GRENADA
 from src.wxproducts import database, service
 from src.wxproducts.dependencies import get_session
 from src.wxproducts.schemas import (
@@ -145,6 +149,51 @@ async def test_database_selection_sorting_and_snapshot_privacy(
     ]
     assert await service.list_published_products(weather_db, "cyclone", now=now) == []
     assert "PRIVATE" not in str([product.model_dump() for product in products])
+    # In force at any of the moments, judged on one read: the third was over at noon.
+    earlier = datetime(2026, 9, 8, 9, 30, tzinfo=UTC)
+    both = await service.list_published_products(
+        weather_db, None, now=now, also_at=[earlier]
+    )
+    assert [product in both for product in (marine, morning)] == [True, True]
+    assert len(both) == 3
+
+
+async def test_a_bulletin_replaced_while_the_read_waits_is_in_the_sheets_list(
+    weather_db: AsyncSession,
+) -> None:
+    """The clock of the capture is read first; then the read waits for a connection
+    and the bulletin is replaced. The old one is gone, so the new one must be there."""
+
+    def bulletin(at: datetime, **changes: Any) -> PublishedProduct:
+        local = at.astimezone(GRENADA)
+        values = {
+            "issuedAt": f"{local:%Y-%m-%dT%H:%M}",
+            "validFrom": f"{local:%Y-%m-%dT%H:%M}",
+            "validTo": f"{local + timedelta(hours=6):%Y-%m-%dT%H:%M}",
+        }
+        return snapshot(**values).model_copy(
+            update={"publishedAt": at.isoformat(), **changes}
+        )
+
+    old = bulletin(datetime.now(UTC) - timedelta(hours=1))
+    await insert_product(weather_db, old)
+
+    class Waiting:
+        def in_transaction(self) -> bool:
+            return False
+
+        async def execute(self, *args: Any) -> Any:
+            new = bulletin(datetime.now(UTC), id=old.id, revision=2)
+            await weather_db.execute(
+                text(
+                    "UPDATE authored_products SET published = :published WHERE id = :id"
+                ).bindparams(bindparam("published", type_=JSONB)),
+                {"id": old.id, "published": new.model_dump(mode="json")},
+            )
+            return await weather_db.execute(*args)
+
+    taken = json.loads(await advisories.snapshot(None, cast("AsyncSession", Waiting())))
+    assert [item["reference"] for item in taken["items"]] == ["GMS Marine bulletin r2"]
 
 
 async def test_public_route_and_withdrawal(

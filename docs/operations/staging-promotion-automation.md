@@ -8,7 +8,7 @@ variables on GitHub, not in this file. While the automation is on, agents never 
 or merge the staging PR by hand. The owner approves production releases
 (`docs/scrum.md` → Release).  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-24
 
 The daily `dev` to `staging` promotion needs no human click. A person or agent
 only reviews the result on staging. This covers `staging` only. `staging` to
@@ -17,9 +17,10 @@ only reviews the result on staging. This covers `staging` only. `staging` to
 
 ## What runs
 
-1. `promote-staging.yml` runs hourly at :17 on weekdays, 08:17 to 17:17 in Grenada
-   (10 cuts a day; cron `17 12-21 * * 1-5`, UTC, no daylight
-   saving), and on demand. GitHub sometimes drops a scheduled slot (#2537); the
+1. `promote-staging.yml` is started every three hours, day and night, every day, by
+   the [Cloudflare cron trigger](#cloudflare-cron-trigger-3421) (since 24 Dec 2026).
+   GitHub's own schedule also starts it, hourly on weekdays from 08:17 to 17:17 in Grenada
+   (cron `17 12-21 * * 1-5`, UTC, no daylight saving). It also runs on demand. GitHub sometimes drops a scheduled slot (#2537); the
    next hourly slot is the backup. A run with nothing to do is harmless: if
    `dev` is not ahead of `staging` it skips; if the PR is still open it is
    updated, never duplicated; if a Staging Pipeline or Staging Smoke run on
@@ -45,6 +46,11 @@ only reviews the result on staging. This covers `staging` only. `staging` to
    the result on the promotion PR (or on the open `staging-smoke` issue). A
    failed check fails the workflow. If the pipeline itself failed, it opens or
    updates the issue "Staging deploy failed" with the run link.
+
+The gate ignores runs that a pull request started. A new staging pull request
+starts its own checks on the same commit; those must not make the run that opened
+it step back. The workflow runs from `main`, so a change to
+`scripts/ops/promote-staging.mjs` counts only after a release.
 
 Add a smoke check by appending an object to the JSON file (fields are listed in
 its `_comment`); only `staging.barrels.gd` hosts are allowed.
@@ -103,28 +109,51 @@ enough there.
 ## Cloudflare cron trigger (#3421)
 
 GitHub can delay or drop scheduled runs. The Cloudflare Worker
-`infra/workers/promote-trigger/` uses one weekday cron
-(`17,48 12-21 * * MON-FRI` UTC, 08:00 through 17:59 in Grenada).
-It sends only `{"ref":"main"}` to the workflow dispatch endpoint.
+`infra/workers/promote-trigger/` sends only `{"ref":"main"}` to the workflow
+dispatch endpoint. The file has the same :17 times as Cloudflare; its :48 check starts
+with the next deploy:
+
+| Where | Cron (UTC) | Meaning |
+| --- | --- | --- |
+| Live in Cloudflare since 24 Dec 2026 (set on the Worker's schedule, no new code) | `17 */3 * * *` | 02:17, 05:17, 08:17, 11:17, 14:17, 17:17, 20:17 and 23:17 in Grenada, every day |
+| Live before that, since 11 Dec 2026 | `17 13 * * *` and `17 21 * * *` | 09:17 and 17:17 in Grenada, every day |
+| `infra/workers/promote-trigger/wrangler.jsonc`, not deployed yet | `17,48 */3 * * *` | The same :17 times, and the check 31 minutes later |
+
+**A deploy of the Worker replaces the live cron with the one in the file.** Keep
+both the same. Every three hours, not every hour, because each staging update can also build
+about 11 Cloudflare Pages sites, and Pages limits the builds in a month. To go back to the old times, set the two older crons on the Worker again
+(Cloudflare, Workers, `promote-trigger`, Settings, Triggers).
+
+What the code in the repository does at each time, once deployed:
 
 - At :17 it starts `promote-staging.yml`. GitHub's own schedule remains a
   fallback. A duplicate promotion run is harmless.
-- At :48 both the Worker and GitHub's own schedule (`48 12-21 * * 1-5` UTC)
+- At :48 both the Worker and GitHub's own schedule (`48 */3 * * *` UTC)
   start `staging-promotion-check.yml` (#4740). The checks run one at a time
   in the same concurrency group. Each runs only on the default branch
   and uses the short-lived job token with
   `contents: read`, `actions: read` and `issues: write`. It reads both
   promotion switches from `vars` and skips disabled or held promotions.
 
-**After the merge and the next release to `main`, the owner's only step is
-to deploy the Worker.** Run `pnpm exec wrangler deploy` from
-`infra/workers/promote-trigger/`. Keep the existing token and its Actions
+**Only the owner deploys the Worker.** CI never does, so the live cron stays as it is
+until then. The steps:
+
+1. Wait until `staging-promotion-check.yml` with its three-hour times is on `main`.
+2. Run `pnpm exec wrangler deploy` from `infra/workers/promote-trigger/`, then compare
+   the Worker's triggers in Cloudflare with the file.
+
+To change the times, change four places in one pull request: the crons in
+`wrangler.jsonc`, the schedule in `staging-promotion-check.yml`, the slots in
+`scripts/ops/staging-promotion-check.mjs` and the pinned times in
+`scripts/guardrails/staging-promotion.test.mjs`.
+
+Keep the existing token and its Actions
 read and write permission. No Variables or Issues permission is needed on
 that token. GitHub can dispatch a workflow only once its file is on `main`.
 If deployed early, the :48 dispatch fails visibly in Cloudflare and does
 nothing else. The :17 dispatch is independent.
 
-The check looks back up to 24 hours for the most recent weekday :17 slot
+The check looks back up to 24 hours for the most recent three-hour :17 slot
 more than 25 minutes old. For example, a 15:48 UTC check delayed until 16:38
 still checks 15:17. A run of `promote-staging.yml` created on `main` at or
 after that time counts, even if queued or started by hand. Runs named

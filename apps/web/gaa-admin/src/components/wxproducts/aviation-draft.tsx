@@ -63,9 +63,13 @@ function utcInput(value: string | null | undefined) {
   return value ? new Date(value).toISOString().slice(0, -1) : "";
 }
 
-export function AviationDraft() {
+export function AviationDraft({
+  initialKind = "METAR",
+}: {
+  initialKind?: AviationKind;
+}) {
   const can = useEregisterCan();
-  const [kind, setKind] = useState<AviationKind>("METAR");
+  const [kind, setKind] = useState<AviationKind>(initialKind);
   const [station, setStation] = useState("TGPY");
   const [form, setForm] = useState(EMPTY);
   const [baseline, setBaseline] = useState(EMPTY);

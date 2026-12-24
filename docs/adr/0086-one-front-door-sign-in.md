@@ -126,8 +126,8 @@ Scanner, which follows the everyday rule (a privileged person: 12 hours) and kee
 Shop Keeper's possibly-recorded sale (request body, basket, cash typed; no token, no customer
 details) is also in `localStorage`, under `shopkeeper.sale.<user>.<business>` (owner decision,
 14 Dec 2026, #3778): an app restart must not lose the record that lets the till ask the server
-about the same idempotency key. It expires after 24 hours and is removed on a definite server
-answer and on sign-out (same exposure class as the session token above).
+about the same idempotency key. It is removed on a definite server answer, by a sign-out that has
+named it, and otherwise at the next start of the app after 24 hours (same exposure class as the session token above).
 
 ## Sign-out on a shared phone: `prompt=login`
 
@@ -171,8 +171,35 @@ Two instances of an app (a second tab, or the installed app beside the browser)
 share the `localStorage` session token. Each refresh replaces it, so an instance
 re-reads the stored token under a Web Lock before it refreshes and follows
 `storage` events; otherwise a stale copy would be replayed and the server would
-end the session as a reuse. A pasted `?code=` or `?error=` while signed in is
-ignored: the session stays and the address is cleaned.
+end the session as a reuse. A pasted, used or foreign `?code=` or `?error=` while
+signed in is ignored: the session stays and the address is cleaned. A return this
+window started itself (its stored attempt matches) is redeemed even then: the person
+who just signed in takes over and the session they replace is revoked on the server.
+Where an app keeps waiting work (Janitor, Bus), it is first sent as the person who made it,
+for at most ten seconds. If work of anybody else is left, or a refusal nobody dismissed,
+the app asks, with the new session in memory only, whether or not the old session still
+lives. A refused return, or a window reloaded before the sign-in finished, signs nobody
+out: the sign-in screen says who is still signed in and offers to sign them out.
+
+The rules on a shared phone:
+
+- **What is deleted is what was counted.** A press deletes exactly the pieces the screen
+  counted, per person. Work that arrives later stays under its own person, and the end of a
+  session deletes none. Nobody else can see, open or send it, and it goes when the app is
+  opened after 12 hours (24 for work the server refused). Janitor and Bus tell its owner, and only
+  them, what was not sent, until they have read it or for 7 days.
+- **A sign-out ends only the person it names.** It first checks that they are still the one
+  signed in. If not, or if the phone gets no answer, nobody is signed out. The exception,
+  in all four apps, is "Sign them out" for a person the phone cannot name. Janitor and Bus then
+  show the full count without a name, and delete that work once the person confirms.
+  Shop Keeper deletes no sale record then, and Salesbus keeps no work.
+- **A window whose person was replaced is finished.** Its open calls and later steps fail and
+  never run as the new person, until a sign-in finishes in it. Janitor and Bus also offer "Go on
+  as" the new person there, which starts afresh as them.
+- **"Stay"** ends the new session on the server. The fresh-credential flag is set from the
+  question on (only going on clears it) and when the server ends a session, so the
+  next sign-in in that app cannot continue as the person who was turned away. The app then
+  opens the signed-out page, where one tap ends that person's account session in the browser.
 
 ## Amendment, 14 Dec 2026 (owner decisions on #3630, after an industry-practice check)
 

@@ -22,7 +22,7 @@ export const wxwatchLatestQueryProductSchema = z
 
 /**
  * PublicSatelliteLatest
- * The newest image per GOES product; empty when nothing has been ingested.
+ * The newest picture per public product; empty when nothing has been ingested.
  */
 export const wxwatchLatestStatus200Schema = publicSatelliteLatestSchema;
 

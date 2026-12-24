@@ -31,6 +31,10 @@ export type OpsLogEntryDetail = {
   created_at: string;
   follow_up_at?: string | null;
   follow_up_closed_at?: string | null;
+  /**
+   * Format: `date-time`
+   */
+  updated_at: string;
   comments: OpsLogCommentPublic[];
   /**
    * @default []

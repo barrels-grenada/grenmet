@@ -28,6 +28,8 @@ from src.cap.publish import publishers
 from src.cap.publish.dispatch import dispatch_job, process_due_jobs
 from src.webhooks_out import ssrf
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 PUBLIC_V4 = "93.184.216.34"
 PUBLIC_V6 = "2001:4860:4860::8888"
 PRIVATE = "10.0.0.5"

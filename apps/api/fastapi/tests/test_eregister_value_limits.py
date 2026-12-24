@@ -657,7 +657,11 @@ async def test_a_stored_body_that_is_not_an_object_stops_neither_list_nor_save(
     assert listed.status_code == 200, listed.text
     (row,) = [r for r in listed.json()["observations"] if r["id"] == odd]
     assert row["body"] == {}
-    assert [(i["field"], i["code"]) for i in row["issues"]] == [("body", "wrong_type")]
+    # The made-up hour is of March, so the row was also entered late.
+    assert [(i["field"], i["code"]) for i in row["issues"]] == [
+        ("body", "wrong_type"),
+        ("day", "long_past"),
+    ]
     # A decision on it is saved, and its reply says so.
     rejected = await client.post(
         f"/api/v1/eregister/observations/{odd}/reject",

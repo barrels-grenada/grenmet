@@ -32,6 +32,15 @@ export const aviationmetListTafsQueryAerodromeSchema = z
   .optional();
 
 /**
+ * Current
+ * Only the TAFs whose `place` is `in_force`, `next` or `cancelled`, whenever they were drafted.
+ */
+export const aviationmetListTafsQueryCurrentSchema = z
+  .boolean()
+  .optional()
+  .default(false);
+
+/**
  * Page
  * Page number (1-indexed)
  */
@@ -111,6 +120,7 @@ export const aviationmetListTafsQuerySchema = z.object({
   status: aviationmetListTafsQueryStatusSchema,
   message_type: aviationmetListTafsQueryMessageTypeSchema,
   aerodrome: aviationmetListTafsQueryAerodromeSchema,
+  current: aviationmetListTafsQueryCurrentSchema,
   page: aviationmetListTafsQueryPageSchema,
   size: aviationmetListTafsQuerySizeSchema,
 });

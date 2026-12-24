@@ -20,6 +20,7 @@ from src.cap.models import (
     CapAuditEvent,
     CapInfo,
     CapLifecycleState,
+    CapMessageType,
     CapReference,
     CapStatus,
 )
@@ -567,77 +568,14 @@ async def test_a_loop_in_the_stored_references_ends_the_walk(
     )
 
 
-async def test_a_copy_of_an_update_names_only_the_direct_message(
+async def test_a_copy_of_an_update_names_no_message_of_its_chain(
     db_async: AsyncSession,
 ) -> None:
+    """A copy is a new warning (test_cap_lineage): it carries no earlier message on."""
     user = await make_user(db_async, superuser=True)
     _alert, first, second = await _chain(db_async, user)
+    assert first.identifier in [r.identifier for r in second.references]
     copy = await cap_service.duplicate_alert(
         session=db_async, current_user=user, alert_id=second.id
     )
-    assert [r.identifier for r in copy.references] == [first.identifier]
-
-
-async def test_a_copy_keeps_every_message_that_somebody_chose(
-    db_async: AsyncSession,
-) -> None:
-    """Two warnings joined by one Update: both stay, the chain behind them does not."""
-    user = await make_user(db_async, superuser=True)
-    _alert, first, second = await _chain(db_async, user)
-    other, _ = await publish_new(db_async, user)
-    draft = await cap_service.create_alert(
-        session=db_async,
-        current_user=user,
-        payload=payload(
-            msg_type="Update",
-            references=[
-                await reference_of(db_async, second),
-                await reference_of(db_async, other),
-            ],
-        ),
-    )
-    joined, _ = await _publish_approved(
-        session=db_async,
-        current_user=user,
-        alert_id=draft.id,
-        payload=CapPublishAction(),
-    )
-    assert first.identifier in [r.identifier for r in joined.references]
-    copy = await cap_service.duplicate_alert(
-        session=db_async, current_user=user, alert_id=joined.id
-    )
-    assert [r.identifier for r in copy.references] == [
-        second.identifier,
-        other.identifier,
-    ]
-
-
-async def test_a_copy_of_an_answer_keeps_its_references(
-    db_async: AsyncSession,
-) -> None:
-    """Nothing is ever added to an Ack, so nothing is taken from its copy."""
-    user = await make_user(db_async, superuser=True)
-    one, _ = await publish_new(db_async, user)
-    two, _ = await publish_new(db_async, user)
-    draft = await cap_service.create_alert(
-        session=db_async,
-        current_user=user,
-        payload=payload(
-            msg_type="Ack",
-            references=[
-                await reference_of(db_async, one),
-                await reference_of(db_async, two),
-            ],
-        ),
-    )
-    row = await db_async.get(CapAlert, draft.id)
-    assert row is not None
-    row.published_at = datetime.now(UTC).replace(tzinfo=None)
-    await db_async.commit()
-    copy = await cap_service.duplicate_alert(
-        session=db_async, current_user=user, alert_id=draft.id
-    )
-    assert [r.identifier for r in copy.references] == [
-        one.identifier,
-        two.identifier,
-    ]
+    assert (copy.msg_type, copy.references) == (CapMessageType.ALERT, [])

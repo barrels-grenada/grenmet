@@ -16,3 +16,14 @@ export function labelToken(scanned: string): string | null {
   }
   return token;
 }
+
+const SIGNED_PATTERN = /^v\d+\.([^.]+)\.[^.]+$/u;
+
+/**
+ * The area code printed inside a signed label (`v1.<code>.<signature>`), so the
+ * phone can name the area with no signal. Only for finding the area in today's
+ * list: the server alone decides whether a label is genuine.
+ */
+export function labelAreaCode(token: string): string | null {
+  return SIGNED_PATTERN.exec(token)?.[1] ?? null;
+}

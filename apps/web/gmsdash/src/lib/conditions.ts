@@ -12,10 +12,14 @@ const CATEGORY_TEXT = {
   VFR: "Visual conditions",
 } as const;
 
+/** With an unknown ceiling IFR is the best it can be, and the text says so. */
 export function categoryText(
-  category: GmsProMetar["flight_category"]
+  category: GmsProMetar["flight_category"],
+  ceilingUnknown = false
 ): string | undefined {
-  return category ? CATEGORY_TEXT[category] : undefined;
+  if (!category) return undefined;
+  const text = CATEGORY_TEXT[category];
+  return ceilingUnknown && category === "IFR" ? `${text} or worse` : text;
 }
 
 /** IFR and LIFR need attention; the text always says which. */
@@ -44,8 +48,14 @@ export function visibilityText(metres: number | null | undefined): string {
   return `${metres} m`;
 }
 
-export function ceilingText(feet: number | null | undefined): string {
-  return feet == null ? "No ceiling" : `${feet.toLocaleString("en-GB")} ft`;
+/** A ceiling the report does not give is never written as "No ceiling". */
+export function ceilingText(
+  metar: Pick<GmsProMetar, "ceiling_ft" | "ceiling_unknown">
+): string {
+  const feet = metar.ceiling_ft;
+  if (feet == null) return metar.ceiling_unknown ? "Not known" : "No ceiling";
+  const height = `${feet.toLocaleString("en-GB")} ft`;
+  return metar.ceiling_unknown ? `${height} or lower` : height;
 }
 
 /** Minutes since the observation, never negative. */
@@ -61,4 +71,24 @@ export function ageText(minutes: number | null): string | null {
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
   return `${hours} h ${minutes % 60} min ago`;
+}
+
+const readTimeFormat = new Intl.DateTimeFormat("en-GB", {
+  hour: "numeric",
+  hourCycle: "h12",
+  minute: "2-digit",
+  timeZone: "America/Grenada",
+});
+const readDayFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "America/Grenada",
+  weekday: "short",
+});
+
+/** Grenada time a page was read, "9:05 am", with the day once it is not today. */
+export function formatReadAt(readAt: number, now: number): string {
+  const time = readTimeFormat.format(readAt);
+  const day = readDayFormat.format(readAt);
+  return day === readDayFormat.format(now) ? time : `${time} on ${day}`;
 }

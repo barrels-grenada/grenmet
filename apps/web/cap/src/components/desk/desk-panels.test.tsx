@@ -1,7 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { deskAlert } from "@/test/desk-alert.fixture";
+import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { DeskRefused, grenadaTime, SavedAlert } from "./desk-panels";
+
+const ALL_CLEAR = /All Clear: it warns of nothing/u;
 
 describe("desk panels render addresses in their own element (#1365)", () => {
   it("DeskRefused puts the signed-in address in its own element", () => {
@@ -43,6 +45,17 @@ describe("desk panels render addresses in their own element (#1365)", () => {
     expect(
       screen.getByText("Public note").nextElementSibling
     ).toHaveTextContent("Second of two");
+  });
+
+  it("SavedAlert says it of a part that is an All Clear, and of no other", () => {
+    const clear = deskInfo({ headline: "Over", response_types: ["AllClear"] });
+    render(
+      <SavedAlert
+        alert={deskAlert({ info: [deskInfo({ id: "i0" }), clear] })}
+      />
+    );
+    const line = screen.getByText(ALL_CLEAR);
+    expect(line.closest("section")).toHaveTextContent("Over");
   });
 
   it("SavedAlert shows no Cancelled by row for a live alert", () => {

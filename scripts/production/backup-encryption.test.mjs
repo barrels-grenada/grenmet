@@ -38,6 +38,8 @@ const REQUIRE_AGE_CALL = /age_backup\.require_age\(\)/u;
 const ENCRYPT_CALL = /age_backup\.encrypt_file\(/u;
 const UNLINK = /unlink/u;
 const INSTALL_HINT = /apt-get install -y age/u;
+const DUMP_STAMP = /TIMESTAMP=\$\(date[^)]*\)/gu;
+const AGE_INSTALL = /apt-get install -y --no-install-recommends age\b/u;
 
 const read = (path) => readFileSync(join(ROOT, path), "utf8");
 const workflows = readdirSync(join(ROOT, ".github/workflows"))
@@ -250,6 +252,24 @@ test("age_backup writes an age file, refuses empty input and leaves no partial f
     rmSync(dir, { recursive: true, force: true });
     rmSync(stub, { recursive: true, force: true });
   }
+});
+
+test("every dump is named by UTC, like the day folder it goes to", () => {
+  const { text } = workflows.find(({ name }) => name === "backup-database.yml");
+  const stamps = text.match(DUMP_STAMP);
+  assert.equal(stamps.length, 7);
+  for (const stamp of stamps) {
+    assert.equal(stamp, "TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)");
+  }
+  assert.ok(text.includes("UPLOAD_DATE=$(date -u +%Y/%m/%d)"));
+});
+
+test("CI installs age before the tests with the real one", () => {
+  const { text } = workflows.find(({ name }) => name === "ci-web.yml");
+  const job = text.slice(text.indexOf("name: Repository Guardrails\n"));
+  const install = job.search(AGE_INSTALL);
+  assert.ok(install !== -1);
+  assert.ok(install < job.indexOf("run: pnpm test:delivery\n"));
 });
 
 test("real age: the output hides the dump contents", {

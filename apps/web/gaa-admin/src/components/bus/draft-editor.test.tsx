@@ -1,3 +1,4 @@
+import type { LostAssignment } from "@barrelsgd/api-client";
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -19,6 +20,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 import { nth } from "@/test/nth";
 import { DraftEditor, grenadaToday } from "./draft-editor";
+import { LOST } from "./run-fixtures";
 import {
   catalogue,
   detail,
@@ -31,10 +33,11 @@ const BASE = "http://localhost";
 const VERSION = `${BASE}/api/v1/transport/timetable/versions/9`;
 
 let published: unknown;
+let lost: LostAssignment[] = [];
 const server = setupServer(
   http.post(`${VERSION}/publish`, async ({ request }) => {
     published = await request.json();
-    return HttpResponse.json(detail());
+    return HttpResponse.json({ ...detail(), lostAssignments: lost });
   }),
   http.delete(
     `${VERSION}/trips/600`,
@@ -50,6 +53,7 @@ beforeEach(() => {
   router.push.mockClear();
   router.refresh.mockClear();
   published = undefined;
+  lost = [];
 });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -93,6 +97,21 @@ describe("DraftEditor", () => {
 
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     expect(published).toEqual({ effectiveDate: nextWeek });
+  });
+
+  it("names the drivers whose run is gone before the page moves on", async () => {
+    lost = [LOST];
+    renderEditor();
+    fireEvent.click(screen.getByRole("button", { name: "Publish…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(
+      "Dario Penn: Tuesday 12 January, 4:10 am, Route 2, North coast, to the airport"
+    );
+    expect(router.refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "I have read this" }));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
   it("blocks publishing while there are blocking issues", () => {

@@ -47,9 +47,25 @@ describe("<SatelliteImages>", () => {
       .getAllByRole("img")
       .map((img) => img.getAttribute("src"));
     expect(sources).toEqual(["/api/satellite/7", "/api/satellite/8"]);
-    expect(
-      screen.getAllByText((content) => content.includes("Not a GMS product"))
-    ).toHaveLength(2);
+    // The source is named once, not under every picture.
+    expect(screen.getAllByText("Public domain")).toHaveLength(1);
     expect(screen.getAllByRole("status")).toHaveLength(1);
+  });
+
+  it("links a full-size original instead of drawing it, and leaves model maps out", () => {
+    render(
+      <SatelliteImages
+        images={[
+          { ...image(9, "2026-10-18T15:50:00Z"), title: "taw-13", width: 7200 },
+          { ...image(10, "2026-10-18T15:50:00Z"), source: "ECMWF" },
+        ]}
+        now={NOW}
+        status="ok"
+      />
+    );
+    expect(screen.queryAllByRole("img")).toHaveLength(0);
+    expect(
+      screen.getByRole("link", { name: "Cloud tops in infrared", hidden: true })
+    ).toHaveAttribute("href", "/api/satellite/9");
   });
 });

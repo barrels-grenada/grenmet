@@ -133,9 +133,10 @@ How each tool loads instructions:
 operations and allows `gh pr merge` only into `dev`, only in this repository,
 only with `--repo`, the PR's current full head sha and a complete
 changed-file list, alone in its command. It refuses an agent merge of a PR
-that changes an enforcement file (hooks, settings, Codex rules, CI, rulesets,
-guardrail scripts). A PR that changes an agent-rules file (skills, role
-briefs, `docs/agents`, guardrail tests, the root `AGENTS.md`) is agent-merge
+that changes an enforcement file (hooks, settings, Codex rules, rulesets,
+CODEOWNERS). A PR that changes an agent-rules or sensitive file (skills, role
+briefs, `docs/agents`, the root `AGENTS.md`, CI, `infra`, delivery and
+guardrail scripts, dependency manifests) is agent-merge
 once the agent records a clean Claude `security-reviewer` pass for the exact
 head in the PR body; it then sends the owner a phone alert naming the PR and
 the files (`docs/agents/workflow.md` → Merging into dev). Since 3 Dec 2026 the hook asks

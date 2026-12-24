@@ -12,4 +12,8 @@ export type IncidentUpdate = {
   category_id?: string | null;
   summary?: string | null;
   location?: string | null;
+  /**
+   * @description ICAO location indicator of the airport it happened at.
+   */
+  airport?: string | null;
 };

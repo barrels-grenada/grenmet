@@ -43,7 +43,7 @@ function dateOfLocal(local: string | null | undefined): string | null {
   return LOCAL_DATE_TIME.exec(local ?? "")?.[1] ?? null;
 }
 
-function readableDate(isoDate: string): string {
+export function readableDate(isoDate: string): string {
   return format(parseISO(isoDate), "d MMM yyyy");
 }
 
@@ -61,8 +61,8 @@ export function fillDate(
     const day = values[parameterKey(prefix, "date")] ?? "";
     return ISO_DATE.test(day) ? day : null;
   }
-  const issued = values.issuedAt?.slice(0, 10) ?? "";
-  return ISO_DATE.test(issued) ? issued : issueDate;
+  const issued = values.issuedAt?.slice(0, 10) ?? issueDate;
+  return ISO_DATE.test(issued) ? issued : null;
 }
 
 /** Keys whose current value is blank: the only ones a fill may write. */
@@ -71,6 +71,48 @@ export function emptyKeys(
   current: (key: string) => string | undefined
 ): string[] {
   return Object.keys(patch).filter((key) => !(current(key) ?? "").trim());
+}
+
+const TIDE_KEY = /^(day\d)?[tT]ide\d(?:Type|Time|Height)$/u;
+
+/** The period prefix of a tide field key (`""`, `"day1"` ...), null for any other key. */
+export function tidePeriod(key: string): string | null {
+  const match = TIDE_KEY.exec(key);
+  return match ? (match[1] ?? "") : null;
+}
+
+/**
+ * The two texts FastAPI derives from a period's tide fields (`highTides`,
+ * `lowTides`), emptied when they still hold text. They are hidden in the form
+ * but printed on the public page, so they must not outlive the fields.
+ */
+export function emptyTideTexts(
+  prefix: string,
+  current: (key: string) => string | undefined
+): ProductValues {
+  return Object.fromEntries(
+    ["highTides", "lowTides"]
+      .map((name) => parameterKey(prefix, name))
+      .filter((key) => (current(key) ?? "") !== "")
+      .map((key) => [key, ""])
+  );
+}
+
+/** The derived tide texts to empty, because a patch writes tide fields of their period. */
+export function derivedTideTexts(
+  patch: ProductValues,
+  current: (key: string) => string | undefined
+): ProductValues {
+  const periods = new Set(
+    Object.keys(patch).flatMap((key) => {
+      const period = tidePeriod(key);
+      return period === null ? [] : [period];
+    })
+  );
+  return Object.assign(
+    {},
+    ...[...periods].map((prefix) => emptyTideTexts(prefix, current))
+  );
 }
 
 /** The moon phase name as the form lists it ("Waxing Crescent" → "Waxing crescent"). */
@@ -108,7 +150,7 @@ function resolveSunMoon(
   astronomy: Astronomy
 ): Resolved | null {
   if (key === "moonPhaseDate") {
-    // The next principal phase on or after the date (accurate to a day).
+    // Include today's phase. Both dates are already Grenada calendar dates.
     const phase = astronomy.phases.find((p) => p.date >= date);
     return phase ? { value: phase.date } : { missing: "no-phase", date };
   }

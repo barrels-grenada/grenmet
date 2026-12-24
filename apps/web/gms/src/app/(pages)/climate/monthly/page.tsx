@@ -74,10 +74,7 @@ export default async function MonthlyPage() {
         title="Climate Bulletin"
       />
       {result.status === "unavailable" ? (
-        <p
-          className="rounded-gm-card border-gm-border border p-4"
-          role="status"
-        >
+        <p className="ui-card p-4" role="status">
           The Climate Bulletin cannot be retrieved right now.
         </p>
       ) : null}
@@ -90,7 +87,7 @@ export default async function MonthlyPage() {
       ) : null}
       {bulletin ? (
         <article className="space-y-4">
-          <h2 className="font-gm-display text-gm-heading text-heading-md leading-heading-md font-bold">
+          <h2 className="font-gm-heading text-gm-heading text-heading-md leading-heading-md font-bold">
             {monthName(month)}
           </h2>
           {fields.map((field) =>

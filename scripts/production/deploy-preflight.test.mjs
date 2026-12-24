@@ -25,6 +25,7 @@ const dockerDir = join(root, "infra/docker");
 const renderScript = join(root, "scripts/production/render-env.py");
 const PLACEHOLDER = "ci-placeholder-";
 const IMAGE_TAG = /:(staging|production)-sha-[0-9a-f]{40}$/u;
+const NO_ENVIRONMENT = /ENVIRONMENT required/u;
 const SHARED_API_SERVICES = ["api", "worker", "nhc-worker", "prestart"];
 
 // Keys whose format render-env.py validates need a well-formed synthetic value.
@@ -98,8 +99,8 @@ function render(
   return { result, destination };
 }
 
-function composeModel(environment, rendered, overlays = []) {
-  const result = spawnSync(
+function composeConfig(environment, rendered, overlays = [], extra = {}) {
+  return spawnSync(
     "docker",
     [
       "compose",
@@ -116,8 +117,12 @@ function composeModel(environment, rendered, overlays = []) {
       "--format",
       "json",
     ],
-    { cwd: dockerDir, env: baseEnvironment, encoding: "utf8" }
+    { cwd: dockerDir, env: { ...baseEnvironment, ...extra }, encoding: "utf8" }
   );
+}
+
+function composeModel(environment, rendered, overlays = []) {
+  const result = composeConfig(environment, rendered, overlays);
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
 }
@@ -137,6 +142,19 @@ const skip = dockerAvailable
 
 test("CI must be able to render the deployment model", () => {
   if (process.env.CI) assert.ok(dockerAvailable, "docker compose is required");
+});
+
+test("Compose refuses an empty ENVIRONMENT, which would hold production mail", {
+  skip,
+}, () => {
+  withDirectory((directory) => {
+    const { destination } = render("production", directory);
+    const result = composeConfig("production", destination, [], {
+      ENVIRONMENT: "",
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, NO_ENVIRONMENT);
+  });
 });
 
 for (const environment of ["staging", "production"]) {

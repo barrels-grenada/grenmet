@@ -4,10 +4,14 @@
  */
 
 /**
- * @description Only the fields sent change. A verified action must be sent back to open
- * before it can change.
+ * @description Only the fields sent change. The title, description, owner and due date change
+ * only while the action is open; a verified action takes no change at all.
  */
 export type CaseActionUpdate = {
+  /**
+   * @description Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.
+   */
+  expected_updated_at?: string | null;
   title?: string | null;
   description?: string | null;
   owner_user_id?: string | null;

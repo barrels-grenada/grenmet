@@ -31,9 +31,12 @@ export type CaseRiskAssessmentPublic = {
    * Format: `uuid`
    */
   assessed_by: string;
+  assessed_by_name?: string | null;
   accepted_by: string | null;
+  accepted_by_name?: string | null;
   accepted_at: string | null;
   acceptance_note: string | null;
+  updated_at?: string | null;
   /**
    * Format: `date-time`
    */

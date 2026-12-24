@@ -7,6 +7,8 @@ import * as z from "zod";
 import { aviationIssueSchema } from "./aviationIssueSchema.js";
 import { tafForecastSchema } from "./tafForecastSchema.js";
 import { tafMessageTypeSchema } from "./tafMessageTypeSchema.js";
+import { tafPlaceSchema } from "./tafPlaceSchema.js";
+import { tafReportCheckSchema } from "./tafReportCheckSchema.js";
 import { tafStatusSchema } from "./tafStatusSchema.js";
 
 /**
@@ -63,8 +65,17 @@ export const tafPublicSchema = z.object({
   text: z.string(),
   /**
    * Findings
+   * What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked.
    */
   findings: z.union([z.array(aviationIssueSchema), z.null().nullable()]),
+  /**
+   * The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force.
+   */
+  report_check: z.union([tafReportCheckSchema, z.null().nullable()]),
+  /**
+   * Where the TAF stands at the time of this answer. `in_force`: the one in force at its aerodrome. `next`: issued, and in force when it begins. `replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, and it can be amended. Null: none of these (a draft, a checked or ended TAF, a superseded one, a cancellation).
+   */
+  place: z.union([tafPlaceSchema, z.null().nullable()]),
   /**
    * Drafted By
    */

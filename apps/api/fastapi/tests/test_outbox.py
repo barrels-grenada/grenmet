@@ -146,6 +146,37 @@ async def test_failed_handler_leaves_none_of_its_writes(
     )
 
 
+@pytest.mark.parametrize("inside_handler", [True, False])
+async def test_a_refused_write_does_not_stop_the_messages_behind_it(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, inside_handler: bool
+) -> None:
+    """The database refuses the write in the handler, or only when the run saves."""
+    refused, behind = _topic(), _topic()
+    delivered: list[str] = []
+
+    async def write_too_much(session: AsyncSession, __: OutboxMessage) -> None:
+        session.add(OutboundEmail(to_email="a@example.com", subject="x" * 5000))
+        if inside_handler:
+            await session.flush()
+
+    async def deliver(_: AsyncSession, message: OutboxMessage) -> None:
+        delivered.append(message.dedupe_key)
+
+    monkeypatch.setitem(outbox._HANDLERS, refused, write_too_much)
+    monkeypatch.setitem(outbox._HANDLERS, behind, deliver)
+    first = await _enqueue(db_async, refused)
+    await _enqueue(db_async, behind, "next")
+
+    moment = utc_now() + timedelta(seconds=1)
+    assert await outbox.drain(db_async, now=moment, only_topics=[refused, behind]) == 1
+
+    assert delivered == ["next"]
+    row = await _row(db_async, first)
+    assert (row.status, row.attempts) == (OutboxStatus.PENDING.value, 1)
+    assert row.next_attempt_at == moment + timedelta(seconds=60)
+    assert row.last_error is not None
+
+
 async def test_rows_without_a_registered_handler_are_left_pending(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

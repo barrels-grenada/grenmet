@@ -140,8 +140,9 @@ WEB_LIBRARIES = {
     "urllib.request",
     "urllib3",
 }
-# How many calls in these modules can write to the outside. One more, also in a module
-# that is listed above, has to be looked at: does it ask the rule, or reach nobody?
+# How many calls in each module can write to the outside, also through a web client that
+# another module made. One more has to be looked at: does it ask the rule, or reach
+# nobody? A route such as ``@router.post`` is not a call to the outside.
 WRITING = {
     "patch",
     "post",
@@ -157,15 +158,22 @@ WRITING = {
 }
 WRITES = {
     "auth/modern_service.py": 1,  # Google checks a sign-in
+    "bookings/email_code.py": 2,  # our own store of codes
     "cap/publish/publishers.py": 1,
     "cap/publish/push_channel.py": 1,
     "content_distribution/meta_graph.py": 5,
     "email.py": 7,
+    "events/router.py": 1,  # a message that stays in the events app
     "flights/providers.py": 1,  # our own sign-in at the source
+    "hr/leave/ledger.py": 2,  # an entry in the leave ledger
+    "hr/leave/service.py": 1,  # the same
+    "hr/workflow/finalize.py": 1,  # the same
+    "main.py": 1,  # the API's own answer
     "payments/providers/stripe.py": 2,
     "payments/providers/wipay.py": 1,
     "push/service.py": 2,
     "storage/service.py": 1,
+    "storage/wis2box_incoming.py": 1,  # its settings ask (``Wis2boxIncomingConfig.sink``)
     "turnstile.py": 1,
     "webhooks_out/delivery.py": 3,
     "webhooks_out/pinned_post.py": 1,
@@ -174,23 +182,40 @@ WRITES = {
 # of these places ask first, or belong to a function that does.
 UNASKED = {
     "GraphClient",
+    "_call_meta",
+    "_deliver_to_hook",
+    "_post_to_a_reachable_address",
+    "_publish_live",
     "_resend_send",
+    "_send_blocking",
     "post_pinned",
     "publish_facebook",
     "publish_instagram",
+    "s3_sink",
 }
 NAMES_A_HELPER = {
-    "cap/publish/publishers.py": ["post_pinned"],
+    "cap/publish/publishers.py": [
+        "_deliver_to_hook",
+        "_post_to_a_reachable_address",
+        "post_pinned",
+    ],
     "content_distribution/meta_graph.py": ["GraphClient"] * 3,  # its own parameters
     "content_distribution/service.py": [
         "GraphClient",
         "GraphClient",
+        "_call_meta",
+        "_publish_live",
         "publish_facebook",
         "publish_instagram",
     ],
     "email.py": ["_resend_send"] * 2,
+    "push/service.py": ["_send_blocking"],
+    "storage/wis2box_incoming.py": ["s3_sink"],
     "webhooks_out/delivery.py": ["post_pinned"],
 }
+# These use one without asking, and may: the first only reads whether a picture is ready,
+# and the settings of the second ask.
+NEEDS_NO_QUESTION = {"_wait_until_ready", "default_sink"}
 # Every other package that ``src`` imports. None of them writes to people from here. A new
 # one fails until somebody has looked: can it send a mail, a text message or a post?
 OTHER_LIBRARIES = {
@@ -354,12 +379,19 @@ def unclear(tree: ast.Module, takers: set[str]) -> set[str]:
 
 
 def writes(tree: ast.Module) -> int:
+    routes = {
+        id(decorator)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        for decorator in node.decorator_list
+    }
     return sum(
-        isinstance(node, ast.Call) and _name(node) in WRITING for node in ast.walk(tree)
+        isinstance(node, ast.Call) and _name(node) in WRITING and id(node) not in routes
+        for node in ast.walk(tree)
     )
 
 
-def names_a_helper(tree: ast.Module) -> list[str]:
+def names_a_helper(tree: ast.AST) -> list[str]:
     """Each use of one of our own helpers that send without asking: a call, an import, or
     the function handed on to somebody else."""
     found: list[str] = []
@@ -368,6 +400,20 @@ def names_a_helper(tree: ast.Module) -> list[str]:
             case ast.Attribute(attr=name) | ast.Name(id=name) | ast.alias(name=name):
                 found += [name] if name in UNASKED else []
     return sorted(found)
+
+
+def uses_one_unasked(tree: ast.Module) -> set[str]:
+    """Functions that use such a helper and do not ask the rule themselves."""
+    return {
+        function.name
+        for function in ast.walk(tree)
+        if isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef)
+        and names_a_helper(function)
+        and not any(
+            isinstance(node, ast.Call) and ast.unparse(node.func) == "recipients.held"
+            for node in ast.walk(function)
+        )
+    }
 
 
 def test_the_guard_sees_a_call_without_a_kind() -> None:
@@ -421,6 +467,11 @@ def half(actor): enqueue_email(kind=actor.kind if actor else "broadcast")
         "pinned_post.post_pinned(client, url=a, address=b, body=c, headers=d)",
         "later(pinned_post.post_pinned, client)",
         "email._resend_send(params, None)",
+        "service._call_meta(client, row, account, None)",
+        "publishers._deliver_to_hook(url=a, secret_ref=None, body=b, event_id=c)",
+        "from src.push.service import _send_blocking as quick",
+        "run_in_threadpool(push_service._send_blocking, subscription, payload)",
+        "wis2box_incoming.s3_sink(config)('incoming/a.csv', b'', 'text/csv')",
     ],
 )
 def test_the_guard_sees_a_new_use_of_a_helper_that_does_not_ask(source: str) -> None:
@@ -430,6 +481,25 @@ def test_the_guard_sees_a_new_use_of_a_helper_that_does_not_ask(source: str) -> 
 def test_every_use_of_a_helper_that_does_not_ask_is_looked_at() -> None:
     found = {name: uses for name, tree in _modules() if (uses := names_a_helper(tree))}
     assert found == NAMES_A_HELPER, "Ask recipients.held before it, then list it above."
+
+
+def test_the_guard_sees_a_helper_around_a_helper() -> None:
+    source = """
+async def quick(row):
+    return await _call_meta(client, row, account, None)
+async def asks(row):
+    if recipients.held("social"):
+        return None
+    return await _call_meta(client, row, account, None)
+"""
+    assert uses_one_unasked(ast.parse(source)) == {"quick"}
+
+
+def test_a_helper_around_a_helper_is_listed_too() -> None:
+    found = {name for _, tree in _modules() for name in uses_one_unasked(tree)}
+    assert found - UNASKED == NEEDS_NO_QUESTION, (
+        "Ask recipients.held in it, or list it in UNASKED, so that its uses are seen."
+    )
 
 
 def test_every_sending_place_names_its_kind() -> None:
@@ -473,14 +543,22 @@ def test_a_new_module_that_calls_the_web_is_looked_at() -> None:
     )
 
 
+def test_the_guard_sees_a_web_client_of_another_module() -> None:
+    source = """
+@router.post("/orders")
+async def tell_partner():
+    async with delivery._client() as client:
+        await client.post(url, content=body)
+"""
+    assert writes(ast.parse(source)) == 1
+
+
 def test_a_new_call_that_writes_to_the_outside_is_looked_at() -> None:
-    known = ASKS_THE_RULE | WRITES_TO_NOBODY | set(PROVIDERS)
-    found = {
-        name: calls
-        for name, tree in _modules()
-        if name in known and (calls := writes(tree))
-    }
-    assert found == WRITES, "Does the new call ask recipients.held, or reach nobody?"
+    found = {name: calls for name, tree in _modules() if (calls := writes(tree))}
+    assert found == WRITES, (
+        "Does the new call ask recipients.held, or reach nobody? "
+        "List it above either way."
+    )
 
 
 def test_a_new_library_is_looked_at() -> None:

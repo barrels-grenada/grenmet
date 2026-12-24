@@ -532,6 +532,45 @@ def test_taf_groups_around_an_fm_are_in_order_of_time(
     assert all(i.severity == "warning" for i in found)
 
 
+FM = "12018KT 9999 SCT020"
+
+
+@pytest.mark.parametrize(
+    ("groups", "code", "says"),
+    [
+        # A group gives whole hours and an FM minutes: 12 is before 1230.
+        (f"FM181230 {FM} TEMPO 1812/1814 3000 SHRA", "group_order", "begin at 13"),
+        (f"FM182330 {FM} TEMPO 1823/1902 3000 SHRA", "group_order", "begin at 00"),
+        (f"FM181230 {FM} TEMPO 1810/1814 3000 SHRA", "group_order", "order of time"),
+        (f"TEMPO 1810/1816 3000 SHRA FM181230 {FM}", "fm_ends_group", "FM181230 ends"),
+        (f"BECMG 1810/1814 09020KT FM181230 {FM}", "fm_ends_group", "FM181230 ends"),
+        (f"PROB30 1812/1814 3000 SHRA FM181200 {FM}", "fm_ends_group", "again after"),
+        # Over when the FM begins, or in the hour in which it begins.
+        (f"TEMPO 1810/1812 3000 SHRA FM181200 {FM}", None, ""),
+        (f"TEMPO 1810/1813 3000 SHRA FM181230 {FM}", None, ""),
+        # The first FM ended it already, and the second does not name it again.
+        (
+            f"TEMPO 1810/1818 3000 SHRA FM181200 {FM} FM181500 {FM}",
+            "fm_ends_group",
+            "FM181200 ends",
+        ),
+    ],
+)
+def test_the_advice_on_a_group_beside_an_fm(
+    groups: str, code: str | None, says: str
+) -> None:
+    text = f"TAF TGPY 180400Z 1806/1906 09010KT 9999 FEW020 {groups}="
+    issued = datetime(2026, 12, 18, 4, tzinfo=UTC)
+    found = [
+        issue
+        for issue in validate_aviation("TAF", "TGPY", text, issued_at=issued)
+        if issue.code in {"group_order", "fm_ends_group"}
+    ]
+    assert [issue.code for issue in found] == ([code] if code else [])
+    assert all(says in issue.message for issue in found)
+    assert all(issue.severity == "warning" for issue in found)
+
+
 def test_taf_prob_groups() -> None:
     prob = TAF.replace("TEMPO 1810/1814", "PROB30 TEMPO 1810/1814")
     assert errors(prob, "TAF") == set()

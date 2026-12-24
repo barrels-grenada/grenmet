@@ -33,6 +33,9 @@ from .schemas_taf import MIN_VALIDITY, TafCreate, TafForecast, TafUpdate
 from .service import naive_utc, second_person_required
 from .taf_schedule import require_amendment_validity, require_routine_validity
 
+#: Not issued yet, and not set aside.
+_OPEN = (TafStatus.DRAFT.value, TafStatus.CHECKED.value)
+
 
 def _require_window(taf: Taf) -> None:
     now = utc_now()
@@ -134,7 +137,7 @@ def findings_of(taf: Taf, text: str) -> list[AviationIssue] | None:
     same reason a fault in the rules is shown as a finding, never a failed request.
 
     ``None`` once the TAF is no longer a draft or checked: its text cannot change."""
-    if taf.status not in (TafStatus.DRAFT.value, TafStatus.CHECKED.value):
+    if taf.status not in _OPEN:
         return None
     try:
         return validate_aviation(
@@ -256,9 +259,16 @@ async def update_taf(
 async def discard_taf(
     session: AsyncSession, *, organisation_id: str, taf_id: str, actor: User
 ) -> Taf:
+    """A checked TAF is there to be issued. Only an amendment that no longer can be is
+    set aside after its check, or it would wait on the desk until its period ends."""
+    await _one_at_a_time(session, organisation_id)
     taf = await get_taf(
         session, organisation_id=organisation_id, taf_id=taf_id, lock=True
     )
+    if taf.status == TafStatus.CHECKED.value and not await overtaken(session, taf):
+        raise WarningConflictError(
+            "A checked TAF can only be discarded when it can no longer be issued"
+        )
     transitions.discard_taf(taf, actor_id=actor.id)
     await session.flush()
     return taf
@@ -361,7 +371,7 @@ async def amend_taf(
         select(Taf.id).where(
             Taf.supersedes_id == old.id,
             Taf.message_type == TafMessageType.AMENDMENT.value,
-            Taf.status.in_((TafStatus.DRAFT.value, TafStatus.CHECKED.value)),
+            Taf.status.in_(_OPEN),
         )
     )
     if open_one is not None:
@@ -387,13 +397,19 @@ async def amend_taf(
     return taf
 
 
+async def overtaken(session: AsyncSession, taf: Taf) -> bool:
+    """Whether an open amendment can no longer be issued (``issue_taf`` refuses it)."""
+    if taf.message_type != TafMessageType.AMENDMENT.value or taf.status not in _OPEN:
+        return False
+    old = await session.get(Taf, taf.supersedes_id)
+    return old is None or not await taf_in_force.stands(session, old)
+
+
 async def changes_taken_in_at(session: AsyncSession, taf: Taf) -> datetime | None:
     """When an open amendment was copied, if a change that was complete by then is part
-    of its base forecast now. Read again from the TAF and not stored."""
-    if taf.message_type != TafMessageType.AMENDMENT.value or taf.status not in (
-        TafStatus.DRAFT.value,
-        TafStatus.CHECKED.value,
-    ):
+    of its base forecast now, or a group that an FM ended was left out. Read again from
+    the TAF and not stored."""
+    if taf.message_type != TafMessageType.AMENDMENT.value or taf.status not in _OPEN:
         return None
     old = await session.get(Taf, taf.supersedes_id)
     if old is not None and old.message_type == TafMessageType.CANCELLATION.value:
@@ -403,8 +419,8 @@ async def changes_taken_in_at(session: AsyncSession, taf: Taf) -> datetime | Non
     start: datetime = max(old.valid_from, taf.created_at)
     # A draft from before this rule still holds the changes as groups.
     copied = taf_remaining.remaining(taf.forecast, start) is taf.forecast
-    taken_in = copied and taf_remaining.went_into_base(old.forecast, start)
-    return start if taken_in else None
+    changed = copied and taf_remaining.reads_differently(old.forecast, start)
+    return start if changed else None
 
 
 async def _cancellation_of(session: AsyncSession, taf: Taf) -> Taf:

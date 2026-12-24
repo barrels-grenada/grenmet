@@ -618,6 +618,7 @@ export { hrGetAbsenteeReports } from "./clients/hrGetAbsenteeReports.js";
 export { hrGetAttendanceReview } from "./clients/hrGetAttendanceReview.js";
 export { hrGetAttendanceWeek } from "./clients/hrGetAttendanceWeek.js";
 export { hrGetAttendanceWeekPdf } from "./clients/hrGetAttendanceWeekPdf.js";
+export { hrGetBlankFormPdf } from "./clients/hrGetBlankFormPdf.js";
 export { hrGetDepartmentRuleSet } from "./clients/hrGetDepartmentRuleSet.js";
 export { hrGetDepartmentRules } from "./clients/hrGetDepartmentRules.js";
 export { hrGetDepartmentTimesheets } from "./clients/hrGetDepartmentTimesheets.js";
@@ -4411,6 +4412,12 @@ export {
   hrGetAttendanceWeekPdfQueryOptions,
   useHrGetAttendanceWeekPdf,
 } from "./hooks/useHrGetAttendanceWeekPdf.js";
+export type { HrGetBlankFormPdfQueryKey } from "./hooks/useHrGetBlankFormPdf.js";
+export {
+  hrGetBlankFormPdfQueryKey,
+  hrGetBlankFormPdfQueryOptions,
+  useHrGetBlankFormPdf,
+} from "./hooks/useHrGetBlankFormPdf.js";
 export type { HrGetDepartmentRuleSetQueryKey } from "./hooks/useHrGetDepartmentRuleSet.js";
 export {
   hrGetDepartmentRuleSetQueryKey,
@@ -7489,6 +7496,8 @@ export type { BaseUnit } from "./models/BaseUnit.js";
 export { baseUnit } from "./models/BaseUnit.js";
 export type { BillingPortalSessionPublic } from "./models/BillingPortalSessionPublic.js";
 export type { BinaryFile } from "./models/BinaryFile.js";
+export type { BlankFormType } from "./models/BlankFormType.js";
+export { blankFormType } from "./models/BlankFormType.js";
 export type { BodyAuthLoginAccessToken } from "./models/BodyAuthLoginAccessToken.js";
 export type { BodyHrImportTerminalPunches } from "./models/BodyHrImportTerminalPunches.js";
 export type { BodyHrUploadDocument } from "./models/BodyHrUploadDocument.js";
@@ -9094,6 +9103,9 @@ export type { TafCheck } from "./models/TafCheck.js";
 export type { TafCoverage } from "./models/TafCoverage.js";
 export type { TafCreate } from "./models/TafCreate.js";
 export type { TafDetail } from "./models/TafDetail.js";
+export type { TafDifference } from "./models/TafDifference.js";
+export type { TafDifferencePropertiesElementEnum } from "./models/TafDifferencePropertiesElementEnum.js";
+export { tafDifferencePropertiesElementEnum } from "./models/TafDifferencePropertiesElementEnum.js";
 export type { TafEventScore } from "./models/TafEventScore.js";
 export type { TafForecast } from "./models/TafForecast.js";
 export type { TafGroup } from "./models/TafGroup.js";
@@ -9114,6 +9126,7 @@ export type { TafProbScore } from "./models/TafProbScore.js";
 export type { TafProbWeatherScore } from "./models/TafProbWeatherScore.js";
 export type { TafProjectionScore } from "./models/TafProjectionScore.js";
 export type { TafPublic } from "./models/TafPublic.js";
+export type { TafReportCheck } from "./models/TafReportCheck.js";
 export type { TafScore } from "./models/TafScore.js";
 export type { TafSkill } from "./models/TafSkill.js";
 export type { TafSkillPropertiesElementEnum } from "./models/TafSkillPropertiesElementEnum.js";
@@ -11877,6 +11890,7 @@ export {
   billingVoidInvoiceStatus422Schema,
 } from "./zod/billingVoidInvoiceSchema.js";
 export { binaryFileSchema } from "./zod/binaryFileSchema.js";
+export { blankFormTypeSchema } from "./zod/blankFormTypeSchema.js";
 export { bodyAuthLoginAccessTokenSchema } from "./zod/bodyAuthLoginAccessTokenSchema.js";
 export { bodyHrImportTerminalPunchesSchema } from "./zod/bodyHrImportTerminalPunchesSchema.js";
 export { bodyHrUploadDocumentSchema } from "./zod/bodyHrUploadDocumentSchema.js";
@@ -17574,6 +17588,20 @@ export {
   hrGetAttendanceWeekStatus409Schema,
   hrGetAttendanceWeekStatus422Schema,
 } from "./zod/hrGetAttendanceWeekSchema.js";
+export {
+  hrGetBlankFormPdfErrorSchema,
+  hrGetBlankFormPdfPathFormTypeSchema,
+  hrGetBlankFormPdfPathSchema,
+  hrGetBlankFormPdfQueryDepartmentIdSchema,
+  hrGetBlankFormPdfQuerySchema,
+  hrGetBlankFormPdfResponseSchema,
+  hrGetBlankFormPdfStatus200HeadersSchema,
+  hrGetBlankFormPdfStatus200Schema,
+  hrGetBlankFormPdfStatus401Schema,
+  hrGetBlankFormPdfStatus403Schema,
+  hrGetBlankFormPdfStatus404Schema,
+  hrGetBlankFormPdfStatus422Schema,
+} from "./zod/hrGetBlankFormPdfSchema.js";
 export {
   hrGetDepartmentRuleSetErrorSchema,
   hrGetDepartmentRuleSetPathDepartmentIdSchema,
@@ -23639,6 +23667,8 @@ export { tafCheckSchema } from "./zod/tafCheckSchema.js";
 export { tafCoverageSchema } from "./zod/tafCoverageSchema.js";
 export { tafCreateSchema } from "./zod/tafCreateSchema.js";
 export { tafDetailSchema } from "./zod/tafDetailSchema.js";
+export { tafDifferencePropertiesElementEnumSchema } from "./zod/tafDifferencePropertiesElementEnumSchema.js";
+export { tafDifferenceSchema } from "./zod/tafDifferenceSchema.js";
 export { tafEventScoreSchema } from "./zod/tafEventScoreSchema.js";
 export { tafForecastSchema } from "./zod/tafForecastSchema.js";
 export { tafGroupElementSchema } from "./zod/tafGroupElementSchema.js";
@@ -23655,6 +23685,7 @@ export { tafProbScoreSchema } from "./zod/tafProbScoreSchema.js";
 export { tafProbWeatherScoreSchema } from "./zod/tafProbWeatherScoreSchema.js";
 export { tafProjectionScoreSchema } from "./zod/tafProjectionScoreSchema.js";
 export { tafPublicSchema } from "./zod/tafPublicSchema.js";
+export { tafReportCheckSchema } from "./zod/tafReportCheckSchema.js";
 export { tafScoreSchema } from "./zod/tafScoreSchema.js";
 export { tafSkillPropertiesElementEnumSchema } from "./zod/tafSkillPropertiesElementEnumSchema.js";
 export { tafSkillSchema } from "./zod/tafSkillSchema.js";

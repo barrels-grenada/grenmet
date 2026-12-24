@@ -11,6 +11,8 @@ from src.domain_manifest import Domain, Mount, PermissionDef
 DOMAIN = Domain(
     name="nhc",
     mounts=(Mount("nhc.nhc", "src.nhc.router:router"),),
+    # The source check the authoring desk asks for (#2873).
+    registrations=("src.nhc.guidance_provider",),
     # One key per operator action, required on top of the grade policy (#3424 B1).
     permissions=(
         PermissionDef(

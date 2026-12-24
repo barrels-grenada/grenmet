@@ -3,6 +3,7 @@
 import type { TafPublic } from "@barrelsgd/api-client";
 import {
   aviationmetGetMyAccessQueryKey,
+  aviationmetGetTafQueryOptions,
   aviationmetListTafs,
   aviationmetListTafsQueryKey,
   aviationmetListTafsQueryOptions,
@@ -30,15 +31,14 @@ import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
 import { BACKGROUND_READ } from "@/lib/background-request";
 import { organisationKey } from "@/lib/organisation-key";
 import { startOrganisation } from "@/lib/start-organisation";
-import { TafPanel } from "./taf-detail";
+import { ReportCheckLine } from "./report-check";
+import { ON_RETURN, TafPanel } from "./taf-detail";
 import { TafForm } from "./taf-form";
 
-const TICK_MS = 30_000;
 const PAGE_SIZE = 50;
+const TICK_MS = 30_000;
 const ACCESS_NEEDED =
   "TAF access needed. Ask a GMS administrator for an aviation met role.";
-/** A person who comes back to the page sees what is true now. */
-const ON_RETURN = { refetchOnWindowFocus: "always", retry: false } as const;
 
 type ListQuery = NonNullable<
   Parameters<typeof aviationmetListTafsQueryKey>[0]
@@ -92,11 +92,11 @@ function useNextWindow(organisationId: string) {
 }
 
 /**
- * A TAF comes into force and ends by the clock, and other people issue TAFs too. These
- * reads say that nobody asked for them, or an unattended page would keep its session
- * alive (#2915); `refetchInterval` cannot say it.
+ * A TAF comes into force and ends by the clock, a report comes at any time, and other
+ * people issue TAFs too. These reads say that nobody asked for them, or an unattended
+ * page would keep its session alive (#2915); `refetchInterval` cannot say it.
  */
-function useTimedReads(organisationId: string) {
+function useTimedReads(organisationId: string, opened: string | null) {
   const client = useQueryClient();
   useEffect(() => {
     const headers = {
@@ -119,9 +119,14 @@ function useTimedReads(organisationId: string) {
         ...now,
         queryKey: nextWindowKey(organisationId),
       });
+      if (opened === null) return;
+      client.prefetchQuery({
+        ...aviationmetGetTafQueryOptions({ headers, path: { taf_id: opened } }),
+        ...now,
+      });
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [client, organisationId]);
+  }, [client, opened, organisationId]);
 }
 
 function Row({
@@ -149,6 +154,9 @@ function Row({
         <span className="text-muted-foreground block text-xs">
           {formatDesk(taf.valid_from)} to {formatDesk(taf.valid_to)}
         </span>
+        {places?.get(taf.id) === "in_force" ? (
+          <ReportCheckLine check={taf.report_check} />
+        ) : null}
       </button>
     </li>
   );
@@ -203,9 +211,9 @@ function more(list: { count: number; data: unknown[] } | undefined): boolean {
 }
 
 /** Every list of the desk, the place of each TAF and the section it belongs to. */
-function useTafLists(organisationId: string, now: Date) {
+function useTafLists(organisationId: string, opened: string | null, now: Date) {
   const client = useQueryClient();
-  useTimedReads(organisationId);
+  useTimedReads(organisationId, opened);
   const drafts = useTafList(organisationId, LISTS.drafts);
   const checked = useTafList(organisationId, LISTS.checked);
   const current = useTafList(organisationId, LISTS.current);
@@ -415,7 +423,7 @@ function Desk({
   const [selected, setSelected] = useState<string | null>(null);
   const [drafting, setDrafting] = useState(false);
   const next = useNextWindow(organisationId);
-  const read = useTafLists(organisationId, now);
+  const read = useTafLists(organisationId, selected, now);
   const { places, refetchAll, sections } = read;
   const open = (id: string) => {
     setSelected(id);

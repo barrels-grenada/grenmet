@@ -22,17 +22,24 @@ left, counted in whole hours as the text gives them:
   in order of time: a BECMG changes what it names, an FM replaces everything.
 - Any other group begins with the amendment.
 - **All stays as typed** when a change has no safe place (an FM without wind or visibility, more
-  than three weather codes), or when an FM has begun and the groups are not in order of time: an
+  than three weather codes), or when a group stands on the wrong side of an FM that has begun: an
   FM ends every group written before it, also one that is still to come. The coding check names
-  what is over (`change_outside`) or out of order (`group_order`).
+  what is over (`change_outside`) or out of order (`group_order`). Two groups on the same side of an
+  FM say the same in any order.
 
-`changes_taken_in_at` on the open draft makes the desk say that the base forecast is another one.
+An FM can end a TEMPO, BECMG or PROB before its time. The coding check says so while the TAF is a
+draft (`fm_ends_group`), and the amendment leaves that group out. `changes_taken_in_at` on the open
+amendment makes the desk say both: the base forecast is another one, and such a group is gone.
 
-### A cancelled TAF
+### A cancelled TAF, and an amendment that came too late
 
 `POST .../amend` of a cancelled TAF needs `amends_cancelled: true` and is a 409 without it. A page
 that was opened before a colleague cancelled the TAF does not know, and its amendment would undo the
 cancellation.
+
+`overtaken` on an open amendment says that it can no longer be issued: the TAF it amends was replaced
+or cancelled, or no longer counts (below). Its drafter can discard it, also after the check. Any other
+checked TAF cannot be discarded.
 
 ### Where a TAF stands (`place`)
 
@@ -41,7 +48,8 @@ TAFs that have begun and one version of each still to come. GMS Pro, the public 
 below and the field `place` all come from it. `place` is `in_force`, `next`, `replaced`, `cancelled`
 (its cancellation counts, so it can be amended) or null, as of the time of the answer: a page reads
 again rather than working it out. `GET /aviationmet/org/tafs?current=true` gives every TAF that is in
-force, next or cancelled, whenever it was drafted; the other lists give the newest first.
+force, next or cancelled, whenever it was drafted; the other lists give the newest first. An
+amendment replaces the TAF it amends from its issue, not from its own start.
 
 ### When an older TAF no longer counts (`taf_in_force.stands`)
 

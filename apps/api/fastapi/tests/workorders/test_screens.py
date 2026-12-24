@@ -840,7 +840,7 @@ async def test_a_later_try_without_a_copy_removes_what_an_earlier_one_wrote(
     assert store.objects == {}
 
 
-async def test_a_clean_up_that_storage_refuses_is_tried_again_the_next_day(
+async def test_a_clean_up_that_storage_refuses_is_tried_again_later(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     store: FakeStore,
@@ -861,7 +861,7 @@ async def test_a_clean_up_that_storage_refuses_is_tried_again_the_next_day(
         topic=photos.DISCARD_TOPIC,
         organisation_id=w.org,
         dedupe_key=str(message_id),
-        payload={"copy_id": str(message_id)},
+        payload={"copy_id": str(message_id), "next_days": 1},
     )
     await db_async.commit()
 
@@ -875,6 +875,15 @@ async def test_a_clean_up_that_storage_refuses_is_tried_again_the_next_day(
             now += timedelta(hours=2)
             await outbox.drain(db_async, only_topics=[photos.DISCARD_TOPIC], now=now)
     assert set(store.objects) == {key}
+    again = await db_async.scalar(
+        select(outbox.Outbox).where(
+            outbox.Outbox.topic == photos.DISCARD_TOPIC,
+            outbox.Outbox.organisation_id == w.org,
+            outbox.Outbox.status == "pending",
+        )
+    )
+    assert again is not None
+    assert again.payload["next_days"] == 2
     now += timedelta(days=2)
     await outbox.drain(db_async, only_topics=[photos.DISCARD_TOPIC], now=now)
     assert store.objects == {}

@@ -54,7 +54,11 @@ pause, complete and a tick take `occurred_at` for work done without signal. It
 counts unless it is in the future or before the step before it. Of the changes to
 one check the newest `occurred_at` counts (the server's time without it): an older
 one that arrives later changes nothing and answers 200 with the order as it is.
-Reopening counts as a change of every check.
+Reopening clears every check. Send the `version` on the screen with a tick: one made
+after the reopening then counts even when the phone's clock is wrong, and one made
+before it never does. Without `version` the clock decides. Send `occurred_at` only for
+a tick that waited for signal. The check in the answer says how it stands, so a tick
+that was not kept shows there.
 
 `GET /orders/summary` counts by status, late, unassigned, to check, and by age of
 outstanding work. `GET /me` gives the account id and the keys held (`can`).

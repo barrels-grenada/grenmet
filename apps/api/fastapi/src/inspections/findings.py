@@ -381,6 +381,29 @@ async def tell_accepted(
     )
 
 
+async def tell_solved(
+    session: AsyncSession, finding: Finding, *, again: str | None = None
+) -> None:
+    """Tell the order that the fault was checked and is solved. ``again`` is as in
+    ``tell_the_order``."""
+    assert finding.closed_by is not None  # a solved finding
+    await integration_events.publish(
+        session,
+        publisher="inspections",
+        event=FINDING_SOLVED_EVENT,
+        organisation_id=finding.organisation_id,
+        key=f"{finding.id}:{again}" if again else finding.id,
+        data=FindingSolved(
+            organisation_id=finding.organisation_id,
+            finding_id=finding.id,
+            order_id=finding.work_order_id,
+            request_id=finding.work_order_request_id,
+            order_version=finding.work_order_version,
+            solved_by=finding.closed_by,
+        ),
+    )
+
+
 async def _person_work_label(session: AsyncSession, finding: Finding) -> str | None:
     """For a finding of a person's work, the checklist's own name of the fault."""
     sections: list[dict[str, Any]] | None = await session.scalar(
@@ -525,21 +548,7 @@ async def close(
     if target is FindingStatus.ACCEPTED and finding.work_order_requests > 0:
         await tell_accepted(session, finding)
     if target is FindingStatus.SOLVED:
-        await integration_events.publish(
-            session,
-            publisher="inspections",
-            event=FINDING_SOLVED_EVENT,
-            organisation_id=organisation_id,
-            key=finding.id,
-            data=FindingSolved(
-                organisation_id=organisation_id,
-                finding_id=finding.id,
-                order_id=finding.work_order_id,
-                request_id=finding.work_order_request_id,
-                order_version=finding.work_order_version,
-                solved_by=user_id,
-            ),
-        )
+        await tell_solved(session, finding)
     return finding
 
 

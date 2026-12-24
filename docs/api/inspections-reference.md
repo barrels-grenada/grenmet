@@ -59,7 +59,7 @@ times already missed stay missed.
   `severity` of the finding a failure raises.
 - **Saving a draft.** `PUT /templates/{id}/draft` takes `based_on: {version, revision}`,
   the content that was opened: the draft, or the published version where there was no
-  draft. When somebody saved or published since, the answer is 409 `draft_changed` with
+  draft. When something else is there now, the answer is 409 `draft_changed` with
   the `version` and `revision` there now, and nothing is saved. The same save sent twice
   is saved once. Without `based_on` nothing is compared.
 - **Who to name on a plan.** `GET /plans/assignees` is `{data: [{user_id, name, role}]}`
@@ -166,7 +166,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
 - Once an order was asked for, a new severity, date to solve or photo publishes
   `inspections.finding_changed` with how the finding stands now: `number` (one higher
   for every change), `priority`, `solve_before` and every photo. It is said once more when
-  the first news of an order arrives, and when a closed order is opened again. The finding of a person's work sends no photos,
+  the first news of an order arrives, and when an order that was reported done goes back to work; an
+  acceptance and a solving are said again then too. The finding of a person's work sends no photos,
   and its order the place of the round only.
 - Accepting a finding an order was asked for publishes `inspections.finding_accepted`,
   without the reason, and once more when the first news of an order arrives after that.

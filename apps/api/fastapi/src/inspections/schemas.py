@@ -163,8 +163,8 @@ class TemplateDraftUpdate(TextInput):
     based_on: TemplateEdited | None = Field(
         default=None,
         description=(
-            "Refuses the save (409 `draft_changed`) when somebody saved or published "
-            "since. Without it the save replaces whatever is there."
+            "Refuses the save (409 `draft_changed`) when what is there now is not "
+            "this version and revision. Without it the save replaces whatever is there."
         ),
     )
 

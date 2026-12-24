@@ -54,6 +54,18 @@ async def moment(
     return now if any(at is not None and phone < at for at in before) else phone
 
 
+async def last_opened(session: AsyncSession, order: WorkOrder) -> datetime:
+    """When it was opened again, by the server's clock."""
+    at = await session.scalar(
+        select(func.max(WorkOrderEvent.created_at)).where(
+            WorkOrderEvent.organisation_id == order.organisation_id,
+            WorkOrderEvent.order_id == order.id,
+            WorkOrderEvent.what == WorkOrderStep.REOPENED.value,
+        )
+    )
+    return at or order.created_at
+
+
 def record(
     session: AsyncSession,
     order: WorkOrder,

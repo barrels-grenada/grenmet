@@ -113554,7 +113554,7 @@
           "workorders"
         ],
         "summary": "Tick or clear a checklist item",
-        "description": "Before the work is done. Needs no version and does not raise it. Setting what is set already changes nothing.",
+        "description": "Before the work is done. Does not raise the version. Setting what is set already changes nothing. A change older than the newest one, or made before the order was opened again, is not kept: the item in the answer says how it stands.",
         "operationId": "workordersUpdateCheck",
         "security": [
           {
@@ -222299,7 +222299,7 @@
                 "type": "null"
               }
             ],
-            "description": "Refuses the save (409 `draft_changed`) when somebody saved or published since. Without it the save replaces whatever is there."
+            "description": "Refuses the save (409 `draft_changed`) when what is there now is not this version and revision. Without it the save replaces whatever is there."
           }
         },
         "type": "object",
@@ -234886,6 +234886,20 @@
           "done": {
             "type": "boolean",
             "title": "Done"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "The version of the order on the screen when the item was set. It tells a change made after the order was opened again from one made before, whatever the clock of the phone says."
           }
         },
         "additionalProperties": false,

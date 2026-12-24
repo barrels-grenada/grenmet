@@ -27,7 +27,7 @@ type WorkordersUpdateCheckResponses = {
 
 /**
  * `PATCH /api/v1/workorders/org/orders/{order_id}/checks/{check_id}`
- * @description Before the work is done. Needs no version and does not raise it. Setting what is set already changes nothing.
+ * @description Before the work is done. Does not raise the version. Setting what is set already changes nothing. A change older than the newest one, or made before the order was opened again, is not kept: the item in the answer says how it stands.
  * @summary Tick or clear a checklist item
  */
 export function workordersUpdateCheck<ThrowOnError extends boolean = true>(

@@ -243,6 +243,8 @@ class WorkOrderCheck(WorkOrderRow, Base):
     #: When it was last set or cleared, by the clock of whoever did it. An older change
     #: that arrives later is left out.
     changed_at: Mapped[datetime | None]
+    #: The version of the order that cleared it, when the order was opened again.
+    cleared_version: Mapped[int | None]
 
 
 class WorkOrderLine(WorkOrderRow, Base):

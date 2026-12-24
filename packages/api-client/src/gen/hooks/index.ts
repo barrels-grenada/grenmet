@@ -5489,6 +5489,12 @@ export {
   passesExportOwnQueryOptions,
   usePassesExportOwn,
 } from "./usePassesExportOwn.js";
+export type { PassesGetMeQueryKey } from "./usePassesGetMe.js";
+export {
+  passesGetMeQueryKey,
+  passesGetMeQueryOptions,
+  usePassesGetMe,
+} from "./usePassesGetMe.js";
 export {
   passesIssueMutationKey,
   passesIssueMutationOptions,
@@ -5499,6 +5505,12 @@ export {
   passesIssueVisitorMutationOptions,
   usePassesIssueVisitor,
 } from "./usePassesIssueVisitor.js";
+export type { PassesListColleaguesQueryKey } from "./usePassesListColleagues.js";
+export {
+  passesListColleaguesQueryKey,
+  passesListColleaguesQueryOptions,
+  usePassesListColleagues,
+} from "./usePassesListColleagues.js";
 export type { PassesListLevelsQueryKey } from "./usePassesListLevels.js";
 export {
   passesListLevelsQueryKey,
@@ -5511,12 +5523,23 @@ export {
   passesListVisitorsQueryOptions,
   usePassesListVisitors,
 } from "./usePassesListVisitors.js";
+export {
+  passesPublishConditionsMutationKey,
+  passesPublishConditionsMutationOptions,
+  usePassesPublishConditions,
+} from "./usePassesPublishConditions.js";
 export type { PassesReadApplicationQueryKey } from "./usePassesReadApplication.js";
 export {
   passesReadApplicationQueryKey,
   passesReadApplicationQueryOptions,
   usePassesReadApplication,
 } from "./usePassesReadApplication.js";
+export type { PassesReadConditionsQueryKey } from "./usePassesReadConditions.js";
+export {
+  passesReadConditionsQueryKey,
+  passesReadConditionsQueryOptions,
+  usePassesReadConditions,
+} from "./usePassesReadConditions.js";
 export {
   passesRefuseMutationKey,
   passesRefuseMutationOptions,

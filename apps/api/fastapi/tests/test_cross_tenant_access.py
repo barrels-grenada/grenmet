@@ -1527,7 +1527,7 @@ PASS_FORM = {
     "phone": "5550000",
     "action": "new",
     "level_code": "landside",
-    "conditions_version": "v1",
+    "conditions_version": "1",
     "agreed": True,
 }
 PASS_BASE = "/passes/org/applications"
@@ -1537,6 +1537,7 @@ PASS_PATH = PASS_BASE + "/{pass_id}"
 async def pass_submitted(w: World) -> Params:
     for tenant in (w.a, w.b):
         tenant.owner = await _member_with(w, tenant, "passes-security-manager")
+    await _made(w, "/passes/org/conditions", {"text": "Conditions"})
     applicant = await _member_with(w, w.a, "passes-applicant")
     row = await _made(w, PASS_BASE, PASS_FORM, by=applicant)
     return {"pass_id": row["id"]}
@@ -1544,6 +1545,7 @@ async def pass_submitted(w: World) -> Params:
 
 async def pass_returned(w: World) -> Params:
     manager = await _member_with(w, w.a, "passes-security-manager")
+    await _made(w, "/passes/org/conditions", {"text": "Conditions"}, by=manager)
     for tenant in (w.a, w.b):
         tenant.owner = await _member_with(w, tenant, "passes-applicant")
     row = await _made(w, PASS_BASE, PASS_FORM)

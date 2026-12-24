@@ -27,7 +27,7 @@ from src.organisations.models import (
     new_grant_id,
 )
 from src.passes import expiry
-from src.passes.models import AccessPass, VisitorPass
+from src.passes.models import AccessPass, PassConditions, VisitorPass
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc, local_today
 from tests.factories import make_user
@@ -42,7 +42,7 @@ FORM = {
     "action": "new",
     "level_code": "landside",
     "agreed": True,
-    "conditions_version": "private-version",
+    "conditions_version": "1",
 }
 VISIT = {
     "visitor": "Private visitor",
@@ -52,6 +52,7 @@ VISIT = {
     "hours": 2,
 }
 REASON = {"reason": "Private reason"}
+CONDITIONS = {"text": "Private conditions"}
 pytestmark = pytest.mark.asyncio
 
 
@@ -140,7 +141,9 @@ class World:
         return answer["valid"], answer["reason"]
 
 
-async def _world(client: httpx.AsyncClient, db: AsyncSession) -> World:
+async def _world(
+    client: httpx.AsyncClient, db: AsyncSession, *, published: bool = True
+) -> World:
     users = [await make_user(db) for _ in range(3)]
     org = await make_org(
         db,
@@ -152,7 +155,10 @@ async def _world(client: httpx.AsyncClient, db: AsyncSession) -> World:
         users, ("applicant", "security-desk", "security-manager"), strict=True
     ):
         await _grant(db, org.id, user, role)
-    return World(client, org.id, *users)
+    world = World(client, org.id, *users)
+    if published:
+        await world.post(world.manager, "/conditions", CONDITIONS, 201)
+    return world
 
 
 async def test_only_explicit_roles(
@@ -173,6 +179,8 @@ async def test_only_explicit_roles(
         ),
         apps=("passes", "events"),
     )
+    db_async.add(PassConditions(organisation_id=org.id, version=1, text="Conditions"))
+    await db_async.commit()
     # Applying is not confidential: an owner or administrator can, a member needs the
     # role. The desk's and the manager's work is closed to all three.
     for user, code in ((owner, 201), (admin, 201), (member, 403)):
@@ -390,7 +398,7 @@ async def test_immediate_invalidation_and_privacy(
     evidence = (
         caplog.text + str(changes) + str([(m.payload, m.dedupe_key) for m in messages])
     )
-    for secret in ("Private", "5550001234", "private-version", "HIDDEN"):
+    for secret in ("Private", "5550001234", "HIDDEN"):
         assert secret not in evidence
 
 

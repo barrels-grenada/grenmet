@@ -2846,7 +2846,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Save an access level"
+      "description": "Save access levels and publish the conditions"
     },
     "passes.team.manage": {
       "binding": "organisation",

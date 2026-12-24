@@ -523,8 +523,20 @@
         "reason": "says whether the caller may register a passkey; answers 404 while the passkeys flag is off, so the sweep cannot judge it"
       },
       {
+        "path": "/api/v1/passes/org/colleagues",
+        "reason": "names of members, only for the security desk"
+      },
+      {
+        "path": "/api/v1/passes/org/conditions",
+        "reason": "requires an explicit pass role in an entitled organisation"
+      },
+      {
         "path": "/api/v1/passes/org/levels",
         "reason": "requires an explicit pass role in an entitled organisation"
+      },
+      {
+        "path": "/api/v1/passes/org/me",
+        "reason": "the pass keys and account details of the signed-in member"
       },
       {
         "path": "/api/v1/passes/org/personal-data",

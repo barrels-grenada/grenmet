@@ -66,6 +66,24 @@ class PassLevel(Base):
     max_months: Mapped[int] = mapped_column(default=DEFAULT_MAX_MONTHS)
 
 
+class PassConditions(Base):
+    """What a pass holder agrees to. A new text is a new version; none is changed."""
+
+    __tablename__ = "conditions"
+    __table_args__ = (
+        sa.UniqueConstraint("organisation_id", "version"),
+        {"schema": "passes"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        sa.String(100), sa.ForeignKey("org.organisation.id", ondelete="CASCADE")
+    )
+    version: Mapped[int]
+    text: Mapped[str] = mapped_column(sa.Text)
+    published_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 class AccessPass(Base):
     __tablename__ = "access_pass"
     __table_args__ = (

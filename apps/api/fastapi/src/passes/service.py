@@ -21,7 +21,14 @@ from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
 from . import schemas
-from .models import AccessPass, PassAction, PassLevel, PassStatus, VisitorPass
+from .models import (
+    AccessPass,
+    PassAction,
+    PassConditions,
+    PassLevel,
+    PassStatus,
+    VisitorPass,
+)
 from .transitions import PassConflict, invalid_reason, is_valid, move_pass
 
 #: This module's record kind on its log entries (``day_section.py``).
@@ -72,6 +79,45 @@ async def save_level(
     async with team.conflicts_as_409(PassConflict):
         await session.flush()
     return row
+
+
+async def conditions(
+    session: AsyncSession, org_id: str
+) -> schemas.PassConditionsPublic | None:
+    """The text in force: the last one that was published."""
+    row = await session.scalar(
+        select(PassConditions)
+        .where(PassConditions.organisation_id == org_id)
+        .order_by(PassConditions.version.desc())
+        .limit(1)
+    )
+    if row is None:
+        return None
+    return schemas.PassConditionsPublic(
+        version=str(row.version), text=row.text, published_at=row.published_at
+    )
+
+
+async def publish_conditions(
+    session: AsyncSession, org_id: str, payload: schemas.PassConditionsInput
+) -> schemas.PassConditionsPublic:
+    current = await conditions(session, org_id)
+    if payload.replaces != (current and current.version):
+        raise PassConflict("The conditions changed after you read them")
+    row = PassConditions(
+        organisation_id=org_id,
+        version=int(current.version) + 1 if current else 1,
+        text=payload.text,
+    )
+    session.add(row)
+    # Two people at once: the version is taken once.
+    async with team.conflicts_as_409(
+        lambda: PassConflict("The conditions changed after you read them")
+    ):
+        await session.flush()
+    return schemas.PassConditionsPublic(
+        version=str(row.version), text=row.text, published_at=row.published_at
+    )
 
 
 def _active(org_id: str) -> Select[tuple[AccessPass]]:
@@ -164,7 +210,12 @@ async def _previous(
             PassStatus.RETURNED,
         ),
         PassAction.CHANGE_DETAILS: (PassStatus.ISSUED,),
-        PassAction.RENEWAL: (PassStatus.ISSUED, PassStatus.EXPIRED),
+        # The old card may come back before the new one is handed out.
+        PassAction.RENEWAL: (
+            PassStatus.ISSUED,
+            PassStatus.EXPIRED,
+            PassStatus.RETURNED,
+        ),
     }
     if PassStatus(row.status) not in allowed[PassAction(action)]:
         raise PassConflict("The previous pass is not eligible")
@@ -206,6 +257,11 @@ async def submit(
     )
     if level is None:
         raise AppValidationError("Choose an available access level")
+    in_force = await conditions(session, org.organisation_id)
+    if in_force is None:
+        raise PassConflict("The conditions for a pass are not published yet")
+    if payload.conditions_version != in_force.version:
+        raise PassConflict("The conditions changed. Read them again before you agree")
     row.level_code = level.code
     row.level = level.label
     row.applicant_name = payload.applicant_name
@@ -465,7 +521,14 @@ async def search(
             )
         query = query.where(or_(false(), *tasks))
     if filters.to_collect:
-        query = query.where(AccessPass.status == PassStatus.ISSUED, _left())
+        # The expiry job may be late, so the date counts too.
+        query = query.where(
+            or_(
+                AccessPass.status.in_((PassStatus.EXPIRED, PassStatus.REPLACED)),
+                (AccessPass.status == PassStatus.ISSUED)
+                & (_left() | (AccessPass.valid_to < local_today())),
+            )
+        )
     if filters.status:
         query = query.where(AccessPass.status == filters.status.value)
     if filters.expiring_days is not None:

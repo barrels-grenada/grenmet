@@ -35,6 +35,43 @@ class PassLevelInput(BaseModel):
     max_months: int = Field(default=DEFAULT_MAX_MONTHS, ge=1, le=120)
 
 
+class PassConditionsInput(BaseModel):
+    text: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000),
+        NoNul,
+    ]
+    #: The version that was read before writing this one; null for the first.
+    replaces: str | None = Field(default=None, max_length=80)
+
+
+class PassConditionsPublic(BaseModel):
+    """``version`` goes into the application as ``conditions_version``."""
+
+    version: str
+    text: str
+    published_at: UtcDateTime
+
+
+class PassConditionsCurrent(BaseModel):
+    #: Null until the first text is published. Nobody can apply before that.
+    current: PassConditionsPublic | None
+
+
+class PassMe(BaseModel):
+    """The signed-in member: the pass keys held now, and what their account knows."""
+
+    user_id: uuid.UUID
+    can: list[str]
+    name: str | None
+    phone: str | None
+
+
+class PassColleague(BaseModel):
+    user_id: uuid.UUID
+    name: str | None
+
+
 class PassApplication(BaseModel):
     applicant_name: Name
     company: Name
@@ -117,7 +154,8 @@ class PassCheckPublic(BaseModel):
 class PassSearch(BaseModel):
     status: PassStatus | None = None
     waiting: bool = False
-    #: Cards of people who left the organisation and have not handed them back.
+    #: Cards that must come back and have not: the person left, or the card ended or
+    #: was replaced.
     to_collect: bool = False
     expiring_days: int | None = Field(default=None, ge=0, le=3660)
     q: Annotated[str, StringConstraints(max_length=160), NoNul] | None = None

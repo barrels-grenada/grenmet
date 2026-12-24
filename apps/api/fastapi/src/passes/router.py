@@ -8,10 +8,10 @@ from fastapi import APIRouter, status
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import OrgContext
-from src.pagination import PaginationDep
+from src.pagination import PaginatedResponse, PaginationDep
 
 from . import dependencies as deps
-from . import schemas, service
+from . import people, schemas, service
 from .models import AccessPass, PassStatus
 
 router = APIRouter(prefix="/passes", tags=["passes"])
@@ -24,6 +24,66 @@ async def _committed(session: SessionDep, org: OrgContext, row: AccessPass) -> A
     [answer] = await service.present(session, org, [row])
     await session.commit()
     return answer
+
+
+@router.get(
+    "/org/me",
+    response_model=schemas.PassMe,
+    status_code=status.HTTP_200_OK,
+    summary="What the signed-in person may do here",
+    description="The pass keys held now, and the name and phone of the account to fill in an application.",
+    operation_id="passesGetMe",
+    responses=READ_ERRORS,
+)
+async def read_me(*, session: SessionDep, org: deps.Holder) -> Any:
+    return await people.me(session, org)
+
+
+@router.get(
+    "/org/colleagues",
+    response_model=PaginatedResponse[schemas.PassColleague],
+    status_code=status.HTTP_200_OK,
+    summary="List people who can receive or escort a visitor",
+    description="Active members of the organisation: account id and name only.",
+    operation_id="passesListColleagues",
+    responses=READ_ERRORS,
+)
+async def list_colleagues(
+    *, session: SessionDep, org: deps.IssueVisitor, paging: PaginationDep
+) -> Any:
+    return await people.colleagues(session, org, paging)
+
+
+@router.get(
+    "/org/conditions",
+    response_model=schemas.PassConditionsCurrent,
+    status_code=status.HTTP_200_OK,
+    summary="Read the conditions for a pass",
+    description="The text in force. Null until the first one is published.",
+    operation_id="passesReadConditions",
+    responses=READ_ERRORS,
+)
+async def read_conditions(*, session: SessionDep, org: deps.ListLevels) -> Any:
+    return schemas.PassConditionsCurrent(
+        current=await service.conditions(session, org.organisation_id)
+    )
+
+
+@router.post(
+    "/org/conditions",
+    response_model=schemas.PassConditionsPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Publish the conditions for a pass",
+    description="A new version. It names the version it replaces. Earlier applications keep the version they agreed to.",
+    operation_id="passesPublishConditions",
+    responses=WRITE_ERRORS,
+)
+async def publish_conditions(
+    *, session: SessionDep, org: deps.SaveLevel, payload: schemas.PassConditionsInput
+) -> Any:
+    row = await service.publish_conditions(session, org.organisation_id, payload)
+    await session.commit()
+    return row
 
 
 @router.get(
@@ -97,7 +157,7 @@ async def export_own(
     response_model=schemas.AccessPassPage,
     status_code=status.HTTP_200_OK,
     summary="Search pass applications",
-    description="Filter by status, work waiting for you, cards to collect from people who left, expiry horizon or literal search text. The desk does not see notes and reasons of refusal.",
+    description="Filter by status, work waiting for you, cards that must come back, expiry horizon or literal search text. The desk does not see notes and reasons of refusal.",
     operation_id="passesSearch",
     responses=READ_ERRORS,
 )

@@ -3,8 +3,14 @@ import { isLive } from "../lib/publication-status";
 
 const SLUG = /^[a-z0-9]+(?:[/-][a-z0-9]+)*$/u;
 
+/** The accent of a letter, once the letter stands apart from it. */
+const ACCENTS = /\p{M}+/gu;
+
+/** "El Niño" becomes `el-nino`: an accented letter keeps its letter. */
 export const slugPart = (value: unknown) =>
   String(value ?? "")
+    .normalize("NFD")
+    .replace(ACCENTS, "")
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/gu, "-")

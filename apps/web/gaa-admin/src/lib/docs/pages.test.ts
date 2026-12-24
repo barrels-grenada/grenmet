@@ -20,7 +20,7 @@ describe("staff documentation pages", () => {
     expect(docsPages.map((page) => page.path).sort()).toEqual(
       slugsOnDisk().sort()
     );
-    expect(docsPages).toHaveLength(39);
+    expect(docsPages).toHaveLength(40);
   });
 
   it("finds the landing page and a nested page", () => {

@@ -876,3 +876,70 @@ async def test_a_rejected_correction_and_a_reopened_hour(register_db):
     assert await rows_of(s) == [("310", False)]
     await public_tests.set_state(s, original, "qc_pending")
     assert await rows_of(s) == []
+
+
+# --- a spell across New Year (#3041) --------------------------------------------
+
+
+@pytest.mark.usefixtures("own_session")
+@pytest.mark.parametrize(
+    ("waiting", "rain", "provisional"),
+    [
+        (date(2024, 12, 10), "0000", (True, True)),  # a day of the spell
+        (date(2024, 12, 9), "0050", (True, True)),  # the day that broke it
+        (date(2024, 12, 8), "0050", (True, False)),  # before it: 2024 only
+        (date(2026, 1, 1), "0050", (False, True)),  # ends the spell of 31 December
+        (date(2026, 1, 1), None, (False, False)),  # no rain total: decides nothing
+    ],
+)
+async def test_a_spell_across_new_year_is_provisional_with_its_days(
+    register_db, waiting, rain, provisional
+):
+    """Dry on 1 March 2024 and from 10 December 2024 to 5 January 2025."""
+    dry_days = {
+        date(2024, 3, 1),
+        *(date(2024, 12, 10) + timedelta(i) for i in range(27)),
+    }
+    at = datetime(2024, 1, 1, 12, tzinfo=UTC)
+    while at.date() <= date(2026, 1, 1):
+        if at.date() != waiting:
+            total = "0000" if at.date() in dry_days else "0050"
+            await public_tests.put(register_db, at, s3_rainfall_24h=total)
+        at += timedelta(days=1)
+    await public_tests.put(
+        register_db,
+        datetime(waiting.year, waiting.month, waiting.day, 12, tzinfo=UTC),
+        state="draft",
+        notes=public_tests.IMPORTED,
+        s3_max_temp="310",
+        **({"s3_rainfall_24h": rain} if rain else {}),
+    )
+    now = datetime(2026, 1, 2, tzinfo=UTC)
+    seen = []
+    for year in (2024, 2025):
+        summary = await climate_public.climate_year(register_db, year, now)
+        assert summary is not None
+        assert summary.annual.cdd is not None
+        seen.append(summary.provisional)
+    assert tuple(seen) == provisional
+    years = await climate_public.climate_years(now)
+    assert tuple(y.provisional for y in years[:2]) == provisional
+
+
+async def test_a_waiting_day_outside_an_incomplete_year_marks_nothing(register_db):
+    """Too few rain days: the year shows no spell, so its neighbours do not matter."""
+    s = register_db
+    for day in (date(2025, 12, 31), date(2026, 1, 1)):
+        at = datetime(day.year, day.month, day.day, 12, tzinfo=UTC)
+        await public_tests.put(
+            s,
+            at,
+            state="accepted" if day.year == 2025 else "draft",
+            notes=public_tests.IMPORTED,
+            s3_rainfall_24h="0000",
+        )
+    summary = await climate_public.climate_year(
+        s, 2025, datetime(2026, 1, 2, tzinfo=UTC)
+    )
+    assert summary is not None
+    assert (summary.annual.cdd, summary.provisional) == (None, False)

@@ -48,7 +48,9 @@ from src.cap.models import (
 from src.cap.pdf import render_alert_pdf
 from src.cap.picture import Part, Standing
 from src.cap.publish.content import cancelled_warning
+from src.cap.publish.in_force import stop_if_withdrawn
 from src.cap.publish.pictures import state_of
+from src.db_io import end_transaction
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
 from src.utils.datetime import utc_now
@@ -71,14 +73,23 @@ class PublishDeferred(PublishError):
     """Nothing was tried: the job has to wait for another one, and keeps its attempts."""
 
 
-def _prior_delivered(result: object) -> set[str]:
-    """IDs of webhooks already delivered on a previous attempt (from job.result)."""
+def _prior_ids(result: object, key: str) -> set[str]:
     if not isinstance(result, dict):
         return set()
-    delivered = result.get("delivered", [])
-    if not isinstance(delivered, list):
+    ids = result.get(key, [])
+    if not isinstance(ids, list):
         return set()
-    return {str(hook_id) for hook_id in delivered if hook_id is not None}
+    return {str(one) for one in ids if one is not None}
+
+
+def _prior_delivered(result: object) -> set[str]:
+    """IDs of webhooks already delivered on a previous attempt (from job.result)."""
+    return _prior_ids(result, "delivered")
+
+
+def _prior_tried(result: object) -> set[str]:
+    """IDs of browsers that had a turn in this job without getting the message."""
+    return _prior_ids(result, "tried")
 
 
 #: Client-level timeout for webhook POSTs; ``pinned_post`` also sets 10 s per request.
@@ -112,9 +123,13 @@ def batch_deadline() -> float:
     return _clock() + JOB_BUDGET_SECONDS
 
 
+def time_left(deadline: float) -> float:
+    return deadline - _clock()
+
+
 def batch_open(deadline: float) -> bool:
     """True while there is time for at least one more hook before ``deadline``."""
-    return deadline - _clock() >= HOOK_BUDGET_SECONDS
+    return time_left(deadline) >= HOOK_BUDGET_SECONDS
 
 
 def _interleave_families(addresses: list[str]) -> list[str]:
@@ -190,11 +205,14 @@ async def _save_progress(
     job: CapJobEvent,
     delivered: list[str],
     next_hook: str | None,
+    tried: set[str] | None = None,
 ) -> None:
     """Commit the hooks delivered so far and where the attempt is up to. A job cancelled
     or timed out before it ends keeps them, so its retry does not POST to those hooks
     again, and starts at ``next_hook`` (#2207)."""
     saved: dict[str, object] = {"delivered": list(delivered), "next_hook": next_hook}
+    if tried:
+        saved["tried"] = sorted(tried)
     # Keep the count of resumed runs: dropping it would reset the 40-round ceiling
     # when a later unexpected error reloads this saved result (#2295).
     previous = job.result
@@ -281,8 +299,9 @@ async def publish_webhooks(
     Each hook's delivery is saved as it finishes. A hook starts only when it can finish
     before ``deadline`` (the batch's, by default this job's own budget); the rest are
     left for the retry. Each hook (its DNS check and its POST) is cut off after
-    ``HOOK_BUDGET_SECONDS``. Failure records hold only the error class or the HTTP
-    status, never the URL.
+    ``HOOK_BUDGET_SECONDS``. The run stops when the message is cancelled or replaced
+    meanwhile. Failure records hold only the error class or the HTTP status, never the
+    URL.
     """
     # The event id derives from the job id, so jobs must be persisted first.
     if job.id is None:
@@ -329,6 +348,10 @@ async def publish_webhooks(
             failures.append({"webhook_id": hook_id, "error": "time budget reached"})
             stopped_at = hook_id
             break
+        await stop_if_withdrawn(
+            session=session, alert_id=job.alert_id, delivered=delivered
+        )
+        await end_transaction(session)
         try:
             async with asyncio.timeout(HOOK_BUDGET_SECONDS):
                 sent = await _deliver_to_hook(

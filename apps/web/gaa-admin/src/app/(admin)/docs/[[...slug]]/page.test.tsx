@@ -57,7 +57,7 @@ describe("/docs", () => {
       expect(screen.getAllByRole("heading").length).toBeGreaterThan(0);
       unmount();
     }
-    expect(generateStaticParams()).toHaveLength(39);
+    expect(generateStaticParams()).toHaveLength(40);
   });
 
   it("answers an unknown page with not-found", async () => {

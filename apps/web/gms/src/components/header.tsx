@@ -62,11 +62,12 @@ export function Header({ alerts, green }: HeaderProps) {
         {(result) => <WarningRibbon alerts={result} />}
       </WithAlerts>
       <header
-        className="bg-gm-navy text-gm-text-inverse sticky top-0 z-40"
+        // One quiet line, so the bar and the sky below read as two things.
+        className="bg-gm-navy text-gm-text-inverse border-gm-text-inverse/25 sticky top-0 z-40 border-b"
         ref={headerRef}
       >
         <div className="border-gm-text-inverse/15 hidden border-b lg:block">
-          <div className="text-body-sm text-gm-text-inverse/80 leading-body-sm mx-auto flex min-h-9 max-w-6xl items-center gap-5 px-6 xl:px-8">
+          <div className="ui-column text-body-sm text-gm-text-inverse/80 leading-body-sm flex min-h-9 items-center gap-5">
             <span className="mr-auto">
               Official weather service for Grenada, Carriacou and Petite
               Martinique
@@ -91,7 +92,7 @@ export function Header({ alerts, green }: HeaderProps) {
             </WithStatus>
             {UTILITY_LINKS.map(({ href, label, Icon }) => (
               <Link
-                className="hover:text-gm-text-inverse flex items-center gap-1.5 hover:underline"
+                className="hover:text-gm-text-inverse flex min-h-9 items-center gap-1.5 hover:underline"
                 href={href}
                 key={href}
               >
@@ -102,23 +103,47 @@ export function Header({ alerts, green }: HeaderProps) {
           </div>
         </div>
 
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6 xl:px-8">
-          {/* The `dark` scope inks the GMS monogram white on navy. */}
+        <div className="ui-column flex h-16 items-center gap-2 sm:gap-4">
+          {/* The full logo at every width: the mark alone is not known well
+              enough yet to stand for the service (owner, 23 Dec 2026). While
+              the menu is open below 1024px, the name makes way for the word
+              "Menu", so the bar itself says where you are. The `dark` scope
+              picks the white lettering on navy. */}
           <Link
             aria-label="Grenada Meteorological Service — home"
-            className="dark shrink-0"
+            className="dark relative shrink-0"
             href="/"
           >
-            <Logo className="h-9 w-auto" variant="monogram" />
+            <Logo
+              className={cn(
+                "ease-ui-out xs:h-7 phone:h-9 h-6 w-auto transition-[clip-path] duration-200 motion-reduce:transition-none lg:h-8",
+                navOpen
+                  ? "[clip-path:inset(0_76%_0_0)] lg:[clip-path:none]"
+                  : "[clip-path:inset(0)]"
+              )}
+              priority
+            />
+            <span
+              aria-hidden="true"
+              className={cn(
+                "font-gm-heading text-heading-sm leading-heading-sm ease-ui-out absolute top-1/2 left-[30%] -translate-y-1/2 font-bold transition duration-200 motion-reduce:transition-none lg:hidden",
+                navOpen ? "opacity-100" : "-translate-x-3 opacity-0"
+              )}
+            >
+              Menu
+            </span>
           </Link>
 
           <div className="flex min-w-0 flex-1 justify-center">
             <DesktopNav alerts={alerts} anchor={headerRef} green={green} />
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="xs:gap-1 flex shrink-0 items-center">
             <SiteSearch />
-            <ThemeToggle />
+            {/* The narrowest folded phones keep the alerts and the menu. */}
+            <span className="max-2xs:hidden contents">
+              <ThemeToggle />
+            </span>
             <WithStatus
               alerts={alerts}
               fallback={
@@ -139,7 +164,7 @@ export function Header({ alerts, green }: HeaderProps) {
               aria-controls="site-menu"
               aria-expanded={navOpen}
               aria-label={navOpen ? "Close navigation" : "Open navigation"}
-              className="hover:bg-gm-text-inverse/10 focus-visible:ring-gm-lime flex size-11 items-center justify-center rounded-md outline-none focus-visible:ring-2 lg:hidden"
+              className="hover:bg-gm-text-inverse/10 focus-visible:ring-gm-accent flex size-11 items-center justify-center rounded-md outline-none focus-visible:ring-2 lg:hidden"
               onClick={toggleNav}
               ref={menuButtonRef}
               type="button"
@@ -149,7 +174,7 @@ export function Header({ alerts, green }: HeaderProps) {
                 {["top-0", "top-1.5", "top-3"].map((position, bar) => (
                   <span
                     className={cn(
-                      "absolute left-0 h-0.5 w-6 rounded-full bg-current transition duration-200 ease-out motion-reduce:transition-none",
+                      "ease-ui-out absolute left-0 h-0.5 w-6 rounded-full bg-current transition duration-200 motion-reduce:transition-none",
                       position,
                       navOpen && bar === 0 && "translate-y-1.5 rotate-45",
                       navOpen && bar === 1 && "scale-x-0 opacity-0",

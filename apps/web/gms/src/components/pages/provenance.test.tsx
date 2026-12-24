@@ -77,7 +77,7 @@ describe("<Provenance>", () => {
         kind="observation"
         now={NOW}
         source="GMS register"
-        status="verified"
+        status="accepted"
         time={minutesAgo(150)}
       />
     );
@@ -96,7 +96,7 @@ describe("<Provenance>", () => {
         kind="forecast"
         now={NOW}
         source="GMS forecast"
-        status="verified"
+        status="issued"
         time="2026-10-17T18:00"
       />
     );
@@ -119,7 +119,7 @@ describe("<Provenance>", () => {
         kind="forecast"
         now={new Date("2026-10-18T09:00:00Z")}
         source="GMS forecast"
-        status="verified"
+        status="issued"
         time="2026-10-17T18:00"
         validTo="2026-10-18T05:00"
       />
@@ -135,7 +135,7 @@ describe("<Provenance>", () => {
         kind="forecast"
         now={NOW}
         source="GMS forecast"
-        status="verified"
+        status="issued"
         time={minutesAgo(30)}
         validTo="2026-10-18T18:00"
       />
@@ -167,12 +167,31 @@ describe("Provenance time", () => {
         now={NOW}
         showTime={false}
         source="GMS observation register, MBIA"
-        status="verified"
+        status="accepted"
         time={minutesAgo(180)}
       />
     );
     expect(screen.queryByText(OBSERVED_LABEL)).not.toBeInTheDocument();
     expect(screen.getByText(STATUS_LABEL)).toBeInTheDocument();
     expect(screen.getByText(OLD_READING)).toBeInTheDocument();
+  });
+});
+
+describe("Provenance status words", () => {
+  it.each([
+    ["issued", "forecast", "Status: Issued by GMS"],
+    ["accepted", "observation", "Status: Checked and accepted by GMS"],
+  ] as const)("says %s in true words", (status, kind, words) => {
+    const { container } = render(
+      <Provenance
+        kind={kind}
+        now={NOW}
+        source="GMS"
+        status={status}
+        time={minutesAgo(10)}
+      />
+    );
+    expect(container).toHaveTextContent(words);
+    expect(container).not.toHaveTextContent("Verified");
   });
 });

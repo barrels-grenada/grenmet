@@ -247,12 +247,15 @@ async def test_fetch_stops_reading_an_oversized_body(
 
 
 async def _refresh(
-    db: AsyncSession, scales: object = None, alerts: object = None
+    db: AsyncSession,
+    scales: object = None,
+    alerts: object = None,
+    now: datetime | None = None,
 ) -> int:
     client, _ = _client(scales, alerts)
     async with client:
         return await service.refresh_space_weather(
-            db, config=_config(), client=client, now=datetime.now(UTC)
+            db, config=_config(), client=client, now=now or datetime.now(UTC)
         )
 
 
@@ -271,8 +274,9 @@ async def test_refresh_is_noop_when_disabled(db_async: AsyncSession) -> None:
 async def test_refresh_is_idempotent_and_replaces_scales(
     db_async: AsyncSession,
 ) -> None:
-    assert await _refresh(db_async) == 2
-    assert await _refresh(db_async, scales=_scales(g="4", r="0")) == 2
+    # ALERTS has fixed dates and old alerts are dropped, so the clock is fixed too.
+    assert await _refresh(db_async, now=NOW) == 2
+    assert await _refresh(db_async, scales=_scales(g="4", r="0"), now=NOW) == 2
     total = await db_async.execute(select(func.count()).select_from(SpaceWeatherAlert))
     assert total.scalar_one() == 2
     row = await db_async.get(SpaceWeatherScale, "current")

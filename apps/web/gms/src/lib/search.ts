@@ -1,5 +1,5 @@
 import type { NavSection } from "@/lib/nav-sections";
-import { NAV_SECTIONS } from "@/lib/nav-sections";
+import { PUBLIC_NAV_SECTIONS } from "@/lib/nav-sections";
 
 /** The longest query the search box and the `/search` page accept. */
 export const MAX_QUERY_LENGTH = 200;
@@ -8,8 +8,6 @@ export interface SearchEntry {
   description: string;
   href: string;
   kind: "page" | "article";
-  /** Nav pages not built yet — listed, but marked. */
-  planned?: boolean;
   /** Section name, e.g. "Marine"; "Stories" for articles. */
   section: string;
   title: string;
@@ -23,10 +21,10 @@ export interface SearchArticle {
   title: string;
 }
 
-/** Every menu page (one entry per href) plus published articles. */
+/** Every finished page (one entry per href) plus published articles. */
 export function buildSearchIndex(
   articles: readonly SearchArticle[] = [],
-  sections: readonly NavSection[] = NAV_SECTIONS
+  sections: readonly NavSection[] = PUBLIC_NAV_SECTIONS
 ): SearchEntry[] {
   const seen = new Set<string>();
   const pages: SearchEntry[] = [];
@@ -43,7 +41,6 @@ export function buildSearchIndex(
           href: link.href,
           section: section.label,
           kind: "page",
-          planned: link.planned,
         });
       }
     }
@@ -67,7 +64,7 @@ const tokens = (text: string) =>
 /**
  * Every query word must appear (as a word prefix) in the title, description
  * or section. Title matches outrank description matches; a title starting
- * with the query ranks first; built pages outrank planned ones.
+ * with the query ranks first.
  */
 export function searchIndex(
   index: readonly SearchEntry[],
@@ -104,9 +101,6 @@ export function searchIndex(
     }
     if (entry.title.toLowerCase().startsWith(phrase)) {
       score += 10;
-    }
-    if (entry.planned) {
-      score -= 3;
     }
     scored.push({ entry, score });
   }

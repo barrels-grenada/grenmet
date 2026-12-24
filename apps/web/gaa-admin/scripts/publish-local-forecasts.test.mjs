@@ -1,10 +1,15 @@
 const FORBIDDEN = /403/u;
 const TOKEN_REQUIRED = /ACCESS_TOKEN/u;
 const LOCAL_API = /local FastAPI/u;
+const TIDE_FIELD = /tide\d/iu;
+const CLOCK_TIME = /^\d\d:\d\d$/u;
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { publishLocalForecasts } from "./publish-local-forecasts.mjs";
+import {
+  localForecasts,
+  publishLocalForecasts,
+} from "./publish-local-forecasts.mjs";
 
 test("local publishing requires an authorized local API", async () => {
   await assert.rejects(
@@ -102,3 +107,15 @@ for (const scenario of [
     assert.equal(writes.length, 0);
   });
 }
+
+test("the reports carry their tides as typed text and no tide fields beside it", () => {
+  // With empty tide fields beside it the API empties the typed text.
+  for (const { kind, values } of localForecasts("2026-09-14")) {
+    assert.match(values.highTides, CLOCK_TIME, kind);
+    assert.deepEqual(
+      Object.keys(values).filter((key) => TIDE_FIELD.test(key)),
+      [],
+      kind
+    );
+  }
+});

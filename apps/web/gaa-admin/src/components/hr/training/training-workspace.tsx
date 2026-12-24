@@ -9,6 +9,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
+import { Pager } from "@/components/hr/pager";
 import { TrainingRecords } from "@/components/hr/training/training-records";
 
 export function TrainingWorkspace() {
@@ -117,31 +118,15 @@ export function TrainingWorkspace() {
               </li>
             ))}
           </ul>
-          <div className="flex items-center gap-3">
-            <Button
-              disabled={page <= 1}
-              onClick={() => {
-                setPage(page - 1);
-                setSelected(null);
-              }}
-              variant="outline"
-            >
-              Previous employees
-            </Button>
-            <span className="text-sm">
-              Page {page} of {Math.max(1, Math.ceil(query.data.count / 20))}
-            </span>
-            <Button
-              disabled={page * 20 >= query.data.count}
-              onClick={() => {
-                setPage(page + 1);
-                setSelected(null);
-              }}
-              variant="outline"
-            >
-              Next employees
-            </Button>
-          </div>
+          <Pager
+            count={query.data.count}
+            onPage={(next) => {
+              setPage(next);
+              setSelected(null);
+            }}
+            page={page}
+            what="employee"
+          />
         </div>
       )}
       {selected && organisationId && (

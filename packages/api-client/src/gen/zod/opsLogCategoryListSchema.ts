@@ -14,4 +14,9 @@ export const opsLogCategoryListSchema = z.object({
    * Data
    */
   data: z.array(opsLogCategoryPublicSchema),
+  /**
+   * Following
+   * Ids of the listed categories that you follow directly.
+   */
+  following: z.array(z.string()),
 });

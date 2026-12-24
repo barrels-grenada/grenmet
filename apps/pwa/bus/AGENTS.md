@@ -37,21 +37,22 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
 - **Taking back**: `undo` (the last stop) and `reopen` (an ended run) are run steps
   and also go through the outbox. The server allows them until `undoStopUntil` and
   `reopenUntil`, counted from the arrival, so a mark that still waits can always be
-  taken back. A check-in goes to `/me/check-in-undos` until its `undoUntil`.
+  taken back. Each names the mark it was made on by that mark's key (`corrects`), which
+  a waiting mark already has. A check-in goes to `/me/check-in-undos` until its `undoUntil`.
 - **Rider** (`use-rider.ts`, `rider-answer.ts`, `timetable.ts`, `next-bus.tsx`):
   `answerRider` joins the next-bus answer of one direction (fresh for 3 minutes)
   with the saved timetable (`GET /timetable/current` and `/catalogue`), which also
   gives what comes after the three buses of the answer. A cancelled bus never comes
   back from the timetable: the phone keeps the cancellations (`bus.kept.<id>.cancelled`)
   until a live answer for that stop and way replaces them. A newer timetable gives the
-  same bus another trip id, so `planOf` also matches route, shift and departure. "Home" needs no second stop: it is the outbound bus that
+  same bus another trip id, so `planOf` also matches route, shift and departure. A check-in keeps its run id (`runId`), and `cancellationOf` goes by that: two buses can leave together. "Home" needs no second stop: it is the outbound bus that
   calls at my stop.
 - **Me** (`me-tab.tsx`): weather warnings only. The notices route refuses the Bus
   sign-in, and that 401 would sign the person out, so Bus never calls it.
   What Me loads goes through the kit's `sideCall`, which never ends the session.
 - A check-in is "checked in" only with the server's own answer for that press
   (`madeAt`); a refused one is forgotten and shown as not accepted.
-- **My stop** (`use-my-stop.ts`): the choice counts on the phone at once and goes to
+- **My stop** (`use-my-stop.ts`): the picker offers stops where a bus to the airport calls. The choice counts on the phone at once and goes to
   `/me/saved-stop` as soon as it can. Without a new choice the account's stop wins.
 - **Without signal** (`public/sw.js`): the service worker keeps the page and its
   files, never an API answer. On in production builds only. The page is asked from

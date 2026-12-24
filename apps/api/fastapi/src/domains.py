@@ -439,6 +439,24 @@ def account_deletion_steps(
     return steps
 
 
+def personal_data_functions(
+    domains: Iterable[Domain] = DOMAINS,
+) -> list[tuple[str, Callable[..., Any]]]:
+    """Each domain's ``about`` function for the personal export, as
+    ``(domain name, function)`` in module order."""
+    found: list[tuple[str, Callable[..., Any]]] = []
+    for domain in domains:
+        if domain.personal_data is None:
+            continue
+        if not domain.personal_data.startswith(f"src.{domain.name}."):
+            raise ValueError(
+                f"personal data function {domain.personal_data!r} must live in "
+                f"src.{domain.name}"
+            )
+        found.append((domain.name, resolve_function(domain.personal_data)))
+    return found
+
+
 def worker_jobs(
     domains: Iterable[Domain] = DOMAINS,
 ) -> list[tuple[Callable[..., Any], WorkerJob]]:

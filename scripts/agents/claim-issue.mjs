@@ -304,6 +304,21 @@ function assertBeat({ every }, args) {
     throw new Error("--every must be 1 to 15 minutes");
 }
 
+function readFlags(options, rest) {
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--remote") options.remote = rest[++i];
+    else if (rest[i] === "--as") options.claimant = rest[++i];
+    else if (rest[i] === "--every") options.every = Number(rest[++i]);
+    else if (rest[i] === "--stale-hours")
+      options.staleHours = Number(rest[++i]);
+    else if (rest[i] === "--no-label") options.label = false;
+    else if (rest[i] === "--dry-run") options.dryRun = true;
+    else throw new Error(`Unknown argument: ${rest[i]}`);
+  }
+  if (!(options.staleHours >= 0))
+    throw new Error("--stale-hours must be a number of hours, 0 or more");
+}
+
 function parseArgs(argv) {
   const [command, ...tail] = argv;
   const takesIssue = command !== "sweep";
@@ -316,19 +331,7 @@ function parseArgs(argv) {
     remote: "origin",
     staleHours: DEFAULT_STALE_HOURS,
   };
-  for (let i = 0; i < rest.length; i++) {
-    if (rest[i] === "--remote") options.remote = rest[++i];
-    else if (rest[i] === "--as") options.claimant = rest[++i];
-    else if (rest[i] === "--stale-hours") {
-      options.staleHours = Number(rest[++i]);
-      if (!(options.staleHours >= 0))
-        throw new Error("--stale-hours must be a number of hours, 0 or more");
-    } else if (rest[i] === "--every") {
-      options.every = Number(rest[++i]);
-    } else if (rest[i] === "--no-label") options.label = false;
-    else if (rest[i] === "--dry-run") options.dryRun = true;
-    else throw new Error(`Unknown argument: ${rest[i]}`);
-  }
+  readFlags(options, rest);
   if (!["beat", "claim", "release", "sweep"].includes(command))
     throw new Error(
       "Usage: claim-issue.mjs claim|beat|release <issue> | sweep [options]"

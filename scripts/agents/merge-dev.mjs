@@ -324,7 +324,7 @@ function rebuildClient(root, preHead, done, runner) {
       message: `${done.message}, but the API client build failed: run pnpm install, then pnpm ${args.join(" ")}`,
     };
   }
-  return { code: 0, message: `${done.message}, rebuilt the API client` };
+  return { ...done, message: `${done.message}, rebuilt the API client` };
 }
 
 export function mergeDev({
@@ -365,7 +365,8 @@ export function mergeDev({
 
   if (merge.status === 0) {
     const done = finishCleanMerge(root, base, branchAdded, now);
-    return done.code === 0 ? rebuildClient(root, preHead, done, runner) : done;
+    // Two Alembic heads do not undo the merge, so the client is still behind.
+    return rebuildClient(root, preHead, done, runner);
   }
   if (unmerged.length === 0 && !resuming) {
     return {

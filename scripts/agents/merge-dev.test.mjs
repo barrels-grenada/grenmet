@@ -176,6 +176,24 @@ test("a merge that changes the API client builds it again", (t) => {
   assert.deepEqual(calls, ["pnpm --filter @barrelsgd/api-client run build"]);
 });
 
+test("the client is built again after a conflict, and when two heads remain", (t) => {
+  const work = clientChange(t);
+  write(work, GEN, "gen task\n");
+  commitAll(work, "task client");
+  const conflict = mergeDev({ cwd: work, runner: stubRunner([]) });
+  assert.equal(conflict.code, 0);
+  assert.match(conflict.message, RE_REBUILT);
+
+  const second = clientChange(t);
+  write(second, `${VERSIONS}/b.py`, migration("rev_b", "rev_a"));
+  write(second, `${VERSIONS}/c.py`, migration("rev_c", "rev_a"));
+  commitAll(second, "two heads");
+  const { r } = quiet(() => mergeDev({ cwd: second, runner: stubRunner([]) }));
+  assert.equal(r.code, 1);
+  assert.match(r.message, RE_TWO_HEADS);
+  assert.match(r.message, RE_REBUILT);
+});
+
 test("a failed client build is reported and keeps the merge", (t) => {
   const work = clientChange(t);
   const r = mergeDev({ cwd: work, runner: () => 1 });

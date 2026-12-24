@@ -11,7 +11,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import User
+from src.auth import shown_names
 from src.notifications import events
 from src.notifications import service as notification_service
 from src.notifications.events import EventDef
@@ -24,6 +24,10 @@ APPROVED = "stores.requisition_approved"
 REJECTED = "stores.requisition_rejected"
 PARTIALLY_DELIVERED = "stores.requisition_partially_delivered"
 DELIVERED = "stores.requisition_delivered"
+# Each can name who asked, in our words or in an organisation's own (``VARIABLES``).
+NAME_THE_REQUESTER = (SUBMITTED, APPROVED, REJECTED, PARTIALLY_DELIVERED, DELIVERED)
+# What a notice points to, with the requisition's id.
+ENTITY = "stores_requisition"
 
 VARIABLES = ("reference", "requester_name", "department")
 # Who can receive stores events (#2362): requesters need an employment record;
@@ -105,7 +109,9 @@ async def _notify(
     actor_id: uuid.UUID,
     dedupe_suffix: str = "",
 ) -> int:
-    requester = await session.get(User, req.requester_user_id)
+    # Read now, not from a loaded ``User``: the caller has waited for a deletion of the
+    # requester's account (``service._load``). Never an address or a part of one.
+    names = await shown_names.names_of(session, [req.requester_user_id])
     department = await session.get(Department, req.department_id)
     return await notification_service.notify(
         session,
@@ -114,11 +120,11 @@ async def _notify(
         recipients=recipients,
         context={
             "reference": reference,
-            "requester_name": requester.full_name if requester else "",
+            "requester_name": names.get(req.requester_user_id) or "A staff member",
             "department": department.name if department else req.department_id,
         },
         link_path=link_path,
-        entity_type="stores_requisition",
+        entity_type=ENTITY,
         entity_id=str(req.id),
         department_id=req.department_id,
         dedupe_key=f"{event_key}:{req.id}{dedupe_suffix}",

@@ -44,6 +44,7 @@ export { authAppPhoneCodeVerify } from "./authAppPhoneCodeVerify.js";
 export { authAppPhoneLinkStart } from "./authAppPhoneLinkStart.js";
 export { authAppPhoneLinkVerify } from "./authAppPhoneLinkVerify.js";
 export { authBrowserSession } from "./authBrowserSession.js";
+export { authCheckDeletedAccounts } from "./authCheckDeletedAccounts.js";
 export { authChooseMyUsername } from "./authChooseMyUsername.js";
 export { authConfirmActivation } from "./authConfirmActivation.js";
 export { authConfirmIdentityMe } from "./authConfirmIdentityMe.js";

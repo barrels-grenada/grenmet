@@ -197,6 +197,10 @@ async def send_message(
     thread = await _participant_thread(db, user, thread_id)
     if not await _can_send(db, thread, user):
         raise EventsForbidden("You can't message in this conversation")
+    # Words that arrive while the account is deleted are refused, not kept.
+    from src.organisations import grants
+
+    await grants.refuse_deleted_account(db, user.id)
     await get_or_create_profile(db, user)
     message = Message(thread_id=thread.id, author_id=user.id, body=body.body.strip())
     db.add(message)

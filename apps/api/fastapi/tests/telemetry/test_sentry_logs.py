@@ -136,6 +136,8 @@ def test_a_real_warning_reaches_the_transport_scrubbed_and_info_does_not():
                 if item.type == "log":
                     sent.extend(item.payload.json["items"])
 
+    scope = sentry_sdk.get_global_scope()
+    client_before = scope.client
     sentry_sdk.init(
         dsn="https://key@o0.ingest.sentry.io/0",
         transport=Capture,
@@ -148,7 +150,10 @@ def test_a_real_warning_reaches_the_transport_scrubbed_and_info_does_not():
         logger.warning("Invite for %s failed after %d tries", "pat@example.com", 3)
         sentry_sdk.flush()
     finally:
-        sentry_sdk.init()  # back to a client without a DSN
+        sentry_sdk.get_client().close()
+        # Another init() would leave a client whose integrations add headers to the
+        # requests of later tests.
+        scope.set_client(client_before)
     bodies = [item["body"] for item in sent]
     assert bodies == ["Invite for <text> failed after 3 tries"]
     assert "pat@example.com" not in json.dumps(sent)

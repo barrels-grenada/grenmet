@@ -151,7 +151,13 @@ export function AviationDraft({
   } | null>(null);
   const followed = useFollowedTimes(kind);
   const now = new Date();
-  const stated = timesFromMessage(kind, form.message, now);
+  // A saved draft states its month in its own times, a new one lies near today.
+  const own = kind === "TAF" ? form.issued_at : form.observed_at;
+  const stated = timesFromMessage(
+    kind,
+    form.message,
+    own ? new Date(`${own}Z`) : now
+  );
   const draftKey = JSON.stringify({ kind, station, form });
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
   let draftState = "New draft";

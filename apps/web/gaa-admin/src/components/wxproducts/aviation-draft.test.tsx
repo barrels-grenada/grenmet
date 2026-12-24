@@ -230,6 +230,7 @@ it("opens on the message type its link asks for, METAR otherwise", () => {
 
 const OBSERVED = "Observation time (UTC)";
 const FROM_MESSAGE = /Read from the message/u;
+const OTHER_TIME = /The message says/u;
 const AGED = /This observation is \d+ days old/u;
 
 it("reads the times from a new message and says so, until a person changes one", () => {
@@ -321,4 +322,42 @@ it("gives a loaded draft no new time while its text is edited", async () => {
   );
   typeMessage("METAR TGPY 101200Z=");
   expect(screen.getByLabelText(OBSERVED)).toHaveValue("");
+});
+
+it("leaves a time empty that a person emptied, until the draft is discarded", async () => {
+  vi.setSystemTime(new Date("2026-12-24T11:55:00Z"));
+  render(<AviationDraft />);
+  typeMessage("METAR TGPY 241100Z=");
+  fireEvent.change(screen.getByLabelText(OBSERVED), { target: { value: "" } });
+  typeMessage("METAR TGPY 241200Z=");
+  expect(screen.getByLabelText(OBSERVED)).toHaveValue("");
+  fireEvent.click(screen.getByText("Discard unsaved changes"));
+  fireEvent.click(await screen.findByText("Discard changes"));
+  typeMessage("METAR TGPY 241200Z=");
+  expect(screen.getByLabelText(OBSERVED)).toHaveValue("2026-12-24T12:00");
+});
+
+it("finds no difference in a saved TAF that ended with its month", async () => {
+  const taf = {
+    ...saved,
+    issued_at: "2026-11-29T22:00:00Z",
+    kind: "TAF",
+    message: "TAF TGPY 292200Z 3000/3024 09012KT 9999 SCT020=",
+    observed_at: null,
+    valid_from: "2026-11-30T00:00:00Z",
+    valid_to: "2026-12-01T00:00:00Z",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => json({ drafts: [taf] }))
+  );
+  render(<AviationDraft initialKind="TAF" />);
+  fireEvent.click(screen.getByText("Load saved drafts"));
+  fireEvent.click(
+    await screen.findByText(`Revision 1 · ${taf.updated_at} · Forecaster`)
+  );
+  expect(screen.getByLabelText("Validity end (UTC)")).toHaveValue(
+    "2026-12-01T00:00"
+  );
+  expect(screen.queryByText(OTHER_TIME)).toBeNull();
 });

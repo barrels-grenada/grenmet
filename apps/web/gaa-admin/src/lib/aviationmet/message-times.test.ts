@@ -130,6 +130,17 @@ describe("timeWarning", () => {
     );
   });
 
+  it("tells when an issue time or validity start is too far ahead", () => {
+    expect(say("issued_at", "2026-12-24T16:00")).toBeNull();
+    expect(say("issued_at", "2026-12-24T22:00")).toBe(
+      "This issue time is 10 hours ahead."
+    );
+    expect(say("valid_from", "2026-12-24T18:00")).toBeNull();
+    expect(say("valid_from", "2027-01-24T12:00")).toBe(
+      "This validity start is 31 days ahead."
+    );
+  });
+
   it("tells when the message states another time, whatever the month", () => {
     const stated = { observed_at: "2026-12-24T11:00" };
     expect(say("observed_at", "2026-12-24T11:30", stated)).toBe(

@@ -113,6 +113,7 @@ export function timesFromMessage(
 const LABELS = {
   issued_at: "This issue time",
   observed_at: "This observation",
+  valid_from: "This validity start",
 } as const;
 
 function ago(ms: number): string {
@@ -123,7 +124,7 @@ function ago(ms: number): string {
 
 /**
  * What a person must not miss about one time: an observation or issue that is
- * old, an observation ahead of the clock, a TAF that has ended, or a time that
+ * old, a time too far ahead of the clock, a TAF that has ended, or a time that
  * is not the one the message states. Null when there is nothing to say.
  */
 export function timeWarning(
@@ -142,6 +143,12 @@ export function timeWarning(
   const age = now.getTime() - time;
   if (key === "observed_at" && -age > SOON_MS) {
     return `${LABELS[key]} is ahead of the time now.`;
+  }
+  if (
+    (key === "issued_at" && -age > ISSUE_AHEAD_MS) ||
+    (key === "valid_from" && -age > LONGEST_TAF_MS)
+  ) {
+    return `${LABELS[key]} is ${ago(-age)} ahead.`;
   }
   if (key === "valid_to" && age >= 0) return "This TAF has ended.";
   if (

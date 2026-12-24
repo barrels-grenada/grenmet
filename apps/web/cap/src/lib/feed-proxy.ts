@@ -8,10 +8,18 @@ import { reportError } from "@/lib/report-error";
 
 const FEED_TIMEOUT_MS = 8000;
 
-// Fresh for 30 s at the edge, then served stale while it refreshes, and for a
-// day if the origin is down (a stale feed beats a missing one).
-const FEED_CACHE =
-  "public, max-age=0, s-maxage=30, stale-while-revalidate=120, stale-if-error=86400";
+/**
+ * The API decides how long a feed may be kept: it knows when the first warning in it
+ * ends (src/cap/edge_cache.py). `Age` goes along, so a copy that is already old is not
+ * taken for a new one.
+ */
+function keptAsTheApiSays(upstream: Response): Record<string, string> {
+  const age = upstream.headers.get("age");
+  return {
+    "Cache-Control": upstream.headers.get("cache-control") ?? "no-store",
+    ...(age ? { Age: age } : {}),
+  };
+}
 
 export async function proxyFeed(
   path: string,
@@ -24,7 +32,8 @@ export async function proxyFeed(
     });
     if (upstream.status === 404) {
       return new Response("Not found", {
-        headers: { "Cache-Control": "public, s-maxage=30" },
+        // A warning published a moment later must open at once.
+        headers: { "Cache-Control": "no-store" },
         status: 404,
       });
     }
@@ -34,7 +43,7 @@ export async function proxyFeed(
     return new Response(await upstream.text(), {
       headers: {
         "Access-Control-Allow-Origin": "*",
-        "Cache-Control": FEED_CACHE,
+        ...keptAsTheApiSays(upstream),
         "Content-Type": contentType,
       },
     });

@@ -25,7 +25,7 @@ Rules run in order and a later match wins, so the five rules are:
   5. the reviewed storm exception (owner decision 2026-11-15): signed-out GET
      requests for the public weather feeds in STORM_PATHS may be cached again,
      only when the origin's Cache-Control says so (each handler sends
-     s-maxage=60 or less); never with a session cookie, an Authorization header
+     a minute or less); never with a session cookie, an Authorization header
      or an Origin header (cross-origin calls get per-origin CORS headers), except the flight board,
      which is cached per Origin (the default cache key includes Origin; the API sends Vary: Origin).
 Runbooks: docs/operations/cloudflare-proxy.md, docs/operations/cloudflare-storm-cache.md.
@@ -65,8 +65,8 @@ STATIC_EXTENSIONS = (
 # weather feeds that Cloudflare may serve for about a minute. Each entry is
 # (host prefix, exact paths, path prefixes). Every route under these paths is a
 # signed-out GET with no per-user content. The origin opts each response in with
-# s-maxage of 60 seconds or less (apps/web/gms/src/lib/storm-cache.ts,
-# apps/api/fastapi/src/cap/router.py, apps/api/fastapi/src/wxwatch/public_router.py);
+# max-age of 60 seconds or less (apps/web/gms/src/lib/storm-cache.ts,
+# apps/api/fastapi/src/cap/edge_cache.py, apps/api/fastapi/src/wxwatch/public_router.py);
 # a response without Cache-Control, an error or a no-store answer is never stored.
 STORM_PATHS = (
     # Feeds only, never HTML pages: Next.js serves an RSC payload and an HTML page at
@@ -175,7 +175,7 @@ def rules(environment):
             "action": "set_cache_settings",
             "action_parameters": {
                 "cache": True,
-                # The origin's s-maxage (60 s or less) is the edge time; no header, no cache.
+                # The origin's max-age (60 s or less) is the edge time; no header, no cache.
                 "edge_ttl": {"mode": "bypass_by_default"},
                 "browser_ttl": {"mode": "bypass_by_default"},
                 # Only the flight board is ever stored with an Origin. The default cache

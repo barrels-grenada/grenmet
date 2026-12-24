@@ -18,7 +18,8 @@ warning.
 
 `cap.barrels.gd` is a public, edge-cached host: its pages send
 `s-maxage=60, stale-if-error=86400` so Cloudflare can serve the last good page
-while the origin is down.
+while the origin is down. (Changed 24 December 2026: the pages now send `public, no-cache`;
+see the [storm cache runbook](../operations/cloudflare-storm-cache.md).)
 
 ## Evidence
 

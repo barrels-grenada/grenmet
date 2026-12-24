@@ -1,38 +1,63 @@
 # Cloudflare storm cache runbook (GMS public site)
 
-**Status:** Active runbook. The rules are scripted in `scripts/production/cloudflare-cache-rules.py` and were applied with the other cache rules (see the [proxy runbook](cloudflare-proxy.md) status); differences between the live zone and the script are tracked in #2941  
+**Status:** Active runbook. The rules are scripted in `scripts/production/cloudflare-cache-rules.py` and were applied with the other cache rules (see the [proxy runbook](cloudflare-proxy.md) status); differences between the live zone and the script are tracked in #2941. The outage copy has **no recorded drill** yet: until one passes, treat it as unproven  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-24  
 
-Goal: during a storm or an origin outage, people still get the last good alerts,
-CAP feeds and satellite images. Cloudflare serves a stale copy when the origin
-(Next.js on the server, FastAPI, database) is down. Free plan features only.
+Goal: during a storm many people read the site at once, and during an outage they
+still get the last good CAP feeds and satellite images. Free plan features only.
 
 **Owner decision (2026-11-15):** during storms Cloudflare may cache public,
 same-for-everyone weather feeds for about a minute (alerts, satellite), and
 static assets longer; never anything signed-in, personal, or that changes data.
 This resolves decision 2 of the [Cloudflare proxy runbook](cloudflare-proxy.md).
 
+## Rules for a kept copy
+
+1. A new, changed or cancelled warning is readable within **15 seconds**.
+2. A copy served during an outage says when it was written, and never holds a warning
+   that is over.
+3. A copy without a warning is not served during an outage: it would read as an all-clear.
+4. Nothing a signed-in person sees is kept or shared.
+
+| Who keeps it | How long | Where |
+| --- | --- | --- |
+| API (Redis) | 5 s; publishing and cancelling drop it at once | `PUBLIC_FEED_TTL_SECONDS`, `src/cap/cache.py` |
+| Cloudflare, feeds | 10 s, less when a warning ends sooner | `src/cap/edge_cache.py` |
+| Weather site, for all its visitors | 8 s, good answers only | `apps/web/gms/src/lib/shared-read.ts` |
+
+The two last ones are never behind each other, so 5 + 10 seconds is the longest. Tests
+fail when a sum passes 15. A warning that ends by time alone can stay for the same few
+seconds. The first two rows are in `apps/api/fastapi`.
+
 ## What the origin sends
 
-Sources of truth: `apps/web/gms/src/lib/storm-cache.ts` (weather site),
-`apps/api/fastapi/src/cap/router.py` (`PUBLIC_FEED_CACHE`) and
-`apps/api/fastapi/src/wxwatch/public_router.py`. Every header below keeps the
-edge copy for at most 60 seconds (`s-maxage`); tests fail if one grows.
+`stale-if-error` is the outage copy. Cloudflare ignores it, and
+`stale-while-revalidate`, when the same header holds `s-maxage`, `must-revalidate`,
+`proxy-revalidate` or `no-cache`
+([Cloudflare: revalidation](https://developers.cloudflare.com/cache/concepts/revalidation/#directives-that-disable-stale-while-revalidate)).
+Until 24 December 2026 every header here had `s-maxage`, so there was no outage copy.
+**Never add `s-maxage` to a header in this table.** With `max-age` alone the browser
+follows the same time, counted from when Cloudflare got the copy (`Age`).
 
 | Host | Path (GET) | Cache-Control |
 | --- | --- | --- |
-| weather | `/alerts` and `/alerts/*` (pages) | origin header only; **not cached by Cloudflare** (the storm rule covers feeds, not HTML pages: Next.js serves an RSC payload and an HTML page at the same URL and Cloudflare ignores `Vary`) |
-| weather | `/api/alerts/rss`, `/api/alerts/geojson` (CAP feed proxies) | same; errors are `no-store` |
-| weather | `/api/satellite/{id}` (GOES image proxy) | same; errors are `no-store` |
-| api | `/api/cap/latest-active`, `/alerts`, `/past`, `/alerts/{identifier}`, `/alerts.geojson`, `/active-map`, `/rss.xml`, `/{identifier}.xml` | `public, max-age=0, s-maxage=60, stale-if-error=86400` |
-| api | `/api/cap/warnings`, `/api/cap/alerts/{identifier}/attachments/{kind}` (60-second signed redirect) | `no-store`: never cached |
-| api | `/api/v1/wxwatch/public/latest` | `public, max-age=60, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400` |
-| api | `/api/v1/wxwatch/public/images/{id}` | `public, max-age=3600, s-maxage=60, stale-if-error=86400` (signed redirect: `public, max-age=30`) |
+| api | `/api/cap/rss.xml`, `/alerts.geojson`, `/active-map` | with a warning: `public, max-age=10, stale-if-error=<seconds until the first warning in it ends, a day at most>`; without: `public, max-age=10, stale-if-error=0`. The body says when it was written (RSS `description` and `lastBuildDate`, GeoJSON `generated_at`) |
+| api | `/api/cap/latest-active`, `/alerts`, `/past`, `/alerts/{identifier}` | `public, max-age=10, stale-if-error=0`: no time inside, so no outage copy |
+| api | `/api/cap/{identifier}.xml`, `/event-icons` | `public, max-age=10, stale-if-error=86400`: one message never changes and carries its own times |
+| api | `/api/cap/warnings`, `/api/cap/alerts/{identifier}/attachments/{kind}` (60-second signed redirect) | `no-store` |
+| weather | `/api/alerts/rss`, `/api/alerts/geojson` (CAP feed proxies) | what the API says; errors are `no-store` |
+| weather | `/api/satellite/{id}` (GOES image proxy) | `public, max-age=60, stale-while-revalidate=60, stale-if-error=86400`; errors are `no-store` |
+| weather | `/alerts` and `/alerts/*` (pages) | `private, no-store`, so the browser can't bring back a cancelled warning. Cloudflare caches no HTML page either: Next.js serves an RSC payload and an HTML page at the same URL and Cloudflare ignores `Vary` |
+| weather | `/api/alerts/version` (what an open page asks) | `no-store` |
+| cap | public pages | `public, no-cache`; the server shows its own last good answer with its time (`src/lib/feed-client.ts`). Cloudflare caches nothing on this host |
+| cap | `/feeds/*` | what the API says |
+| api | `/api/v1/wxwatch/public/latest` | `public, max-age=60, stale-while-revalidate=60, stale-if-error=86400`; each picture has its `observed_at` |
+| api | `/api/v1/wxwatch/public/images/{id}` | `public, max-age=60, stale-if-error=86400` (signed redirect: `no-store`) |
 
-Errors (404, 5xx) carry no cacheable header (or `no-store`), so a bad response
-is not stored. `stale-if-error` lets Cloudflare keep serving the last good copy
-for up to a day, but only while the origin is failing.
+The flight board (`/api/v1/flights/board`) still sends `s-maxage` with
+`stale-while-revalidate`, so its background refresh does not work either. It is not
+part of the storm set.
 
 ## Cloudflare settings
 
@@ -49,31 +74,52 @@ these requests eligible for cache:
   `payload-token`), an `Authorization` header or an `Origin` header.
 
 Edge and browser TTL are "use cache-control header if present, bypass cache if
-not", so the origin headers above set the minute and anything unmarked is never
+not", so the origin headers above set the time and anything unmarked is never
 stored. Not cached: `/api/alerts/push` and `/api/alerts/subscribe` (sign-ups),
 everything else under `/api/`, every other host, and router aliases such as
 `api.weather.gd` (the rule names this environment's hosts only).
 
-1. **Always Online / serve stale**: Cloudflare honours `stale-if-error` and
-   `stale-while-revalidate` from the origin on cached responses. Also enable
-   *Always Online* (Caching > Configuration) as a backstop for pages the origin
-   never marked cacheable.
-2. After applying, check a path twice on production (staging sits behind Cloudflare Access and
-   may not cache like production):
-   `curl -sI https://weather.barrels.gd/api/alerts/rss | grep -i 'cf-cache-status\|cache-control'`.
+1. **Always Online stays off** (Caching > Configuration). While it is on, Cloudflare
+   ignores `stale-if-error` and `stale-while-revalidate`
+   ([Cloudflare: cache-control](https://developers.cloudflare.com/cache/concepts/cache-control/)).
+   It would also show pages from the Internet Archive, without a word on expired warnings.
+   This runbook advised the opposite before 24 December 2026, so check the live setting.
+2. **"Serve stale content while revalidating"** in the storm rule must not be switched
+   off, or satellite pictures wait for the origin.
+3. After applying, check a path twice within ten seconds on production (staging sits
+   behind Cloudflare Access and may not cache like production):
+   `curl -sI https://weather.barrels.gd/api/alerts/rss | grep -i 'cf-cache-status\|cache-control\|^age'`.
    Expect `MISS` then `HIT`, and `BYPASS` or `DYNAMIC` with
    `-H 'Cookie: weather_session=probe'`.
 
 ## Outage drill (5 minutes)
 
-1. Load `/api/alerts/rss`, `/api/alerts/geojson` and a satellite image so they are cached.
-2. Stop the web container (or block the origin). Reload the same paths: they still answer from Cloudflare (`cf-cache-status: STALE` or `HIT`).
-3. Start the origin again; the next request refreshes the copy within a minute.
+Only this proves the outage copy. Do it with a warning in effect (an Exercise is not in
+the feeds), or expect the feeds to fail, as rule 3 says. Write the date and the result here.
 
-A cached alerts page can be up to `s-maxage` (60 s) old, plus up to another
-minute while Cloudflare refreshes it in the background (`stale-while-revalidate=60`).
-A cancelled alert may still show for that short window and for as long as the
-origin is down. That is why every page also carries its own time and source line.
+1. Load `/api/alerts/rss`, `/api/alerts/geojson` and a satellite image so they are cached.
+   The copy is kept per Cloudflare location, so use the same connection throughout.
+2. Stop the web container (or block the origin). Wait 15 seconds. Reload the same paths:
+   they still answer, with `cf-cache-status: STALE` and a growing `Age`, and the feed says
+   when it was written.
+3. Load an HTML page: it fails. Pages have no outage copy.
+4. Look at a weather page that was open before step 2: within about a minute it says that it
+   has stopped updating, and since when.
+5. Start the origin again. The next request after ten seconds is a new copy, and the open
+   page updates by itself.
+
+| Date | Result |
+| --- | --- |
+| none yet | |
+
+## An open page
+
+`KeepCurrent` (`apps/web/gms/src/components/keep-current.tsx`) asks
+`/api/alerts/version` every 15 to 18 seconds while the page is visible, and reads the page
+again when the warnings changed, or every two to two and a half minutes. So a warning
+reaches a page that is already open within about half a minute; a page opened or reloaded
+shows it within 15 seconds. Without an answer for 45 seconds the page says that it has
+stopped updating, since when, and whether a warning on it has started or ended since.
 
 ## Static last-known-good snapshot (no origin needed)
 

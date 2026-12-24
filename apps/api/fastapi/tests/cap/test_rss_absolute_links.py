@@ -10,6 +10,7 @@ from defusedxml import ElementTree as DefusedET
 from src.cap import router
 from src.cap.models import CapMessageType
 from src.cap.schemas import CapInfoPublic
+from src.utils.datetime import utc_now
 
 
 def _info(sequence: int = 0, **changes: str) -> CapInfoPublic:
@@ -51,7 +52,8 @@ def test_rss_channel_and_item_links_are_absolute(
 ) -> None:
     monkeypatch.setattr(router.settings, "API_BASE_URL", "https://api.example.test/")
     xml = router._rss_xml(
-        [_alert("CAP-1", None), _alert("CAP-2", "/api/cap/CAP-2.xml")]
+        [_alert("CAP-1", None), _alert("CAP-2", "/api/cap/CAP-2.xml")],
+        written=utc_now(),
     )
 
     channel_link, item_links = _channel_links(xml)
@@ -66,7 +68,9 @@ def test_rss_keeps_an_absolute_xml_url_as_it_is(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(router.settings, "API_BASE_URL", "https://api.example.test")
-    xml = router._rss_xml([_alert("CAP-3", "https://cdn.example.test/CAP-3.xml")])
+    xml = router._rss_xml(
+        [_alert("CAP-3", "https://cdn.example.test/CAP-3.xml")], written=utc_now()
+    )
     _, item_links = _channel_links(xml)
     assert item_links == ["https://cdn.example.test/CAP-3.xml"]
 
@@ -78,7 +82,9 @@ def test_rss_item_date_has_the_rss_format_and_a_zone(stored: bool) -> None:
     sent = datetime(2026, 12, 23, 11, 24, 28, tzinfo=UTC)
     alert = _alert("CAP-6", None)
     alert.sent = sent.replace(tzinfo=None) if stored else sent
-    channel = DefusedET.fromstring(router._rss_xml([alert])).find("channel")
+    channel = DefusedET.fromstring(router._rss_xml([alert], written=utc_now())).find(
+        "channel"
+    )
     assert channel is not None
     assert channel.findtext("item/pubDate") == "Wed, 23 Dec 2026 11:24:28 GMT"
 
@@ -89,7 +95,9 @@ def test_rss_item_has_the_title_of_the_most_severe_block() -> None:
         _info(severity="Moderate"),
         _info(1, severity="Extreme", headline="Red heavy rain warning"),
     ]
-    channel = DefusedET.fromstring(router._rss_xml([alert])).find("channel")
+    channel = DefusedET.fromstring(router._rss_xml([alert], written=utc_now())).find(
+        "channel"
+    )
     assert channel is not None
     assert channel.findtext("item/title") == "Red heavy rain warning"
 
@@ -108,7 +116,9 @@ def test_rss_item_says_when_it_starts_and_that_other_areas_have_their_own_level(
 
     def text(*infos: CapInfoPublic) -> str:
         alert.info = list(infos)
-        channel = DefusedET.fromstring(router._rss_xml([alert])).find("channel")
+        channel = DefusedET.fromstring(
+            router._rss_xml([alert], written=utc_now())
+        ).find("channel")
         assert channel is not None
         return channel.findtext("item/description") or ""
 

@@ -1,7 +1,6 @@
 """What the wxwatch module adds to the app (ADR-0031 manifest).
 
-Routers only so far (#2873): any models and registrations are still
-wired in ``src/database.py``.
+Its models and other registrations are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
@@ -17,6 +16,8 @@ DOMAIN = Domain(
         Mount("wxwatch.receiver_alerts", "src.wxwatch.ingestion:receiver_router"),
         Mount("wxwatch.weather_images", "src.wxwatch.image_router:router"),
     ),
+    # The archive as ``nhc`` and ``wxproducts`` use it (#2873).
+    registrations=("src.wxwatch.archive_provider",),
     jobs=(
         # NHC job failures every 5 minutes; the 1-hour window stops repeat messages.
         WorkerJob(

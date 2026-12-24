@@ -130,7 +130,10 @@ TAF_TRANSITIONS: dict[str, frozenset[str]] = {
     TafStatus.DRAFT.value: frozenset(
         {TafStatus.CHECKED.value, TafStatus.DISCARDED.value}
     ),
-    TafStatus.CHECKED.value: frozenset({TafStatus.ISSUED.value}),
+    # Discarded only once it can no longer be issued (``service_taf.discard_taf``).
+    TafStatus.CHECKED.value: frozenset(
+        {TafStatus.ISSUED.value, TafStatus.DISCARDED.value}
+    ),
     TafStatus.ISSUED.value: frozenset(
         {TafStatus.CANCELLED.value, TafStatus.SUPERSEDED.value}
     ),
@@ -145,7 +148,7 @@ _TAF_REFUSALS: dict[TafStatus, str] = {
     TafStatus.ISSUED: "Only a checked TAF can be issued",
     TafStatus.CANCELLED: "Only an issued TAF can be cancelled",
     TafStatus.SUPERSEDED: "Only an issued TAF can be superseded",
-    TafStatus.DISCARDED: "Only a draft TAF can be discarded",
+    TafStatus.DISCARDED: "A TAF that was issued or set aside cannot be discarded",
 }
 
 
@@ -215,7 +218,7 @@ def supersede_taf(taf: Taf) -> None:
 
 
 def discard_taf(taf: Taf, *, actor_id: uuid.UUID) -> None:
-    """Set a draft aside. Only its drafter may, as only its drafter may edit it."""
+    """Set a TAF aside. Only its drafter may, as only its drafter may edit it."""
     _require_taf_move(taf, TafStatus.DISCARDED)
     if actor_id != taf.drafted_by:
         raise SecondPersonError("Only the person who drafted a TAF can discard it")

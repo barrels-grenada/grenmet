@@ -24592,7 +24592,7 @@
           "hr"
         ],
         "summary": "Update my HR profile",
-        "description": "Update the current user's HR profile (identity, address, preferences). `profile.phone`: a Grenadian local form (for example 440 1234 or +1 473 440 1234) or a valid E.164 number is saved to the person's Barrels account number, the one Account shows, and is normalised to E.164. Any other text is accepted and kept as typed, not refused, and is shown in place of the account number until a number is saved. Blank removes the number. `identity.phone` shows that value. The GMS portal keeps sending `profile.phone`. #2732.",
+        "description": "Update the current user's HR profile (identity, address, preferences). `profile.phone`: a Grenadian local form (for example 440 1234 or +1 473 440 1234) or a valid E.164 number is saved to the person's Barrels account number, the one Account shows, and is normalised to E.164. Any other text is accepted and kept as typed, not refused, and is shown only while the account has no number. Blank removes the number. `identity.phone` shows that value. #2732.",
         "operationId": "hrUpdateHrProfileMe",
         "requestBody": {
           "content": {
@@ -107987,7 +107987,7 @@
           "aviationmet"
         ],
         "summary": "Read a TAF",
-        "description": "The TAF with its rendered text, authorship and lead time.",
+        "description": "The TAF with its rendered text, authorship and lead time. The TAF in force also carries `report_check`: how it compares with the newest METAR or SPECI, by the limits at which ICAO amends a TAF.",
         "operationId": "aviationmetGetTaf",
         "security": [
           {
@@ -108827,7 +108827,7 @@
           "aviationmet"
         ],
         "summary": "Discard a draft TAF",
-        "description": "Sets a draft aside; the record is kept as `discarded`. Only its drafter may (403), and only while it is a draft (409).",
+        "description": "Sets a draft aside; the record is kept as `discarded`. Only its drafter may (403), and only while it is a draft (409), or a checked amendment that can no longer be issued (`overtaken`).",
         "operationId": "aviationmetDiscardTaf",
         "security": [
           {
@@ -177622,6 +177622,17 @@
             "title": "Findings",
             "description": "What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
           },
+          "report_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafReportCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force."
+          },
           "place": {
             "anyOf": [
               {
@@ -177702,6 +177713,11 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "overtaken": {
+            "type": "boolean",
+            "title": "Overtaken",
+            "description": "A draft or checked amendment that can no longer be issued: the TAF it amends was replaced or cancelled, has ended, or a later one has begun. Its drafter can discard it, also after the check."
+          },
           "changes_taken_in_at": {
             "anyOf": [
               {
@@ -177713,7 +177729,7 @@
               }
             ],
             "title": "Changes Taken In At",
-            "description": "For an open amendment: BECMG and FM changes that were complete at this time went into its base forecast, so the forecaster should check that. Null: none did, or the TAF is not an open amendment."
+            "description": "For an open amendment: BECMG and FM changes that were complete at this time went into its base forecast, and groups that an FM ended were left out, so the forecaster should check both. Null: neither happened, or the TAF is not an open amendment."
           }
         },
         "type": "object",
@@ -177731,6 +177747,7 @@
           "revision",
           "text",
           "findings",
+          "report_check",
           "place",
           "drafted_by",
           "checked_by",
@@ -177739,9 +177756,33 @@
           "issued_at",
           "lead_time_minutes",
           "created_at",
+          "overtaken",
           "changes_taken_in_at"
         ],
         "title": "TafDetail"
+      },
+      "TafDifference": {
+        "properties": {
+          "element": {
+            "$ref": "#/components/schemas/TafDifferencePropertiesElementEnum"
+          },
+          "forecast": {
+            "type": "string",
+            "title": "Forecast"
+          },
+          "observed": {
+            "type": "string",
+            "title": "Observed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "forecast",
+          "observed"
+        ],
+        "title": "TafDifference",
+        "description": "One element that is off by a limit at which ICAO amends a TAF."
       },
       "TafEventScore": {
         "properties": {
@@ -178390,6 +178431,17 @@
             "title": "Findings",
             "description": "What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
           },
+          "report_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafReportCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force."
+          },
           "place": {
             "anyOf": [
               {
@@ -178486,6 +178538,7 @@
           "revision",
           "text",
           "findings",
+          "report_check",
           "place",
           "drafted_by",
           "checked_by",
@@ -178496,6 +178549,57 @@
           "created_at"
         ],
         "title": "TafPublic"
+      },
+      "TafReportCheck": {
+        "properties": {
+          "report": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/TafDifference"
+            },
+            "type": "array",
+            "title": "Differences"
+          },
+          "not_compared": {
+            "items": {
+              "$ref": "#/components/schemas/TafDifferencePropertiesElementEnum"
+            },
+            "type": "array",
+            "title": "Not Compared",
+            "description": "Elements that the report or the TAF does not say enough about. The TAF agrees with the report only when this and `differences` are both empty."
+          }
+        },
+        "type": "object",
+        "required": [
+          "report",
+          "observed_at",
+          "differences",
+          "not_compared"
+        ],
+        "title": "TafReportCheck",
+        "description": "The TAF in force against the newest METAR or SPECI of the last 90 minutes."
       },
       "TafScore": {
         "properties": {
@@ -191209,6 +191313,15 @@
         "enum": [
           "cleaner",
           "public"
+        ]
+      },
+      "TafDifferencePropertiesElementEnum": {
+        "type": "string",
+        "enum": [
+          "wind",
+          "visibility",
+          "weather",
+          "cloud"
         ]
       },
       "TafSkillPropertiesElementEnum": {

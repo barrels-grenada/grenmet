@@ -1,12 +1,13 @@
-# Known schema-health exceptions (tests/test_schema_health.py, #2196).
+# Known exceptions of the schema checks (schema_checks.py, #2196).
 # Format: check | database | identifier | reason   (one per line; the reason is required).
 # A finding not listed here fails the test; a line that matches nothing also fails.
 # Fix the schema and delete the line; never add a line to silence a new problem.
+# A reason that names a "follow-up migration" is a debt: the database report lists it.
+# Any other reason is a decision: the report only counts it.
 
 duplicate_index | main | hr.attendance_record:hr_attendance_record_roster_assignment_id_idx,uq_hr_attendance_assignment | overlaps a unique constraint or index on the same columns; drop one in a follow-up migration (#2196)
 duplicate_index | main | public.model_guidance_run:ix_model_guidance_run_model_time,uq_model_guidance_run | overlaps a unique constraint or index on the same columns; drop one in a follow-up migration (#2196)
 extension_in_public | main | btree_gist | installed in public by an early migration; moving it needs a planned migration (#2196)
-unindexed_foreign_key | eregister | public.register_observations:register_observations_supersedes_id_fkey | covered by register_observations_supersedes_idx (0004), a partial index on supersedes_id IS NOT NULL that the foreign key lookup (supersedes_id = $1) can use; the check only counts full indexes
 unindexed_foreign_key | janitorial | public.area_bundle_refs:area_bundle_refs_bundle_id_fkey | missing index, to be added in a follow-up migration (#2196)
 unindexed_foreign_key | janitorial | public.building_grants:building_grants_building_id_fkey | missing index, to be added in a follow-up migration (#2196)
 unindexed_foreign_key | janitorial | public.buildings:buildings_site_id_fkey | missing index, to be added in a follow-up migration (#2196)
@@ -104,7 +105,6 @@ unindexed_foreign_key | main | hr.public_holiday:public_holiday_created_by_user_
 unindexed_foreign_key | main | hr.roster_assignment:roster_assignment_shift_code_fkey | missing index, to be added in a follow-up migration (#2196)
 unindexed_foreign_key | main | hr.roster_import_job:roster_import_job_roster_period_id_fkey | missing index, to be added in a follow-up migration (#2196)
 unindexed_foreign_key | main | hr.roster_revision:roster_revision_changed_by_user_id_fkey | missing index, to be added in a follow-up migration (#2196)
-unindexed_foreign_key | main | hr.roster_rule_set:roster_rule_set_department_id_fkey | missing index, to be added in a follow-up migration (#2196)
 unindexed_foreign_key | main | hr.roster_rule_set:roster_rule_set_updated_by_user_id_fkey | missing index, to be added in a follow-up migration (#2196)
 unindexed_foreign_key | main | hr.shift_swap_request:shift_swap_request_workflow_instance_id_fkey | missing index, to be added in a follow-up migration (#2196)
 unindexed_foreign_key | main | hr.signed_document:fk_hr_signed_document_supersedes | missing index, to be added in a follow-up migration (#2196)
@@ -201,3 +201,30 @@ unindexed_foreign_key | wxwatch | public.archive_products:archive_products_sourc
 unindexed_foreign_key | wxwatch | public.archive_replicas:archive_replicas_asset_id_fkey | missing index, to be added in a follow-up migration (#2196)
 unindexed_foreign_key | wxwatch | public.archive_retrievals:archive_retrievals_run_id_fkey | missing index, to be added in a follow-up migration (#2196)
 unindexed_foreign_key | wxwatch | public.weather_images:weather_images_run_id_fkey | missing index, to be added in a follow-up migration (#2196)
+constraint_not_validated | main | bookings.profile:profile_listing_approved_by_user_id_fkey | added without a look at the rows of that time; validate it in a follow-up migration (#2196)
+constraint_not_validated | main | bookings.profile:profile_owner_provider_id_fkey | added without a look at the rows of that time; validate it in a follow-up migration (#2196)
+constraint_not_validated | main | events.orders:orders_contact_id_fkey | added without a look at the rows of that time; validate it in a follow-up migration (#2196)
+constraint_not_validated | main | org.organisation:organisation_created_by_user_id_fkey | added without a look at the rows of that time; validate it in a follow-up migration (#2196)
+constraint_not_validated | main | printix.event:event_organisation_id_fkey | added without a look at the rows of that time; validate it in a follow-up migration (#2196)
+id_without_foreign_key | eregister | observations.publish_gate.observation_id | the id of a register entry (public.register_observations), not of a row in this schema
+id_without_foreign_key | eregister | observations.publish_gate_decisions.observation_id | a log of decisions; it also names a register entry (public.register_observations)
+id_without_foreign_key | eregister | observations.publish_gate_decisions.station_id | a log of decisions; it also keeps the refusal of a station nobody registered
+id_without_foreign_key | main | commerce.sale_line.product_id | a receipt stays as it is when the product is removed later (src/commerce/models.py)
+id_without_foreign_key | main | commerce.sale_line.product_unit_id | a receipt stays as it is when the unit is removed later (src/commerce/models.py)
+id_without_foreign_key | main | events.activity.organiser_id | append-only history: a row may outlive what it is about
+id_without_foreign_key | main | events.admissions.scan_job_id | missing key, to be added in a follow-up migration (#2196)
+status_without_rule | main | almanac.tide_prediction.status | the word of the agency that made the prediction, not one of ours
+status_without_rule | main | bookings.booking_event.from_status | history: a copy of bookings.booking.status, which has the rule
+status_without_rule | main | bookings.booking_event.to_status | history: a copy of bookings.booking.status, which has the rule
+status_without_rule | main | cap.audit_event.next_state | history: a copy of the state at that moment
+status_without_rule | main | cap.audit_event.previous_state | history: a copy of the state at that moment
+status_without_rule | main | cap.hazard_profile.state | missing rule, to be added in a follow-up migration (#2196)
+status_without_rule | main | events.orders.status | missing rule, to be added in a follow-up migration (#2196)
+status_without_rule | main | events.tickets.status | missing rule, to be added in a follow-up migration (#2196)
+status_without_rule | main | hr.clock_punch.status | missing rule, to be added in a follow-up migration (#2196)
+status_without_rule | main | hr.pay_deduction_line.source_rule_state | a copy of the state of its tax table, insurance scheme or deduction, which have the rule; renewed on request until the issue is approved (src/hr/payroll/deductions.py)
+status_without_rule | main | payments.dispute.status | the word of the payment provider, not one of ours
+status_without_rule | main | public.list_subscription.status | missing rule, to be added in a follow-up migration (#2196)
+status_without_rule | main | public.notification_delivery.status | missing rule, to be added in a follow-up migration (#2196)
+status_without_rule | main | public.outbound_email.status | missing rule, to be added in a follow-up migration (#2196)
+status_without_rule | wxwatch | public.weather_images.download_status | missing rule, to be added in a follow-up migration (#2196)

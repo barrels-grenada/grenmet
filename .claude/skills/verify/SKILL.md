@@ -44,9 +44,12 @@ it refuses real email. On any other running stack, only read.
    ```
 
 4. **For an API change** call the real route with valid parameters and compare
-   with the access the route declares. A `public` route answers anyone. A `me`
+   with the access the route declares. A `public` route needs no sign-in, but
+   still refuses a missing or wrong token or signature where it takes one. A `me`
    route answers 401 signed out. An `org` or `admin` route answers 401 signed
-   out, 403 to a seeded person without the permission, and succeeds with it.
+   out, 404 to somebody outside the organisation, 403 to a member without the
+   permission, and succeeds with it. The route's own `AGENTS.md` and tests win
+   over this list: never loosen a route to match it.
    A 422 means the call was wrong, not that access was checked. Signed out:
 
    ```bash

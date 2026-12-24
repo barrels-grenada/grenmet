@@ -36,6 +36,8 @@ export const metadata: Metadata = {
 interface Search {
   /** "1" to correct the newest handover. */
   correct?: string | string[];
+  /** The id of an earlier handover to show unfolded, from a link to it. */
+  open?: string | string[];
   /** Which page of the record, for the older ones; the forms are on the first. */
   page?: string | string[];
   /** The start of the shift to hand over, instead of the one that ends now. */
@@ -143,10 +145,13 @@ const mayAccept = (row: HandoverPublic, canAccept: boolean): boolean =>
 function Earlier({
   canRemove,
   canAccept,
+  opened,
   rows,
 }: {
   canRemove: boolean;
   canAccept: boolean;
+  /** The handover that a link asked for. */
+  opened: Search["open"];
   rows: readonly HandoverPublic[];
 }) {
   if (rows.length === 0) return null;
@@ -155,7 +160,7 @@ function Earlier({
       <ul className="divide-y">
         {rows.map((row) => (
           <li className="py-2" key={row.id}>
-            <details>
+            <details id={row.id} open={row.id === opened}>
               <summary className="cursor-pointer text-sm">
                 {heading(row.shift_title, row.period_from, row.period_to)}
                 {row.corrected_by_id ? " (corrected later)" : ""}
@@ -227,7 +232,13 @@ function Pages({ page, total_pages }: HandoverPage) {
   );
 }
 
-function OlderHandovers({ found }: { found: HandoverPage }) {
+function OlderHandovers({
+  found,
+  opened,
+}: {
+  found: HandoverPage;
+  opened: Search["open"];
+}) {
   return (
     <>
       {found.data.length === 0 ? (
@@ -236,6 +247,7 @@ function OlderHandovers({ found }: { found: HandoverPage }) {
       <Earlier
         canAccept={found.can_accept}
         canRemove={found.can_remove}
+        opened={opened}
         rows={found.data}
       />
       <Pages {...found} />
@@ -245,7 +257,7 @@ function OlderHandovers({ found }: { found: HandoverPage }) {
 
 async function handoverPanels(
   page: HandoverPage,
-  { correct, shift: chosen }: Search
+  { correct, open: opened, shift: chosen }: Search
 ) {
   const now = new Date();
   const catalogue = await loadShiftCatalogue();
@@ -299,6 +311,7 @@ async function handoverPanels(
       <Earlier
         canAccept={page.can_accept}
         canRemove={page.can_remove}
+        opened={opened}
         rows={page.data.slice(1)}
       />
       <Pages {...page} />
@@ -323,7 +336,7 @@ export default async function ShiftHandoverPage({
       />
       {handovers.ok ? null : <PanelUnavailable message={handovers.message} />}
       {handovers.ok && page > 1 ? (
-        <OlderHandovers found={handovers.data} />
+        <OlderHandovers found={handovers.data} opened={search.open} />
       ) : null}
       {handovers.ok && page === 1
         ? await handoverPanels(handovers.data, search)

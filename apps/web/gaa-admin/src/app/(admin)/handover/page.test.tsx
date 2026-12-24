@@ -312,7 +312,7 @@ it("lets only an administrator remove a person, and shows who did", async () => 
     expect(mocks.remove).toHaveBeenCalledWith("avh_1", "Jo Example", "mistake")
   );
   const other = await screen.findByRole("link", { name: ANOTHER });
-  expect(other.getAttribute("href")).toBe("/handover?page=3");
+  expect(other.getAttribute("href")).toBe("/handover?page=3&open=avh_9#avh_9");
   expect(words.value).toBe("");
 });
 
@@ -350,6 +350,13 @@ it("shows older pages without a form, for a removal long afterwards", async () =
   expect(screen.getByText("Older").closest("a")?.getAttribute("href")).toBe(
     "/handover?page=3"
   );
+  const folded = () =>
+    document.getElementById("avh_1")?.hasAttribute("open") === false;
+  expect(folded()).toBe(true);
+  cleanup();
+  // A link to one handover shows it unfolded.
+  await open({ open: "avh_1", page: "2" });
+  expect(folded()).toBe(false);
   cleanup();
   await open({ page: "none" });
   expect(mocks.handovers).toHaveBeenLastCalledWith(1);

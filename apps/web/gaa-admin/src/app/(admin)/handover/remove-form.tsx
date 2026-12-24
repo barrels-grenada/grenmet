@@ -34,7 +34,7 @@ function Removed({ elsewhere }: { elsewhere: Elsewhere[] }) {
           <li key={id}>
             <a
               className="underline underline-offset-4"
-              href={`/handover?page=${page}`}
+              href={`/handover?page=${page}&open=${id}#${id}`}
             >
               {title}
             </a>

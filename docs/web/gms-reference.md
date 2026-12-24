@@ -346,7 +346,8 @@ src/app/
 - **Satellite:** `/weather/satellite` reads FastAPI `wxwatch/public/latest`
   (`lib/satellite.ts`) and shows images through `app/api/satellite/[id]` (a proxy;
   the API host and bucket are never exposed). No image is the "Not yet available"
-  notice; an unreachable feed is the unavailable notice.
+  notice; an unreachable feed is the unavailable notice. The home panel and
+  `/marine/sea-conditions` keep the same two cases apart for each feed (`feedToCome`).
 - **Storm mode:** alert pages (`next.config.ts` headers), the CAP feed proxies and
   the satellite proxy send the cache headers in `lib/storm-cache.ts` so Cloudflare
   can serve the last good copy while the origin is down; errors are `no-store`.

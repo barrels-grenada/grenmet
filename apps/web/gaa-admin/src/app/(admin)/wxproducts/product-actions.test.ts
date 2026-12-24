@@ -97,6 +97,46 @@ it("rejects invalid inputs without a request", async () => {
   expect(fetcher).not.toHaveBeenCalled();
 });
 
+it("marks a refusal of the saved products, for 401 as well as 403", async () => {
+  fetcher.mockResolvedValueOnce(
+    Response.json({ detail: "Sign in again" }, { status: 401 })
+  );
+  expect((await loadProductsAction()).refused).toBe(true);
+});
+
+it.each([
+  ["an empty 401", () => new Response(null, { status: 401 })],
+  [
+    "a 403 page that is no answer of our API",
+    () => new Response("<html>Forbidden</html>", { status: 403 }),
+  ],
+])("takes %s as a refusal too", async (_what, answer) => {
+  fetcher.mockResolvedValueOnce(answer());
+  expect(await loadProductsAction()).toMatchObject({
+    ok: false,
+    refused: true,
+  });
+  expect(reportError).not.toHaveBeenCalled();
+});
+
+it("says why somebody may not see the saved products, instead of asking to try again", async () => {
+  const detail = "You need an eligible staff grade for weather products";
+  fetcher.mockResolvedValueOnce(Response.json({ detail }, { status: 403 }));
+  expect(await loadProductsAction()).toEqual({
+    error: detail,
+    ok: false,
+    refused: true,
+  });
+  expect(reportError).not.toHaveBeenCalled();
+  fetcher.mockResolvedValueOnce(Response.json({ detail }, { status: 503 }));
+  expect(await loadProductsAction()).toEqual({
+    error: "Could not load saved products. Try again.",
+    ok: false,
+    refused: false,
+  });
+  expect(reportError).toHaveBeenCalledOnce();
+});
+
 it("requests an archive page without kind or date restrictions", async () => {
   fetcher.mockResolvedValueOnce(Response.json({ products: [] }));
   expect(await loadProductsAction(undefined, undefined, 50)).toEqual({
@@ -125,10 +165,96 @@ it("previews through FastAPI and preserves normalized values and errors", async 
       expectedRevision: 0,
       changeSummary: "",
     })
-  ).toEqual({ ok: true, preview });
+  ).toEqual({ ok: true, preview: { ...preview, warnings: [] } });
   expect(fetcher.mock.calls[1]?.[0]).toBe("/_backend/weather/products/preview");
   expect(fetcher.mock.calls[1]?.[1]?.headers["X-CSRF-Token"]).toBe("proof");
 });
+it("sends the alert id and keeps number warnings", async () => {
+  const request = {
+    id,
+    kind: "flood",
+    values: { bulletinNumber: "3" },
+    expectedRevision: 1,
+    changeSummary: "Updated",
+  };
+  const preview = {
+    kind: request.kind,
+    values: request.values,
+    errors: [],
+    warnings: ["Check the number of this one."],
+    checked_at: "2026-11-09T16:00:00Z",
+  };
+  fetcher
+    .mockResolvedValueOnce(Response.json({ userId: id, csrfToken: "proof" }))
+    .mockResolvedValueOnce(Response.json(preview));
+  expect(await previewProductAction(request)).toEqual({ ok: true, preview });
+  expect(JSON.parse(fetcher.mock.calls[1]?.[1]?.body)).toEqual(request);
+});
+it("previews without the alert id when the API refuses it", async () => {
+  const request = {
+    id,
+    kind: "flood",
+    values: { bulletinNumber: "3" },
+    expectedRevision: 1,
+    changeSummary: "",
+  };
+  const { id: _id, ...withoutId } = request;
+  // An API from before the number check: `id` is an unknown field.
+  fetcher.mockImplementation((path: string, init?: RequestInit) => {
+    if (path.endsWith("browser-session"))
+      return Promise.resolve(Response.json({ userId: id, csrfToken: "proof" }));
+    const body = JSON.parse(String(init?.body));
+    return Promise.resolve(
+      "id" in body
+        ? Response.json(
+            {
+              detail: "Request validation failed",
+              errors: [
+                {
+                  type: "extra_forbidden",
+                  loc: ["body", "flood", "id"],
+                  msg: "Extra inputs are not permitted",
+                },
+              ],
+            },
+            { status: 422 }
+          )
+        : Response.json({
+            kind: body.kind,
+            values: body.values,
+            errors: [],
+            checked_at: "2026-11-09T16:00:00Z",
+          })
+    );
+  });
+  expect(await previewProductAction(request)).toMatchObject({
+    ok: true,
+    preview: { values: { bulletinNumber: "3" }, warnings: [] },
+  });
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(JSON.parse(fetcher.mock.calls[2]?.[1]?.body)).toEqual(withoutId);
+});
+it.each([422, 503])(
+  "asks once when a preview is refused with %i for another reason",
+  async (status) => {
+    fetcher.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith("browser-session")
+          ? Response.json({ userId: id, csrfToken: "proof" })
+          : Response.json({ detail: "No" }, { status })
+      )
+    );
+    const result = await previewProductAction({
+      id,
+      kind: "flood",
+      values: {},
+      expectedRevision: 0,
+      changeSummary: "",
+    });
+    expect(result.ok).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  }
+);
 it("does not provide a valid preview during an outage", async () => {
   fetcher.mockRejectedValue(new Error("offline"));
   expect(

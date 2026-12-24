@@ -150,6 +150,14 @@ product-to-platform imports remain, so the allowlist did not grow. Left out of
 it and `cap` still starts; the one exception is the IBF routes above, which stay
 included from `cap/router.py`.
 
+23 Dec amendment (#2873, weather group): `nhc`, `wxproducts` and `wxwatch` no
+longer import each other. `wxwatch` owns the weather archive and registers it
+through the kernel `src/weather_archive.py`; `nhc` keeps the NHC collection,
+import, reads and the guidance source check, which it registers through
+`src/guidance_sources.py`. Still linked through tables, which the import test
+does not see: the `nhc` importer writes the shared `archive_*` tables, and
+`wxwatch` reads `archive_nhc_*` for its alerts, sweeps and gallery.
+
 ## Consequences
 
 - New coupling is blocked from today. Existing coupling is visible and counted.

@@ -11,11 +11,11 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { TafPublic } from "../models/TafPublic.js";
+import type { TafDetail } from "../models/TafDetail.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type AviationmetGetTafResponses = {
-  "200": TafPublic;
+  "200": TafDetail;
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
@@ -25,7 +25,7 @@ type AviationmetGetTafResponses = {
 
 /**
  * `GET /api/v1/aviationmet/org/tafs/{taf_id}`
- * @description The TAF with its rendered text, authorship and lead time.
+ * @description The TAF with its rendered text, authorship and lead time. The TAF in force also carries `report_check`: how it compares with the newest METAR or SPECI, by the limits at which ICAO amends a TAF.
  * @summary Read a TAF
  */
 export function aviationmetGetTaf<ThrowOnError extends boolean = true>(

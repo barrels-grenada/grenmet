@@ -136,8 +136,10 @@ def unsaved_hours(reports: list[cl1_import.HourReport]) -> dict[datetime, str]:
     for report in reports:
         hour = report.observed_at or report.earlier_hour
         if report.status in NOT_SAVED and hour is not None and hour not in ready:
-            why = f"sheet row {report.row}, {NOT_SAVED[report.status]}"
-            unsaved.setdefault(hour, why)
+            why = NOT_SAVED[report.status]
+            if any(issue.code == "other_month" for issue in report.issues):
+                why = "dated in another month"
+            unsaved.setdefault(hour, f"sheet row {report.row}, {why}")
     for first, last in cl1_import.hours_without_a_row(reports):
         for number in range(int((last - first).total_seconds() // 3600) + 1):
             hour = (first + timedelta(hours=number)).astimezone(UTC)

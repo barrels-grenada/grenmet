@@ -1,4 +1,9 @@
-import type { CardPicture } from "@/lib/desk-feed";
+/** A picture on a card, with the credit it must carry. */
+export interface CardPicture {
+  alt: string;
+  credit: string;
+  src: string;
+}
 
 /**
  * Standard photos for homepage cards that have no picture of their own

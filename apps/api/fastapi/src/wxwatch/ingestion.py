@@ -72,7 +72,9 @@ router = APIRouter(
 receiver_router = APIRouter(
     prefix="/wxwatch", tags=["wxwatch"], dependencies=[Depends(authenticate_receiver)]
 )
-Source = Literal["goes19", "sfcana", "cimss", "trackthetropics", "uwyo", "gnca"]
+Source = Literal[
+    "goes19", "sfcana", "cimss", "trackthetropics", "uwyo", "gnca", "ecmwf_charts"
+]
 
 
 class RunInput(BaseModel):

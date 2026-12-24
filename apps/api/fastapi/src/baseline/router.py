@@ -112,12 +112,16 @@ async def read_staff_setup(
     response_model=Message,
     summary="Complete or update staff onboarding",
     status_code=200,
-    description="Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility or alter role assignments. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+    description="Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility. A move to another department ends the person's role assignments in the organisation except their own staff access and the member account; an older console role that is linked to the account itself stays. Nothing else here changes a role. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
     responses={
         400: {
             "model": ApiError,
             "description": "Invalid grade, supervisor or recorded service facts",
-        }
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The person changed after the page was read (expected_version is not the stored one; nothing is written), or the credential was offboarded",
+        },
     },
 )
 async def update_staff_setup(
@@ -311,7 +315,7 @@ async def approve_staff_registration(
         },
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
-            "description": "The account cannot be added as staff, or was added concurrently",
+            "description": "The account cannot be added as staff, was added concurrently, or changed after the page was read (expected_version is not the stored one; nothing is written)",
         },
     },
 )

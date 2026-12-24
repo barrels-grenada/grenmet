@@ -14,9 +14,9 @@ from pydantic import (
     model_validator,
 )
 
+from src.guidance_schemas import ProductGuidance
 from src.models import BaseModel, UtcDateTime
 from src.models import ProductFeedError as ProductFeedError
-from src.nhc.schemas import ProductGuidance
 from src.product_values import ProductKind as ProductKind
 
 from .models import AuthoredProduct
@@ -116,6 +116,7 @@ class ProductPreviewInputBase[ValuesT](BaseModel):
     guidance: ProductGuidance | None = None
     model_config = ConfigDict(extra="forbid")
 
+    id: UUID | None = None
     values: ValuesT
     expectedRevision: Annotated[int, Field(strict=True, ge=0)]
     changeSummary: Annotated[
@@ -127,6 +128,7 @@ class ProductPreviewBase[ValuesT](BaseModel):
     guidance: ProductGuidance | None = None
     values: ValuesT
     errors: list[str]
+    warnings: list[str] = Field(default_factory=list)
     checked_at: UtcDateTime
 
 

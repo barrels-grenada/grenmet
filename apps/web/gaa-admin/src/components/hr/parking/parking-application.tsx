@@ -24,6 +24,7 @@ import { CoApproverPicker } from "@/components/hr/co-approver-picker";
 import { grenadaToday } from "@/components/hr/expiry";
 import { HrFormDesk } from "@/components/hr/hr-form-desk";
 import { downloadHrPdf, HrPdfPreview } from "@/components/hr/hr-pdf-preview";
+import { Pager } from "@/components/hr/pager";
 import {
   editingHint,
   isEditableStatus,
@@ -616,25 +617,12 @@ export function ParkingApplication() {
             ))}
           </ul>
           {!query.data.count && <p>No parking applications yet.</p>}
-          <div className="flex items-center gap-3">
-            <Button
-              disabled={page === 1}
-              onClick={() => setPage(page - 1)}
-              variant="outline"
-            >
-              Previous applications
-            </Button>
-            <p>
-              Page {page} · {query.data.count} applications
-            </p>
-            <Button
-              disabled={page * 20 >= query.data.count}
-              onClick={() => setPage(page + 1)}
-              variant="outline"
-            >
-              Next applications
-            </Button>
-          </div>
+          <Pager
+            count={query.data.count}
+            onPage={setPage}
+            page={page}
+            what="application"
+          />
         </>
       )}
     </section>

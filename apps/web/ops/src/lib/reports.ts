@@ -69,7 +69,7 @@ type Load<T> = Promise<
 >;
 
 /** Reads for one organisation; a slug the person is not in is "not-found". */
-async function load<T>(
+export async function load<T>(
   token: string,
   slug: string,
   read: (orgId: string) => Promise<T>

@@ -1,0 +1,55 @@
+import type { Metadata } from "next";
+import { LINK, ReportFrame } from "@/components/report-frame";
+import { History, SentIn } from "@/components/requests/request-parts";
+import { when } from "@/lib/report-format";
+import { loadRequest } from "@/lib/requests/load";
+import { KINDS, STATES } from "@/lib/requests/words";
+
+export const dynamic = "force-dynamic";
+
+// No kind and no name: a browser title stays in the history of the computer.
+export const metadata: Metadata = { title: "Request" };
+
+export default async function RequestPage({
+  params,
+}: {
+  params: Promise<{ org: string; id: string }>;
+}) {
+  const { org, id } = await params;
+  return (
+    <ReportFrame
+      load={(token) => loadRequest(token, org, id)}
+      module="public requests"
+      org={org}
+      path={`/${org}/requests/${id}`}
+      title="request"
+      what="The requests"
+    >
+      {(request) => (
+        <>
+          <a className={LINK} href={`/${encodeURIComponent(org)}/requests`}>
+            All requests
+          </a>
+          <header className="space-y-1">
+            <h1 className="text-2xl font-semibold">{KINDS[request.kind]}</h1>
+            <p>
+              <span className="font-medium">{STATES[request.state]}</span> since{" "}
+              {when(request.state_changed_at)}
+            </p>
+            <p className="text-muted-foreground">
+              {request.reference}, received {when(request.created_at)}
+            </p>
+            <p>
+              {request.assignee_user_id
+                ? `Assigned to ${request.assignee_name ?? "a colleague without a name"}`
+                : "Not assigned to a person"}
+              {request.team ? `, team ${request.team}` : ""}
+            </p>
+          </header>
+          <SentIn request={request} />
+          <History lines={request.history} />
+        </>
+      )}
+    </ReportFrame>
+  );
+}

@@ -160,6 +160,12 @@ it waits for text that is not saved yet.
    - No `loading.tsx`: with scripts off a streamed page would keep its skeleton.
      The Now card streams, and its waiting state is a working link.
 
+11. **Requests (`/<org>/requests`, `.../<id>`):** what the public sent with the website
+   forms. The list opens on "New", with a link for each state, a choice of kind and
+   "Only what is assigned to me". A row without a person or team says "Nobody has it
+   yet". One request shows what was sent, who sent it and the history. Under each step
+   that wrote to the sender stands what became of the mail; "not sent" is bold.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

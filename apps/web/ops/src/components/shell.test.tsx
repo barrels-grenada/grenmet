@@ -60,6 +60,7 @@ describe("ops shell", () => {
       "actions",
       "daily",
       "projects",
+      "requests",
     ]);
   });
 

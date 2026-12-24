@@ -704,6 +704,13 @@ existing release, dispatch **Deploy** with `image_tag=sha-<commit>`, the
 no digest list, `manual_redeploy`. A tree that never passed through dev has no
 fallback: merge it into dev first.
 
+**Rolling staging back below the test recipient list (#3041).** An older worker
+ignores the kind of a queued mail and sends it to anybody. Stop `api` first, so that
+nothing new is queued. Wait until `worker` has emptied the queue
+(`SELECT count(*) FROM outbox WHERE topic LIKE 'email.%' AND status = 'pending'` gives
+0), then stop it too and deploy the older images. Production holds no mail and needs
+none of this.
+
 **Rollback by digest.**
 
 1. Find the last good release and its promotion run: `gh release list --limit 3`,

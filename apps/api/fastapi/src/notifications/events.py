@@ -69,6 +69,8 @@ class EventDef:
     # What a person gets before they choose: the bell and the email.
     default_bell: bool = True
     default_email: bool = True
+    # For the people the event is about. The roles an organisation adds did not ask:
+    # outside production their copy goes to the test list only (``service.notify``).
     email_kind: recipients.EmailKind = "broadcast"
 
 

@@ -147,7 +147,10 @@ async def test_warning_then_account_mail_before_older_newsletters(
     confirmation = _mail(db_async, "subscription-confirm")
     password = _address()
     account_notices.notify(
-        db_async, email=password, change=account_notices.Change.PASSWORD_CHANGED
+        db_async,
+        email=password,
+        change=account_notices.Change.PASSWORD_CHANGED,
+        kind="requested",
     )
     moved = _address()
     email_change.notify_old_address(db_async, old_email=moved)

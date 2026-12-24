@@ -20,8 +20,10 @@ from src.auth import (
     totp_enrolment,
 )
 from src.auth import service as auth_service
+from src.auth.modern_models import AuthChallenge
 from src.auth.routers import login, users
 from src.auth.schemas import UserUpdate
+from src.database import async_session_factory
 from src.email_config import email_settings
 from src.notifications import dispatch, outbox_handlers, service
 from src.notifications.models import OutboundEmail
@@ -114,6 +116,43 @@ async def test_an_account_made_by_an_administrator_writes_to_the_list_only(
     assert every_module_sends == ([address] if listed else [])
 
 
+@pytest.mark.parametrize("listed", [False, True])
+async def test_a_link_that_an_administrator_sends_again_goes_to_the_list_only(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    every_module_sends: list[str],
+    listed: bool,
+) -> None:
+    """The receiver did not ask. A held mail ends no link that they have already."""
+    person = await make_user(db_async)
+    older = await modern_service.issue(
+        db_async, "email", user_id=person.id, data={"email": person.email}
+    )
+    await db_async.commit()
+    monkeypatch.setattr(
+        email_settings, "NON_PRODUCTION_RECIPIENTS", person.email if listed else ""
+    )
+    async with async_session_factory() as session:
+        send = modern_service._deliver_setup_link_now(
+            session, user_id=person.id, email=person.email
+        )
+        if listed:
+            await send
+        else:
+            with pytest.raises(modern_service.VerificationHeldError):
+                await send
+    links = list(
+        await db_async.scalars(
+            select(AuthChallenge.token_hash).where(
+                AuthChallenge.user_id == person.id, AuthChallenge.purpose == "email"
+            )
+        )
+    )
+    assert len(links) == 1
+    assert (links == [modern_service.digest(older)]) is not listed
+    assert every_module_sends == ([person.email] if listed else [])
+
+
 async def test_a_change_by_the_holder_is_told_and_one_by_an_administrator_is_held(
     db_async: AsyncSession,
 ) -> None:
@@ -123,6 +162,7 @@ async def test_a_change_by_the_holder_is_told_and_one_by_an_administrator_is_hel
         db_async,
         email=holder.email,
         change=account_notices.Change.TWO_STEP_ON,
+        kind="requested",
     )
     email_change.notify_old_address(db_async, old_email=old)
     await db_async.commit()
@@ -223,6 +263,13 @@ def test_only_whole_addresses_and_domains_match(
         "list@otherteam.test",
         "list@team.test.invalid",
         "other@example.test, list@team.test",
+        "other@example.test@team.test",
+        "List <list@team.test>",
+        "list @team.test",
+        "l\u00edst@team.test",
+        "@team.test",
+        "list@",
+        "team.test",
     ):
         _send(email_to=address, kind="broadcast")
     assert provider == ["inbox@example.test", "list@team.test"]

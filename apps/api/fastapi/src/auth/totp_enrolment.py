@@ -431,7 +431,10 @@ async def activate_totp_with_codes(
             session.add(fresh)
         # A privileged account gets the authenticator-added alert below instead.
         account_notices.notify(
-            session, email=user.email, change=account_notices.Change.TWO_STEP_ON
+            session,
+            email=user.email,
+            change=account_notices.Change.TWO_STEP_ON,
+            kind="requested",
         )
     await session.commit()
     await session.refresh(user)
@@ -614,7 +617,10 @@ async def disable_totp(*, session: AsyncSession, user: User) -> None:
     )
     session.add(user)
     account_notices.notify(
-        session, email=user.email, change=account_notices.Change.TWO_STEP_OFF
+        session,
+        email=user.email,
+        change=account_notices.Change.TWO_STEP_OFF,
+        kind="requested",
     )
     await session.commit()
     await session.refresh(user)

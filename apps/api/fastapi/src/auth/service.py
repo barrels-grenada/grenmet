@@ -716,7 +716,10 @@ async def set_password(
     )
     await record_auth_event(session, user, audit_action, method="password")
     account_notices.notify(
-        session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
+        session,
+        email=user.email,
+        change=account_notices.Change.PASSWORD_CHANGED,
+        kind="requested",
     )
     await session.commit()
     logger.info("Password changed", extra={"user_id": str(user.id)})

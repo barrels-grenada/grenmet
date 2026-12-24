@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
+from src import recipients
 from src.auth import account_notices, breached_passwords, service, terms
 from src.auth.account_security import (
     has_usable_password,
@@ -146,6 +147,10 @@ class VerificationDeliveryError(RuntimeError):
     """The verification provider could not deliver the requested message."""
 
 
+class VerificationHeldError(VerificationDeliveryError):
+    """A test environment writes only to the people on its list (``src/recipients.py``)."""
+
+
 _GENERIC_LINK_REPLY = "If your account is ready, a verification link has been sent."
 # Password-setup mail in flight. Held so the tasks are not garbage collected.
 _pending_setup_emails: set[asyncio.Task[None]] = set()
@@ -247,7 +252,12 @@ async def _deliver_setup_link_now(
     the second, short transaction: a delivered link replaces the older ones, and an
     undelivered one is deleted, so the older link keeps working, as before. Only the
     links that existed before this send are replaced: one a concurrent request issued
-    while the mail was being sent is newer and keeps working (#2866)."""
+    while the mail was being sent is newer and keeps working (#2866).
+
+    The receiver did not ask for this mail, so outside production it goes to the list
+    only. That is decided before anything is written: a held mail ends no older link."""
+    if recipients.held("broadcast", email=email):
+        raise VerificationHeldError(recipients.HELD)
     token = await issue(session, "email", user_id=user_id, data={"email": email})
     token_hash = digest(token)
     older = list(
@@ -263,7 +273,7 @@ async def _deliver_setup_link_now(
     try:
         await run_send(
             send_email,
-            kind="requested",
+            kind="broadcast",
             email_to=email,
             subject="Verify your email and set your password",
             html_content=_setup_mail_html(_setup_url(token)),
@@ -310,6 +320,7 @@ async def email_confirm(
         session,
         email=user.email,
         change=account_notices.password_change(was_pending=first_password),
+        kind="requested",
     )
     await session.commit()
     return Message(message="Email verified. You can now sign in.")

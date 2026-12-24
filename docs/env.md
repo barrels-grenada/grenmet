@@ -402,7 +402,8 @@ on and says so in one line, and staging holds everything that nobody asked for.
 Sign-in, confirmation, password, email change and two-step messages requested
 by the recipient bypass this list, as do invitations and order and booking
 confirmations. What an administrator does for somebody else uses the list: a new
-account, a password they set, a deletion. `tests/test_mail_kind_guard.py` names
+account, a password they set, a verification link sent again, a deletion. So does the
+copy of a ticket confirmation for staff roles that an organisation added. `tests/test_mail_kind_guard.py` names
 every place that bypasses the list. Mail without a declared kind is held even for
 a listed address, and the same test fails when a sending place names none. The
 `transactional` flag governs suppression separately.

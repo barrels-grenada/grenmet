@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.auth.models import RoleAssignmentScope, User
 from src.cap import channel_status, delivery, gms_sweeps
 from src.cap.models import CapAlert, CapJobEvent, CapJobStatus, CapScope, CapStatus
@@ -155,6 +156,33 @@ async def test_mails_named_the_way_before_are_still_counted(
     )
     email = next(channel for channel in view.channels if channel.key == "email")
     assert email.last_success_at == now
+
+
+async def test_held_mails_are_counted_under_both_names(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A mail skipped for another reason is no hold."""
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    alert = await _add_published_alert(db_async)
+    now = utc_now()
+    mails = [
+        _mail(_named(alert), "skipped", now),
+        _mail(_named_before(alert.identifier), "skipped", now),
+        _mail(_named_before(alert.identifier), "skipped", now),
+    ]
+    for mail in mails[:2]:
+        mail.last_error = recipients.HELD
+    mails[2].last_error = "Address is on the suppression list"
+    job = _job(alert, 3, now)
+    job.result = {"queued": 3, "subscribers": 3}
+    db_async.add_all([job, *mails])
+    await db_async.commit()
+
+    row = await _email(db_async, alert)
+    assert row.label == "Email (Held: test environment, 2 of 3)"
+    assert row.status == "skipped"
+    assert row.recipients is not None
+    assert row.recipients.skipped == 3
 
 
 async def test_literal_identifier_and_retention(db_async: AsyncSession) -> None:

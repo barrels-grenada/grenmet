@@ -1,6 +1,7 @@
 """Recipient policy shared by the API and delivery workers."""
 
 import re
+import string
 from typing import Literal
 
 from src.config import settings
@@ -8,7 +9,10 @@ from src.email_config import email_settings
 
 HELD = "Held: test environment"
 EmailKind = Literal["broadcast", "requested"]
-_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
+# What one plain address is made of, in lower case. Anything else, such as a second
+# address or a name in front, is not compared but held.
+_LOCAL_PART = frozenset(string.ascii_lowercase + string.digits + "._%+-")
+_DOMAIN = frozenset(string.ascii_lowercase + string.digits + ".-")
 
 
 def uses_test_list() -> bool:
@@ -44,11 +48,11 @@ def held(
     if not uses_test_list():
         return False
     address = email.strip().lower()
-    match = _ADDRESS.fullmatch(address)
-    if not match:
+    local, _, domain = address.partition("@")
+    if not local or not domain or set(local) - _LOCAL_PART or set(domain) - _DOMAIN:
         return True
     entries = {
         entry.strip().lower()
         for entry in email_settings.NON_PRODUCTION_RECIPIENTS.split(",")
     }
-    return address not in entries and match[1] not in entries
+    return address not in entries and domain not in entries

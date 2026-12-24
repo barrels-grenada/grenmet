@@ -291,6 +291,27 @@ async def count_reachable(
     )
 
 
+async def _held_copies(
+    session: AsyncSession, event: events.EventDef, added: set[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Of the people whom only the event's roles add, those whose email is held.
+
+    The person an event is about may have asked for the mail; staff who hear of it too
+    did not. Production holds nothing, so nothing is read there."""
+    if (
+        event.email_kind != "requested"
+        or not added
+        or not recipient_policy.uses_test_list()
+    ):
+        return set()
+    rows = await session.execute(select(User.id, User.email).where(User.id.in_(added)))
+    return {
+        user_id
+        for user_id, email in rows
+        if recipient_policy.held("broadcast", email=email)
+    }
+
+
 async def notify(
     session: AsyncSession,
     *,
@@ -322,6 +343,7 @@ async def notify(
     Returns how many people were notified.
     """
     event = events.get(event_key)
+    named = set(recipients)
     setting = await effective_setting(session, organisation_id, event_key)
     if not setting.enabled:
         return 0
@@ -335,7 +357,7 @@ async def notify(
         session,
         roles=() if recipients_only else setting.roles,
         organisation_id=organisation_id,
-        recipients=recipients,
+        recipients=named,
         department_id=department_id,
         exclude=exclude,
     )
@@ -378,6 +400,7 @@ async def notify(
     if not active:
         return 0
     choices = await _choices(session, active, event_key)
+    held = await _held_copies(session, event, active - named)
     title = events.render(setting.title, context)[:200]
     body = events.render(setting.body, context)[:1000]
     folded: dict[uuid.UUID, Notification] = {}
@@ -446,10 +469,14 @@ async def notify(
         if event.grouped and keys.get(user_id):
             occurrences.append((keys[user_id], notification.id))
         if email:
+            status = (
+                DeliveryStatus.SKIPPED if user_id in held else DeliveryStatus.PENDING
+            )
             deliveries.append(
                 NotificationDelivery(
                     notification_id=notification.id,
-                    status=DeliveryStatus.PENDING.value,
+                    status=status.value,
+                    last_error=recipient_policy.HELD if user_id in held else None,
                 )
             )
     # No ORM relationship orders the inserts, so land parents before the outbox.

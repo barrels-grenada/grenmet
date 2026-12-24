@@ -133,12 +133,12 @@ def notify(
     *,
     email: str,
     change: Change,
-    kind: recipients.EmailKind = "requested",
+    kind: recipients.EmailKind,
 ) -> None:
     """Queue the notice to ``email`` in the caller's transaction (it does not commit).
 
-    It answers a change the holder made. A change that somebody else made for them is
-    not asked for: pass ``kind="broadcast"``."""
+    ``kind`` is ``requested`` for a change the holder made, or a try to get into their
+    account, and ``broadcast`` for one that somebody else made for them."""
     built = card(change)
     notification_service.enqueue_email(
         session=session,

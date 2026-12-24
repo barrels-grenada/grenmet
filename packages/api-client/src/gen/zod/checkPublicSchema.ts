@@ -32,6 +32,11 @@ export const checkPublicSchema = z.object({
    */
   checked_by: z.uuid(),
   /**
+   * Checked By Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  checked_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Received At
    */
   received_at: z.iso.datetime(),

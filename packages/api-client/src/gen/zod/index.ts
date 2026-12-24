@@ -5029,6 +5029,7 @@ export { cloudAmountSchema } from "./cloudAmountSchema.js";
 export { cloudLayerSchema } from "./cloudLayerSchema.js";
 export { cloudTypeSchema } from "./cloudTypeSchema.js";
 export { coldStorageDetailsSchema } from "./coldStorageDetailsSchema.js";
+export { colleagueSchema } from "./colleagueSchema.js";
 export {
   commerceListMyOrganisationsErrorSchema,
   commerceListMyOrganisationsResponseSchema,
@@ -7570,6 +7571,18 @@ export {
   fleetGetKeyStatus422Schema,
 } from "./fleetGetKeySchema.js";
 export {
+  fleetGetMeErrorSchema,
+  fleetGetMeHeadersSchema,
+  fleetGetMeHeaderXBarrelsOrganisationSchema,
+  fleetGetMeResponseSchema,
+  fleetGetMeStatus200Schema,
+  fleetGetMeStatus400Schema,
+  fleetGetMeStatus401Schema,
+  fleetGetMeStatus403Schema,
+  fleetGetMeStatus404Schema,
+  fleetGetMeStatus422Schema,
+} from "./fleetGetMeSchema.js";
+export {
   fleetGetVehicleErrorSchema,
   fleetGetVehicleHeadersSchema,
   fleetGetVehicleHeaderXBarrelsOrganisationSchema,
@@ -7634,6 +7647,21 @@ export {
   fleetListChecksStatus422Schema,
 } from "./fleetListChecksSchema.js";
 export {
+  fleetListColleaguesErrorSchema,
+  fleetListColleaguesHeadersSchema,
+  fleetListColleaguesHeaderXBarrelsOrganisationSchema,
+  fleetListColleaguesQueryPageSchema,
+  fleetListColleaguesQuerySchema,
+  fleetListColleaguesQuerySizeSchema,
+  fleetListColleaguesResponseSchema,
+  fleetListColleaguesStatus200Schema,
+  fleetListColleaguesStatus400Schema,
+  fleetListColleaguesStatus401Schema,
+  fleetListColleaguesStatus403Schema,
+  fleetListColleaguesStatus404Schema,
+  fleetListColleaguesStatus422Schema,
+} from "./fleetListColleaguesSchema.js";
+export {
   fleetListDefectsErrorSchema,
   fleetListDefectsHeadersSchema,
   fleetListDefectsHeaderXBarrelsOrganisationSchema,
@@ -7690,6 +7718,7 @@ export {
   fleetListVehiclesStatus404Schema,
   fleetListVehiclesStatus422Schema,
 } from "./fleetListVehiclesSchema.js";
+export { fleetMeSchema } from "./fleetMeSchema.js";
 export {
   fleetMyKeysErrorSchema,
   fleetMyKeysHeadersSchema,
@@ -13958,6 +13987,7 @@ export { paginatedResponseAdminRoleHolderSchema } from "./paginatedResponseAdmin
 export { paginatedResponseAdminRolePublicSchema } from "./paginatedResponseAdminRolePublicSchema.js";
 export { paginatedResponseAuditEntryPublicSchema } from "./paginatedResponseAuditEntryPublicSchema.js";
 export { paginatedResponseCheckPublicSchema } from "./paginatedResponseCheckPublicSchema.js";
+export { paginatedResponseColleagueSchema } from "./paginatedResponseColleagueSchema.js";
 export { paginatedResponseDefectPublicSchema } from "./paginatedResponseDefectPublicSchema.js";
 export { paginatedResponseKeyEventPublicSchema } from "./paginatedResponseKeyEventPublicSchema.js";
 export { paginatedResponseKeyPublicSchema } from "./paginatedResponseKeyPublicSchema.js";

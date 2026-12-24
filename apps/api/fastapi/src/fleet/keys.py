@@ -14,7 +14,7 @@ from src.pagination import PaginatedResponse, PaginationParams
 from src.utils.datetime import utc_now
 
 from . import models as m
-from . import notifications, service, tenant_keys, transitions
+from . import notifications, people, service, tenant_keys, transitions
 from . import schemas as s
 from .models import Key, KeyEvent
 from .transitions import Conflict
@@ -97,8 +97,10 @@ async def search(
     rows = await session.execute(
         query.order_by(Key.number, Key.id).offset(paging.skip).limit(paging.size)
     )
+    data = [s.KeyPublic.model_validate(row) for row in rows.mappings()]
+    await people.fill_names(session, data)
     return PaginatedResponse(
-        data=[s.KeyPublic.model_validate(row) for row in rows.mappings()],
+        data=data,
         count=count or 0,
         page=paging.page,
         size=paging.size,

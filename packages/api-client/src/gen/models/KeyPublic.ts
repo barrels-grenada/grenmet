@@ -7,6 +7,10 @@ import type { KeyStatus } from "./KeyStatus.js";
 
 export type KeyPublic = {
   holder_user_id: string | null;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  holder_member_name?: string | null;
   holder_name: string | null;
   holder_company: string | null;
   /**
@@ -24,12 +28,20 @@ export type KeyPublic = {
    */
   custody_id: string | null;
   offered_to: string | null;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  offered_to_name?: string | null;
   offered_at: string | null;
   offer_id: string | null;
   offered_to_me: boolean;
   out_since: string | null;
   due_back_at: string | null;
   signed_out_by: string | null;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  signed_out_by_name?: string | null;
   with_tenant: boolean;
   left: boolean;
   overdue: boolean;

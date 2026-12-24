@@ -15,6 +15,7 @@ from src.pagination import PaginatedResponse, PaginationParams
 from src.utils.datetime import utc_now
 
 from . import models as m
+from . import people
 from . import schemas as s
 from .transitions import Conflict
 
@@ -90,8 +91,10 @@ async def page[T, P: BaseModel](
         select(func.count()).select_from(query.order_by(None).subquery())
     )
     rows = await session.scalars(query.offset(paging.skip).limit(paging.size))
+    data = [schema.model_validate(row) for row in rows]
+    await people.fill_names(session, data)
     return PaginatedResponse(
-        data=[schema.model_validate(row) for row in rows],
+        data=data,
         count=count or 0,
         page=paging.page,
         size=paging.size,

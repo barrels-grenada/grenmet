@@ -35,6 +35,10 @@ export type VehiclePublic = {
   drive: Drive;
   reasons: DriveReason[];
   checked_by: string | null;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  checked_by_name?: string | null;
   checked_at: string | null;
   result: Result | null;
 };

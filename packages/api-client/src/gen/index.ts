@@ -564,10 +564,12 @@ export { fleetCreateVehicle } from "./clients/fleetCreateVehicle.js";
 export { fleetDeclineKeyOffer } from "./clients/fleetDeclineKeyOffer.js";
 export { fleetFoundKey } from "./clients/fleetFoundKey.js";
 export { fleetGetKey } from "./clients/fleetGetKey.js";
+export { fleetGetMe } from "./clients/fleetGetMe.js";
 export { fleetGetVehicle } from "./clients/fleetGetVehicle.js";
 export { fleetHandedOverKey } from "./clients/fleetHandedOverKey.js";
 export { fleetKeyHistory } from "./clients/fleetKeyHistory.js";
 export { fleetListChecks } from "./clients/fleetListChecks.js";
+export { fleetListColleagues } from "./clients/fleetListColleagues.js";
 export { fleetListDefects } from "./clients/fleetListDefects.js";
 export { fleetListKeys } from "./clients/fleetListKeys.js";
 export { fleetListVehicles } from "./clients/fleetListVehicles.js";
@@ -4368,6 +4370,12 @@ export {
   fleetGetKeyQueryOptions,
   useFleetGetKey,
 } from "./hooks/useFleetGetKey.js";
+export type { FleetGetMeQueryKey } from "./hooks/useFleetGetMe.js";
+export {
+  fleetGetMeQueryKey,
+  fleetGetMeQueryOptions,
+  useFleetGetMe,
+} from "./hooks/useFleetGetMe.js";
 export type { FleetGetVehicleQueryKey } from "./hooks/useFleetGetVehicle.js";
 export {
   fleetGetVehicleQueryKey,
@@ -4391,6 +4399,12 @@ export {
   fleetListChecksQueryOptions,
   useFleetListChecks,
 } from "./hooks/useFleetListChecks.js";
+export type { FleetListColleaguesQueryKey } from "./hooks/useFleetListColleagues.js";
+export {
+  fleetListColleaguesQueryKey,
+  fleetListColleaguesQueryOptions,
+  useFleetListColleagues,
+} from "./hooks/useFleetListColleagues.js";
 export type { FleetListDefectsQueryKey } from "./hooks/useFleetListDefects.js";
 export {
   fleetListDefectsQueryKey,
@@ -9429,6 +9443,7 @@ export type { CloudLayer } from "./models/CloudLayer.js";
 export type { CloudType } from "./models/CloudType.js";
 export { cloudType } from "./models/CloudType.js";
 export type { ColdStorageDetails } from "./models/ColdStorageDetails.js";
+export type { Colleague } from "./models/Colleague.js";
 export type { CommerceMyOrganisation } from "./models/CommerceMyOrganisation.js";
 export type { ConfirmIdentity } from "./models/ConfirmIdentity.js";
 export type { ConnectFeePublic } from "./models/ConnectFeePublic.js";
@@ -9633,6 +9648,7 @@ export type { FlagPublic } from "./models/FlagPublic.js";
 export type { FlagReason } from "./models/FlagReason.js";
 export { flagReason } from "./models/FlagReason.js";
 export type { FlagResolve } from "./models/FlagResolve.js";
+export type { FleetMe } from "./models/FleetMe.js";
 export type { FlightBoardResponse } from "./models/FlightBoardResponse.js";
 export type { FlightBoardResponsePropertiesBoardEnum } from "./models/FlightBoardResponsePropertiesBoardEnum.js";
 export { flightBoardResponsePropertiesBoardEnum } from "./models/FlightBoardResponsePropertiesBoardEnum.js";
@@ -10166,6 +10182,7 @@ export type { PaginatedResponseAdminRoleHolder } from "./models/PaginatedRespons
 export type { PaginatedResponseAdminRolePublic } from "./models/PaginatedResponseAdminRolePublic.js";
 export type { PaginatedResponseAuditEntryPublic } from "./models/PaginatedResponseAuditEntryPublic.js";
 export type { PaginatedResponseCheckPublic } from "./models/PaginatedResponseCheckPublic.js";
+export type { PaginatedResponseColleague } from "./models/PaginatedResponseColleague.js";
 export type { PaginatedResponseDefectPublic } from "./models/PaginatedResponseDefectPublic.js";
 export type { PaginatedResponseKeyEventPublic } from "./models/PaginatedResponseKeyEventPublic.js";
 export type { PaginatedResponseKeyPublic } from "./models/PaginatedResponseKeyPublic.js";
@@ -16382,6 +16399,7 @@ export { cloudAmountSchema } from "./zod/cloudAmountSchema.js";
 export { cloudLayerSchema } from "./zod/cloudLayerSchema.js";
 export { cloudTypeSchema } from "./zod/cloudTypeSchema.js";
 export { coldStorageDetailsSchema } from "./zod/coldStorageDetailsSchema.js";
+export { colleagueSchema } from "./zod/colleagueSchema.js";
 export {
   commerceListMyOrganisationsErrorSchema,
   commerceListMyOrganisationsResponseSchema,
@@ -18923,6 +18941,18 @@ export {
   fleetGetKeyStatus422Schema,
 } from "./zod/fleetGetKeySchema.js";
 export {
+  fleetGetMeErrorSchema,
+  fleetGetMeHeadersSchema,
+  fleetGetMeHeaderXBarrelsOrganisationSchema,
+  fleetGetMeResponseSchema,
+  fleetGetMeStatus200Schema,
+  fleetGetMeStatus400Schema,
+  fleetGetMeStatus401Schema,
+  fleetGetMeStatus403Schema,
+  fleetGetMeStatus404Schema,
+  fleetGetMeStatus422Schema,
+} from "./zod/fleetGetMeSchema.js";
+export {
   fleetGetVehicleErrorSchema,
   fleetGetVehicleHeadersSchema,
   fleetGetVehicleHeaderXBarrelsOrganisationSchema,
@@ -18987,6 +19017,21 @@ export {
   fleetListChecksStatus422Schema,
 } from "./zod/fleetListChecksSchema.js";
 export {
+  fleetListColleaguesErrorSchema,
+  fleetListColleaguesHeadersSchema,
+  fleetListColleaguesHeaderXBarrelsOrganisationSchema,
+  fleetListColleaguesQueryPageSchema,
+  fleetListColleaguesQuerySchema,
+  fleetListColleaguesQuerySizeSchema,
+  fleetListColleaguesResponseSchema,
+  fleetListColleaguesStatus200Schema,
+  fleetListColleaguesStatus400Schema,
+  fleetListColleaguesStatus401Schema,
+  fleetListColleaguesStatus403Schema,
+  fleetListColleaguesStatus404Schema,
+  fleetListColleaguesStatus422Schema,
+} from "./zod/fleetListColleaguesSchema.js";
+export {
   fleetListDefectsErrorSchema,
   fleetListDefectsHeadersSchema,
   fleetListDefectsHeaderXBarrelsOrganisationSchema,
@@ -19043,6 +19088,7 @@ export {
   fleetListVehiclesStatus404Schema,
   fleetListVehiclesStatus422Schema,
 } from "./zod/fleetListVehiclesSchema.js";
+export { fleetMeSchema } from "./zod/fleetMeSchema.js";
 export {
   fleetMyKeysErrorSchema,
   fleetMyKeysHeadersSchema,
@@ -25311,6 +25357,7 @@ export { paginatedResponseAdminRoleHolderSchema } from "./zod/paginatedResponseA
 export { paginatedResponseAdminRolePublicSchema } from "./zod/paginatedResponseAdminRolePublicSchema.js";
 export { paginatedResponseAuditEntryPublicSchema } from "./zod/paginatedResponseAuditEntryPublicSchema.js";
 export { paginatedResponseCheckPublicSchema } from "./zod/paginatedResponseCheckPublicSchema.js";
+export { paginatedResponseColleagueSchema } from "./zod/paginatedResponseColleagueSchema.js";
 export { paginatedResponseDefectPublicSchema } from "./zod/paginatedResponseDefectPublicSchema.js";
 export { paginatedResponseKeyEventPublicSchema } from "./zod/paginatedResponseKeyEventPublicSchema.js";
 export { paginatedResponseKeyPublicSchema } from "./zod/paginatedResponseKeyPublicSchema.js";

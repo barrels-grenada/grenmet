@@ -14,7 +14,7 @@ from src.pagination import PaginatedResponse, PaginationParams
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from . import notifications, service, transitions, work_orders
+from . import notifications, people, service, transitions, work_orders
 from . import schemas as s
 from .models import Defect, Vehicle, VehicleCheck, VehicleEvent
 from .transitions import Conflict
@@ -139,6 +139,7 @@ async def search(
                 }
             )
         )
+    await people.fill_names(session, data)
     return PaginatedResponse(
         data=data, count=count or 0, page=paging.page, size=paging.size
     )

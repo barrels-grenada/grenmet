@@ -2987,6 +2987,12 @@ export {
   fleetGetKeyQueryOptions,
   useFleetGetKey,
 } from "./useFleetGetKey.js";
+export type { FleetGetMeQueryKey } from "./useFleetGetMe.js";
+export {
+  fleetGetMeQueryKey,
+  fleetGetMeQueryOptions,
+  useFleetGetMe,
+} from "./useFleetGetMe.js";
 export type { FleetGetVehicleQueryKey } from "./useFleetGetVehicle.js";
 export {
   fleetGetVehicleQueryKey,
@@ -3010,6 +3016,12 @@ export {
   fleetListChecksQueryOptions,
   useFleetListChecks,
 } from "./useFleetListChecks.js";
+export type { FleetListColleaguesQueryKey } from "./useFleetListColleagues.js";
+export {
+  fleetListColleaguesQueryKey,
+  fleetListColleaguesQueryOptions,
+  useFleetListColleagues,
+} from "./useFleetListColleagues.js";
 export type { FleetListDefectsQueryKey } from "./useFleetListDefects.js";
 export {
   fleetListDefectsQueryKey,

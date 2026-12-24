@@ -40,6 +40,11 @@ export const vehicleEventPublicSchema = z.object({
    */
   recorded_by: z.uuid(),
   /**
+   * Recorded By Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  recorded_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Recorded At
    */
   recorded_at: z.iso.datetime(),

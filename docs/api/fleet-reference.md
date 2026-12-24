@@ -33,6 +33,13 @@ also need this named grant to see what keys open.
 | `fleet-manager` | Manage keys, vehicles and defects, including releases |
 | `fleet-team` | Manage roles within the grantor's own permissions |
 
+`GET /me` gives the signed-in member's account id and the `fleet.*` permissions held
+now, so a page shows only the steps they can take. `GET /colleagues` lists the active
+members (account id and name) for whoever can sign out or hand over a key. Lists and
+single reads of keys and vehicles carry a name beside each account id
+(`checked_by_name`, `holder_member_name` and so on); it is null for an account without
+a name to show, and in the answer to a step.
+
 ## Phone requests
 
 Send a new UUID in `client_key` and a timestamp in `client_time` for each
@@ -62,7 +69,7 @@ include it when making an offer. Answering or withdrawing an offer takes the
 
 - `GET /keys` filters by `status`, `vehicle_id`, `overdue`, `left` and a literal
   number search in `q`. `left=true` includes outstanding keys of former members,
-  including deleted accounts. Account holders are identified by user ID alone.
+  including deleted accounts.
 - `GET /keys/mine` lists keys the caller holds and keys offered to them.
   Any active member can see this list and answer their own offers while the
   product is enabled. A member without a fleet role returns keys at the desk.

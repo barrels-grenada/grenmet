@@ -24,6 +24,10 @@ export type VehicleEventPublic = {
    */
   recorded_by: string;
   /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  recorded_by_name?: string | null;
+  /**
    * Format: `date-time`
    */
   recorded_at: string;

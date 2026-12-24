@@ -9,13 +9,41 @@ from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.pagination import PaginatedResponse, PaginationDep
 
-from . import checks, defects, keys, vehicles
+from . import checks, defects, keys, people, vehicles
 from . import dependencies as deps
 from . import schemas as s
 
 router = APIRouter(prefix="/fleet", tags=["fleet"])
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**READ_ERRORS, **CONFLICT}
+
+
+@router.get(
+    "/org/me",
+    response_model=s.FleetMe,
+    status_code=200,
+    summary="What the signed-in person may do here",
+    description="The account id and the fleet keys held now; none for a member without a role.",
+    operation_id="fleetGetMe",
+    responses=READ_ERRORS,
+)
+async def read_me(*, session: SessionDep, org: deps.Mine) -> Any:
+    return await people.me(session, org)
+
+
+@router.get(
+    "/org/colleagues",
+    response_model=PaginatedResponse[s.Colleague],
+    status_code=200,
+    summary="List people who can receive a key",
+    description="Active members of the organisation: account id and name only.",
+    operation_id="fleetListColleagues",
+    responses=READ_ERRORS,
+)
+async def list_colleagues(
+    *, session: SessionDep, org: deps.HandOver, paging: PaginationDep
+) -> Any:
+    return await people.colleagues(session, org, paging)
 
 
 @router.get(

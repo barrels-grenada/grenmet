@@ -30,6 +30,11 @@ export const defectReportPublicSchema = z.object({
    */
   reported_by: z.uuid(),
   /**
+   * Reported By Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  reported_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Reported At
    */
   reported_at: z.iso.datetime(),

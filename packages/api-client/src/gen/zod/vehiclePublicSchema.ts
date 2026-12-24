@@ -83,6 +83,11 @@ export const vehiclePublicSchema = z.object({
    */
   checked_by: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Checked By Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  checked_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Checked At
    */
   checked_at: z.union([z.iso.datetime(), z.null().nullable()]),

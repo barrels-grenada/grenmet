@@ -19,6 +19,10 @@ export type DefectReportPublic = {
    */
   reported_by: string;
   /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  reported_by_name?: string | null;
+  /**
    * Format: `date-time`
    */
   reported_at: string;

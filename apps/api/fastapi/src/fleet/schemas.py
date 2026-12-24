@@ -156,8 +156,26 @@ class KeyCreate(KeyChange):
     number: Number
 
 
+class FleetMe(BaseModel):
+    user_id: UUID
+    can: list[str]
+
+
+class Colleague(BaseModel):
+    user_id: UUID
+    name: str | None
+
+
+#: Beside an account id. Lists and reads fill it; the answer to a step leaves it empty.
+Name = Annotated[
+    str | None,
+    Field(description="Filled when reading. Null when the account shows no name."),
+]
+
+
 class Holder(Public):
     holder_user_id: UUID | None
+    holder_member_name: Name = None
     holder_name: str | None
     holder_company: str | None
 
@@ -174,12 +192,14 @@ class KeyPublic(Holder):
         description="Changes each time the key moves. The next step sends it back."
     )
     offered_to: UUID | None
+    offered_to_name: Name = None
     offered_at: UtcDateTime | None
     offer_id: UUID | None
     offered_to_me: bool
     out_since: UtcDateTime | None
     due_back_at: UtcDateTime | None
     signed_out_by: UUID | None
+    signed_out_by_name: Name = None
     with_tenant: bool
     left: bool
     overdue: bool
@@ -188,6 +208,7 @@ class KeyPublic(Holder):
 class KeyEventPublic(Holder):
     loan_id: UUID | None
     offered_to: UUID | None
+    offered_to_name: Name = None
     id: UUID
     key_id: UUID
     action: Literal[
@@ -204,6 +225,7 @@ class KeyEventPublic(Holder):
     ]
     recorded_at: UtcDateTime
     recorded_by: UUID
+    recorded_by_name: Name = None
     client_time: UtcDateTime | None
     client_key: UUID | None
     holder_removed_at: UtcDateTime | None
@@ -261,6 +283,7 @@ class VehiclePublic(Public):
     drive: Drive
     reasons: list[DriveReason]
     checked_by: UUID | None
+    checked_by_name: Name = None
     checked_at: UtcDateTime | None
     result: Result | None
 
@@ -274,6 +297,7 @@ class VehicleEventPublic(Public):
     old_date: date | None
     new_date: date | None
     recorded_by: UUID
+    recorded_by_name: Name = None
     recorded_at: UtcDateTime
     client_key: UUID | None
     client_time: UtcDateTime | None
@@ -315,6 +339,7 @@ class CheckPublic(Public):
     client_key: UUID
     client_time: UtcDateTime
     checked_by: UUID
+    checked_by_name: Name = None
     received_at: UtcDateTime
     effective_at: UtcDateTime
     check_day: date | None
@@ -342,6 +367,7 @@ class DefectReportPublic(Public):
     safety: bool
     point: str | None
     reported_by: UUID
+    reported_by_name: Name = None
     reported_at: UtcDateTime
     note: str
     check_id: UUID | None
@@ -352,6 +378,7 @@ class DefectReportPublic(Public):
 class DefectPublic(DefectReportPublic):
     status: Literal["open", "repaired"]
     repaired_by: UUID | None
+    repaired_by_name: Name = None
     repaired_at: UtcDateTime | None
     repair_note: str | None
     request_id: UUID | None
@@ -361,6 +388,7 @@ class DefectPublic(DefectReportPublic):
     work_order_version: int | None
     work_order_reason: str | None
     work_order_repaired_by: UUID | None
+    work_order_repaired_by_name: Name = None
     work_order_repaired_at: UtcDateTime | None
 
 

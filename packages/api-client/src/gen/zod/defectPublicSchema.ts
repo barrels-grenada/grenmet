@@ -31,6 +31,11 @@ export const defectPublicSchema = z.object({
    */
   reported_by: z.uuid(),
   /**
+   * Reported By Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  reported_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Reported At
    */
   reported_at: z.iso.datetime(),
@@ -55,6 +60,11 @@ export const defectPublicSchema = z.object({
    * Repaired By
    */
   repaired_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Repaired By Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  repaired_by_name: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Repaired At
    */
@@ -91,6 +101,13 @@ export const defectPublicSchema = z.object({
    * Work Order Repaired By
    */
   work_order_repaired_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Work Order Repaired By Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  work_order_repaired_by_name: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
   /**
    * Work Order Repaired At
    */

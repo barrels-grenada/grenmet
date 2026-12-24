@@ -17,6 +17,7 @@ from src.organisations import service
 from src.organisations.models import Membership
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
+from src.workorders import outbox_handlers  # noqa: F401  (registers the topic)
 from tests.organisations.support import headers_for
 
 from .support import World, phone

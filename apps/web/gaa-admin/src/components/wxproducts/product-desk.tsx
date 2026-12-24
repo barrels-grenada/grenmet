@@ -58,6 +58,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import { AlmanacFillButton } from "@/components/wxproducts/almanac-fill-button";
 import type { PdfPreviewRequest } from "@/components/wxproducts/forecast-pdf-frame";
 import { ProductPdfPreview } from "@/components/wxproducts/product-pdf-preview";
+import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
+import { useAccountClient } from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import {
   ABOVE_GREEN_MESSAGE,
@@ -367,6 +369,7 @@ function ProductEditor({
     initial?.publishedRevision ?? null
   );
   const sessionUser = useSessionUser();
+  const client = useAccountClient();
   const [start] = useState(() =>
     withIssuer(
       kind,
@@ -529,6 +532,7 @@ function ProductEditor({
       },
       expectedRevision,
       requestId: (previous?.requestId ?? 0) + 1,
+      user: sessionUser,
     }));
     if (open) setPdfExpanded(true);
   }
@@ -741,16 +745,19 @@ function ProductEditor({
     action: "draft" | "publish" | "withdraw"
   ) {
     held.current += 1;
-    const result = await saveProductAction({
-      id,
-      expectedRevision: revision,
-      kind,
-      values,
-      guidance,
-      action,
-      changeSummary,
-      reviewed,
-    });
+    const result = await saveProductAction(
+      {
+        id,
+        expectedRevision: revision,
+        kind,
+        values,
+        guidance,
+        action,
+        changeSummary,
+        reviewed,
+      },
+      sessionUser
+    );
     if (!result.ok) {
       // FastAPI joins every problem of one refusal into a line each.
       failWithMessages(result.error.split("\n"));
@@ -797,6 +804,7 @@ function ProductEditor({
       return { error: "Save the alert first: fix the problem shown." };
     try {
       const raised = await capCreateEscalation({
+        client,
         body: {
           product_id: id,
           revision: saved.revision,
@@ -845,14 +853,17 @@ function ProductEditor({
     const asked = refused.current;
     startTransition(async () => {
       try {
-        const result = await previewProductAction({
-          id,
-          kind,
-          values,
-          guidance,
-          expectedRevision: revision,
-          changeSummary,
-        });
+        const result = await previewProductAction(
+          {
+            id,
+            kind,
+            values,
+            guidance,
+            expectedRevision: revision,
+            changeSummary,
+          },
+          sessionUser
+        );
         if (
           asked !== refused.current ||
           JSON.stringify(form.state.values) !== submitted
@@ -1694,6 +1705,7 @@ function DirtyState({
 function matrixRefusal(error: unknown): string | null {
   if (typeof error !== "object" || error === null) return null;
   const { status, data } = error as { status?: number; data?: unknown };
+  if (status === PAGE_ACCOUNT_STATUS) return "another person is signed in now.";
   if (status !== 422 || typeof data !== "object" || data === null) return null;
   const { detail } = data as { detail?: unknown };
   return typeof detail === "string" ? detail : null;

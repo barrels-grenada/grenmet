@@ -1,10 +1,13 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { waitsForItsAccount } from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import {
   ANSWER_PROBLEM,
   PDF_PREVIEW_FALLBACK,
   pdfPreviewServerError,
 } from "@/lib/wxproducts/pdf-preview-error";
+import { ANN } from "@/test/signed-in";
 import {
   downloadProductPdfAction,
   FIELDS_PROBLEM,
@@ -18,7 +21,7 @@ import {
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 const fetcher = vi.fn();
-const id = "7d517fe0-a25b-4f12-a2b4-eaaed8116010";
+const { id } = ANN;
 const input = {
   id,
   expectedRevision: 0,
@@ -47,23 +50,93 @@ it("obtains CSRF proof and sends a cookie-authenticated mutation without actor i
         updatedAt: "2026-09-17T12:00:00Z",
       })
     );
-  expect((await saveProductAction({ ...input, actorId: "forged" })).ok).toBe(
-    true
-  );
+  expect(
+    (await saveProductAction({ ...input, actorId: "forged" }, ANN)).ok
+  ).toBe(true);
   expect(fetcher.mock.calls[0]?.[0]).toBe("/_backend/browser-session");
   expect(fetcher.mock.calls[1]?.[1]).toMatchObject({
     credentials: "same-origin",
     cache: "no-store",
     method: "POST",
-    headers: { "X-CSRF-Token": "proof" },
+    headers: { "X-CSRF-Token": "proof", "x-page-account": ANN.id },
   });
   expect(JSON.parse(fetcher.mock.calls[1]?.[1]?.body)).toEqual(input);
+});
+it("does not write for a page of another account, until its person is back", async () => {
+  const BEN = "11111111-1111-4111-8111-111111111111";
+  fetcher.mockResolvedValueOnce(
+    Response.json({ userId: BEN, csrfToken: "proof" })
+  );
+  expect(await saveProductAction(input, ANN)).toEqual({
+    ok: false,
+    error:
+      "Not done: another person is signed in now. What you typed is still here.",
+  });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(waitsForItsAccount()).toBe(true);
+  expect(reportError).not.toHaveBeenCalled();
+
+  fetcher.mockResolvedValueOnce(
+    Response.json({ userId: id, csrfToken: "proof" })
+  );
+  fetcher.mockResolvedValueOnce(
+    Response.json({ detail: "x" }, { status: 409 })
+  );
+  await saveProductAction(input, ANN);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(waitsForItsAccount()).toBe(false);
+});
+it("checks a forecast in the name of the account of the page only", async () => {
+  fetcher.mockResolvedValueOnce(
+    Response.json({
+      userId: "11111111-1111-4111-8111-111111111111",
+      csrfToken: "proof",
+    })
+  );
+  expect(
+    await previewProductAction(
+      {
+        id,
+        kind: "flood",
+        values: { bulletinNumber: "3" },
+        expectedRevision: 1,
+        changeSummary: "",
+      },
+      ANN
+    )
+  ).toEqual({
+    ok: false,
+    error:
+      "Not done: another person is signed in now. What you typed is still here.",
+  });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(reportError).not.toHaveBeenCalled();
+});
+it("draws a preview in the name of the account of the page only", async () => {
+  fetcher.mockResolvedValueOnce(
+    Response.json({
+      userId: "11111111-1111-4111-8111-111111111111",
+      csrfToken: "proof",
+    })
+  );
+  expect(await previewProductPdfAction(pdfInput, ANN)).toEqual({
+    ok: false,
+    error:
+      "Not done: another person is signed in now. What you typed is still here.",
+  });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+
+  fetcher
+    .mockResolvedValueOnce(Response.json({ userId: id, csrfToken: "proof" }))
+    .mockResolvedValueOnce(new Response("", { status: 413 }));
+  await previewProductPdfAction(pdfInput, ANN);
+  expect(fetcher.mock.calls[2]?.[1]?.headers["x-page-account"]).toBe(ANN.id);
 });
 it("does not write when session validation fails", async () => {
   fetcher.mockResolvedValue(
     Response.json({ detail: "Sign in again" }, { status: 401 })
   );
-  expect((await saveProductAction(input)).ok).toBe(false);
+  expect((await saveProductAction(input, ANN)).ok).toBe(false);
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 it("surfaces revision conflicts without retrying writes", async () => {
@@ -72,7 +145,7 @@ it("surfaces revision conflicts without retrying writes", async () => {
     .mockResolvedValueOnce(
       Response.json({ detail: "Reload the newer revision" }, { status: 409 })
     );
-  expect(await saveProductAction(input)).toEqual({
+  expect(await saveProductAction(input, ANN)).toEqual({
     ok: false,
     error: "Reload the newer revision",
   });
@@ -91,9 +164,9 @@ it("loads products and history using backend contracts", async () => {
 it("rejects invalid inputs without a request", async () => {
   expect((await loadProductsAction("unknown", "2026-09-17")).ok).toBe(false);
   expect((await loadProductHistoryAction("../other")).ok).toBe(false);
-  expect((await saveProductAction({ ...input, expectedRevision: -1 })).ok).toBe(
-    false
-  );
+  expect(
+    (await saveProductAction({ ...input, expectedRevision: -1 }, ANN)).ok
+  ).toBe(false);
   expect(fetcher).not.toHaveBeenCalled();
 });
 
@@ -159,12 +232,15 @@ it("previews through FastAPI and preserves normalized values and errors", async 
     .mockResolvedValueOnce(Response.json({ userId: id, csrfToken: "proof" }))
     .mockResolvedValueOnce(Response.json(preview));
   expect(
-    await previewProductAction({
-      kind: "morning",
-      values: {},
-      expectedRevision: 0,
-      changeSummary: "",
-    })
+    await previewProductAction(
+      {
+        kind: "morning",
+        values: {},
+        expectedRevision: 0,
+        changeSummary: "",
+      },
+      ANN
+    )
   ).toEqual({ ok: true, preview: { ...preview, warnings: [] } });
   expect(fetcher.mock.calls[1]?.[0]).toBe("/_backend/weather/products/preview");
   expect(fetcher.mock.calls[1]?.[1]?.headers["X-CSRF-Token"]).toBe("proof");
@@ -187,7 +263,10 @@ it("sends the alert id and keeps number warnings", async () => {
   fetcher
     .mockResolvedValueOnce(Response.json({ userId: id, csrfToken: "proof" }))
     .mockResolvedValueOnce(Response.json(preview));
-  expect(await previewProductAction(request)).toEqual({ ok: true, preview });
+  expect(await previewProductAction(request, ANN)).toEqual({
+    ok: true,
+    preview,
+  });
   expect(JSON.parse(fetcher.mock.calls[1]?.[1]?.body)).toEqual(request);
 });
 it("previews without the alert id when the API refuses it", async () => {
@@ -227,7 +306,7 @@ it("previews without the alert id when the API refuses it", async () => {
           })
     );
   });
-  expect(await previewProductAction(request)).toMatchObject({
+  expect(await previewProductAction(request, ANN)).toMatchObject({
     ok: true,
     preview: { values: { bulletinNumber: "3" }, warnings: [] },
   });
@@ -244,13 +323,16 @@ it.each([422, 503])(
           : Response.json({ detail: "No" }, { status })
       )
     );
-    const result = await previewProductAction({
-      id,
-      kind: "flood",
-      values: {},
-      expectedRevision: 0,
-      changeSummary: "",
-    });
+    const result = await previewProductAction(
+      {
+        id,
+        kind: "flood",
+        values: {},
+        expectedRevision: 0,
+        changeSummary: "",
+      },
+      ANN
+    );
     expect(result.ok).toBe(false);
     expect(fetcher).toHaveBeenCalledTimes(2);
   }
@@ -259,12 +341,15 @@ it("does not provide a valid preview during an outage", async () => {
   fetcher.mockRejectedValue(new Error("offline"));
   expect(
     (
-      await previewProductAction({
-        kind: "morning",
-        values: {},
-        expectedRevision: 0,
-        changeSummary: "",
-      })
+      await previewProductAction(
+        {
+          kind: "morning",
+          values: {},
+          expectedRevision: 0,
+          changeSummary: "",
+        },
+        ANN
+      )
     ).ok
   ).toBe(false);
 });
@@ -281,7 +366,7 @@ it("shows the API's own reason when a PDF preview is refused (4xx)", async () =>
     .mockResolvedValueOnce(
       Response.json({ detail: "Weather forecast is required" }, { status: 422 })
     );
-  expect(await previewProductPdfAction(pdfInput)).toEqual({
+  expect(await previewProductPdfAction(pdfInput, ANN)).toEqual({
     ok: false,
     error: "Weather forecast is required",
   });
@@ -293,7 +378,7 @@ it("says the server could not render the PDF, with its status, and reports it", 
     .mockResolvedValueOnce(
       Response.json({ detail: "database offline" }, { status: 500 })
     );
-  expect(await previewProductPdfAction(pdfInput)).toEqual({
+  expect(await previewProductPdfAction(pdfInput, ANN)).toEqual({
     ok: false,
     error: pdfPreviewServerError(500),
   });
@@ -303,7 +388,7 @@ it("tells the person their session ended on a 401 with no reason", async () => {
   fetcher
     .mockResolvedValueOnce(Response.json({ userId: id, csrfToken: "proof" }))
     .mockResolvedValueOnce(new Response("", { status: 401 }));
-  expect(await previewProductPdfAction(pdfInput)).toEqual({
+  expect(await previewProductPdfAction(pdfInput, ANN)).toEqual({
     ok: false,
     error: "Your session has ended. Sign in again.",
   });
@@ -312,7 +397,7 @@ it("uses neutral wording for a 413 with no reason", async () => {
   fetcher
     .mockResolvedValueOnce(Response.json({ userId: id, csrfToken: "proof" }))
     .mockResolvedValueOnce(new Response("", { status: 413 }));
-  expect(await previewProductPdfAction(pdfInput)).toEqual({
+  expect(await previewProductPdfAction(pdfInput, ANN)).toEqual({
     ok: false,
     error: "The preview could not be shown (error 413). Try again.",
   });
@@ -321,14 +406,14 @@ it("uses neutral wording when a 200 is not a PDF", async () => {
   fetcher
     .mockResolvedValueOnce(Response.json({ userId: id, csrfToken: "proof" }))
     .mockResolvedValueOnce(new Response("<html>", { status: 200 }));
-  expect(await previewProductPdfAction(pdfInput)).toEqual({
+  expect(await previewProductPdfAction(pdfInput, ANN)).toEqual({
     ok: false,
     error: "The preview could not be shown (error 200). Try again.",
   });
 });
 it("says a wrong-shaped session reply is not a connection problem (PDF)", async () => {
   fetcher.mockResolvedValueOnce(Response.json({ nope: true }));
-  expect(await previewProductPdfAction(pdfInput)).toEqual({
+  expect(await previewProductPdfAction(pdfInput, ANN)).toEqual({
     ok: false,
     error: ANSWER_PROBLEM,
   });
@@ -338,12 +423,15 @@ it("says a reply in the wrong shape is not a connection problem", async () => {
     .mockResolvedValueOnce(Response.json({ userId: id, csrfToken: "proof" }))
     .mockResolvedValueOnce(Response.json({ unexpected: true }));
   expect(
-    await previewProductAction({
-      kind: "morning",
-      values: {},
-      expectedRevision: 0,
-      changeSummary: "",
-    })
+    await previewProductAction(
+      {
+        kind: "morning",
+        values: {},
+        expectedRevision: 0,
+        changeSummary: "",
+      },
+      ANN
+    )
   ).toEqual({ ok: false, error: ANSWER_PROBLEM });
   expect(reportError).toHaveBeenCalledTimes(1);
 });
@@ -351,18 +439,18 @@ it("keeps the generic message and reports a network failure", async () => {
   fetcher
     .mockResolvedValueOnce(Response.json({ userId: id, csrfToken: "proof" }))
     .mockRejectedValueOnce(new TypeError("Failed to fetch"));
-  expect(await previewProductPdfAction(pdfInput)).toEqual({
+  expect(await previewProductPdfAction(pdfInput, ANN)).toEqual({
     ok: false,
     error: PDF_PREVIEW_FALLBACK,
   });
   expect(reportError).toHaveBeenCalledTimes(1);
 });
 it("says a form problem is in the fields, not the connection, and sends nothing", async () => {
-  expect(await previewProductPdfAction({ kind: "not-a-kind" })).toEqual({
+  expect(await previewProductPdfAction({ kind: "not-a-kind" }, ANN)).toEqual({
     ok: false,
     error: FIELDS_PROBLEM,
   });
-  expect(await previewProductAction({ kind: "not-a-kind" })).toEqual({
+  expect(await previewProductAction({ kind: "not-a-kind" }, ANN)).toEqual({
     ok: false,
     error: FIELDS_PROBLEM,
   });

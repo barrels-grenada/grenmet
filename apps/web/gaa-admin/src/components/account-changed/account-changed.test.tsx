@@ -4,8 +4,10 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  AccountChangedError,
   accountClient,
   closeAccountChange,
+  namedWriteHeaders,
   waitsForItsAccount,
 } from "@/lib/page-account-client";
 import { AccountChanged } from "./account-changed";
@@ -106,6 +108,82 @@ it("tells two accounts of one name apart by their addresses", async () => {
       name: "Not done: ann2@example.com is signed in now",
     })
   ).toBeTruthy();
+});
+
+describe("the headers of a write through the backend rewrite", () => {
+  const session = (userId: string) => () =>
+    Promise.resolve({ csrfToken: "proof", userId });
+
+  afterEach(async () => {
+    window.history.pushState(null, "", "/");
+    await namedWriteHeaders(ANN, session(ANN.id));
+  });
+
+  it("name the account of the page", async () => {
+    expect(await namedWriteHeaders(ANN, session(ANN.id))).toEqual({
+      "Content-Type": "application/json",
+      "X-CSRF-Token": "proof",
+      "x-page-account": ANN.id,
+    });
+    expect(waitsForItsAccount()).toBe(false);
+  });
+
+  it("are refused, without a name, when only another id is known", async () => {
+    render(<AccountChanged />);
+    await act(() =>
+      expect(namedWriteHeaders(ANN, session("ben"))).rejects.toThrow(
+        AccountChangedError
+      )
+    );
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Not done: another person is signed in now",
+    });
+    expect(dialog.textContent).toContain("Are you somebody else?");
+    expect(waitsForItsAccount()).toBe(true);
+  });
+
+  it("make the page that asked wait, not the one that is open by then", async () => {
+    const asked = namedWriteHeaders(ANN, session("ben"));
+    window.history.pushState(null, "", "/hr");
+    await expect(asked).rejects.toThrow(AccountChangedError);
+    expect(waitsForItsAccount()).toBe(false);
+    window.history.pushState(null, "", "/");
+    expect(waitsForItsAccount()).toBe(true);
+  });
+
+  it("do not end the wait of the open page when they are refused on another", async () => {
+    let answer: (value: { csrfToken: string; userId: string }) => void = () =>
+      undefined;
+    const asked = namedWriteHeaders(
+      ANN,
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+    window.history.pushState(null, "", "/hr");
+    await save(Response.json(REFUSED, { status: 412 }));
+    expect(waitsForItsAccount()).toBe(true);
+    answer({ csrfToken: "proof", userId: "ben" });
+    await expect(asked).rejects.toThrow(AccountChangedError);
+    expect(waitsForItsAccount()).toBe(true);
+  });
+
+  it("do not end a wait that began after they were asked for", async () => {
+    let answer: (value: { csrfToken: string; userId: string }) => void = () =>
+      undefined;
+    const asked = namedWriteHeaders(
+      ANN,
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+    await expect(namedWriteHeaders(ANN, session("ben"))).rejects.toThrow();
+    answer({ csrfToken: "proof", userId: ANN.id });
+    await asked;
+    expect(waitsForItsAccount()).toBe(true);
+  });
 });
 
 it("stays silent on any other refusal", async () => {

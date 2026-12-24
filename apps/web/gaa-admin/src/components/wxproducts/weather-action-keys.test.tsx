@@ -1,6 +1,7 @@
 import type { NhcContent } from "@barrelsgd/api-client";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { render } from "@/test/signed-in";
 import { AviationDraft } from "./aviation-draft";
 import { NhcContentView } from "./nhc-content";
 import { NhcWorkspace } from "./nhc-workspace";

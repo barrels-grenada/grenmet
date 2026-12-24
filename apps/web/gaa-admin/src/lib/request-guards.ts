@@ -23,7 +23,14 @@ export function isWriteMethod(method: string): boolean {
 }
 
 /** API paths whose writes put the account's name on a record. */
-const NAMED_WRITE_PATHS = ["/api/v1/eregister/"] as const;
+const NAMED_WRITE_PATHS = [
+  "/api/v1/eregister/",
+  "/api/v1/cap/escalations",
+] as const;
+
+/** What a page that does not name its account is told to do. */
+export const PAGE_OUT_OF_DATE =
+  "Not done: this page is out of date. Write your values down, then reload the page.";
 
 /** Where a register page asks for the checks, before every save and approval. */
 const [{ url: REGISTER_CHECK_PATH }] =
@@ -62,10 +69,7 @@ export function pageAccountRefusal(
   const account = request.headers.get(PAGE_ACCOUNT_HEADER);
   if (account === signedIn.id) return null;
   if (!account) {
-    return {
-      detail:
-        "Not done: this page is out of date. Write your values down, then reload the page.",
-    };
+    return { detail: PAGE_OUT_OF_DATE };
   }
   return {
     code: ACCOUNT_CHANGED,

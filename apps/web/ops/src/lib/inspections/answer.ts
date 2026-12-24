@@ -1,0 +1,167 @@
+import type {
+  AnswerPublic,
+  AnswerResult,
+  AnswerSend,
+  Criterion,
+  Severity,
+} from "@barrelsgd/api-client";
+import { z } from "zod";
+import { requestId, STALE_FORM } from "@/lib/once";
+
+/** `answer` of a form: a judgement, `value` (a number or text) or `choice:<words>`. */
+export const VALUE = "value";
+export const CHOICE = "choice:";
+
+const LEVELS = ["low", "medium", "high", "critical"] as const;
+
+export function isBelow(one: Severity, other: Severity): boolean {
+  return LEVELS.indexOf(one) < LEVELS.indexOf(other);
+}
+
+/**
+ * Whether this answer is a fault, by the rule FastAPI judges it with. The page
+ * uses it to ask for the details of a fault, the server to leave them out.
+ */
+export function fails(
+  criterion: Criterion,
+  { answer, value }: { answer: string; value?: string | undefined }
+): boolean {
+  if (criterion.kind === "pass_fail") return answer === "fail";
+  if (criterion.kind === "choice") {
+    return (criterion.choices ?? []).some(
+      (choice) => choice.fails && answer === `${CHOICE}${choice.value}`
+    );
+  }
+  if (criterion.kind !== "number" || answer !== VALUE || !value?.trim()) {
+    return false;
+  }
+  const { max_value: max, min_value: min } = criterion;
+  const number = Number(value);
+  return (min != null && number < min) || (max != null && number > max);
+}
+
+const words = (most: number) =>
+  z
+    .string()
+    .trim()
+    .max(most, `Keep it to ${most} characters`)
+    .optional()
+    .transform((given) => given || undefined);
+
+export const answerSchema = z.object({
+  answer: z.string("Choose an answer").min(1, "Choose an answer").max(90),
+  /** When the person answered, by the clock of their device put right. */
+  at: z.iso.datetime(STALE_FORM).optional(),
+  criterion: z.string(STALE_FORM).regex(/^[a-z0-9_-]{1,40}$/u, STALE_FORM),
+  immediate_action: words(4000),
+  known_finding_id: words(40),
+  location: words(200),
+  note: words(4000),
+  raise_now: z
+    .literal("on")
+    .optional()
+    .transform((ticked) => ticked === "on"),
+  request: requestId,
+  severity: z.enum(LEVELS, STALE_FORM).optional(),
+  severity_reason: words(2000),
+  value: words(4000),
+});
+export type AnswerForm = z.output<typeof answerSchema>;
+
+const UNJUDGED = new Set(["not_applicable", "not_checked"]);
+
+/** What stops this answer, in words for the person, or null. */
+export function answerProblem(
+  criterion: Criterion,
+  form: AnswerForm
+): string | null {
+  if (UNJUDGED.has(form.answer)) {
+    return form.note ? null : "Write in the note why.";
+  }
+  if (form.answer === VALUE) {
+    if (!form.value) return "Fill in the answer.";
+    if (criterion.kind === "number" && !Number.isFinite(Number(form.value))) {
+      return "Write a number, with a point for decimals.";
+    }
+  }
+  return fails(criterion, form) &&
+    form.severity &&
+    criterion.severity &&
+    isBelow(form.severity, criterion.severity) &&
+    !form.severity_reason
+    ? "Say why the level is lower than the checklist's."
+    : null;
+}
+
+function given(criterion: Criterion, form: AnswerForm) {
+  if (form.answer.startsWith(CHOICE)) {
+    return { choice: form.answer.slice(CHOICE.length) };
+  }
+  if (form.answer !== VALUE) return { result: form.answer as AnswerResult };
+  return criterion.kind === "number"
+    ? { number: Number(form.value) }
+    : { text: form.value };
+}
+
+/** The answer as FastAPI takes it, without its key and time. */
+export function answerBody(
+  criterion: Criterion,
+  form: AnswerForm
+): Omit<AnswerSend, "client_key" | "client_time"> {
+  const fault = {
+    immediate_action: form.immediate_action,
+    known_finding_id: form.known_finding_id,
+    location: form.location,
+    raise_now: form.raise_now,
+    severity: form.severity,
+    severity_reason: form.severity_reason,
+  };
+  return {
+    criterion_key: criterion.key,
+    note: form.note,
+    ...given(criterion, form),
+    // FastAPI refuses these with an answer that is not a fault.
+    ...(fails(criterion, form) ? fault : {}),
+  };
+}
+
+/** What a page shows of an answer. */
+export type Shown = Pick<
+  AnswerPublic,
+  | "choice"
+  | "immediate_action"
+  | "known_finding_id"
+  | "location"
+  | "note"
+  | "number"
+  | "raise_now"
+  | "result"
+  | "severity"
+  | "severity_reason"
+  | "text"
+>;
+
+/** The same answer as the page shows it, once it is saved. */
+export function answerShown(criterion: Criterion, form: AnswerForm): Shown {
+  const body = answerBody(criterion, form);
+  const judged = fails(criterion, form) ? "fail" : "pass";
+  return {
+    choice: body.choice ?? null,
+    immediate_action: body.immediate_action ?? null,
+    known_finding_id: body.known_finding_id ?? null,
+    location: body.location ?? null,
+    note: body.note ?? null,
+    number: body.number ?? null,
+    raise_now: body.raise_now ?? false,
+    result: body.result ?? judged,
+    severity: body.severity ?? null,
+    severity_reason: body.severity_reason ?? null,
+    text: body.text ?? null,
+  };
+}
+
+/** The `answer` a form would have to send to say the same again. */
+export function answerOf(shown: Shown): string {
+  if (shown.choice !== null) return `${CHOICE}${shown.choice}`;
+  return shown.number !== null || shown.text !== null ? VALUE : shown.result;
+}

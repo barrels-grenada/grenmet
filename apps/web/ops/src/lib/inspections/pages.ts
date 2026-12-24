@@ -9,12 +9,18 @@ export const INSPECTION_PAGE = new RegExp(
   "u"
 );
 
+/** The write routes of one inspection. */
+const ONE = new RegExp(`^inspections/(${ID})/answer$`, "u");
+
 /** The page a write route's form is on, or null for another part of the app. */
 export function inspectionFormPage(org: string, route: string): string | null {
-  return route === "inspections" ? `/${org}/inspections` : null;
+  if (route === "inspections") return `/${org}/inspections`;
+  const [, id] = ONE.exec(route) ?? [];
+  return id ? `/${org}/inspections/${id}` : null;
 }
 
 /** Form codes for the flash cookie, with what a success reads as. */
 export const INSPECTION_SUBJECT = {
+  "inspection-answer": "The answer is saved.",
   "inspection-start": "The inspection is started.",
 } as const;

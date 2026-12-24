@@ -1,4 +1,8 @@
-import type { AnswerResult, OccurrenceState } from "@barrelsgd/api-client";
+import type {
+  AnswerResult,
+  OccurrenceState,
+  Severity,
+} from "@barrelsgd/api-client";
 
 export const STATE_WORDS: Record<OccurrenceState, string> = {
   done: "Done",
@@ -14,4 +18,11 @@ export const RESULT_WORDS: Record<AnswerResult, string> = {
   not_applicable: "Does not apply here",
   not_checked: "Not checked",
   pass: "In order",
+};
+
+export const SEVERITY_WORDS: Record<Severity, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  critical: "Critical",
 };

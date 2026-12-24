@@ -108,7 +108,8 @@ WRITE_ERRORS: dict[int | str, dict[str, Any]] = {
 }
 
 
-async def _can_view_persons(session: SessionDep, context: OrgContext) -> bool:
+async def _persons_visible(session: SessionDep, context: OrgContext) -> bool:
+    """A reading right only: it decides what an answer shows, never what may change."""
     return await grants.has_org_permission(
         session,
         membership=context.membership,
@@ -125,7 +126,7 @@ async def _readable(
         context.organisation_id,
         finding_id,
         viewer_id=context.user.id,
-        sees_persons=await _can_view_persons(session, context),
+        sees_persons=await _persons_visible(session, context),
     )
 
 
@@ -137,7 +138,7 @@ async def _detail(
         context.organisation_id,
         inspection_id,
         viewer_id=context.user.id,
-        sees_persons=await _can_view_persons(session, context),
+        sees_persons=await _persons_visible(session, context),
     )
 
 
@@ -371,7 +372,7 @@ async def list_inspections(
         date_to=date_to,
         started_by=started_by,
         viewer_id=context.user.id,
-        sees_persons=await _can_view_persons(session, context),
+        sees_persons=await _persons_visible(session, context),
         skip=page.skip,
         limit=page.size,
     )
@@ -533,7 +534,7 @@ async def list_findings(
         severity=severity,
         open_only=open_only,
         viewer_id=context.user.id,
-        sees_persons=await _can_view_persons(session, context),
+        sees_persons=await _persons_visible(session, context),
         skip=page.skip,
         limit=page.size,
     )

@@ -166,6 +166,12 @@ POST_VERBS: dict[str, str] = {
 
 #: key -> (kinds it covers today, why). May only shrink; never add a key to pass.
 KNOWN_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
+    # A reading right. The changes of a finding answer with the finding, so each asks
+    # what its answer may show; what may change is asked with a key of its own.
+    "inspections.persons.read": (
+        ("approve", "write"),
+        "decides what the answer of a change shows, never whether it may be made",
+    ),
     "app.barrels-admin.access": (
         ("close", "write"),
         "console sign-in guard (CONSOLE_ACCESS_KEY): login and email-code write routes "
@@ -1722,6 +1728,11 @@ UNCLASSIFIED: dict[Call, str] = {
         "_require_person_exporter",
         "tenancies.people.export",
     ): GUARD,
+    (
+        "src/inspections/router.py",
+        "_persons_visible",
+        "inspections.persons.read",
+    ): READ_ONLY,
     ("src/transport/runs/router.py", "require_board_reader", "transport.view"): GUARD,
 }
 

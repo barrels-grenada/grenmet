@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AccountPage } from "@/components/account-page";
 import { FactsList } from "@/components/facts-list";
+import { ReauthNotice } from "@/components/reauth-notice";
 import { requireSession } from "@/lib/session";
 import { ExportForm } from "./export-form";
 
@@ -11,19 +12,22 @@ export const dynamic = "force-dynamic";
 const IN_FILE = [
   "Your account details and your profile photo.",
   "The places you are signed in to now.",
-  "The bookings, events, tickets and rewards that are linked to your account.",
+  "The bookings, events, tickets and rewards that are linked to your account. For a business's record, what was made since it was linked to your account, or that you claimed.",
   "The organisations you belong to, and your role in each.",
   "Your notification settings, and when you were sent which kind of notice.",
-  "The contact record of each business that is linked to your account.",
-  "Mailing lists and contact forms found by your verified email address.",
+  "Each business that holds a record of you linked to your account, with the time it was linked.",
+  "The names of the mailing lists confirmed on your verified email address.",
 ];
 
 const NOT_IN_FILE = [
   "Passwords, sign-in codes, authenticator secrets, recovery codes and session tokens. They are secrets, so they are never given out.",
   "Records your employer keeps, such as staff files, leave, pay and signed forms. Staff: ask your HR team.",
-  "A business's private notes about you, and notes it typed or imported with a booking. Ask the business.",
+  "A business's private notes about you, and the remarks its staff wrote about your bookings. Ask the business.",
+  "Notes, names and reasons typed with a booking, and the name and phone a business has for you. The booking does not show which account typed them. Ask the business.",
+  "Messages and data requests sent through a contact form. A form does not prove who typed the address. Ask Barrels Grenada.",
+  "Mailing lists that are not confirmed, or that have ended. An address does not show who joined or left a list. Ask Barrels Grenada.",
   "Bookings and business records that are not linked to your account. Claim past bookings in My bookings, or ask the business.",
-  "Bookings and business records from before you changed your email address. Ask the business.",
+  "Bookings and business records from before the business's record was linked to your account, unless you claimed them. If we have no date for the link, none are in the file. Ask the business.",
   "What you paid for tickets or as a deposit, and refunds. Ask the organiser or the business.",
   "Files and records that belong to an organisation, and its billing. Ask the organisation.",
   "Sign-ins that have ended, and usernames that were given back.",
@@ -38,14 +42,20 @@ const NOT_IN_FILE = [
  * "Download your data" (#2921): what the file holds, what it does not and whom
  * to ask, then the two downloads. Signed-out visitors are sent to sign in.
  */
-export default async function YourDataPage() {
+export default async function YourDataPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireSession("/your-data");
+  const { notice } = await searchParams;
   return (
     <AccountPage
       current="home"
       description="What the Barrels products hold about you, made when you ask. We keep no copy and send no link."
       title="Download your data"
     >
+      <ReauthNotice value={notice} />
       <FactsList heading="What is in the file" items={IN_FILE} />
       <FactsList heading="What is not in it" items={NOT_IN_FILE} />
       <p className="text-muted-foreground text-sm">

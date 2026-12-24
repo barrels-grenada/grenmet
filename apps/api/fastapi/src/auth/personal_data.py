@@ -41,7 +41,7 @@ class Person:
     """Whose data it is: the account id and the address the person has proved.
 
     ``verified_email`` is the address when ``email_verified_at`` is set, else ``None``.
-    Rows found only by an address (newsletters, contact forms) are exported only for a
+    Rows found only by an address (mailing lists) are exported only for a
     verified one."""
 
     user_id: uuid.UUID

@@ -268,13 +268,15 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   the same as deleting the account) and then the file that was asked for. 429:
   "You can make five downloads a day. The next one is possible in about 3 hours."
   (from `Retry-After`). A staff account that needs two-step sign-in (the API's
-  two sentences about it) gets a sentence and a link to Security, and nothing is reported. A
+  two sentences about it) gets a sentence and, for a sign-in that skipped the authenticator, the sign-in-again form on this page (`SignInAgainForm`, back to `/your-data`, one of `REAUTH_RETURN_PATHS`), or a link to the setup in Security when there is no authenticator; nothing is reported. A
   sign-in that ended, also during the lookup below, is named as that. Any other
   failure, also another 403: one sentence and `reportError(error, "account-export")`, with no value
   from the response.
 - While a file is made the pressed button says "Making your file…" and both
   buttons are `aria-disabled` (not `disabled`, so the focus stays put); a second
-  press sends nothing. Success is a `role="status"` line.
+  press sends nothing. Both are locked too while "Confirm it's you" is being checked
+  (`onCheck` / `onAnswer`), so two presses cannot spend two of the five downloads.
+  The account search finds the page for "download" and "data", above the delete page. Success is a `role="status"` line.
 - The proof lookup (`confirmProofNeeds`) is in `lib/account-api-client.ts`,
   shared with deleting the account. It answers `signed-out` for a 401.
 - The person gets a mail for each download (the API's security notice), and the page

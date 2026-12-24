@@ -50,9 +50,24 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "Staff: ask your HR team.",
     },
     {
-        "what": "A business's private notes about you as its customer, a note it typed or imported with a booking, the remarks its staff wrote in the timeline of your bookings, its sales routes, and its own list of its staff",
-        "why": "They are the business's own record. Its contact record of you and your bookings are in this file when they are linked to your account.",
+        "what": "A business's private notes about you as its customer, the remarks its staff wrote in the timeline of your bookings, its sales routes, and its own list of its staff",
+        "why": "They are the business's own record. Its record of you and your bookings made since it was linked to your account, or that you claimed, are in this file.",
         "ask": "Ask the business.",
+    },
+    {
+        "what": "Notes, names and reasons typed with a booking, and the name and phone a business has for you",
+        "why": "The booking does not show which account typed them.",
+        "ask": "Ask the business.",
+    },
+    {
+        "what": "Messages and data requests sent through a contact form",
+        "why": "A form does not prove who typed the address.",
+        "ask": "Ask Barrels Grenada.",
+    },
+    {
+        "what": "Mailing lists that are not confirmed, or that have ended",
+        "why": "An address does not show who joined or left a list. The file has the names of the lists confirmed on your address.",
+        "ask": "Ask Barrels Grenada.",
     },
     {
         "what": "Bookings and business records that are not linked to your account, such as a booking made as a guest, by phone or with another address, and a ticket bought at a sales point",
@@ -60,8 +75,8 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "Claim past bookings in My bookings in the Account app, then download again. For the rest, ask the business.",
     },
     {
-        "what": "Bookings and business records from before you changed your email address",
-        "why": "The link to your account was made with the old address, and it ended when you changed it.",
+        "what": "Bookings and business records from before the business's record was linked to your account, unless you claimed them",
+        "why": "The link is what shows that they are yours, and it counts from the time it was made. The file has what was made since then, and what you claimed. If we have no date for the link, none are in the file.",
         "ask": "Ask the business.",
     },
     {
@@ -85,7 +100,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "Nothing to ask.",
     },
     {
-        "what": "Anything found only by your email address, such as mailing lists and contact forms, when the address is not verified",
+        "what": "Anything found only by your email address, such as mailing lists, when the address is not verified",
         "why": "An address you have not verified is not proof that it is yours, and the file must not give it to someone who only typed it in.",
         "ask": "Verify your address in the Account app, then download again.",
     },

@@ -108,7 +108,7 @@ describe("POST /auth/reauth", () => {
     expect(mocks.clear).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["/notifications", "/security", "/delete-account"])(
+  it.each(["/notifications", "/security", "/delete-account", "/your-data"])(
     "comes back to %s, a page that may ask for a fresh sign-in",
     async (path) => {
       // Staff whose session lacks the authenticator check (#2366): every

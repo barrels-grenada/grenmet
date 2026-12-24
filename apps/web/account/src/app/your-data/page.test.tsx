@@ -32,15 +32,23 @@ const PERSONAL_DATA = /holds personal data, so keep it in a safe place/u;
 const TOLD_BY_MAIL = /tell you by email each time your data is downloaded/u;
 const NOT_LINKED = /not linked to your account\. Claim past bookings/u;
 const EVERYTHING = /everything/iu;
+const CONTACT_FORMS = /contact forms/u;
+const FORMS =
+  /Messages and data requests sent through a contact form\. A form does not prove who typed the address\. Ask Barrels Grenada\./u;
+const TYPED =
+  /Notes, names and reasons typed with a booking, and the name and phone a business has for you\. The booking does not show which account typed them\. Ask the business\./u;
+const BEFORE_LINK =
+  /from before the business's record was linked to your account, unless you claimed them\. If we have no date for the link, none are in the file\. Ask the business\./u;
+const LISTS = /Mailing lists that are not confirmed, or that have ended\./u;
 
 describe("YourDataPage", () => {
   it("asks for a sign-in first: a visitor is sent to sign in and back here", async () => {
-    await YourDataPage();
+    await YourDataPage({ searchParams: Promise.resolve({}) });
     expect(requireSession).toHaveBeenCalledWith("/your-data");
   });
 
   it("says what is in the file and what is not, before the downloads", async () => {
-    render(await YourDataPage());
+    render(await YourDataPage({ searchParams: Promise.resolve({}) }));
     expect(
       screen.getByRole("heading", { level: 1, name: "Download your data" })
     ).toBeInTheDocument();
@@ -56,8 +64,29 @@ describe("YourDataPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("says what is left out for rows found through an address, and whom to ask", async () => {
+    render(await YourDataPage({ searchParams: Promise.resolve({}) }));
+    const notIn = screen.getByRole("region", { name: "What is not in it" });
+    for (const words of [FORMS, TYPED, BEFORE_LINK, LISTS]) {
+      expect(within(notIn).getByText(words)).toBeInTheDocument();
+    }
+    const inFile = screen.getByRole("region", { name: "What is in the file" });
+    expect(inFile).not.toHaveTextContent(CONTACT_FORMS);
+  });
+
+  it("shows the notice of a sign-out that failed", async () => {
+    render(
+      await YourDataPage({
+        searchParams: Promise.resolve({ notice: "sign-out-failed" }),
+      })
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "We could not sign you out everywhere. Try again."
+    );
+  });
+
   it("says the file holds personal data, and that a mail tells of each download", async () => {
-    render(await YourDataPage());
+    render(await YourDataPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByText(PERSONAL_DATA)).toBeInTheDocument();
     expect(screen.getByText(TOLD_BY_MAIL)).toBeInTheDocument();
   });

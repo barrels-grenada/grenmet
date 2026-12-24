@@ -380,6 +380,11 @@ export const SEARCH_INDEX: readonly SearchEntry[] = [
     title: "Notification preferences",
   },
   {
+    href: "/your-data",
+    keywords: "download your data copy export file personal information json",
+    title: "Download your data",
+  },
+  {
     href: "/delete-account",
     keywords: "delete close remove account erase data privacy",
     title: "Delete my account",

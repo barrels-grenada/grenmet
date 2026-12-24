@@ -140,7 +140,9 @@ async def test_the_file_says_what_is_not_in_it_and_whom_to_ask(
     for phrase in (
         "not linked to your account",
         "My bookings",
-        "changed your email address",
+        "before the business's record was linked to your account",
+        "sent through a contact form",
+        "typed with a booking",
         "Reports and blocks that other people made about you",
         "except the day a business marked a deposit as received",
         "safety checks",
@@ -194,18 +196,20 @@ async def test_an_unverified_address_finds_no_list_or_form_rows(
     db_async.expire_all()
     made, dump = await _export_text(db_async, first)
     keys = {s["key"] for s in made["sections"]}
-    assert not keys & {"mailing_lists", "contact_messages", "data_requests"}
+    assert "mailing_lists" not in keys
     assert first.places["contact_message.subject"] not in dump
     assert first.places["contact_data_request.purpose"] not in dump
 
 
-async def test_a_verified_address_finds_its_list_and_form_rows(
+async def test_a_verified_address_finds_its_confirmed_list_rows_and_no_forms(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     first, _, _ = await _two_persons(db_async, monkeypatch)
-    made, _ = await _export_text(db_async, first)
+    made, dump = await _export_text(db_async, first)
     keys = {s["key"] for s in made["sections"]}
-    assert {"mailing_lists", "contact_messages", "data_requests"} <= keys
+    assert "mailing_lists" in keys
+    assert not keys & {"contact_messages", "data_requests"}
+    assert first.places["contact_message.message"] not in dump
 
 
 async def test_an_organisations_own_records_and_ended_sign_ins_are_not_in_the_file(
@@ -431,16 +435,15 @@ async def test_a_waiting_list_window_is_a_time_of_day(
     assert (row["from_time"], row["to_time"]) == ("09:00", "12:00")
 
 
-async def test_a_booking_note_and_reason_are_named_for_what_they_are(
+async def test_the_text_typed_with_a_booking_is_not_in_the_file(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     first, _, _ = await _two_persons(db_async, monkeypatch)
-    made, _ = await _export_text(db_async, first)
+    made, dump = await _export_text(db_async, first)
     row = next(s for s in made["sections"] if s["key"] == "bookings")["rows"][0]
-    assert row["note_on_the_booking"] == first.places["bookings.booking.notes"]
-    assert row["reason_given"] == first.places["bookings.booking.cancel_reason"]
-    assert "your_note" not in row
-    assert "cancel_reason" not in row
+    for place in ("notes", "booked_name", "cancel_reason"):
+        assert first.places[f"bookings.booking.{place}"] not in dump
+    assert not {"note_on_the_booking", "name_on_booking", "reason_given"} & set(row)
 
 
 async def test_a_mailing_list_row_with_no_hash_is_found_by_the_verified_address(
@@ -604,29 +607,6 @@ async def test_a_notice_is_saved_while_a_file_is_made_and_a_deletion_waits(
                 select(User.id).where(User.id == user_id).with_for_update(nowait=True)
             )
     await db_async.rollback()
-
-
-async def test_a_contact_message_has_the_words_that_are_stored(
-    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Each column of the stored message is compared with the file, so a column left
-    out of the export fails here."""
-    from src.contact_forms.models import ContactMessage
-
-    first, _, _ = await _two_persons(db_async, monkeypatch)
-    stored = (
-        await db_async.scalars(
-            select(ContactMessage).where(ContactMessage.email == first.email)
-        )
-    ).one()
-    made, _ = await _export_text(db_async, first)
-    row = next(s for s in made["sections"] if s["key"] == "contact_messages")["rows"][0]
-    assert row["site"] == stored.site
-    assert row["name"] == stored.name
-    assert row["email"] == stored.email
-    assert row["subject"] == stored.subject
-    assert row["message"] == stored.message
-    assert row["sent_at"] == personal_data.utc_text(stored.created_at)
 
 
 async def test_a_connection_gift_and_thread_name_nobody_else(

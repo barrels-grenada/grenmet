@@ -1,9 +1,11 @@
-"""Bookings' part of "Download your data": whose words a note is (#2921).
+"""Bookings' part of "Download your data": the text typed with a booking (#2921).
 
-``booking.notes`` holds the customer's own note when the booking was made on the public
-page, and the business's words when it was entered in the Studio or imported. Only the
-first is given out. The cases go through the real page, the real Studio form and the real
-import, so a new way to write a note is asked the same question.
+``booking.notes`` holds the customer's note when the booking was made on the public page,
+and the business's words when it was entered in the Studio or imported. A booking does not
+show which account typed a note, a name or a reason, so none of them is given out, from any
+source. The cases go through the real page, the real Studio form and the real import, so a
+new way to write a note is asked the same question. Every writer names its ``source``,
+which the file shows as who entered the booking.
 """
 
 import ast
@@ -52,8 +54,8 @@ def _writers(source: str) -> list[tuple[int, bool]]:
 
 
 def test_every_writer_of_a_booking_says_who_typed_it() -> None:
-    """``Booking.source`` is ``online`` when nobody names it, and the note of an online
-    booking is given to the person. So a new writer has to say what it is."""
+    """``Booking.source`` is ``online`` when nobody names it, and the file says who entered
+    the booking from it. So a new writer has to say what it is."""
     writers = {
         f"{path.relative_to(API_FOLDER)}:{line}": named
         for folder in ("src", "scripts")
@@ -82,7 +84,7 @@ async def _bookings_of(db: AsyncSession, user: User) -> tuple[list[dict], str]:
     return (rows[0] if rows else []), json.dumps(made, ensure_ascii=False)
 
 
-async def test_a_note_typed_in_the_studio_stays_out_and_the_customers_own_is_in(
+async def test_no_note_typed_with_a_booking_is_in_the_file_whoever_typed_it(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
     person = await _person(db_async)
@@ -116,12 +118,10 @@ async def test_a_note_typed_in_the_studio_stays_out_and_the_customers_own_is_in(
     assert stored == {BY_THE_CUSTOMER, BY_THE_BUSINESS}
 
     rows, dump = await _bookings_of(db_async, person)
-    assert {r["entered"]: r["note_on_the_booking"] for r in rows} == {
-        "online": BY_THE_CUSTOMER,
-        "by the business": None,
-    }
+    assert {r["entered"] for r in rows} == {"online", "by the business"}
     assert BY_THE_BUSINESS not in dump
-    assert "typed or imported with a booking" in dump
+    assert BY_THE_CUSTOMER not in dump
+    assert "Notes, names and reasons typed with a booking" in dump
 
 
 async def test_an_imported_note_stays_out_also_after_the_booking_is_claimed(
@@ -156,7 +156,7 @@ async def test_an_imported_note_stays_out_also_after_the_booking_is_claimed(
     )
     await db_async.commit()
     rows, dump = await _bookings_of(db_async, person)
-    assert [(r["service"], r["entered"], r["note_on_the_booking"]) for r in rows] == [
-        ("Luxe Classic", "by the business", None)
+    assert [(r["service"], r["entered"]) for r in rows] == [
+        ("Luxe Classic", "by the business")
     ]
     assert BY_THE_BUSINESS not in dump

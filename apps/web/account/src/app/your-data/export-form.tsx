@@ -10,6 +10,7 @@ import {
   noticeBoxClass,
   textLinkClass,
 } from "@/components/form-styles";
+import { SignInAgainForm } from "@/components/sign-in-again-form";
 import type { ConfirmProofNeeds } from "@/lib/account-api-client";
 import { ensureSameOriginApiClient } from "@/lib/api-client-setup";
 import type { ExportFormat } from "@/lib/personal-export";
@@ -33,12 +34,14 @@ const CONFIRM_FALLBACK =
 /** How the API's sentence begins for staff whose sign-in skipped the authenticator. */
 const AUTHENTICATOR_SKIPPED = "Sign in again with your authenticator";
 
-/** Staff accounts need two-step sign-in; Security has the way forward for both. */
+/**
+ * Staff accounts need two-step sign-in. With an authenticator the way on is to sign in
+ * again, a form on this page; with none, Security has the setup.
+ */
 const TWO_STEP = {
   authenticator: {
-    link: "Open Security",
     message:
-      "Your staff account needs a sign-in with your authenticator for this. Sign in again from Security, then come back here.",
+      "Your staff account needs a sign-in with your authenticator for this. Signing in again signs you out on every device first, then brings you back here.",
   },
   enrol: {
     link: "Set up two-step verification",
@@ -146,17 +149,23 @@ const BUTTON_CLASS =
  * The two downloads of "Download your data" (#2921). The browser posts to this
  * app's own proxy, which adds the token, so the token never reaches the browser and
  * nothing about the download is a GET address. The file comes back as a download with
- * the API's name and type. While one is made both buttons are locked: the
- * pressed one keeps the focus (`aria-disabled`, not `disabled`, so nothing is
- * lost from the page) and no second request goes out.
+ * the API's name and type. While one is made, and while "Confirm it's you" is being
+ * checked, both buttons are locked: the pressed one keeps the focus (`aria-disabled`,
+ * not `disabled`, so nothing is lost from the page) and no second request goes out.
  */
 export function ExportForm() {
   const [busy, setBusy] = useState<ExportFormat | null>(null);
   const [outcome, setOutcome] = useState<Outcome>({ kind: "idle" });
+  const [checking, setChecking] = useState(false);
   const working = useRef(false);
+  const checkOpen = useRef(false);
 
-  async function download(format: ExportFormat): Promise<void> {
-    if (working.current) return;
+  /** A download from the pressed button, or the one that goes on once the check passed. */
+  async function download(
+    format: ExportFormat,
+    confirmed = false
+  ): Promise<void> {
+    if (working.current || (checkOpen.current && !confirmed)) return;
     working.current = true;
     setBusy(format);
     setOutcome({ kind: "idle" });
@@ -206,13 +215,23 @@ export function ExportForm() {
         <ConfirmItsYou
           hasPassword={outcome.proof.hasPassword}
           message={outcome.message}
-          onConfirmed={() => download(outcome.format)}
+          onAnswer={() => {
+            checkOpen.current = false;
+            setChecking(false);
+          }}
+          onCheck={() => {
+            if (working.current || checkOpen.current) return false;
+            checkOpen.current = true;
+            setChecking(true);
+            return true;
+          }}
+          onConfirmed={() => download(outcome.format, true)}
           twoStep={outcome.proof.twoStep}
         />
       ) : null}
       <div className="flex flex-col gap-3 sm:flex-row">
         <Button
-          aria-disabled={busy !== null}
+          aria-disabled={busy !== null || checking}
           className={BUTTON_CLASS}
           onClick={() => void download("html")}
           type="button"
@@ -221,7 +240,7 @@ export function ExportForm() {
           {busy === "html" ? "Making your file…" : "Readable page (HTML)"}
         </Button>
         <Button
-          aria-disabled={busy !== null}
+          aria-disabled={busy !== null || checking}
           className={BUTTON_CLASS}
           onClick={() => void download("json")}
           type="button"
@@ -238,9 +257,16 @@ export function ExportForm() {
       {outcome.kind === "two-step" ? (
         <div className={`${noticeBoxClass} space-y-2`} role="alert">
           <p>{TWO_STEP[outcome.need].message}</p>
-          <Link className={textLinkClass} href="/security">
-            {TWO_STEP[outcome.need].link}
-          </Link>
+          {outcome.need === "authenticator" ? (
+            <SignInAgainForm
+              label="Sign in again with your code"
+              returnTo="/your-data"
+            />
+          ) : (
+            <Link className={textLinkClass} href="/security">
+              {TWO_STEP.enrol.link}
+            </Link>
+          )}
         </div>
       ) : null}
       {outcome.kind === "failed" ? (

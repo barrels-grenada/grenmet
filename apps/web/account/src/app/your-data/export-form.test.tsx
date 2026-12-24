@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { configureApiClient } from "@barrelsgd/api-client";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import {
@@ -230,10 +237,7 @@ describe("ExportForm for a staff account without two-step sign-in", () => {
   const AUTHENTICATOR =
     "Sign in again with your authenticator or recovery code before using privileged staff tools";
 
-  it.each([
-    [ENROL, "Set up two-step verification"],
-    [AUTHENTICATOR, "Open Security"],
-  ])("leads to Security, and reports nothing: %s", async (detail, name) => {
+  async function refuseWith(detail: string): Promise<HTMLElement> {
     server.use(
       http.post(EXPORT, () => HttpResponse.json({ detail }, { status: 403 }))
     );
@@ -243,13 +247,32 @@ describe("ExportForm for a staff account without two-step sign-in", () => {
     expect(box).toHaveTextContent(STAFF_ACCOUNT);
     expect(box).not.toHaveTextContent("in a moment");
     expect(box).not.toHaveTextContent("mfa_enrolment_required");
-    expect(screen.getByRole("link", { name })).toHaveAttribute(
-      "href",
-      "/security"
-    );
     expect(exportProofAction).not.toHaveBeenCalled();
     expect(reportError).not.toHaveBeenCalled();
     expect(saved).toEqual([]);
+    return box;
+  }
+
+  it("leads to the setup in Security when there is no authenticator, and reports nothing", async () => {
+    await refuseWith(ENROL);
+    expect(
+      screen.getByRole("link", { name: "Set up two-step verification" })
+    ).toHaveAttribute("href", "/security");
+    expect(
+      screen.queryByRole("button", { name: "Sign in again with your code" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("puts the sign-in-again form on this page when the sign-in skipped the authenticator", async () => {
+    const box = await refuseWith(AUTHENTICATOR);
+    const button = within(box).getByRole("button", {
+      name: "Sign in again with your code",
+    });
+    const form = button.closest("form");
+    expect(form).toHaveAttribute("action", "/auth/reauth");
+    expect(form).toHaveAttribute("method", "post");
+    expect(form).toHaveFormValues({ returnTo: "/your-data" });
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -401,6 +424,92 @@ describe("ExportForm while the file is made", () => {
     release();
     await screen.findByText(SAVED);
     expect(calls).toBe(1);
+  });
+});
+
+describe("ExportForm while the identity check is open", () => {
+  it("locks both buttons while the check is sent, and sends one file when it passes", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(EXPORT, async ({ request }) => {
+        bodies.push(await request.json());
+        if (bodies.length === 1) {
+          return HttpResponse.json(
+            {
+              code: "recent_sign_in_required",
+              detail: "Confirm it is you to download your data.",
+            },
+            { status: 403 }
+          );
+        }
+        return json();
+      })
+    );
+    exportProofAction.mockResolvedValue({ hasPassword: true, twoStep: false });
+    let answer: (value: { ok: boolean }) => void = () => undefined;
+    confirmItsYouAction.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    render(<ExportForm />);
+    fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
+    await screen.findByRole("heading", { name: "Confirm it's you" });
+    fireEvent.change(screen.getByLabelText("Account password"), {
+      target: { value: "example-password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: JSON_BUTTON })).toHaveAttribute(
+        "aria-disabled",
+        "true"
+      )
+    );
+    expect(screen.getByRole("button", { name: HTML_BUTTON })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    fireEvent.click(screen.getByRole("button", { name: HTML_BUTTON }));
+    fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
+    answer({ ok: true });
+    await screen.findByText(SAVED);
+    expect(bodies).toEqual([{ format: "json" }, { format: "json" }]);
+    expect(saved).toHaveLength(1);
+    expect(screen.getByRole("button", { name: HTML_BUTTON })).toHaveAttribute(
+      "aria-disabled",
+      "false"
+    );
+  });
+
+  it("opens both buttons again when the answer is no", async () => {
+    server.use(
+      http.post(EXPORT, () =>
+        HttpResponse.json(
+          { code: "recent_sign_in_required", detail: "Confirm it is you." },
+          { status: 403 }
+        )
+      )
+    );
+    exportProofAction.mockResolvedValue({ hasPassword: true, twoStep: false });
+    confirmItsYouAction.mockResolvedValue({
+      message: "That password is not right.",
+      ok: false,
+    });
+    render(<ExportForm />);
+    fireEvent.click(screen.getByRole("button", { name: HTML_BUTTON }));
+    await screen.findByRole("heading", { name: "Confirm it's you" });
+    fireEvent.change(screen.getByLabelText("Account password"), {
+      target: { value: "example-password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    await screen.findByText("That password is not right.");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: JSON_BUTTON })).toHaveAttribute(
+        "aria-disabled",
+        "false"
+      )
+    );
+    expect(saved).toEqual([]);
   });
 });
 

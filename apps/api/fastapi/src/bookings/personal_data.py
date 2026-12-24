@@ -1,14 +1,17 @@
 """Bookings' part of "Download your data": your bookings and waiting lists.
 
-Found through the business's contact record that is linked to the account. Never the
-business's private notes, a note it typed or imported with a booking, or the staff's
-timeline text; the history is status and time. A deposit is what was due or asked for,
-never a proof that it was paid.
+Found through the business's contact record that is linked to the account, and only the
+rows made at or after the latest link of that contact (``contacts.link_history``). A
+contact with no link date gives none, and a claim that is the contact's first row gives
+every row. Never the text typed with a booking (the note, the name on the booking, the
+cancellation reason: a booking does not show which account typed it), the business's
+private notes, or the staff's timeline text; the history is status and time. A deposit is
+what was due or asked for, never a proof that it was paid.
 """
 
 from typing import Any
 
-from sqlalchemy import case, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.personal_data import Person, Section, money, read_pages, utc_text
@@ -22,6 +25,7 @@ from src.bookings.models import (
     Service,
     WaitlistEntry,
 )
+from src.contacts.link_history import linked_contacts, made_since_link
 from src.contacts.models import Contact
 from src.organisations.models import PlatformOrganisation
 from src.utils.timezones import DEFAULT_TIMEZONE
@@ -44,6 +48,8 @@ def _clock(minutes: int) -> str:
 
 
 async def about(session: AsyncSession, person: Person) -> list[Section]:
+    linked = await linked_contacts(session, person.user_id)
+    made_since = made_since_link(linked, Contact.id, Booking.created_at)
     bookings = await read_pages(
         session,
         select(
@@ -59,11 +65,8 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
             Booking.deposit_to_business_minor,
             Booking.deposit_received_at,
             Booking.currency,
-            Booking.booked_name,
             Booking.rebook_reminder,
             _TYPED_ONLINE.label("online"),
-            case((_TYPED_ONLINE, Booking.notes)).label("notes"),
-            Booking.cancel_reason,
             Booking.created_at,
             Booking.cancelled_at,
         )
@@ -71,7 +74,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
         .join(Contact, Contact.id == Customer.contact_id)
         .join(Service, Service.id == Booking.service_id)
         .join(PlatformOrganisation, PlatformOrganisation.id == Booking.organisation_id)
-        .where(Contact.user_id == person.user_id)
+        .where(Contact.user_id == person.user_id, made_since)
         .order_by(Booking.starts_at, Booking.id),
     )
     history = await read_pages(
@@ -85,7 +88,11 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
         .join(Booking, Booking.id == BookingEvent.booking_id)
         .join(Customer, Customer.id == Booking.customer_id)
         .join(Contact, Contact.id == Customer.contact_id)
-        .where(Contact.user_id == person.user_id, BookingEvent.staff_note.is_(False))
+        .where(
+            Contact.user_id == person.user_id,
+            made_since,
+            BookingEvent.staff_note.is_(False),
+        )
         .order_by(BookingEvent.created_at, BookingEvent.id),
     )
     steps: dict[object, list[dict[str, str | None]]] = {}
@@ -99,7 +106,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
         .join(Booking, Booking.id == BookingAddOn.booking_id)
         .join(Customer, Customer.id == Booking.customer_id)
         .join(Contact, Contact.id == Customer.contact_id)
-        .where(Contact.user_id == person.user_id)
+        .where(Contact.user_id == person.user_id, made_since)
         .order_by(BookingAddOn.created_at, BookingAddOn.id),
     )
     add_ons: dict[object, list[str]] = {}
@@ -129,7 +136,10 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
             BookingProfile,
             BookingProfile.organisation_id == WaitlistEntry.organisation_id,
         )
-        .where(Contact.user_id == person.user_id)
+        .where(
+            Contact.user_id == person.user_id,
+            made_since_link(linked, Contact.id, WaitlistEntry.created_at),
+        )
         .order_by(WaitlistEntry.created_at, WaitlistEntry.id),
     )
     return [
@@ -159,9 +169,6 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
                         b.deposit_received_at
                     ),
                     "entered": "online" if b.online else "by the business",
-                    "name_on_booking": b.booked_name,
-                    "note_on_the_booking": b.notes,
-                    "reason_given": b.cancel_reason,
                     "reminder_to_book_again": b.rebook_reminder,
                     "made_at": utc_text(b.created_at),
                     "cancelled_at": utc_text(b.cancelled_at),
@@ -169,9 +176,10 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
                 }
                 for b in bookings
             ],
-            note="A deposit here is what was due or asked for, not a receipt. The note is "
-            "the one typed on the booking page. What the business typed or imported with a "
-            "booking, its own notes about you and its staff's remarks are not in this file.",
+            note="A deposit here is what was due or asked for, not a receipt. Only bookings "
+            "made since the business's record was linked to your account, or that you claimed, are here. If we have no date for the link, none are here. The notes, "
+            "names and reasons typed with a booking, the business's own notes about you and "
+            "its staff's remarks are not in this file.",
         ),
         Section(
             "booking_waiting_lists",
@@ -190,5 +198,6 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
                 }
                 for w in waiting
             ],
+            note="Only entries made since the business's record was linked to your account, or that you claimed. If we have no date for the link, none are here.",
         ),
     ]

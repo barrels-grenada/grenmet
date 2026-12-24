@@ -17,6 +17,7 @@ from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.audit.service import stage_entry
 from src.auth.models import (
     AccessReview,
     HeldUsername,
@@ -285,6 +286,21 @@ async def seed_person(session: AsyncSession) -> Person:
         user_id=user_id,
     )
     session.add(contact)
+    await session.flush()
+    # The link's own history row, as ``contacts.service`` writes it: the download gives the
+    # rows of a contact made since then (``contacts.link_history``).
+    stage_entry(
+        session,
+        entity_type="platform_organisation",
+        entity_id=org_id,
+        record_type="contact",
+        record_id=contact.id,
+        organisation_id=org_id,
+        action="link_account",
+        changes=[
+            {"field": "account", "old": None, "new": "linked", "sensitive": False}
+        ],
+    )
     await session.flush()
     session.add(
         ContactConsent(

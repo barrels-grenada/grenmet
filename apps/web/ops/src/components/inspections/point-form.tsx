@@ -2,7 +2,7 @@
 
 import type { Criterion, OpenFinding } from "@barrelsgd/api-client";
 import type { ReactNode } from "react";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { BUTTON, FIELD, LINK } from "@/components/controls";
 import { FaultFields } from "@/components/inspections/fault-fields";
 import { Answered } from "@/components/inspections/record";
@@ -18,6 +18,7 @@ import {
   isAsked,
   VALUE,
 } from "@/lib/inspections/answer";
+import { useSameSend } from "@/lib/same-send";
 
 interface Option {
   answer: string;
@@ -279,8 +280,7 @@ export function PointForm({
   const [note, setNote] = useState(saved?.note ?? "");
   const [photos, setPhotos] = useState(own ? (saved?.photo_ids ?? []) : []);
   const [sending, setSending] = useState(false);
-  /** The last send: the same answer again must carry the same key and time. */
-  const last = useRef<{ at: string; key: string; sent: string }>(null);
+  const send = useSameSend(() => Date.now() + skew());
   const measured = criterion.kind === "number" || criterion.kind === "text";
   const fault = draft !== null && fails(criterion, { answer: draft, value });
   const needed = noteNeeded(criterion, draft ?? "", fault);
@@ -300,16 +300,12 @@ export function PointForm({
 
   const stay = {
     prepare(data: FormData) {
-      const sent = JSON.stringify([...data]);
-      if (last.current?.sent !== sent) {
-        const at = new Date(Date.now() + skew()).toISOString();
-        last.current = { at, key: crypto.randomUUID(), sent };
-      }
-      data.set("at", last.current.at);
-      data.set("request", last.current.key);
+      const { at, id: key } = send.for(JSON.stringify([...data]));
+      data.set("at", at);
+      data.set("request", key);
     },
     saved(data: FormData) {
-      last.current = null;
+      send.wentIn();
       setDraft(null);
       const form = answerSchema.safeParse(Object.fromEntries(data));
       if (form.success) onSaved(answerShown(criterion, form.data));

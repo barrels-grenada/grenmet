@@ -46,6 +46,7 @@ export function PhotoField({
   about,
   address,
   busy,
+  fixed = false,
   ids,
   onBusy,
   onChange,
@@ -56,6 +57,8 @@ export function PhotoField({
   /** `/api/photos/<org>`. */
   address: string;
   busy: boolean;
+  /** The photos are saved where they belong: they cannot be taken off here. */
+  fixed?: boolean;
   ids: string[];
   onBusy: (busy: boolean) => void;
   onChange: (ids: string[]) => void;
@@ -97,7 +100,7 @@ export function PhotoField({
             />
           </label>
         ) : null}
-        {ids.length > 0 ? (
+        {ids.length > 0 && !fixed ? (
           <button
             className={LINK}
             disabled={busy}

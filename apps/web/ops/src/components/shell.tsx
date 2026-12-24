@@ -131,6 +131,18 @@ function orgNavigation(
               },
             ]
           : []),
+        ...(field.tenancies
+          ? [
+              {
+                id: "tenancies",
+                title: "Tenants",
+                url: `${base}/tenancies`,
+                icon: <Building2 />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
         ...(field.work
           ? [
               {

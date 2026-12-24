@@ -6,6 +6,7 @@ import { FLEET_SUBJECT } from "@/lib/fleet/pages";
 import { INSPECTION_SUBJECT } from "@/lib/inspections/pages";
 import { PASS_SUBJECT } from "@/lib/passes/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
+import { TENANCY_SUBJECT } from "@/lib/tenancies/pages";
 import { WORK_SUBJECT } from "@/lib/work/pages";
 
 /** Name of the flash cookie a write route sets after a real form post. */
@@ -65,6 +66,7 @@ const SUBJECT = {
   ...INSPECTION_SUBJECT,
   ...FLEET_SUBJECT,
   ...PASS_SUBJECT,
+  ...TENANCY_SUBJECT,
   ...WORK_SUBJECT,
   // Safety (one code for each change of an issue).
   "issue-new": "The issue is reported.",

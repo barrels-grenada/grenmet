@@ -13,6 +13,9 @@ vi.mock("@/lib/fleet/data", () => ({ rightsOf }));
 const passMe = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/passes/data", () => ({ passMe }));
 
+const tenancyMe = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/tenancies/data", () => ({ tenancyMe }));
+
 import { fieldMenu, NO_FIELD_WORK } from "./field-menu";
 
 beforeEach(() => {
@@ -22,6 +25,7 @@ beforeEach(() => {
   orgRequest.mockRejectedValue(new Error("403"));
   rightsOf.mockRejectedValue(new Error("403"));
   passMe.mockRejectedValue(new Error("403"));
+  tenancyMe.mockRejectedValue(new Error("403"));
 });
 
 it("offers what the person may read, also when the other products are off", async () => {
@@ -52,6 +56,11 @@ it("offers vehicles with the right, and keys to every member: anybody can hold o
 it("offers passes to who can apply or works with them", async () => {
   passMe.mockResolvedValue({ can: ["passes.applications.submit"] });
   expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, passes: true });
+});
+
+it("offers tenants to everybody with a tenancy role", async () => {
+  tenancyMe.mockResolvedValue({ can: ["tenancies.templates.read"] });
+  expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, tenancies: true });
 });
 
 it("offers nothing to a member without the key", async () => {

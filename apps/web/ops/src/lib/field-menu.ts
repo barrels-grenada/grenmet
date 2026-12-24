@@ -12,6 +12,7 @@ import { orgRequest } from "@/lib/api";
 import { rightsOf } from "@/lib/fleet/data";
 import { passMe } from "@/lib/passes/data";
 import { getSession } from "@/lib/session";
+import { tenancyMe } from "@/lib/tenancies/data";
 
 /** The parts of Ops for work outside that this person may read. */
 export interface FieldMenu {
@@ -19,6 +20,7 @@ export interface FieldMenu {
   /** Everybody can hold a key, so this follows the product, not a role. */
   keys: boolean;
   passes: boolean;
+  tenancies: boolean;
   vehicles: boolean;
   work: boolean;
 }
@@ -27,6 +29,7 @@ export const NO_FIELD_WORK: FieldMenu = {
   inspections: false,
   keys: false,
   passes: false,
+  tenancies: false,
   vehicles: false,
   work: false,
 };
@@ -55,7 +58,7 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
     if (!membership) return NO_FIELD_WORK;
     const { id } = membership.organisation;
     // Each product answers for itself: one that is off hides only its own items.
-    const [inspections, work, fleet, passes] = await Promise.all([
+    const [inspections, work, fleet, passes, tenancies] = await Promise.all([
       held(
         rights(
           orgRequest(accessToken, id, inspectionMeSchema, (client) =>
@@ -72,11 +75,13 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
       ),
       held(rightsOf(accessToken, id)),
       held(rights(passMe(accessToken, id))),
+      held(rights(tenancyMe(accessToken, id))),
     ]);
     return {
       inspections: inspections?.has("inspections.inspections.read") ?? false,
       keys: fleet !== null,
       passes: (passes?.size ?? 0) > 0,
+      tenancies: (tenancies?.size ?? 0) > 0,
       vehicles: fleet?.has("fleet.vehicles.read") ?? false,
       work: work?.has("workorders.orders.read") ?? false,
     };

@@ -1,0 +1,259 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const loads = vi.hoisted(() => ({
+  loadChecks: vi.fn(),
+  loadDraft: vi.fn(),
+  loadTenancies: vi.fn(),
+  loadTenancy: vi.fn(),
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: () => Promise.resolve({ get: vi.fn() }),
+}));
+vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
+vi.mock("@/components/shell", () => ({
+  Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+}));
+vi.mock("@/lib/safety/load", () => ({ hasSafety: vi.fn() }));
+vi.mock("@/lib/session", () => ({
+  requireSession: () =>
+    Promise.resolve({
+      accessToken: "tok",
+      email: "a@example.com",
+      userId: "u-me",
+    }),
+}));
+vi.mock("@/lib/tenancies/data", () => ({ ...loads, ENDING_DAYS: 60 }));
+
+import { ReportFrame } from "@/components/report-frame";
+import ChecksPage from "./[id]/check/page";
+import TenancyPage from "./[id]/page";
+import DraftPage from "./new/page";
+import TenanciesPage from "./page";
+
+const SOURCE = /^From the tenancy that ends on/u;
+const STILL_OUT = /still out/u;
+
+async function show(page: Promise<React.ReactElement>) {
+  const element = await page;
+  render(await ReportFrame(element.props as Parameters<typeof ReportFrame>[0]));
+}
+const ok = (data: unknown) => ({
+  kind: "ok",
+  organisationName: "Example Airport",
+  data,
+});
+const params = Promise.resolve({ id: "l-1", org: "gaa" });
+const none = Promise.resolve({});
+const can = (...keys: string[]) =>
+  new Set(keys.map((key) => `tenancies.${key}`));
+const lease = {
+  company_name: "Example Foods",
+  end_date: "2027-06-01",
+  end_reason: null,
+  ended_on: null,
+  id: "l-1",
+  notice_days: 30,
+  start_date: "2026-06-01",
+  status: "active",
+  tenant_id: "c-1",
+  unit_code: "K1",
+  unit_id: "n-1",
+  unit_name: "Kiosk",
+};
+const check = (extra: object = {}) => ({
+  confirmed_at: null,
+  confirmed_by: null,
+  id: "h-1",
+  kind: "move-out",
+  lines: [
+    {
+      area: "Hall",
+      changed: null,
+      condition: null,
+      item: "Door",
+      note: null,
+      previous_condition: "Good",
+      previous_note: "New paint",
+    },
+  ],
+  officer: null,
+  recorded_by: "u-other",
+  recorded_by_name: "Ada Example",
+  representative: null,
+  revision: 2,
+  template_id: "t-1",
+  tenancy_id: "l-1",
+  ...extra,
+});
+const sent = (name: string) =>
+  Object.fromEntries(
+    new FormData(
+      screen.getByRole("button", { name }).closest("form") ?? undefined
+    )
+  );
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime("2026-12-24T16:00:00Z");
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("a hand-over check", () => {
+  const all = can("handovers.update", "handovers.confirm");
+  const open = (item: object) =>
+    loads.loadChecks.mockResolvedValue(
+      ok({
+        can: all,
+        checks: [item],
+        lease,
+        lists: [],
+        me: { can: [], name: "Fay Example", user_id: "u-me" },
+        people: ["Pat One"],
+      })
+    );
+
+  it("shows the condition at the move-in beside the field, never in it", async () => {
+    open(check());
+    await show(ChecksPage({ params }));
+    expect(screen.getByText("At the move-in: Good. New paint")).toBeVisible();
+    expect(sent("Save the conditions")).toMatchObject({
+      "area.0": "Hall",
+      "condition.0": "",
+      "item.0": "Door",
+      "note.0": "",
+      revision: "2",
+    });
+  });
+
+  it("fills in the officer from the account, and not the other side", async () => {
+    open(check());
+    await show(ChecksPage({ params }));
+    expect(screen.getByText("From your account.")).toBeVisible();
+    expect(sent("Confirm the check")).toMatchObject({
+      officer: "Fay Example",
+      representative: "",
+      revision: "2",
+    });
+  });
+
+  it("is not confirmed by who recorded it, nor before anything is recorded", async () => {
+    for (const extra of [
+      { recorded_by: "u-me" },
+      { recorded_by: null, revision: 0 },
+    ]) {
+      open(check(extra));
+      await show(ChecksPage({ params }));
+      expect(
+        screen.queryByRole("button", { name: "Confirm the check" })
+      ).toBeNull();
+      cleanup();
+    }
+  });
+});
+
+describe("one tenancy", () => {
+  const item = {
+    description: "Front door",
+    id: "i-1",
+    issued_at: "2026-06-01T12:00:00Z",
+    issued_to: "Pat One",
+    kind: "key",
+    lost_at: null,
+    lost_reason: null,
+    number: "K-1",
+    quantity: 1,
+    returned_at: null,
+    tenancy_id: "l-1",
+  };
+  const open = (extra: object) =>
+    loads.loadTenancy.mockResolvedValue(
+      ok({
+        can: can(),
+        checks: null,
+        documents: null,
+        items: null,
+        lease,
+        people: [],
+        ...extra,
+      })
+    );
+
+  it("shows only the parts and steps of the role", async () => {
+    open({});
+    await show(TenancyPage({ params }));
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryByText("Documents")).toBeNull();
+    expect(screen.queryByText("Keys and equipment")).toBeNull();
+  });
+
+  it("asks for a reason to end it while a key is out", async () => {
+    const ending = { ...lease, status: "ending" };
+    open({ can: can("leases.end"), items: [item], lease: ending });
+    await show(TenancyPage({ params }));
+    expect(screen.getByText(STILL_OUT)).toBeInTheDocument();
+    expect(screen.getByLabelText("Reason")).toBeRequired();
+    cleanup();
+    const back = { ...item, returned_at: "2026-12-01T12:00:00Z" };
+    open({ can: can("leases.end"), items: [back], lease: ending });
+    await show(TenancyPage({ params }));
+    expect(screen.getByLabelText("Reason (optional)")).not.toBeRequired();
+  });
+
+  it("warns without insurance", async () => {
+    open({ can: can("documents.read"), documents: [] });
+    await show(TenancyPage({ params }));
+    expect(screen.getByText("No insurance is recorded.")).toBeVisible();
+  });
+});
+
+it("starts the next draft where the present tenancy ends, and says so", async () => {
+  loads.loadDraft.mockResolvedValue(
+    ok({
+      before: lease,
+      can: can("leases.create"),
+      companies: [{ active: true, company_name: "Example Foods", id: "c-1" }],
+      units: [],
+    })
+  );
+  const searchParams = Promise.resolve({ after: "l-1" });
+  await show(DraftPage({ params, searchParams }));
+  expect(sent("Save the draft")).toMatchObject({
+    end_date: "",
+    notice_days: "30",
+    start_date: "2027-06-01",
+    tenant_id: "c-1",
+    unit_id: "",
+  });
+  expect(screen.getAllByText(SOURCE)).toHaveLength(3);
+  expect(
+    screen.getByText("The unit of the tenancy before is not in use.")
+  ).toBeVisible();
+});
+
+it("asks for the chosen list, and for everything when the choice is unknown", async () => {
+  const page = { count: 0, data: [], page: 1, size: 100 };
+  loads.loadTenancies.mockResolvedValue(ok({ can: can("leases.read"), page }));
+  for (const [asked, filter] of [
+    ["uninsured", { q: "K1", uninsured: true }],
+    ["constructor", { q: "K1" }],
+  ] as const) {
+    const searchParams = Promise.resolve({ q: " K1 ", show: asked });
+    await show(TenanciesPage({ params, searchParams }));
+    expect(loads.loadTenancies).toHaveBeenLastCalledWith("tok", "gaa", filter);
+  }
+});
+
+it("lets somebody who only drafts go on without the list", async () => {
+  loads.loadTenancies.mockResolvedValue(
+    ok({ can: can("leases.create"), page: null })
+  );
+  await show(TenanciesPage({ params, searchParams: none }));
+  expect(screen.getByRole("link", { name: "Draft a tenancy" })).toBeVisible();
+  expect(screen.queryByText("All tenancies")).toBeNull();
+});

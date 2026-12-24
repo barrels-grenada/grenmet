@@ -235,6 +235,19 @@ it waits for text that is not saved yet.
      chosen from the colleagues or written.
    - *Settings:* levels, and the text of the conditions, each a new version.
 
+16. **Tenants (`/<org>/tenancies`, `/new`, `/<id>`, `/<id>/check`, `/units`, `/companies`,
+   `/companies/<id>`, `/lists`):** in the menu for everybody with a tenancy role. The roles
+   are small, so every page shows only the parts and steps of the person who looks.
+   - *List:* a choice of tenancies: end date near or passed, without valid insurance,
+     drafts and the others, with a search for company or unit.
+   - *One tenancy:* the one move that is possible now, keys and equipment, pictures of
+     documents, and a warning without insurance. "Draft the next tenancy" fills in company,
+     unit, start date and notice from this one and says so; the end date starts empty.
+   - *Checks:* one item under the other. The condition at the move-in stands beside the
+     field, never in it. Who recorded the conditions gets no button to confirm them. The
+     officer's name comes from the account.
+   - *Not here:* the export of what is held about one person.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

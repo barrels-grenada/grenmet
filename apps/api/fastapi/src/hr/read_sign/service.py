@@ -92,7 +92,6 @@ async def _reload_permissions(session: AsyncSession, actor: User) -> None:
     for role in actor.roles:
         session.expire(role, ["permissions"])
     await auth_access.load_effective_roles(session, actor)
-    require_permission(current_user=actor, permission_key=READ_SIGN_PUBLISH_KEY)
 
 
 def _reaches(departments: set[str]) -> sa.ColumnElement[bool]:
@@ -418,6 +417,7 @@ async def create_document(
         uploaded_by=actor.id,
     )
     await _reload_permissions(session, actor)
+    require_permission(current_user=actor, permission_key=READ_SIGN_PUBLISH_KEY)
     departments = await _checked_audience(session, actor, organisation_id, payload)
     document = ReadSignDocument(
         organisation_id=organisation_id, title=title, created_by=actor.id
@@ -469,6 +469,7 @@ async def create_version(
     # Storing the file ended the transaction: read again under a lock, so two new
     # versions at once get two numbers and a document withdrawn meanwhile stays so.
     await _reload_permissions(session, actor)
+    require_permission(current_user=actor, permission_key=READ_SIGN_PUBLISH_KEY)
     document, current, reach = await _seen_document(
         session, actor, document_id, lock=True
     )

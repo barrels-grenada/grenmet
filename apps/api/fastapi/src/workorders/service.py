@@ -593,6 +593,8 @@ async def change_status(
             check.done_by = None
             check.done_at = None
             check.done_recorded_at = None
+        for check in await _checks(session, order):
+            check.changed_at = utc_now()
     order.version += 1
     await _announce(session, order)
     await session.flush()
@@ -778,19 +780,29 @@ async def tick(
     user_id: uuid.UUID,
     body: schemas.WorkOrderCheckUpdate,
 ) -> WorkOrder:
-    """Set one item. Like a line it needs no version and does not raise it."""
+    """Set one item. Like a line it needs no version and does not raise it. The newest
+    change counts, whatever the order in which phones deliver them."""
     order = await _locked(session, org, order_id, None)
     check = await by_id(session, WorkOrderCheck, org, check_id)
     if check.order_id != order.id:
         raise NotFoundError()
+    now = utc_now()
+    claimed = body.occurred_at
+    if claimed is None or claimed > now:
+        claimed = now
+    if check.changed_at is not None and claimed < check.changed_at:
+        return order
     if (check.done_by is not None) == body.done:
+        check.changed_at = claimed
+        await session.flush()
         return order
     if order.status == WorkOrderStatus.DONE.value:
         raise WorkOrderConflictError("Checklist is locked after completion")
     at = await history.moment(session, order, body.occurred_at)
     check.done_by = user_id if body.done else None
     check.done_at = at if body.done else None
-    check.done_recorded_at = utc_now() if body.done else None
+    check.done_recorded_at = now if body.done else None
+    check.changed_at = claimed
     await session.flush()
     return order
 

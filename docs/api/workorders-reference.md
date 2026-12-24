@@ -51,7 +51,10 @@ checks and lines carry the name beside each account id.
 `history` is every step with `what`, `by`, `reason` and three times: `at` counts,
 `recorded_at` is the server's and `occurred_at` is what the phone said. Start,
 pause, complete and a tick take `occurred_at` for work done without signal. It
-counts unless it is in the future or before the step before it.
+counts unless it is in the future or before the step before it. Of the changes to
+one check the newest `occurred_at` counts (the server's time without it): an older
+one that arrives later changes nothing and answers 200 with the order as it is.
+Reopening counts as a change of every check.
 
 `GET /orders/summary` counts by status, late, unassigned, to check, and by age of
 outstanding work. `GET /me` gives the account id and the keys held (`can`).

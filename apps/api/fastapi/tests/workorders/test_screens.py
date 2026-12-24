@@ -223,6 +223,70 @@ async def test_ticks_made_without_signal_all_arrive(
     assert (done["status"], late.status_code) == ("done", 200)
 
 
+async def test_the_newest_change_of_a_tick_counts(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await world(db_async, async_client)
+    checks = [{"label": "Safe", "required": True}]
+    template = await create(
+        async_client, w, "templates", **{**TEMPLATE, "checks": checks}
+    )
+    order = await create(async_client, w, "orders", **ORDER, template_id=template["id"])
+    url = await _assigned(async_client, w, order["id"])
+    officer = w.headers(w.officer)
+    now = utc_now().replace(microsecond=0)
+
+    async def sent(done: bool, minutes: int) -> bool:
+        """Set the item ``minutes`` ago; whether it is done now."""
+        row = await _ok(
+            await tick(
+                async_client,
+                f"{url}/checks/{order['checks'][0]['id']}",
+                headers=officer,
+                done=done,
+                occurred_at=(now - timedelta(minutes=minutes)).isoformat() + "Z",
+            )
+        )
+        return row["checks"][0]["done_by"] is not None
+
+    # Ticked 30 minutes ago and cleared 20 minutes ago; the tick arrives last.
+    assert await sent(False, 20) is False
+    assert await sent(True, 30) is False
+    assert await sent(True, 10) is True
+    # Setting what is set already is a change too: it is the newest word on the item.
+    assert await sent(True, 4) is True
+    assert await sent(False, 8) is True
+
+    await _ok(
+        await post(async_client, f"{url}/start", headers=officer, json={"version": 2})
+    )
+    await _ok(
+        await post(
+            async_client, f"{url}/complete", headers=officer, json={"version": 3}
+        )
+    )
+    # An older change is no error on a completed order; a newer one is.
+    assert await sent(False, 8) is True
+    late = await tick(
+        async_client,
+        f"{url}/checks/{order['checks'][0]['id']}",
+        headers=officer,
+        done=False,
+    )
+    assert late.status_code == 409
+    for step, body in (
+        ("close", {"version": 4}),
+        ("reopen", {"version": 5}),
+    ):
+        await _ok(
+            await post(
+                async_client, f"{url}/{step}", headers=w.headers(w.manager), json=body
+            )
+        )
+    # A tick from before the reopening does not count for the new round of work.
+    assert await sent(True, 1) is False
+
+
 async def test_the_history_keeps_reasons_names_and_both_times(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

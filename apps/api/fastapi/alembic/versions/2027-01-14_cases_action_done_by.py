@@ -9,7 +9,7 @@ Additive. Rows that are already done keep an empty ``done_by``, so they are open
 marked done again before anybody checks them.
 
 Revision ID: casesactiondoneby20270114
-Revises: rostersharedkeys20270113
+Revises: opslogdailyreport20270114
 """
 
 import sqlalchemy as sa
@@ -18,7 +18,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "casesactiondoneby20270114"
-down_revision = "rostersharedkeys20270113"
+down_revision = "opslogdailyreport20270114"
 branch_labels = None
 depends_on = None
 

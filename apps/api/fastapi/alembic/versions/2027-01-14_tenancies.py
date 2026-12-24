@@ -1,7 +1,7 @@
 """Airport tenancies (ADR-0067, #1898). The bookings migration installed btree_gist.
 
 Revision ID: tenancies20270114
-Revises: rostersharedkeys20270113
+Revises: casesactiondoneby20270114
 """
 
 import sqlalchemy as sa
@@ -10,7 +10,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "tenancies20270114"
-down_revision = "rostersharedkeys20270113"
+down_revision = "casesactiondoneby20270114"
 branch_labels = None
 depends_on = None
 

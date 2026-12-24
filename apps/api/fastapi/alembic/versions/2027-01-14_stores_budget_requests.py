@@ -5,7 +5,7 @@ accounts office takes over. Two new tables in the ``stores`` schema, nothing els
 changes. Every foreign key has an index, every state has a check.
 
 Revision ID: storesbudgetrequests20270114
-Revises: rostersharedkeys20270113
+Revises: passes20270114
 """
 
 import sqlalchemy as sa
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "storesbudgetrequests20270114"
-down_revision = "rostersharedkeys20270113"
+down_revision = "passes20270114"
 branch_labels = None
 depends_on = None
 

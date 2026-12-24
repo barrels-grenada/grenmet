@@ -5,7 +5,7 @@ when), ``opslog.log.airport`` and ``incidents.incident.airport``, and five new
 tables in ``opslog``. Nothing existing changes.
 
 Revision ID: opslogdailyreport20270114
-Revises: rostersharedkeys20270113
+Revises: inspections20270114
 """
 
 import sqlalchemy as sa
@@ -14,7 +14,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "opslogdailyreport20270114"
-down_revision = "rostersharedkeys20270113"
+down_revision = "inspections20270114"
 branch_labels = None
 depends_on = None
 

@@ -3,7 +3,13 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
+from src.domain_manifest import (
+    Domain,
+    EventConsumer,
+    EventDef,
+    Mount,
+    PermissionDef,
+)
 
 
 def _key(key: str, what: str) -> PermissionDef:
@@ -25,6 +31,11 @@ DOMAIN = Domain(
     events=(
         EventDef(
             "inspections.finding_solved", "src.inspections.messages:FindingSolved"
+        ),
+    ),
+    consumes=(
+        EventConsumer(
+            "workorders.order_changed", "src.inspections.handlers:work_order_changed"
         ),
     ),
     # Organisation keys, one per action (ADR-0067). No API key reaches inspections.

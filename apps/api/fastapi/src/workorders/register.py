@@ -1,6 +1,13 @@
 """Organisation maintenance (ADR-0067). Keep imports safe for the worker probe."""
 
-from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
+from src.domain_manifest import (
+    Domain,
+    EventConsumer,
+    EventDef,
+    Mount,
+    PermissionDef,
+    WorkerJob,
+)
 
 PUBLISHER = "workorders"
 ORDER_CHANGED = f"{PUBLISHER}.order_changed"
@@ -19,6 +26,12 @@ DOMAIN = Domain(
     name="workorders",
     mounts=(Mount("workorders.org", "src.workorders.router:router"),),
     events=(EventDef(ORDER_CHANGED, "src.workorders.messages:WorkOrderChanged"),),
+    consumes=(
+        EventConsumer(
+            "inspections.finding_solved",
+            "src.workorders.event_handlers:finding_solved",
+        ),
+    ),
     schemas=("workorders",),
     model_modules=("src.workorders.models",),
     registrations=("src.workorders.audit",),

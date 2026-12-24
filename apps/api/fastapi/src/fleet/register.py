@@ -1,6 +1,6 @@
 """Keys and vehicles for members of one organisation."""
 
-from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+from src.domain_manifest import Domain, EventConsumer, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="fleet",
@@ -15,12 +15,11 @@ DOMAIN = Domain(
             "src.fleet.jobs:remove_fleet_holders", cron={"hour": {12}, "minute": {10}}
         ),
     ),
-    # Enable each consumer when its publisher declares the event.
-    # consumes=(
-    #     EventConsumer("tenancies.key_handed_out", "src.fleet.tenant_keys:receive"),
-    #     EventConsumer("tenancies.key_taken_back", "src.fleet.tenant_keys:receive"),
-    #     EventConsumer("workorders.order_changed", "src.fleet.work_orders:receive"),
-    # ),
+    consumes=(
+        EventConsumer("tenancies.key_handed_out", "src.fleet.tenant_keys:receive"),
+        EventConsumer("tenancies.key_taken_back", "src.fleet.tenant_keys:receive"),
+        EventConsumer("workorders.order_changed", "src.fleet.work_orders:receive"),
+    ),
     permissions=(
         PermissionDef(
             "fleet.keys.read",

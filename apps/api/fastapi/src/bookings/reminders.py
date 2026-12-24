@@ -165,6 +165,7 @@ async def _enqueue_due_reminders(
             props=layout.to_props(message),
             transactional=True,
             dedupe_key=f"{REMINDER_DEDUPE_PREFIX}{booking.id}",
+            useless_after=booking.starts_at,
             kind="broadcast",
             organisation_id=booking.organisation_id,
             from_name=sender.from_name,

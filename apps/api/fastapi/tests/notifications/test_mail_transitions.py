@@ -9,7 +9,7 @@ called. The random walk tries steps in any order.
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
@@ -22,7 +22,13 @@ from src import email as email_module
 from src import outbox
 from src.email_config import email_settings
 from src.monitoring import service as monitoring
-from src.notifications import dispatch, outbox_handlers, service, transitions
+from src.notifications import (
+    dispatch,
+    outbox_handlers,
+    service,
+    transitions,
+    usefulness,
+)
 from src.notifications.config import notification_settings
 from src.notifications.models import (
     Notification,
@@ -409,6 +415,145 @@ async def test_a_crash_after_the_send_asks_again_with_the_same_key(
     assert provider.inbox == [address]
 
 
+# ── A mail that comes too late ────────────────────────────────────────────────
+
+
+async def _outbox_mail(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch, path: str, **values: Any
+) -> tuple[str, str]:
+    """One mail on a private topic: ``(topic, address)``."""
+    topic = f"test.{uuid.uuid4().hex[:12]}"
+    address = f"{uuid.uuid4().hex[:12]}@example.test"
+    if path == "deliver":
+        key = str(
+            service.enqueue_email(
+                session=db,
+                to_email=address,
+                subject="Hello",
+                transactional=True,
+                html="<p>Hello</p>",
+                **values,
+            ).id
+        )
+    else:
+        key = uuid.uuid4().hex
+        await outbox_handlers.enqueue_email(
+            db,
+            to_email=address,
+            subject="Hello",
+            transactional=True,
+            html="<p>Hello</p>",
+            dedupe_key=key,
+            **values,
+        )
+    await db.commit()
+    handler = (
+        outbox_handlers.deliver_email
+        if path == "deliver"
+        else outbox_handlers.send_email
+    )
+    monkeypatch.setitem(outbox._HANDLERS, topic, handler)
+    await db.execute(
+        update(Outbox)
+        .where(Outbox.dedupe_key == key)
+        .values(topic=topic, next_attempt_at=utc_now())
+    )
+    await db.commit()
+    return topic, address
+
+
+@pytest.mark.usefixtures("email_on")
+@pytest.mark.parametrize("path", ["deliver", "send"])
+async def test_a_mail_is_not_sent_once_it_is_useless(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    path: str,
+) -> None:
+    provider = _Provider()
+    monkeypatch.setattr(email_module, "send_email", provider)
+    past = datetime.now(UTC) - timedelta(seconds=1)
+    late_topic, late = await _outbox_mail(
+        db_async, monkeypatch, path, useless_after=past
+    )
+    good_topic, good = await _outbox_mail(
+        db_async, monkeypatch, path, useless_after=past + timedelta(minutes=5)
+    )
+
+    assert await outbox.drain(db_async, only_topics=[late_topic, good_topic]) == 2
+
+    assert provider.inbox == [good]
+    row = await db_async.scalar(
+        select(OutboundEmail).where(OutboundEmail.to_email == late)
+    )
+    assert row is not None
+    assert transitions.state_of(row) is MailState.GAVE_UP
+    assert (row.last_error, row.attempts) == (dispatch.TOO_LATE_ERROR, 1)
+    assert (row.html, row.props) == (None, {})
+    # The person did not get it, so it is an error, without the address.
+    [logged] = [r for r in caplog.records if r.msg == dispatch.TOO_LATE_MESSAGE]
+    assert logged.levelno == logging.ERROR
+    assert late not in caplog.text
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_a_mail_an_older_server_queued_has_no_time_and_is_sent(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider = _Provider()
+    monkeypatch.setattr(email_module, "send_email", provider)
+    topic, address = await _outbox_mail(db_async, monkeypatch, "deliver")
+    message = await db_async.scalar(select(Outbox).where(Outbox.topic == topic))
+    assert message is not None
+    message.payload = {"outbound_email_id": message.payload["outbound_email_id"]}
+    message.created_at = utc_now() - timedelta(days=9)
+    await db_async.commit()
+
+    await outbox.drain(db_async, only_topics=[topic])
+
+    assert provider.inbox == [address]
+
+
+def test_the_time_a_mail_stays_useful() -> None:
+    start = datetime(2026, 12, 24, 12, 0, tzinfo=UTC).replace(tzinfo=None)
+
+    def limit(**values: Any) -> datetime | None:
+        given = {"useless_after": None, "template": None, "run_at": start, **values}
+        return usefulness.from_payload(usefulness.in_payload(**given))
+
+    # A day, counted from the planned time and not from the moment of queueing.
+    assert limit() == start + timedelta(hours=24)
+    assert limit(useless_after=start) == start
+    grenada = timezone(timedelta(hours=-4))
+    assert limit(useless_after=datetime(2026, 12, 24, 8, 0, tzinfo=grenada)) == start
+    # A warning is asked for by its own check, and never dropped on a clock.
+    assert limit(template="cap-alert") is None
+    for unreadable in ({}, {"useless_after": None}, {"useless_after": "soon"}):
+        assert usefulness.from_payload(unreadable) is None
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_a_notification_email_is_not_sent_a_day_late(
+    db_async: AsyncSession,
+) -> None:
+    before = await monitoring.email_backlog(db_async, now=utc_now())
+    then = utc_now() - usefulness.DEFAULT - timedelta(minutes=5)
+    late = await _notification_mail(db_async, created_at=then, updated_at=then)
+    fresh = await _notification_mail(db_async)
+    provider = _Provider()
+
+    await dispatch.process_due_deliveries(session=db_async, sender=provider, limit=500)
+
+    await db_async.refresh(late)
+    await db_async.refresh(fresh)
+    assert transitions.state_of(late) is MailState.GAVE_UP
+    assert late.last_error == dispatch.TOO_LATE_ERROR
+    assert transitions.state_of(fresh) is MailState.SENT
+    assert f"notification-delivery/{late.id}" not in provider.calls
+    after = await monitoring.email_backlog(db_async, now=utc_now())
+    assert after.dead_last_window == before.dead_last_window
+
+
 # ── A mail whose queue message is gone ────────────────────────────────────────
 
 
@@ -475,7 +620,7 @@ async def test_a_mail_without_a_message_is_only_sent_while_it_is_fresh(
 ) -> None:
     now = utc_now()
     retry = now - timedelta(minutes=1) if status == "failed" else None
-    limit = dispatch.OLDER_DRAIN_MAX_AGE
+    limit = usefulness.DEFAULT
     fresh = _mail(
         status=status,
         next_retry_at=retry,
@@ -496,5 +641,5 @@ async def test_a_mail_without_a_message_is_only_sent_while_it_is_fresh(
     await db_async.refresh(late)
     assert transitions.state_of(fresh) is MailState.SENT
     assert transitions.state_of(late) is MailState.GAVE_UP
-    assert late.last_error == dispatch.TOO_OLD_ERROR
+    assert late.last_error == dispatch.TOO_LATE_ERROR
     assert late.to_email not in provider.inbox

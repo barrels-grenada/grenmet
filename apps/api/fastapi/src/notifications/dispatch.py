@@ -28,7 +28,7 @@ from src.subscriptions.constants import NEWSLETTER_TEMPLATE
 from src.utils.datetime import utc_now
 from src.utils.retry_state import backoff_seconds, is_exhausted
 
-from . import events, service, transitions
+from . import events, service, transitions, usefulness
 from .config import notification_settings
 from .models import Notification, NotificationDelivery, OutboundEmail
 
@@ -98,12 +98,9 @@ GAVE_UP_MESSAGE = "Email given up after its last attempt"
 # The counts are in the text: the error tracker drops other fields.
 SETTLED_MESSAGE = "%s emails with no attempt left settled as given up (%s)"
 STRANDED_MESSAGE = "%s emails given up because their outbox message was dead"
-TOO_OLD_MESSAGE = "%s emails given up unsent because they were too old"
-TOO_OLD_ERROR = "Delivery failed: TooOldToSend"
-
-#: The older drain sends nothing queued longer ago. A mail it finds has lost its outbox
-#: message, so nobody expects it any more; its own retries end within minutes.
-OLDER_DRAIN_MAX_AGE = timedelta(days=1)
+TOO_OLD_MESSAGE = "%s emails given up unsent because they came too late (%s)"
+TOO_LATE_MESSAGE = "Email given up: too late to be useful"
+TOO_LATE_ERROR = "Delivery failed: TooLateToBeUseful"
 #: Rows settled in one run; the next run takes the rest.
 _SETTLE_LIMIT = 1000
 
@@ -194,16 +191,20 @@ async def _settle_stranded(session: AsyncSession) -> None:
     logger.error(STRANDED_MESSAGE, len(found), extra={"area": "email.gave_up"})
 
 
-async def _settle_too_old(session: AsyncSession, *, now: datetime) -> None:
-    """Give up the mails without an outbox message that waited too long to be sent."""
+async def _settle_too_late[MailT: (OutboundEmail, NotificationDelivery)](
+    session: AsyncSession, table: type[MailT], *, source: str, now: datetime
+) -> None:
+    """Give up the mails of a 30 second drain that waited past ``usefulness.DEFAULT``.
+
+    For ``outbound_email`` only those without an outbox message, which carries a time
+    of its own. ``notification_delivery.updated_at`` stays, as in ``_settle_used_up``."""
+    late = [transitions.waiting(table), table.created_at < now - usefulness.DEFAULT]
+    if table is OutboundEmail:
+        late.append(~exists().where(_deliver_message()))
     rows = (
         await session.scalars(
-            select(OutboundEmail)
-            .where(
-                transitions.waiting(OutboundEmail),
-                OutboundEmail.created_at < now - OLDER_DRAIN_MAX_AGE,
-                ~exists().where(_deliver_message()),
-            )
+            select(table)
+            .where(*late)
             .limit(_SETTLE_LIMIT)
             .with_for_update(skip_locked=True)
             .execution_options(populate_existing=True)
@@ -212,10 +213,10 @@ async def _settle_too_old(session: AsyncSession, *, now: datetime) -> None:
     if not rows:
         return
     for row in rows:
-        transitions.mark_failed(row, TOO_OLD_ERROR, retry_at=None)
+        transitions.mark_failed(row, TOO_LATE_ERROR, retry_at=None)
     # commit: settled rows stay settled whatever happens to the sends that follow
     await session.commit()
-    logger.error(TOO_OLD_MESSAGE, len(rows), extra={"area": "email.gave_up"})
+    logger.error(TOO_OLD_MESSAGE, len(rows), source, extra={"area": "email.gave_up"})
 
 
 def _next_try(attempts: int, max_attempts: int) -> datetime | None:
@@ -377,10 +378,14 @@ async def process_due_deliveries(
         max_attempts=max_attempts,
     )
     now = utc_now()
+    await _settle_too_late(
+        session, NotificationDelivery, source=NOTIFICATION_DELIVERY, now=now
+    )
     due = (
         select(NotificationDelivery)
         .where(
-            transitions.due(NotificationDelivery, now=now, max_attempts=max_attempts)
+            transitions.due(NotificationDelivery, now=now, max_attempts=max_attempts),
+            NotificationDelivery.created_at >= now - usefulness.DEFAULT,
         )
         .order_by(NotificationDelivery.created_at)
         .limit(1)
@@ -543,6 +548,7 @@ async def send_outbound_row(
     from_name: str | None = None,
     reply_to: str | None = None,
     idempotency_key: str | None = None,
+    useless_after: datetime | None = None,
 ) -> None:
     """Send one email for the outbox handlers (``outbox_handlers``).
 
@@ -554,6 +560,8 @@ async def send_outbound_row(
     with the error class, so the outbox row finishes and nothing is retried or
     dead-lettered. Whatever the outcome, the content (props, html) is cleared once
     the row is final.
+    A mail past ``useless_after`` is given up unsent, with one error. It is not
+    ``skipped``, because an earlier try may have reached the person.
     ``source`` is the caller's outbox topic (``email.deliver`` unless given), for
     the refused-mail counter.
     ``from_name`` and ``reply_to`` (business mail) are passed to the sender only
@@ -566,6 +574,11 @@ async def send_outbound_row(
     skip_reason = await _outbound_skip_reason(session, row, kind)
     if skip_reason:
         transitions.mark_skipped(row, skip_reason)
+    elif useless_after is not None and utc_now() >= useless_after:
+        transitions.mark_failed(row, TOO_LATE_ERROR, retry_at=None)
+        logger.error(
+            TOO_LATE_MESSAGE, extra={"area": "email.too_late", "source": source}
+        )
     else:
         await _bring_up_to_date(session, row)
         subject, html, text = await _render_outbound(row)
@@ -713,7 +726,7 @@ async def process_outbound_emails(
 
     Rows with an ``email.deliver`` outbox row are sent by ``outbox.drain`` instead.
     First gives up the rows that must not be sent any more: no attempt left, a dead
-    outbox message, or older than ``OLDER_DRAIN_MAX_AGE``.
+    outbox message, or older than ``usefulness.DEFAULT``.
     Remove this job once no ``outbound_email`` row is pending without one."""
     limit = limit or notification_settings.NOTIFICATIONS_BATCH_SIZE
     max_attempts = max_attempts or notification_settings.NOTIFICATIONS_MAX_ATTEMPTS
@@ -723,7 +736,7 @@ async def process_outbound_emails(
     )
     await _settle_stranded(session)
     now = utc_now()
-    await _settle_too_old(session, now=now)
+    await _settle_too_late(session, OutboundEmail, source=LEGACY_OUTBOUND, now=now)
     due = (
         select(OutboundEmail)
         .where(
@@ -732,7 +745,7 @@ async def process_outbound_emails(
             ~exists().where(_deliver_message()),
             transitions.due(OutboundEmail, now=now, max_attempts=max_attempts),
             # A batch too large to settle in one run is still never sent late.
-            OutboundEmail.created_at >= now - OLDER_DRAIN_MAX_AGE,
+            OutboundEmail.created_at >= now - usefulness.DEFAULT,
         )
         .order_by(OutboundEmail.created_at)
         .limit(1)

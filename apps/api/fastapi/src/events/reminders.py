@@ -119,6 +119,7 @@ async def enqueue_due_reminders(
                 transactional=False,  # a reminder: skips suppressed addresses
                 dedupe_key=reminder_key(listing.id, user.id, listing.starts_at),
                 kind="broadcast",
+                useless_after=listing.starts_at,
                 # NULL for a legacy organiser not yet linked to an organisation.
                 organisation_id=organiser.organisation_id,
                 from_name=business_sender_name(organiser.name) or None,

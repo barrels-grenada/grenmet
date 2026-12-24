@@ -33,7 +33,7 @@ from src.auth import account_notices, email_cards, email_change
 from src.subscriptions.constants import CONFIRMATION_TEMPLATE
 from src.utils.datetime import utc_now
 
-from . import dispatch, service, transitions
+from . import dispatch, service, transitions, usefulness
 from .models import OutboundEmail, OutboundEmailStatus
 
 EMAIL_SEND = "email.send"
@@ -93,6 +93,7 @@ async def enqueue_email(
     props: dict[str, Any] | None = None,
     organisation_id: str | None = None,
     run_at: datetime | None = None,
+    useless_after: datetime | None = None,
     from_name: str | None = None,
     reply_to: str | None = None,
     log_as: str | None = None,
@@ -100,6 +101,8 @@ async def enqueue_email(
     """Queue an email through the outbox; no commit. Returns False for a repeat.
 
     Structured mail passes ``template`` and ``props`` (rendered at delivery).
+    ``useless_after`` is when the mail is no longer worth sending (``usefulness``; a
+    day unless given).
     ``from_name`` and ``reply_to`` are the business sender identity (see
     ``notifications.sender_identity.business_identity``); the sender cleans and checks both at send time.
     Mail that a test environment holds is logged at once, without its content, and leaves
@@ -113,6 +116,7 @@ async def enqueue_email(
         "html": html,
         "template": template,
         "props": props or {},
+        **usefulness.in_payload(useless_after, template=template, run_at=run_at),
     }
     if kind is not None:
         payload["kind"] = kind
@@ -211,6 +215,7 @@ async def send_email(session: AsyncSession, message: outbox.OutboxMessage) -> No
         reply_to=message.payload.get("reply_to"),
         # Each attempt logs a new row, so the outbox message is the stable id.
         idempotency_key=f"outbox/{message.id}",
+        useless_after=usefulness.from_payload(message.payload),
     )
     _scrub_if_logged_as(row, message.payload)
     session.add(row)
@@ -253,5 +258,6 @@ async def deliver_email(session: AsyncSession, message: outbox.OutboxMessage) ->
         attempts=message.attempts + 1,
         source=service.EMAIL_DELIVER,
         kind=message.payload.get("kind"),
+        useless_after=usefulness.from_payload(message.payload),
     )
     await session.flush()

@@ -27,6 +27,9 @@ from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
 
+#: A digest is news: past this it is given up rather than sent.
+NEWSLETTER_USEFUL = timedelta(days=3)
+
 
 async def queue_daily(
     session: AsyncSession, digest: newsletter.Digest, *, now: datetime
@@ -78,6 +81,7 @@ async def queue_daily(
                 ),
             ),
             run_at=base + timedelta(seconds=(index // batch) * interval),
+            useless_after=base + NEWSLETTER_USEFUL,
         )
         queued += int(created)
     logger.info(

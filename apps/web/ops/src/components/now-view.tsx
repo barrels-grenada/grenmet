@@ -4,6 +4,7 @@ import type { PictureItemPublic } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QuickActions } from "@/components/quick-actions";
 import { AviationPanel, PublicPanel } from "@/components/warning-panels";
+import type { AirportChoices } from "@/lib/form-choices";
 import type { ScreenPicture } from "@/lib/picture";
 import {
   formatTime,
@@ -35,6 +36,7 @@ const CLOCK_TICK_MS = 5000;
 interface NowViewProps {
   /** The writable logs and incident categories the forms offer. */
   choices?: {
+    airports?: AirportChoices | null;
     categories: readonly { id: string; name: string }[];
     logs: readonly { id: string; name: string }[];
   };
@@ -500,6 +502,7 @@ export function NowView({
       </div>
       {choices && !wall ? (
         <QuickActions
+          airports={choices.airports}
           categories={choices.categories}
           initialNotice={initialNotice}
           logs={choices.logs}

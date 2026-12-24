@@ -29,6 +29,7 @@ import {
   reopenIncident,
   updateIncidentCheck,
 } from "@/lib/api";
+import { incidentAirports } from "@/lib/form-choices";
 import { findMembership } from "@/lib/organisations";
 
 export interface Again {
@@ -57,13 +58,17 @@ export type ActionResult =
 
 export interface EntryInput {
   location?: string;
+  /** When it happened; the API takes the moment of sending without it. */
+  occurred_at?: string;
   text: string;
 }
 
 export interface IncidentInput {
+  airport?: string;
   category_id?: string;
   exercise: boolean;
   location?: string;
+  occurred_at?: string;
   summary?: string;
   title: string;
 }
@@ -88,25 +93,27 @@ export async function organisationId(accessToken: string, slug: string) {
   return membership?.organisation.id ?? null;
 }
 
+const NO_CHOICES = { airports: null, categories: [], logs: [] };
+
 /** What the forms offer: the writable logs and the incident categories. */
 export async function loadFormChoices(accessToken: string, slug: string) {
   try {
     const orgId = await organisationId(accessToken, slug);
-    if (!orgId) return { logs: [], categories: [] };
+    if (!orgId) return NO_CHOICES;
     const [logs, categories] = await Promise.all([
       listLogs(accessToken, orgId).catch(() => []),
       listIncidentCategories(accessToken, orgId).catch(() => []),
     ]);
+    const open = logs.filter((l) => !l.archived_at);
     return {
-      logs: logs
-        .filter((l) => !l.archived_at)
-        .map((l) => ({ id: l.id, name: l.name })),
+      airports: incidentAirports(open),
+      logs: open.map((l) => ({ id: l.id, name: l.name })),
       categories: categories
         .filter((c) => !c.archived_at)
         .map((c) => ({ id: c.id, name: c.name })),
     };
   } catch {
-    return { logs: [], categories: [] };
+    return NO_CHOICES;
   }
 }
 
@@ -132,6 +139,7 @@ export async function addLogEntry(
     await createLogEntry(accessToken, orgId, log.id, {
       text: input.text,
       ...(input.location ? { location: input.location } : {}),
+      ...(input.occurred_at ? { occurred_at: input.occurred_at } : {}),
     });
     return { kind: "ok", message: `Entry added to ${log.name}.` };
   } catch (error) {

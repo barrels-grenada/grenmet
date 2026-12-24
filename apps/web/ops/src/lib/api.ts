@@ -160,7 +160,7 @@ export async function createLogEntry(
   accessToken: string,
   organisationId: string,
   logId: string,
-  body: { text: string; location?: string }
+  body: { text: string; location?: string; occurred_at?: string }
 ) {
   const path = { log_id: safeId(logId) };
   const answer = await send(accessToken, organisationId, (client) =>
@@ -189,6 +189,8 @@ export async function createIncident(
     summary?: string;
     location?: string;
     category_id?: string;
+    occurred_at?: string;
+    airport?: string;
     exercise?: boolean;
   }
 ) {

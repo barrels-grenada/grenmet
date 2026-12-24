@@ -1,7 +1,9 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
+import type { AirportChoices } from "@/lib/form-choices";
+import { occurredWords } from "@/lib/occurred";
 
 interface Choice {
   id: string;
@@ -9,6 +11,8 @@ interface Choice {
 }
 
 interface QuickActionsProps {
+  /** The airports an incident can name; null when no log names one. */
+  airports?: AirportChoices | null;
   categories: readonly Choice[];
   /** A no-script outcome from the address, shown until the next submit. */
   initialNotice?: { good: boolean; text: string } | null;
@@ -19,11 +23,71 @@ interface QuickActionsProps {
   org: string;
 }
 
+/** A typed time is said back: a wrong day would hide the record in another day. */
+function recorded(success: string, typed: unknown): string {
+  const at = occurredWords(typed);
+  return at ? `${success} Recorded as happening on ${at}.` : success;
+}
+
 type Status = { good: boolean; text: string } | null;
 
 const FIELD = "bg-background w-full rounded-md border px-2 py-1.5 text-sm";
 const BUTTON =
   "bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-60";
+
+/**
+ * Not filled in with "now": on a page left open that becomes a wrong time that
+ * looks checked. Empty, the API records the moment it is sent.
+ */
+function WhenField() {
+  const hint = useId();
+  return (
+    <div className="space-y-1">
+      <label className="block text-sm">
+        When it happened (optional)
+        <input
+          aria-describedby={hint}
+          className={FIELD}
+          name="occurred_at"
+          type="datetime-local"
+        />
+      </label>
+      <p className="text-muted-foreground text-xs" id={hint}>
+        Grenada time. Left empty, the time you send it is recorded.
+      </p>
+    </div>
+  );
+}
+
+function AirportField({ known, options }: AirportChoices) {
+  const hint = useId();
+  return (
+    <div className="space-y-1">
+      <label className="block text-sm">
+        Airport (optional)
+        <select
+          aria-describedby={known ? hint : undefined}
+          className={FIELD}
+          defaultValue={known?.code ?? ""}
+          name="airport"
+        >
+          <option value="">Not stated</option>
+          {options.map(({ code, name }) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {known ? (
+        <p className="text-muted-foreground text-xs" id={hint}>
+          Filled in from your ops log: {known.from}. Change it if it happened
+          elsewhere.
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * Two small forms on the Now view: add an ops log entry, report an incident.
@@ -32,6 +96,7 @@ const BUTTON =
  * with scripts it submits in place and the picture re-reads straight away.
  */
 export function QuickActions({
+  airports = null,
   categories,
   initialNotice = null,
   logs,
@@ -70,7 +135,9 @@ export function QuickActions({
       const good = response.status === 201;
       setStatus({
         good,
-        text: good ? success : (result.message ?? "That did not go through."),
+        text: good
+          ? recorded(success, body.occurred_at)
+          : (result.message ?? "That did not go through."),
       });
       if (good) {
         form.reset();
@@ -131,6 +198,7 @@ export function QuickActions({
             Location (optional)
             <input className={FIELD} maxLength={200} name="location" />
           </label>
+          <WhenField />
           <button className={BUTTON} disabled={busy} type="submit">
             Add entry
           </button>
@@ -146,6 +214,8 @@ export function QuickActions({
             Title
             <input className={FIELD} maxLength={200} name="title" required />
           </label>
+          <WhenField />
+          {airports ? <AirportField {...airports} /> : null}
           {categories.length > 0 ? (
             <label className="block text-sm">
               Category (optional)

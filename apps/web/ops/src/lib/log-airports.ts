@@ -11,11 +11,10 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { failure, loadFailure, membershipFor } from "@/lib/actions";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
+import { GRENADA_AIRPORTS } from "@/lib/form-choices";
 import { airportName } from "@/lib/report-format";
 
 /** Which airport each ops log is about (#1873): its entries stand in that report. */
-
-const CODES = ["TGPY", "TGPZ"];
 
 const airport = z
   .union([z.literal(""), z.string().regex(/^[A-Z]{4}$/u, "Choose an airport")])
@@ -31,7 +30,10 @@ export type LogAirport = z.output<typeof logAirportSchema>;
 
 /** The choices for one log; null is "not named". Its own airport is always one. */
 export function airportChoices(current: string | null): (string | null)[] {
-  return [null, ...new Set([...CODES, ...(current ? [current] : [])])];
+  return [
+    null,
+    ...new Set([...GRENADA_AIRPORTS, ...(current ? [current] : [])]),
+  ];
 }
 
 const CHANGED =

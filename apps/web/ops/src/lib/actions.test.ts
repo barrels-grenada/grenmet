@@ -69,6 +69,17 @@ describe("addLogEntry", () => {
     });
   });
 
+  it("passes on when it happened", async () => {
+    api.listLogs.mockResolvedValue([log]);
+    api.createLogEntry.mockResolvedValue({});
+    const occurred_at = "2026-12-23T12:05:00.000Z";
+    await addLogEntry("tok", "gaa", { text: "x", occurred_at });
+    expect(api.createLogEntry).toHaveBeenCalledWith("tok", "org-1", "log-1", {
+      text: "x",
+      occurred_at,
+    });
+  });
+
   it("says so when there is no open log", async () => {
     api.listLogs.mockResolvedValue([]);
     expect((await addLogEntry("tok", "gaa", { text: "x" })).kind).toBe(

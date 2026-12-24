@@ -54,6 +54,47 @@ describe("QuickActions", () => {
     expect(onDone).toHaveBeenCalled();
   });
 
+  it("asks when it happened, fills nothing in, and says a typed time back", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("{}", { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<QuickActions {...props} />);
+    const [when] = screen.getAllByLabelText("When it happened (optional)");
+    expect(when).toHaveValue("");
+    fireEvent.change(screen.getByLabelText(WHAT_HAPPENED), {
+      target: { value: "Runway swept" },
+    });
+    fireEvent.change(when as HTMLElement, {
+      target: { value: "2026-12-23T08:05" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
+    expect(
+      await screen.findByText(
+        "Entry added. Recorded as happening on 23 Dec 2026, 08:05."
+      )
+    ).toBeVisible();
+    expect(JSON.parse(fetchMock.mock.calls[0]?.[1].body)).toMatchObject({
+      occurred_at: "2026-12-23T08:05",
+    });
+  });
+
+  it("fills in the airport the logs name and says where from", () => {
+    const options = [{ code: "TGPY", name: "Maurice Bishop (TGPY)" }];
+    const known = { code: "TGPY", from: "Duty log" };
+    const { unmount } = render(
+      <QuickActions {...props} airports={{ known, options }} />
+    );
+    const field = screen.getByLabelText("Airport (optional)");
+    expect(field).toHaveValue("TGPY");
+    expect(field).toHaveAccessibleDescription(
+      "Filled in from your ops log: Duty log. Change it if it happened elsewhere."
+    );
+    unmount();
+    render(<QuickActions {...props} airports={{ known: null, options }} />);
+    expect(screen.getByLabelText("Airport (optional)")).toHaveValue("");
+  });
+
   it("shows the refusal and keeps what was typed", async () => {
     vi.stubGlobal(
       "fetch",

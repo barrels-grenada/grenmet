@@ -5,6 +5,7 @@ import {
   incidentTimelineCreateSchema,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
+import { occurredField } from "@/lib/occurred";
 import { STALE_FORM } from "@/lib/once";
 import { wantsJson } from "@/lib/request-guards";
 
@@ -21,6 +22,7 @@ export const entryFormSchema = z.object({
   text: z.string().trim().min(1, "Write what happened").max(5000),
   location: optional(200),
   logId: optional(100),
+  occurred_at: occurredField,
 });
 
 export const incidentFormSchema = z.object({
@@ -28,6 +30,14 @@ export const incidentFormSchema = z.object({
   summary: optional(10_000),
   location: optional(200),
   category_id: optional(100),
+  occurred_at: occurredField,
+  airport: z
+    .union([
+      z.literal(""),
+      z.string().regex(/^[A-Z]{4}$/u, "Choose an airport"),
+    ])
+    .optional()
+    .transform((v) => v || undefined),
   exercise: z
     .union([z.boolean(), z.string()])
     .optional()

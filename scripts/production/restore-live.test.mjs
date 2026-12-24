@@ -52,6 +52,13 @@ const EXACTLY_ONE = /exactly one is needed/u;
 const NOT_ARRIVED = /FAILED: app_prod did not arrive/u;
 const SENT = /^SENT: seven dumps/mu;
 const ROLE_WITHOUT_LOGIN = /WARNING: .*no login.*grenmet_monitor/u;
+const UNEXPECTED =
+  /^STOPPED: the step restore ended unexpectedly \(restore-live\.sh, line \d+, exit code 1\)\..*Run the same command again, or go back/mu;
+const STOPPED_LINE = /^STOPPED: /gmu;
+const HELD_TOPICS = /topic IN \(([^)]+)\)/u;
+const UPDATES = /^UPDATE [^;]+;/gmu;
+const RUN_DEPLOY = /NEXT, by the owner: run the deploy/u;
+const BY_HAND = /delet/iu;
 const PITR = /Point-in-time recovery is on/u;
 
 const DOCKER_STUB = `#!/bin/bash
@@ -101,6 +108,7 @@ case "$args" in
     grep -q getenv "$state/input" || cp "$state/input" "$state/roles-copied" ;;
   "exec -i "*) cat > /dev/null ;;
   "exec "*"rolname FROM pg_roles"*)
+    [[ -z "$TEST_ROLES_FAIL" || "$args" == "exec c-db "* ]] || exit 1
     if [[ "$args" == "exec c-db "* ]]; then printf 'app\\ngrenmet_monitor\\n'; else [[ -s "$state/roles-copied" ]] && echo grenmet_monitor; printf 'app\\napp_runtime\\nwxwatch\\nwxproducts\\neregister\\njanitorial\\ntransport\\ngms_cms\\n'; fi ;;
   "exec "*query_to_xml*)
     d=\${args##* sh }; d=\${d%% *}
@@ -110,7 +118,8 @@ case "$args" in
   "exec "*"relname ~"*) d=\${args##* sh }; [[ "\${d%% *}" == gms_cms || "\${d%% *}" == "$TEST_NO_REVISION" ]] || echo public.alembic_version ;;
   "exec "*string_agg*) echo head1 ;;
   "exec "*to_regclass*) echo t ;;
-  "exec "*"status = 'pending'"*) echo 3 ;;
+  "exec "*"FROM platform.outbox WHERE"*) printf 'email.deliver\\t3\\nsocial.post.facebook\\t1\\n' ;;
+  "exec "*"FROM cap.job_event WHERE"*) printf 'publish.email\\t2\\n' ;;
 esac
 exit 0
 `;
@@ -322,6 +331,17 @@ withWorld("restore, switch and the deploy that must follow", (place) => {
   const restore = place.restore();
   assert.equal(restore.status, 0, restore.stderr);
   assert.match(restore.stdout, PASSED);
+  // What would go out again, by kind; also what is not mail.
+  for (const line of [
+    "messages (platform.outbox), email.deliver: 3",
+    "messages (platform.outbox), social.post.facebook: 1",
+    "mail (outbound_email): 0",
+    "mail (notification_delivery): 0",
+    "warnings (cap.job_event), publish.email: 2",
+    "eRegister hours for WIS2 (eregister_send): 0",
+    "social posts (content_distribution_delivery): 0",
+  ])
+    assert.ok(restore.stdout.includes(`  ${line}\n`), line);
   const [copy] = place.volumes().filter((name) => name !== OLD);
   assert.match(copy, NEW_VOLUME);
   const log = place.log();
@@ -475,6 +495,73 @@ withWorld("a copy that did not close cleanly is never switched to", (place) => {
   assert.equal(back.status, 0, back.stderr);
   assert.match(back.stdout, NO_DEPLOY_NEEDED);
   assert.equal(place.run("stop").status, 0);
+});
+
+withWorld("a stop that nothing foresaw still says what to do", (place) => {
+  place.run("stop");
+  writeFileSync(place.state("no-start"), "");
+  const direct = place.restore();
+  rmSync(place.state("no-start"));
+  // Inside a function that is called for its output.
+  const nested = place.restore({ TEST_ROLES_FAIL: "1" });
+  for (const result of [direct, nested]) {
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, UNEXPECTED);
+    assert.equal(result.stderr.match(STOPPED_LINE).length, 1);
+  }
+  assertNoLeak(direct, nested);
+  // A stop with its own message does not get a second one.
+  const known = place.run("switch");
+  assert.equal(known.stderr.match(STOPPED_LINE).length, 1);
+  assert.equal(place.restore().status, 0);
+});
+
+for (const [name, prepare, env, tries] of [
+  ["the db container is gone", (p) => rmSync(p.state("db")), {}, 1],
+  ["the services never start", () => undefined, { TEST_START_FAILS: "1" }, 2],
+])
+  withWorld(`back frees the way for a deploy when ${name}`, (place) => {
+    place.run("stop");
+    prepare(place);
+    let result;
+    for (let i = 1; i <= tries; i++) {
+      result = place.run("back", [], env);
+      assert.equal(result.status, i === tries ? 0 : 1, result.stderr);
+      assert.doesNotMatch(result.stdout + result.stderr, BY_HAND);
+    }
+    assert.match(result.stdout, RUN_DEPLOY);
+    assert.equal(place.marker(), "");
+    // The restart settings are back before the marker goes.
+    assert.ok(place.log().includes("docker update --restart=always c-api"));
+    assertOldVolumeUntouched(place);
+  });
+
+const PAGE = readFileSync(
+  new URL("../../docs/operations/restore-live.md", import.meta.url),
+  "utf8"
+);
+test("the page holds back only topics that the API has, and dates every change", () => {
+  const [, list] = PAGE.match(HELD_TOPICS);
+  for (const topic of list.split(",").map((name) => name.trim().slice(1, -1))) {
+    const found = spawnSync(
+      "grep",
+      [
+        "-rqF",
+        "--include=*.py",
+        `"${topic}"`,
+        fileURLToPath(new URL("../../apps/api/fastapi/src", import.meta.url)),
+      ],
+      { encoding: "utf8" }
+    );
+    assert.equal(found.status, 0, topic);
+  }
+  // outbound_email is the one table without the column.
+  for (const [update] of PAGE.matchAll(UPDATES))
+    assert.ok(
+      update.includes("updated_at = now()") ||
+        update.startsWith("UPDATE public.outbound_email"),
+      update
+    );
 });
 
 // ── The owner's side ────────────────────────────────────────────────────────────────

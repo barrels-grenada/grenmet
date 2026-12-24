@@ -109,6 +109,9 @@ other copy of the key. Never share the key or a dump to get help.
 
 ## Step 3: Stop the services
 
+First open [Database Backup](https://github.com/barrels-grenada/grenmet/actions/workflows/backup-database.yml)
+in GitHub Actions. If a run is queued or in progress, wait until it has finished.
+
 The site is down from here. In the window of step 1:
 
 ```bash
@@ -159,14 +162,55 @@ reason to stop: such a login was made by hand (the one for
 Look with the command that step 4 printed. Compare the table with what you expect: is the time of
 the backup right, is what was damaged whole here?
 
-**Mail that would go out twice.** Step 4 prints how many messages were waiting when the backup was
-made. Most of them went out a minute later. If a number is not 0, hold them back, in the copy:
+**What would go out twice.** Step 4 prints what was waiting to be sent when the backup was made.
+Most of it went out a minute later, and would go out again after the deploy. Lines with 0 need
+nothing. For every other line, do this before step 6, in the copy, with the command of step 4:
 
-```sql
-UPDATE platform.outbox SET status = 'dead', last_error = 'held back at the restore' WHERE status = 'pending';
-UPDATE public.outbound_email SET status = 'skipped' WHERE status = 'pending';
-UPDATE public.notification_delivery SET status = 'skipped' WHERE status = 'pending';
-```
+- **Mail:** the topics `email.send`, `email.deliver`, `events.notify`, `bookings.slot_opened` and
+  `subscriptions.app_open`, `outbound_email` and `notification_delivery`. Hold it back, with these three
+  together. Mail that is planned for later still goes out:
+
+  ```sql
+  UPDATE platform.outbox SET status = 'dead', last_error = 'held back at the restore', updated_at = now()
+    WHERE status = 'pending' AND next_attempt_at <= now()
+    AND topic IN ('email.send', 'email.deliver', 'events.notify', 'bookings.slot_opened', 'subscriptions.app_open');
+  UPDATE public.outbound_email SET status = 'skipped', last_error = 'held back at the restore', next_retry_at = NULL
+    WHERE (status = 'pending' OR (status = 'failed' AND next_retry_at IS NOT NULL AND attempts < 5))
+    AND NOT EXISTS (SELECT FROM platform.outbox o
+      WHERE o.topic = 'email.deliver' AND o.dedupe_key = outbound_email.id::text AND o.status = 'pending');
+  UPDATE public.notification_delivery SET status = 'skipped', last_error = 'held back at the restore', next_retry_at = NULL, updated_at = now()
+    WHERE status = 'pending' OR (status = 'failed' AND next_retry_at IS NOT NULL AND attempts < 5);
+  ```
+
+- **Warnings** (`cap.job_event`): ask the forecaster on duty whether these warnings went out. If they did,
+  or are over, hold them back. If not, leave them: they go out after the deploy.
+
+  ```sql
+  UPDATE cap.job_event SET status = 'SKIPPED', next_retry_at = NULL, updated_at = now()
+    WHERE kind IN ('publish.email', 'publish.push', 'publish.webhooks', 'publish.wis2box')
+    AND (status IN ('QUEUED', 'RUNNING') OR (status = 'FAILED' AND attempts < 5));
+  ```
+
+- **eRegister hours for WIS2** (`eregister_send`): ask the observer on duty whether one of these hours was
+  corrected after the backup. If not, leave them: the same file goes out once more. If so, or if
+  nobody knows, hold them back. The observer sends them again in step 8.
+
+  ```sql
+  UPDATE public.eregister_send SET status = 'failed', last_error = 'held back at the restore', next_retry_at = NULL, updated_at = now()
+    WHERE target = 'wis2' AND status = 'queued' AND (next_retry_at IS NULL OR next_retry_at <= now());
+  ```
+
+- **Social posts** (`content_distribution_delivery`, and the topics `social.post.…`): look at our
+  Facebook and Instagram pages. If the posts are there, hold them back. If not, leave them.
+
+  ```sql
+  UPDATE public.content_distribution_delivery SET status = 'skipped', reason = 'held back at the restore', updated_at = now()
+    WHERE platform <> 'whatsapp' AND (status = 'scheduled' OR (status = 'pending' AND publish_at <= now()));
+  ```
+
+- **Any other topic** is not mail. Do not hold it back: it is work that the copy still has to do. Ask
+  engineering before step 6 when its name has `refund`, `paid` or `webhook` in it: that is money, or a
+  message to another company.
 
 The owner says yes or no here. No: go [back](#the-way-back). Until the next step nothing has
 been switched.
@@ -195,6 +239,12 @@ stays down until the deploy.
 
 **Good:** the run is green. Its log says no `Unchanged prestart` and no `Unchanged cms-migrate`.
 
+**An older release.** The check of the volume is only in releases from v1.29.0 on, because Deploy
+uses the `core.sh` of the release that you choose. With an older one nothing stops a deploy on the
+wrong volume. Then run `status` as in step 1 right after the deploy, and compare: the volume of the db container must
+be the name from step 6. If it is not, people are writing into the wrong data: run `stop` (step 3) at
+once and ask for help.
+
 **Not good:**
 
 - `A restore put the database of production on the volume ...`: the variable is wrong or missing.
@@ -210,13 +260,17 @@ stays down until the deploy.
 
 1. On the server, `status` as in step 1 names the new volume and does not say `That deploy has not run yet`.
 2. `https://api.barrels.gd/api/v1/utils/ready/` answers 200.
-3. Sign in to GMS Admin. Open a record that was damaged: it is whole.
-4. **Warnings, with the forecaster on duty.** The site knows only what the backup knew. A warning
+3. **Access that was taken away.** Accounts that were blocked, roles that were removed and sessions that were ended
+   after the backup are valid again. Block, remove and end them again now, before you say that the site
+   is open. Take them from the people who did it and from the messages about it. The old volume has them too.
+4. Sign in to GMS Admin. Open a record that was damaged: it is whole.
+5. **Warnings, with the forecaster on duty.** The site knows only what the backup knew. A warning
    that was cancelled after the backup is in force again: cancel it. A warning issued after it is
    gone: issue it again.
-5. The observer types the eRegister hours after the backup in again, from paper.
-6. Run **Database Backup** by hand and wait for green.
-7. Write down in the [practice record](run-it-alone.md#practice-record): date, backup used, how long
+6. The observer types the eRegister hours after the backup in again, from paper, and sends again
+   what was held back in step 5.
+7. Run **Database Backup** by hand and wait for green.
+8. Write down in the [practice record](run-it-alone.md#practice-record): date, backup used, how long
    the site was down.
 
 **Keep the old volume for at least 14 days.** It is the way back, and the only place with what was
@@ -231,8 +285,8 @@ rm -r /var/backups/grenmet/pg-major-upgrade/live-restore-production-*
 Leave `CORE_PGDATA_VOLUME` as it is. Never delete it: without it, a deploy means the volume from
 before the restore (`core.sh` refuses that). The rollback of a later PostgreSQL upgrade therefore sets
 it back to this name, whatever its page says about deleting. A later
-[PostgreSQL upgrade](postgres-18-upgrade.md) moves to another volume: when it has finished, delete
-`/var/backups/grenmet/pg-major-upgrade/production.restored-volume`, or the next deploy is refused.
+[PostgreSQL upgrade](postgres-18-upgrade.md) moves to another volume and tells the deploys so by itself.
+Never edit or delete `production.restored-volume` by hand.
 
 ## The way back
 
@@ -241,13 +295,22 @@ bash scripts/production/restore-live.sh back --environment production --confirm 
 ```
 
 - **Before step 6:** the services start again on the old database, as before step 3. No deploy and no
-  variable. Good is `Back: the services run on <old volume> as before.`
+  variable. Good is `Back: the services run on <old volume> as before.` If the services do not start
+  twice in a row, or the db container is gone, it says `NEXT, by the owner: run the deploy`: do that and
+  leave the variable as it is.
 - **After step 6:** it prints the old name for `CORE_PGDATA_VOLUME`. Do step 7 with that name, then step 8.
 - **After the deploy of step 7:** it refuses, because people may have entered data that the old
   volume does not have. If the owner agrees to leave that behind, add `--accept-data-loss`. The
   restored volume is kept.
 
-Then delete the decrypted dumps: `rm -r ~/restore-dumps`.
+Then clean up:
+
+- The decrypted dumps, as `<account>`: `rm -rf ~/restore-dumps`.
+- What a sending that was broken off left, in the login of `ssh <server>`: `rm -rf ~/live-restore-in`. These are
+  decrypted too.
+- The restored volume, if you gave it up. `back` names it when it stays. Keep it while somebody may
+  still need it. Then, with the owner's yes, as `<account>`: `docker volume rm <restored volume>`. First check with
+  `status` that the db container does not run on that name.
 
 If it stops halfway, run it again. Not sure where you are: `status` changes nothing and says it.
 
@@ -272,6 +335,8 @@ If it stops halfway, run it again. Not sure where you are: `status` changes noth
 | Killed halfway in restore and in switch, then run again | Yes | Restore only |
 | Way back, before the switch, halfway and after a deploy | Yes, the deploy was a stand-in | To do |
 | Live database that does not answer | Yes | No |
+| Counts and statements of step 5 | Yes, on the test database with one row of each kind | No |
+| Way back that needs a deploy, and the volume name after a PostgreSQL upgrade | Only in the automatic tests | No |
 | Deploy workflow, GitHub variable, Payload CMS schema, PostgreSQL 18 image | **No** | **No** |
 
 The rehearsal is `scripts/production/restore-live-rehearsal.sh`: 31 steps in three runs, among them one

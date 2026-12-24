@@ -18,6 +18,7 @@
 # and the backup jobs read:
 #   <env>.in-progress      with kind=live-restore; no deploy and no backup while it exists
 #   <env>.restored-volume  written by switch and back; core.sh then deploys on no other volume
+#                          (a later postgres-major-upgrade.sh moves it to its new volume)
 #
 # "rehearsal" is a third environment, for a computer that serves nobody: its project is
 # grenmet-rehearsal, and it refuses to use the directories of a real server.
@@ -27,14 +28,25 @@ umask 077
 usage() {
   echo "usage: scripts/production/restore-live.sh status|stop|restore|switch|back --environment staging|production --confirm <environment> [--dumps <directory>] [--accept-data-loss]"
 }
+reported=false failed_line="?"
 refuse() {
+  reported=true
   echo "restore-live: $*" >&2
   usage >&2
   exit 2
 }
 fail() {
+  reported=true
   echo "STOPPED: $*" >&2
   exit 1
+}
+# A stop that no message above explains. It names the line, never the command or its values.
+unexpected() {
+  local status=$?
+  if ((status != 0)) && ! $reported; then
+    echo "STOPPED: the step $step ended unexpectedly (restore-live.sh, line $failed_line, exit code $status). Read the message above this line, if there is one. Run the same command again, or go back (docs/operations/restore-live.md, The way back)." >&2
+  fi
+  exit "$status"
 }
 
 step=${1:-}
@@ -66,6 +78,15 @@ esac
 [[ "$confirm" == "$environment" ]] || refuse "--confirm must repeat the environment name ('$environment')"
 [[ "$step" == restore ]] || [[ -z "$dumps" ]] || refuse "--dumps only applies to restore"
 [[ "$step" == back ]] || ! $accept_data_loss || refuse "--accept-data-loss only applies to back"
+
+# -E: the line is also known when a function stops. Subshells keep their line to themselves
+# and do not run the EXIT trap, so this is said once.
+set -E
+trap 'failed_line=$LINENO' ERR
+trap unexpected EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 work_root=${PG_UPGRADE_DIR:-/var/backups/grenmet/pg-major-upgrade}
 [[ "$work_root" == /* ]] || refuse "PG_UPGRADE_DIR must be an absolute path"
@@ -156,6 +177,14 @@ restore_policies() {
     docker update --restart="$policy" "$id" >/dev/null </dev/null || return 1
   done < "$run_dir/stopped"
 }
+# waiting <table> <name for the reader> <condition> [<column to count by>]: what the worker
+# would send from the copy as soon as it runs.
+waiting() {
+  local counts
+  [[ "$(sql "$copy" "$main" "SELECT to_regclass('$1') IS NOT NULL")" == t ]] || return 0
+  counts=$(sql "$copy" "$main" "SELECT ${4:-'all'}, count(*) FROM $1 WHERE $3 GROUP BY 1 ORDER BY 1")
+  if [[ -z "$counts" ]]; then echo "  $2: 0"; else awk -F '\t' -v name="$2" '{ print "  " name ", " $1 ": " $2 }' <<<"$counts"; fi
+}
 # A deploy makes a new db container only when there is none: Compose does not have to
 # notice that only the name of the volume changed. The volume itself stays.
 remove_db_container() {
@@ -218,8 +247,7 @@ case "$step" in
       [[ "$image" != */postgres-walg[@:]* ]] || fail "Point-in-time recovery is on, and this script does not know it (docs/operations/pitr.md). Nothing was changed."
       old_volume=$(volume_of "$db")
       [[ -n "$old_volume" ]] || fail "The db container has no data volume. Nothing was changed."
-      run_dir="$work_root/live-restore-$environment-$(date -u +%Y%m%dT%H%M%SZ)"
-      mkdir "$run_dir"
+      run_dir=$(mktemp -d "$work_root/live-restore-$environment-$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")
     fi
     write_marker stopping
     stop_services
@@ -395,12 +423,17 @@ SQL
         "$(awk -F '\t' '{s += $2} END {print s + 0}' "$run_dir/restored.$database")" "$now" "$revision"
     done < "$run_dir/databases"
     ((problems == 0)) || fail "The copy is not equal to the dumps (above; the files are in $run_dir). Nothing uses it. Run this again, or run back."
-    # Mail that waited when the backup was made has gone out since; it would go out again.
+    # What was due when the backup was made has gone out since; it would go out again. Only
+    # what is due by now: a reminder for next week must still go. The page has the same
+    # conditions in its UPDATEs. 5 is the number of attempts of the worker.
     echo
-    for queue in platform.outbox public.outbound_email public.notification_delivery; do
-      [[ "$(sql "$copy" "$main" "SELECT to_regclass('$queue') IS NOT NULL")" != t ]] ||
-        echo "Waiting to be sent when the backup was made, $queue: $(sql "$copy" "$main" "SELECT count(*) FROM $queue WHERE status = 'pending'")"
-    done
+    echo "Waiting in the copy, and probably sent already. For what is not 0: docs/operations/restore-live.md, step 5."
+    waiting platform.outbox "messages (platform.outbox)" "status = 'pending' AND next_attempt_at <= now()" topic
+    waiting public.outbound_email "mail (outbound_email)" "(status = 'pending' OR (status = 'failed' AND next_retry_at IS NOT NULL AND attempts < 5)) AND NOT EXISTS (SELECT FROM platform.outbox o WHERE o.topic = 'email.deliver' AND o.dedupe_key = outbound_email.id::text AND o.status = 'pending')"
+    waiting public.notification_delivery "mail (notification_delivery)" "status = 'pending' OR (status = 'failed' AND next_retry_at IS NOT NULL AND attempts < 5)"
+    waiting cap.job_event "warnings (cap.job_event)" "kind IN ('publish.email', 'publish.push', 'publish.webhooks', 'publish.wis2box') AND (status IN ('QUEUED', 'RUNNING') OR (status = 'FAILED' AND attempts < 5))" kind
+    waiting public.eregister_send "eRegister hours for WIS2 (eregister_send)" "target = 'wis2' AND status = 'queued' AND (next_retry_at IS NULL OR next_retry_at <= now())"
+    waiting public.content_distribution_delivery "social posts (content_distribution_delivery)" "platform <> 'whatsapp' AND (status = 'scheduled' OR (status = 'pending' AND publish_at <= now()))" platform
     write_marker verified
     echo
     echo "PASSED: seven databases, every row and every owner as in the dumps, and the checks of a deploy."
@@ -429,22 +462,33 @@ SQL
 
   back)
     if [[ "$phase" =~ ^(stopping|stopped|restoring|verified|restarting)$ ]]; then
-      # Not switched: the database never stopped, so the services just start again.
-      db=$(db_containers)
-      [[ -n "$db" ]] || fail "The db container is gone. Run Deploy after deleting $marker, or ask for help."
+      # Not switched: the database never stopped, so the services just start again. When
+      # they cannot, a deploy on the same old volume makes them new.
+      db=$(db_containers) deploy_reason="" second_try=false
+      [[ "$phase" != restarting ]] || second_try=true
+      volume_exists "$old_volume" || fail "The volume $old_volume is gone. Change nothing and ask for help."
       remove_copy_container
       if [[ -n "$new_volume" ]] && volume_exists "$new_volume"; then
         if [[ "$phase" == verified || "$phase" == restarting ]]; then echo "The copy that passed its checks stays in the volume $new_volume."; else docker volume rm "$new_volume" >/dev/null; fi
       fi
       # From here on people may enter data again, so no switch may follow.
       write_marker restarting
-      docker start "$db" >/dev/null
       if [[ -s "$run_dir/stopped" ]]; then
         restore_policies || fail "The restart settings of the services could not be put back. Run this step again."
-        # shellcheck disable=SC2046
-        docker start $(cut -d' ' -f1 "$run_dir/stopped") >/dev/null || fail "Not every service started. Run this step again; if that fails too, delete $marker and run Deploy."
       fi
+      if [[ -z "$db" ]]; then
+        deploy_reason="The db container is gone"
+      elif ! { docker start "$db" && { [[ ! -s "$run_dir/stopped" ]] || cut -d' ' -f1 "$run_dir/stopped" | xargs docker start; }; } >/dev/null; then
+        $second_try || fail "Not every service started. Run this step again; if they do not start then either, it makes the way free for a deploy."
+        deploy_reason="Not every service started, for the second time"
+      fi
+      # Only this script removes the marker, and only when the restart settings are back.
       rm -f "$marker"
+      if [[ -n "$deploy_reason" ]]; then
+        echo "$deploy_reason. The data is untouched in $old_volume, and deploys are possible again."
+        echo "NEXT, by the owner: run the deploy of the release that was live; it makes the containers new. Leave CORE_PGDATA_VOLUME as it is: the volume is $old_volume."
+        exit 0
+      fi
       echo "Back: the services run on $old_volume as before. No deploy is needed. Check the site."
       exit 0
     fi
@@ -456,8 +500,7 @@ SQL
       if [[ -n "$(db_containers)" ]] && ! $accept_data_loss; then
         fail "The services already ran on $new_volume. What was entered there is not in $old_volume. If the owner agrees to leave it behind, run back with --accept-data-loss. Nothing was changed."
       fi
-      run_dir="$work_root/live-restore-$environment-$(date -u +%Y%m%dT%H%M%SZ)-back"
-      mkdir "$run_dir"
+      run_dir=$(mktemp -d "$work_root/live-restore-$environment-$(date -u +%Y%m%dT%H%M%SZ)-back.XXXXXX")
     fi
     # Phase switching or going-back continues here as well.
     copy=""

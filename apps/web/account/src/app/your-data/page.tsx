@@ -22,12 +22,13 @@ const IN_FILE = [
 
 const NOT_IN_FILE = [
   "Passwords, sign-in codes, authenticator secrets, recovery codes and session tokens. They are secrets, so they are never given out.",
-  "Records your employer keeps, such as staff files, leave, pay, signed forms, read-and-sign receipts, staff training and the operations log. Staff: ask your HR team.",
+  "Records your employer keeps, such as staff files, leave, pay, signed forms, read-and-sign receipts, staff training, the operations log, incident reports, safety cases and the hazard register. Staff: ask your HR team.",
   "A business's private notes about you, and the remarks its staff wrote about your bookings. Ask the business.",
   "Notes, names and reasons typed with a booking, and the name, phone and address a business has for you. The booking does not show which account typed them. Ask the business.",
   "Messages and data requests sent through a contact form, and request forms such as lost property or assistance. A form does not prove who typed the address, and a request is the record of the organisation asked. Ask Barrels Grenada, or the organisation you wrote to.",
   "The organisation's own records of its work, such as work orders, inspections, vehicles, keys, tenant handovers and visitor passes. They belong to the organisation or the employer. Your name can be in them because of the work, a key or a signature. Your own pass requests, with the reason given for each, are in your file. Staff: your HR team can help. Others: ask the organisation.",
   "Your saved stop, your check-ins and your undone check-ins on the staff bus, and the runs you drove. The staff bus keeps them in its own database, which this download does not read yet. Ask Barrels Grenada.",
+  "Safety reports sent without signing in. Without a sign-in, a report does not show which account sent it. Ask the organisation.",
   "Mailing lists that are not confirmed, or that have ended. An address does not show who joined or left a list. Ask Barrels Grenada.",
   "Bookings and business records that are not linked to your account. Claim past bookings in My bookings, or ask the business.",
   "Bookings and business records from before the business's record was linked to your account, unless you claimed them. If we have no date for the link, none are in the file. Some older bookings that you claimed may be missing. Ask the business.",

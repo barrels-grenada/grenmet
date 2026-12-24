@@ -46,7 +46,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "Nothing to ask: they are never given out, to anyone.",
     },
     {
-        "what": "Records kept by your employer, including staff files, leave, attendance, duty rosters, pay, signed forms, read-and-sign receipts, staff training, the operations log, staff credentials and the names on weather products",
+        "what": "Records kept by your employer, including staff files, leave, attendance, duty rosters, pay, signed forms, read-and-sign receipts, staff training, the operations log, incident reports, safety cases, the hazard register, staff credentials and the names on weather products",
         "why": "Your employer controls these records, not Barrels Grenada. For airport and weather staff that is Grenada Airports Authority and the Grenada Meteorological Service.",
         "ask": "Staff: ask your HR team.",
     },
@@ -74,6 +74,11 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "what": "Your saved stop, your check-ins and your undone check-ins on the staff bus, and the runs you drove",
         "why": "The staff bus keeps them in its own database, which this download does not read yet.",
         "ask": "Ask Barrels Grenada.",
+    },
+    {
+        "what": "Safety reports sent without signing in",
+        "why": "Without a sign-in, a report does not show which account sent it.",
+        "ask": "Ask the organisation.",
     },
     {
         "what": "Mailing lists that are not confirmed, or that have ended",

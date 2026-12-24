@@ -15,9 +15,11 @@
 //   promote-images.mjs verified-legacy   transition only: the old tag, right after the deploy
 //   promote-images.mjs list-legacy-verified  read-only: old tags on trees never released
 //   promote-images.mjs publish-release   production: move latest and the release tag
-import { execFileSync } from "node:child_process";
+//   promote-images.mjs retag <repo> <digest> <tag...>  one image; the commands above start it
+import { execFile, execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import {
   requiredChecks,
   sourceCommit,
@@ -171,6 +173,49 @@ export function retag(
         `${repo}:${tag} resolves to ${actual ?? "nothing"}, expected ${digest}`
       );
   }
+}
+
+/** Images retagged at the same time. Each one waits on the registry, not the CPU. */
+export const RETAG_PARALLEL = 5;
+
+/** Runs `retag` for one image in its own process, and shows its output. */
+async function retagProcess({ repo, digest, tags }) {
+  const args = [fileURLToPath(import.meta.url), "retag", repo, digest, ...tags];
+  try {
+    const { stdout } = await promisify(execFile)(process.execPath, args, {
+      encoding: "utf8",
+    });
+    process.stdout.write(stdout);
+  } catch (error) {
+    process.stdout.write(error.stdout ?? "");
+    process.stderr.write(error.stderr ?? "");
+    throw new Error(`Retagging ${repo}@${digest} failed`);
+  }
+}
+
+/**
+ * Retags `jobs` ({ repo, digest, tags }) a few at a time. Callers finish every
+ * check first and only collect jobs, so nothing is tagged before all images
+ * passed. After a failure no new image starts, the ones already running
+ * finish, and the whole step fails; a re-run repeats the same tags safely.
+ */
+export async function retagAll(
+  jobs,
+  { start = retagProcess, parallel = RETAG_PARALLEL } = {}
+) {
+  const waiting = [...jobs];
+  const failures = [];
+  const worker = async () => {
+    while (waiting.length && !failures.length) {
+      try {
+        await start(waiting.shift());
+      } catch (error) {
+        failures.push(error.message);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: parallel }, worker));
+  if (failures.length) throw new Error(failures.join("; "));
 }
 
 /** dev: images the change touches, or that the previous tree lacks, get built. */
@@ -334,7 +379,10 @@ export function assertNewestSmokeGreen({ target, tree, git, gh }) {
     );
 }
 
-/** staging | production: verified digests for this commit's tree, retagged. */
+/**
+ * staging | production: verified digests for this commit's tree, retagged.
+ * `write` gets each tag write, only after every check on every image passed.
+ */
 export function promote({
   target,
   sha,
@@ -348,6 +396,7 @@ export function promote({
   waitSeconds = 0,
   sleep = () => undefined,
   now = () => Date.now(),
+  write = ({ repo, digest, tags }) => retag(repo, digest, tags, docker),
 }) {
   if (target !== "staging" && target !== "production")
     throw new Error("Target must be staging or production");
@@ -434,7 +483,7 @@ export function promote({
       docker
     );
   if (target === "staging") refuseMovedStagingTags(digests, sha, docker);
-  for (const { repo, digest } of digests) retag(repo, digest, tags, docker);
+  for (const { repo, digest } of digests) write({ repo, digest, tags });
   return { tree, source, digests };
 }
 
@@ -445,7 +494,14 @@ export function promote({
  * reads the digests back from the `staging-sha-<sha>` tags the staging
  * promotion wrote instead of taking them from the pipeline run.
  */
-export function verifyStaging({ sha, tree, docker, owner, repository }) {
+export function verifyStaging({
+  sha,
+  tree,
+  docker,
+  owner,
+  repository,
+  write = ({ repo, digest, tags }) => retag(repo, digest, tags, docker),
+}) {
   if (!COMMIT.test(sha ?? "")) throw new Error("STAGING_SHA is required");
   if (!TREE.test(tree ?? "")) throw new Error("TREE is required");
   const digests = [];
@@ -460,7 +516,7 @@ export function verifyStaging({ sha, tree, docker, owner, repository }) {
       `Staging never promoted commit ${sha}; nothing to verify: ${absent.join(", ")}`
     );
   for (const { repo, digest } of digests)
-    retag(repo, digest, [`${VERIFIED_PREFIX}${tree}`], docker);
+    write({ repo, digest, tags: [`${VERIFIED_PREFIX}${tree}`] });
   return digests;
 }
 
@@ -573,6 +629,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     owner: env.GITHUB_REPOSITORY_OWNER,
     repository: env.GITHUB_REPOSITORY,
   };
+  // The tag writes of promote and verified: collected while they check, then
+  // run together (retagAll).
+  const jobs = [];
+  const write = (job) => jobs.push(job);
+  const tagEach = (digests, tags) =>
+    retagAll(digests.map(({ repo, digest }) => ({ repo, digest, tags })));
   try {
     if (command === "plan") {
       const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8"));
@@ -592,8 +654,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         `Dev images for tree ${result.tree}: build ${[result.api ? "api" : "", ...result.web.map((image) => image.image)].filter(Boolean).join(", ") || "none"}; reuse ${result.reuse.map((entry) => entry.key).join(", ") || "none"}.`
       );
     } else if (command === "reuse") {
-      for (const { repo, digest } of parseDigests(env.REUSE_DIGESTS ?? ""))
-        retag(repo, digest, [`tree-${env.TREE}`], context.docker);
+      await tagEach(parseDigests(env.REUSE_DIGESTS ?? ""), [
+        `tree-${env.TREE}`,
+      ]);
+    } else if (command === "retag") {
+      const [repo, digest, ...tags] = process.argv.slice(3);
+      if (!(repo && DIGEST.test(digest ?? "") && tags.length))
+        throw new Error(
+          "Usage: promote-images.mjs retag <repo> <digest> <tag...>"
+        );
+      retag(repo, digest, tags, context.docker);
     } else if (command === "promote") {
       const result = promote({
         ...context,
@@ -612,7 +682,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
               ) /* 45 min for a dispatched dev build */
             : 0,
         sleep: () => execFileSync("sleep", ["30"]),
+        write,
       });
+      await retagAll(jobs);
       output({
         tree: result.tree,
         source: result.source,
@@ -627,7 +699,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         ...context,
         sha: env.STAGING_SHA,
         tree: env.TREE,
+        write,
       });
+      await retagAll(jobs);
       summary(
         `Staging-verified tree ${env.TREE} (staging commit ${env.STAGING_SHA}):\n\n${result.map(({ repo, digest }) => `- \`${repo}@${digest}\``).join("\n")}`
       );
@@ -636,10 +710,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       // job, which tags the digests right after the deploy.
       if (!LEGACY_VERIFIED_TAG) throw new Error("The legacy tag is retired");
       if (!TREE.test(env.TREE ?? "")) throw new Error("TREE is required");
-      for (const { repo, digest } of parseDigests(
-        env.DEPLOY_IMAGE_DIGESTS ?? ""
-      ))
-        retag(repo, digest, [`${LEGACY_PREFIX}${env.TREE}`], context.docker);
+      await tagEach(parseDigests(env.DEPLOY_IMAGE_DIGESTS ?? ""), [
+        `${LEGACY_PREFIX}${env.TREE}`,
+      ]);
     } else if (command === "list-legacy-verified") {
       // Read-only: needs a token that can read packages (the owner's gh login).
       for (const { repo } of imageRepositories(
@@ -663,10 +736,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       }
     } else if (command === "publish-release") {
       if (!env.RELEASE_TAG) throw new Error("RELEASE_TAG is required");
-      for (const { repo, digest } of parseDigests(
-        env.DEPLOY_IMAGE_DIGESTS ?? ""
-      ))
-        retag(repo, digest, ["latest", env.RELEASE_TAG], context.docker);
+      await tagEach(parseDigests(env.DEPLOY_IMAGE_DIGESTS ?? ""), [
+        "latest",
+        env.RELEASE_TAG,
+      ]);
     } else {
       throw new Error(
         "Usage: promote-images.mjs plan|reuse|promote <target>|verified|publish-release"

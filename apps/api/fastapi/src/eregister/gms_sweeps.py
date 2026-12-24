@@ -348,7 +348,6 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
         total += await gms_sweeps.run_steps(
             session,
             {
-                "return_lost_emails": lambda: _return_lost_emails(session, register),
                 "observation_missing": lambda: observation_missing(
                     session, register, now
                 ),
@@ -356,6 +355,8 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
                     session, register, now
                 ),
                 "record_query": lambda: record_query(session, register, now),
+                # Last: it locks station rows until the register session ends.
+                "return_lost_emails": lambda: _return_lost_emails(session, register),
             },
             sources=(register,),
         )

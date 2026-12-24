@@ -523,8 +523,74 @@ async def test_a_mail_stopped_before_any_try_reached_nobody(
     send_client: Client, db_async: AsyncSession
 ) -> None:
     log = await _emailed(send_client[0], db_async)
-    for attempts, received in ((1, []), (2, [log.id])):
+    for attempts, reason, received in (
+        (1, sends.REPLACED_MAIL, []),
+        (2, sends.REPLACED_MAIL, [log.id]),
+        (0, sends.SWITCHED_OFF_ERROR, []),
+        (1, sends.SWITCHED_OFF_ERROR, [log.id]),
+    ):
         for mail in await _mails(db_async, log):
             mail.status, mail.attempts = "skipped", attempts
+            mail.last_error = reason
         await db_async.flush()
         assert [row.id for row in await sends._received(db_async, [log])] == received
+
+
+async def _edit_and_email(client: httpx.AsyncClient, entry: str, temp: str) -> None:
+    await send_tests.set_body(entry, {**send_tests.FULL_ROW, "air_temp": temp})
+    again = await client.post(send_tests.qc_url(entry, "email"), json={"resend": True})
+    assert again.status_code == 202, again.text
+
+
+@pytest.mark.parametrize("corrected", [False, True])
+async def test_an_entry_edited_back_to_its_first_text_goes_out_once(
+    send_client: Client, provider: Provider, corrected: bool
+) -> None:
+    client, _ = send_client
+    entry = await send_tests.save(client)
+    await _accept(client, entry)
+    await _drain()
+    await _edit_and_email(client, entry, "0275")
+    await _edit_and_email(client, entry, send_tests.FULL_ROW["air_temp"])
+    if corrected:
+        correction = await _replace(client, entry, "0290")
+        await _accept(client, correction)
+        await _reject_after_reopening(client, correction)
+
+    async with async_session_factory() as session:
+        await gms_sweeps.run(session)
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+
+    assert sorted(address for address, _ in provider.got) == [
+        "a@gms.test",
+        "b@gms.test",
+    ]
+
+
+async def test_a_refused_hand_off_does_not_hide_the_original(
+    send_client: Client, db_async: AsyncSession, provider: Provider
+) -> None:
+    client, _ = send_client
+    original, correction = await _original_and_correction(client)
+    log = await _log(db_async, original)
+    db_async.add(
+        ERegisterSend(
+            observation_id=log.observation_id,
+            station_id=log.station_id,
+            observed_at=log.observed_at,
+            target=TARGET_EMAIL,
+            status="failed",
+            detail={"refused": True, "policy": True},
+            refused_by_policy=True,
+            created_by=log.created_by,
+        )
+    )
+    await db_async.commit()
+    await _accept(client, correction)
+    await _reject_after_reopening(client, correction)
+
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+
+    assert sorted(provider.got) == [("a@gms.test", "SYNOP"), ("b@gms.test", "SYNOP")]

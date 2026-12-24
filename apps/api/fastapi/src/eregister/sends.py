@@ -9,6 +9,7 @@ import html
 import logging
 from collections.abc import Collection, Sequence
 from datetime import UTC, datetime, timedelta
+from itertools import takewhile
 from typing import Any, cast
 from uuid import UUID, uuid4
 
@@ -330,7 +331,14 @@ async def _received(
                 or_(
                     and_(
                         OutboundEmail.status == OutboundEmailStatus.SKIPPED.value,
-                        OutboundEmail.attempts <= 1,  # the skip itself counts
+                        # The outbox counts the skip itself; a switch-off does not.
+                        or_(
+                            OutboundEmail.attempts == 0,
+                            and_(
+                                OutboundEmail.attempts == 1,
+                                OutboundEmail.last_error != SWITCHED_OFF_ERROR,
+                            ),
+                        ),
                     ),
                     and_(
                         mail_transitions.gave_up(OutboundEmail),
@@ -503,8 +511,8 @@ async def _return_replaced_emails(
     Its emails that still wait may go out again, and take the place of the waiting ones
     of the rejected report. One that was already stopped cannot be sent by itself any
     more: the row then counts as not sent, and duty staff are told to decide. Only the
-    newest report of the original returns: an entry that was edited in place replaced
-    its own earlier emails. The caller holds the lock of the hour and commits.
+    newest report of the original returns, with its repeats: an entry that was edited in
+    place replaced its own earlier emails, also when it was later edited back. The caller holds the lock of the hour and commits.
     """
     found = await session.scalars(
         select(ERegisterSend)
@@ -518,15 +526,21 @@ async def _return_replaced_emails(
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    rows = [row for row in found.all() if row.observation_id == original_id]
-    if not rows:
-        return
-    newest = max(rows, key=lambda row: (row.created_at, row.id)).detail or {}
-    for row in rows:
-        detail = row.detail or {}
+    rows = [
+        row
+        for row in found.all()
+        # A refused hand-off has no emails and says nothing about the report.
+        if row.observation_id == original_id and (row.detail or {}).get("email_ids")
+    ]
+    rows.sort(key=lambda row: (row.created_at, row.id), reverse=True)
+    newest = list(
+        takewhile(
+            lambda row: row.detail.get("report") == rows[0].detail.get("report"), rows
+        )
+    )
+    for row in newest:
+        detail = row.detail
         if not detail.get("replaced_email_ids"):
-            continue
-        if detail.get("report") != newest.get("report"):
             continue
         # As it was before the stop, then read from the mails again.
         dropped = ("replaced_email_ids", "refused", "policy", "not_sent")

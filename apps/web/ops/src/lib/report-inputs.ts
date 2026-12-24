@@ -111,6 +111,11 @@ export const changeProjectSchema = z.discriminatedUnion("change", [
       .max(100, "Give a number from 0 to 100"),
     next_step: requiredWords(500, "Write the next step"),
     risk: optionalWords(500),
+    /** The note the form started from; empty when the project had none. */
+    latest: z
+      .string(STALE_FORM)
+      .max(100)
+      .transform((id) => id || null),
     request,
   }),
 ]);

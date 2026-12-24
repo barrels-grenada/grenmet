@@ -23,4 +23,8 @@ export type OpsLogProjectNoteCreate = {
    */
   next_step: string;
   risk?: string | null;
+  /**
+   * @description The id of the project's `latest` note as you read it, null when there was none. A newer one answers 409. Leave it out for no check.
+   */
+  expected_latest_id?: string | null;
 };

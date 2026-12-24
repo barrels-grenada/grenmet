@@ -115,6 +115,8 @@ without them.
   also sends only the fields that differ from what it showed.
 - `seen_key`: the gathered part of the report as the sender read it, never from the
   answer to the save just before the send.
+- `latest`: the note of the project that the form started from. A newer one is not
+  covered: the note is refused and the text stays.
 - `request` (`once={randomUUID()}`): one id for each shown form that makes a record, sent
   as `Idempotency-Key`, so a second send makes no second record.
 

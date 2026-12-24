@@ -11,6 +11,10 @@ import { projectStateSchema } from "./projectStateSchema.js";
  */
 export const opsLogProjectNotePublicSchema = z.object({
   /**
+   * Id
+   */
+  id: z.string(),
+  /**
    * Week Of
    */
   week_of: z.iso.date(),

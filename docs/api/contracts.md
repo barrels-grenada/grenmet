@@ -4276,7 +4276,9 @@ Same organisation header and `opslog` entitlement; one key for each step. Bundle
 - Projects: `GET /projects` (`opslog.reports.read`), `POST /projects` and
   `PATCH /projects/{project_id}` (`opslog.projects.manage`),
   `POST /projects/{project_id}/notes` (`opslog.projects.write`; state, percent, next step,
-  risk; the newest note of a week counts).
+  risk; the newest note of a week counts). A note takes an optional
+  `expected_latest_id`: the `id` of the `latest` note you read, null for none; when there
+  is a newer one it answers 409. A form always sends it.
 
 ## Incidents (ADR-0067, issue #1876)
 

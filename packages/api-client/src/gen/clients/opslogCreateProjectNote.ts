@@ -27,7 +27,7 @@ type OpslogCreateProjectNoteResponses = {
 
 /**
  * `POST /api/v1/opslog/org/projects/{project_id}/notes`
- * @description State, percent, next step and risk. A second note for the same week replaces the first in the report; both stay on record.
+ * @description State, percent, next step and risk. A second note for the same week replaces the first in the report; both stay on record. With `expected_latest_id` a note that is not written over the latest one is 409.
  * @summary Say how a project stands this week
  */
 export function opslogCreateProjectNote<ThrowOnError extends boolean = true>(

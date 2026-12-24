@@ -500,3 +500,40 @@ async def test_a_repeated_request_makes_one_record(
     late = await post(notes, {**note, "percent": 10}, "n1")
     assert late.status_code == 201, late.text
     assert late.json()["latest"]["percent"] == 60
+
+
+async def test_a_note_is_written_over_the_one_that_was_read(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    await _grant(db_async, world.org_id, world.plain, "opslog-report-writer")
+    owner = world.h(world.owner)
+    made = await async_client.post(
+        f"{API}/projects", headers=owner, json={"name": "Lights"}
+    )
+    url = f"{API}/projects/{made.json()['id']}/notes"
+
+    async def write(user: User, percent: int, **body: object) -> httpx.Response:
+        note = {"state": "on_track", "next_step": "Order", "percent": percent, **body}
+        headers = {**world.h(user), "Idempotency-Key": f"note-{percent}"}
+        return await async_client.post(url, headers=headers, json=note)
+
+    # Both opened the page while there was no note yet.
+    first = await write(world.plain, 10, expected_latest_id=None)
+    assert first.status_code == 201, first.text
+    late = await write(world.owner, 20, expected_latest_id=None)
+    assert late.status_code == 409
+    assert "newer note" in late.json()["detail"]
+    [listed] = (await async_client.get(f"{API}/projects", headers=owner)).json()["data"]
+    assert listed["latest"]["percent"] == 10
+
+    seen = listed["latest"]["id"]
+    second = await write(world.owner, 30, expected_latest_id=seen)
+    assert second.status_code == 201, second.text
+    assert second.json()["latest"]["percent"] == 30
+    # Sent again after a lost answer, it is still the same note, not a conflict.
+    again = await write(world.owner, 30, expected_latest_id=seen)
+    assert (again.status_code, again.json()) == (201, second.json())
+    assert (await write(world.plain, 40, expected_latest_id=seen)).status_code == 409
+    # Callers that say nothing are not compared.
+    assert (await write(world.plain, 50)).status_code == 201

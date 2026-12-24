@@ -74,8 +74,8 @@ class PermissionDef:
     * ``risk``: ``elevated`` keys need two-step sign-in from their holders;
       ``privileged`` keys are ``elevated`` and, from slice S6, also need a step-up
       at the moment of use. ``auth.privileged_mfa`` derives its list from this.
-    * ``grant_only``: never part of the implicit owner/admin set (ADR-0069). The
-      resolver does not read it before slice S5; no key sets it yet.
+    * ``grant_only``: never part of the implicit owner/admin set (ADR-0069). A named
+      grant is required even when the organisation holds the entitlement.
     * ``audit_reads``: each read through the key writes an audit row (slice S7);
       only ``hr.staff.read`` sets it so far (#3899), written by its routes, not generically.
     """
@@ -186,6 +186,11 @@ class Domain:
     steps in account deletion (``src/auth/account_deletion.py``): each clears or
     releases the module's own data about the person, so a module that keeps
     personal data and leaves this out keeps it after the account is deleted.
+    ``personal_data``: the ``"src.<domain>.personal_data:about"`` path of its part of
+    "Download your data" (``src/auth/personal_export.py``, ADR-0072 section 6):
+    ``async (session, person) -> list[Section]``, with explicit field lists and
+    queries that filter by the account id. A domain that holds nothing about a person
+    leaves it out.
     """
 
     name: str
@@ -201,3 +206,4 @@ class Domain:
     upload_references: tuple[str, ...] = ()
     notification_sweeps: tuple[str, ...] = ()
     account_deletion: tuple[str, ...] = ()
+    personal_data: str | None = None

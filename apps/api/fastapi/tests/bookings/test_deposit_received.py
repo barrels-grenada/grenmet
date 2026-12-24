@@ -5,6 +5,7 @@ reference and the arrival time. The customer's manage page and later mails show 
 deposit as received, the calendar SEQUENCE is unchanged, and every change is audited.
 """
 
+import asyncio
 import uuid
 from datetime import datetime, timedelta
 
@@ -13,7 +14,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.bookings.models import BookingEvent
+from src.bookings.models import Booking, BookingEvent, Customer
+from src.contacts import service as contacts_service
+from src.contacts.models import Contact
+from src.database import async_session_factory
 from src.organisations import service as org_service
 from src.organisations.models import MembershipRole
 from src.utils.datetime import utc_now
@@ -24,6 +28,7 @@ from tests.bookings.test_studio import _url
 from tests.email_payload import payload_text
 from tests.factories import make_user
 from tests.organisations.support import headers_for
+from tests.utils.lock_waits import wait_until_blocked
 
 
 def _mark_url(booking_id: str) -> str:
@@ -315,3 +320,79 @@ async def test_another_organisations_booking_is_not_found(
     assert still.json()["deposit_received_at"] is not None
     assert still.json()["deposit_received_method"] == "cash"
     assert await _audit_actions(db_async, booking_id) == ["deposit_received"]
+
+
+async def _contact_of(db: AsyncSession, booking_id: str) -> Contact:
+    contact = await db.scalar(
+        select(Contact)
+        .join(Customer, Customer.contact_id == Contact.id)
+        .join(Booking, Booking.customer_id == Customer.id)
+        .where(Booking.id == uuid.UUID(booking_id))
+    )
+    assert contact is not None
+    return contact
+
+
+async def _deposit_trail(db: AsyncSession, booking_id: str) -> str:
+    rows = await db.scalars(
+        select(AuditEntry.changes).where(AuditEntry.entity_id == booking_id)
+    )
+    return str(rows.all())
+
+
+async def test_the_deposit_of_an_erased_customer_is_recorded_without_the_reference(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The money still arrived. The name on the transfer is not kept, and staff can read
+    why in the history."""
+    studio, booking_id, _token = await _business_booking(db_async, async_client)
+    completed = await async_client.post(
+        f"{API}/org/bookings/{booking_id}/complete", headers=studio.headers
+    )
+    assert completed.status_code == 200, completed.text
+    await contacts_service.erase_contact(
+        db_async, await _contact_of(db_async, booking_id)
+    )
+    await db_async.commit()
+
+    response = await _mark(
+        async_client,
+        studio,
+        booking_id,
+        {"method": "bank_transfer", "reference": "M Joseph"},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["deposit_received_method"] == "bank_transfer"
+    assert body["deposit_received_reference"] is None
+    [note] = [e["note"] for e in body["events"] if "Deposit" in (e["note"] or "")]
+    assert "not kept" in note
+    assert "Joseph" not in response.text
+    assert "Joseph" not in await _deposit_trail(db_async, booking_id)
+
+
+async def test_a_deposit_that_waited_for_the_erasure_keeps_no_reference(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The erasure has the booking when staff save the deposit."""
+    studio, booking_id, _token = await _business_booking(db_async, async_client)
+    async with async_session_factory() as erasing:
+        await contacts_service.erase_contact(
+            erasing, await _contact_of(erasing, booking_id)
+        )
+        saving = asyncio.create_task(
+            _mark(
+                async_client,
+                studio,
+                booking_id,
+                {"method": "bank_transfer", "reference": "M Joseph"},
+            )
+        )
+        await wait_until_blocked()
+        await erasing.commit()
+
+    response = await asyncio.wait_for(saving, 20)
+    assert response.status_code == 200, response.text
+    assert response.json()["deposit_received_reference"] is None
+    assert "Joseph" not in await _deposit_trail(db_async, booking_id)

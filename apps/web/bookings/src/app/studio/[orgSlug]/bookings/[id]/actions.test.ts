@@ -57,7 +57,12 @@ import {
   undoDepositReceivedAction,
 } from "./actions";
 
-const OK = { events: [] } as never;
+const REACHED = { gets_mail: true };
+const OK = { customer: REACHED, events: [] } as never;
+/** The address on the booking is not in use any more. */
+const NOT_REACHED = { customer: { gets_mail: false }, events: [] } as never;
+const NOT_MAILED =
+  "No mail went to the customer: we have no address in use for them. Tell them yourself.";
 const SLUG = "sea-salt";
 const IDLE = { status: "idle" } as const;
 
@@ -101,6 +106,7 @@ describe("booking actions", () => {
 
   it("says a request paid afterwards is accepted, what happens next and the way out", async () => {
     vi.mocked(confirmBooking).mockResolvedValue({
+      customer: REACHED,
       events: [],
       status: "pending_payment",
       deposit_payment_link: true,
@@ -114,6 +120,7 @@ describe("booking actions", () => {
 
   it("says plainly when it was accepted without an online pay link", async () => {
     vi.mocked(confirmBooking).mockResolvedValue({
+      customer: REACHED,
       events: [],
       status: "pending_payment",
       deposit_payment_link: false,
@@ -127,6 +134,7 @@ describe("booking actions", () => {
 
   it("says so when accepting confirmed it because online payment was off", async () => {
     vi.mocked(confirmBooking).mockResolvedValue({
+      customer: REACHED,
       events: [],
       status: "confirmed",
       accepted_without_payment: true,
@@ -163,7 +171,7 @@ describe("booking actions", () => {
       status: "error",
       message: "This request is already accepted and is waiting for payment",
       nextStep:
-        "The customer has been emailed to pay. To take the acceptance back, use Cancel booking.",
+        "The customer still has to pay. To take the acceptance back, use Cancel booking.",
     });
     expect(reportError).not.toHaveBeenCalled();
   });
@@ -280,6 +288,62 @@ describe("booking actions", () => {
   });
 });
 
+describe("a customer no mail can reach", () => {
+  const change = form({ date: "2027-01-05", reason: "Ill", time: "09:30" });
+
+  beforeEach(() => {
+    vi.mocked(getBusinessTimezone).mockResolvedValue("America/Grenada");
+    vi.mocked(cancelBooking).mockResolvedValue(NOT_REACHED);
+    vi.mocked(confirmBooking).mockResolvedValue(NOT_REACHED);
+    vi.mocked(declineBooking).mockResolvedValue(NOT_REACHED);
+    vi.mocked(rescheduleBooking).mockResolvedValue(NOT_REACHED);
+    vi.mocked(markNoShow).mockResolvedValue(NOT_REACHED);
+  });
+
+  it.each([
+    [
+      "Booking cancelled.",
+      () => cancelBookingAction(SLUG, BOOKING_ID, IDLE, change),
+    ],
+    [
+      "Request declined.",
+      () => declineBookingAction(SLUG, BOOKING_ID, IDLE, change),
+    ],
+    [
+      "Booking moved.",
+      () => rescheduleBookingAction(SLUG, BOOKING_ID, IDLE, change),
+    ],
+    ["Booking confirmed.", () => confirmBookingAction(SLUG, BOOKING_ID)],
+  ])("%s And staff are told to tell them", async (done, act) => {
+    expect(await act()).toEqual({
+      status: "success",
+      warning: true,
+      message: `${done} ${NOT_MAILED}`,
+    });
+  });
+
+  it("does not speak of mail where none is sent anyway", async () => {
+    expect(await noShowBookingAction(SLUG, BOOKING_ID)).toEqual({
+      status: "success",
+      message: "Marked as a no-show.",
+    });
+  });
+
+  it("does not say they were asked to pay", async () => {
+    vi.mocked(confirmBooking).mockResolvedValue({
+      customer: { gets_mail: false },
+      events: [],
+      status: "pending_payment",
+      deposit_payment_link: true,
+    } as never);
+    const result = await confirmBookingAction(SLUG, BOOKING_ID);
+    expect(result).toMatchObject({ status: "success", warning: true });
+    expect("message" in result && result.message).toContain(
+      "the customer was not asked to pay"
+    );
+  });
+});
+
 describe("decline", () => {
   it("sends the trimmed reason", async () => {
     vi.mocked(declineBooking).mockResolvedValue(OK);
@@ -363,6 +427,7 @@ describe("cancel", () => {
 
   it("warns when the deposit refund failed", async () => {
     vi.mocked(cancelBooking).mockResolvedValue({
+      customer: REACHED,
       events: [{ note: "Deposit refund failed; refund it by hand" }],
     } as never);
     const result = await cancelBookingAction(
@@ -381,6 +446,7 @@ describe("cancel", () => {
 
   it("warns on a failed refund after a decline too", async () => {
     vi.mocked(declineBooking).mockResolvedValue({
+      customer: REACHED,
       events: [{ note: "Deposit refund failed; refund it by hand" }],
     } as never);
     const result = await declineBookingAction(
@@ -394,6 +460,7 @@ describe("cancel", () => {
 
   it("does not warn when the refund went through", async () => {
     vi.mocked(cancelBooking).mockResolvedValue({
+      customer: REACHED,
       events: [{ note: "Deposit refunded" }],
     } as never);
     const result = await cancelBookingAction(

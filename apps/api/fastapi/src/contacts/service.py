@@ -10,6 +10,7 @@ import logging
 import uuid
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from datetime import datetime
 from enum import Enum
 from typing import Any
 
@@ -19,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.audit.listener import ACTOR_KEY
+from src.audit.models import AuditEntry
 from src.auth.email_verification import is_email_verified, require_verified_email
 from src.auth.models import User
 from src.pagination import PaginationParams
@@ -270,6 +272,8 @@ async def _record_account_marker(
     contact: Contact,
     action: str,
     changes: dict[str, tuple[Any, Any]],
+    *,
+    at: datetime | None = None,
 ) -> None:
     """A value-free history row: the account identity itself is never written."""
     await audit_service.record_change(
@@ -281,6 +285,7 @@ async def _record_account_marker(
         action=action,
         changes=changes,
         organisation_id=contact.organisation_id,
+        created_at=at,
     )
 
 
@@ -320,6 +325,63 @@ async def lock_account(session: AsyncSession, user_id: uuid.UUID) -> User | None
     return account
 
 
+def _accounts_of(contact: Contact) -> set[str]:
+    """The accounts that hold or held this contact, as keyed hashes."""
+    ids = (contact.user_id, contact.former_user_id)
+    marks = (contact.last_account_hash, contact.erased_account_hash)
+    return {hash_account_id(i) for i in ids if i is not None} | {
+        mark for mark in marks if mark is not None
+    }
+
+
+def _is_another_accounts(contact: Contact, user_id: uuid.UUID) -> bool:
+    """Whether a different account holds or held this contact. The marks are those that a
+    claim refuses on (``_claim_outcome``): the handle of a deleted account, the hash of one
+    that changed its address, and the hash of one whose details were erased."""
+    return bool(_accounts_of(contact) - {hash_account_id(user_id)})
+
+
+#: The audit action of a contact that gave up its address: its time is read again.
+RELEASED = "release_address"
+
+
+async def _record_release(
+    session: AsyncSession, contact: Contact, *, at: datetime | None = None
+) -> None:
+    await _record_account_marker(
+        session, contact, RELEASED, {"email": (None, "released")}, at=at
+    )
+
+
+async def start_own_record(
+    session: AsyncSession, organisation_id: str, *, account: User | None, email: str
+) -> None:
+    """Before ``upsert_contact`` for a signed-in person: a contact belongs to one account.
+
+    When the contact under this address is another account's, it stays the business's
+    record of that person: name, phone, history, handle and the address to read. It gives
+    up only the hash that finds it (``Contact.mail_address`` is empty then), so the upsert
+    starts a new contact, and each of the two people is reached by their own erasure.
+
+    Only for the account's own verified address. The caller holds the account
+    (``lock_account``) and passes what it read there."""
+    if account is None or not is_email_verified(account):
+        return
+    if normalise_email(account.email) != normalise_email(email):
+        return
+    contact = await find_by_email(session, organisation_id, email, lock=True)
+    if (
+        contact is None
+        or contact.user_id is not None
+        or not _is_another_accounts(contact, account.id)
+    ):
+        return
+    with system_actor(session):
+        contact.email_hash = contact.email_variant_hash = None
+        await _record_release(session, contact)
+        await session.flush()
+
+
 async def link_verified_account(
     session: AsyncSession,
     contact: Contact,
@@ -335,9 +397,9 @@ async def link_verified_account(
     a booking that loaded the payer before an email change must not link on the old
     address (#1384). ``unlink_account`` takes the same lock first, so a link and an
     email change cannot interleave. Name and phone never link. A contact that already
-    has an account link is left alone, to this account or another (no relink). The
-    contact row is locked and re-read after the account. Returns True when this call
-    made the link.
+    has an account link is left alone, to this account or another (no relink), and so is
+    one that another account held before (``start_own_record``). The contact row is locked
+    and re-read after the account. Returns True when this call made the link.
     """
     if contact.user_id is not None:
         # Already linked (to this account or another): nothing to decide, so skip the
@@ -357,11 +419,10 @@ async def link_verified_account(
         return False
     if normalise_email(account.email) != normalise_email(booking_email):
         return False
+    if _is_another_accounts(contact, user_id):
+        return False
     with system_actor(session):
         contact.user_id = user_id
-        # Linked to an account again: the old deleted-account handle no longer
-        # describes this record (#2007), and must not let that deletion erase it.
-        contact.former_user_id = None
         await _record_account_marker(
             session, contact, "link_account", {"account": (None, "linked")}
         )
@@ -639,6 +700,14 @@ async def merge_contacts(
             "(erasure removes its link) and keep the other contact as it is. Erased "
             "contacts cannot be merged, so do not merge afterwards."
         )
+    # The mark of an erased account, which the rules above do not read: a contact that
+    # came back after an erasure still belongs to that account.
+    kept_for, dropped_for = _accounts_of(keep), _accounts_of(drop)
+    if kept_for and dropped_for and not kept_for & dropped_for:
+        raise ContactMergeError(
+            "The two contacts belong to different accounts, so they are two people. "
+            "Keep both contacts as they are."
+        )
     audit_service.set_actor(session, actor.id)
     await session.execute(
         update(ContactConsent)
@@ -653,21 +722,29 @@ async def merge_contacts(
     # A merge must not lose the handle a deleted account left (#2007).
     keep.former_user_id = keep.former_user_id or drop.former_user_id
     keep.last_account_hash = keep.last_account_hash or drop.last_account_hash
+    keep.erased_account_hash = keep.erased_account_hash or drop.erased_account_hash
     if keep.user_id is not None:
         # A live link wins: a stale handle beside it would let deleting the old
         # account (with its opt-in) erase the new owner's record.
         keep.former_user_id = None
     # An address-less contact (a walk-in) takes the other record's address. The
     # unique (organisation, email_hash) means the dropped row must go first.
+    # An earlier address (one without its hash) gives way only to one that is in use.
     inherit = (
         (drop.email, drop.email_hash, drop.email_variant_hash)
         if keep.email_hash is None
+        and (drop.email_hash is not None or keep.email is None)
         else None
     )
+    released = await _released_at(session, drop) if inherit is not None else None
     await session.delete(drop)
     if inherit is not None:
         await session.flush()
         keep.email, keep.email_hash, keep.email_variant_hash = inherit
+    if released is not None:
+        # An earlier address comes with its time: the erasure reads it (``_released_at``).
+        with system_actor(session):
+            await _record_release(session, keep, at=released)
     await audit_service.record_change(
         session,
         entity_type=SUBJECT,
@@ -722,6 +799,23 @@ async def erase_account_contacts(
     return erased
 
 
+async def _released_at(session: AsyncSession, contact: Contact) -> datetime | None:
+    """When this contact gave up its address (``start_own_record``), None while it is its
+    own. Mail to the address from then on is somebody else's."""
+    if contact.email_hash is not None or contact.email is None:
+        return None
+    released: datetime | None = await session.scalar(
+        select(func.max(AuditEntry.created_at)).where(
+            AuditEntry.entity_type == SUBJECT,
+            AuditEntry.entity_id == contact.organisation_id,
+            AuditEntry.record_type == "contact",
+            AuditEntry.record_id == contact.id,
+            AuditEntry.action == RELEASED,
+        )
+    )
+    return released
+
+
 async def erase_contact(
     session: AsyncSession, contact: Contact, *, actor: User | None = None
 ) -> Contact:
@@ -768,7 +862,10 @@ async def erase_contact(
         from src.notifications import address_log
 
         await address_log.clear_contact_mail(
-            session, organisation_id=contact.organisation_id, email=contact.email
+            session,
+            organisation_id=contact.organisation_id,
+            email=contact.email,
+            before=await _released_at(session, contact),
         )
     contact.email = None
     # The variant hash is a second derived identifier that links a forgotten
@@ -824,7 +921,16 @@ def _search_filters(q: str | None) -> list[ColumnElement[bool]]:
     if not term:
         return []
     if "@" in term:
-        return [Contact.email_hash == hash_email(term)]
+        # Also a contact that had this address earlier (``start_own_record``).
+        return [
+            or_(
+                Contact.email_hash == hash_email(term),
+                and_(
+                    Contact.email_hash.is_(None),
+                    func.lower(func.trim(Contact.email)) == normalise_email(term),
+                ),
+            )
+        ]
     escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return [Contact.name.ilike(f"%{escaped}%", escape="\\")]
 

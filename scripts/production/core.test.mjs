@@ -42,6 +42,12 @@ const FULL_PRUNE_FREE_LINE =
 const STACK_UNTOUCHED = /the running stack was not touched/u;
 const UNFINISHED_UPGRADE =
   /A PostgreSQL major upgrade of production is unfinished \(.*production\.in-progress\): refusing to (deploy|backup)\. Nothing was changed\./u;
+const UNFINISHED_RESTORE =
+  /A backup is being put into the live database of production \(.*\): refusing to (deploy|backup)\. Nothing was changed\.[\s\S]*restore-live\.md/u;
+const WRONG_VOLUME = /set CORE_PGDATA_VOLUME to grenmet_new in the GitHub/u;
+const NOT_ON_RESTORED = /does not run on the restored volume grenmet_new/u;
+const DATABASE_START = /up -d --wait/u;
+const PRESTART_RUN = /run --rm --no-deps prestart/u;
 const CLEAR_MARKER_STEP = /clear-marker mode/u;
 const OVERRIDE_ERROR = /10 GB free.*12 GB required/u;
 const SECRET_MARKER = "ci-secret-marker-must-not-leak";
@@ -152,6 +158,7 @@ case "$*" in
   "inspect --format {{index .Config.Labels"*config-hash*)
     if [[ "\${args##*old-}" == "$TEST_UNCHANGED_SERVICE" ]]; then echo "hash-same \${TEST_UNCHANGED_STATE:-healthy}"; else echo "hash-old healthy"; fi
     exit 0 ;;
+  "inspect --format {{range .Mounts}}"*) echo "$TEST_MOUNTED"; exit 0 ;;
   "inspect --format {{if .State.Health}}"*" new-"*)
     # Simulates a cancelled run: SIGTERM to core.sh while this rollout waits.
     if [[ "\${args##*new-}" == "$TEST_CANCEL_SERVICE" ]]; then
@@ -283,6 +290,7 @@ printf '/dev/test 50000000 1000 %s 10%% /\\n' "$free"
           GITHUB_OUTPUT: "",
           TEST_FAILURE: failure,
           TEST_RENDERED: "",
+          TEST_MOUNTED: "",
           TEST_DB_IMAGE: "",
           TEST_BASE_DIGEST: "",
           TEST_HEALTH: "",
@@ -658,6 +666,61 @@ test("an unfinished PostgreSQL major upgrade blocks deploys and backups before a
       extraEnv: { PG_UPGRADE_DIR: markers },
     });
     assert.equal(result.status, 0, result.stderr);
+  } finally {
+    rmSync(markers, { recursive: true, force: true });
+  }
+});
+
+test("an unfinished live restore blocks deploys and backups and names its own document", () => {
+  const markers = mkdtempSync(join(tmpdir(), "live-restore-marker-"));
+  try {
+    writeFileSync(
+      join(markers, "production.in-progress"),
+      "kind=live-restore\nphase=stopped\n"
+    );
+    for (const operation of ["deploy", "backup"]) {
+      const { result, calls } = runDeploy({
+        environment: "production",
+        operation,
+        extraEnv: { PG_UPGRADE_DIR: markers },
+      });
+      assert.equal(result.status, 1, operation);
+      assert.match(result.stderr, UNFINISHED_RESTORE);
+      assert.equal(calls, "", `${operation} must not call any tool`);
+    }
+  } finally {
+    rmSync(markers, { recursive: true, force: true });
+  }
+});
+
+test("after a live restore only its volume can be deployed, and only when db runs on it", () => {
+  const markers = mkdtempSync(join(tmpdir(), "live-restore-pin-"));
+  const deploy = (rendered, mounted) =>
+    runDeploy({
+      environment: "production",
+      extraEnv: {
+        PG_UPGRADE_DIR: markers,
+        TEST_RENDERED: `PGDATA_VOLUME="${rendered}"\n`,
+        TEST_MOUNTED: mounted,
+      },
+    });
+  try {
+    writeFileSync(
+      join(markers, "production.restored-volume"),
+      "volume=grenmet_new\nprevious=grenmet_pgdata\n"
+    );
+    const wrong = deploy("grenmet_pgdata", "grenmet_pgdata");
+    assert.equal(wrong.result.status, 1);
+    assert.match(wrong.result.stderr, WRONG_VOLUME);
+    assert.doesNotMatch(wrong.calls, DATABASE_START);
+
+    const kept = deploy("grenmet_new", "grenmet_pgdata");
+    assert.equal(kept.result.status, 1);
+    assert.match(kept.result.stderr, NOT_ON_RESTORED);
+    assert.doesNotMatch(kept.calls, PRESTART_RUN);
+
+    const right = deploy("grenmet_new", "grenmet_new");
+    assert.equal(right.result.status, 0, right.result.stderr);
   } finally {
     rmSync(markers, { recursive: true, force: true });
   }

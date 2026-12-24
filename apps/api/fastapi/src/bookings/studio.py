@@ -122,6 +122,7 @@ async def _detail(
             name=public.booked_name(booking, contact),
             email=contact.email,
             phone=contact.phone,
+            gets_mail=contact.gets_mail,
         ),
         starts_at=booking.starts_at,
         ends_at=booking.ends_at,
@@ -445,6 +446,7 @@ async def confirm(
             raise BookingConflictError(ALREADY_ACCEPTED)
         raise BookingConflictError("This booking is waiting for its deposit")
     moment = now or utc_now()
+    proven = public.address_proven(booking)  # read before a deposit is waived below
     waived = False
     if status is BookingStatus.PENDING and await _payment_due_on_acceptance(
         session, booking
@@ -480,7 +482,7 @@ async def confirm(
         managed,
         emails.customer_confirmed(public.build_mail(managed)),
         f"booking-confirmed:{booking.id}",
-        kind="requested",
+        kind="requested" if proven else "broadcast",
     )
     await session.flush()
     return await _detail(session, managed, accepted_without_payment=waived)
@@ -533,7 +535,7 @@ async def _accept_for_payment(
         checkout_url = await deposit_payments.start_deposit(
             session,
             booking,
-            managed.contact.email,
+            managed.contact.mail_address,
             title=deposit_payments.checkout_title(
                 booking, managed.service, profile, booking.deposit_minor
             ),
@@ -562,7 +564,7 @@ async def _accept_for_payment(
             pay_url=(mail.manage_url or checkout_url) if checkout_url else None,
         ),
         f"booking-accepted:{booking.id}",
-        kind="requested",
+        kind="requested",  # it has a deposit, so the address was proven
     )
     await session.flush()
     return await _detail(session, managed)
@@ -1090,7 +1092,8 @@ async def mark_deposit_received(
 ) -> BookingStudioDetail:
     """Staff record that the deposit paid to the business by hand arrived. No money
     moves through Barrels and no ledger entry is written. Audited, with a staff-only
-    history note that sends no calendar update. Mails are not sent."""
+    history note that sends no calendar update. Mails are not sent. For a customer whose
+    contact is erased the reference is not kept: it is often the name on a transfer."""
     moment = now or utc_now()
     managed = await public.load_by_id(session, booking_id, organisation_id, lock=True)
     booking = managed.booking
@@ -1111,6 +1114,13 @@ async def mark_deposit_received(
             422,
         )
     reference = (payload.reference or "").strip() or None
+    note = f"Deposit received by {_METHOD_LABELS[payload.method]}"
+    if reference:
+        # Read after the booking is locked: an erasure that ran meanwhile has cleared it.
+        await session.refresh(managed.contact, ["erased_at"])
+        if managed.contact.erased_at is not None:
+            reference = None
+            note += ". The reference is not kept: the customer's details are erased"
     booking.deposit_received_at = received_at
     booking.deposit_received_method = payload.method.value
     booking.deposit_received_reference = reference
@@ -1137,7 +1147,7 @@ async def mark_deposit_received(
         status,
         status,
         actor_user_id=actor.id,
-        note=f"Deposit received by {_METHOD_LABELS[payload.method]}",
+        note=note,
         staff_note=True,
     )
     await session.flush()

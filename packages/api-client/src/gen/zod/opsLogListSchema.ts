@@ -14,4 +14,8 @@ export const opsLogListSchema = z.object({
    * Data
    */
   data: z.array(opsLogPublicSchema),
+  /**
+   * Can Manage
+   */
+  can_manage: z.boolean().optional().default(false),
 });

@@ -144,6 +144,9 @@ DOMAINS: tuple[Domain, ...] = (
     *_product("src.opslog.register"),
     ANALYTICS,
     *_product("src.incidents.register"),
+    *_product("src.workorders.register"),
+    *_product("src.inspections.register"),
+    *_product("src.tenancies.register"),
     *_product("src.aviationmet.register"),
     *_product("src.aviation_reports.register"),
     *_product("src.climate_bulletins.register"),
@@ -178,9 +181,11 @@ DOMAINS: tuple[Domain, ...] = (
     *_product("src.events.register"),
     FEATURE_FLAGS,
     *_product("src.hr.register"),
+    *_product("src.fleet.register"),
     *_product("src.janitorial.register"),
     *_product("src.models_guidance.register"),
     NOTIFICATIONS,
+    *_product("src.passes.register"),
     PAYMENTS,
     REWARDS,
     REWARDS_GAMIFICATION,
@@ -190,6 +195,7 @@ DOMAINS: tuple[Domain, ...] = (
     *_product("src.app_waitlists.register"),
     *_product("src.transport.register"),
     *_product("src.wxproducts.register"),
+    *_product("src.requests.register"),
 )
 
 if TYPE_CHECKING:
@@ -225,6 +231,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "hr.terminal",
     "hr.payroll",
     "hr.training",
+    "hr.read_sign",
     "hr.signatures",
     "hr.leave",
     "hr.absentee",
@@ -302,9 +309,15 @@ MOUNT_ORDER: tuple[str, ...] = (
     "ticketing.me",
     "monitoring.admin",
     "opslog.org",
+    "opslog.reports_org",
     "analytics.org",
+    "fleet.org",
     "incidents.org",
+    "workorders.org",
+    "tenancies.org",
+    "passes.org",
     "cases.org",
+    "cases.public",
     "commerce.org",
     "commerce.me",
     "salesbus.org",
@@ -313,6 +326,8 @@ MOUNT_ORDER: tuple[str, ...] = (
     "aviationmet.briefing_org",
     "opspicture.org",
     "approvals.org",
+    "inspections.org",
+    "requests.requests",
 )
 
 
@@ -424,6 +439,24 @@ def account_deletion_steps(
     return steps
 
 
+def personal_data_functions(
+    domains: Iterable[Domain] = DOMAINS,
+) -> list[tuple[str, Callable[..., Any]]]:
+    """Each domain's ``about`` function for the personal export, as
+    ``(domain name, function)`` in module order."""
+    found: list[tuple[str, Callable[..., Any]]] = []
+    for domain in domains:
+        if domain.personal_data is None:
+            continue
+        if not domain.personal_data.startswith(f"src.{domain.name}."):
+            raise ValueError(
+                f"personal data function {domain.personal_data!r} must live in "
+                f"src.{domain.name}"
+            )
+        found.append((domain.name, resolve_function(domain.personal_data)))
+    return found
+
+
 def worker_jobs(
     domains: Iterable[Domain] = DOMAINS,
 ) -> list[tuple[Callable[..., Any], WorkerJob]]:
@@ -527,10 +560,17 @@ def upload_reference_columns(
     columns: list[InstrumentedAttribute[Any]] = []
     for domain in declared_domains() if domains is None else domains:
         for path in domain.upload_references:
-            if not path.startswith(f"src.{domain.name}.models:"):
+            module = path.partition(":")[0]
+            own = module == f"src.{domain.name}.models" or (
+                module.startswith(f"src.{domain.name}.")
+                and module.count(".") == 2
+                and module.endswith("_models")
+            )
+            if not own:
                 raise ValueError(
                     f"{domain.name} declares upload reference {path!r}; it must "
-                    f"name a column in src.{domain.name}.models"
+                    f"name a column in src.{domain.name}.models (or a *_models "
+                    f"module beside it)"
                 )
             column = resolve_attribute(path)
             if not (

@@ -133,7 +133,7 @@ export const bookingPublicDetailSchema = z.object({
     .optional(),
   /**
    * Account Invite Url
-   * Where a guest can create a free account or sign in, so this booking is listed under My bookings. Null once the booking's contact is linked to an account.
+   * Where a guest can create a free account or sign in, so this booking can be listed under My bookings. Null once the booking's contact is linked to an account.
    */
   account_invite_url: z.union([z.string(), z.null().nullable()]).optional(),
   /**

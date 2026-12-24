@@ -6,9 +6,12 @@
 import type { IncidentAttachmentPublic } from "./IncidentAttachmentPublic.js";
 import type { IncidentCheckPublic } from "./IncidentCheckPublic.js";
 import type { IncidentDamagePublic } from "./IncidentDamagePublic.js";
+import type { IncidentKind } from "./IncidentKind.js";
 import type { IncidentNotePublic } from "./IncidentNotePublic.js";
 import type { IncidentPartyPublic } from "./IncidentPartyPublic.js";
+import type { IncidentRecurrence } from "./IncidentRecurrence.js";
 import type { IncidentResourcePublic } from "./IncidentResourcePublic.js";
+import type { IncidentSeverity } from "./IncidentSeverity.js";
 import type { IncidentStatus } from "./IncidentStatus.js";
 import type { IncidentTimelinePublic } from "./IncidentTimelinePublic.js";
 import type { IncidentWeather } from "./IncidentWeather.js";
@@ -24,6 +27,7 @@ export type IncidentDetail = {
   title: string;
   summary: string | null;
   location: string | null;
+  airport?: string | null;
   /**
    * Format: `date-time`
    */
@@ -47,9 +51,24 @@ export type IncidentDetail = {
    * Format: `date-time`
    */
   updated_at: string;
+  kind?: IncidentKind | null;
+  severity?: IncidentSeverity | null;
+  immediate_causes?: string | null;
+  recurrence?: IncidentRecurrence | null;
+  report_due_at?: string | null;
+  /**
+   * @default false
+   */
+  report_overdue?: boolean;
+  /**
+   * @default false
+   */
+  reported_late?: boolean;
   checks: IncidentCheckPublic[];
   timeline: IncidentTimelinePublic[];
   notes: IncidentNotePublic[];
+  department_comment?: IncidentNotePublic | null;
+  safety_comment?: IncidentNotePublic | null;
   /**
    * @default []
    */

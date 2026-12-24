@@ -588,7 +588,7 @@ def build_mail(managed: Managed, token: str | None = None) -> emails.BookingEmai
         manage_url=(
             manage_url(profile, token) if token else signed_manage_url(managed)
         ),
-        customer_email=managed.contact.email,
+        customer_email=managed.contact.mail_address,
         customer_phone=managed.contact.phone,
         notes=managed.booking.notes,
         account_invite_url=account_invite_for(profile, managed.contact),
@@ -622,8 +622,10 @@ async def queue_customer_email(
     *,
     kind: recipients.EmailKind,
 ) -> None:
-    """``kind`` is ``requested`` for the answer to what the customer did or asked for."""
-    if not managed.contact.email:
+    """``kind`` is ``requested`` for the answer to what the customer did or asked for,
+    at an address that is proven to be theirs."""
+    to_email = managed.contact.mail_address
+    if not to_email:
         return
     sender = await business_identity(
         session,
@@ -633,7 +635,7 @@ async def queue_customer_email(
     )
     await outbox_handlers.enqueue_email(
         session,
-        to_email=managed.contact.email,
+        to_email=to_email,
         kind=kind,
         subject=message.subject,
         template=layout.CARD_TEMPLATE,
@@ -644,6 +646,14 @@ async def queue_customer_email(
         from_name=sender.from_name,
         reply_to=sender.reply_to,
     )
+
+
+def address_proven(booking: Booking) -> bool:
+    """Whether the customer has shown that the booking's address is theirs. A deposit
+    says so: a booking takes one only after the emailed code, or from a signed-in account
+    with that verified address (``create_booking``). Nothing is kept about a free
+    booking, so its later mails follow the test list outside production."""
+    return booking.deposit_minor > 0
 
 
 async def refund_refused_notice(
@@ -1117,7 +1127,12 @@ async def _create_booking(
 
     if payer is not None:
         # Lock order: account, then contact (the contact upsert below, then the link).
-        await contacts_service.lock_account(session, payer.id)
+        await contacts_service.start_own_record(
+            session,
+            profile.organisation_id,
+            account=await contacts_service.lock_account(session, payer.id),
+            email=str(payload.customer_email),
+        )
     customer, contact = await _upsert_customer(session, profile, payload, moment)
     await _require_under_open_cap(session, profile, customer, moment)
     if payer is not None:
@@ -1265,7 +1280,7 @@ async def _create_booking(
         checkout_url = await deposit_payments.start_deposit(
             session,
             booking,
-            contact.email,
+            contact.mail_address,
             title=deposit_payments.checkout_title(booking, svc, profile, deposit),
             profile=profile,
         )
@@ -1275,12 +1290,16 @@ async def _create_booking(
     else:
         mail = build_mail(managed, token)
         confirmed = initial is BookingStatus.CONFIRMED
+        # A free booking may need no code; the signed-in account vouches as well.
+        proven = proof_passed or await email_code.is_exempt(
+            session, payer, str(payload.customer_email)
+        )
         await queue_customer_email(
             session,
             managed,
             emails.customer_received(mail, confirmed=confirmed),
             f"booking-confirmation:{booking.id}",
-            kind="requested",
+            kind="requested" if proven else "broadcast",
         )
         await queue_studio_email(
             session,
@@ -1577,7 +1596,7 @@ async def cancel_booking(
         managed,
         emails.customer_cancelled(mail),
         f"booking-cancelled:{booking.id}",
-        kind="requested",
+        kind="requested" if address_proven(booking) else "broadcast",
     )
     await queue_studio_email(
         session,
@@ -1691,7 +1710,7 @@ async def reschedule_booking(
         managed,
         emails.customer_rescheduled(mail, confirmed=current is BookingStatus.CONFIRMED),
         f"booking-rescheduled:{booking.id}:{move}",
-        kind="requested",
+        kind="requested" if address_proven(booking) else "broadcast",
     )
     await queue_studio_email(
         session,

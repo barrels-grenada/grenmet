@@ -9,8 +9,8 @@ Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight cr
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
-(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the hourly
-weekday cuts (08:17 to 17:17 Grenada) (while `PROMOTE_STAGING_ENABLED` is `true`,
+(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it every
+three hours at :17, day and night (while `PROMOTE_STAGING_ENABLED` is `true`,
 read with `gh variable get PROMOTE_STAGING_ENABLED`; `docs/scrum.md` → Daily release train).
 Agents never open, edit or merge it by hand while that is on, and do
 not arm auto-merge; a manual cut (section 2) happens only when the owner asks
@@ -51,12 +51,10 @@ So setting the secrets is not enough: the rehearsal entry needs a new date too.
    most 120 days after the day of the check; a later date is refused as well.
    The owner merges it (`docs/testing.md`, "Skips and the release").
 3. Get it onto staging. The check reads the list at the staging commit it judges,
-   so a merge into `dev` alone changes nothing. 31 January is a Sunday and the
-   automatic cuts run on weekdays only: the last one before the date is
-   **Friday 29 January 2027, 17:17 Grenada**. If it misses that cut and nobody
-   starts one by hand (`docs/scrum.md`, Release), the Monday 07:30 summary says
-   NOT READY and the first chance is the 13:30 summary, after a Monday cut and
-   its green Staging Smoke run.
+   so a merge into `dev` alone changes nothing. Do it before 31 January. The
+   automatic cuts run every three hours, day and night. If the new date is not on
+   staging in time, the summary says NOT READY until a cut brings it there and
+   its Staging Smoke run is green.
 
 The dates in `scripts/ops/parked-journeys.json` are also 2027-01-31, but no
 script enforces them: when they pass, parked products still only warn. Review
@@ -119,7 +117,7 @@ current staging commit is recorded and frozen as the review tree, named
 review pack and in a comment on the sprint tracking issue, not a pushed git
 tag (agents never push tags). The review pack shows exactly that commit on
 staging, so the owner reviews a tree that does not move while staging keeps
-receiving hourly cuts on weekdays; stories merged afterwards belong to the next
+receiving cuts every three hours; stories merged afterwards belong to the next
 review. If staging has moved when the owner reviews, the pack still names the
 snapshot sha, and any finding is checked against that sha.
 
@@ -144,10 +142,54 @@ branch's security scans current; production deploys only images staging verified
 
 A deploy skips a migration service (prestart, cms-migrate) whose image and
 configuration already completed against the same database: same volume, same
-databases and the same Alembic revision (#1239). After any manual change to a
-database outside a deploy (a restore, a dropped table, a hand-run migration),
-run the next deploy with `FORCE_MIGRATIONS=1` on the environment, or delete
-`~/.local/state/grenmet-deploy/<project>/migrated` on the host.
+databases and the same Alembic revision of the main database (#1239). For the volume,
+`core.sh` looks only at `<project>_pgdata`. The database can be on another volume: on
+staging it is `grenmet-staging_pgdata18`. The skip then does not notice a changed volume,
+so do not count on it to see what you did.
+
+### Make the next deploy run the migrations
+
+Do this after any manual change to a database outside a deploy (a dropped table, a
+hand-run migration) and before the next deploy. A
+[restore of the live database](restore-live.md) does it by itself. The record of finished
+migrations is in the home folder of the account that runs the deploys. That is not the
+account you sign in with, so `~` is the wrong folder, and its name can differ per server.
+On the server:
+
+```bash
+# 1. The account that runs the deploys. This must print exactly one name.
+ps -o user:32= -C Runner.Listener | sort -u
+
+# 2. Its home folder. Put the name from step 1 in place of <account>.
+getent passwd <account> | cut -d: -f6
+
+# 3. The record. <home> is the answer of step 2, <project> is grenmet (production)
+#    or grenmet-staging. This must list prestart, cms-migrate or both.
+sudo ls <home>/.local/state/grenmet-deploy/<project>/migrated
+
+# 4. Delete it.
+sudo rm -r <home>/.local/state/grenmet-deploy/<project>/migrated
+```
+
+**Step 1 prints nothing:** the runner is not running. Look at
+`systemctl list-units 'actions.runner.*' --all`, start it, and begin again. **It prints
+several names:** more than one runner is on this server; the right one has `production` or
+`staging` in the `.runner` file of its folder. If that does not tell you, ask.
+
+**Step 3 says that the folder does not exist:** check the account and the project name.
+If both are right, somebody deleted it already or no deploy has written it yet. Then there
+is nothing to delete: go on with the deploy.
+
+Then deploy and read the log of the migrations phase. It must not say
+`Unchanged prestart` or `Unchanged cms-migrate`. If it does, the migrations did not run,
+because the wrong folder was deleted. The new release then runs on a database that may be
+behind it, so do not leave it: stop the services that write
+(`docker stop $(docker ps -q --filter label=com.docker.compose.project=<project> --filter label=com.docker.compose.service=<service>)`
+for `api`, `worker`, `nhc-worker` and `web-cms`), delete the right folder with steps 1 to 4,
+and deploy again. The deploy starts them.
+
+`core.sh` also knows `FORCE_MIGRATIONS=1`, but the Deploy workflow does not pass it on, so
+a GitHub environment variable of that name does nothing.
 
 ## Pull-request check selection
 
@@ -268,8 +310,8 @@ is how to recover from a bad one.
 ## 2. Promote dev → staging
 
 - **Automated (when `PROMOTE_STAGING_ENABLED` is `true`):** `promote-staging.yml`
-  creates or updates the `dev` to `staging` PR every weekday hour at :17 from 08:17 to 17:17
-  Grenada time and arms auto-merge on it (staging only). Agents then do not open, edit or
+  creates or updates the `dev` to `staging` PR every three hours at :17, day and night,
+  and arms auto-merge on it (staging only). Agents then do not open, edit or
   merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
   result; review that and do the signed-in checks. Setup, hold and recovery:
   `docs/operations/staging-promotion-automation.md`. The steps below apply
@@ -523,7 +565,7 @@ daily monitoring receipts).
   production only.
 
 Migrations are not detected as pending: `prestart` runs `alembic upgrade head`
-for seven histories plus the Payload CMS, with no cheap reliable comparison in
+for six histories plus the Payload CMS, with no cheap reliable comparison in
 `core.sh`. The gate therefore checks on every deploy that has migration
 services, not only ones that change the schema.
 
@@ -751,20 +793,56 @@ How the older release starts on the newer schema: each prestart records its
 migration lineage (`src/operations/schema_release.py`). An older image's prestart sees
 that a newer, compatible release already migrated the main database and skips its
 own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200.
+It does the same for each of the other five databases (weather products, wxwatch,
+eRegister, janitorial and transport). Their record is one table in the main database,
+`public.schema_history_release`. A database counts as ahead only when it is exactly at
+the revision that the newer release recorded, when the older image does not ship that
+revision, and when no contract migration removed something that the older image needs.
+So a database that was restored to an older state is migrated again by the next release
+whose prestart runs. A deploy of the same release can skip prestart, so after any restore
+first [make the next deploy run the migrations](#make-the-next-deploy-run-the-migrations).
+The whole order of a restore is in
+[infrastructure](../infrastructure.md#restore-a-live-database).
+
+Never reuse or rewrite a revision ID that reached staging or production, also not after a
+rollback: the next release would take the database for finished and skip the new content.
+Fix forward with a new revision.
+
+After a rollback to a release without `ahead-others`, the runtime role can write
+`public.schema_history_release` again, because that release's grant script does not know
+the table. Take the right away directly after that deploy, and after each further deploy
+of that release: in the main database (`POSTGRES_DB`), as the migration role
+(`POSTGRES_USER`), from the runtime role (`FASTAPI_DB_USER`):
+
+```sql
+REVOKE INSERT, UPDATE, DELETE ON public.schema_history_release FROM <FASTAPI_DB_USER>;
+```
+
 Two limits:
 
-- **Main database only, for the skip.** The weather products, wxwatch, eRegister,
-  janitorial and transport databases migrate unconditionally. In images that
-  include the preflight (PR #2120, for #2073), prestart runs it before any
-  migration (`src/operations/rollback_preflight.py`). If one of those databases is at a
+- **Main database only, for the skip, in older images.** An image whose
+  `scripts/prestart.sh` does not call `ahead-others` accepts a newer revision only in the
+  main database. Images with the preflight (PR #2120, for #2073) check all databases before any
+  migration (`src/operations/rollback_preflight.py`). If one of the other five is at a
   revision the older image does not ship, prestart exits before migrating anything
   and logs one message that names the database and its revision ids. The rollback
   is refused up front, so nothing is half-migrated, and the recovery is to roll
   forward or restore from backup (this section). An image from before #2120 has no
   preflight: its prestart fails part-way, on an Alembic error for the first
   database that is ahead, instead of this message; the recovery is the same.
-  Per-database lineage, which would let such a rollback start, is later work.
-  Check the release's migration list before rolling back.
+
+  To see which kind the release you want to go back to is:
+
+  ```bash
+  git show vX.Y.Z:apps/api/fastapi/scripts/prestart.sh | grep ahead-others
+  ```
+
+  No output: it accepts a newer revision only in the main database. `v1.28.1` is such
+  a release, and the release after it adds `eregister_0014`. So the first release that
+  calls `ahead-others` does not go back to `v1.28.1` by itself.
+
+  Check the release's migration list before every manual rollback, whichever image you
+  go back to.
 - **Not before the lineage release.** An image from before the lineage tables
   existed (PR #2063) has no such check: rolling back to it fails in prestart and
   its readiness answers 503. Roll back only to releases that include #2063.
@@ -805,9 +883,21 @@ How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
    count. Rename detection is off, so a renamed (and possibly edited) migration
    counts as added and is checked.
 4. If the failed release added a migration to one of the other five databases
-   (weather products, wxwatch, eRegister, janitorial, transport), it stops and names
-   the database. The previous release refuses to start on it ("Main database only, for
-   the skip" above), so its deploy would fail in the `migrations` phase.
+   (weather products, wxwatch, eRegister, janitorial, transport) and the previous
+   release's `scripts/prestart.sh` does not call `ahead-others`, it stops and names the
+   database. Such a release refuses to start on it ("Main database only, for the skip,
+   in older images" above), so its deploy would fail in the `migrations` phase.
+   It also stops when it cannot tell which database an added migration file changes,
+   because the file is in an unusual folder or has a letter outside English in its name.
+   **Before you approve a rollback, read every migration that the failed release
+   added.** The incident issue names them. The `CONTRACT` marker does not show every
+   change that older code cannot work with. A new CHECK rule, a trigger that refuses
+   writes, or `ADD COLUMN ... NOT NULL` in plain SQL has no marker
+   (`wxproducts_0007` is an example). In the five databases this matters most,
+   because an older release used to refuse them and now starts on them.
+   The check does not look at the CMS database, so the issue does not name its
+   migrations: read "CMS migrations" below for every file the failed release added
+   in `apps/web/cms/src/migrations/`.
 5. It rolls back at most once per failed release. Before it starts the rollback
    it writes a marker into the `incident` issue for that release; a re-run that
    finds the marker stops instead. Only a marker written by the Actions bot
@@ -852,8 +942,9 @@ What a person still does:
 - **Read the `incident` issue.** It is opened or updated for every failed
   production deploy from the pipeline, whatever the phase, and GitHub notifies the repository's watchers, on the phone through
   the GitHub app. It says whether the rollback finished, stopped (a phase
-  other than acceptance, no earlier accepted release, a contract migration, a new
-  migration in another database, a previous release without the stale-rollback
+  other than acceptance, no earlier accepted release, a migration file at an unknown
+  path, a contract migration, a new migration in another database that the previous
+  release does not accept, a previous release without the stale-rollback
   guard, or already rolled back once) or failed. A stale rollback shows as a failed rollback deploy in phase
   `current-release`. A stop or a failure fails the pipeline
   run.

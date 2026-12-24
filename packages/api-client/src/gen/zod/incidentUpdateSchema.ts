@@ -4,10 +4,14 @@
  */
 
 import * as z from "zod";
+import { incidentKindSchema } from "./incidentKindSchema.js";
+import { incidentRecurrenceSchema } from "./incidentRecurrenceSchema.js";
+import { incidentSeveritySchema } from "./incidentSeveritySchema.js";
 
 /**
  * IncidentUpdate
- * Only the fields sent change. The category can change only on a draft.
+ * Only the fields sent change. The category can change only on a draft. Send
+ * ``null`` to clear ``kind``, ``severity``, ``immediate_causes`` or ``recurrence``.
  */
 export const incidentUpdateSchema = z.object({
   /**
@@ -30,4 +34,22 @@ export const incidentUpdateSchema = z.object({
    * Location
    */
   location: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  kind: z.union([incidentKindSchema, z.null().nullable()]).optional(),
+  severity: z.union([incidentSeveritySchema, z.null().nullable()]).optional(),
+  /**
+   * Immediate Causes
+   */
+  immediate_causes: z
+    .union([z.string().max(5000), z.null().nullable()])
+    .optional(),
+  recurrence: z
+    .union([incidentRecurrenceSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Airport
+   * ICAO location indicator of the airport it happened at.
+   */
+  airport: z
+    .union([z.string().regex(/^[A-Z]{4}$/), z.null().nullable()])
+    .optional(),
 });

@@ -6,7 +6,8 @@ came. So a call that forgets the kind fails here.
 
 The other direction is worse: ``requested`` passes the list and can write to anybody. So
 the places that may say it are listed. Add one only for a mail that its receiver asked
-for, or cannot get in without, such as an invitation.
+for, or cannot get in without, such as an invitation. An address from a form counts
+only when it is proven, or when the mail itself proves it (a code, a link).
 
 It reads the source, so it does not see a name that is put together while the program
 runs (``getattr``, ``importlib``), nor what a listed library sends by itself, such as the
@@ -44,6 +45,7 @@ ASKED_FOR = {
         "remove",
     },
     "auth/password_add.py": {"add_password"},
+    "auth/personal_export.py": {"make_download"},
     "auth/routers/login.py": {"_deliver_reset_email"},
     "auth/service.py": {"delete_user", "set_password"},
     "auth/superuser_invitation.py": {"create_invitation"},
@@ -56,7 +58,7 @@ ASKED_FOR = {
     "bookings/email_code.py": {"request_code"},
     "bookings/public.py": {"_create_booking", "cancel_booking", "reschedule_booking"},
     "bookings/studio.py": {"_accept_for_payment", "confirm"},
-    "contact_forms/service.py": {"store_data_request"},
+    "contact_forms/router.py": {"send_my_data_request"},
     "events/notifications.py": {"register"},
     "events/order_fulfilment.py": {"_queue_receipt"},
     "organisations/members.py": {"invite"},

@@ -77,6 +77,10 @@ export const opsLogEntryDetailSchema = z.object({
     .union([z.iso.datetime(), z.null().nullable()])
     .optional(),
   /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+  /**
    * Comments
    */
   comments: z.array(opsLogCommentPublicSchema),

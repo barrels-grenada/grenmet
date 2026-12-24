@@ -42,6 +42,14 @@ async def get_or_create_profile(db: AsyncSession, user: User) -> MemberProfile:
     profile = await db.get(MemberProfile, user.id)
     if profile is not None:
         return profile
+    # A profile made while the account was deleted is refused, not created for somebody
+    # who is gone. The profile is read again after the wait.
+    from src.organisations import grants
+
+    await grants.refuse_deleted_account(db, user.id)
+    profile = await db.get(MemberProfile, user.id, populate_existing=True)
+    if profile is not None:
+        return profile
     seed, name = member_names.new_names(user)
     profile = MemberProfile(
         user_id=user.id,

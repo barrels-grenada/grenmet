@@ -7,6 +7,10 @@ export type ContactPublic = {
   id: string;
   organisation_id: string;
   email: string | null;
+  /**
+   * @description False when there is no address to write to. If `email` is set, it is an earlier address that is not in use any more: show it, never write to it.
+   */
+  gets_mail: boolean;
   name: string | null;
   phone: string | null;
   user_id: string | null;

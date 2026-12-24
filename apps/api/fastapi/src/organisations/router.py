@@ -10,13 +10,20 @@ from src.auth import step_up
 from src.auth.models import User
 from src.dependencies import (
     OwnAccountAnyUser,
+    RateLimitedOwnAccountAnyUser,
     SessionDep,
     TokenDep,
     require_global_permission,
     require_global_permission_step_up,
 )
 from src.models import ApiError
-from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.openapi_responses import (
+    AUTHENTICATED,
+    BAD_REQUEST,
+    CONFLICT,
+    NOT_FOUND,
+    RateLimitedBody,
+)
 from src.organisations.dependencies import (
     EventsOrgAdmin,
     EventsOrgMember,
@@ -25,7 +32,7 @@ from src.organisations.dependencies import (
     OrgMember,
 )
 from src.pagination import PaginationDep
-from src.rate_limit import limiter
+from src.rate_limit import account_address, limiter
 
 from . import (
     admin_members,
@@ -402,7 +409,8 @@ async def list_issued_grants(
     status_code=http_status.HTTP_201_CREATED,
     summary="Grant a role bundle to a member",
     description=(
-        "You must hold every permission in the bundle and its product's "
+        "Grant-only roles require an owner with two-step sign-in instead of the bundle. "
+        "Otherwise you must hold every permission in the bundle and its product's "
         "team-manage permission, you cannot change your own roles (403), and the "
         "grant cannot outlast your own access (422). `expires_at` is UTC and must "
         "be in the future. 409 when the member already holds the role or another "
@@ -416,6 +424,7 @@ async def grant_member_role(
     context: EventsOrgTeamManager,
     membership_id: str,
     payload: MembershipGrantCreate,
+    token: TokenDep,
 ) -> Any:
     return await team.run_and_commit(
         session,
@@ -425,6 +434,7 @@ async def grant_member_role(
             membership_id=membership_id,
             role_key=payload.role_key,
             expires_at=payload.expires_at,
+            token=token,
         ),
     )
 
@@ -434,7 +444,8 @@ async def grant_member_role(
     response_model=GrantRevokePublic,
     summary="Revoke a role grant",
     description=(
-        "Needs the bundle's permissions and its product's team-manage permission. "
+        "Grant-only roles require an owner with two-step sign-in. Otherwise "
+        "needs the bundle's permissions and its product's team-manage permission. "
         "Nobody can revoke their own grant (403). Revoking an already revoked grant "
         "returns it unchanged. Grants that depended on it, through the members it was "
         "granted to, are revoked too; ``cascaded_revocations`` counts them. Revoking a "
@@ -453,10 +464,14 @@ async def grant_member_role(
     },
 )
 async def revoke_member_grant(
-    *, session: SessionDep, context: EventsOrgTeamManager, grant_id: str
+    *,
+    session: SessionDep,
+    context: EventsOrgTeamManager,
+    grant_id: str,
+    token: TokenDep,
 ) -> Any:
     return await team.run_and_commit(
-        session, team.revoke(session, context, grant_id=grant_id)
+        session, team.revoke(session, context, grant_id=grant_id, token=token)
     )
 
 
@@ -1230,13 +1245,24 @@ async def revoke_invitation(
     description=(
         "Redeems the emailed token (sent in the body, never the path) for the "
         "signed-in person. 400 when the token is unknown, expired, used or "
-        "revoked; 403 when it was sent to a different email address."
+        "revoked; 403 when it was sent to a different email address. At most 5 "
+        "requests in 10 seconds per account."
     ),
-    responses={**AUTHENTICATED, **BAD_REQUEST},
+    responses={
+        **AUTHENTICATED,
+        **BAD_REQUEST,
+        429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
+    },
 )
+@limiter.limit("5/10 seconds", key_func=account_address)
 async def accept_invitation(
-    *, session: SessionDep, current_user: OwnAccountAnyUser, payload: InvitationAccept
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: RateLimitedOwnAccountAnyUser,
+    payload: InvitationAccept,
 ) -> Any:
+    _ = request  # the rate limiter reads it
     membership, organisation = await members.accept_invitation(
         session, current_user, payload.token
     )

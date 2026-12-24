@@ -30,6 +30,7 @@ from src.auth import app_service, devices, modern_service
 from src.auth.config import auth_settings
 from src.auth.lockout import rate_limit_store_warning
 from src.auth.startup_secrets import check_api_secrets
+from src.cases.report_schemas import PublicReportForm
 from src.config import settings
 from src.domain_manifest import resolve_router
 from src.domains import installed, ordered_mounts
@@ -134,8 +135,28 @@ SHOW_DOCS_ENVIRONMENTS = ("local", "staging")
 
 OPENAPI_TAGS = [
     {
+        "name": "fleet",
+        "description": "Organisation keys, vehicle checks and repairs.",
+    },
+    {
         "name": "cases",
         "description": "Case engine (safety management first): cases, the ICAO Doc 9859 risk grid, risk assessments and corrective actions for an organisation, one programme per path and product (ADR-0069).",
+    },
+    {
+        "name": "workorders",
+        "description": "Organisation work orders, assets and preventive maintenance.",
+    },
+    {
+        "name": "inspections",
+        "description": "Inspections: checklist templates, plans, inspections made offline on a phone and findings for an organisation (inspections entitlement, organisation-bound keys).",
+    },
+    {
+        "name": "tenancies",
+        "description": "Airport units, tenants, tenancy agreements and handovers for explicitly assigned members.",
+    },
+    {
+        "name": "requests",
+        "description": "Public requests: typed forms on an organisation's site, a state lookup, and the staff inbox with found items (requests entitlement, organisation-bound keys).",
     },
     {
         "name": "incidents",
@@ -148,6 +169,10 @@ OPENAPI_TAGS = [
     {
         "name": "forecast-verification",
         "description": "Forecast verification: published forecasts scored against approved MBIA observations, daily rows and a summary (gaa-admin entitlement, organisation-bound key).",
+    },
+    {
+        "name": "passes",
+        "description": "Organisation access passes, visitor returns and security desk checks.",
     },
     {
         "name": "opslog",
@@ -695,6 +720,12 @@ def _custom_openapi() -> dict[str, Any]:
     )
     components.update(report.pop("$defs", {}))
     components["ClientErrorReport"] = report
+    # The report form without sign-in is read by hand as well (cases' public router).
+    form = PublicReportForm.model_json_schema(
+        mode="validation", ref_template="#/components/schemas/{model}"
+    )
+    components.update(form.pop("$defs", {}))
+    components["PublicReportForm"] = form
     app.openapi_schema = schema
     return schema
 

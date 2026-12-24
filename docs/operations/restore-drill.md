@@ -252,7 +252,7 @@ really grew: compare it with the dump sizes in the latest **Database Backup** ru
 
 - **One run with the script:** add `--max-download-mib 1024`.
 - **The scheduled and dispatched drills:** raise `DEFAULT_MAX_DOWNLOAD_MIB` in
-  `scripts/production/restore-drill.py` in a pull request, which the owner merges. It
+  `scripts/production/restore-drill.py` in a pull request with a clean security review. It
   counts once it is on `main`. Check the runner's free disk and the limits below as
   well, because the restored data is larger than the dumps.
 
@@ -291,7 +291,7 @@ really grew, then:
 - **One run with the script:** add for example `--tmpfs-size 3g --memory 3500m`, on a
   machine that has it free. The production host does not.
 - **The scheduled and dispatched drills:** raise `DEFAULT_TMPFS_SIZE` and `DEFAULT_MEMORY`
-  in `scripts/production/restore-drill.py` in a pull request, which the owner merges. Keep
+  in `scripts/production/restore-drill.py` in a pull request with a clean security review. Keep
   the memory at least 256 MB above the data, and compare it with the
   [memory baseline](../infrastructure.md#memory-baseline-and-limits) of the host first.
 
@@ -331,7 +331,8 @@ drill. If it was the database container, it still holds restored data and up to 
 restore host and leaves the databases for a person to inspect. The drill automates the
 same restore with the same safe flags (fatal on error, no owners or privileges) in a
 container it creates and removes, and adds the migration, row-floor and timing checks.
-Use the manual script for a real recovery and the drill to prove the process works.
+Use the manual script to look at a backup, and the drill to prove the process works. To put a
+backup in the place of the live database, follow [restore-live.md](restore-live.md).
 
 ## Optional API check
 

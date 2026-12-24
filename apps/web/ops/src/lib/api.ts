@@ -52,6 +52,8 @@ import { z } from "zod";
 import { getAuthConfig } from "@/lib/auth-config";
 
 const TIMEOUT_MS = 10_000;
+/** A PDF takes longer to make than a page takes to read. */
+export const PDF_TIMEOUT_MS = TIMEOUT_MS * 3;
 
 export class OpsApiError extends Error {
   readonly status: number;
@@ -94,7 +96,7 @@ function refusal(error: unknown): unknown {
  * Run one generated operation with a client made for this request only, which
  * carries the person's token and, on org routes, `X-Barrels-Organisation`.
  */
-async function send<T>(
+export async function send<T>(
   accessToken: string,
   organisationId: string | undefined,
   operation: (client: ClientInstance) => Promise<T>,
@@ -110,6 +112,16 @@ async function send<T>(
   } catch (error) {
     throw refusal(error);
   }
+}
+
+/** One generated operation for an organisation, its answer checked with Zod. */
+export async function orgRequest<T>(
+  accessToken: string,
+  organisationId: string,
+  parser: { parse: (payload: unknown) => T },
+  operation: (client: ClientInstance) => Promise<unknown>
+): Promise<T> {
+  return parser.parse(await send(accessToken, organisationId, operation));
 }
 
 /** The person's active organisation memberships (`GET /organisations/mine`). */
@@ -349,11 +361,14 @@ export async function setLogEntryFollowUp(
   accessToken: string,
   organisationId: string,
   entryId: string,
-  open: boolean
+  open: boolean,
+  /** The entry's `updated_at` that the person saw: an older one is refused. */
+  version?: string
 ) {
   const path = { entry_id: safeId(entryId) };
+  const body = { open, expected_updated_at: version };
   const answer = await send(accessToken, organisationId, (client) =>
-    opslogSetEntryFollowUp({ client, path, body: { open } }).unwrap()
+    opslogSetEntryFollowUp({ client, path, body }).unwrap()
   );
   return opsLogEntryPublicSchema.parse(answer);
 }
@@ -436,7 +451,7 @@ export async function getHandoverPdf(
     accessToken,
     organisationId,
     (client) => opslogGetHandoverPdf({ client, path, parseAs: "stream" }),
-    TIMEOUT_MS * 3
+    PDF_TIMEOUT_MS
   );
   return response;
 }

@@ -9,18 +9,34 @@ needs that programme's entitlement and the caller that programme's key
 bypass. Only ``safety`` exists today. Routers commit; service functions flush.
 """
 
+import uuid
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Body, Depends, Path, Query, Response, status
 
+from src import idempotency
 from src.dependencies import SessionDep
-from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
-from src.organisations import record_links
+from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, NOT_FOUND
+from src.organisations import grants, record_links
 from src.pagination import PaginationDep
-from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 
-from . import service
+from . import (
+    hazard_control_router,
+    hazard_link_router,
+    hazard_links,
+    hazard_router,
+    register,
+    report_place_router,
+    report_sort_router,
+    service,
+    work,
+)
 from .dependencies import CaseContext, has_key, require_case_permission
+from .exceptions import CaseNotFoundError
+from .hazard_models import HazardStatus
+from .hazard_schemas import LinkedHazardPublic
 from .models import (
     Case,
     CaseAction,
@@ -35,17 +51,25 @@ from .models import (
 )
 from .risk import Grid
 from .schemas import (
+    CaseAccess,
     CaseActionCreate,
     CaseActionPublic,
     CaseActionStatusChange,
     CaseActionUpdate,
+    CaseConflictPublic,
     CaseCreate,
+    CaseCurrentRisk,
+    CaseDecisionVersion,
     CaseDetail,
+    CaseMemberListPublic,
+    CaseMemberPublic,
+    CaseOrder,
     CasePage,
     CasePublic,
     CaseRiskAcceptance,
     CaseRiskAssessmentCreate,
     CaseRiskAssessmentPublic,
+    CaseRiskFilter,
     CaseRiskGridPublic,
     CaseRiskGridUpdate,
     CaseRiskLikelihood,
@@ -53,6 +77,10 @@ from .schemas import (
     CaseSourcePublic,
     CaseStatusChange,
     CaseUpdate,
+    CaseWaitingGroup,
+    CaseWaitingItem,
+    CaseWaitingKind,
+    CaseWorkPublic,
     ContributingFactorCreate,
     ContributingFactorPublic,
     ContributingFactorUpdate,
@@ -78,8 +106,68 @@ CaseSettings = Annotated[
     CaseContext, Depends(require_case_permission("settings.manage"))
 ]
 
+#: Submit and approve took no body before, so an empty request still passes.
+OptionalVersion = Annotated[
+    CaseDecisionVersion, Body(default_factory=CaseDecisionVersion)
+]
+
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
-WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
+WRITE_ERRORS = {
+    **READ_ERRORS,
+    409: {
+        "model": CaseConflictPublic,
+        "description": (
+            "State conflict. A stale version includes the current updated_at, a stale "
+            "expected_band the current_band."
+        ),
+    },
+}
+
+
+async def _create_once[Row: (Case, CaseAction, CaseRiskAssessment)](
+    session: SessionDep,
+    context: CaseContext,
+    response: Response,
+    *,
+    key: str | None,
+    kind: type[Row],
+    payload: CaseCreate | CaseActionCreate | CaseRiskAssessmentCreate,
+    case_id: str | None = None,
+    create: Callable[[], Awaitable[Row]],
+) -> Row:
+    """One record for one ``Idempotency-Key`` (ADR-0026), however often it is sent.
+
+    Only the record's id is kept with the key, never what the person wrote. The
+    caller is part of the request, so a key never answers for somebody else.
+    """
+    if key is None:
+        row = await create()
+        await session.commit()
+        return row
+
+    async def handler() -> idempotency.HandlerResult:
+        return status.HTTP_201_CREATED, {"id": (await create()).id}
+
+    result = await idempotency.run_idempotent(
+        session,
+        scope=f"cases.{kind.__tablename__}-create",
+        organisation_id=context.organisation_id,
+        key=key,
+        request_body={
+            "actor_id": str(context.org.user.id),
+            "programme": context.programme.value,
+            "case_id": case_id,
+            "payload": payload.model_dump(mode="json"),
+        },
+        handler=handler,
+    )
+    await session.commit()
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    found: Row | None = await session.get(kind, result.body["id"])
+    if found is None:
+        raise CaseNotFoundError()
+    return found
 
 
 def _grid(grid: Grid) -> CaseRiskGridPublic:
@@ -88,10 +176,23 @@ def _grid(grid: Grid) -> CaseRiskGridPublic:
         severities=[CaseRiskSeverity(**item) for item in grid.severities],
         cells={index: CaseRiskBand(band) for index, band in grid.cells.items()},
         custom=grid.custom,
+        updated_at=grid.updated_at,
     )
 
 
-def _assessment(row: CaseRiskAssessment) -> CaseRiskAssessmentPublic:
+type Names = dict[uuid.UUID, str | None]
+
+
+async def _viewer(session: SessionDep, context: CaseContext) -> service.Viewer:
+    held = await grants.effective_keys(session, membership=context.org.membership)
+    prefix = context.key("")
+    return service.Viewer(
+        user_id=context.org.user.id,
+        keys=frozenset(k.removeprefix(prefix) for k in held if k.startswith(prefix)),
+    )
+
+
+def _assessment(row: CaseRiskAssessment, names: Names) -> CaseRiskAssessmentPublic:
     return CaseRiskAssessmentPublic(
         id=row.id,
         kind=CaseRiskKind(row.kind),
@@ -103,28 +204,35 @@ def _assessment(row: CaseRiskAssessment) -> CaseRiskAssessmentPublic:
         band=CaseRiskBand(row.band),
         rationale=row.rationale,
         assessed_by=row.assessed_by,
+        assessed_by_name=names.get(row.assessed_by),
         accepted_by=row.accepted_by,
+        accepted_by_name=names.get(row.accepted_by) if row.accepted_by else None,
         accepted_at=row.accepted_at,
         acceptance_note=row.acceptance_note,
+        updated_at=row.accepted_at or row.created_at,
         created_at=row.created_at,
     )
 
 
-def _action(row: CaseAction, owner_name: str | None) -> CaseActionPublic:
+def _action(row: CaseAction, names: Names, viewer: service.Viewer) -> CaseActionPublic:
     return CaseActionPublic(
         id=row.id,
         case_id=row.case_id,
         title=row.title,
         description=row.description,
         owner_user_id=row.owner_user_id,
-        owner_name=owner_name,
+        owner_name=names.get(row.owner_user_id),
         due_date=row.due_date,
-        overdue=service.is_overdue(row, utc_now().date()),
+        overdue=service.is_overdue(row, local_today()),
         status=CaseActionStatus(row.status),
         progress_note=row.progress_note,
         done_at=row.done_at,
+        done_by=row.done_by,
+        done_by_name=names.get(row.done_by) if row.done_by else None,
         verified_by=row.verified_by,
+        verified_by_name=names.get(row.verified_by) if row.verified_by else None,
         verified_at=row.verified_at,
+        can_verify=service.may_verify(row, viewer),
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
@@ -132,6 +240,7 @@ def _action(row: CaseAction, owner_name: str | None) -> CaseActionPublic:
 
 def _case(
     case: Case,
+    summary: service.CaseSummary,
     reporter_name: str | None,
     links: dict[tuple[str, str], record_links.RecordLink],
 ) -> CasePublic:
@@ -145,6 +254,16 @@ def _case(
             available=link is not None,
         )
     return CasePublic(
+        current_risk=CaseCurrentRisk(
+            band=CaseRiskBand(summary.band), index=summary.index
+        )
+        if summary.band and summary.index
+        else None,
+        overdue_actions=summary.overdue,
+        next_due_date=summary.next_due,
+        investigation_status=InvestigationStatus(summary.investigation_status)
+        if summary.investigation_status
+        else None,
         id=case.id,
         programme=case.programme,
         reference=case.reference,
@@ -156,6 +275,7 @@ def _case(
         source=source,
         reported_by=case.reported_by,
         reported_by_name=reporter_name,
+        reopened_at=case.reopened_at,
         closed_at=case.closed_at,
         closed_by=case.closed_by,
         closed_no_risk=case.closed_no_risk,
@@ -211,7 +331,9 @@ def _suggestion(category: FactorCategory, name: str) -> ContributingFactorPublic
     )
 
 
-def _investigation(view: service.InvestigationView) -> InvestigationPublic:
+def _investigation(
+    view: service.InvestigationView, names: Names, viewer: service.Viewer
+) -> InvestigationPublic:
     row = view.investigation
     return InvestigationPublic(
         id=row.id,
@@ -234,27 +356,161 @@ def _investigation(view: service.InvestigationView) -> InvestigationPublic:
         no_investigation_reason=row.no_investigation_reason,
         return_reason=row.return_reason,
         returned_by=row.returned_by,
+        returned_by_name=names.get(row.returned_by) if row.returned_by else None,
         returned_at=row.returned_at,
         submitted_by=row.submitted_by,
+        submitted_by_name=names.get(row.submitted_by) if row.submitted_by else None,
         submitted_at=row.submitted_at,
         decided_by=row.decided_by,
+        decided_by_name=names.get(row.decided_by) if row.decided_by else None,
         decided_at=row.decided_at,
+        can_decide=service.may_decide(view, viewer),
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
 
 
+async def _investigation_answer(
+    session: SessionDep, context: CaseContext, view: service.InvestigationView
+) -> InvestigationPublic:
+    names = await service.actor_names(session, investigation=view)
+    return _investigation(view, names, await _viewer(session, context))
+
+
+async def _action_answer(
+    session: SessionDep, context: CaseContext, action: CaseAction
+) -> CaseActionPublic:
+    names = await service.actor_names(session, actions=[action])
+    return _action(action, names, await _viewer(session, context))
+
+
 async def _detail(session: SessionDep, context: CaseContext, case: Case) -> CaseDetail:
     view = await service.detail_of(session, case)
+    viewer = await _viewer(session, context)
     links = await _links(session, context, [case])
-    base = _case(case, view.names.get(case.reported_by), links)
+    base = _case(case, view.summary(), view.names.get(case.reported_by), links)
+    linked = None
+    if await has_key(session, context, "hazards.read"):
+        linked = [
+            LinkedHazardPublic(
+                id=h.id,
+                reference=h.reference,
+                title=h.title,
+                status=HazardStatus(h.status),
+            )
+            for h in await hazard_links.hazards_of_case(session, case)
+        ]
     return CaseDetail(
         **base.model_dump(),
-        risk_assessments=[_assessment(a) for a in view.assessments],
-        actions=[_action(a, view.names.get(a.owner_user_id)) for a in view.actions],
+        risk_assessments=[_assessment(a, view.names) for a in view.assessments],
+        actions=[_action(a, view.names, viewer) for a in view.actions],
         investigation=(
-            _investigation(view.investigation) if view.investigation else None
+            _investigation(view.investigation, view.names, viewer)
+            if view.investigation
+            else None
         ),
+        hazards=linked,
+    )
+
+
+@router.get(
+    "/me",
+    response_model=CaseAccess,
+    summary="My programme keys",
+    description="The caller's effective keys for this programme in this organisation.",
+    operation_id="casesGetMyAccess",
+    responses=READ_ERRORS,
+)
+async def my_access(*, session: SessionDep, context: CaseReader) -> Any:
+    held = await grants.effective_keys(session, membership=context.org.membership)
+    return CaseAccess(
+        permission_keys=sorted(
+            item.key
+            for item in register.DOMAIN.permissions
+            if item.entitlement_key == context.programme.value and item.key in held
+        )
+    )
+
+
+@router.get(
+    "/members",
+    response_model=CaseMemberListPublic,
+    summary="List possible action owners",
+    description=(
+        "Active members of this organisation, searched by display name with `q`. A "
+        "member who cannot open cases can still own an action (`can_open_issues`)."
+    ),
+    operation_id="casesListMembers",
+    responses=READ_ERRORS,
+)
+async def list_members(
+    *,
+    session: SessionDep,
+    context: CaseWriter,
+    pagination: PaginationDep,
+    q: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+) -> Any:
+    members, count = await service.list_members(
+        session,
+        organisation_id=context.organisation_id,
+        programme=context.programme,
+        q=q,
+        pagination=pagination,
+    )
+    return CaseMemberListPublic(
+        data=[
+            CaseMemberPublic(
+                user_id=m.user_id, name=m.name, can_open_issues=m.can_open_issues
+            )
+            for m in members
+        ],
+        count=count,
+        page=pagination.page,
+        size=pagination.size,
+    )
+
+
+@router.get(
+    "/work",
+    response_model=CaseWorkPublic,
+    summary="Count open cases, late actions and what waits for me",
+    description=(
+        "Over all open cases. What waits for the caller: their own open actions, "
+        "their investigation sent back, and decisions that their keys allow and that "
+        "are not on their own work. Each group shows its first 20."
+    ),
+    operation_id="casesGetMyWork",
+    responses=READ_ERRORS,
+)
+async def my_work(*, session: SessionDep, context: CaseReader) -> Any:
+    found = await work.my_work(
+        session,
+        organisation_id=context.organisation_id,
+        programme=context.programme,
+        viewer=await _viewer(session, context),
+    )
+    return CaseWorkPublic(
+        open_cases=found.open_cases,
+        late_actions=found.late_actions,
+        waiting=sum(group.count for group in found.groups),
+        waiting_groups=[
+            CaseWaitingGroup(
+                kind=CaseWaitingKind(group.kind),
+                count=group.count,
+                items=[
+                    CaseWaitingItem(
+                        case_id=row.case_id,
+                        reference=row.reference,
+                        title=row.title,
+                        action_id=row.action_id,
+                        action_title=row.action_title,
+                        due_date=row.due_date,
+                    )
+                    for row in group.rows
+                ],
+            )
+            for group in found.groups
+        ],
     )
 
 
@@ -312,7 +568,11 @@ async def set_risk_grid(
     "/cases",
     response_model=CasePage,
     summary="List cases",
-    description="Newest first. `q` searches the title and reference.",
+    description=(
+        "Newest first, or `order=urgent`: late actions first, then the highest risk "
+        "now, then the oldest. `open_only` leaves closed cases out, `risk` keeps one "
+        "level (`none`: not rated). `q` searches the title and reference."
+    ),
     operation_id="casesListCases",
     responses=READ_ERRORS,
 )
@@ -321,23 +581,38 @@ async def list_cases(
     session: SessionDep,
     context: CaseReader,
     pagination: PaginationDep,
+    source_kind: Annotated[
+        str | None, Query(pattern=r"^[a-z_]+\.[a-z_]+$", max_length=60)
+    ] = None,
+    source_id: Annotated[str | None, Query(min_length=1, max_length=100)] = None,
     status_filter: Annotated[CaseStatus | None, Query(alias="status")] = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
+    open_only: Annotated[bool, Query()] = False,
+    risk: Annotated[CaseRiskFilter | None, Query()] = None,
+    order: Annotated[CaseOrder, Query()] = CaseOrder.NEWEST,
 ) -> Any:
     rows, count = await service.list_cases(
         session,
         organisation_id=context.organisation_id,
         programme=context.programme,
+        source_kind=source_kind,
+        source_id=source_id,
         status=status_filter,
         q=q,
+        open_only=open_only,
+        risk_now=risk,
+        order=order,
         pagination=pagination,
     )
-    cases = list(rows)
+    cases = [case for case, _ in rows]
     reporters = await service.names(session, {c.reported_by for c in cases})
     links = await _links(session, context, cases)
     size = pagination.size
     return CasePage(
-        data=[_case(c, reporters.get(c.reported_by), links) for c in cases],
+        data=[
+            _case(c, summary, reporters.get(c.reported_by), links)
+            for c, summary in rows
+        ],
         count=count,
         page=pagination.page,
         size=size,
@@ -353,23 +628,36 @@ async def list_cases(
     description=(
         "A concern, or a case raised from another record (`source`, for example "
         "an incident the caller may see). References run per programme and year, "
-        "such as `SAF-2026-0001`."
+        "such as `SAF-2026-0001`. A repeat with the same `Idempotency-Key` answers "
+        "with the case of the first request."
     ),
     operation_id="casesCreateCase",
     responses=WRITE_ERRORS,
 )
 async def create_case(
-    *, session: SessionDep, context: CaseWriter, payload: CaseCreate
+    *,
+    session: SessionDep,
+    response: Response,
+    context: CaseWriter,
+    idempotency_key: idempotency.OptionalIdempotencyKey,
+    payload: CaseCreate,
 ) -> Any:
-    case = await service.create_case(
+    case = await _create_once(
         session,
-        organisation_id=context.organisation_id,
-        programme=context.programme,
-        membership=context.org.membership,
-        reporter=context.org.user,
+        context,
+        response,
+        key=idempotency_key,
+        kind=Case,
         payload=payload,
+        create=lambda: service.create_case(
+            session,
+            organisation_id=context.organisation_id,
+            programme=context.programme,
+            membership=context.org.membership,
+            reporter=context.org.user,
+            payload=payload,
+        ),
     )
-    await session.commit()
     return await _detail(session, context, case)
 
 
@@ -422,7 +710,9 @@ async def update_case(
         "and reopening need the close key. A case closes only when every "
         "corrective action is verified and its latest residual risk is acceptable, "
         "or tolerable and accepted; an intolerable risk blocks closing. `no_risk` "
-        "with a `reason` closes a report in which no hazard was found."
+        "with a `reason` closes a report in which no hazard was found. "
+        "`expected_latest_id` refuses (409) when another assessment is the newest "
+        "by now."
     ),
     operation_id="casesChangeCaseStatus",
     responses=WRITE_ERRORS,
@@ -440,6 +730,7 @@ async def change_case_status(
         programme=context.programme,
         case_id=case_id,
         actor=context.org.user,
+        version=payload,
         can_close=await has_key(session, context, "cases.close"),
         target=payload.status,
         no_risk=payload.no_risk,
@@ -459,7 +750,11 @@ async def change_case_status(
     summary="Assess the risk of a case",
     description=(
         "`initial` before controls, `residual` after them. The band comes from the "
-        "programme's grid. Assessments are never changed; assess again instead."
+        "programme's grid; `expected_band` refuses (409) when the grid changed since "
+        "the page showed it, and so does `expected_grid_updated_at` when only its "
+        "words changed. `expected_latest_id` refuses (409) when somebody assessed the "
+        "risk since. A repeat with the same `Idempotency-Key` answers with the "
+        "assessment of the first request. Assessments are never changed; assess again instead."
     ),
     operation_id="casesCreateRiskAssessment",
     responses=WRITE_ERRORS,
@@ -467,20 +762,32 @@ async def change_case_status(
 async def create_risk_assessment(
     *,
     session: SessionDep,
+    response: Response,
     context: CaseWriter,
+    idempotency_key: idempotency.OptionalIdempotencyKey,
     case_id: str,
     payload: CaseRiskAssessmentCreate,
 ) -> Any:
-    assessment = await service.add_assessment(
+    assessment = await _create_once(
         session,
-        organisation_id=context.organisation_id,
-        programme=context.programme,
-        case_id=case_id,
-        actor=context.org.user,
+        context,
+        response,
+        key=idempotency_key,
+        kind=CaseRiskAssessment,
         payload=payload,
+        case_id=case_id,
+        create=lambda: service.add_assessment(
+            session,
+            organisation_id=context.organisation_id,
+            programme=context.programme,
+            case_id=case_id,
+            actor=context.org.user,
+            payload=payload,
+        ),
     )
-    await session.commit()
-    return _assessment(assessment)
+    return _assessment(
+        assessment, await service.actor_names(session, assessments=[assessment])
+    )
 
 
 @router.post(
@@ -510,10 +817,13 @@ async def accept_risk(
         case_id=case_id,
         assessment_id=assessment_id,
         actor=context.org.user,
+        version=payload,
         note=payload.note,
     )
     await session.commit()
-    return _assessment(assessment)
+    return _assessment(
+        assessment, await service.actor_names(session, assessments=[assessment])
+    )
 
 
 # --- corrective actions -------------------------------------------------------------
@@ -526,7 +836,8 @@ async def accept_risk(
     summary="Add a corrective action",
     description=(
         "Every action has an owner (an active member) and a due date. The owner "
-        "is told by bell and email."
+        "is told by bell and email. A repeat with the same `Idempotency-Key` answers "
+        "with the action of the first request and tells nobody again."
     ),
     operation_id="casesCreateAction",
     responses=WRITE_ERRORS,
@@ -534,28 +845,41 @@ async def accept_risk(
 async def create_action(
     *,
     session: SessionDep,
+    response: Response,
     context: CaseWriter,
+    idempotency_key: idempotency.OptionalIdempotencyKey,
     case_id: str,
     payload: CaseActionCreate,
 ) -> Any:
-    action = await service.add_action(
+    action = await _create_once(
         session,
-        organisation_id=context.organisation_id,
-        programme=context.programme,
-        case_id=case_id,
-        actor=context.org.user,
+        context,
+        response,
+        key=idempotency_key,
+        kind=CaseAction,
         payload=payload,
+        case_id=case_id,
+        create=lambda: service.add_action(
+            session,
+            organisation_id=context.organisation_id,
+            programme=context.programme,
+            case_id=case_id,
+            actor=context.org.user,
+            payload=payload,
+        ),
     )
-    await session.commit()
-    owners = await service.names(session, {action.owner_user_id})
-    return _action(action, owners.get(action.owner_user_id))
+    return await _action_answer(session, context, action)
 
 
 @router.patch(
     "/cases/{case_id}/actions/{action_id}",
     response_model=CaseActionPublic,
     summary="Change a corrective action",
-    description="Only the fields sent change. A new owner is told.",
+    description=(
+        "Only the fields sent change. A new owner is told. Once the action is done, "
+        "its title, description, owner and due date are fixed until it is opened "
+        "again (409)."
+    ),
     operation_id="casesUpdateAction",
     responses=WRITE_ERRORS,
 )
@@ -577,8 +901,7 @@ async def update_action(
         payload=payload,
     )
     await session.commit()
-    owners = await service.names(session, {action.owner_user_id})
-    return _action(action, owners.get(action.owner_user_id))
+    return await _action_answer(session, context, action)
 
 
 @router.post(
@@ -587,7 +910,8 @@ async def update_action(
     summary="Mark a corrective action done, verified or open again",
     description=(
         "Open, done, verified. Verifying needs the verify key and is done by "
-        "someone other than the action's owner."
+        "someone who is not the owner and never marked the action done or owned it "
+        "when it was, also before it was opened again (403)."
     ),
     operation_id="casesChangeActionStatus",
     responses=WRITE_ERRORS,
@@ -607,12 +931,12 @@ async def change_action_status(
         case_id=case_id,
         action_id=action_id,
         actor=context.org.user,
+        version=payload,
         can_verify=await has_key(session, context, "actions.verify"),
         target=payload.status,
     )
     await session.commit()
-    owners = await service.names(session, {action.owner_user_id})
-    return _action(action, owners.get(action.owner_user_id))
+    return await _action_answer(session, context, action)
 
 
 # --- contributing factors -----------------------------------------------------------
@@ -726,7 +1050,7 @@ async def get_investigation(
         programme=context.programme,
         case_id=case_id,
     )
-    return _investigation(view)
+    return await _investigation_answer(session, context, view)
 
 
 @router.patch(
@@ -759,7 +1083,7 @@ async def update_investigation(
         payload=payload,
     )
     await session.commit()
-    return _investigation(view)
+    return await _investigation_answer(session, context, view)
 
 
 @router.post(
@@ -774,7 +1098,11 @@ async def update_investigation(
     responses=WRITE_ERRORS,
 )
 async def submit_investigation(
-    *, session: SessionDep, context: CaseWriter, case_id: str
+    *,
+    session: SessionDep,
+    context: CaseWriter,
+    case_id: str,
+    payload: OptionalVersion,
 ) -> Any:
     view = await service.submit_investigation(
         session,
@@ -782,9 +1110,10 @@ async def submit_investigation(
         programme=context.programme,
         case_id=case_id,
         actor=context.org.user,
+        version=payload,
     )
     await session.commit()
-    return _investigation(view)
+    return await _investigation_answer(session, context, view)
 
 
 @router.post(
@@ -792,7 +1121,7 @@ async def submit_investigation(
     response_model=InvestigationPublic,
     summary="Approve the investigation",
     description=(
-        "Needs the investigation approval key. Refused to anyone who created, last edited or "
+        "Needs the investigation approval key. Refused to anyone who created, edited or "
         "submitted the investigation. An approved investigation is read-only until "
         "the case is reopened."
     ),
@@ -800,7 +1129,11 @@ async def submit_investigation(
     responses=WRITE_ERRORS,
 )
 async def approve_investigation(
-    *, session: SessionDep, context: CaseInvestigationApprover, case_id: str
+    *,
+    session: SessionDep,
+    context: CaseInvestigationApprover,
+    case_id: str,
+    payload: OptionalVersion,
 ) -> Any:
     view = await service.approve_investigation(
         session,
@@ -808,9 +1141,10 @@ async def approve_investigation(
         programme=context.programme,
         case_id=case_id,
         actor=context.org.user,
+        version=payload,
     )
     await session.commit()
-    return _investigation(view)
+    return await _investigation_answer(session, context, view)
 
 
 @router.post(
@@ -837,10 +1171,11 @@ async def return_investigation(
         programme=context.programme,
         case_id=case_id,
         actor=context.org.user,
+        version=payload,
         reason=payload.reason,
     )
     await session.commit()
-    return _investigation(view)
+    return await _investigation_answer(session, context, view)
 
 
 @router.post(
@@ -869,7 +1204,15 @@ async def waive_investigation(
         programme=context.programme,
         case_id=case_id,
         actor=context.org.user,
+        version=payload,
         reason=payload.reason,
     )
     await session.commit()
-    return _investigation(view)
+    return await _investigation_answer(session, context, view)
+
+
+router.include_router(hazard_link_router.router)
+router.include_router(hazard_router.router)
+router.include_router(hazard_control_router.router)
+router.include_router(report_place_router.router)
+router.include_router(report_sort_router.router)

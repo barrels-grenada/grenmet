@@ -214,6 +214,10 @@ ignore = [
 # Tests: hardcoded test secrets/URLs are expected.
 "tests/*.py" = ["S105", "S106", "S107", "S108"]
 
+[tool.ruff.lint.isort]
+# The HTTP library, not our domain `src/requests`: that one is imported as `src.requests`.
+known-third-party = ["requests"]
+
 [tool.ruff.lint.pyupgrade]
 # Preserve types, even if a file imports `from __future__ import annotations`.
 keep-runtime-typing = true
@@ -239,6 +243,8 @@ asyncio_mode = "auto"
 asyncio_default_test_loop_scope = "function"
 asyncio_default_fixture_loop_scope = "function"
 xfail_strict = true
+# A test that stands still for five minutes prints where it hangs; it is not stopped.
+faulthandler_timeout = 300
 markers = [
     "unit: no database required",
     "integration: requires Postgres",

@@ -1,6 +1,7 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import {
+  Bus,
   CalendarCheck,
   ScanLine,
   Sparkles,
@@ -27,7 +28,10 @@ interface FrontDoorApp {
   readonly continueAs: boolean;
   readonly icon: LucideIcon;
   readonly label: string;
-  /** In the "more Barrels apps" row. The scanner is a work tool, not advertised. */
+  /**
+   * In the "more Barrels apps" row. The scanner is a work tool and Bus is not on
+   * barrels.gd yet, so neither is advertised.
+   */
   readonly listed: boolean;
 }
 
@@ -66,6 +70,13 @@ export const FRONT_DOOR_APPS = {
     icon: Sparkles,
     label: "Janitor",
     listed: true,
+  },
+  bus: {
+    colour: "bg-info text-info-foreground",
+    continueAs: true,
+    icon: Bus,
+    label: "Bus",
+    listed: false,
   },
   ticketing: {
     colour: "bg-success text-success-foreground",

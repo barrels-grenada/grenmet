@@ -15,9 +15,10 @@
 >    write after the moment in point 2 is not in the copy.
 > 4. **Restore into a separate container** with [these steps](#restore-to-a-timestamp-staging-test-procedure).
 >    They are the same as for the test in staging, and change nothing in the live database.
-> 5. **Look at the copy, then decide with the owner** what goes back. How a restored copy takes the
->    place of production's database has to be written and rehearsed before recovery is switched on
->    there ([preconditions](#preconditions-for-enabling-production)).
+> 5. **Look at the copy, then decide with the owner** what goes back. A nightly backup takes the
+>    place of the live database with [these steps](restore-live.md). They do not take a copy made on
+>    this page yet; that has to be added and rehearsed before recovery is switched on for
+>    production ([preconditions](#preconditions-for-enabling-production)).
 >
 > For a time when recovery was off, only the
 > [nightly dumps](../infrastructure.md#backups-and-restore) have the data.
@@ -132,7 +133,7 @@ From a checkout of the merged commit:
    PITR_POSTGRES_IMAGE=ghcr.io/barrels-grenada/postgres-walg@<digest> infra/postgres/pitr/pitr-drill.sh
    ```
 
-5. Approve it: a pull request that puts `ghcr.io/barrels-grenada/postgres-walg@<digest>` on its own line in [`scripts/production/recovery-image.txt`](../../scripts/production/recovery-image.txt), in place of the old one. That pull request scans the image: the owner merges it only when the scan is green. Like any other change, it reaches staging first and production with the next release.
+5. Approve it: a pull request that puts `ghcr.io/barrels-grenada/postgres-walg@<digest>` on its own line in [`scripts/production/recovery-image.txt`](../../scripts/production/recovery-image.txt), in place of the old one. That pull request scans the image: merge it only when the scan is green, after a clean security review. Like any other change, it reaches staging first and production with the next release.
 6. End the access: `docker logout ghcr.io`, then [delete the token](https://github.com/settings/tokens).
 7. A new package is private. In [the organisation's packages](https://github.com/orgs/barrels-grenada/packages) either make it public (it holds no secrets) or give this repository Read access, because the servers pull with the deploy's token.
 
@@ -212,8 +213,7 @@ Settings (names only; values go in the environment's variables and secrets, neve
 `PITR_ENABLED=true` turns recovery on at the next deploy; unset, empty or `false` turns it
 off, and any other value stops the deploy. Off, a deploy is the same as before the feature
 existed, even with every other value filled in. The values come from GitHub through
-[`deploy.yml`](../../.github/workflows/deploy.yml), which has to pass them (a separate change,
-because the owner merges `.github`); a deploy that does not get them runs with recovery off. On,
+[`deploy.yml`](../../.github/workflows/deploy.yml), which has to pass them (a separate change); a deploy that does not get them runs with recovery off. On,
 a deploy:
 
 1. **Checks all six values** ([`render-env.py`](../../scripts/production/render-env.py)) and
@@ -267,7 +267,7 @@ Rules:
 Do not switch production on until 1, 2, 3, 5, 6 and 8 are true (staging may run without 2 and 3 while drilling). Points 4 and 7 need the production archive running: do 7 straight after the connection check ([Enable, step 3](#enable-staging-first)) and 4 after the first base backup. Until both pass, production recovery is not proven: keep relying on the nightly dumps.
 
 1. A full staging drill has passed and its RTO is recorded, and production runs PostgreSQL 18.
-2. Alerting is wired on `pitr-health.sh` (every 5 minutes, failure alerts the owner's channel). Alert wiring in a workflow is a `.github` change, which the owner merges. A host timer that posts to the existing alert channel is the alternative.
+2. Alerting is wired on `pitr-health.sh` (every 5 minutes, failure alerts the owner's channel). Alert wiring in a workflow is a `.github` change and needs a clean security review. A host timer that posts to the existing alert channel is the alternative.
 3. The disk check is live: a failing archive keeps every WAL segment on disk, a full disk makes PostgreSQL PANIC and stops the whole site. With `archive_timeout=300` and steady writes that is at least 4.6 GB a day. `pitr-health.sh` alerts at 2 GB in `pg_wal` or under 20% free; confirm those limits suit the production volume before enabling.
 4. The owner has opened a production backup with the production private key: after the first production base backup, `pitr-fetch.sh` and one `wal-g wal-fetch`, off the server. Then delete the container, the volume and the secrets file. Repeat it with the [monthly decrypt test](restore-drill.md).
 5. The production recovery procedure is written and rehearsed. The [outline below](#restore-to-a-timestamp-staging-test-procedure) does not say how the restored volume reaches the core host without the private key, which volume name to use, or when to raise the generation.
@@ -737,11 +737,11 @@ Pass criteria, all on staging:
 
 Repeat from the oldest kept base backup, with a target just after it, once a month, matching the oldest-copy drill.
 
-A real production recovery follows the same fetch, then stops the app containers,
-swaps the volume in the [upgrade runbook's](postgres-18-upgrade-runbook.md) way,
-runs readiness checks and reopens only after the smoke checks. Take the settings of the restore
-out before the swap, as above. The database is then on a new
-timeline: raise `PITR_WALG_GENERATION` ([why](#config-in-the-repository)) and take a new base
+A real production recovery follows the same fetch. The order for the rest (stop, check, switch the
+volume, deploy, the way back) is the one in [restore-live.md](restore-live.md), and no other. Its
+script takes nightly dumps only and refuses while recovery is on, so this has to be added to it
+first. Two things are special to recovery. Take the settings of the restore out before the switch,
+as above. And the database is then on a new timeline: raise `PITR_WALG_GENERATION` ([why](#config-in-the-repository)) and take a new base
 backup at once, before you rely on an older one.
 
 ### When the folder check stops

@@ -36,6 +36,10 @@ export const opsLogPublicSchema = z.object({
    */
   automatic_entries: z.boolean(),
   /**
+   * Airport
+   */
+  airport: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Archived At
    */
   archived_at: z.union([z.iso.datetime(), z.null().nullable()]),

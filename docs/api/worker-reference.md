@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels platform runtime  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-23
 
 How the worker domain works, moved unchanged out of `apps/api/fastapi/src/worker/AGENTS.md` so
 agents load it only when they work on that area. The AGENTS.md file keeps the rules in
@@ -11,6 +11,12 @@ short form and says which section to read. Paths without a folder are files in
 current in the PR that changes the behaviour.
 
 ## Jobs by domain
+
+- `generate_work_orders` runs hourly at minute 5. It creates one [preventive order](workorders-reference.md#assets-and-prevention) per due schedule and skips missed intervals.
+- `send_tenancy_reminders` runs daily at 10:15 UTC. See [tenancy expiry reminders](tenancies-reference.md#documents-and-reminders).
+- `process_pass_expiry` runs hourly on the hour. It expires [access passes](passes-reference.md) after their last local day and catches up on the 30-day and 7-day reminders.
+- `remind_fleet` at 11:40 UTC sends vehicle date and overdue key reminders. `remove_fleet_holders` at 12:10 UTC clears contractor details twelve months after return, recovery or retirement of a lost key. The cleanup also deletes phone request receipts older than 60 days in batches and logs the count. Both run daily from `src/fleet/jobs.py` and commit each organisation separately. See [keys and vehicles](fleet-reference.md).
+
 
 - `remind_overdue_case_actions` (`src/cases/jobs.py`, a cases manifest job, 11:30 UTC = 07:30 Grenada; logic `src/cases/overdue.py`, #2227): notifies the owner of each open corrective action past its due date, and `<programme>.actions.verify` holders after 3 days, through `notifications`; one per action, person and day; skips done/verified actions, closed cases, suspended organisations; each organisation commits alone.
 - `main.py` `WorkerSettings`: functions and cron jobs — `send_notification_emails` (every 30 s), `send_outbound_emails` (every 30 s; legacy drain only, see the platform outbox note), `send_wis2_publications` (every 30 s; eRegister CSV transfer to wis2box, no-op unless `WIS2BOX_*` is set, retry state on `eregister_send`), `run_notification_sweeps` (10:00 daily), `send_invoice_reminders` (11:00 UTC daily = 07:00 Grenada; idempotent per invoice and stage, see `src/billing/AGENTS.md`), `fetch_marine_environment` (hours 1, 7, 13, 19 UTC at :20) and `fetch_air_environment` (10:30 and 22:30 UTC; ADS queue, 30 min job timeout); both no-op without Copernicus credentials, `fetch_climate_environment` (06:15 UTC; NASA POWER, no-op unless `NASA_POWER_ENABLED`) `fetch_quakes_environment` (hourly at :10; USGS earthquakes, no-op unless `USGS_QUAKES_ENABLED`), `fetch_eonet_environment` (every 3 h at :40; NASA EONET, no-op unless `EONET_ENABLED`) and `fetch_space_weather_environment` (every 15 minutes; NOAA SWPC, no-op unless `SWPC_ENABLED`); see `src/environmental/AGENTS.md`.
@@ -80,3 +86,4 @@ The guard `tests/test_no_outside_calls_in_transaction_guard.py` lists these as e
 - `dispatch.py::send_outbound_row`: Email through the platform outbox: the handler runs inside the outbox row's transaction, whose row lock is the claim, and Resend is given a stable idempotency key so a retry never sends twice. Ending the transaction needs the outbox to allow a handler to commit part-way (not built).
 - `dispatch.py::_deliver`: Legacy notification email drain: the FOR UPDATE SKIP LOCKED row is the claim, and a new claim state would need a migration. Goes with the legacy drain once its backlog count stays 0 (docs/api/worker-reference.md).
 - `dispatch.py::_deliver_outbound`: Legacy outbound email drain: the FOR UPDATE SKIP LOCKED row is the claim, and a new claim state would need a migration. Goes with the legacy drain once its backlog count stays 0 (docs/api/worker-reference.md).
+- `cases/photo_discard.py::discard`: The cases.photo_discard outbox handler deletes one stored photo inside the outbox row's transaction, whose row lock is the claim; it touches no other row, and deleting twice does no harm. Ending the transaction needs the outbox to allow a handler to commit part-way (not built).

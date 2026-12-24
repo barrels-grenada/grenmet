@@ -14,6 +14,7 @@ import {
   logoutSession,
   readSessionCookie,
 } from "@/lib/session";
+import { signedInPerson } from "@/lib/signed-in-person";
 
 /** "Join <app>": grant the app's default role, then continue into it. */
 export async function joinApp(formData: FormData): Promise<void> {
@@ -40,7 +41,8 @@ export async function joinApp(formData: FormData): Promise<void> {
 /**
  * "Continue as <name>" (#3755): the person confirmed this account for a phone app.
  * Comes back to /continue marked as confirmed; the hand-off itself still runs
- * there with every check (terms, staff scope, approval).
+ * there with every check (terms, staff scope, approval). The answer
+ * counts for the account it named; for any other, /continue asks again.
  */
 export async function continueAsAccount(formData: FormData): Promise<void> {
   const request = parseHandoffRequest(
@@ -53,9 +55,10 @@ export async function continueAsAccount(formData: FormData): Promise<void> {
   );
   if (!request) redirect("/");
   // No session: /continue sends the person to sign in, as it does for any request.
-  const sessionToken = await readSessionCookie();
+  const person = await signedInPerson().catch(() => null);
+  const confirmed = person !== null && person.id === formData.get("account");
   const back = continuePath(withoutPrompt(request));
-  redirect((sessionToken ? `${back}&continue=1` : back) as Route);
+  redirect((confirmed ? `${back}&continue=1` : back) as Route);
 }
 
 /**

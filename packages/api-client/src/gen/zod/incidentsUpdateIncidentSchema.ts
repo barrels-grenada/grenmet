@@ -80,7 +80,8 @@ export const incidentsUpdateIncidentErrorSchema = z.union([
 
 /**
  * IncidentUpdate
- * Only the fields sent change. The category can change only on a draft.
+ * Only the fields sent change. The category can change only on a draft. Send
+ * ``null`` to clear ``kind``, ``severity``, ``immediate_causes`` or ``recurrence``.
  */
 export const incidentsUpdateIncidentBodySchema = incidentUpdateSchema;
 

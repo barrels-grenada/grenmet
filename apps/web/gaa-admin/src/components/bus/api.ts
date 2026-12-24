@@ -1,8 +1,12 @@
 import {
+  runCancellationInputSchema,
+  runDriverInputSchema,
+  runHandlerInputSchema,
   timetablePublishSchema,
   timetableTripInputSchema,
   timetableVersionCreateSchema,
   transportAddTimetableTrip,
+  transportAssignRunDriver,
   transportCreateRouteEntry,
   transportCreateStop,
   transportCreateTimetableDraft,
@@ -11,6 +15,8 @@ import {
   transportPublishTimetableDraft,
   transportReplaceTimetableTrip,
   transportRouteInputSchema,
+  transportSetCancellation,
+  transportSetHandler,
   transportStopInputSchema,
   transportUpdateRouteEntry,
   transportUpdateStop,
@@ -78,6 +84,21 @@ export const saveRoute = (routeId: number | null, body: unknown) => {
         body: parsed,
       }).unwrap();
 };
+
+export const setRunDriver = (body: unknown) =>
+  transportAssignRunDriver({
+    body: runDriverInputSchema.parse(body),
+  }).unwrap();
+
+export const cancelRun = (body: unknown) =>
+  transportSetCancellation({
+    body: runCancellationInputSchema.parse(body),
+  }).unwrap();
+
+export const setRunHandler = (body: unknown) =>
+  transportSetHandler({
+    body: runHandlerInputSchema.parse(body),
+  }).unwrap();
 
 /** The API's `detail` message when there is one; otherwise a generic fallback. */
 export function errorMessage(error: unknown, fallback: string): string {

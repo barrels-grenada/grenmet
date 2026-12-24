@@ -16,7 +16,11 @@ const LEADING_DOT_SLASH = /^\.\//u;
 const SHARED_ENTRY_IMPORT =
   /^\s*import\s[^;]*["']\.\/body-limit-worker\.mjs["']/mu;
 const CONSTANT_OVERRIDES: Record<string, { constant: string; module: string }> =
-  { ops: { constant: "PROXY_BODY_LIMIT_BYTES", module: "proxy-body-limit" } };
+  {
+    // HR's cap depends on the page; the app's own body-limit.test.ts holds the values.
+    hr: { constant: "bodyLimitFor", module: "body-limit" },
+    ops: { constant: "PROXY_BODY_LIMIT_BYTES", module: "proxy-body-limit" },
+  };
 
 /** Removes // and block comments outside strings, then trailing commas. */
 function stripJsonc(source: string): string {

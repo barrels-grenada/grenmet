@@ -357,8 +357,17 @@ def read_evening(raw: str) -> dict[str, str]:
             "The evening file is not a forecast that can be saved: it holds a "
             "character the database refuses"
         )
-    for key in ("summary", *(f"day{number}Weather" for number in range(1, 5))):
-        values[key] = f"{MARK} {values.get(key, '').removeprefix(MARK).strip()}"
+    # Before the mark is added: with it, an empty text would pass as a filled one.
+    texts = {
+        key: values.get(key, "").removeprefix(MARK).strip()
+        for key in ("summary", *(f"day{number}Weather" for number in range(1, 5)))
+    }
+    if missing := [key for key, words in texts.items() if not words]:
+        raise SampleSeedRefusedError(
+            "The evening file is not a forecast that can be saved: it lacks "
+            f"{', '.join(missing)}"
+        )
+    values |= {key: f"{MARK} {words}" for key, words in texts.items()}
     complete: dict[str, str] = {}
     try:
         # As given first: completing a value can replace one that is too long to save.
@@ -371,6 +380,11 @@ def read_evening(raw: str) -> dict[str, str]:
         raise SampleSeedRefusedError(
             f"The evening file is not a forecast that can be saved: {'; '.join(errors)}"
         ) from None
+    if complete["issuedAt"][:10] > datetime.now(GRENADA).date().isoformat():
+        raise SampleSeedRefusedError(
+            "The evening file is not a forecast that can be saved: its date is after "
+            "today"
+        )
     return complete
 
 
@@ -399,17 +413,18 @@ async def seed_evening(
         if _makes_way("evening", day, [i for i in running if not _is_sample(i, now)]):
             result.skipped.append(f"{name}: a real forecast is already published")
             return
-        newer = [
+        newer = sorted(
             _day_of(issue)
             for issue in running
             if issue.kind == "evening" and _day_of(issue) > day.isoformat()
-        ]
+        )
         if newer:
             # Only another sample gets here. Publishing would leave the private text in
             # the database for good, on a page nobody sees.
             result.skipped.append(
-                f"{name}: the sample evening forecast of {max(newer)} would hide it. "
-                "Withdraw that one at the forecast desk, then run this again"
+                f"{name}: hidden by the sample evening forecast of "
+                f"{' and '.join(newer)}. Withdraw every one of them at the forecast "
+                "desk, then run this again"
             )
             return
         author = await _author(session, result)

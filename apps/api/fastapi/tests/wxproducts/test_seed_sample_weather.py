@@ -87,6 +87,8 @@ def test_local_refuses_another_machine_or_a_deployed_database(
     [
         common.Database("weather products", "localhost", "wxproducts", 6543),
         common.Database("weather products", "host.docker.internal", "wxproducts"),
+        common.Database("weather products", "127.0.0.1", "wxproducts"),
+        common.Database("weather products", "::1", "wxproducts"),
     ],
 )
 def test_local_refuses_one_database_behind_a_tunnel(other: common.Database) -> None:
@@ -102,12 +104,10 @@ def test_an_address_that_names_its_server_twice_is_refused(query: str) -> None:
 
 def test_allows_local_and_opted_in_staging() -> None:
     names = ("app", "wxproducts", "eregister")
-    for server in ("grenmet-postgres", "localhost"):
+    for server in ("grenmet-postgres", "localhost", "127.0.0.1"):
         common.check_allowed(
             "local", {}, [common.Database(name, server, name) for name in names]
         )
-    loopback = common.Database("weather products", "127.0.0.1", "wxproducts")
-    common.check_allowed("local", {}, [*LOCAL, loopback])
     common.check_allowed("staging", ON, STAGING)
 
 
@@ -384,6 +384,9 @@ def test_a_bad_evening_file_is_refused(raw: str) -> None:
         {"nonsense": "private words"},
         {"day1Max": "private words"},
         {"forecaster": "private words" * 1000},
+        {"summary": "  "},
+        {"day3Weather": weather.MARK},
+        {"issuedAt": f"{datetime.now(GRENADA).date() + timedelta(days=1)}T18:00"},
         {"summary": "private \0 words"},
         {"summary": "private \ud800 words"},
     ],
@@ -458,7 +461,8 @@ async def test_an_evening_file_a_newer_sample_would_hide_is_not_saved(
     values = weather.read_evening(json.dumps(evening_file(2)))
     await weather.seed_evening(db_async, result, values)
     assert result.created == []
-    assert "would hide it" in result.skipped[0]
+    today = datetime.now(GRENADA).date()
+    assert f"of {today - timedelta(days=1)} and {today}." in result.skipped[0]
     assert await stores.product_rows() == before
 
 

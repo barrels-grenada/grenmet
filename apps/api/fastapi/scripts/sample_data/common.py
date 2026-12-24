@@ -24,10 +24,11 @@ if TYPE_CHECKING:
 
 ENABLE_VAR: Final = "SAMPLE_SEED_ENABLED"
 EMAIL_DOMAIN: Final = "example.com"
-_LOOPBACK: Final = frozenset({"localhost", "127.0.0.1", "::1"})
 #: Database servers a developer's own machine uses: itself, or the local Compose
 #: container. Not ``db``: that is the name in the deployed stacks.
-LOCAL_SERVERS: Final = _LOOPBACK | {"grenmet-postgres", "host.docker.internal"}
+LOCAL_SERVERS: Final = frozenset(
+    {"localhost", "127.0.0.1", "::1", "grenmet-postgres", "host.docker.internal"}
+)
 #: Address parts that a URL's query can replace, after they were checked.
 _OVERRIDES: Final = frozenset(
     {"host", "hostaddr", "port", "service", "database", "dbname"}
@@ -69,8 +70,8 @@ class Database:
 
     @property
     def address(self) -> tuple[str, int]:
-        server = "localhost" if self.server in _LOOPBACK else self.server
-        return server, self.port
+        # As written: two names of this machine can still be two different servers.
+        return self.server, self.port
 
 
 def database_of(label: str, url: str | None) -> Database | None:
@@ -129,7 +130,7 @@ def check_allowed(
     if len({database.address for database in databases}) > 1:
         raise SampleSeedRefusedError(
             "Refusing to load sample data: the databases are not all on the same "
-            "server and port"
+            "server and port, written the same way"
         )
 
 

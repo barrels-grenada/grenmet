@@ -638,7 +638,7 @@ def read_tafs(
         except taf_reader.TafParseError:
             unreadable += 1
             continue
-        if taf.base is None or taf.valid_from is None or taf.status == "AMENDMENT":
+        if taf.base is None or taf.valid_from is None or taf.amended:
             continue
         key = (taf.icao, taf.valid_from)
         if key not in chosen or item.issued_at <= taf.valid_from:

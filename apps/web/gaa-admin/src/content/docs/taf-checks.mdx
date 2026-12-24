@@ -1,0 +1,104 @@
+---
+title: 'Checking a TAF: before, during and after'
+description: 'What the coding findings, the comparison with the latest report and the score mean, with one example for TGPY.'
+---
+
+# Checking a TAF: before, during and after
+
+A TAF is checked three times: before you issue it, while it is in force, and after its period is over. All of it is advice. Nothing here blocks, amends or sends a TAF. You decide. {{ className: 'lead' }}
+
+This is draft guidance of 22 December 2026, pending staff acceptance. It does not replace approved operating procedures.
+
+| When | The question | Where you see it |
+| --- | --- | --- |
+| Before issue | Is it written correctly? | **TAF** page, under the text of a draft or checked TAF |
+| In force | Does it still agree with the latest report? | **TAF** page, in the list and in the open TAF |
+| After the period | Was it right? | No page yet. GMS decides who sees the score |
+
+## The example
+
+This TAF is made up. It is valid from 06 UTC on the 18th to 06 UTC on the 19th (2 am to 2 am in Grenada).
+
+```text
+TAF TGPY 180400Z 1806/1906 09012KT 9999 FEW018
+  TEMPO 1812/1816 4000 SHRA BKN014
+  BECMG 1818/1820 09015KT=
+```
+
+## Before you issue: the coding check
+
+Open the draft on the **TAF** page. The result is under the text.
+
+- **Coding check: no findings.** The text follows the code. It does not say that the forecast is right.
+- **Error.** Something breaks the code. Correct it before you issue. A wind direction of 095 gives: "Wind direction is rounded to the nearest 10 degrees, 010 to 360."
+- **Note.** The code is fine, but look again.
+- **Coding check: not available.** Read the text yourself before you issue.
+
+**An FM group ends every group written before it.** With `TEMPO 1812/1818` and then `FM181500`, the TEMPO is over at 1500 UTC and the check says so. If you still expect showers, write the TEMPO again after the FM. A TEMPO has whole hours, so after `FM181530` it begins at 16.
+
+The example gets one note, for `BECMG 1818/1820`: "This group can be left out". The wind goes from 12 to 15 knots. That is 3 knots, and ICAO asks for a change group from 10 knots. The forecaster takes the group out and issues the rest.
+
+Once a TAF is issued its text cannot change, so the coding check is no longer shown.
+
+## In force: against the latest report
+
+The desk compares the TAF in force with the newest METAR or SPECI of the last 90 minutes. An open page looks again every 30 seconds. There is no alarm, so keep your normal weather watch.
+
+A difference is shown when it passes one of the limits at which ICAO amends a TAF:
+
+| Element | Shown when |
+| --- | --- |
+| Wind direction | 60 degrees or more apart, with a mean speed of 10 knots or more in the TAF or the report |
+| Wind speed | The mean speed is 10 knots or more apart |
+| Gusts | They rise above the mean speed by 10 knots more, or less, than forecast, with a mean speed of 15 knots or more |
+| Visibility | It is on the other side of 150, 350, 600, 800, 1500, 3000 or 5000 metres |
+| Weather | A thunderstorm, moderate rain or heavy rain is in one and not in the other. Light rain does not count |
+| Cloud | The lowest BKN or OVC is on the other side of 100, 200, 500, 1000 or 1500 feet |
+
+A TEMPO, a PROB, or a BECMG that is still changing can explain what is observed. Then no difference is shown. A TEMPO or PROB with only `VCSH` or `VCTS` explains nothing: those showers are near the aerodrome, not at it. Weather that is not written correctly, such as `MIRA`, is not compared: nobody can tell what it means.
+
+A group explains only what it says. After `TEMPO TSRA`, a moderate shower without thunder is still shown, and so is a wind halfway through a BECMG. An FM ends every group written before it, here too.
+
+If the report leaves something out, for example `////` for the visibility, the desk names what was not compared. Look at that yourself: it is not a sign that the TAF agrees. In the list such a TAF reads "Not fully compared".
+
+**At 1400 UTC** the report is `METAR TGPY 181400Z 09013KT 4000 SHRA BKN014 25/23 Q1014=`. The TEMPO forecast this shower, so the desk says: "The TAF agrees with this report."
+
+**At 2040 UTC** the report is `SPECI TGPY 182040Z 10014KT 4000 SHRA BKN012 25/23 Q1012=`. The TEMPO is over, and the desk shows:
+
+- **Visibility**: forecast 10 km or more, observed 4000 m
+- **Weather**: forecast no significant weather, observed moderate precipitation
+- **Cloud**: forecast no BKN or OVC, observed BKN or OVC at 1200 ft
+
+Now ask one question: will it last, or come back? If you expect more showers, amend the TAF. If this one is moving away and nothing follows, the TAF may stand.
+
+**When you amend.** The new draft holds only the hours that are left. A change that is complete is part of the first line, and a group that an FM ended is gone. The desk says so on the draft: read all of it. If a colleague cancels or replaces the TAF before your amendment is issued, the amendment cannot be issued any more. The desk tells you, and you can discard it.
+
+## After: the score
+
+The score holds the TAFs of a period against every METAR and SPECI that followed. It names no forecaster.
+
+In the example it rained twice: from 1330 to 1430 UTC, inside the TEMPO, and from 2040 to 2140 UTC, which was not forecast.
+
+| Number | What it asks | The example |
+| --- | --- | --- |
+| Hit rate (POD) | How much of the observed rain was forecast? | 1 of 2 hours: 0.50 |
+| False alarms (FAR) | How much of the rain forecast did not come? | 2 of 3 hours: 0.67 |
+| CSI | Hits, out of all rain forecast or observed | 1 of 4 hours: 0.25 |
+| TEMPO justified | For how long was the weather really changing? | 2 of 4 hours |
+| ICAO accuracy, visibility | How much of the time was it within ICAO's range? | 95.8%, and ICAO asks for 80% |
+
+**Why are only 3 hours of rain counted as forecast, when the TEMPO has 4?** Showers come and go. Near the shower, from 1300 to 1500 UTC, the TEMPO is justified, and each moment counts with the forecast that was closer. In the other two hours nothing happened, and the TEMPO counts as a false alarm.
+
+**A shorter TEMPO would have done better.** With `TEMPO 1813/1815` the same day has no false alarm, and CSI goes from 0.25 to 0.50. The hit rate stays at 0.50, because the evening shower is still missed.
+
+**Two numbers can both be true.** This TAF is within ICAO's range 95.8% of the time and still missed half of the rain. Most hours have fair weather, and those are easy to get right. For rain, low cloud and poor visibility, look at POD, FAR and CSI.
+
+Three more things to know:
+
+- **Moderate rain** has its own score, because a TAF does not have to mention light rain.
+- **Skill** compares the TAF with the last report before it, kept unchanged for the whole period. 1 is perfect, 0 is no better than that report, and below 0 is worse.
+- **One day says very little.** The scores are given for a whole finished month. Look at how many hours stand behind each number.
+
+## If something looks wrong
+
+A finding or a difference that makes no sense is worth reporting. Send the TAF, the report and the time. See [troubleshooting and getting help](/errors).

@@ -184,8 +184,8 @@ shortens the absolute lifetime.
 - Idle: `last_used_at`, written by the server on each access-token exchange, refresh and
   (at most once a minute) cookie request. A client cannot move it.
 - Polling: on the exchange and cookie routes (refresh always counts as activity), a request sent with `X-Background-Request: 1` (the gaa-admin proxy sets it for the
-  notification bell's unread count, from a server-side list) is checked but does not move
-  the idle clock. The header can only shorten a session, so it cannot be abused.
+  notification bell's unread count, from a server-side list, and the TAF desk sends it with
+  the reads it makes by the clock) is checked but does not move the idle clock. The header can only shorten a session, so it cannot be abused.
 - Bounds: absolute hours 1 to 24, idle minutes 1 to 240, days 1 to 90.
 - Refusal: `is_session_active` is false; exchange, refresh, cookie routes and bearer
   tokens answer 401 with `code` `session_expired` or `session_idle`, and the session is

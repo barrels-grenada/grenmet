@@ -40,7 +40,7 @@ describe("RosteredShiftFields", () => {
     show(SHIFTS, "2026-12-24");
     expect(screen.getByLabelText("Shift")).toHaveValue("M");
     expect(screen.getByLabelText("Shift")).toHaveAccessibleDescription(
-      "From the published roster. Change it if it is wrong."
+      "M, from the published roster. Change it if it is wrong."
     );
     change("Day", "2026-12-25");
     expect(screen.getByLabelText("Shift")).toHaveValue("N");
@@ -82,12 +82,47 @@ describe("RosteredShiftFields", () => {
     page.innerHTML = renderToString(fields(SHIFTS, "2026-12-24"));
     expect(page.querySelector("[name=day]")).toHaveValue("2026-12-24");
     expect(page.querySelector("[name=shift]")).toHaveValue("");
-    expect(page).not.toHaveTextContent("From the published roster");
+    expect(page).not.toHaveTextContent("from the published roster");
   });
 
-  it("keeps the shift a refused form sent, also an empty one", () => {
+  it("keeps the shift a refused form sent, and fills one left empty", () => {
+    const first = render(fields(SHIFTS, "2026-12-25", "D"));
+    expect(screen.getByLabelText("Shift")).toHaveValue("D");
+    first.unmount();
     show(SHIFTS, "2026-12-25", "");
-    expect(screen.getByLabelText("Shift")).toHaveValue("");
+    expect(screen.getByLabelText("Shift")).toHaveValue("N");
+  });
+
+  it("keeps what was typed before the page ran", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const page = fields(SHIFTS, "2026-12-24");
+    container.innerHTML = renderToString(page);
+    const type = (name: string, value: string) => {
+      const input = container.querySelector<HTMLInputElement>(`[name=${name}]`);
+      if (input) {
+        input.value = value;
+      }
+    };
+    type("day", "2026-12-20");
+    type("shift", "D");
+    render(page, { container, hydrate: true });
+    expect(screen.getByLabelText("Day")).toHaveValue("2026-12-20");
+    expect(screen.getByLabelText("Shift")).toHaveValue("D");
+  });
+
+  it("fills the shift of a day chosen before the page ran", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const page = fields(SHIFTS, "2026-12-24");
+    container.innerHTML = renderToString(page);
+    const day = container.querySelector<HTMLInputElement>("[name=day]");
+    if (day) {
+      day.value = "2026-12-25";
+    }
+    render(page, { container, hydrate: true });
+    expect(screen.getByLabelText("Day")).toHaveValue("2026-12-25");
+    expect(screen.getByLabelText("Shift")).toHaveValue("N");
   });
 
   it("asks for the shift when the roster could not be read", () => {

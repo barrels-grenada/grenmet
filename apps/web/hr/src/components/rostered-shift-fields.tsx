@@ -1,7 +1,7 @@
 "use client";
 
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import { useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { MyShifts } from "@/lib/my-shifts";
 
 function hintFor(
@@ -23,23 +23,8 @@ function hintFor(
     return "The published roster gives no single working shift for you on this day.";
   }
   return code === rostered
-    ? "From the published roster. Change it if it is wrong."
+    ? `${rostered}, from the published roster. Change it if it is wrong.`
     : `The published roster says ${rostered}.`;
-}
-
-function subscribeToNothing() {
-  return () => {
-    /* nothing to stop */
-  };
-}
-
-/** False in the server's page and with scripts off, true once the page runs. */
-function useRunsInBrowser(): boolean {
-  return useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false
-  );
 }
 
 /**
@@ -73,8 +58,18 @@ export function RosteredShiftFields({
   shifts: MyShifts | null;
 }) {
   const [day, setDay] = useState(initialDay);
-  const [typed, setTyped] = useState<string | null>(initialShift ?? null);
-  const running = useRunsInBrowser();
+  const [typed, setTyped] = useState<string | null>(initialShift || null);
+  // False in the server's page and with scripts off.
+  const [running, setRunning] = useState(false);
+  const dayRef = useRef<HTMLInputElement>(null);
+  const shiftRef = useRef<HTMLInputElement>(null);
+  // On a slow phone a person can fill the fields before the page runs. React
+  // does not know those values and would write its own over them.
+  useLayoutEffect(() => {
+    setDay(dayRef.current?.value ?? "");
+    setTyped((current) => shiftRef.current?.value || current);
+    setRunning(true);
+  }, []);
   const code = typed ?? (running ? shifts?.byDay[day] : undefined) ?? "";
   const hint = running ? hintFor(day, code, shifts) : null;
   const hintId = `${id}-shift-hint`;
@@ -86,6 +81,7 @@ export function RosteredShiftFields({
           id={`${id}-day`}
           name={dayName}
           onChange={(event) => setDay(event.target.value)}
+          ref={dayRef}
           required
           type="date"
           value={day}
@@ -100,6 +96,7 @@ export function RosteredShiftFields({
             maxLength={maxLength}
             name={shiftName}
             onChange={(event) => setTyped(event.target.value)}
+            ref={shiftRef}
             required={required}
             value={code}
           />

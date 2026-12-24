@@ -51,10 +51,23 @@ from src.utils.datetime import utc_now
 #: The newest warnings in force the public lists give.
 ACTIVE_LIMIT = 100
 
+#: The database's own clock when it reads, as ``sent`` is stored: naive UTC.
+AT_THE_READ = sa.func.timezone("UTC", sa.func.statement_timestamp())
+
 
 async def public_latest_active(
-    *, session: AsyncSession, now: datetime | None = None, limit: int = ACTIVE_LIMIT
+    *,
+    session: AsyncSession,
+    now: datetime | None = None,
+    limit: int = ACTIVE_LIMIT,
+    sent_by: sa.ColumnElement[datetime] | None = None,
 ) -> CapAlertListPublic:
+    """The warnings that are not over at ``now`` and were sent by then.
+
+    ``sent_by`` judges the sending by another clock. A caller whose ``now`` is older
+    than the read gives :data:`AT_THE_READ`: a message replaced in between has ended
+    already, so its replacement must count.
+    """
     now = now or utc_now()
     active_info = (
         select(CapInfo.id)
@@ -71,7 +84,7 @@ async def public_latest_active(
             CapAlert.scope == CapScope.PUBLIC,
             CapAlert.status == CapStatus.ACTUAL,
             CapAlert.msg_type.in_({CapMessageType.ALERT, CapMessageType.UPDATE}),
-            CapAlert.sent <= now,
+            CapAlert.sent <= (now if sent_by is None else sent_by),
             active_info,
         )
         .order_by(CapAlert.sent.desc())

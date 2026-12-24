@@ -160,12 +160,12 @@ MARINE_LATER = {"validFrom": "2026-09-24T20:00", "validTo": "2026-09-25T17:00"}
     [
         (
             [MARINE_ENDS],
-            "Small craft: a marine alert ends at 5:00 p.m., Thu 24 Sep, before the "
+            "Small craft: a marine alert ends at 5:00 p.m., Thu 24 Sep, by the "
             "time of issue. Check weather.gd.",
         ),
         (
             [MARINE_ENDS, MARINE_LATER],
-            "Small craft: a marine alert ends at 5:00 p.m., Thu 24 Sep, before the "
+            "Small craft: a marine alert ends at 5:00 p.m., Thu 24 Sep, by the "
             "time of issue, and another starts later. Check weather.gd.",
         ),
         ([MARINE_LATER], "a marine alert has been issued and starts later."),

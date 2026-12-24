@@ -626,7 +626,7 @@ def small_craft_statement(imported: dict[str, Any]) -> str:
     if ends := max((end for end in over if end), default=None):
         another = ", and another starts later" if later else ""
         return (
-            f"Small craft: a marine alert ends at {period_end(ends)}, before the time "
+            f"Small craft: a marine alert ends at {period_end(ends)}, by the time "
             f"of issue{another}. Check weather.gd."
         )
     if later:

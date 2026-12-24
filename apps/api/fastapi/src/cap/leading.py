@@ -131,9 +131,14 @@ def note_on_other_parts[Info: (CapInfo, CapInfoPublic)](
     return ALL_AREAS_CANCELLED if cancelled else OTHER_PARTS
 
 
+def main_language(info: CapInfo | CapInfoPublic) -> str:
+    """``en`` for ``en-US`` too: two kinds of English are not each other's translation."""
+    return info.language[:2].lower()
+
+
 def _translates(info: CapInfo | CapInfoPublic, other: CapInfo | CapInfoPublic) -> bool:
     return (
-        info.language[:2].lower() != other.language[:2].lower()
+        main_language(info) != main_language(other)
         and info.severity == other.severity
         and info.effective == other.effective
         and info.expires == other.expires

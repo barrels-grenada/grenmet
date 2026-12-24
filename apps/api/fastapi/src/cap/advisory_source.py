@@ -11,7 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import advisory_sources
 from src.advisory_sources import ActiveWarning, ActiveWarnings
 from src.cap.common import _as_naive
-from src.cap.leading import has_ended, is_all_clear, part_to_tell, strongest_first
+from src.cap.leading import (
+    has_ended,
+    is_all_clear,
+    main_language,
+    part_to_tell,
+    strongest_first,
+)
 from src.cap.schemas import CapAlertPublic, CapInfoPublic
 
 
@@ -39,17 +45,24 @@ def _level_areas_period(info: CapInfoPublic) -> tuple[object, ...]:
     )
 
 
+def _words(info: CapInfoPublic) -> tuple[str | None, ...]:
+    return (info.event, info.description, info.instruction)
+
+
 def _entries(parts: list[CapInfoPublic]) -> list[CapInfoPublic]:
     """Every part, the strongest first, each once.
 
     A part is another's double when its level, areas and period are all the same and it
-    is a translation or has the same event. Two dangers in one language both stay.
+    is a translation or says the same. Two dangers in one language both stay.
     """
     entries: list[CapInfoPublic] = []
     for part in strongest_first(parts):
         if not any(
             _level_areas_period(part) == _level_areas_period(other)
-            and (part.event == other.event or part.language != other.language)
+            and (
+                main_language(part) != main_language(other)
+                or _words(part) == _words(other)
+            )
             for other in entries
         ):
             entries.append(part)
@@ -87,7 +100,10 @@ async def active_warnings(
     # One more than the lists give, to know when there are more.
     limit = public_queries.ACTIVE_LIMIT
     alerts = await public_queries.public_latest_active(
-        session=session, now=captured, limit=limit + 1
+        session=session,
+        now=captured,
+        limit=limit + 1,
+        sent_by=public_queries.AT_THE_READ,
     )
     warnings = []
     for alert in alerts.data[:limit]:

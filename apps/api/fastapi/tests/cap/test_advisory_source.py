@@ -239,9 +239,16 @@ def _block(event="Flood", language="en", severity="Extreme", **changes):
     areas = changes.pop("areas", None)
     effective = changes.pop("effective", None)
     level = changes.pop("level", None)
+    texts = {
+        key: changes.pop(key)
+        for key in ("description", "instruction")
+        if key in changes
+    }
     parameters = [("awareness_level", level)] if level else []
     info = _info(language, event, parameters, severity=severity, **times | changes)
     info.effective = effective
+    for key, text in texts.items():
+        setattr(info, key, text)
     if areas:
         info.areas = [SimpleNamespace(area_desc=area) for area in areas]
     return info
@@ -259,7 +266,11 @@ def _block(event="Flood", language="en", severity="Extreme", **changes):
             2,
         ),
         ([_block(), _block("Wind")], 2),
+        ([_block(), _block("Hurricane wind", "en-US")], 2),
+        ([_block(), _block(description="The river is over its banks.")], 2),
+        ([_block(), _block(instruction="Move to high ground.")], 2),
         ([_block(), _block()], 1),
+        ([_block(), _block(language="en-US")], 1),
         ([_block("Inondation", "fr"), _block()], 1),
         (
             [
@@ -283,7 +294,11 @@ def _block(event="Flood", language="en", severity="Extreme", **changes):
         "another severity",
         "another level",
         "another danger",
+        "another danger in another kind of English",
+        "the same danger with another text",
+        "the same danger with other advice",
         "the same part twice",
+        "the same part in another kind of English",
         "a translation",
         "the same areas in another order",
         "another language and another start",

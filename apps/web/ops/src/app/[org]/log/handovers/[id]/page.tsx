@@ -10,6 +10,7 @@ import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
 import { HANDOVER_CONFLICTS, loadHandover } from "@/lib/handover";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
+import { shortDay } from "@/lib/report-format";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,75 @@ function keyed(updates: OpsLogHandoverItem["updates"]) {
     seen.set(base, nth + 1);
     return { ...update, key: `${base} ${nth}` };
   });
+}
+
+/** Who wrote it and where, then who does it and by when. */
+function facts(item: OpsLogHandoverItem) {
+  return [
+    when(item.occurred_at),
+    item.automatic ? "Automatic entry" : (item.author_name ?? "Unknown"),
+    item.category,
+    item.location,
+    item.private ? "Private" : null,
+    item.owner_name ? `for ${item.owner_name}` : null,
+    item.team ? `team ${item.team}` : null,
+    item.due_on ? `by ${shortDay(item.due_on)}` : null,
+    item.started && !item.closed_at ? "in progress" : null,
+    item.late ? "LATE" : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function Ending({ item }: { item: OpsLogHandoverItem }) {
+  if (!item.closed_at) return null;
+  return (
+    <p className="text-muted-foreground text-xs">
+      {item.dropped_reason ? "Dropped" : "Closed"} {when(item.closed_at)} by{" "}
+      {item.closed_by_name ?? "unknown"}
+      {item.dropped_reason ? `: ${item.dropped_reason}` : ""}
+    </p>
+  );
+}
+
+function HandoverRow({
+  base,
+  item,
+}: {
+  base: string;
+  item: OpsLogHandoverItem;
+}) {
+  return (
+    <li className="bg-card rounded-md border p-3">
+      <p className="text-muted-foreground text-xs">{facts(item)}</p>
+      <a
+        className="block py-1 text-sm break-words whitespace-pre-wrap underline underline-offset-2"
+        href={`${base}/log/entries/${encodeURIComponent(item.entry_id)}`}
+      >
+        {item.text}
+      </a>
+      {item.edited_since ? (
+        <p className="text-destructive text-sm">
+          Edited since this handover was made. Open the entry.
+        </p>
+      ) : null}
+      {item.updates_omitted > 0 ? (
+        <p className="text-muted-foreground text-xs">
+          {item.updates_omitted} earlier updates are in the log.
+        </p>
+      ) : null}
+      {item.updates.length > 0 ? (
+        <ul aria-label="Updates" className="border-l pl-3 text-sm break-words">
+          {keyed(item.updates).map((u) => (
+            <li className="whitespace-pre-wrap" key={u.key}>
+              {when(u.created_at)}, {u.author_name ?? "Unknown"}: {u.text}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Ending item={item} />
+    </li>
+  );
 }
 
 function Items({
@@ -70,56 +140,7 @@ function Items({
       ) : (
         <ul className="space-y-2">
           {items.map((item) => (
-            <li className="bg-card rounded-md border p-3" key={item.entry_id}>
-              <p className="text-muted-foreground text-xs">
-                {[
-                  when(item.occurred_at),
-                  item.automatic
-                    ? "Automatic entry"
-                    : (item.author_name ?? "Unknown"),
-                  item.category,
-                  item.location,
-                  item.private ? "Private" : null,
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-              </p>
-              <a
-                className="block py-1 text-sm break-words whitespace-pre-wrap underline underline-offset-2"
-                href={`${base}/log/entries/${encodeURIComponent(item.entry_id)}`}
-              >
-                {item.text}
-              </a>
-              {item.edited_since ? (
-                <p className="text-destructive text-sm">
-                  Edited since this handover was made. Open the entry.
-                </p>
-              ) : null}
-              {item.updates_omitted > 0 ? (
-                <p className="text-muted-foreground text-xs">
-                  {item.updates_omitted} earlier updates are in the log.
-                </p>
-              ) : null}
-              {item.updates.length > 0 ? (
-                <ul
-                  aria-label="Updates"
-                  className="border-l pl-3 text-sm break-words"
-                >
-                  {keyed(item.updates).map((u) => (
-                    <li className="whitespace-pre-wrap" key={u.key}>
-                      {when(u.created_at)}, {u.author_name ?? "Unknown"}:{" "}
-                      {u.text}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {item.closed_at ? (
-                <p className="text-muted-foreground text-xs">
-                  Closed {when(item.closed_at)} by{" "}
-                  {item.closed_by_name ?? "unknown"}
-                </p>
-              ) : null}
-            </li>
+            <HandoverRow base={base} item={item} key={item.entry_id} />
           ))}
         </ul>
       )}
@@ -235,6 +256,12 @@ export default async function HandoverPage({
         </a>
         <a className={LINK} download href={`${api}/pdf`}>
           Download PDF
+        </a>
+        <a
+          className={LINK}
+          href={`${base}/actions?kind=opslog.handover&id=${encodeURIComponent(id)}#new`}
+        >
+          Write an action
         </a>
       </div>
       <FlashNotice notice={notice} />

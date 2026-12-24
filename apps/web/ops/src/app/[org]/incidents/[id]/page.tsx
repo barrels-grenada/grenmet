@@ -251,6 +251,12 @@ export default async function IncidentPage({
         href={`${base}/incidents`}
       >
         All incidents
+      </a>{" "}
+      <a
+        className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+        href={`${base}/actions?kind=incidents.incident&id=${encodeURIComponent(id)}#new`}
+      >
+        Write an action
       </a>
       <FlashNotice notice={notice} />
       <section aria-label="Incident" className={CARD}>
@@ -266,7 +272,6 @@ export default async function IncidentPage({
         </p>
         {incident.summary ? <p>{incident.summary}</p> : null}
       </section>
-
       <IncidentForms>
         <Checklist
           action={writable ? `${api}/check` : undefined}
@@ -299,7 +304,6 @@ export default async function IncidentPage({
           This incident is a draft and is read only here.
         </p>
       ) : null}
-
       <section aria-label="Timeline" className={CARD}>
         <h2 className="mb-2 font-semibold">Timeline</h2>
         {incident.timeline.length === 0 ? (
@@ -320,7 +324,6 @@ export default async function IncidentPage({
           </ol>
         )}
       </section>
-
       <Notes notes={incident.notes} />
     </Shell>
   );

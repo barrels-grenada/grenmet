@@ -83,8 +83,8 @@ async function detailOf(response: Response): Promise<string | undefined> {
  * the `X-Barrels-Organisation` header the picture route needs, so this is the
  * one place that does.
  */
-async function request<T>(
-  method: "GET" | "POST" | "PUT",
+export async function request<T>(
+  method: "GET" | "POST" | "PUT" | "PATCH",
   path: string,
   parser: { parse: (payload: unknown) => T },
   accessToken: string,

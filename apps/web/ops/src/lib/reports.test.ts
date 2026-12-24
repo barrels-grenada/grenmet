@@ -1,0 +1,276 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const request = vi.hoisted(() => vi.fn());
+const setLogEntryFollowUp = vi.hoisted(() => vi.fn());
+const membershipFor = vi.hoisted(() => vi.fn());
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
+  return { ...actual, request, setLogEntryFollowUp };
+});
+vi.mock("@/lib/actions", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/lib/actions")>("@/lib/actions");
+  return { ...actual, membershipFor };
+});
+
+import { OpsApiError } from "@/lib/api";
+import { flashValue, noticeFromFlash } from "@/lib/notice";
+import { dayToReport } from "@/lib/report-format";
+import {
+  changeActionSchema,
+  changeProjectSchema,
+  saveReportSchema,
+  startReportSchema,
+} from "@/lib/report-inputs";
+import { REPORT_PAGE, reportFormPage } from "@/lib/report-pages";
+import {
+  addAction,
+  changeAction,
+  saveReport,
+  startReport,
+} from "@/lib/reports";
+
+const REPORT = "/opslog/org/daily-reports/olr_1";
+const form = (extra: Record<string, unknown>) =>
+  saveReportSchema.parse({ intent: "send", revision: "3", ...extra });
+const calls = () =>
+  request.mock.calls.map(([method, path, , , , body]) => ({
+    method,
+    path,
+    body,
+  }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  membershipFor.mockResolvedValue({
+    organisation: { id: "org_1", name: "Example Airport" },
+  });
+});
+
+describe("saving the daily report", () => {
+  it("saves what was typed before it sends, with the new revision", async () => {
+    request.mockResolvedValueOnce({ revision: 4 }).mockResolvedValueOnce({});
+    const result = await saveReport(
+      "tok",
+      "gaa",
+      "olr_1",
+      form({ staffing: " One short\r\nall day ", works: "" })
+    );
+    expect(result).toEqual({
+      kind: "ok",
+      message: "The report is sent.",
+      to: "/gaa/daily/olr_1",
+    });
+    expect(calls()).toEqual([
+      {
+        method: "PATCH",
+        path: REPORT,
+        body: {
+          revision: 3,
+          staffing: "One short\nall day",
+          equipment: null,
+          works: null,
+          remark: null,
+        },
+      },
+      {
+        method: "POST",
+        path: `${REPORT}/submit`,
+        body: { revision: 4, reason: null },
+      },
+    ]);
+  });
+
+  it("does not send when only saving", async () => {
+    request.mockResolvedValueOnce({ revision: 4 });
+    const result = await saveReport(
+      "tok",
+      "gaa",
+      "olr_1",
+      form({ intent: "save" })
+    );
+    expect(result.kind).toBe("ok");
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the text is saved when only the send was refused", async () => {
+    request
+      .mockResolvedValueOnce({ revision: 4 })
+      .mockRejectedValueOnce(new OpsApiError(422, "Say why it changes"));
+    const result = await saveReport("tok", "gaa", "olr_1", form({}));
+    expect(result).toEqual({
+      kind: "partial",
+      message:
+        "Your text is saved, but the report was not sent. Say why it changes",
+    });
+  });
+
+  it.each([
+    new OpsApiError(502),
+    new DOMException("The operation timed out", "TimeoutError"),
+  ])(
+    "does not claim to know what became of a send without an answer",
+    async (error) => {
+      request
+        .mockResolvedValueOnce({ revision: 4 })
+        .mockRejectedValueOnce(error);
+      const result = await saveReport("tok", "gaa", "olr_1", form({}));
+      expect(result).toMatchObject({ kind: "partial" });
+      expect("message" in result && result.message).toContain(
+        "not known whether the report was sent"
+      );
+    }
+  );
+
+  it("passes on that a colleague saved in between", async () => {
+    request.mockRejectedValueOnce(new OpsApiError(409, "Someone else changed"));
+    expect(await saveReport("tok", "gaa", "olr_1", form({}))).toEqual({
+      kind: "conflict",
+      message: "Someone else changed",
+    });
+  });
+
+  it("opens the report it started", async () => {
+    request.mockResolvedValueOnce({ id: "olr_9" });
+    const result = await startReport("tok", "gaa", {
+      day: "2026-12-23",
+      airport: null,
+    });
+    expect(result).toMatchObject({ kind: "ok", to: "/gaa/daily/olr_9/edit" });
+  });
+});
+
+describe("changing an action", () => {
+  it.each([
+    [{ change: "start" }, "POST", "/start", undefined],
+    [
+      { change: "drop", reason: "Not needed" },
+      "POST",
+      "/drop",
+      {
+        reason: "Not needed",
+      },
+    ],
+    [
+      { change: "assign", owner_id: "", team: "Roads", due_on: "" },
+      "PATCH",
+      "",
+      {
+        owner_id: null,
+        team: "Roads",
+        due_on: null,
+      },
+    ],
+  ])("sends %o to its own route", async (input, method, end, body) => {
+    request.mockResolvedValueOnce({});
+    await changeAction("tok", "gaa", "ole_1", changeActionSchema.parse(input));
+    expect(calls()).toEqual([
+      { method, path: `/opslog/org/actions/ole_1${end}`, body },
+    ]);
+  });
+
+  it.each([
+    ["done", false],
+    ["reopen", true],
+  ] as const)("%s uses the log's follow-up", async (change, open) => {
+    await changeAction("tok", "gaa", "ole_1", { change });
+    expect(setLogEntryFollowUp).toHaveBeenCalledWith(
+      "tok",
+      "org_1",
+      "ole_1",
+      open
+    );
+  });
+
+  it("refuses an id that is not one", async () => {
+    const result = await changeAction("tok", "gaa", "..", { change: "start" });
+    expect(result.kind).toBe("failed");
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("links a new action to its record and shows it in the list", async () => {
+    request.mockResolvedValueOnce({ id: "ole_7" });
+    const result = await addAction("tok", "gaa", {
+      log_id: "olg_1",
+      text: "Order a lamp",
+      owner_id: null,
+      team: null,
+      due_on: null,
+      source_kind: "opslog.handover",
+      source_id: "olh_1",
+    });
+    expect(result).toMatchObject({
+      kind: "ok",
+      to: "/gaa/actions?made=ole_7#ole_7",
+    });
+    expect(calls().at(0)?.body).toMatchObject({
+      source: { kind: "opslog.handover", id: "olh_1" },
+    });
+  });
+});
+
+describe("the day offered for a report", () => {
+  const nothingSent = () => false;
+
+  it("is the day that ended, until six in the morning in Grenada", () => {
+    const at = (now: string) => dayToReport("2027-01-01", now, nothingSent);
+    expect(at("2027-01-01T04:10:00Z")).toBe("2026-12-31");
+    expect(at("2027-01-01T09:59:00Z")).toBe("2026-12-31");
+    expect(at("2027-01-01T10:00:00Z")).toBe("2027-01-01");
+  });
+
+  it("is today once the day before is sent", () => {
+    expect(
+      dayToReport(
+        "2027-01-01",
+        "2027-01-01T05:00:00Z",
+        (d) => d === "2026-12-31"
+      )
+    ).toBe("2027-01-01");
+  });
+});
+
+describe("the forms", () => {
+  it("need a reason, a real day and a percentage", () => {
+    expect(
+      changeActionSchema.safeParse({ change: "drop", reason: " " }).success
+    ).toBe(false);
+    expect(startReportSchema.safeParse({ day: "2026-02-31" }).success).toBe(
+      false
+    );
+    expect(
+      changeProjectSchema.safeParse({
+        change: "note",
+        state: "on_track",
+        percent: "101",
+        next_step: "Go on",
+      }).success
+    ).toBe(false);
+  });
+
+  it("know the page they are on, for a notice and for sign-in", () => {
+    for (const [route, page] of [
+      ["daily", "/gaa/daily"],
+      ["daily/olr_1/save", "/gaa/daily/olr_1/edit"],
+      ["actions", "/gaa/actions"],
+      ["actions/ole_1/change", "/gaa/actions"],
+      ["projects/olp_1/change", "/gaa/projects"],
+    ] as const) {
+      expect(reportFormPage("gaa", route)).toBe(page);
+      expect(REPORT_PAGE.test(page)).toBe(true);
+    }
+    expect(reportFormPage("gaa", "daily/../save")).toBeNull();
+    expect(REPORT_PAGE.test("/gaa/incidents")).toBe(false);
+  });
+
+  it("say what became of a plain post", () => {
+    expect(noticeFromFlash(flashValue("ok", "action-new"))).toEqual({
+      good: true,
+      text: "The action is in the list.",
+    });
+    expect(
+      noticeFromFlash(flashValue("failed", "report-save"))?.text
+    ).toContain("The text you typed was not kept.");
+  });
+});

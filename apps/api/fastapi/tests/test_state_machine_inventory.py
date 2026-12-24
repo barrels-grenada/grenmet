@@ -158,6 +158,9 @@ INVENTORY: dict[str, Decision] = {
     "src/workorders/models.py:WorkOrder.status": _table(
         "src/workorders/transitions.py"
     ),
+    "src/opslog/models.py:OpsLogProjectNote.state": _attribute(
+        "how a project stood in one week; notes are only added, never changed"
+    ),
     "src/incidents/models.py:Incident.status": _table("src/incidents/transitions.py"),
     "src/inspections/models.py:TemplateVersion.status": _table(
         "src/inspections/transitions.py"

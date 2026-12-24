@@ -1,0 +1,209 @@
+"""Which log entries stand in a daily report, for whom, and what is left out (#1873).
+
+A person's entry belongs to the airport of its log. An automatic entry carries the
+words of another module, so it keeps that module's read key and the airport of its
+record, whatever log it landed in (``day_sections.EntrySource``). The rule is used
+when the report is gathered and again for each reader.
+"""
+
+from collections import Counter
+from collections.abc import Sequence
+from datetime import datetime
+from typing import NamedTuple
+
+import sqlalchemy as sa
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.organisations import day_sections
+
+from .models import OpsLog, OpsLogEntry, OpsLogEntrySource, OpsLogFollowUpPeriod
+
+NAMED_LOGS = 5
+
+
+class Scope(NamedTuple):
+    #: The entries that stand in the report; the query must join ``OpsLog``.
+    condition: sa.ColumnElement[bool]
+    #: The key a reader needs for an automatic entry, by entry id.
+    read_keys: dict[str, str]
+    #: What was left out, in words.
+    gaps: list[str]
+
+
+def same_airport(airport: str | None) -> sa.ColumnElement[bool]:
+    return OpsLog.airport.is_(None) if airport is None else OpsLog.airport == airport
+
+
+async def entries_in_scope(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    airport: str | None,
+    held: frozenset[str],
+    where: Sequence[sa.ColumnElement[bool]],
+) -> Scope:
+    """``where`` narrows to the entries in question, so the gaps count only those."""
+    base = (
+        OpsLogEntry.organisation_id == organisation_id,
+        OpsLogEntry.private.is_(False),
+    )
+    automatic = OpsLogEntry.source == OpsLogEntrySource.AUTOMATIC.value
+    rows = (
+        (
+            await session.execute(
+                select(
+                    OpsLogEntry.id,
+                    OpsLogEntry.source_kind,
+                    OpsLogEntry.source_id,
+                    OpsLog.airport,
+                )
+                .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
+                .where(*base, automatic, *where)
+            )
+        )
+        .tuples()
+        .all()
+    )
+    named = await _record_airports(
+        session, organisation_id, {(kind, ref) for _, kind, ref, _ in rows}
+    )
+    allowed: list[str] = []
+    read_keys: dict[str, str] = {}
+    withheld: Counter[str] = Counter()
+    unknown = 0
+    for entry_id, kind, record_id, log_airport in rows:
+        source = day_sections.entry_source(kind)
+        if source is None:
+            unknown += log_airport == airport
+            continue
+        if source.airports is not None:
+            about = named.get((source.kind, record_id or "")) or log_airport
+            if about != airport:
+                continue
+        if source.read_key is not None and source.read_key not in held:
+            withheld[source.title] += 1
+            continue
+        allowed.append(entry_id)
+        if source.read_key is not None:
+            read_keys[entry_id] = source.read_key
+    gaps = [
+        f"{count} automatic {'entry' if count == 1 else 'entries'} about "
+        f"{title.lower()} left out: the person who prepares the report may not read "
+        "that part."
+        for title, count in sorted(withheld.items())
+    ]
+    if unknown:
+        gaps.append(
+            f"{unknown} automatic {'entry' if unknown == 1 else 'entries'} left out: "
+            "it is not known who may read them."
+        )
+    return Scope(
+        sa.and_(
+            *base,
+            sa.or_(
+                sa.and_(sa.not_(automatic), same_airport(airport)),
+                OpsLogEntry.id.in_(allowed),
+            ),
+        ),
+        read_keys,
+        gaps,
+    )
+
+
+async def _record_airports(
+    session: AsyncSession,
+    organisation_id: str,
+    refs: set[tuple[str | None, str | None]],
+) -> dict[tuple[str, str], str | None]:
+    """The airport of each record the entries are about; one call for each kind."""
+    by_kind: dict[str, set[str]] = {}
+    for kind, record_id in refs:
+        if kind is not None and record_id is not None:
+            by_kind.setdefault(kind, set()).add(record_id)
+    found: dict[tuple[str, str], str | None] = {}
+    for kind, ids in by_kind.items():
+        source = day_sections.entry_source(kind)
+        if source is None or source.airports is None:
+            continue
+        airports = await source.airports(session, organisation_id, sorted(ids))
+        found.update({(kind, ref): airport for ref, airport in airports.items()})
+    return found
+
+
+async def logs_without_airport(
+    session: AsyncSession, *, organisation_id: str, airport: str | None
+) -> list[str]:
+    """Says which logs a report of a named airport leaves out: they name none."""
+    if airport is None:
+        return []
+    names = (
+        await session.scalars(
+            select(OpsLog.name)
+            .where(
+                OpsLog.organisation_id == organisation_id,
+                OpsLog.airport.is_(None),
+                OpsLog.archived_at.is_(None),
+            )
+            .order_by(OpsLog.name)
+        )
+    ).all()
+    if not names:
+        return []
+    shown = ", ".join(names[:NAMED_LOGS])
+    if len(names) > NAMED_LOGS:
+        shown += f" and {len(names) - NAMED_LOGS} more"
+    return [
+        f"Airport not stated on: {shown}. The entries, handovers and actions there "
+        "are not in this report."
+    ]
+
+
+class ActionState(NamedTuple):
+    """The columns of ``action_states``: how each action stood at one moment."""
+
+    entry_id: sa.ColumnElement[str]
+    opened_at: sa.ColumnElement[datetime]
+    started_at: sa.ColumnElement[datetime | None]
+    closed_at: sa.ColumnElement[datetime | None]
+    dropped_reason: sa.ColumnElement[str | None]
+
+
+def action_states(organisation_id: str, moment: datetime) -> ActionState:
+    """Each action's last opening before ``moment``, one row for each entry.
+
+    An entry holds its latest opening; ``follow_up_period`` holds the earlier ones,
+    so an action opened again later still reads as closed on the day it was."""
+    entry, past = OpsLogEntry, OpsLogFollowUpPeriod
+    openings = sa.union_all(
+        select(
+            entry.id.label("entry_id"),
+            entry.follow_up_at.label("opened_at"),
+            entry.follow_up_started_at.label("started_at"),
+            entry.follow_up_closed_at.label("closed_at"),
+            entry.follow_up_dropped_reason.label("dropped_reason"),
+        ).where(
+            entry.organisation_id == organisation_id, entry.follow_up_at.is_not(None)
+        ),
+        select(
+            past.entry_id,
+            past.opened_at,
+            past.started_at,
+            past.closed_at,
+            past.dropped_reason,
+        ).where(past.organisation_id == organisation_id),
+    ).subquery()
+    latest = (
+        select(openings)
+        .distinct(openings.c.entry_id)
+        .where(openings.c.opened_at < moment)
+        .order_by(openings.c.entry_id, openings.c.opened_at.desc())
+        .subquery()
+    )
+    return ActionState(
+        latest.c.entry_id,
+        latest.c.opened_at,
+        latest.c.started_at,
+        latest.c.closed_at,
+        latest.c.dropped_reason,
+    )

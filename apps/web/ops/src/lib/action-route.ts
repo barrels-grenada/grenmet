@@ -90,9 +90,10 @@ export async function handleAction<S extends z.ZodType>(
         message: parsed.error.issues[0]?.message ?? "Check the form.",
       };
   const invalid = !parsed.success;
+  const to = result.kind === "ok" ? result.to : undefined;
   if (json) {
     return NextResponse.json(
-      { kind: result.kind, message: messageOf(result) },
+      { kind: result.kind, message: messageOf(result), to },
       { headers: NO_STORE, status: invalid ? 422 : STATUS[result.kind] }
     );
   }
@@ -100,7 +101,7 @@ export async function handleAction<S extends z.ZodType>(
     request,
     form,
     invalid ? { kind: "invalid" } : result,
-    back ?? `/${encodeURIComponent(org)}`
+    to ?? back ?? `/${encodeURIComponent(org)}`
   );
   if (keep !== undefined) {
     keepDraft(response, request, raw, {

@@ -2280,6 +2280,22 @@
       "audit_reads": false,
       "description": "Send the platform's fixed test email to any address, five a minute (needs two-step sign-in)"
     },
+    "opslog.actions.assign": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Operations log: write actions, say who does them and by when"
+    },
+    "opslog.actions.drop": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Operations log: drop an action with a reason"
+    },
     "opslog.entries.edit": {
       "binding": "organisation",
       "entitlement": "opslog",
@@ -2312,6 +2328,30 @@
       "audit_reads": false,
       "description": "Operations log: write entries and add comments"
     },
+    "opslog.people.read": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Operations log: see which members an action can be given to"
+    },
+    "opslog.projects.manage": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Daily operations report: add, rename and archive projects"
+    },
+    "opslog.projects.write": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Daily operations report: write a project's weekly note"
+    },
     "opslog.read": {
       "binding": "organisation",
       "entitlement": "opslog",
@@ -2319,6 +2359,30 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Operations Log data"
+    },
+    "opslog.reports.read": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Daily operations report: read sent reports and the projects"
+    },
+    "opslog.reports.submit": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Daily operations report: send a report or a new version"
+    },
+    "opslog.reports.write": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Daily operations report: prepare a report"
     },
     "opslog.settings.manage": {
       "binding": "organisation",

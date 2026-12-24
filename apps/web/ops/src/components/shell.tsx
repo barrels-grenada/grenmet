@@ -7,6 +7,7 @@ import {
   SkipLink,
 } from "@barrelsgd/ui/components/ui/skip-link";
 import { Building2, ClipboardList, Gauge, Siren } from "lucide-react";
+import { reportNavigation } from "@/components/report-navigation";
 
 /**
  * The Ops navigation (docs/design/ops.md). `requires` is the hint
@@ -62,6 +63,7 @@ function orgNavigation(org: string): AdminNavGroup[] {
           requires: "org",
           tab: true,
         },
+        ...reportNavigation(base),
       ],
     },
   ];

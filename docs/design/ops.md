@@ -86,6 +86,23 @@ at the foot of the sidebar. Colours stay the GMS palette.
    open items, items closed in the shift, an acknowledge button for someone else
    and a PDF download. Used on phones too: one column, 44 px controls.
 
+7. **Daily report (`/<org>/daily`, `.../<id>`, `.../<id>/edit`):** the days, one sent
+   version, and the page to complete it. One column of at most 48rem. The day is the
+   24 px heading; parts are separated by rules, not cards. A part with nothing in it
+   says "Not reported" with an icon and the reason, never an empty space. The four own
+   fields and both buttons (send, save) are one form, so a send never loses typed text.
+   What a part leaves out stands under it in a bordered line. Until 06:00 the day offered
+   is the one that ended, while its report is not sent.
+
+8. **Actions (`/<org>/actions`):** to do, mine, done or dropped. State and "Late" are an
+   icon with words; late rows come first. "Done" is the one filled button of a row.
+   Giving and dropping an action open in place and stay away from people without the key.
+   After writing one the page opens at it, marked "Just added".
+
+9. **Projects (`/<org>/projects`):** name, newest weekly note, and a form for this week.
+
+Controls on these three are 48 px high. Refused forms keep the text (`KeptForm`).
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

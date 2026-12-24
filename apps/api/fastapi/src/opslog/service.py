@@ -114,6 +114,7 @@ async def create_log(
         edit_rule=payload.edit_rule.value,
         edit_window_minutes=payload.edit_window_minutes,
         automatic_entries=payload.automatic_entries,
+        airport=payload.airport,
     )
     session.add(log)
     await session.flush()
@@ -142,6 +143,8 @@ async def update_log(
         log.edit_window_minutes = payload.edit_window_minutes
     if "automatic_entries" in sent and payload.automatic_entries is not None:
         log.automatic_entries = payload.automatic_entries
+    if "airport" in sent:
+        log.airport = payload.airport
     if "archived" in sent and payload.archived is not None:
         if payload.archived and log.archived_at is None:
             log.archived_at = utc_now()

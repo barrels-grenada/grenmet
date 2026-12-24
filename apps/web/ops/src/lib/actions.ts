@@ -39,7 +39,8 @@ import {
 import { findMembership } from "@/lib/organisations";
 
 export type ActionResult =
-  | { kind: "ok"; message: string }
+  /** `to` is the page to show next, when it is not the form's own (encoded). */
+  | { kind: "ok"; message: string; to?: string }
   | { kind: "partial"; message: string }
   | { kind: "signed-out" }
   | { kind: "not-found" }

@@ -1114,6 +1114,28 @@ async def opslog_entry(w: World) -> Params:
     }
 
 
+async def opslog_action(w: World) -> Params:
+    params = await opslog_entry(w)
+    action = await _made(
+        w, f"/opslog/org/logs/{params['log_id']}/actions", {"text": "Renew the light"}
+    )
+    return {"log_id": params["log_id"], "entry_id": action["id"]}
+
+
+async def opslog_project(w: World) -> Params:
+    made = await _made(w, "/opslog/org/projects", {"name": "Matrix project"})
+    return {"project_id": made["id"]}
+
+
+async def opslog_daily_report(w: World) -> Params:
+    """A day's report of A, sent once, with the revision the next call needs."""
+    await _made(w, "/opslog/org/logs", {"name": "Matrix report"})
+    draft = await _made(w, "/opslog/org/daily-reports", {"day": "2026-11-25"})
+    path = f"/opslog/org/daily-reports/{draft['id']}"
+    await _made(w, f"{path}/submit", {"revision": draft["revision"]})
+    return {"report_id": draft["id"], "revision": str(draft["revision"] + 1)}
+
+
 async def opslog_handover(w: World) -> Params:
     log_id = (await _made(w, "/opslog/org/logs", {"name": "Matrix handover"}))["id"]
     made = await _made(
@@ -1494,6 +1516,9 @@ AW = "/aviationmet/org/warnings/{warning_id}"
 AT = "/aviationmet/org/tafs/{taf_id}"
 OE = "/opslog/org/entries/{entry_id}"
 OL = "/opslog/org/logs/{log_id}"
+OA = "/opslog/org/actions/{entry_id}"
+OP = "/opslog/org/projects/{project_id}"
+OR = "/opslog/org/daily-reports/{report_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
 DUE = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
 PRINTER_LIST = b"number,barcode\n101,MATRIX-BARCODE-0101\n"
@@ -2052,6 +2077,32 @@ CASES: list[Case] = [
         control_ok=False,
     ),
     Case("POST", f"{OL}/entries", opslog_entry, {"text": "Matrix probe"}),
+    Case("POST", f"{OL}/actions", opslog_entry, {"text": "Taken over"}),
+    Case("PATCH", OA, opslog_action, {"team": "Taken over"}),
+    Case("POST", f"{OA}/start", opslog_action),
+    Case("POST", f"{OA}/drop", opslog_action, REASON),
+    Case("PATCH", OP, opslog_project, {"name": "Taken over"}),
+    Case(
+        "POST",
+        f"{OP}/notes",
+        opslog_project,
+        {"state": "on_track", "percent": 5, "next_step": "Taken over"},
+    ),
+    Case("GET", OR, opslog_daily_report),
+    Case("GET", f"{OR}/draft", opslog_daily_report),
+    Case("GET", f"{OR}/pdf", opslog_daily_report),
+    Case(
+        "PATCH",
+        OR,
+        opslog_daily_report,
+        lambda p: {"revision": int(p["revision"]), "remark": "Taken over"},
+    ),
+    Case(
+        "POST",
+        f"{OR}/submit",
+        opslog_daily_report,
+        lambda p: {"revision": int(p["revision"]), **REASON},
+    ),
     Case("GET", f"{OL}/summary-subscription", opslog_entry),
     Case("PUT", f"{OL}/summary-subscription", opslog_entry, {"subscribed": True}),
     # cases (the safety programme)

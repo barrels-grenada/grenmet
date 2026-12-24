@@ -1,0 +1,119 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const goTo = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/next-page", async () => ({
+  ...(await vi.importActual<typeof import("@/lib/next-page")>(
+    "@/lib/next-page"
+  )),
+  goTo,
+}));
+
+import { KeptForm } from "./kept-form";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function draw() {
+  render(
+    <KeptForm action="/api/org/gaa/daily/olr_1/save">
+      <label>
+        Remark
+        <textarea name="remark" />
+      </label>
+      <button name="intent" type="submit" value="save">
+        Save
+      </button>
+      <button name="intent" type="submit" value="send">
+        Send
+      </button>
+    </KeptForm>
+  );
+  const field = screen.getByLabelText<HTMLTextAreaElement>("Remark");
+  fireEvent.change(field, { target: { value: "A long day" } });
+  return field;
+}
+
+function answer(status: number, body: object) {
+  const fetchMock = vi
+    .fn()
+    .mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify(body), { status }))
+    );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+describe("KeptForm", () => {
+  it("is a plain form without scripts", () => {
+    draw();
+    const form = document.querySelector("form");
+    expect(form?.getAttribute("action")).toBe("/api/org/gaa/daily/olr_1/save");
+    expect(form?.method).toBe("post");
+  });
+
+  it("sends the pressed button and keeps the text when refused", async () => {
+    const fetchMock = answer(409, {
+      kind: "conflict",
+      message: "Someone else changed this report.",
+    });
+    const field = draw();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Someone else changed this report."
+    );
+    expect(field.value).toBe("A long day");
+    expect(JSON.parse(fetchMock.mock.calls[0]?.[1].body)).toEqual({
+      remark: "A long day",
+      intent: "send",
+    });
+  });
+
+  it("leaves the page after a success, also when it stands on #new", async () => {
+    window.history.replaceState(null, "", "/gaa/actions?kind=a.b&id=1#new");
+    const here = window.location.href.replace("#new", "");
+    answer(201, { kind: "ok", message: "Done." });
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith(here));
+
+    cleanup();
+    answer(201, { kind: "ok", to: "/gaa/actions?made=ole_1#ole_1" });
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() =>
+      expect(goTo).toHaveBeenLastCalledWith(
+        `${window.location.origin}/gaa/actions?made=ole_1#ole_1`
+      )
+    );
+  });
+
+  it("offers to read the page again when only a part went through", async () => {
+    answer(207, { kind: "partial", message: "Your text is saved." });
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(
+      await screen.findByRole("button", { name: "Read the page again" })
+    ).toBeInTheDocument();
+  });
+
+  it("sends once when pressed twice, and can be tried again", async () => {
+    const fetchMock = answer(502, { kind: "failed", message: "Try again." });
+    draw();
+    const save = screen.getByRole("button", { name: "Save" });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    await screen.findByRole("alert");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(save);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+});

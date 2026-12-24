@@ -24,6 +24,8 @@ import { removed, write } from "./registrations.mjs";
 
 const RECORD = (name) => `apps/api/fastapi/src/${name}/product.json`;
 const NAME = /^[a-z][a-z0-9]{2,17}$/u;
+const DEV_REF = "+refs/heads/dev:refs/remotes/origin/dev";
+const VERSIONS = "apps/api/fastapi/alembic/versions";
 const PWA_ROW = "| `apps/pwa/<app>/AGENTS.md` |";
 
 export function readOptions(argv) {
@@ -46,6 +48,16 @@ export function readOptions(argv) {
     );
   }
   const record = JSON.parse(readFileSync(join(root, RECORD(name)), "utf8"));
+  // The record decides what is deleted, so it is not taken on trust.
+  const known = migrations(root).some(
+    ({ path, revision }) =>
+      path === record.migration && revision === record.revision
+  );
+  if (!known) {
+    throw new UsageError(
+      `${RECORD(name)} names the migration ${record.migration} (${record.revision}), which is not there. Correct it first.`
+    );
+  }
   return {
     ...record,
     name,
@@ -53,6 +65,11 @@ export function readOptions(argv) {
     discard: values.discard,
     generate: !(values.root || values["no-generate"]),
   };
+}
+
+/** Everything that belongs to the product alone. */
+function ownPaths(plan) {
+  return [...backendFolders(plan), `apps/pwa/${plan.name}`, plan.migration];
 }
 
 function git(root, ...args) {
@@ -70,28 +87,38 @@ function assertRemovable(plan) {
     );
   }
   if (git(plan.root, "rev-parse", "--git-dir").status !== 0) return;
-  const known = git(
-    plan.root,
-    "rev-parse",
-    "--verify",
-    "--quiet",
-    "origin/dev"
-  );
-  if (known.status !== 0) {
+  // Only a fresh look says whether it is in dev.
+  if (
+    git(plan.root, "remote", "get-url", "origin").status === 0 &&
+    git(plan.root, "fetch", "--quiet", "origin", DEV_REF).status !== 0
+  ) {
     throw new UsageError(
-      "Run git fetch origin dev first: origin/dev is unknown."
+      "Could not fetch origin/dev, so it is not certain that the product never reached it."
     );
   }
   if (
-    git(plan.root, "cat-file", "-e", `origin/dev:${plan.migration}`).status ===
-    0
+    git(plan.root, "rev-parse", "-q", "--verify", "origin/dev").status !== 0
+  ) {
+    throw new UsageError("There is no origin/dev to compare with.");
+  }
+  const folder = `origin/dev:apps/api/fastapi/src/${plan.name}`;
+  // By revision, not file name: a migration is often dated again before it merges.
+  const found = git(
+    plan.root,
+    ...["grep", "-qF", plan.revision, "origin/dev", "--", VERSIONS]
+  );
+  if (
+    git(plan.root, "cat-file", "-e", folder).status === 0 ||
+    found.status === 0
   ) {
     throw new UsageError(
       `${plan.name} is in dev, so a database may hold its records. See REMOVED_PRODUCTS in apps/api/fastapi/src/module_layers.py.`
     );
   }
-  const own = [...backendFolders(plan), `apps/pwa/${plan.name}`];
-  const open = git(plan.root, "status", "--porcelain", "--", ...own).stdout;
+  const open = git(
+    plan.root,
+    ...["status", "--porcelain", "--", ...ownPaths(plan)]
+  ).stdout;
   if (open.trim() && !plan.discard) {
     throw new UsageError(
       `These are not committed and would be lost:\n${open}Commit them, or add --discard.`
@@ -144,19 +171,22 @@ function withoutApp(plan) {
   return files;
 }
 
-/** Takes the product out. Returns the shared lines a person has to look at. */
+/**
+ * Takes the product out, or changes nothing at all: a shared line that somebody has
+ * edited since stops it before the first write, so it can be run again.
+ */
 export function removeProduct(plan) {
   assertRemovable(plan);
   const { files, changed } = removed(plan, plan.skipped, withoutApp(plan));
+  if (changed.length > 0) {
+    throw new UsageError(
+      `Nothing was removed. These lines were edited since the product was made. Put them back, or take them out by hand and add the word in brackets to "skipped" in ${RECORD(plan.name)}:\n  ${changed.join("\n  ")}`
+    );
+  }
   write(plan.root, files);
-  for (const path of [
-    ...backendFolders(plan),
-    `apps/pwa/${plan.name}`,
-    plan.migration,
-  ]) {
+  for (const path of ownPaths(plan)) {
     rmSync(join(plan.root, path), { force: true, recursive: true });
   }
-  return changed;
 }
 
 /** Tracked files that still say the name, outside the generated ones. */
@@ -169,13 +199,12 @@ function mentions(plan) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   try {
     const plan = readOptions(process.argv.slice(2));
-    const changed = removeProduct(plan);
+    removeProduct(plan);
     console.log(`Took out ${plan.title}.`);
-    if (changed.length > 0) {
-      console.log(
-        `Edited since, so left alone. Take these out by hand, then run the generators:\n  ${changed.join("\n  ")}`
-      );
-    } else if (plan.generate) {
+    console.log(
+      `A local database that ran with it still names its migration, and the API will not start on it. If so: put ${plan.migration} back, run "alembic downgrade -1", and delete it again.`
+    );
+    if (plan.generate) {
       console.log("Rebuilding generated files:");
       await generate(plan);
     }
@@ -185,7 +214,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         `The word "${plan.name}" is still in:\n  ${left.slice(0, 20).join("\n  ")}`
       );
     }
-    if (changed.length > 0) process.exit(1);
   } catch (error) {
     if (error instanceof UsageError) {
       console.error(error.message);

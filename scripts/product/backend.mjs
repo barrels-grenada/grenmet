@@ -210,6 +210,7 @@ def test_the_app_is_a_public_client_nobody_can_join_alone() -> None:
     app = apps.get_app("__NAME__")
     assert app.public_client is True
     assert app.self_signup is False
+    assert app.methods == frozenset()
     assert app.default_role == "__NAME__-member"
 
 
@@ -269,6 +270,9 @@ async def test_everybody_else_is_refused(
         return (await async_client.get(OVERVIEW, headers=headers)).status_code
 
     assert await status({}) == 401
+    for headers in ({}, app_headers(owner, "salesbus")):
+        response = await async_client.get(ORGANISATIONS, headers=headers)
+        assert response.status_code == 401
     # Another app's session, even for the owner.
     assert await status(app_headers(owner, "salesbus", with_it.id)) == 401
     # An outsider does not learn that the organisation exists.

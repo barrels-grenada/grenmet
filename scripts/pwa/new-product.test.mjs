@@ -31,6 +31,8 @@ const TEXT = /\.(?:py|md|json|tsx?|mjs|css)$/u;
 const TAKEN = /already used by .*hr\/register\.py/u;
 const BUILT_ON = /builds on the product's first migration/u;
 const UNCOMMITTED = /not committed/u;
+const EDITED = /Nothing was removed[\s\S]*config\.py \(app-setting\)/u;
+const NOT_THERE = /which is not there/u;
 const IN_DEV = /REMOVED_PRODUCTS/u;
 const NAMED = /trial/iu;
 const NO_PLACE = /found no place for/u;
@@ -56,7 +58,7 @@ const SHARED = [
   ...globSync(
     [
       "apps/web/*/Dockerfile",
-      `${API}/src/{domains,main,module_layers}.py`,
+      `${API}/src/{domains,main,model_registry,module_layers}.py`,
       `${API}/src/{auth,organisations,utils}/*.py`,
       `${API}/src/**/register.py`,
       `${API}/alembic/versions/*.py`,
@@ -121,7 +123,7 @@ test("creates a product, and taking it out restores every file", (t) => {
     }
   }
 
-  assert.deepEqual(removeProduct(removal(root)), []);
+  removeProduct(removal(root));
   assert.deepEqual(contents(root), before);
 });
 
@@ -132,7 +134,7 @@ test("a name and port the platform already reserves stay after removal", (t) => 
   const [, port] = RESERVED_PORT.exec(ports);
   const site = "https://docs.barrels.gd";
   createProduct(plan(root, ["--port", port, "--site", site]));
-  assert.deepEqual(removeProduct(removal(root)), []);
+  removeProduct(removal(root));
   assert.deepEqual(contents(root), before);
 });
 
@@ -147,9 +149,9 @@ test("two products can be taken out in either order", (t) => {
   // Its migration is built on the first product's.
   assert.throws(() => removeProduct(removal(root)), BUILT_ON);
   const zebra = readRemoval(["zebra", "--root", root]);
-  assert.deepEqual(removeProduct(zebra), []);
+  removeProduct(zebra);
   assert.deepEqual(contents(root), first);
-  assert.deepEqual(removeProduct(removal(root)), []);
+  removeProduct(removal(root));
   assert.deepEqual(contents(root), before);
 });
 
@@ -174,14 +176,22 @@ test("refuses a name that is no plain word, or that something already has", (t) 
     "public",
     "salesbus",
     "hr",
+    "check",
+    "flags",
   ]) {
     assert.throws(named(name), UsageError, name);
+  }
+  for (const extra of [
+    ["--site", 'https://x"+print(1)+"y.gd'],
+    ["--title", "Two\nlines"],
+  ]) {
+    assert.throws(() => plan(root, extra), UsageError, extra[0]);
   }
   // HR's parking permits own the `parking.` keys.
   assert.throws(named("parking"), TAKEN);
 });
 
-test("a shared line that was edited since is left alone and named", (t) => {
+test("a shared line that was edited since stops the removal before it writes", (t) => {
   const root = fixture(t);
   createProduct(plan(root));
   const path = join(root, API, "src/auth/config.py");
@@ -190,10 +200,40 @@ test("a shared line that was edited since is left alone and named", (t) => {
     "https://trial.example"
   );
   writeFileSync(path, edited);
-  assert.deepEqual(removeProduct(removal(root)), [
-    `${API}/src/auth/config.py (app-setting)`,
-  ]);
-  assert.equal(readFileSync(path, "utf8"), edited);
+  const before = contents(root);
+  assert.throws(() => removeProduct(removal(root)), EDITED);
+  assert.deepEqual(contents(root), before);
+});
+
+test("a name added after the product's in the same line does not matter", (t) => {
+  const root = fixture(t);
+  const before = contents(root);
+  createProduct(plan(root));
+  for (const [path, from, to] of [
+    ["AGENTS.md", ", trial |", ", trial, later |"],
+    ["docs/ports.md", ", trial.", ", trial, later."],
+  ]) {
+    const file = join(root, path);
+    const source = readFileSync(file, "utf8");
+    assert.ok(source.includes(from), path);
+    // The first in AGENTS.md is the row of API modules.
+    writeFileSync(file, source.replace(from, to));
+  }
+  removeProduct(removal(root));
+  for (const path of ["AGENTS.md", "docs/ports.md"]) {
+    const now = readFileSync(join(root, path), "utf8");
+    const old = Buffer.from(before.get(path), "base64").toString();
+    assert.equal(now.replace(", later", ""), old, path);
+  }
+});
+
+test("the record cannot send the removal to another file", (t) => {
+  const root = fixture(t);
+  createProduct(plan(root));
+  const path = join(root, API, "src/trial/product.json");
+  const record = JSON.parse(readFileSync(path, "utf8"));
+  writeFileSync(path, JSON.stringify({ ...record, migration: "../elsewhere" }));
+  assert.throws(() => removal(root), NOT_THERE);
 });
 
 test("removal keeps uncommitted work and anything that reached dev", (t) => {
@@ -204,13 +244,28 @@ test("removal keeps uncommitted work and anything that reached dev", (t) => {
   git(root, "update-ref", "refs/remotes/origin/dev", "HEAD");
   createProduct(plan(root));
   assert.throws(() => removeProduct(removal(root)), UNCOMMITTED);
+  const { migration } = removal(root);
   git(root, "add", "-A");
   git(root, "commit", "-qm", "product");
   git(root, "update-ref", "refs/remotes/origin/dev", "HEAD");
   assert.throws(() => removeProduct(removal(root, ["--discard"])), IN_DEV);
   assert.ok(existsSync(join(root, API, "src/trial")));
+  // Merged under another date, and with the folder renamed: still the same revision.
+  git(root, "mv", migration, migration.replace("20", "21"));
+  git(root, "mv", `${API}/src/trial`, `${API}/src/trial2`);
+  git(root, "commit", "-qm", "dated again");
+  git(root, "update-ref", "refs/remotes/origin/dev", "HEAD");
+  git(root, "reset", "-q", "--hard", "HEAD~1");
+  assert.throws(() => removeProduct(removal(root)), IN_DEV);
   git(root, "update-ref", "refs/remotes/origin/dev", "HEAD~1");
-  assert.deepEqual(removeProduct(removal(root)), []);
+  // The migration counts as the product's own work too.
+  writeFileSync(
+    join(root, migration),
+    `${readFileSync(join(root, migration), "utf8")}# more\n`
+  );
+  assert.throws(() => removeProduct(removal(root)), UNCOMMITTED);
+  git(root, "checkout", "--", migration);
+  removeProduct(removal(root));
 });
 
 test("a missing place stops the command before it writes", (t) => {

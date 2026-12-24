@@ -20,6 +20,10 @@ PHONE_APPS = (
     "bus",
     "ticketing",
 )
+# Phone apps with no sign-in method of their own: only auth.barrels.gd signs people in.
+FRONT_DOOR_APPS: tuple[str, ...] = (
+    # One key per line.
+)
 CODE = "424242"
 
 
@@ -34,7 +38,12 @@ def base(app: str) -> str:
 
 def test_the_phone_apps_are_the_public_clients():
     registered = {a.key for a in apps.all_apps() if a.public_client}
-    assert registered == set(PHONE_APPS)
+    assert registered == {*PHONE_APPS, *FRONT_DOOR_APPS}
+
+
+def test_an_app_behind_the_front_door_has_no_method_of_its_own():
+    for key in FRONT_DOOR_APPS:
+        assert apps.get_app(key).methods == frozenset(), key
 
 
 @pytest.mark.parametrize("app", PHONE_APPS)

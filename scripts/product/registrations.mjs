@@ -52,6 +52,15 @@ const inLine = (anchor, end) => (source) => {
   return index > start ? index : -1;
 };
 
+/** Where `, word` stands in the line that starts with `anchor`, whatever follows. */
+const wordIn = (anchor, word) => (source) => {
+  const start = lineAt(source, anchor);
+  if (start < 0) return -1;
+  const line = source.slice(start, source.indexOf("\n", start));
+  const found = new RegExp(`, ${word}(?=,|\\.| \\|)`, "u").exec(line);
+  return found ? start + found.index : -1;
+};
+
 /** The host label of the app's address (`https://park.barrels.gd` is `park`). */
 export function hostLabel(site) {
   return new URL(site).hostname.split(".")[0];
@@ -121,15 +130,16 @@ export function blocks(plan) {
       id: "app",
       path: `${API}/src/auth/apps.py`,
       text: `    # ${title}: a phone app, a public client (PKCE, no secret, ADR-0086). No self
-    # sign-up: an administrator gives the ${name}-member role.
-    ${name} = AppDefinition(
+    # sign-up: an administrator gives the ${name}-member role. No sign-in method of its
+    # own: people sign in at auth.barrels.gd, which also checks the current terms.
+    ${name}_app = AppDefinition(
         key="${name}",
         label="${title}",
         url=auth_settings.${setting}.rstrip("/"),
         self_signup=False,
         default_role="${name}-member",
         google_redirect_uri="",
-        methods=frozenset({"email_code"}),
+        methods=frozenset(),
         client_secret="",
         scope="app",
         public_client=True,
@@ -141,7 +151,7 @@ export function blocks(plan) {
     {
       id: "app-list",
       path: `${API}/src/auth/apps.py`,
-      text: `            ${name},\n`,
+      text: `            ${name}_app,\n`,
       at: before("            *sites,"),
     },
     {
@@ -160,7 +170,7 @@ export function blocks(plan) {
       id: "app-pin",
       path: `${API}/tests/auth/test_public_client_email_code_switch.py`,
       text: `    "${name}",\n`,
-      at: before(")", "PHONE_APPS = ("),
+      at: before(")", "FRONT_DOOR_APPS: tuple[str, ...] = ("),
     },
     {
       id: "reserved-name",
@@ -174,6 +184,7 @@ export function blocks(plan) {
       path: "docs/ports.md",
       text: `, ${host}`,
       at: inLine("- **Product and client hosts:**", "."),
+      ours: wordIn("- **Product and client hosts:**", host),
       unless: new RegExp(`^- \\*\\*.*:\\*\\*.* ${host}[,.]`, "mu"),
     },
     {
@@ -198,6 +209,7 @@ export function blocks(plan) {
       path: "AGENTS.md",
       text: `, ${name}`,
       at: inLine("| `apps/api/fastapi/src/<domain>/AGENTS.md` |", " |"),
+      ours: wordIn("| `apps/api/fastapi/src/<domain>/AGENTS.md` |", name),
     },
     {
       id: "readme",
@@ -291,7 +303,8 @@ function find(source, block) {
     index = source.indexOf(block.text, index + 1);
   }
   // Later products may have moved the place; a single occurrence is still ours.
-  return count === 1 && block.text.includes("\n") ? only : -1;
+  if (count === 1 && block.text.includes("\n")) return only;
+  return block.ours ? block.ours(source) : -1;
 }
 
 export function write(root, files) {

@@ -4,6 +4,7 @@ Pure, reads typed METAR text only. Reuses the token patterns of ``metar.py`` (th
 register's own METAR check), so a group is read the same way in both places.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Literal
 
@@ -23,7 +24,8 @@ FEET_PER_HUNDRED = 100
 #   IFR   ceiling 500 to below 1000 ft  and/or visibility 1 to below 3 SM
 #   MVFR  ceiling 1000 to 3000 ft       and/or visibility 3 to 5 SM (inclusive)
 #   VFR   ceiling above 3000 ft         and     visibility above 5 SM
-# The worse of the two decides. The metric report is compared in statute miles.
+# The worse of the two decides. A ceiling that is not known can only make it worse, so
+# IFR and LIFR stand (IFR is then IFR or worse), and VFR and MVFR are not given. The metric report is compared in statute miles.
 LIFR_CEILING_FT = 500
 IFR_CEILING_FT = 1000
 MVFR_CEILING_FT = 3000
@@ -39,9 +41,23 @@ class DecodedMetar:
     wind_speed_kt: int | None = None
     wind_gust_kt: int | None = None
     visibility_m: int | None = None
-    #: Lowest BKN/OVC base or vertical visibility; None when the sky has no ceiling.
+    #: Lowest BKN/OVC base or vertical visibility that is stated; None without one.
     ceiling_ft: int | None = None
+    #: The ceiling can be lower than ``ceiling_ft``, or present where that is None: a
+    #: height or amount was not observed, or the report says nothing about the cloud.
+    ceiling_unknown: bool = False
     flight_category: FlightCategory | None = None
+
+
+_NO_CEILING = frozenset({"CAVOK", "NSC", "NCD", "SKC", "CLR"})
+# Cloud that can be a ceiling but does not say how high: BKN///, VV///, a layer whose
+# amount was not observed (///015, //////CB), or a BKN, OVC or VV that cannot be read
+# (BKN0I5, VV02; VV needs a digit or slash, VVTS is an aerodrome). Other elements that
+# were not observed have slashes too and are not cloud: a visibility (////), a
+# temperature (///21, /////) and a wind (/////KT, ///15KT).
+_UNKNOWN_CEILING = re.compile(
+    r"^(?:BKN|OVC|VV.*[\d/]|///(?:\d{3}|///|(?:CB|TCU)?$))(?!.*(?:KTS?|MPS)$)"
+)
 
 
 def _rank(value: float, limits: tuple[float, float, float]) -> int:
@@ -60,9 +76,15 @@ _VISIBILITY_LIMITS = (LIFR_VISIBILITY_SM, IFR_VISIBILITY_SM, MVFR_VISIBILITY_SM)
 
 
 def flight_category(
-    *, visibility_m: float | None, ceiling_ft: float | None
+    *,
+    visibility_m: float | None,
+    ceiling_ft: float | None,
+    ceiling_unknown: bool = False,
 ) -> FlightCategory | None:
     """The category of a visibility and a ceiling (None: the sky has no ceiling).
+
+    With ``ceiling_unknown`` the ceiling can be lower than stated: IFR then means IFR
+    or worse, and VFR and MVFR, which would claim too much, are None.
 
     None when the visibility is not known: a METAR always states it, so a report
     without one is not given a category."""
@@ -71,6 +93,8 @@ def flight_category(
     rank = _rank(visibility_m / METRES_PER_STATUTE_MILE, _VISIBILITY_LIMITS)
     if ceiling_ft is not None:
         rank = min(rank, _rank(ceiling_ft, _CEILING_LIMITS))
+    if ceiling_unknown and rank > _CATEGORIES.index("IFR"):
+        return None
     return _CATEGORIES[rank]
 
 
@@ -89,6 +113,7 @@ def decode(metar_text: str) -> DecodedMetar:
     gust: int | None = None
     visibility: int | None = None
     heights: list[int] = []
+    sky_stated = ceiling_unknown = False
     for token in main_groups(metar_text):
         if wind := _WIND.match(token):
             raw_direction, raw_speed, raw_gust = wind.groups()
@@ -98,17 +123,25 @@ def decode(metar_text: str) -> DecodedMetar:
             direction = None if variable else int(raw_direction)
             speed = _possible_knots(raw_speed)
             gust = _possible_knots(raw_gust)
-        elif token == "CAVOK":
-            visibility = CAVOK_VISIBILITY_M
+        elif token in _NO_CEILING:
+            sky_stated = True
+            if token == "CAVOK":
+                visibility = CAVOK_VISIBILITY_M
         elif visibility is None and (seen := _VISIBILITY.match(token)):
             visibility = int(seen[1])
-        elif layer := _LAYER.match(token):
-            amount, base, _ = layer.groups()
-            if amount in ("BKN", "OVC") and base != "///":
-                heights.append(int(base) * FEET_PER_HUNDRED)
-        elif (vertical := _VERTICAL.match(token)) and vertical.group(1) != "///":
-            heights.append(int(vertical.group(1)) * FEET_PER_HUNDRED)
+        elif (layer := _LAYER.match(token)) and (
+            layer[1] in ("FEW", "SCT") or layer[2] != "///"
+        ):
+            sky_stated = True
+            if layer[1] in ("BKN", "OVC"):
+                heights.append(int(layer[2]) * FEET_PER_HUNDRED)
+        elif (vertical := _VERTICAL.match(token)) and vertical[1] != "///":
+            sky_stated = True
+            heights.append(int(vertical[1]) * FEET_PER_HUNDRED)
+        elif _UNKNOWN_CEILING.match(token):
+            ceiling_unknown = True
     ceiling = min(heights, default=None)
+    ceiling_unknown = ceiling_unknown or not sky_stated
     return DecodedMetar(
         wind_direction_deg=direction,
         wind_variable=variable,
@@ -116,5 +149,10 @@ def decode(metar_text: str) -> DecodedMetar:
         wind_gust_kt=gust,
         visibility_m=visibility,
         ceiling_ft=ceiling,
-        flight_category=flight_category(visibility_m=visibility, ceiling_ft=ceiling),
+        ceiling_unknown=ceiling_unknown,
+        flight_category=flight_category(
+            visibility_m=visibility,
+            ceiling_ft=ceiling,
+            ceiling_unknown=ceiling_unknown,
+        ),
     )

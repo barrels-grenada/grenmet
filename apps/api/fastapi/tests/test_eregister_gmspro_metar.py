@@ -196,3 +196,21 @@ async def test_reads_a_synop_entrys_typed_metar_and_skips_a_corrected_original(
     assert metar["visibility_m"] == 3000
     assert metar["ceiling_ft"] == 400
     assert metar["flight_category"] == "LIFR"
+
+
+async def test_an_unobserved_ceiling_is_not_sent_as_no_ceiling(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, register: AsyncSession
+) -> None:
+    headers = await _headers(db_async)
+    seen = []
+    for minutes_ago, cloud in ((30, "BKN///"), (20, "NSC"), (10, "BKN025")):
+        await _put(
+            register,
+            minutes_ago=minutes_ago,
+            metar=f"METAR TGPY 191200Z 09008KT 9999 {cloud} 28/24 Q1011=",
+        )
+        metar = (await async_client.get(URL, headers=headers)).json()["metar"]
+        seen.append(
+            (metar["ceiling_ft"], metar["ceiling_unknown"], metar["flight_category"])
+        )
+    assert seen == [(None, True, None), (None, False, "VFR"), (2500, False, "MVFR")]

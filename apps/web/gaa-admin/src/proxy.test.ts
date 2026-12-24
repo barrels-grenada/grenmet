@@ -171,6 +171,19 @@ describe("address headers on the rewrites to FastAPI", () => {
   );
 });
 
+describe("staff documentation", () => {
+  it.each(["/docs", "/docs/pre-season/general"])(
+    "sends a signed-out visitor of %s to sign-in and back",
+    (path) => {
+      expect(runsProxyOn(path)).toBe(true);
+      const response = proxy(new NextRequest(`https://admin.test${path}`));
+      expect(response.headers.get("location")).toBe(
+        `https://admin.test/signin?returnTo=${encodeURIComponent(path)}`
+      );
+    }
+  );
+});
+
 describe("single sign-on routes", () => {
   it("lets the start and callback routes through without a session", () => {
     for (const path of ["/auth/start", "/auth/callback"]) {

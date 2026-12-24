@@ -118,9 +118,8 @@ dispatch endpoint. Its cron is set in two places that differ today:
 | Live before that, since 11 Dec 2026 | `17 13 * * *` and `17 21 * * *` | 09:17 and 17:17 in Grenada, every day |
 | `infra/workers/promote-trigger/wrangler.jsonc`, not deployed yet | `17,48 12-21 * * MON-FRI` | :17 and :48, 08:00 through 17:59 in Grenada, weekdays |
 
-**A deploy of the Worker replaces the live cron with the one in the file.** Change
-the file to the live times before the next deploy, or the night and weekend cuts
-stop. Every three hours, not every hour, because each staging update can also build
+**A deploy of the Worker replaces the live cron with the one in the file**, and the
+night and weekend cuts would stop. Follow the steps before a deploy, below. Every three hours, not every hour, because each staging update can also build
 about 11 Cloudflare Pages sites, and Pages limits the builds in a month. To go back to the old times, set the two older crons on the Worker again
 (Cloudflare, Workers, `promote-trigger`, Settings, Triggers).
 
@@ -135,9 +134,20 @@ What the code in the repository does at each time, once deployed:
   `contents: read`, `actions: read` and `issues: write`. It reads both
   promotion switches from `vars` and skips disabled or held promotions.
 
-**After the merge and the next release to `main`, the owner's only step is
-to deploy the Worker.** Run `pnpm exec wrangler deploy` from
-`infra/workers/promote-trigger/`. Keep the existing token and its Actions
+**Do not deploy the Worker until the repository matches the live times.** CI never
+deploys it, so the live cron stays as it is until someone does. Before a deploy:
+
+1. In one pull request, set the crons in `wrangler.jsonc` to `17 */3 * * *` plus the
+   :48 check times, change the pinned cron in
+   `scripts/guardrails/staging-promotion.test.mjs`, and make
+   `scripts/ops/staging-promotion-check.mjs` expect a start every three hours. Today
+   that check expects one every weekday hour. Once it is on `main`, it can report a
+   missed start in the hours between two cuts, whether or not the Worker is deployed.
+2. Wait until that change and `staging-promotion-check.yml` are on `main`.
+3. Run `pnpm exec wrangler deploy` from `infra/workers/promote-trigger/`, then compare
+   the Worker's triggers in Cloudflare with the file.
+
+Keep the existing token and its Actions
 read and write permission. No Variables or Issues permission is needed on
 that token. GitHub can dispatch a workflow only once its file is on `main`.
 If deployed early, the :48 dispatch fails visibly in Cloudflare and does

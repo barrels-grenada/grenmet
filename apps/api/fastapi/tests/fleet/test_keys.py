@@ -1,6 +1,8 @@
 import asyncio
 import uuid
+from typing import Any
 
+import pytest
 from sqlalchemy import select
 
 from src.fleet.models import Key
@@ -149,7 +151,11 @@ async def test_holders_loss_and_retirement(w: World) -> None:
     await w.call(path + "/retire", {"reason": "End"}, code=409)
     await w.call(path + "/lost", phone(), code=422)
     for action in ("lost", "found"):
-        data = await w.loan(path, reason="Missing.") if action == "lost" else phone()
+        data = (
+            await w.loan(path, reason="Missing.")
+            if action == "lost"
+            else await w.loan(path)
+        )
         result = await w.call(path + "/" + action, data)
         assert result == await w.call(path + "/" + action, data)
     await w.call(path + "/retire", {"reason": "End"})
@@ -161,13 +167,13 @@ async def test_competing_officers_cannot_overwrite_a_handover(w: World) -> None:
     path = await w.key()
     await w.call(path + "/sign-out", phone(**GUEST))
     await w.db.scalar(select(Key).where(Key.organisation_id == w.org).with_for_update())
-    loan_id = (await w.call(path))["loan_id"]
+    custody_id = (await w.call(path))["custody_id"]
     pending = asyncio.gather(
         *(
             w.client.post(
                 API + path + "/hand-over",
                 headers=headers_for(user, w.org),
-                json=phone(loan_id=loan_id, holder_user_id=str(user.id)),
+                json=phone(custody_id=custody_id, holder_user_id=str(user.id)),
             )
             for user in (w.owner, w.manager)
         )
@@ -209,22 +215,20 @@ async def test_stale_loan_commands(w: World) -> None:
 
     await lend_and_offer()
     seen = await w.call(path)
-    old, offer = seen["loan_id"], {"offer_id": seen["offer_id"]}
-    held = {"custody_id": seen["custody_id"]}
+    old = {"custody_id": seen["custody_id"]}
+    offer = {"loan_id": seen["loan_id"], "offer_id": seen["offer_id"]}
     await w.call(path + "/take-back", await w.custody(path))
     await lend_and_offer()
-    assert old != (await w.call(path))["loan_id"]
+    assert seen["loan_id"] != (await w.call(path))["loan_id"]
     for action, actor, fields in (
-        ("take-back", w.owner, held),
-        ("lost", w.owner, {"reason": "Missing."}),
-        ("hand-over", w.owner, GUEST),
+        ("take-back", w.owner, old | {"loan_id": seen["loan_id"]}),
+        ("lost", w.owner, old | {"reason": "Missing."}),
+        ("hand-over", w.owner, old | GUEST),
         ("withdraw", w.driver, offer),
         ("accept", w.manager, offer),
         ("decline", w.manager, offer),
     ):
-        await w.call(
-            path + "/" + action, phone(loan_id=old, **fields), by=actor, code=409
-        )
+        await w.call(path + "/" + action, phone(**fields), by=actor, code=409)
     assert (await w.call(path))["offered_to"] == str(w.manager.id)
     assert (await w.call(path + "/history"))["count"] == 5
 
@@ -234,7 +238,62 @@ async def test_lost_in_store_and_unchanged_key(w: World) -> None:
     for patch in ({}, {"opens": KEY["opens"]}, {"note": None}):
         await w.call(path, patch, method="PATCH")
     assert (await w.call(path + "/history"))["count"] == 0
-    await w.call(path + "/lost", phone(loan_id=None, reason="Missing."))
-    await w.call(path + "/found", phone())
+    await w.call(path + "/lost", phone(custody_id=None, reason="Missing."))
+    await w.call(path + "/found", await w.loan(path))
+    # Back in storage it has no holder, so the page shows no move.
+    assert (await w.call(path))["custody_id"] is None
+    await w.call(path + "/lost", phone(custody_id=None, reason="Missing."))
+    await w.call(path + "/found", await w.loan(path))
     await w.call(path + "/sign-out", phone(**GUEST))
-    await w.call(path + "/lost", phone(loan_id=None, reason="Missing."), code=409)
+    await w.call(path + "/lost", phone(custody_id=None, reason="Missing."), code=409)
+
+
+@pytest.mark.parametrize(
+    ("step", "fields"),
+    [("lost", {"reason": "Missing."}), ("hand-over", GUEST)],
+)
+async def test_a_late_step_does_not_undo_a_newer_handover(
+    w: World, step: str, fields: dict[str, Any]
+) -> None:
+    """A handover keeps the loan, so the loan cannot tell the two holders apart."""
+    path = await w.key()
+    await w.call(path + "/sign-out", phone(holder_user_id=str(w.driver.id)))
+    late = await w.loan(path, **fields)
+    loan = (await w.call(path))["loan_id"]
+    await w.call(
+        path + "/hand-over", await w.loan(path, holder_user_id=str(w.manager.id))
+    )
+    refused = await w.call(path + "/" + step, late, code=409)
+    assert refused["detail"] == "This key changed hands meanwhile. Open the key again."
+    row = await w.call(path)
+    assert (row["holder_user_id"], row["loan_id"]) == (str(w.manager.id), loan)
+    await w.call(path + "/" + step, await w.loan(path, **fields))
+
+
+async def test_a_late_found_does_not_end_a_newer_loss(w: World) -> None:
+    path = await w.key()
+    await w.call(path + "/lost", await w.loan(path, reason="First."))
+    late = await w.loan(path)
+    await w.call(path + "/found", await w.loan(path))
+    await w.call(path + "/lost", await w.loan(path, reason="Second."))
+    await w.call(path + "/found", late, code=409)
+    assert (await w.call(path))["status"] == "lost"
+    await w.call(path + "/found", phone(), code=422)
+    await w.call(path + "/found", await w.loan(path))
+    assert (await w.call(path))["status"] == "in"
+
+
+async def test_a_key_changed_by_somebody_else_meanwhile(w: World) -> None:
+    path = await w.key()
+    opened = {"note": None, "opens": KEY["opens"]}
+    await w.call(path, {"note": "Spare", "seen": opened}, method="PATCH")
+    late = await w.call(
+        path, {"note": "Mine", "seen": opened}, method="PATCH", code=409
+    )
+    assert "changed the note" in late["detail"]
+    await w.call(path, {"opens": "Gate 2", "seen": opened}, method="PATCH")
+    # Whoever may not read what it opens replaces it, whatever stands there.
+    blind = {"opens": "Gate 3", "seen": {"opens": None}}
+    await w.call(path, blind, method="PATCH")
+    key = await w.db.get_one(Key, uuid.UUID(path.split("/")[-1]))
+    assert (key.note, key.opens) == ("Spare", "Gate 3")

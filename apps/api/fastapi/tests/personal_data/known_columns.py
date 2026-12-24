@@ -251,6 +251,7 @@ KNOWN_COLUMNS: tuple[str, ...] = (
     "organisation_position.notes",
     "organisation_position.title",
     "page_feedback.comment",
+    "passes.conditions.text",
     "passes.visitor_pass.escort",
     "passes.visitor_pass.host",
     "passes.visitor_pass.visitor",

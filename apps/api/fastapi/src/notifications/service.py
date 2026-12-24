@@ -91,8 +91,8 @@ def _effective(
         # notify() emails urgent and email_mutable=False events whatever was saved (#4246).
         email_enabled=row.email_enabled or event.urgent or not event.email_mutable,
         roles=roles,
-        title=row.title_template or event.title,
-        body=row.body_template or event.body,
+        title=event.title if event.fixed_text else row.title_template or event.title,
+        body=event.body if event.fixed_text else row.body_template or event.body,
         params={**event.default_params, **(row.params or {})},
     )
 
@@ -965,6 +965,11 @@ async def update_setting(
         raise SnoozeRefused(
             f"'{event.label}' is urgent and cannot be turned off", SNOOZE_URGENT
         )
+    if event.fixed_text and (
+        (payload.title_template or event.title) != event.title
+        or (payload.body_template or event.body) != event.body
+    ):
+        raise AppException(f"The text of '{event.label}' cannot be changed", 400)
     for template in (payload.title_template, payload.body_template):
         if template:
             error = events.validate_template(template, event.variables)

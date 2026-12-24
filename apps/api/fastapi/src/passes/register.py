@@ -27,7 +27,7 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "passes.levels.save",
-            "Save an access level",
+            "Save access levels and publish the conditions",
             binding="organisation",
             entitlement="passes",
             grant_only=True,

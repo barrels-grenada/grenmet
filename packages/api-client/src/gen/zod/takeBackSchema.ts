@@ -24,11 +24,12 @@ export const takeBackSchema = z.strictObject({
     .union([z.string().max(2000).regex(/\S/), z.null().nullable()])
     .optional(),
   /**
+   * Custody Id
+   * As the key showed it. After any later move of the key the answer is 409.
+   */
+  custody_id: z.uuid(),
+  /**
    * Loan Id
    */
   loan_id: z.uuid(),
-  /**
-   * Custody Id
-   */
-  custody_id: z.uuid(),
 });

@@ -20,5 +20,5 @@ export type HandOver = {
   /**
    * @description Required for a direct handover at the desk.
    */
-  loan_id?: string | null;
+  custody_id?: string | null;
 };

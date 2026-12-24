@@ -3771,6 +3771,7 @@ export { budgetCancelSchema } from "./budgetCancelSchema.js";
 export { budgetCurrencySchema } from "./budgetCurrencySchema.js";
 export { budgetDecisionKindSchema } from "./budgetDecisionKindSchema.js";
 export { budgetDecisionPublicSchema } from "./budgetDecisionPublicSchema.js";
+export { budgetDeputyPersonSchema } from "./budgetDeputyPersonSchema.js";
 export { budgetDeputyPublicSchema } from "./budgetDeputyPublicSchema.js";
 export { budgetDeputySetSchema } from "./budgetDeputySetSchema.js";
 export { budgetNoteSchema } from "./budgetNoteSchema.js";
@@ -5525,6 +5526,7 @@ export { cloudAmountSchema } from "./cloudAmountSchema.js";
 export { cloudLayerSchema } from "./cloudLayerSchema.js";
 export { cloudTypeSchema } from "./cloudTypeSchema.js";
 export { coldStorageDetailsSchema } from "./coldStorageDetailsSchema.js";
+export { colleagueSchema } from "./colleagueSchema.js";
 export {
   commerceListMyOrganisationsErrorSchema,
   commerceListMyOrganisationsResponseSchema,
@@ -6164,6 +6166,7 @@ export { criterionResultsSchema } from "./criterionResultsSchema.js";
 export { criterionSchema } from "./criterionSchema.js";
 export { currencySchema } from "./currencySchema.js";
 export { currentOrganisationPublicSchema } from "./currentOrganisationPublicSchema.js";
+export { custodySchema } from "./custodySchema.js";
 export { customerCreateSchema } from "./customerCreateSchema.js";
 export { customerListPublicSchema } from "./customerListPublicSchema.js";
 export { customerPublicSchema } from "./customerPublicSchema.js";
@@ -8066,6 +8069,18 @@ export {
   fleetGetKeyStatus422Schema,
 } from "./fleetGetKeySchema.js";
 export {
+  fleetGetMeErrorSchema,
+  fleetGetMeHeadersSchema,
+  fleetGetMeHeaderXBarrelsOrganisationSchema,
+  fleetGetMeResponseSchema,
+  fleetGetMeStatus200Schema,
+  fleetGetMeStatus400Schema,
+  fleetGetMeStatus401Schema,
+  fleetGetMeStatus403Schema,
+  fleetGetMeStatus404Schema,
+  fleetGetMeStatus422Schema,
+} from "./fleetGetMeSchema.js";
+export {
   fleetGetVehicleErrorSchema,
   fleetGetVehicleHeadersSchema,
   fleetGetVehicleHeaderXBarrelsOrganisationSchema,
@@ -8130,6 +8145,21 @@ export {
   fleetListChecksStatus422Schema,
 } from "./fleetListChecksSchema.js";
 export {
+  fleetListColleaguesErrorSchema,
+  fleetListColleaguesHeadersSchema,
+  fleetListColleaguesHeaderXBarrelsOrganisationSchema,
+  fleetListColleaguesQueryPageSchema,
+  fleetListColleaguesQuerySchema,
+  fleetListColleaguesQuerySizeSchema,
+  fleetListColleaguesResponseSchema,
+  fleetListColleaguesStatus200Schema,
+  fleetListColleaguesStatus400Schema,
+  fleetListColleaguesStatus401Schema,
+  fleetListColleaguesStatus403Schema,
+  fleetListColleaguesStatus404Schema,
+  fleetListColleaguesStatus422Schema,
+} from "./fleetListColleaguesSchema.js";
+export {
   fleetListDefectsErrorSchema,
   fleetListDefectsHeadersSchema,
   fleetListDefectsHeaderXBarrelsOrganisationSchema,
@@ -8186,6 +8216,7 @@ export {
   fleetListVehiclesStatus404Schema,
   fleetListVehiclesStatus422Schema,
 } from "./fleetListVehiclesSchema.js";
+export { fleetMeSchema } from "./fleetMeSchema.js";
 export {
   fleetMyKeysErrorSchema,
   fleetMyKeysHeadersSchema,
@@ -12813,8 +12844,8 @@ export { keyCreateSchema } from "./keyCreateSchema.js";
 export { keyEventPublicPropertiesActionEnumSchema } from "./keyEventPublicPropertiesActionEnumSchema.js";
 export { keyEventPublicSchema } from "./keyEventPublicSchema.js";
 export { keyPublicSchema } from "./keyPublicSchema.js";
+export { keySeenSchema } from "./keySeenSchema.js";
 export { keyStatusSchema } from "./keyStatusSchema.js";
-export { keyStepSchema } from "./keyStepSchema.js";
 export { kindSchema } from "./kindSchema.js";
 export { lateOpeningDetailsSchema } from "./lateOpeningDetailsSchema.js";
 export { leavePublicSchema } from "./leavePublicSchema.js";
@@ -14538,12 +14569,14 @@ export { paginatedResponseAdminRoleHolderSchema } from "./paginatedResponseAdmin
 export { paginatedResponseAdminRolePublicSchema } from "./paginatedResponseAdminRolePublicSchema.js";
 export { paginatedResponseAuditEntryPublicSchema } from "./paginatedResponseAuditEntryPublicSchema.js";
 export { paginatedResponseCheckPublicSchema } from "./paginatedResponseCheckPublicSchema.js";
+export { paginatedResponseColleagueSchema } from "./paginatedResponseColleagueSchema.js";
 export { paginatedResponseDefectPublicSchema } from "./paginatedResponseDefectPublicSchema.js";
 export { paginatedResponseKeyEventPublicSchema } from "./paginatedResponseKeyEventPublicSchema.js";
 export { paginatedResponseKeyPublicSchema } from "./paginatedResponseKeyPublicSchema.js";
 export { paginatedResponseNotificationPublicSchema } from "./paginatedResponseNotificationPublicSchema.js";
 export { paginatedResponseOrgAttendeeSchema } from "./paginatedResponseOrgAttendeeSchema.js";
 export { paginatedResponseOrgOrderRowSchema } from "./paginatedResponseOrgOrderRowSchema.js";
+export { paginatedResponsePassColleagueSchema } from "./paginatedResponsePassColleagueSchema.js";
 export { paginatedResponsePermissionPublicSchema } from "./paginatedResponsePermissionPublicSchema.js";
 export { paginatedResponsePricePublicSchema } from "./paginatedResponsePricePublicSchema.js";
 export { paginatedResponseProductPublicSchema } from "./paginatedResponseProductPublicSchema.js";
@@ -14579,6 +14612,10 @@ export { passActionSchema } from "./passActionSchema.js";
 export { passApplicationSchema } from "./passApplicationSchema.js";
 export { passApprovalSchema } from "./passApprovalSchema.js";
 export { passCheckPublicSchema } from "./passCheckPublicSchema.js";
+export { passColleagueSchema } from "./passColleagueSchema.js";
+export { passConditionsCurrentSchema } from "./passConditionsCurrentSchema.js";
+export { passConditionsInputSchema } from "./passConditionsInputSchema.js";
+export { passConditionsPublicSchema } from "./passConditionsPublicSchema.js";
 export {
   passesApproveBodySchema,
   passesApproveErrorSchema,
@@ -14625,6 +14662,18 @@ export {
   passesExportOwnStatus422Schema,
 } from "./passesExportOwnSchema.js";
 export {
+  passesGetMeErrorSchema,
+  passesGetMeHeadersSchema,
+  passesGetMeHeaderXBarrelsOrganisationSchema,
+  passesGetMeResponseSchema,
+  passesGetMeStatus200Schema,
+  passesGetMeStatus400Schema,
+  passesGetMeStatus401Schema,
+  passesGetMeStatus403Schema,
+  passesGetMeStatus404Schema,
+  passesGetMeStatus422Schema,
+} from "./passesGetMeSchema.js";
+export {
   passesIssueBodySchema,
   passesIssueErrorSchema,
   passesIssueHeadersSchema,
@@ -14655,6 +14704,21 @@ export {
   passesIssueVisitorStatus422Schema,
 } from "./passesIssueVisitorSchema.js";
 export {
+  passesListColleaguesErrorSchema,
+  passesListColleaguesHeadersSchema,
+  passesListColleaguesHeaderXBarrelsOrganisationSchema,
+  passesListColleaguesQueryPageSchema,
+  passesListColleaguesQuerySchema,
+  passesListColleaguesQuerySizeSchema,
+  passesListColleaguesResponseSchema,
+  passesListColleaguesStatus200Schema,
+  passesListColleaguesStatus400Schema,
+  passesListColleaguesStatus401Schema,
+  passesListColleaguesStatus403Schema,
+  passesListColleaguesStatus404Schema,
+  passesListColleaguesStatus422Schema,
+} from "./passesListColleaguesSchema.js";
+export {
   passesListLevelsErrorSchema,
   passesListLevelsHeadersSchema,
   passesListLevelsHeaderXBarrelsOrganisationSchema,
@@ -14683,6 +14747,20 @@ export {
   passesListVisitorsStatus422Schema,
 } from "./passesListVisitorsSchema.js";
 export {
+  passesPublishConditionsBodySchema,
+  passesPublishConditionsErrorSchema,
+  passesPublishConditionsHeadersSchema,
+  passesPublishConditionsHeaderXBarrelsOrganisationSchema,
+  passesPublishConditionsResponseSchema,
+  passesPublishConditionsStatus201Schema,
+  passesPublishConditionsStatus400Schema,
+  passesPublishConditionsStatus401Schema,
+  passesPublishConditionsStatus403Schema,
+  passesPublishConditionsStatus404Schema,
+  passesPublishConditionsStatus409Schema,
+  passesPublishConditionsStatus422Schema,
+} from "./passesPublishConditionsSchema.js";
+export {
   passesReadApplicationErrorSchema,
   passesReadApplicationHeadersSchema,
   passesReadApplicationHeaderXBarrelsOrganisationSchema,
@@ -14696,6 +14774,18 @@ export {
   passesReadApplicationStatus404Schema,
   passesReadApplicationStatus422Schema,
 } from "./passesReadApplicationSchema.js";
+export {
+  passesReadConditionsErrorSchema,
+  passesReadConditionsHeadersSchema,
+  passesReadConditionsHeaderXBarrelsOrganisationSchema,
+  passesReadConditionsResponseSchema,
+  passesReadConditionsStatus200Schema,
+  passesReadConditionsStatus400Schema,
+  passesReadConditionsStatus401Schema,
+  passesReadConditionsStatus403Schema,
+  passesReadConditionsStatus404Schema,
+  passesReadConditionsStatus422Schema,
+} from "./passesReadConditionsSchema.js";
 export {
   passesRefuseBodySchema,
   passesRefuseErrorSchema,
@@ -14861,6 +14951,8 @@ export { passkeyRegisterVerifySchema } from "./passkeyRegisterVerifySchema.js";
 export { passkeyRenameSchema } from "./passkeyRenameSchema.js";
 export { passkeySignInVerifySchema } from "./passkeySignInVerifySchema.js";
 export { passLevelInputSchema } from "./passLevelInputSchema.js";
+export { passLevelSaveSchema } from "./passLevelSaveSchema.js";
+export { passMeSchema } from "./passMeSchema.js";
 export { passNumberSchema } from "./passNumberSchema.js";
 export { passportStopPublicSchema } from "./passportStopPublicSchema.js";
 export { passportTrailPublicSchema } from "./passportTrailPublicSchema.js";
@@ -15487,6 +15579,7 @@ export { registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema } from ".
 export { registerObservationReadPropertiesStateEnumSchema } from "./registerObservationReadPropertiesStateEnumSchema.js";
 export { registerObservationReadSchema } from "./registerObservationReadSchema.js";
 export { releaseSchema } from "./releaseSchema.js";
+export { releaseStopSchema } from "./releaseStopSchema.js";
 export { repairSchema } from "./repairSchema.js";
 export { reportContactSchema } from "./reportContactSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./reportCreatePropertiesSubjectTypeEnumSchema.js";
@@ -16896,6 +16989,8 @@ export {
 export {
   storesCreateBudgetRequestBodySchema,
   storesCreateBudgetRequestErrorSchema,
+  storesCreateBudgetRequestHeaderIdempotencyKeySchema,
+  storesCreateBudgetRequestHeadersSchema,
   storesCreateBudgetRequestResponseSchema,
   storesCreateBudgetRequestStatus201Schema,
   storesCreateBudgetRequestStatus400Schema,
@@ -17042,6 +17137,14 @@ export {
   storesListLocationsStatus403Schema,
   storesListLocationsStatus422Schema,
 } from "./storesListLocationsSchema.js";
+export {
+  storesListPossibleBudgetDeputiesErrorSchema,
+  storesListPossibleBudgetDeputiesResponseSchema,
+  storesListPossibleBudgetDeputiesStatus200Schema,
+  storesListPossibleBudgetDeputiesStatus401Schema,
+  storesListPossibleBudgetDeputiesStatus403Schema,
+  storesListPossibleBudgetDeputiesStatus422Schema,
+} from "./storesListPossibleBudgetDeputiesSchema.js";
 export {
   storesListRequisitionsErrorSchema,
   storesListRequisitionsQueryDepartmentIdSchema,
@@ -17514,6 +17617,7 @@ export {
 export {
   tenanciesCreateLeaseBodySchema,
   tenanciesCreateLeaseErrorSchema,
+  tenanciesCreateLeaseHeaderIdempotencyKeySchema,
   tenanciesCreateLeaseHeadersSchema,
   tenanciesCreateLeaseHeaderXBarrelsOrganisationSchema,
   tenanciesCreateLeaseResponseSchema,
@@ -17640,6 +17744,18 @@ export {
   tenanciesGetLeaseStatus422Schema,
 } from "./tenanciesGetLeaseSchema.js";
 export {
+  tenanciesGetMeErrorSchema,
+  tenanciesGetMeHeadersSchema,
+  tenanciesGetMeHeaderXBarrelsOrganisationSchema,
+  tenanciesGetMeResponseSchema,
+  tenanciesGetMeStatus200Schema,
+  tenanciesGetMeStatus400Schema,
+  tenanciesGetMeStatus401Schema,
+  tenanciesGetMeStatus403Schema,
+  tenanciesGetMeStatus404Schema,
+  tenanciesGetMeStatus422Schema,
+} from "./tenanciesGetMeSchema.js";
+export {
   tenanciesGiveNoticeLeaseErrorSchema,
   tenanciesGiveNoticeLeaseHeadersSchema,
   tenanciesGiveNoticeLeaseHeaderXBarrelsOrganisationSchema,
@@ -17657,6 +17773,7 @@ export {
 export {
   tenanciesIssueItemBodySchema,
   tenanciesIssueItemErrorSchema,
+  tenanciesIssueItemHeaderIdempotencyKeySchema,
   tenanciesIssueItemHeadersSchema,
   tenanciesIssueItemHeaderXBarrelsOrganisationSchema,
   tenanciesIssueItemResponseSchema,
@@ -17926,6 +18043,7 @@ export { tenancyItemCreateSchema } from "./tenancyItemCreateSchema.js";
 export { tenancyItemKindSchema } from "./tenancyItemKindSchema.js";
 export { tenancyItemPublicSchema } from "./tenancyItemPublicSchema.js";
 export { tenancyListingSchema } from "./tenancyListingSchema.js";
+export { tenancyMeSchema } from "./tenancyMeSchema.js";
 export { tenancyObservationSchema } from "./tenancyObservationSchema.js";
 export { tenancyPersonExportSchema } from "./tenancyPersonExportSchema.js";
 export { tenancyPersonLookupSchema } from "./tenancyPersonLookupSchema.js";
@@ -17938,10 +18056,12 @@ export { tenancyTemplateLineSchema } from "./tenancyTemplateLineSchema.js";
 export { tenancyTemplatePublicSchema } from "./tenancyTemplatePublicSchema.js";
 export { tenancyTenantInputSchema } from "./tenancyTenantInputSchema.js";
 export { tenancyTenantPublicSchema } from "./tenancyTenantPublicSchema.js";
+export { tenancyTenantUpdateSchema } from "./tenancyTenantUpdateSchema.js";
 export { tenancyUnitInputSchema } from "./tenancyUnitInputSchema.js";
 export { tenancyUnitKindSchema } from "./tenancyUnitKindSchema.js";
 export { tenancyUnitListingSchema } from "./tenancyUnitListingSchema.js";
 export { tenancyUnitPublicSchema } from "./tenancyUnitPublicSchema.js";
+export { tenancyUnitUpdateSchema } from "./tenancyUnitUpdateSchema.js";
 export { terminalAttentionOutcomeSchema } from "./terminalAttentionOutcomeSchema.js";
 export { terminalImportErrorPublicSchema } from "./terminalImportErrorPublicSchema.js";
 export { terminalImportPublicSchema } from "./terminalImportPublicSchema.js";
@@ -19027,6 +19147,7 @@ export { vehicleCreateSchema } from "./vehicleCreateSchema.js";
 export { vehicleEventPublicPropertiesActionEnumSchema } from "./vehicleEventPublicPropertiesActionEnumSchema.js";
 export { vehicleEventPublicSchema } from "./vehicleEventPublicSchema.js";
 export { vehiclePublicSchema } from "./vehiclePublicSchema.js";
+export { vehicleSeenSchema } from "./vehicleSeenSchema.js";
 export { vehicleStatusSchema } from "./vehicleStatusSchema.js";
 export { verificationApprovalSchema } from "./verificationApprovalSchema.js";
 export { verificationCaseDetailSchema } from "./verificationCaseDetailSchema.js";

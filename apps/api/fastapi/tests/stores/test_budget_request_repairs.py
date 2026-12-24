@@ -43,6 +43,7 @@ from tests.stores.budget_support import (
     general_manager,
     manager,
     name_deputy,
+    new_try,
     person,
     read,
     requester,
@@ -250,7 +251,7 @@ async def test_the_history_is_not_read_without_the_read_key(
     user = await person(db_async, "dept_a", WRITE, SUBMIT, scope=SELF)
     draft = await async_client.post(
         f"{API}/budget-requests",
-        headers=auth(user),
+        headers=new_try(user),
         json={
             "budget_year": 2027,
             "item": "Chairs",

@@ -5,8 +5,8 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { tenancyUnitInputSchema } from "./tenancyUnitInputSchema.js";
 import { tenancyUnitPublicSchema } from "./tenancyUnitPublicSchema.js";
+import { tenancyUnitUpdateSchema } from "./tenancyUnitUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -76,9 +76,9 @@ export const tenanciesUpdateUnitErrorSchema = z.union([
 ]);
 
 /**
- * TenancyUnitInput
+ * TenancyUnitUpdate
  */
-export const tenanciesUpdateUnitBodySchema = tenancyUnitInputSchema;
+export const tenanciesUpdateUnitBodySchema = tenancyUnitUpdateSchema;
 
 export const tenanciesUpdateUnitPathSchema = z.object({
   unit_id: tenanciesUpdateUnitPathUnitIdSchema,

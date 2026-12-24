@@ -23,7 +23,9 @@ enforces these and names the reason):
 
 This document must stay in sync with the code. Do not mark a gap as resolved until the implementation exists.
 
-[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the movement that gave the key to the person the page showed (`custody_id` of the key), a release names the block it lifts (`block_id`); a stale one is 409.
+[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the last move the page showed (`custody_id` of the key); handing it over at the desk and reporting it lost or found name the move alone (before 2027-01-15 `loan_id`). A vehicle check names the release it was made after (`release_id`, required and null when there is none; a check for an earlier release is kept and does not count), a release names the block it lifts (`block_id`); a stale key step or release is 409.
+
+[Airport tenancies](tenancies-reference.md): saving the conditions of a hand-over check names the `revision` that was read (required since 2027-01-15, 0 before the first save); a stale one is 409. Updates of units and companies name in `seen` how the record was shown, and `insured` says whether a tenancy is insured today. `GET /api/v1/tenancies/org/me` answers what the signed-in person may do.
 
 ## Scoped HR account administration
 
@@ -3571,7 +3573,7 @@ record; a client never supplies an organisation or department.
 
 ### Stores budget requests
 
-A department asks to spend from its budget on one item (#1894, API only). Same
+A department asks to spend from its budget on one item (#1894; pages in Ops at `/<org>/budget`). Same
 tenancy as requisitions: organisation and department come from the asker's
 employment record, never from the client. A request is decided in three steps
 in a fixed order (department manager, director, general manager), then the
@@ -3586,7 +3588,13 @@ accounts office receives it. All under `/stores`.
 - `POST /stores/budget-requests`, `PATCH …/{id}` (`stores.budget_request.write`,
   asker only, draft only): amounts are minor units with a three-letter currency;
   balance and `over_budget` are worked out in the answer. A `substitute` needs
-  `replaces_item` and `substitute_reason` (422).
+  `replaces_item` and `substitute_reason` (422). A new request needs the header
+  `Idempotency-Key` (required since 2027-01-15, 400 without it): the same request sent
+  again with the same key answers the first one as it is now, for as long as it exists;
+  the same key with other content is 409.
+- Every request answers `nobody_can_sign`: it waits for a step, or for the accounts
+  office, that nobody who holds the role may take. The asker and whoever can repair it
+  are told, once each time it happens.
 - `POST …/{id}/submit` (`stores.budget_request.submit`), `POST …/{id}/cancel` (asker
   only, until the first yes of the round). A change, a submit and a cancel name the
   `revision` and `round` the asker was looking at (required; every change of the draft moves
@@ -3619,10 +3627,19 @@ accounts office receives it. All under `/stores`.
   `waiting_for_deputy`, the holders of `stores.budget_deputy.manage` are told (number
   only), and it goes to the next person named, who is told how many wait (additive field). Decisions in `decisions` also
   carry `requested_amount_minor`, `currency` and `by_deputy`; the requested amount is
-  above zero and the currency is XCD, USD, EUR or GBP.
+  above zero and the currency is XCD, USD, EUR or GBP. The deputy answer also says
+  `can_sign`, `waiting_count` (requests that wait for this deputy),
+  `waiting_for_other_count` (those that stay with an earlier deputy who can still sign) and
+  `waiting_for_nobody_count` (those that nobody can sign until a deputy is named), numbers only;
+  the same people are told when the deputy can no longer sign, or can again.
+- `PUT /stores/budget-deputy` also names `replaces`, the deputy that was shown (null for
+  none); 409 when it is somebody else by then. `GET /stores/budget-deputy/people` (same
+  key) lists who can be named: name and department of the active employees with the right
+  to read as deputy, without the caller. A second approval of the same step by the same
+  person is 409 with "This was saved already".
 - `GET /stores/access` also answers `can_read_budget_requests`,
   `can_write_budget_requests`, `budget_steps_held`, `is_budget_deputy`,
-  `can_receive_budget_requests` and `can_manage_budget_deputy` (additive).
+  `can_receive_budget_requests`, `can_manage_budget_deputy` and `department_name` (additive).
 
 ## OpenAPI and generated-client rules
 

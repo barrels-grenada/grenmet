@@ -19,6 +19,11 @@ export const checkSendSchema = z.strictObject({
    */
   client_time: z.iso.datetime(),
   /**
+   * Release Id
+   * The release_id the vehicle showed when the check was made. A check made before a later release stays in the history and does not count.
+   */
+  release_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
    * List Version
    */
   list_version: z.int().min(1).max(2147483647),

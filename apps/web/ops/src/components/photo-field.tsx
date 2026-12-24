@@ -80,6 +80,7 @@ export function PhotoField({
   busy,
   fixed = false,
   ids,
+  most = PHOTOS_MOST,
   onBusy,
   onChange,
   onUnsent,
@@ -93,11 +94,12 @@ export function PhotoField({
   /** The photos are saved where they belong: they cannot be taken off here. */
   fixed?: boolean;
   ids: string[];
+  most?: number;
   onBusy: (busy: boolean) => void;
   onChange: (ids: string[]) => void;
   /** Whether a photo waits here that did not go out. */
   onUnsent?: (waits: boolean) => void;
-  product: "inspections" | "workorders";
+  product: "inspections" | "tenancies" | "workorders";
 }>) {
   const writer = useWriter();
   const [problem, setProblem] = useState<string | null>(null);
@@ -145,7 +147,7 @@ export function PhotoField({
       <input name="photo_ids" type="hidden" value={ids.join(",")} />
       <Photos about={about} address={address} ids={ids} />
       <div className="flex flex-wrap gap-2">
-        {ids.length < PHOTOS_MOST && (busy || !unsent) ? (
+        {ids.length < most && (busy || !unsent) ? (
           <label
             className={`${LINK} focus-within:outline-ring cursor-pointer focus-within:outline-2`}
           >
@@ -153,7 +155,8 @@ export function PhotoField({
             {busy ? "Sending the photo…" : "Add a photo"}
             <input
               accept="image/*"
-              capture="environment"
+              // A document may be a picture that is on the device already.
+              capture={product === "tenancies" ? undefined : "environment"}
               className="sr-only"
               disabled={busy}
               onChange={(event) => {

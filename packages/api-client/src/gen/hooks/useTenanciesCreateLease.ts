@@ -22,6 +22,7 @@ type TenanciesCreateLeaseOptions = {
   query?: never;
   headers?: {
     "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
   };
 };
 
@@ -64,7 +65,7 @@ export function tenanciesCreateLeaseMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/tenancies/org/leases`
- * @description The end date is the first day available to another tenancy.
+ * @description The end date is the first day available to another tenancy. The same draft sent again with the same Idempotency-Key answers the first one.
  * @summary Draft a tenancy
  */
 export function useTenanciesCreateLease<TContext>(

@@ -1,18 +1,22 @@
 """Organisation-only airport tenancies (ADR-0067)."""
 
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 from pydantic import AfterValidator
 
+from src import idempotency
 from src.dependencies import SessionDep
+from src.idempotency import OptionalIdempotencyKey
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations.dependencies import OrgContext
 from src.pagination import PaginatedResponse, PaginationDep
 from src.utils.text import refuse_nul
 
 from . import dependencies as deps
-from . import handovers, models, privacy, schemas, service
+from . import handovers, models, people, privacy, schemas, service
 
 router = APIRouter(prefix="/tenancies/org", tags=["tenancies"])
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
@@ -20,6 +24,42 @@ WRITE_ERRORS = {**READ_ERRORS, **CONFLICT}
 Search = Annotated[
     Annotated[str, AfterValidator(refuse_nul)] | None, Query(max_length=120)
 ]
+
+
+async def _once[Record: (models.Tenancy, models.IssuedItem)](
+    session: SessionDep,
+    response: Response,
+    org: OrgContext,
+    key: str | None,
+    payload: schemas.TenancyInput,
+    model: type[Record],
+    make: Callable[[], Awaitable[Record]],
+) -> Record:
+    """Make the record once per person and key, and answer it as it is now. Only its id
+    is kept for a replay, never what it says about a person."""
+    if key is None:
+        row = await make()
+        await session.commit()
+        return row
+
+    async def handler() -> idempotency.HandlerResult:
+        return status.HTTP_201_CREATED, {"id": str((await make()).id)}
+
+    result = await idempotency.run_idempotent(
+        session,
+        scope=f"tenancies.{model.__tablename__}:{org.user.id}",
+        organisation_id=org.organisation_id,
+        key=key,
+        request_body=payload.model_dump(mode="json"),
+        handler=handler,
+    )
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    row = await service.get(
+        session, model, org.organisation_id, uuid.UUID(result.body["id"])
+    )
+    await session.commit()
+    return row
 
 
 def _contacts(row: models.Tenant) -> schemas.TenancyContacts:
@@ -30,7 +70,7 @@ def _contacts(row: models.Tenant) -> schemas.TenancyContacts:
 
 
 def _listing(row: service.LeaseRow) -> schemas.TenancyListing:
-    lease, unit_code, unit_name, company_name = row
+    lease, unit_code, unit_name, company_name, insured = row
     return schemas.TenancyListing(
         **schemas.TenancyPublic.model_validate(
             lease, from_attributes=True
@@ -38,7 +78,21 @@ def _listing(row: service.LeaseRow) -> schemas.TenancyListing:
         unit_code=unit_code,
         unit_name=unit_name,
         company_name=company_name,
+        insured=insured,
     )
+
+
+@router.get(
+    "/me",
+    response_model=schemas.TenancyMe,
+    status_code=status.HTTP_200_OK,
+    summary="What the signed-in person may do here",
+    description="The tenancy keys held now, and the name on the account to fill in a confirmation.",
+    operation_id="tenanciesGetMe",
+    responses=READ_ERRORS,
+)
+async def read_me(*, session: SessionDep, org: deps.Holder) -> Any:
+    return await people.me(session, org)
 
 
 @router.get(
@@ -96,7 +150,7 @@ async def create_unit(
     response_model=schemas.TenancyUnitPublic,
     status_code=status.HTTP_200_OK,
     summary="Update a unit",
-    description="Replace the details of the airport space.",
+    description="Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.",
     operation_id="tenanciesUpdateUnit",
     responses=WRITE_ERRORS,
 )
@@ -105,9 +159,9 @@ async def update_unit(
     session: SessionDep,
     org: deps.UnitEditor,
     unit_id: uuid.UUID,
-    payload: schemas.TenancyUnitInput,
+    payload: schemas.TenancyUnitUpdate,
 ) -> Any:
-    row = await service.save_unit(session, org.organisation_id, payload, unit_id)
+    row = await service.update_unit(session, org.organisation_id, unit_id, payload)
     await session.commit()
     return row
 
@@ -178,7 +232,7 @@ async def create_tenant(
     response_model=schemas.TenancyTenantPublic,
     status_code=status.HTTP_200_OK,
     summary="Update a tenant",
-    description="Replace the details of the company renting space.",
+    description="Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.",
     operation_id="tenanciesUpdateTenant",
     responses=WRITE_ERRORS,
 )
@@ -187,9 +241,9 @@ async def update_tenant(
     session: SessionDep,
     org: deps.TenantEditor,
     tenant_id: uuid.UUID,
-    payload: schemas.TenancyTenantInput,
+    payload: schemas.TenancyTenantUpdate,
 ) -> Any:
-    row = await service.save_tenant(session, org.organisation_id, payload, tenant_id)
+    row = await service.update_tenant(session, org.organisation_id, tenant_id, payload)
     await session.commit()
     return row
 
@@ -267,16 +321,24 @@ async def list_leases(
     response_model=schemas.TenancyPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Draft a tenancy",
-    description="The end date is the first day available to another tenancy.",
+    description="The end date is the first day available to another tenancy. The same draft sent again with the same Idempotency-Key answers the first one.",
     operation_id="tenanciesCreateLease",
     responses=WRITE_ERRORS,
 )
 async def create_lease(
-    *, session: SessionDep, org: deps.LeaseCreator, payload: schemas.TenancyCreate
+    *,
+    session: SessionDep,
+    response: Response,
+    org: deps.LeaseCreator,
+    payload: schemas.TenancyCreate,
+    idempotency_key: OptionalIdempotencyKey,
 ) -> Any:
-    row = await service.create_lease(session, org.organisation_id, payload)
-    await session.commit()
-    return row
+    async def draft() -> models.Tenancy:
+        return await service.create_lease(session, org.organisation_id, payload)
+
+    return await _once(
+        session, response, org, idempotency_key, payload, models.Tenancy, draft
+    )
 
 
 @router.get(
@@ -519,7 +581,7 @@ async def start_handover(
     response_model=schemas.TenancyHandoverPublic,
     status_code=status.HTTP_200_OK,
     summary="Record handover conditions",
-    description="Supply observations in template order. Each save raises the revision.",
+    description="Supply observations in template order, with the revision you read; 409 when it changed. Each save raises the revision.",
     operation_id="tenanciesUpdateHandover",
     responses=WRITE_ERRORS,
 )
@@ -596,16 +658,24 @@ async def list_items(
     response_model=schemas.TenancyItemPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Issue keys or equipment",
-    description="Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409.",
+    description="Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409. The same handout sent again with the same Idempotency-Key answers the first one.",
     operation_id="tenanciesIssueItem",
     responses=WRITE_ERRORS,
 )
 async def issue_item(
-    *, session: SessionDep, org: deps.ItemIssuer, payload: schemas.TenancyItemCreate
+    *,
+    session: SessionDep,
+    response: Response,
+    org: deps.ItemIssuer,
+    payload: schemas.TenancyItemCreate,
+    idempotency_key: OptionalIdempotencyKey,
 ) -> Any:
-    row = await service.issue_item(session, org.organisation_id, payload)
-    await session.commit()
-    return row
+    async def issue() -> models.IssuedItem:
+        return await service.issue_item(session, org.organisation_id, payload)
+
+    return await _once(
+        session, response, org, idempotency_key, payload, models.IssuedItem, issue
+    )
 
 
 @router.post(

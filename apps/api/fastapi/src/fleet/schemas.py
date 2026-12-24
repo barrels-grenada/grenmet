@@ -39,6 +39,7 @@ type DriveReason = Literal[
     "failed_today",
 ]
 type Result = Literal["passed", "faults", "failed"]
+type ReleaseStop = Literal["open_fault", "unfinished_order", "own_repair"]
 
 Number = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)
@@ -103,7 +104,9 @@ class PhoneReason(Phone):
 
 
 class Loss(PhoneReason):
-    loan_id: UUID | None
+    custody_id: UUID | None = Field(
+        description="As the key showed it; null for a key that never moved."
+    )
 
 
 class Release(Phone):
@@ -114,11 +117,14 @@ class KeyStep(Phone):
     note: Note | None = None
 
 
-class TakeBack(KeyStep):
+class Custody(KeyStep):
+    custody_id: UUID = Field(
+        description="As the key showed it. After any later move of the key the answer is 409."
+    )
+
+
+class TakeBack(Custody):
     loan_id: UUID
-    #: ``custody_id`` of the key as the page showed it: within one loan the key can pass
-    #: to somebody else, and the desk takes it back from the person it saw.
-    custody_id: UUID
 
 
 class Issue(KeyStep):
@@ -140,23 +146,63 @@ class Issue(KeyStep):
 
 
 class HandOver(Issue):
-    loan_id: UUID | None = Field(
+    custody_id: UUID | None = Field(
         default=None, description="Required for a direct handover at the desk."
     )
 
 
-class KeyChange(Input):
+class KeyDetails(Input):
     opens: Note | None = None
     note: Note | None = None
     vehicle_id: UUID | None = None
 
 
-class KeyCreate(KeyChange):
+class KeySeen(Input):
+    opens: str | None = None
+    note: str | None = None
+    vehicle_id: UUID | None = None
+
+
+def names_what_it_changes(change: Input, seen: Input) -> None:
+    if change.model_fields_set - {"seen"} - seen.model_fields_set:
+        raise ValueError("Name in seen what the page showed of every field you change.")
+
+
+class KeyChange(KeyDetails):
+    seen: KeySeen = Field(
+        description="What the page showed of the fields you change. 409 when one of them changed since."
+    )
+
+    @model_validator(mode="after")
+    def seen_covers(self) -> Self:
+        names_what_it_changes(self, self.seen)
+        return self
+
+
+class KeyCreate(KeyDetails):
     number: Number
+
+
+class FleetMe(BaseModel):
+    user_id: UUID
+    can: list[str]
+
+
+class Colleague(BaseModel):
+    user_id: UUID
+    name: str | None
+
+
+#: Beside an account id. Lists and reads fill it; the answer to a step leaves it empty.
+Name = Annotated[
+    str | None,
+    Field(description="Filled when reading. Null when the account shows no name."),
+]
 
 
 class Holder(Public):
     holder_user_id: UUID | None
+    holder_member_name: Name = None
     holder_name: str | None
     holder_company: str | None
 
@@ -170,15 +216,17 @@ class KeyPublic(Holder):
     status: KeyStatus
     loan_id: UUID | None
     custody_id: UUID | None = Field(
-        description="The movement that gave the key to its present holder"
+        description="The move that brought the key where it is; null in storage. The next step sends it back."
     )
     offered_to: UUID | None
+    offered_to_name: Name = None
     offered_at: UtcDateTime | None
     offer_id: UUID | None
     offered_to_me: bool
     out_since: UtcDateTime | None
     due_back_at: UtcDateTime | None
     signed_out_by: UUID | None
+    signed_out_by_name: Name = None
     with_tenant: bool
     left: bool
     overdue: bool
@@ -187,6 +235,7 @@ class KeyPublic(Holder):
 class KeyEventPublic(Holder):
     loan_id: UUID | None
     offered_to: UUID | None
+    offered_to_name: Name = None
     id: UUID
     key_id: UUID
     action: Literal[
@@ -203,6 +252,7 @@ class KeyEventPublic(Holder):
     ]
     recorded_at: UtcDateTime
     recorded_by: UUID
+    recorded_by_name: Name = None
     client_time: UtcDateTime | None
     client_key: UUID | None
     holder_removed_at: UtcDateTime | None
@@ -224,11 +274,26 @@ class VehicleCreate(Dates):
     asset_code: str | None = Field(default=None, max_length=100)
 
 
+class VehicleSeen(Dates):
+    name: str | None = None
+    home_place: str | None = None
+    registration: str | None = None
+    asset_code: str | None = None
+
+
 class VehicleChange(Dates):
     name: Label | SkipJsonSchema[None] = None
     home_place: Label | SkipJsonSchema[None] = None
     registration: str | None = Field(default=None, max_length=80)
     asset_code: str | None = Field(default=None, max_length=100)
+    seen: VehicleSeen = Field(
+        description="What the page showed of the fields you change. 409 when one of them changed since."
+    )
+
+    @model_validator(mode="after")
+    def seen_covers(self) -> Self:
+        names_what_it_changes(self, self.seen)
+        return self
 
     @field_validator("name", "home_place")
     @classmethod
@@ -250,6 +315,9 @@ class VehiclePublic(Public):
     blocked_reason: str | None
     block_id: UUID | None
     blocked_at: UtcDateTime | None
+    release_id: UUID | None = Field(
+        description="The last release of the vehicle. A check sends it back."
+    )
     service_due_on: date | None
     licence_until: date | None
     insurance_until: date | None
@@ -257,8 +325,13 @@ class VehiclePublic(Public):
     drive: Drive
     reasons: list[DriveReason]
     checked_by: UUID | None
+    checked_by_name: Name = None
     checked_at: UtcDateTime | None
     result: Result | None
+    release_stop: ReleaseStop | None = Field(
+        default=None,
+        description="What stops this person from releasing the vehicle now. Filled when one blocked vehicle is read by somebody who may release.",
+    )
 
 
 class VehicleEventPublic(Public):
@@ -269,7 +342,13 @@ class VehicleEventPublic(Public):
     date_field: str | None
     old_date: date | None
     new_date: date | None
+    text_field: str | None = Field(
+        description="The changed detail. Null for a change recorded before this was kept."
+    )
+    old_text: str | None
+    new_text: str | None
     recorded_by: UUID
+    recorded_by_name: Name = None
     recorded_at: UtcDateTime
     client_key: UUID | None
     client_time: UtcDateTime | None
@@ -294,6 +373,10 @@ class Answer(Input):
 
 
 class CheckSend(Phone):
+    release_id: UUID | None = Field(
+        description="The release_id the vehicle showed when the check was made. "
+        "A check made before a later release stays in the history and does not count."
+    )
     list_version: int = Field(ge=1, le=2147483647)
     odometer_km: int | None = Field(default=None, ge=0, le=2147483647)
     odometer_corrected: bool = False
@@ -307,9 +390,11 @@ class CheckPublic(Public):
     client_key: UUID
     client_time: UtcDateTime
     checked_by: UUID
+    checked_by_name: Name = None
     received_at: UtcDateTime
     effective_at: UtcDateTime
     check_day: date | None
+    release_id: UUID | None
     list_version: int
     odometer_km: int | None
     odometer_corrected: bool
@@ -332,7 +417,11 @@ class DefectReportPublic(Public):
     vehicle_id: UUID
     safety: bool
     point: str | None
+    point_label: str | None = Field(
+        description="The words of the point. Null for a fault reported by hand."
+    )
     reported_by: UUID
+    reported_by_name: Name = None
     reported_at: UtcDateTime
     note: str
     check_id: UUID | None
@@ -343,6 +432,7 @@ class DefectReportPublic(Public):
 class DefectPublic(DefectReportPublic):
     status: Literal["open", "repaired"]
     repaired_by: UUID | None
+    repaired_by_name: Name = None
     repaired_at: UtcDateTime | None
     repair_note: str | None
     request_id: UUID | None
@@ -352,6 +442,8 @@ class DefectPublic(DefectReportPublic):
     work_order_version: int | None
     work_order_reason: str | None
     work_order_repaired_by: UUID | None
+    work_order_repaired_by_name: Name = None
+    work_order_repaired_at: UtcDateTime | None
 
 
 class PlaceSearch(Input):

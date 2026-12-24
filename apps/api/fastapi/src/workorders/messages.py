@@ -15,10 +15,11 @@ arrives after a newer one is kept and changes nothing.
 
 import uuid
 
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events
-from src.models import BaseModel
+from src.models import BaseModel, UtcDateTime
 
 from .register import ORDER_CHANGED, PUBLISHER
 
@@ -26,6 +27,11 @@ OPEN_TOPIC = "workorders.open"
 REFUSED = "refused"
 #: The organisation does not have work orders switched on.
 PRODUCT_OFF = "product_off"
+
+
+class WorkOrderCompletion(BaseModel):
+    by: uuid.UUID
+    at: UtcDateTime
 
 
 class WorkOrderChanged(BaseModel):
@@ -44,6 +50,11 @@ class WorkOrderChanged(BaseModel):
     #: Who has the work: the account id of one member, or a team, or neither.
     assigned_to: uuid.UUID | None = None
     team: str | None = None
+    #: When that person completed it. The message itself can arrive much later.
+    repaired_at: UtcDateTime | None = None
+    #: Everybody who ever completed this order, also before it was sent back. Every
+    #: message carries all of them, so a reader never depends on an earlier one.
+    completions: list[WorkOrderCompletion] = Field(default_factory=list)
 
 
 async def publish(session: AsyncSession, change: WorkOrderChanged, *, key: str) -> None:

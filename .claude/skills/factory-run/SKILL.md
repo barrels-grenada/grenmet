@@ -56,9 +56,17 @@ node scripts/agents/claim-issue.mjs claim <n> --as <agent>
 pnpm agents:routing route <the issue's labels>
 ```
 
-Exit code 3 from the claim means another run holds it: skip. If the route says
+Give each run its own `<agent>` name. Exit code 3 from the claim means another run holds it: skip. If the route says
 `human: true`, relabel the issue `ready-for-human` with the reason, release the
 claim and skip.
+
+Then keep the claim alive: start this as a background command (not with `&`).
+It stops when you do, and 30 silent minutes free the issue. If it says the lock
+is not yours, stop that issue.
+
+```bash
+node scripts/agents/claim-issue.mjs beat <n> --as <agent> --every 10
+```
 
 Pin the issue text: hash its title and body and put the hash in the claim
 comment (written to a file, posted with `--body-file`):

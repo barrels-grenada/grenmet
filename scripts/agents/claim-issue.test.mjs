@@ -6,7 +6,9 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  beatLock,
   claimLock,
+  keepBeating,
   listLocks,
   prsMentionIssue,
   releaseLock,
@@ -19,6 +21,7 @@ const HELD_BY_ALPHA = /already claimed \(agent lock for #7 by alpha/u;
 const HELD_BY_NEXT = /by next/u;
 const BY_SLOW = /by slow/u;
 const NO_LOCK = /no lock to release/u;
+const NOT_YOURS = /not yours.*by alpha.*stop this work/u;
 const REFUSED = /remote refused.*pnpm agents:sweep/u;
 
 function git(cwd, ...args) {
@@ -342,4 +345,119 @@ test("a NaN or negative --stale-hours is rejected with exit code 2", async (t) =
     (await run(workdirs[0], ["claim", "6", "--stale-hours", "-1"])).status,
     2
   );
+});
+
+const MINUTE = 60_000;
+
+test("a renewed lock is free after 30 silent minutes, another keeps 24 hours", (t) => {
+  const { workdirs } = createRemote(t, 2);
+  const [a, b] = workdirs;
+  const start = Date.now();
+  const take = (issue, minutes) =>
+    claimLock({
+      claimant: "beta",
+      cwd: b,
+      hasOpenPr: () => false,
+      issue,
+      now: start + minutes * MINUTE,
+    });
+  for (const issue of [7, 8])
+    claimLock({ claimant: "alpha", cwd: a, issue, now: start });
+  const later = start + 20 * MINUTE;
+  assert.ok(
+    beatLock({ claimant: "alpha", cwd: a, issue: 7, now: later }).renewed
+  );
+  assert.equal(take(7, 49).claimed, false);
+  assert.equal(take(7, 51).stolen, true);
+  assert.equal(take(8, 51).claimed, false);
+});
+
+test("an open PR keeps a silent renewed lock", (t) => {
+  const { workdirs } = createRemote(t);
+  const lock = { claimant: "alpha", cwd: workdirs[0], issue: 7 };
+  claimLock(lock);
+  beatLock(lock);
+  const now = Date.now() + 5 * HOUR_MS;
+  const taken = claimLock({
+    ...lock,
+    claimant: "beta",
+    hasOpenPr: () => true,
+    now,
+  });
+  assert.equal(taken.claimed, false);
+});
+
+test("nobody renews a lock that is gone, or that another run holds", (t) => {
+  const { workdirs } = createRemote(t, 2);
+  const [a, b] = workdirs;
+  const alpha = { claimant: "alpha", cwd: a, issue: 7 };
+  assert.equal(beatLock(alpha).renewed, false);
+  claimLock(alpha);
+  assert.equal(beatLock({ claimant: "beta", cwd: b, issue: 7 }).renewed, false);
+  const mine = beatLock(alpha);
+  // Another run with the same name took the lock over.
+  beatLock({ ...alpha, cwd: b });
+  assert.equal(beatLock({ ...alpha, sha: mine.sha }).renewed, false);
+});
+
+test("beating goes on after a failed renewal and stops with its agent", async () => {
+  let now = 0;
+  let calls = 0;
+  let agents = "20 10";
+  const result = await keepBeating({
+    beat: ({ sha }) => {
+      calls += 1;
+      if (calls === 2) throw new Error("no network");
+      assert.equal(sha, calls === 1 ? undefined : "s");
+      return { renewed: true, sha: "s" };
+    },
+    chain: () => agents,
+    clock: () => now,
+    everyMs: 10 * MINUTE,
+    wait: (ms) => {
+      now += ms;
+      if (now === 30 * MINUTE) agents = "20";
+    },
+  });
+  assert.equal(calls, 3);
+  assert.equal(result.lost, undefined);
+});
+
+test("beating stops at a lost lock, and after six hours", async () => {
+  let now = 0;
+  const common = {
+    chain: () => "1",
+    clock: () => now,
+    everyMs: HOUR_MS,
+    wait: (ms) => {
+      now += ms;
+    },
+  };
+  const lost = await keepBeating({
+    ...common,
+    beat: () => ({ heldBy: "beta", renewed: false }),
+  });
+  assert.equal(lost.lost, true);
+  let calls = 0;
+  await keepBeating({
+    ...common,
+    beat: () => {
+      calls += 1;
+      return { renewed: true, sha: "s" };
+    },
+  });
+  assert.equal(calls, 6);
+});
+
+test("the beat command renews its own lock and refuses another's", async (t) => {
+  const { workdirs } = createRemote(t);
+  await run(workdirs[0], ["claim", "7", "--as", "alpha"]);
+  assert.equal(
+    (await run(workdirs[0], ["beat", "7", "--as", "alpha"])).status,
+    0
+  );
+  const other = await run(workdirs[0], ["beat", "7", "--as", "beta"]);
+  assert.equal(other.status, 3);
+  assert.match(other.stdout, NOT_YOURS);
+  assert.equal((await run(workdirs[0], ["beat", "7"])).status, 2);
 });

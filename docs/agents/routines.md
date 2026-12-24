@@ -74,7 +74,9 @@ Owner decisions, 21 Nov 2026:
   with no open PR for the issue and `claim` takes it over (it logs that it did). A lock
   under 24 hours, or one whose issue has an open PR (a closing reference, `#<n>` as a whole token in title or body, or an
   `agent/<n>-*` branch), is never taken over, and neither is one when `gh` cannot
-  answer.
+  answer. While you work, run `claim-issue.mjs beat <n> --as <agent> --every 10` as a
+  background command: a lock that was renewed once is free after 30 silent minutes
+  instead of 24 hours (an open PR still keeps it).
 - **Cloud sandbox limits.** `gh pr` and `gh issue` are blocked (they use
   GraphQL); `gh api` over REST works. Create the PR, list checks, comment, label
   and merge with the REST forms in [tool-usage.md](tool-usage.md) → Cloud

@@ -3448,7 +3448,14 @@ A run is one published trip on one service date. Service dates are from
   `lostAssignments` of that day.
 - `GET /transport/me/stops/{stop_id}/next-bus`: up to three buses still to call today.
   With fewer than three, `firstBusTomorrow` is given too; null then means that no bus
-  calls there tomorrow. No arrival time is estimated.
+  calls there tomorrow. No arrival time is estimated. `justCalled` names the buses whose
+  driver marked the rider's boarding stop in the last ten minutes: a check-in is still
+  taken.
+- `POST /transport/me/run-steps`: a `stop` or `undo` names the stop by `stopSequence` and
+  `stopId`, one never without the other (422). When a new timetable has put another stop at
+  that place, the answer is 409 and nothing is marked.
+- `POST /transport/me/check-in-undos` takes back the check-in of the named trip, or of the
+  same bus in a newer timetable (409 when two buses fit). It never deletes two.
 - `GET /transport/me/stops/{stop_id}/timetable`: all times at a stop; `departs` is when
   the bus leaves its first stop.
 - `scheduledAt` (next bus and cancelled buses) and `time` (timetable of a stop) are null

@@ -123,6 +123,12 @@ class RunStepInput(BaseModel):
     stopSequence: int | None = Field(
         default=None, ge=1, le=500, description="Required when step is stop or undo."
     )
+    stopId: int | None = Field(
+        default=None,
+        ge=1,
+        le=2_147_483_647,
+        description="The stop the driver saw at that place. Required with stopSequence.",
+    )
     deviceTime: AwareDatetime = Field(
         description="The phone's time of the mark, kept as evidence only."
     )
@@ -132,6 +138,8 @@ class RunStepInput(BaseModel):
         names_a_stop = self.step in (RunStepKind.STOP, RunStepKind.UNDO)
         if names_a_stop != (self.stopSequence is not None):
             raise ValueError("stopSequence goes with step stop or undo, and only then")
+        if (self.stopId is None) != (self.stopSequence is None):
+            raise ValueError("stopId and stopSequence go together")
         return self
 
 
@@ -240,6 +248,13 @@ class NextBusBoard(BaseModel):
     buses: list[NextBus]
     cancelled: list[CancelledBus] = Field(
         description="Buses still due at this stop today that will not run."
+    )
+    justCalled: list[NextBus] = Field(
+        description=(
+            "Buses whose driver marked the rider's boarding stop in the last ten "
+            "minutes: this stop to work, the first stop home. A check-in is still "
+            "taken. lastStop names that boarding stop."
+        )
     )
     firstBusTomorrow: NextBus | None = Field(
         description=(

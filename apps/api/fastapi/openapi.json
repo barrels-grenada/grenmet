@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "x",
+    "title": "Barrels Grenada",
     "description": "The Barrels Grenada API for authenticated administration, human resources, weather products, CAP alerts, and observation registration.",
     "contact": {
       "name": "Barrels Grenada maintainers"
@@ -150285,6 +150285,14 @@
             "title": "Cancelled",
             "description": "Buses still due at this stop today that will not run."
           },
+          "justCalled": {
+            "items": {
+              "$ref": "#/components/schemas/NextBus"
+            },
+            "type": "array",
+            "title": "Justcalled",
+            "description": "Buses whose driver marked the rider's boarding stop in the last ten minutes: this stop to work, the first stop home. A check-in is still taken. lastStop names that boarding stop."
+          },
           "firstBusTomorrow": {
             "anyOf": [
               {
@@ -150318,6 +150326,7 @@
           "officePhone",
           "buses",
           "cancelled",
+          "justCalled",
           "firstBusTomorrow",
           "message"
         ],
@@ -171273,6 +171282,20 @@
             ],
             "title": "Stopsequence",
             "description": "Required when step is stop or undo."
+          },
+          "stopId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopid",
+            "description": "The stop the driver saw at that place. Required with stopSequence."
           },
           "deviceTime": {
             "type": "string",

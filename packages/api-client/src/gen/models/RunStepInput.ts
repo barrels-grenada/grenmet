@@ -17,6 +17,10 @@ export type RunStepInput = {
    */
   stopSequence?: number | null;
   /**
+   * @description The stop the driver saw at that place. Required with stopSequence.
+   */
+  stopId?: number | null;
+  /**
    * @description The phone's time of the mark, kept as evidence only.
    *
    * Format: `date-time`

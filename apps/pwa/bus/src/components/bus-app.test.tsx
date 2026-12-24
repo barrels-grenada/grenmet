@@ -97,6 +97,7 @@ const RE_LEAVES = /leaves Fern Valley at 4:10/u;
 const RE_NOT_TODAY = /The 4:38\sam bus does not/u;
 const RE_SAVED = /Saved on this phone yesterday at 6:10/u;
 const RE_NOT_SEEN = /We cannot see the bus now/u;
+const RE_STOPS_CHANGED = /stops of this run have changed/u;
 const RE_UNDO = /^Undo/u;
 const RE_TOO_LATE = /It was too late for that/u;
 const RE_ENDED_ROW = /Ended at 5:22/u;
@@ -266,6 +267,25 @@ describe("a driver", () => {
     expect(screen.getByRole("button", { name: RE_START })).toBeInTheDocument();
     press("I have read this");
     expect(screen.queryByText("1 mark not accepted")).toBeNull();
+  });
+
+  it("names the stop with its mark, and says what to do when the stops have changed", async () => {
+    const seen: unknown[] = [];
+    busServer({
+      onMark: ({ body }) => {
+        seen.push([body.stopSequence, body.stopId]);
+        return json(409, { detail: "The stops of this run have changed" });
+      },
+      runs: () => driverRuns([driving({ 1: "04:11" }), SECOND_RUN]),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Go on with this run" })
+    );
+    press(RE_AT_THIS_STOP);
+    expect(await screen.findByText(RE_STOPS_CHANGED)).toBeInTheDocument();
+    expect(seen).toEqual([[2, 2]]);
   });
 
   it("never shows a failed load as a free day", async () => {
@@ -744,6 +764,73 @@ describe("a rider", () => {
         { serviceDate: TUESDAY, tripId: 101 },
       ])
     );
+  });
+
+  it("still checks in to the bus that has just called at the stop", async () => {
+    setTime("04:41");
+    chooseStop();
+    const server = busServer({
+      board: () =>
+        board({
+          buses: [
+            liveBus({
+              departsAt: at("04:47"),
+              scheduledAt: at("05:15"),
+              tripId: 103,
+            }),
+          ],
+          checkedAt: at("04:41"),
+          justCalled: [
+            liveBus({
+              lastStopName: "Palm Row",
+              lastStopReachedAt: at("04:39"),
+              stopsBefore: 0,
+              underWay: true,
+            }),
+          ],
+        }),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    expect(
+      await screen.findByText("Route 2 was at Palm Row at 4:39 am")
+    ).toBeInTheDocument();
+    press("I am on this bus");
+    expect(
+      await screen.findByText("Checked in at 4:41 am")
+    ).toBeInTheDocument();
+    expect(server.checkIns).toEqual([
+      { serviceDate: TUESDAY, stopId: 4, tripId: 101 },
+    ]);
+  });
+
+  it("tells a rider on the bus that it is cancelled, also after the page turned home", async () => {
+    setTime("04:27");
+    chooseStop();
+    const server = busServer({
+      board: () => board({ buses: [SEEN_BUS], checkedAt: at("04:27") }),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "I am on the bus" })
+    );
+    await screen.findByText("Checked in at 4:27 am");
+    setTime("04:30");
+    server.world.board = (direction) =>
+      board({
+        buses: [],
+        cancelled: direction === "inbound" ? [cancelledBus()] : [],
+        checkedAt: at("04:30"),
+      });
+    setOnline(true);
+    expect(
+      await screen.findByText("Transport has cancelled this bus")
+    ).toBeInTheDocument();
+    expect(screen.getByText(RE_BROKEN_DOWN)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Call Transport" })
+    ).toBeInTheDocument();
   });
 
   it("keeps a check-in once the time to take it back is over", async () => {

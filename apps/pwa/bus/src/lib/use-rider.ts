@@ -125,6 +125,8 @@ export function useRider(options: {
   const { drop, stop, upload } = myStop;
   const stopId = stop?.id ?? null;
   const way = options.chosenWay ?? openingWay(checkIn, timeNow());
+  const rideWay =
+    checkIn !== null && isRiding(checkIn, timeNow()) ? checkIn.way : null;
 
   useEffect(() => {
     if (ownerId === null) {
@@ -146,22 +148,35 @@ export function useRider(options: {
     latest.current += 1;
     const id = latest.current;
     setLoading(true);
+    const take = (next: NextBusBoard, asked: Way) => {
+      setBoards((old) => ({ ...old, [asked]: next }));
+      setKnown((old) => withAnswer(old, next, asked));
+      keep(
+        "cancelled",
+        ownerId,
+        withAnswer(readKept("cancelled", ownerId)?.value ?? [], next, asked),
+        next.checkedAt
+      );
+    };
+    const isLatest = () =>
+      id === latest.current && session.ownerId() === ownerId;
+    if (rideWay !== null && rideWay !== way) {
+      // The bus the rider sits on goes the other way: is it cancelled?
+      void loadNextBuses(session, stopId, directionOf(rideWay)).then((ride) => {
+        if (ride.ok && isLatest()) {
+          take(ride.value, rideWay);
+        }
+      });
+    }
     const outcome = await loadNextBuses(session, stopId, directionOf(way));
-    if (id !== latest.current || session.ownerId() !== ownerId) {
+    if (!isLatest()) {
       return;
     }
     setLoading(false);
     if (outcome.ok) {
       const next = outcome.value;
       setProblem(null);
-      setBoards((old) => ({ ...old, [way]: next }));
-      setKnown((old) => withAnswer(old, next, way));
-      keep(
-        "cancelled",
-        ownerId,
-        withAnswer(readKept("cancelled", ownerId)?.value ?? [], next, way),
-        next.checkedAt
-      );
+      take(next, way);
       if (next.officePhone) {
         setPhone(next.officePhone);
         keep("phone", ownerId, next.officePhone, next.checkedAt);
@@ -175,7 +190,7 @@ export function useRider(options: {
       // Transport removed the stop: ask again instead of showing its old times.
       drop();
     }
-  }, [drop, onRefused, ownerId, rides, session, stopId, way]);
+  }, [drop, onRefused, ownerId, rideWay, rides, session, stopId, way]);
 
   const refreshTimetable = useCallback(async () => {
     if (session === null || ownerId === null) {
@@ -270,6 +285,7 @@ export function useRider(options: {
     const next: KeptCheckIn = {
       arrivesAt: end?.toISOString() ?? null,
       day: bus.day,
+      departsAt: bus.departsAt.toISOString(),
       madeAt,
       routeNumber: bus.routeNumber,
       tripId: bus.tripId,

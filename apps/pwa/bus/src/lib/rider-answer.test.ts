@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { momentOn } from "@/lib/clock";
 import type { RiderQuestion } from "@/lib/rider-answer";
-import { answerRider, canCheckIn } from "@/lib/rider-answer";
+import { answerRider, canCheckIn, cancellationOf } from "@/lib/rider-answer";
 import { dayGroups } from "@/lib/timetable";
 import {
   at,
@@ -317,6 +317,37 @@ describe("check-in", () => {
     expect(home && canCheckIn(home, "home", momentOn(TUESDAY, "14:06"))).toBe(
       true
     );
+  });
+});
+
+describe("a check-in on a cancelled bus", () => {
+  const checkIn = {
+    arrivesAt: at("05:20"),
+    day: TUESDAY,
+    departsAt: at("04:10"),
+    madeAt: at("04:27"),
+    routeNumber: 2,
+    tripId: 101,
+    undoUntil: null,
+    way: "work",
+  } as const;
+  const known = (over: Parameters<typeof cancelledBus>[0]) => [
+    { bus: cancelledBus(over), stopId: PALM_ROW.id },
+  ];
+
+  it("is found, also under the id of a newer timetable", () => {
+    expect(cancellationOf(checkIn, known({}))).not.toBeNull();
+    expect(cancellationOf(checkIn, known({ tripId: 901 }))).not.toBeNull();
+  });
+
+  it("is not taken for another bus", () => {
+    for (const other of [
+      { departsAt: at("04:47"), tripId: 103 },
+      { serviceDate: SUNDAY },
+      { direction: "outbound" as const },
+    ]) {
+      expect(cancellationOf(checkIn, known(other))).toBeNull();
+    }
   });
 });
 

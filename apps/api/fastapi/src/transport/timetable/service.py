@@ -667,10 +667,12 @@ async def publish_draft(
     transitions.move_version(draft, "publish")
     draft.effective_date = payload.effectiveDate
     draft.published_by = user.id
-    draft.published_at = func.now()
+    # One moment for both: which runs were due then is asked again later.
+    moment = now()
+    draft.published_at = moment
     await session.flush()
     lost = await follow.take_runs_along(
-        session, version_id, payload.effectiveDate, now()
+        session, version_id, payload.effectiveDate, moment
     )
     await session.commit()
     await session.refresh(draft)

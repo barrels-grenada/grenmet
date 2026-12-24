@@ -32,6 +32,8 @@ export interface KeptCheckIn {
   readonly arrivesAt: string | null;
   /** The day the bus belongs to; with the trip it names the bus. */
   readonly day: string;
+  /** When the bus leaves: a new timetable gives the same bus another trip id. */
+  readonly departsAt: string;
   readonly madeAt: string;
   readonly routeNumber: number;
   readonly tripId: number;
@@ -70,6 +72,7 @@ const READ: { [K in keyof Shapes]: (value: unknown) => Shapes[K] | null } = {
     return v !== null &&
       typeof v.madeAt === "string" &&
       typeof v.day === "string" &&
+      typeof v.departsAt === "string" &&
       typeof v.routeNumber === "number" &&
       typeof v.tripId === "number" &&
       (v.arrivesAt === null || typeof v.arrivesAt === "string") &&

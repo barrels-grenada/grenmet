@@ -79,6 +79,24 @@ async def lost_views(
     ]
 
 
+async def was_due_when_dropped(
+    session: AsyncSession, run: Run, trip: TimetableTrip
+) -> bool:
+    """For a run whose trip is not in the timetable in force: whether it was due when
+    the first newer timetable for its day was published. Its driver may have started
+    it without signal. A run dropped before that is lost, and stays lost."""
+    own = await session.get_one(TimetableVersion, trip.version_id)
+    dropped_at = await session.scalar(
+        select(func.min(TimetableVersion.published_at)).where(
+            TimetableVersion.status == TimetableVersionStatus.PUBLISHED,
+            TimetableVersion.effective_date <= run.service_date,
+            TimetableVersion.effective_date >= own.effective_date,
+            TimetableVersion.published_at > own.published_at,
+        )
+    )
+    return dropped_at is not None and departs_at(trip, run.service_date) <= dropped_at
+
+
 def slot(trip: TimetableTrip) -> tuple[object, ...]:
     """What makes two versions' trips the same bus."""
     return (

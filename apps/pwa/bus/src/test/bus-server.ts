@@ -20,6 +20,7 @@ export interface SentMark {
     readonly deviceTime: string;
     readonly runId: number;
     readonly step: RunStepKind;
+    readonly stopId: number | null;
     readonly stopSequence: number | null;
   };
   readonly key: string | null;

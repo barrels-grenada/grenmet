@@ -343,6 +343,7 @@ export function board(over: Partial<NextBusBoard> = {}): NextBusBoard {
     cancelled: [],
     checkedAt: at("04:05"),
     firstBusTomorrow: null,
+    justCalled: [],
     message: null,
     officePhone: PHONE,
     publicHoliday: false,

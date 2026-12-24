@@ -15,6 +15,8 @@ export interface Mark {
   readonly madeAt: string;
   readonly runId: number;
   readonly step: RunStepKind;
+  /** The stop on the driver's screen: a new timetable can move its place. */
+  readonly stopId: number | null;
   readonly stopSequence: number | null;
 }
 
@@ -41,6 +43,9 @@ export function withMarks(run: RunView, waiting: readonly Mark[]): RunView {
   }
   return next;
 }
+
+const isMarked = (stop: RunStopView, mark: Mark): boolean =>
+  stop.sequence === mark.stopSequence && stop.stopId === mark.stopId;
 
 /** When the driver pressed Start; the server's time when it did not believe the phone. */
 export function startOf(run: RunView): string | null {
@@ -74,7 +79,7 @@ function moved(run: RunView, mark: Mark): RunView {
       return {
         ...run,
         stops: run.stops.map((stop) =>
-          stop.sequence === mark.stopSequence
+          isMarked(stop, mark)
             ? { ...stop, reachedAt: null, reachedLate: false }
             : stop
         ),
@@ -116,9 +121,7 @@ function drivenOn(run: RunView, mark: Mark): RunView {
   return {
     ...started,
     stops: started.stops.map((stop) =>
-      stop.sequence === mark.stopSequence
-        ? { ...stop, reachedAt: mark.madeAt }
-        : stop
+      isMarked(stop, mark) ? { ...stop, reachedAt: mark.madeAt } : stop
     ),
     undoStopSequence: mark.stopSequence,
     undoStopUntil: waitingUndo(mark),

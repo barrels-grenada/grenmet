@@ -30,6 +30,7 @@ import type { CancelledShown, RiderAnswer, ShownBus } from "@/lib/rider-answer";
 import {
   answerRider,
   canCheckIn,
+  cancellationOf,
   LATE_START_MINUTES,
 } from "@/lib/rider-answer";
 import type { Timetable, Way } from "@/lib/timetable";
@@ -135,6 +136,13 @@ export function NextBusTab(props: NextBusProps) {
         ) : (
           <>
             <CancelledBuses buses={answer.cancelled} />
+            {answer.justCalled.map((called) => (
+              <JustCalled
+                bus={called}
+                key={`${called.tripId}:${called.day}`}
+                onPress={() => rider.checkInAt(called, way)}
+              />
+            ))}
             {bus ? (
               <Coming
                 answer={answer}
@@ -154,11 +162,40 @@ export function NextBusTab(props: NextBusProps) {
       {bus && canCheckIn(bus, way, now) ? (
         <Foot>
           <Button look="main" onPress={() => rider.checkInAt(bus, way)}>
-            I am on the bus
+            {answer.justCalled.length > 0
+              ? `I am on the ${timeText(boardingTime(bus, way))} bus`
+              : "I am on the bus"}
           </Button>
         </Foot>
       ) : null}
     </>
+  );
+}
+
+/**
+ * The driver marked the rider's boarding stop: the next bus is already another one,
+ * but whoever got on has only just sat down.
+ */
+function JustCalled({
+  bus,
+  onPress,
+}: {
+  readonly bus: ShownBus;
+  readonly onPress: () => void;
+}) {
+  const { live } = bus;
+  return (
+    <Panel>
+      <p className="text-lg leading-snug font-semibold">
+        Route {bus.routeNumber} was at {live?.lastStopName ?? "your stop"}
+        {live?.lastStopReachedAt
+          ? ` at ${timeText(live.lastStopReachedAt)}`
+          : ""}
+      </p>
+      <Button look="main" onPress={onPress}>
+        I am on this bus
+      </Button>
+    </Panel>
   );
 }
 
@@ -534,6 +571,7 @@ function OnTheBus({
     return null;
   }
   const home = checkIn.way === "home";
+  const cancelled = cancellationOf(checkIn, rider.known);
   // The server gives the time with its answer; until then both wait here.
   const undoable =
     checkIn.undoUntil === null ? waiting : now <= new Date(checkIn.undoUntil);
@@ -551,7 +589,17 @@ function OnTheBus({
             Route {checkIn.routeNumber}{" "}
             {home ? `to ${rider.stop?.name ?? "your stop"}` : "to the airport"}
           </Title>
-          {checkIn.arrivesAt ? (
+          {cancelled ? (
+            <>
+              <div role="alert">
+                <Source kind="warn" title="Transport has cancelled this bus">
+                  {cancelled.reason}
+                </Source>
+              </div>
+              <CallTransport phone={rider.officePhone} />
+            </>
+          ) : null}
+          {checkIn.arrivesAt && !cancelled ? (
             <Source kind="plan" title="By the timetable">
               Arrives {home ? "there" : "at the airport"} at{" "}
               {timeText(checkIn.arrivesAt)}.

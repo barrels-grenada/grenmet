@@ -44,7 +44,7 @@ const WORK: readonly (readonly [string, WorkPayload])[] = [
     "POST /api/v1/transport/me/run-steps",
     {
       label: "Palm Row",
-      mark: { madeAt: AT, runId: 3, step: "stop", stopSequence: 1 },
+      mark: { madeAt: AT, runId: 3, step: "stop", stopId: 1, stopSequence: 1 },
       type: "mark",
     },
   ],

@@ -25,6 +25,10 @@ export type NextBusBoard = {
    */
   cancelled: CancelledBus[];
   /**
+   * @description Buses whose driver marked the rider's boarding stop in the last ten minutes: this stop to work, the first stop home. A check-in is still taken. lastStop names that boarding stop.
+   */
+  justCalled: NextBus[];
+  /**
    * @description Given when fewer than three buses are left today. Null then means that no bus calls here tomorrow.
    */
   firstBusTomorrow: NextBus | null;

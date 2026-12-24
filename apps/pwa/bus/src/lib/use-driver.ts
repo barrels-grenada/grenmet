@@ -186,6 +186,7 @@ export function useDriver(options: {
         madeAt: timeNow().toISOString(),
         runId: run.runId,
         step,
+        stopId: stop?.stopId ?? null,
         stopSequence: stop?.sequence ?? null,
       },
     });

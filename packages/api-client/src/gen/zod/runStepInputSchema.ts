@@ -26,6 +26,13 @@ export const runStepInputSchema = z.object({
     .union([z.int().min(1).max(500), z.null().nullable()])
     .optional(),
   /**
+   * Stopid
+   * The stop the driver saw at that place. Required with stopSequence.
+   */
+  stopId: z
+    .union([z.int().min(1).max(2147483647), z.null().nullable()])
+    .optional(),
+  /**
    * Devicetime
    * The phone's time of the mark, kept as evidence only.
    */

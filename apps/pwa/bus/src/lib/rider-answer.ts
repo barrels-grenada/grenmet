@@ -8,6 +8,7 @@ import type {
   NextBusBoard,
 } from "@barrelsgd/api-client";
 import { addDays, dayOf, MINUTE_MS } from "@/lib/clock";
+import type { KeptCheckIn } from "@/lib/phone-store";
 import type { PlannedBus, Timetable, Way } from "@/lib/timetable";
 import {
   boardingTime,
@@ -57,6 +58,8 @@ export interface RiderAnswer {
   readonly holiday: boolean | null;
   /** The server has a public holiday for tomorrow; false says nothing. */
   readonly holidayTomorrow: boolean;
+  /** Buses the driver marked at the boarding stop a short time ago: still open for check-in. */
+  readonly justCalled: readonly ShownBus[];
   /** The last bus of today that has gone. */
   readonly lastLeft: Date | null;
   /** On a holiday: the everyday bus people expect that does not run. */
@@ -169,6 +172,22 @@ function firstTomorrow(
   return planned[0] ? own(planned[0]) : null;
 }
 
+/** Whether Transport cancelled the bus of this check-in, by all this phone has heard. */
+export function cancellationOf(
+  checkIn: KeptCheckIn,
+  known: readonly KnownCancellation[]
+): CancelledBus | null {
+  const named = known.find(
+    ({ bus }) =>
+      bus.serviceDate === checkIn.day &&
+      bus.direction === directionOf(checkIn.way) &&
+      (bus.tripId === checkIn.tripId ||
+        (bus.routeNumber === checkIn.routeNumber &&
+          Date.parse(bus.departsAt) === Date.parse(checkIn.departsAt)))
+  );
+  return named?.bus ?? null;
+}
+
 /** When the rider would have got on a cancelled bus; null when it does not call here. */
 function missedAt(
   { bus, stopId }: KnownCancellation,
@@ -246,6 +265,7 @@ export function answerRider(question: RiderQuestion): RiderAnswer {
     cancelled: [],
     holiday,
     holidayTomorrow,
+    justCalled: [],
     lastLeft: null,
     notToday: null,
     source: "nothing",
@@ -290,6 +310,9 @@ export function answerRider(question: RiderQuestion): RiderAnswer {
       : cancelled.filter(
           (bus) => bus.at.getTime() + PLAN_GRACE_MS >= now.getTime()
         ),
+    justCalled: (live?.justCalled ?? [])
+      .filter((bus) => bus.direction === directionOf(way))
+      .map((bus) => fromLive(bus, plans, stopId)),
     notToday: everyday ? boardingTime(everyday, way) : null,
     source: live ? "live" : "saved",
   };

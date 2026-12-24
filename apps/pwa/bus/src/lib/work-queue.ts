@@ -195,6 +195,7 @@ export function workSender(session: BusSession, listener: SentListener) {
           deviceTime: mark.madeAt,
           runId: mark.runId,
           step: mark.step,
+          stopId: mark.stopId,
           stopSequence: mark.stopSequence,
         },
         job.key
@@ -242,6 +243,8 @@ export function refusalText(job: BusJob): string {
       return "This run is no longer yours, or it is too old.";
     case "forbidden":
       return "Your account may not drive runs any more.";
+    case "conflict":
+      return "The stops of this run have changed. Look at the new list and press again.";
     default:
       return "Transport's system did not accept it.";
   }

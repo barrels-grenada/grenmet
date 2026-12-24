@@ -64,6 +64,8 @@ OPEN_AFTER = timedelta(hours=2)
 LATE_REPORT_AFTER = timedelta(minutes=2)
 #: How far ahead the office assigns drivers.
 ASSIGN_AHEAD = timedelta(days=14)
+#: A rider may press "I am on the bus" this long after the driver marked the stop.
+CALLED_OPEN = timedelta(minutes=10)
 # How many buses one next-bus answer names.
 BUSES_NAMED = 3
 
@@ -233,7 +235,8 @@ async def _day_runs(
     for run, trip in rows:
         if trip.id not in chosen:
             # Publishing moves the rows (``timetable/follow.py``). What it leaves, a
-            # run due or under way then, stands in for the same bus.
+            # run due or under way then, stands in for the same bus. Without one it
+            # stays: its driver may have started it without signal.
             replaced = next(
                 (
                     other_id
@@ -244,7 +247,10 @@ async def _day_runs(
             )
             if replaced is not None:
                 del chosen[replaced]
-            elif run.status == RunStatus.SCHEDULED:
+            elif run.status == RunStatus.SCHEDULED and (
+                run.driver_user_id is None
+                or not await follow.was_due_when_dropped(session, run, trip)
+            ):
                 continue
         chosen[trip.id] = (trip, run)
 
@@ -455,6 +461,10 @@ async def add_run_step(
             True,
             stop_id if earlier.applied and payload.step is RunStepKind.STOP else None,
         )
+
+    if stop_id != payload.stopId:
+        # Pressed on a stop list that a newer timetable has replaced since.
+        raise TransportConflict("The stops of this run have changed")
 
     moment = now()
     applied = await _apply(session, run, item, payload, stop_id, moment)
@@ -956,6 +966,48 @@ def _next_call(item: DayRun, stop_id: int) -> schemas.NextBus | None:
     return None
 
 
+def _just_called(item: DayRun, stop_id: int) -> schemas.NextBus | None:
+    """This run, when the driver marked the rider's boarding stop a short time ago:
+    the own stop to work, the first stop home."""
+    calls = list(item.calls())
+    mine = next(
+        (i for i, (stop, _, _) in enumerate(calls) if stop.stop_id == stop_id), None
+    )
+    if mine is None or item.status is RunStatus.CANCELLED:
+        return None
+    home = item.trip.direction == TransportDirection.OUTBOUND
+    if home and mine == 0:
+        return None
+    boarding, name, planned = calls[0 if home else mine]
+    seen = item.shown(boarding.stop_sequence)
+    if seen is None or now() > seen + CALLED_OPEN:
+        return None
+    own_stop, _, scheduled = calls[mine]
+    return schemas.NextBus(
+        tripId=item.trip.id,
+        serviceDate=item.day,
+        routeNumber=item.route.number,
+        routeName=item.route.name,
+        direction=item.trip.direction,
+        shiftName=item.shift_name,
+        busLabel=item.run.bus_label if item.run else None,
+        basis=schemas.NextBusBasis.LAST_MARKED_STOP,
+        scheduledAt=scheduled,
+        timeApproximate=own_stop.departure_seconds is None or not own_stop.timepoint,
+        departsAt=item.departs,
+        timetableStatus=item.trip.status,
+        underWay=item.status is RunStatus.UNDER_WAY,
+        minutesLateToStart=None,
+        lastStopName=name,
+        lastStopReachedAt=seen,
+        lastStopReportedLate=item.reported_late(boarding.stop_sequence),
+        minutesLateAtLastStop=_minutes(seen - planned)
+        if planned and (boarding.departure_seconds is not None or home)
+        else None,
+        stopsBefore=max(mine - 1, 0) if home else 0,
+    )
+
+
 def _calls(items: list[DayRun], stop_id: int) -> list[schemas.NextBus]:
     found = (_next_call(item, stop_id) for item in items)
     return sorted(
@@ -1024,6 +1076,7 @@ async def list_next_buses(
         officePhone=transport_settings.OFFICE_PHONE,
         buses=buses,
         cancelled=_cancelled_calls(current, stop_id),
+        justCalled=[bus for item in current if (bus := _just_called(item, stop_id))],
         firstBusTomorrow=tomorrow,
         message=None
         if buses
@@ -1077,7 +1130,8 @@ async def set_check_in_off(
     session: AsyncSession, user: User, payload: schemas.CheckInUndoInput
 ) -> schemas.CheckInUndoView:
     """Take the rider's own check-in back, for a short time. The row is deleted.
-    The phone may still name the bus by its trip in an earlier timetable."""
+    The phone may still name the bus by its trip in an earlier timetable; another
+    trip of the same timetable is another bus."""
     require_permission(current_user=user, permission_key="transport.ride")
     named = await session.get(TimetableTrip, payload.tripId)
     rows = await session.execute(
@@ -1090,15 +1144,18 @@ async def set_check_in_off(
         )
         .with_for_update(of=CheckIn)
     )
-    row = next(
-        (
+    mine = rows.tuples().all() if named is not None else []
+    found = [check_in for check_in, trip in mine if trip.id == payload.tripId]
+    if named is not None and not found:
+        found = [
             check_in
-            for check_in, trip in rows.tuples().all()
-            if named is not None
-            and (trip.id == named.id or follow.slot(trip) == follow.slot(named))
-        ),
-        None,
-    )
+            for check_in, trip in mine
+            if trip.version_id != named.version_id
+            and follow.slot(trip) == follow.slot(named)
+        ]
+    if len(found) > 1:
+        raise TransportConflict("Two buses fit this check-in")
+    row = found[0] if found else None
     if row is not None:
         if now() > row.checked_in_at + _undo_window():
             raise TransportConflict("It is too late to remove this check-in")

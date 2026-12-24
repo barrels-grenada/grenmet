@@ -19,7 +19,14 @@ const mark = (
   step: Mark["step"],
   time: string,
   stopSequence: number | null = null
-): Mark => ({ madeAt: at(time), runId: 11, step, stopSequence });
+): Mark => ({
+  madeAt: at(time),
+  runId: 11,
+  step,
+  // In the made-up run a stop's id is its place.
+  stopId: stopSequence,
+  stopSequence,
+});
 
 describe("a run with the driver's own marks", () => {
   it("moves on before the server has answered", () => {
@@ -28,6 +35,24 @@ describe("a run with the driver's own marks", () => {
     expect(stageOf(shown)).toBe("driving");
     expect(shown.startedAt).toBe(at("04:10"));
     expect(stopsAhead(shown)[0]?.stopName).toBe("Old Mill Junction");
+  });
+
+  it("does not show a waiting mark on another stop that took its place", () => {
+    const old = run();
+    const [first, second, ...others] = old.stops;
+    if (!(first && second)) {
+      throw new Error("the made-up run has six stops");
+    }
+    const corrected = run({
+      stops: [
+        first,
+        { ...second, stopId: 99, stopName: "New Stop" },
+        ...others,
+      ],
+    });
+    const waiting = [mark("stop", "04:25", 2)];
+    expect(withMarks(old, waiting).stops[1]?.reachedAt).toBe(at("04:25"));
+    expect(withMarks(corrected, waiting).stops[1]?.reachedAt).toBeNull();
   });
 
   it("names a start and an end by when they were pressed, else by the server", () => {

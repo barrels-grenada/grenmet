@@ -7,21 +7,30 @@ import type { SessionLoginResponse } from "@barrelsgd/api-client";
 import { createWorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { reportError } from "@/lib/report-error";
 import type { JanitorSession, Person } from "@/lib/session";
-import type { WorkPayload } from "@/lib/work-queue";
-import { waitingKeys, workSender, workStore } from "@/lib/work-queue";
+import type { WorkJobOf, WorkPayload } from "@/lib/work-queue";
+import { jobKeys, workSender, workStore } from "@/lib/work-queue";
 
 /** How long a new person waits for the last one's work to go out. */
 export const SEND_WAIT_MS = 10_000;
 
-/** The work that taking over would delete: `before`'s, or everyone else's while unknown. */
-export function waitingBefore(
+/**
+ * The work that taking over would delete, still to send or refused and not yet
+ * dismissed: `before`'s, or everyone else's while unknown.
+ */
+export function workBefore(
   before: Person | null,
-  login: SessionLoginResponse
+  login: SessionLoginResponse,
+  status: WorkJobOf["status"]
 ): string[] {
-  return waitingKeys((ownerId) =>
-    before ? ownerId === before.id : ownerId !== login.user.id
+  return jobKeys(
+    (ownerId) => (before ? ownerId === before.id : ownerId !== login.user.id),
+    status
   );
 }
+
+const hasWorkBefore = (before: Person | null, login: SessionLoginResponse) =>
+  workBefore(before, login, "pending").length > 0 ||
+  workBefore(before, login, "rejected").length > 0;
 
 /** Sends the stored person's waiting work as them, for at most `waitMs`. */
 async function sendWaiting(
@@ -66,11 +75,11 @@ export async function settleSignIn(
   login: SessionLoginResponse,
   waitMs = SEND_WAIT_MS
 ): Promise<Settled> {
-  if (session.hasSession() && waitingBefore(null, login).length > 0) {
+  if (session.hasSession() && hasWorkBefore(null, login)) {
     await sendWaiting(session, waitMs);
     const before = session.person();
     // A session that has ended cannot send, and its work ended with it.
-    if (session.hasSession() && waitingBefore(before, login).length > 0) {
+    if (session.hasSession() && hasWorkBefore(before, login)) {
       return { kind: "ask", before };
     }
   }

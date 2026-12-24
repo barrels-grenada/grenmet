@@ -14,13 +14,40 @@ const OTHER = `border-pwa-muted border-2 ${BUTTON}`;
 /** The keys of the work a press would delete, read when asked. */
 type ReadWaiting = () => readonly string[];
 
+const NOTHING: ReadWaiting = () => [];
+
+/** What a press deletes, in words: work still to send, then refusals nobody dismissed. */
+function leftWords(
+  name: string,
+  waiting: number,
+  refused: number,
+  waitingWords = "waiting to send"
+): string {
+  const words: string[] = [];
+  if (waiting > 0) {
+    words.push(`${waiting} ${waitingWords} for ${name}.`);
+  }
+  if (refused > 0) {
+    words.push(
+      `${refused} refused for ${name}, who may not have seen that yet.`
+    );
+  }
+  return words.join(" ");
+}
+
 /** The keys shown, and a press that acts only when they are still all there is. */
-function useWaiting(read: ReadWaiting) {
+function useWaiting(waiting: ReadWaiting, refused: ReadWaiting) {
+  // A job refused since it was shown as waiting counts as new.
+  const read = () => [
+    ...waiting().map((key) => `waiting:${key}`),
+    ...refused().map((key) => `refused:${key}`),
+  ];
   const [shown, setShown] = useState(read);
   const [busy, setBusy] = useState(false);
   return {
     busy,
-    count: shown.length,
+    refusedCount: shown.filter((key) => key.startsWith("refused:")).length,
+    waitingCount: shown.filter((key) => key.startsWith("waiting:")).length,
     press(act: () => void) {
       const now = read();
       if (now.every((key) => shown.includes(key))) {
@@ -43,6 +70,7 @@ export function WaitingWorkQuestion({
   onGoOn,
   onStay,
   person,
+  refused = NOTHING,
   waiting,
 }: {
   /** Null when the phone could not ask who it is (no connection). */
@@ -50,9 +78,14 @@ export function WaitingWorkQuestion({
   readonly onGoOn: () => void;
   readonly onStay: () => void;
   readonly person: string;
+  /** Work the server refused whose notice is still on the phone. */
+  readonly refused?: ReadWaiting;
   readonly waiting: ReadWaiting;
 }) {
-  const { busy, count, press, setBusy } = useWaiting(waiting);
+  const { busy, press, refusedCount, setBusy, waitingCount } = useWaiting(
+    waiting,
+    refused
+  );
   const first = before ?? "the person before you";
   return (
     <section className="flex flex-col gap-3">
@@ -60,7 +93,8 @@ export function WaitingWorkQuestion({
         className="bg-pwa-surface rounded-xl p-4 text-lg font-semibold break-words"
         role="alert"
       >
-        {count} waiting to send for {first}. Signing in as {person} deletes it.
+        {leftWords(first, waitingCount, refusedCount)} Signing in as {person}{" "}
+        deletes it.
       </p>
       <button
         className={MAIN}
@@ -89,16 +123,22 @@ export function WaitingWorkQuestion({
 export function StillSignedIn({
   name,
   onSignOut,
-  waiting = () => [],
+  refused = NOTHING,
+  waiting = NOTHING,
   waitingWords = "waiting to send",
 }: {
   /** Null until it is known, or when the phone could not ask (no connection). */
   readonly name: string | null;
   readonly onSignOut: () => void;
+  /** Work the server refused whose notice is still on the phone. */
+  readonly refused?: ReadWaiting;
   readonly waiting?: ReadWaiting;
   readonly waitingWords?: string;
 }) {
-  const { busy, count, press } = useWaiting(waiting);
+  const { busy, press, refusedCount, waitingCount } = useWaiting(
+    waiting,
+    refused
+  );
   return (
     <section className="bg-pwa-surface flex flex-col gap-3 rounded-xl p-4">
       <div className="text-lg break-words" role="status">
@@ -106,10 +146,15 @@ export function StillSignedIn({
           The sign-in did not work. {name ?? "Somebody"} is still signed in on
           this phone.
         </p>
-        {count > 0 ? (
+        {waitingCount + refusedCount > 0 ? (
           <p className="text-pwa-bad font-semibold">
-            {count} {waitingWords} for {name ?? "them"}. Signing{" "}
-            {name ?? "them"} out deletes it.
+            {leftWords(
+              name ?? "them",
+              waitingCount,
+              refusedCount,
+              waitingWords
+            )}{" "}
+            Signing {name ?? "them"} out deletes it.
           </p>
         ) : null}
       </div>

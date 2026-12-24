@@ -429,9 +429,10 @@ export function purgeExpiredWork(
   }
 }
 
-/** The keys of the jobs that wait on this phone for everyone `whose` accepts. */
-export function waitingKeys(
+/** The keys of the jobs on this phone with this status, of everyone `whose` accepts. */
+export function jobKeys(
   whose: (ownerId: string) => boolean,
+  status: WorkJobOf["status"],
   storage = localStorageOrNull()
 ): string[] {
   try {
@@ -446,9 +447,7 @@ export function waitingKeys(
     return owners.filter(whose).flatMap((ownerId) =>
       workStore(ownerId, storage)
         .load()
-        .filter(
-          (job) => job.status === "pending" && !isWorkJobExpired(job, now)
-        )
+        .filter((job) => job.status === status && !isWorkJobExpired(job, now))
         .map((job) => job.key)
     );
   } catch {

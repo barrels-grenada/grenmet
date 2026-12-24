@@ -32,10 +32,10 @@ import {
   browserSessionStorage,
   JanitorSession,
 } from "@/lib/session";
-import { settleSignIn, waitingBefore } from "@/lib/take-over";
+import { settleSignIn, workBefore } from "@/lib/take-over";
 import { usePunchOutbox } from "@/lib/use-punch-outbox";
 import { useWorkQueue } from "@/lib/use-work-queue";
-import { clearQueuedWork, waitingKeys } from "@/lib/work-queue";
+import { clearQueuedWork, jobKeys } from "@/lib/work-queue";
 
 type Tab = "today" | "me";
 
@@ -279,7 +279,8 @@ export function JanitorApp({
             onGoOn={() => void takeOver(session, screen.login, setScreen)}
             onStay={() => void stay(session, screen.login, setScreen)}
             person={screen.login.user.full_name || screen.login.user.email}
-            waiting={() => waitingBefore(screen.before, screen.login)}
+            refused={() => workBefore(screen.before, screen.login, "rejected")}
+            waiting={() => workBefore(screen.before, screen.login, "pending")}
           />
         ) : null}
 
@@ -362,6 +363,7 @@ function SignInArea({
 }) {
   const { notice, problem, still } = screen;
   const id = still?.person?.id;
+  const whose = (owner: string) => id === undefined || owner === id;
   return (
     <>
       {still ? (
@@ -369,9 +371,8 @@ function SignInArea({
           key={id}
           name={still.person && nameOf(still.person)}
           onSignOut={onSignOut}
-          waiting={() =>
-            waitingKeys((owner) => id === undefined || owner === id)
-          }
+          refused={() => jobKeys(whose, "rejected")}
+          waiting={() => jobKeys(whose, "pending")}
         />
       ) : null}
       <SignInScreen notice={notice} onStart={onStart} problem={problem} />
@@ -389,7 +390,7 @@ async function settle(
   login: SessionLoginResponse,
   setScreen: Setter
 ): Promise<void> {
-  if (session.hasSession() && waitingBefore(null, login).length > 0) {
+  if (session.hasSession() && workBefore(null, login, "pending").length > 0) {
     setScreen({ name: "checking", sending: true });
   }
   const settled = await settleSignIn(session, login);

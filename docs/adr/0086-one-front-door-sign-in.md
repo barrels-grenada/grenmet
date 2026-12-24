@@ -176,7 +176,7 @@ signed in is ignored: the session stays and the address is cleaned. A return thi
 window started itself (its stored attempt matches) is redeemed even then: the person
 who just signed in takes over and the session they replace is revoked on the server.
 Where an app keeps waiting work (Janitor), it is first sent as the person who made it,
-for at most ten seconds; if some is left the app asks, with the new session in memory
+for at most ten seconds; if some is left, or a refusal was not dismissed, the app asks, with the new session in memory
 only, and deletes nothing before the answer. A refused return signs nobody out: the
 sign-in screen says who is still signed in and offers to sign them out.
 

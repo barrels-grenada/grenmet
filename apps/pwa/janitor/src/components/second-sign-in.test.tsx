@@ -329,6 +329,21 @@ describe("a second sign-in on a shared phone", () => {
       expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-second");
     });
 
+    it("asks about a report the server refused and its owner has not dismissed", async () => {
+      comeBack();
+      keepReports(2);
+      const { ended } = signalFor(0, {
+        [REPORT]: () => json(422, { detail: "no" }),
+      });
+      render(<JanitorApp />);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "2 refused for Test Cleaner, who may not have seen that yet. Signing in as Second Cleaner deletes it."
+      );
+      expect(waiting()).toBe(2);
+      expect(ended).toEqual([]);
+    });
+
     it("keeps everything on 'stay' and ends the second person's session", async () => {
       comeBack();
       keepReports(3);

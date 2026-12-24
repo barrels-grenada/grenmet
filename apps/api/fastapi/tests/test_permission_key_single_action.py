@@ -131,6 +131,7 @@ POST_VERBS: dict[str, str] = {
     "no-show": "cancel",
     "close": "close",
     "reopen": "close",
+    "retire": "close",  # a hazard, a key or a vehicle: lifecycle, like reopen
     "end": "close",
     "notice": "close",  # give notice on an active tenancy
     "pause": "close",
@@ -143,7 +144,6 @@ POST_VERBS: dict[str, str] = {
     "defects": "write",
     "work-order": "write",
     "found": "cancel",  # undoes a reported loss, like ``unvoid``
-    "retire": "close",
     "block": "close",
     "release": "close",
     "repair": "close",
@@ -336,6 +336,14 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "exceptions",
             "grants",
             "handovers",
+            "hazard-classes",
+            "report-places",
+            "report-settings",
+            "reports",
+            "sort",
+            "new-code",
+            "hazards",
+            "controls",
             "invitations",
             "lines",
             "members",

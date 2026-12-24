@@ -70,6 +70,19 @@ def _column_keys(obj: object, spec: registry.TrackedModel) -> list[str]:
     ]
 
 
+#: Stored in place of a value of a ``without_values`` field (the word the trail uses
+#: when it redacts a value: ``src.auth.usernames.REDACTED``).
+REDACTED = "[redacted]"
+
+
+def _stored(key: str, value: Any, spec: registry.TrackedModel) -> Any:
+    """``value`` as the trail keeps it: the redaction word for a field that keeps no
+    values, unless there was no value."""
+    if value is not None and key in spec.without_values:
+        return REDACTED
+    return value
+
+
 def _snapshot(
     obj: object, spec: registry.TrackedModel, *, created: bool
 ) -> list[dict[str, Any]]:
@@ -78,6 +91,7 @@ def _snapshot(
         value = json_value(getattr(obj, key, None))
         if value is None:
             continue
+        value = _stored(key, value, spec)
         old, new = (None, value) if created else (value, None)
         changes.append(
             {"field": key, "old": old, "new": new, "sensitive": key in spec.sensitive}
@@ -96,6 +110,7 @@ def _diff(obj: object, spec: registry.TrackedModel) -> list[dict[str, Any]]:
         new = json_value(history.added[0]) if history.added else None
         if old == new:
             continue
+        old, new = _stored(key, old, spec), _stored(key, new, spec)
         changes.append(
             {"field": key, "old": old, "new": new, "sensitive": key in spec.sensitive}
         )

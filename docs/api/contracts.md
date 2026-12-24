@@ -3438,7 +3438,7 @@ the v1 group times are migrated as approximate. Route 6 trips are migrated as
 Publishing also moves runs that already have a driver, a check-in or a
 cancellation, and that are not due yet, to the same bus in the new version. The
 answer is the version plus `lostAssignments`: the drivers whose bus is not in it.
-Cancelled runs move in the same way. Of several buses that leave together, the one with
+Cancelled runs that had not started move in the same way. Of several buses that leave together, the one with
 the same stops is the same bus. When that leaves a doubt, nothing moves: the run is in
 `lostAssignments`, a cancelled one with `cancelled: true` and maybe without a driver.
 A run that one version dropped does not come back with a later one.

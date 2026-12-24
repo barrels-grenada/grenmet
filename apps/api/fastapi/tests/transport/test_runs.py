@@ -704,6 +704,37 @@ async def test_a_run_that_is_due_keeps_the_stops_it_is_driven_on(
     assert (board[1]["runId"], len(board[1]["stops"])) == (run, 3)
 
 
+async def test_a_cancelled_run_that_was_driven_keeps_its_stops(
+    world: World, db_async: AsyncSession
+) -> None:
+    run = await world.run(1)
+    # Left early, and broke down after the market.
+    for sequence in (1, 2):
+        assert (await world.step(run, "stop", sequence)).status_code == 200
+    assert (await _cancel(world, 1)).status_code == 200
+    # The new timetable has the school where the market was.
+    await _run_sql(
+        world,
+        """
+        INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+          service_calendar_id, direction, depart_seconds) VALUES
+          (43, 51, 1, 1, 1, 'inbound', 39600);
+        INSERT INTO timetable_stop_times
+          (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
+          (43, 1, 1, 39600), (43, 3, 2, 40000), (43, 2, 3, 41000);
+        """,
+    )
+    assert await _publish_draft(world, db_async, NEXT_DRAFT, 51, TUESDAY) == []
+
+    board = await world.board()
+    # It stands in for the bus of the new timetable, which does not run beside it.
+    assert set(board) == {1}
+    assert (board[1]["runId"], board[1]["status"]) == (run, "cancelled")
+    marked = [s["stopName"] for s in board[1]["stops"] if s["reachedAt"]]
+    assert marked == ["Gate", "Market"]
+    assert await _lost_on(world, TUESDAY) == []
+
+
 async def test_a_run_that_is_due_stays_when_the_new_timetable_has_no_such_bus(
     world: World, db_async: AsyncSession, clock: dict[str, datetime]
 ) -> None:

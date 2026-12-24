@@ -29,6 +29,7 @@ const ENTRY = {
 };
 const RECORD: LessonRecordPublic = {
   covers: ["Met"],
+  job_hidden: false,
   department_name: "Met",
   lessons: [
     {
@@ -123,11 +124,30 @@ describe("Lesson record (/<orgSlug>/training/lessons/record)", () => {
       "Grace Hopper",
       "Joan Clarke5 Jan 2027",
     ]);
-    expect(open).toHaveTextContent("Not started");
+    expect(open).toHaveTextContent("No level recorded");
     expect(screen.getByText("0 of 1 done alone")).toBeInTheDocument();
     expect(
       screen.getByText("Met (does not work here today)")
     ).toBeInTheDocument();
+  });
+
+  it("does not call hidden what is only not recorded, or the other way round", async () => {
+    const unknown = { department_name: null, lessons: [], position: null };
+    vi.mocked(loadLessonRecord).mockResolvedValue({
+      ok: true,
+      value: { ...RECORD, ...unknown, job_hidden: true, works_here: true },
+    });
+    const moved = render(await page(ADA));
+    // Department, position and the lessons needed there.
+    expect(screen.getAllByText("Not shown to you")).toHaveLength(3);
+    moved.unmount();
+    vi.mocked(loadLessonRecord).mockResolvedValue({
+      ok: true,
+      value: { ...RECORD, ...unknown },
+    });
+    render(await page(ADA));
+    expect(screen.queryByText("Not shown to you")).not.toBeInTheDocument();
+    expect(screen.getByText("None")).toBeInTheDocument();
   });
 
   it("prints the record without the page around it", async () => {

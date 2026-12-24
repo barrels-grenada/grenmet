@@ -82,6 +82,10 @@ async def test_it_keeps_every_level_and_who_signed_it_off(office: Office) -> Non
         "made_by_name": mine["name"],
     }
     first, second = mine["lessons"]
+    # The web app reads a time only with its zone.
+    times = [mine["made_at"], first["entries"][1]["withdrawn_at"]]
+    times += [entry["recorded_at"] for entry in first["entries"]]
+    assert all(time.endswith("Z") for time in times), times
     # An ended lesson stays, and what was withdrawn does not count.
     assert (first["ended"], first["needed"], first["level"]) == (
         True,
@@ -157,7 +161,17 @@ async def test_somebody_who_moved_or_left_keeps_the_record(
     assert kept["works_here"] is not leaves
     # The new department is outside what this manager may read.
     assert kept["department_name"] == (office.department.name if leaves else None)
+    assert kept["job_hidden"] is not leaves
     assert kept["covers"] == [office.department.name]
+    # The list of people still leads to it.
+    listed = await office.send(
+        "GET",
+        "/training-employees",
+        office.manager,
+        200,
+        params={"organisation_id": "gaa"},
+    )
+    assert str(office.learner.id) in [item["user_id"] for item in listed["data"]]
     assert len((await record(office, office.learner))["lessons"]) == 1
 
     new = await supervisor_of(db_async, office.elsewhere.id)

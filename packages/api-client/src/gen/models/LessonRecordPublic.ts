@@ -12,11 +12,15 @@ export type LessonRecordPublic = {
   user_id: string;
   name: string;
   /**
-   * @description Null outside the departments the caller may read.
+   * @description Null when none is recorded, or when job_hidden.
    */
   department_name: string | null;
   position: string | null;
   works_here: boolean;
+  /**
+   * @description The person's department is outside the caller's scope, so neither it nor the lessons needed there are shown.
+   */
+  job_hidden: boolean;
   /**
    * @description The departments whose lessons are in it. Null: all of them.
    */

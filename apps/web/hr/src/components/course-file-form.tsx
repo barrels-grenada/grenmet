@@ -48,7 +48,7 @@ export function CourseFileForm({
       </label>
       <div className="flex flex-wrap gap-2">
         <Button
-          className="min-h-11"
+          className="min-h-11 aria-disabled:opacity-50"
           disabled={pending}
           focusableWhenDisabled
           name="intent"
@@ -59,7 +59,7 @@ export function CourseFileForm({
           Check the file
         </Button>
         <Button
-          className="min-h-11"
+          className="min-h-11 aria-disabled:opacity-50"
           disabled={pending}
           focusableWhenDisabled
           name="intent"

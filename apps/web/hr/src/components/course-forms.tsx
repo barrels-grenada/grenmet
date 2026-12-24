@@ -146,7 +146,7 @@ export function LessonForm({
       </Field>
       <div>
         <Button
-          className="min-h-11"
+          className="min-h-11 aria-disabled:opacity-50"
           disabled={pending}
           focusableWhenDisabled
           type="submit"
@@ -199,7 +199,7 @@ export function LessonTextForm({
       </Field>
       <div>
         <Button
-          className="min-h-11"
+          className="min-h-11 aria-disabled:opacity-50"
           disabled={pending}
           focusableWhenDisabled
           type="submit"
@@ -302,7 +302,7 @@ export function PathForm({
       </fieldset>
       <div>
         <Button
-          className="min-h-11"
+          className="min-h-11 aria-disabled:opacity-50"
           disabled={pending}
           focusableWhenDisabled
           type="submit"
@@ -338,7 +338,7 @@ export function EndCourseItem({
       </CheckboxField>
       <Button
         aria-label={`End ${name}`}
-        className="min-h-11"
+        className="min-h-11 aria-disabled:opacity-50"
         disabled={pending}
         focusableWhenDisabled
         type="submit"

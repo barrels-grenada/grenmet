@@ -74,7 +74,7 @@ export function LessonCheck({
       {lesson.can_answer ? (
         <div className="space-y-2 pt-4">
           <Button
-            className="min-h-11"
+            className="min-h-11 aria-disabled:opacity-50"
             disabled={pending}
             focusableWhenDisabled
             type="submit"

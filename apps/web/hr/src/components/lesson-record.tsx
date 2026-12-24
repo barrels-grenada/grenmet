@@ -31,20 +31,23 @@ export function LessonRecord({
   const done = needed.filter(
     (lesson) => lesson.level === "alone" || lesson.level === "can_teach"
   );
+  // Outside the reader's scope the lessons needed there are not known, not none.
+  const neededElsewhere = record.job_hidden && record.works_here;
+  const counted =
+    needed.length > 0
+      ? `${done.length} of ${needed.length} done alone`
+      : "None";
+  const neededWords = neededElsewhere ? "Not shown to you" : counted;
+  const unknown = record.job_hidden ? "Not shown to you" : "Not recorded";
   const facts: [string, string][] = [
     ["Name", record.name],
     ["Organisation", organisationName],
     [
       "Department",
-      `${record.department_name ?? "Not shown to you"}${record.works_here ? "" : " (does not work here today)"}`,
+      `${record.department_name ?? unknown}${record.works_here ? "" : " (does not work here today)"}`,
     ],
-    ["Position", record.position ?? "Not recorded"],
-    [
-      "Lessons needed today",
-      needed.length > 0
-        ? `${done.length} of ${needed.length} done alone`
-        : "None",
-    ],
+    ["Position", record.position ?? unknown],
+    ["Lessons needed today", neededWords],
     [
       "Departments included",
       record.covers ? record.covers.join(", ") : "All departments",
@@ -137,7 +140,7 @@ function LessonRows({ lesson }: { lesson: LessonRecordLesson }) {
           <EntryCells counts={entry === counts} entry={entry} />
         ) : (
           <td className={CELL} colSpan={4}>
-            Not started
+            No level recorded
           </td>
         )}
         <td className={CELL} rowSpan={rows}>

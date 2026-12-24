@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime
+from datetime import date
 from enum import Enum
 from typing import Annotated, Self
 
@@ -300,8 +300,8 @@ class LessonRecordEntry(BaseModel):
     taught_on: date
     trained_by_name: str
     recorded_by_name: str = Field(description="Who signed the level off.")
-    recorded_at: datetime
-    withdrawn_at: datetime | None
+    recorded_at: UtcDateTime
+    withdrawn_at: UtcDateTime | None
     withdrawn_by_name: str | None
 
 
@@ -325,13 +325,16 @@ class LessonRecordPublic(BaseModel):
     user_id: uuid.UUID
     name: str
     department_name: str | None = Field(
-        description="Null outside the departments the caller may read."
+        description="Null when none is recorded, or when job_hidden."
     )
     position: str | None
     works_here: bool
+    job_hidden: bool = Field(
+        description="The person's department is outside the caller's scope, so neither it nor the lessons needed there are shown."
+    )
     covers: list[str] | None = Field(
         description="The departments whose lessons are in it. Null: all of them."
     )
-    made_at: datetime
+    made_at: UtcDateTime
     made_by_name: str
     lessons: list[LessonRecordLesson]

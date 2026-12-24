@@ -198,7 +198,7 @@ function RecordLevel({
       ) : null}
       <div className="sm:col-span-2">
         <Button
-          className="min-h-11"
+          className="min-h-11 aria-disabled:opacity-50"
           disabled={pending}
           focusableWhenDisabled
           type="submit"
@@ -275,7 +275,7 @@ function WithdrawLevel({
         </label>
         <div className="sm:col-span-2">
           <Button
-            className="min-h-11"
+            className="min-h-11 aria-disabled:opacity-50"
             disabled={pending}
             focusableWhenDisabled
             type="submit"

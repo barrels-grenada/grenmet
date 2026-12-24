@@ -13,7 +13,7 @@ from src.hr.models import Department, EmploymentRecord
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
 
-from .models import TrainingRecord
+from .models import TrainingLesson, TrainingLevelEntry, TrainingRecord
 from .schemas import (
     TrainingArchiveInput,
     TrainingEmployeeList,
@@ -188,12 +188,22 @@ async def list_employees(
             TrainingRecord.user_id == actor.id,
         ),
     )
+    # Their lesson record stays open to this department after they moved or left.
+    lesson_users = (
+        select(TrainingLevelEntry.user_id)
+        .join(TrainingLesson, TrainingLesson.id == TrainingLevelEntry.lesson_id)
+        .where(
+            TrainingLesson.organisation_id == access.organisation_id,
+            TrainingLesson.department_id.in_(access.readable),
+        )
+    )
     query = (
         select(User, EmploymentRecord.department_id, EmploymentRecord.organisation_id)
         .outerjoin(EmploymentRecord, EmploymentRecord.user_id == User.id)
         .where(
             or_(
                 User.id.in_(historical_users),
+                User.id.in_(lesson_users),
                 (EmploymentRecord.organisation_id == access.organisation_id)
                 & or_(
                     User.id == actor.id,

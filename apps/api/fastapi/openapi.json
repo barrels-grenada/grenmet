@@ -181391,7 +181391,7 @@
               }
             ],
             "title": "Department Name",
-            "description": "Null outside the departments the caller may read."
+            "description": "Null when none is recorded, or when job_hidden."
           },
           "position": {
             "anyOf": [
@@ -181407,6 +181407,11 @@
           "works_here": {
             "type": "boolean",
             "title": "Works Here"
+          },
+          "job_hidden": {
+            "type": "boolean",
+            "title": "Job Hidden",
+            "description": "The person's department is outside the caller's scope, so neither it nor the lessons needed there are shown."
           },
           "covers": {
             "anyOf": [
@@ -181447,6 +181452,7 @@
           "department_name",
           "position",
           "works_here",
+          "job_hidden",
           "covers",
           "made_at",
           "made_by_name",

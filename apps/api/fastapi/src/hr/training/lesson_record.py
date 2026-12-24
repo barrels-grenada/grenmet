@@ -129,6 +129,7 @@ async def read_record(
         department_name=departments[job.department_id] if job else None,
         position=job.position if job else None,
         works_here=works_in is not None,
+        job_hidden=employment is not None and job is None,
         covers=None
         if visible >= departments.keys()
         else [name for key, name in departments.items() if key in visible],

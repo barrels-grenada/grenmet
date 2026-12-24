@@ -20,7 +20,7 @@ export const lessonRecordPublicSchema = z.object({
   name: z.string(),
   /**
    * Department Name
-   * Null outside the departments the caller may read.
+   * Null when none is recorded, or when job_hidden.
    */
   department_name: z.union([z.string(), z.null().nullable()]),
   /**
@@ -31,6 +31,11 @@ export const lessonRecordPublicSchema = z.object({
    * Works Here
    */
   works_here: z.boolean(),
+  /**
+   * Job Hidden
+   * The person's department is outside the caller's scope, so neither it nor the lessons needed there are shown.
+   */
+  job_hidden: z.boolean(),
   /**
    * Covers
    * The departments whose lessons are in it. Null: all of them.

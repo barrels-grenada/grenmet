@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.cap.common import _record_audit
@@ -144,14 +145,24 @@ async def _email_outcomes(
 
 
 def _from_job(
-    *, key: str, label: str, job: CapJobEvent | None
+    *, key: str, label: str, job: CapJobEvent | None, held: int = 0
 ) -> CapDeliveryChannelPublic:
     if job is None:
         return CapDeliveryChannelPublic(key=key, label=label, status="not_queued")
+    result = job.result if isinstance(job.result, dict) else {}
+    status = _STATUS_WORDS[job.status]
+    if held or result.get("reason") == recipients.HELD:
+        count = held or result.get("held")
+        detail = ""
+        if count and "subscribers" in result:
+            detail = f", {count} of {result['subscribers']}"
+        label = f"{label} ({recipients.HELD}{detail})"
+        if held and held == result.get("subscribers") and status == "succeeded":
+            status = "skipped"
     return CapDeliveryChannelPublic(
         key=key,
         label=label,
-        status=_STATUS_WORDS[job.status],
+        status=status,
         attempts=job.attempts,
         last_error_class=error_class(job),
         queued_at=job.created_at,
@@ -197,14 +208,20 @@ async def get_delivery(
     if live:
         _, key_now = await state_of(session=session, alert=alert, now=utc_now())
     for key, label, kind in JOB_CHANNELS:
+        newest = latest.get(kind)
+        held = 0
+        if key == "email" and newest and recipients.uses_test_list():
+            # The list may change between fan-out and the worker's final check.
+            held = await mail_counts.count_skipped(
+                session, recipients.HELD, *mail_prefixes(alert.id, alert.identifier)
+            )
         if kind in PICTURE_KINDS:
             shown = shown_key([job for job in jobs if job.kind == kind])
             if shown not in (None, key_now):
                 label = f"{label} (out of date)"
-        current = latest.get(kind)
-        row = _from_job(key=key, label=label, job=current)
-        if key == "email" and current and current.status == CapJobStatus.SUCCEEDED:
-            row = await _email_outcomes(session, alert, current, row)
+        row = _from_job(key=key, label=label, job=newest, held=held)
+        if key == "email" and newest and newest.status == CapJobStatus.SUCCEEDED:
+            row = await _email_outcomes(session, alert, newest, row)
         channels.append(row)
     if wis2box_enabled():
         key, label, kind = WIS2_CHANNEL

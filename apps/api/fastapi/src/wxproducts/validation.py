@@ -170,6 +170,17 @@ def compose_legacy_text(
     return composed
 
 
+def scheduled_issue(kind: str, values: dict[str, str]) -> datetime | None:
+    """The hour a forecast's issue carries, known before it is normalised."""
+    hour = MARINE_ISSUE_HOUR if kind == "marine-forecast" else ISSUE_HOURS.get(kind)
+    if hour is None:
+        return None
+    try:
+        return local_time(f"{values.get('issuedAt', '')[:10]}T{hour:02}:00")
+    except ValueError, OverflowError:
+        return None
+
+
 def normalize(
     kind: ProductKind,
     values: dict[str, str],

@@ -56,7 +56,9 @@ uv run --frozen --package fast-back python scripts/verify_tafs.py --tafs /home/<
 ```
 
 The script also counts what the coding rules say about those TAFs, and names every TAF it
-could not read, with the reason, and every message whose header is damaged.
+could not read, with the reason, and every message whose header is damaged. The coding rules read
+the text of the file as it stands: a source that leaves out the `=` or writes small letters gives a
+finding for each TAF.
 
 ## Method
 
@@ -93,14 +95,19 @@ BECMG that is not complete by then never is, and a TEMPO or PROB group ends ther
   is 5 kt or less forecast and 6 kt or less observed.
 - **Gusts** count from 16 kt; the speed is right when less than 10 kt out.
 - **Weather:** rain or showers, thunderstorms, and fog, mist or haze. The last counts only
-  below 3 miles, or from 3 to 5 miles without rain. Weather in the vicinity does not count,
-  and a TEMPO or PROB group that names only that (VCSH, VCTS) says nothing about the weather.
+  below 3 miles, or from 3 to 5 miles without rain. Weather in the vicinity does not count.
   Weather that the coding rules forbid (MIRA, VCRA) is unknown weather, in a TAF and in a
   report: while it holds, everything but the weather is scored.
+- **Weather that is not scored in a TEMPO or PROB group (provisional until GMS agrees):** a
+  group that names only such weather, for example VCSH, VCTS, DZ, SQ or FC, says nothing
+  about the weather. The prevailing rain goes on. Named beside rain (`VCSH -SHRA`), the
+  group says rain. BECMG and FM are different: they replace the weather, so `BECMG VCSH`
+  ends the rain. For ICAO accuracy, DZ is precipitation and does count.
 
-**Which TAFs.** Original TAFs only. An amendment is not scored and does not remove the
-original. A TAF issued late is scored from its time of issue. Of several for one period,
-the newest issued before it began counts. BECMG takes effect at the end of its period.
+**Which TAFs.** Original TAFs only. An amendment is not scored, and an original that was
+amended or cancelled is still scored over its whole validity. A TAF issued late is scored
+from its time of issue. Of several for one period, the newest issued before it began
+counts. BECMG takes effect at the end of its period.
 
 **TEMPO.** A TEMPO group is justified while the element changed category at least twice
 within three hours, widened by half that stretch on each side. While it is justified, the

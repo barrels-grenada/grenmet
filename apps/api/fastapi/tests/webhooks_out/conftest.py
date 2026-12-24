@@ -20,6 +20,8 @@ def resolver(monkeypatch: pytest.MonkeyPatch) -> Resolver:
 
 
 @pytest.fixture
-def receiver(monkeypatch: pytest.MonkeyPatch, resolver: Resolver) -> Receiver:
-    _ = resolver
+def receiver(
+    monkeypatch: pytest.MonkeyPatch, resolver: Resolver, production_delivery: None
+) -> Receiver:
+    _ = resolver, production_delivery
     return Receiver(monkeypatch)

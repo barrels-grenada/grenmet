@@ -28,6 +28,8 @@ from src.outbox import Outbox, OutboxStatus
 from src.utils.datetime import utc_now
 from src.worker import retention
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 
 def _address() -> str:
     return f"mail-{uuid.uuid4().hex[:10]}@example.com"
@@ -145,7 +147,10 @@ async def test_warning_then_account_mail_before_older_newsletters(
     confirmation = _mail(db_async, "subscription-confirm")
     password = _address()
     account_notices.notify(
-        db_async, email=password, change=account_notices.Change.PASSWORD_CHANGED
+        db_async,
+        email=password,
+        change=account_notices.Change.PASSWORD_CHANGED,
+        kind="requested",
     )
     moved = _address()
     email_change.notify_old_address(db_async, old_email=moved)

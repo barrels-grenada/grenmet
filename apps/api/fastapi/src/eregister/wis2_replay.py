@@ -160,8 +160,9 @@ async def cached_reports(
     ``topic`` is the ``cache/`` topic. Several caches announce one report, so equal
     reports count once. Raises ``ReplayError`` when the answer proves nothing.
 
-    Both periods end now. So each address is a new one, and no cache on the way can hand
-    over an older answer.
+    Both periods end at a time that moves with ``now``. So each address is a new one, and
+    no cache on the way can hand over an older answer. The question about our reports ends
+    an hour ahead: a slow clock here, or a fast one there, hides no report.
     """
     try:
         async with asyncio.timeout(LOOK_SECONDS):
@@ -188,7 +189,7 @@ async def cached_reports(
                     "limit": str(MAX_MESSAGES),
                     "wigos_station_identifier": wigos_id,
                     "topic": topic,
-                    "datetime": f"{_stamp(since)}/{_stamp(now)}",
+                    "datetime": f"{_stamp(since)}/{_stamp(now + timedelta(hours=1))}",
                 },
             )
     except TimeoutError as exc:

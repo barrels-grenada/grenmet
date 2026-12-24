@@ -1,6 +1,7 @@
 """Endpoint management routes: secrets, isolation, entitlement, test ping, admin."""
 
 import httpx
+import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -339,3 +340,36 @@ async def test_admin_routes_are_superuser_only(
     await db_async.refresh(row)
     assert row is not None
     assert row.status == "disabled"
+
+
+async def test_the_test_ping_is_sent_with_no_transaction_open(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    receiver: Receiver,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#2842: the endpoint is read, then the receiver is asked; no connection or
+    transaction is held while it answers."""
+    admin, org = await setup_org(db_async)
+    created = (await _create(async_client, admin, org)).json()
+    sessions: list[AsyncSession] = []
+    real = service.get_endpoint
+
+    async def spy(session: AsyncSession, **kwargs: str):
+        sessions.append(session)
+        return await real(session, **kwargs)
+
+    monkeypatch.setattr(service, "get_endpoint", spy)
+    open_at_request: list[bool] = []
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        open_at_request.append(sessions[-1].in_transaction())
+        return httpx.Response(200)
+
+    receiver.handler = handler
+    ping = await async_client.post(
+        f"{URL}/org/endpoints/{created['id']}/test",
+        headers=headers_for(admin, org.id),
+    )
+    assert ping.status_code == 200, ping.text
+    assert open_at_request == [False]

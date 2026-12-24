@@ -1,8 +1,8 @@
 // Photos waiting to be sent live here and nowhere else: IndexedDB on this phone
 // (never sessionStorage or localStorage, which hold text only). A blob is deleted
-// once the server has confirmed it, when its job is refused, on sign-out, on
-// session end, when a different person signs in and when no waiting job names it
-// (`purgeUnreferencedPhotos`). Photos are personal data (#3225 option A): nothing
+// once the server has confirmed it, when its job is refused, when a press deletes the
+// job it had counted (`deleteJobs`), when that job expires and when no waiting job
+// names it (`purgeUnreferencedPhotos`). The end of a session deletes none. Photos are personal data (#3225 option A): nothing
 // here leaves the phone except through the upload route.
 
 export interface StoredPhoto {
@@ -15,7 +15,6 @@ export interface StoredPhoto {
 export interface PhotoStore {
   /** Everything held, without the bytes' content (for counts and purging). */
   all: () => Promise<readonly { id: string; ownerId: string; size: number }[]>;
-  clear: () => Promise<void>;
   get: (id: string) => Promise<StoredPhoto | undefined>;
   put: (photo: StoredPhoto) => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -70,9 +69,6 @@ export const indexedDbPhotos: PhotoStore = {
       size: row.blob.size,
     }));
   },
-  async clear() {
-    await withStore("readwrite", (s) => s.clear());
-  },
   get: (id) => withStore<StoredPhoto | undefined>("readonly", (s) => s.get(id)),
   async put(photo) {
     await withStore("readwrite", (s) => s.put(photo));
@@ -94,10 +90,6 @@ export function memoryPhotos(): PhotoStore {
           size: p.blob.size,
         }))
       ),
-    clear: () => {
-      held.clear();
-      return Promise.resolve();
-    },
     get: (id) => Promise.resolve(held.get(id)),
     put: (photo) => {
       held.set(photo.id, photo);

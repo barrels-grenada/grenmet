@@ -28,6 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.cap import attachments, webhook_secrets
 from src.cap.images import (
     AreaShapes,
@@ -307,6 +308,12 @@ async def publish_webhooks(
     if job.id is None:
         raise ValueError("publish_webhooks needs a persisted job (job.id is None)")
     del http_client  # dispatch passes it to every publisher; this one pins its own
+    if recipients.held("webhook"):
+        return {
+            "skipped": True,
+            "reason": recipients.HELD,
+            "delivered": sorted(_prior_delivered(job.result)),
+        }
     if deadline is None:
         deadline = batch_deadline()
     result = await session.execute(
@@ -351,6 +358,7 @@ async def publish_webhooks(
         await stop_if_withdrawn(
             session=session, alert_id=job.alert_id, delivered=delivered
         )
+        # No POST waits inside a transaction, the first one included (#2842).
         await end_transaction(session)
         try:
             async with asyncio.timeout(HOOK_BUDGET_SECONDS):
@@ -460,14 +468,18 @@ async def publish_pdf(
         for info in info_result.scalars().all()
     ]
 
+    # Everything read is in hand: end the transaction before the drawing and the
+    # storage write, which take as long as they take (#2842).
+    identifier, sent = alert.identifier, alert.sent
+    await end_transaction(session)
     pdf_bytes = await run_in_threadpool(
         render_alert_pdf,
-        identifier=alert.identifier,
-        sent=alert.sent,
+        identifier=identifier,
+        sent=sent,
         info_blocks=info_blocks,
     )
 
-    key = f"cap/{alert.identifier}.pdf"
+    key = f"cap/{identifier}.pdf"
     try:
         await run_in_threadpool(
             storage_service.put_object,
@@ -478,7 +490,7 @@ async def publish_pdf(
     except StorageNotConfiguredError:
         return {"skipped": True, "reason": "storage not configured", "kind": job.kind}
     return {
-        "pdf_url": attachments.public_url(alert.identifier, "pdf"),
+        "pdf_url": attachments.public_url(identifier, "pdf"),
         "bytes": len(pdf_bytes),
     }
 
@@ -542,6 +554,9 @@ async def _draw_and_store(
     stands, shown = await state_of(session=session, alert=alert, now=now)
     size = 0
     for _attempt in range(2):
+        # What was read is in hand; no transaction while drawing and storing (#2842).
+        # The check at the end of the round reads again, in a new one.
+        await end_transaction(session)
         png = await run_in_threadpool(draw, stands, now)
         if png is None:
             return await _not_drawn(session=session, job=job, reason="no area")

@@ -301,10 +301,13 @@ def test_record_without_schemas_is_kept_with_a_note(
         ("TAF COR TGPY 150500Z 1506/1612 09010KT 9999 FEW020", "CORRECTION"),
         ("TAF CCA TGPY 150500Z 1506/1612 09010KT 9999 FEW020", "CORRECTION"),
         ("TAF AMD TGPY 150500Z 1506/1612 09010KT 9999 FEW020", "AMENDMENT"),
+        ("TAF AMD CCA TGPY 150500Z 1506/1612 09010KT 9999 FEW020", "CORRECTION"),
     ],
 )
 def test_report_status(text: str, status: str) -> None:
-    assert iwxxm_taf.parse(text, ISSUED).status == status
+    taf = iwxxm_taf.parse(text, ISSUED)
+    assert taf.status == status
+    assert taf.amended == (" AMD " in text)
     assert encoded(text).get("reportStatus") == status
 
 

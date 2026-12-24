@@ -1,12 +1,16 @@
 from datetime import date
+from typing import Any
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.schemas import UserCreate
 from src.auth.service import create_user
 from src.hr.models import Department
+from src.hr.roster import service as roster_service
 from src.hr.roster.models import (
+    RosterPeriod,
     RosterRevision,
     RosterRevisionAction,
     ShiftCatalog,
@@ -22,11 +26,51 @@ from src.hr.roster.service import (
     create_roster_period,
     publish_roster_period,
 )
-from tests.factories import make_employee
+from tests.factories import make_department, make_employee, make_user
 from tests.utils.utils import random_email, random_lower_string
 
 # Fixture rosters are not under test for the roster rules (#380).
 FIXTURE_REASON = "Fixture roster; roster rules are not under test"
+
+
+async def test_a_period_is_saved_with_the_first_line_of_its_history_or_not_at_all(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    manager = await make_user(db_async, superuser=True)
+    department = await make_department(db_async)
+    period_in = RosterPeriodCreate(
+        department_id=department.id,
+        period_start=date(2026, 9, 1),
+        period_end=date(2026, 9, 30),
+    )
+
+    async def fails(**_entry: Any) -> None:
+        raise RuntimeError("the history cannot be written")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(roster_service, "_create_revision", fails)
+        with pytest.raises(RuntimeError):
+            await create_roster_period(
+                session=db_async, current_user=manager, period_in=period_in
+            )
+    await db_async.rollback()
+    of_department = RosterPeriod.department_id == period_in.department_id
+    assert (
+        await db_async.scalars(select(RosterPeriod).where(of_department))
+    ).all() == []
+
+    await db_async.refresh(manager)
+    period = await create_roster_period(
+        session=db_async, current_user=manager, period_in=period_in
+    )
+    await db_async.rollback()
+    actions = await db_async.scalars(
+        select(RosterRevision.action)
+        .join(RosterPeriod, RosterPeriod.id == RosterRevision.roster_period_id)
+        .where(of_department)
+    )
+    assert actions.all() == [RosterRevisionAction.CREATED]
+    assert period is not None
 
 
 async def test_publish_snapshots_full_assignments(db_async: AsyncSession) -> None:

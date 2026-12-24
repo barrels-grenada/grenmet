@@ -408,6 +408,7 @@ async def test_a_send_in_flight_during_deletion_leaves_no_address(
     await outbox_handlers.enqueue_email(
         db_async,
         to_email=address,
+        kind="requested",
         subject=f"Hi {first_name}",
         dedupe_key=key,
         transactional=False,

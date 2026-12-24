@@ -1806,6 +1806,45 @@ async def test_after_90_days_the_trip_stays_without_the_people(
     for same in ("runId", "status", "startedAt", "stops"):
         assert after[1][same] == before[1][same]
 
+    # The next day's run is old now too: nothing ties its people to the day before.
+    clock["now"] = at("2026-06-10T04:20")
+    assert await jobs.remove_people({}) == 3
+    assert await named(TOMORROW) == set()
+    riders = [
+        row["rider_user_id"]
+        for day in (TUESDAY, TOMORROW)
+        for row in await rows("check_ins", "stop_id", day)
+    ]
+    drivers = [
+        row["actor_user_id"]
+        for day in (TUESDAY, TOMORROW)
+        for row in await rows("run_steps", "run_id", day)
+    ]
+    assert (len(riders), len(drivers)) == (4, 2)
+    assert len({*riders, *drivers}) == 6
+
+
+async def test_an_old_run_without_its_driver_stays_on_the_board_of_its_day(
+    world: World,
+    db_async: AsyncSession,
+    clock: dict[str, datetime],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(database, "create_session", world.transport)
+    monkeypatch.setattr(transport_settings, "PEOPLE_REMOVAL_ENABLED", True)
+    run = await world.run(2)
+    # Due when the new timetable, which has no such bus, came out.
+    clock["now"] = at(f"{TUESDAY}T16:04")
+    await _publish_correction(world, db_async, TUESDAY)
+    before = await world.board(TUESDAY)
+    assert before[2]["runId"] == run
+
+    clock["now"] = at("2026-06-09T04:20")
+    await jobs.remove_people({})
+    after = await world.board(TUESDAY)
+    assert set(after) == set(before)
+    assert (after[2]["runId"], after[2]["driverUserId"]) == (run, None)
+
 
 async def test_what_was_taken_back_is_forgotten_after_a_day(
     world: World, clock: dict[str, datetime], monkeypatch: pytest.MonkeyPatch

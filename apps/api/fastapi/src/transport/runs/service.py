@@ -263,7 +263,8 @@ async def _day_runs(
                 replaced = found[trip.version_id].pairs.get(trip.id)
             if replaced in chosen and chosen[replaced][1] is None:
                 del chosen[replaced]
-            elif run.status == RunStatus.SCHEDULED and run.driver_user_id is None:
+            elif run.status == RunStatus.SCHEDULED and run.assigned_at is None:
+                # Not by the driver: an old run has lost its driver's id.
                 continue
             elif run.status == RunStatus.CANCELLED:
                 beside = [

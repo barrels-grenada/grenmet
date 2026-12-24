@@ -69,6 +69,12 @@ def move_case(
     case.status = target.value
 
 
+def change_owner(action: CaseAction, owner_id: uuid.UUID) -> None:
+    """``doer_ids`` keeps every owner."""
+    action.doer_ids = sorted({*(action.doer_ids or []), str(action.owner_user_id)})
+    action.owner_user_id = owner_id
+
+
 def move_action(
     action: CaseAction, target: CaseActionStatus, *, actor_id: uuid.UUID
 ) -> None:
@@ -79,11 +85,16 @@ def move_action(
     now = utc_now()
     if target is CaseActionStatus.DONE:
         action.done_at = now
+        action.done_by = actor_id
+        action.doer_ids = sorted(
+            {*(action.doer_ids or []), str(actor_id), str(action.owner_user_id)}
+        )
     elif target is CaseActionStatus.VERIFIED:
         action.verified_at = now
         action.verified_by = actor_id
     else:
         action.done_at = None
+        action.done_by = None
         action.verified_at = None
         action.verified_by = None
     action.status = target.value
@@ -96,6 +107,14 @@ INVESTIGATION_TRANSITIONS: dict[str, frozenset[str]] = {
     _I.APPROVED.value: frozenset({_I.DRAFT.value}),
     _I.NOT_NEEDED.value: frozenset({_I.DRAFT.value}),
 }
+
+
+def keep_submitter(investigation: CaseInvestigation) -> None:
+    """``editor_ids`` keeps everybody who worked on it; ``submitted_by`` is the last."""
+    if investigation.submitted_by is not None:
+        investigation.editor_ids = sorted(
+            {*(investigation.editor_ids or []), str(investigation.submitted_by)}
+        )
 
 
 def move_investigation(
@@ -116,6 +135,7 @@ def move_investigation(
         )
     now = utc_now()
     if target is InvestigationStatus.SUBMITTED:
+        keep_submitter(investigation)
         investigation.submitted_by = actor_id
         investigation.submitted_at = now
     elif target is InvestigationStatus.APPROVED:

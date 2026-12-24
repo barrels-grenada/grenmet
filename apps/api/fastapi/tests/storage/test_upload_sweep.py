@@ -9,7 +9,7 @@ feature still points at is never taken. The fake store only records deletions.
 import re
 import uuid
 from collections.abc import Callable, Iterator
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 import httpx
@@ -30,7 +30,9 @@ from src.storage import sweep, uploads
 from src.storage.config import StorageConfig
 from src.storage.models import OrgUpload
 from src.storage.service import StorageService
+from src.tenancies.models import Tenancy, TenancyDocument, Tenant, Unit
 from src.utils.datetime import utc_now
+from src.workorders.models import WorkOrder, WorkOrderLine
 from tests.bookings.test_business_cover import _body
 from tests.bookings.test_public_bookings import API, _studio
 from tests.factories import make_user
@@ -135,6 +137,43 @@ async def test_an_unreferenced_old_booking_upload_is_swept(
     assert row.object_key in store.deleted
 
 
+async def test_a_tenancy_document_is_swept_only_when_it_was_never_attached(
+    db_async: AsyncSession, store: FakeStore
+) -> None:
+    org = await make_org(db_async, "Tenancy files")
+    left, attached, withdrawn, fresh = [
+        await _upload(
+            db_async,
+            org.id,
+            purpose="tenancy-document",
+            app="tenancies",
+            created_ago=age,
+            completed_ago=age,
+        )
+        for age in (OLD, OLD, OLD, NEW)
+    ]
+    first = await _tenancy_document(db_async, org.id, attached.id)
+    db_async.add(
+        TenancyDocument(
+            organisation_id=org.id,
+            tenancy_id=first.tenancy_id,
+            file_id=withdrawn.id,
+            kind="agreement",
+            withdrawn_at=utc_now(),
+            withdrawn_reason="Wrong file",
+        )
+    )
+    await db_async.commit()
+
+    await _sweep()
+
+    assert not await _exists(db_async, left.id)
+    assert left.object_key in store.deleted
+    for kept in (attached, withdrawn, fresh):
+        assert await _exists(db_async, kept.id)
+        assert kept.object_key not in store.deleted
+
+
 async def test_a_reference_removed_just_inside_the_window_keeps_the_file(
     db_async: AsyncSession, store: FakeStore
 ) -> None:
@@ -225,6 +264,7 @@ async def test_an_old_upload_completed_just_now_is_not_swept(
         ("listing-image", "events"),
         ("incident-photo", "incidents"),
         ("opslog-photo", "opslog"),
+        ("workorder-photo", "workorders"),
     ],
 )
 async def test_an_upload_of_another_purpose_is_not_touched(
@@ -301,6 +341,43 @@ async def _incident_attachment(db: AsyncSession, org_id: str, file_id: uuid.UUID
     return attachment
 
 
+async def _tenancy_document(db: AsyncSession, org_id: str, file_id: uuid.UUID):
+    unit = Unit(
+        organisation_id=org_id,
+        code="K1",
+        name="Kiosk",
+        kind="shop",
+        site="Main",
+        place="Hall",
+        in_use=True,
+    )
+    tenant = Tenant(
+        organisation_id=org_id,
+        company_name="Company",
+        activity="Retail",
+        contacts=[],
+        active=True,
+    )
+    db.add_all((unit, tenant))
+    await db.flush()
+    lease = Tenancy(
+        organisation_id=org_id,
+        unit_id=unit.id,
+        tenant_id=tenant.id,
+        start_date=date(2026, 1, 1),
+        end_date=date(2027, 1, 1),
+        notice_days=0,
+    )
+    db.add(lease)
+    await db.flush()
+    document = TenancyDocument(
+        organisation_id=org_id, tenancy_id=lease.id, file_id=file_id, kind="agreement"
+    )
+    db.add(document)
+    await db.commit()
+    return document
+
+
 async def _opslog_attachment(db: AsyncSession, org_id: str, file_id: uuid.UUID):
     user = await make_user(db)
     log = OpsLog(organisation_id=org_id, name=f"Log {uuid.uuid4().hex[:6]}")
@@ -322,6 +399,27 @@ async def _opslog_attachment(db: AsyncSession, org_id: str, file_id: uuid.UUID):
     return attachment
 
 
+async def _work_order_photo(db: AsyncSession, org_id: str, file_id: uuid.UUID):
+    user = await make_user(db)
+    order = WorkOrder(
+        organisation_id=org_id,
+        number="WO-2026-0001",
+        title="Repair light",
+        description="",
+        place="Stand 7",
+        priority="normal",
+        category="Maintenance",
+    )
+    db.add(order)
+    await db.flush()
+    photo = WorkOrderLine(
+        organisation_id=org_id, order_id=order.id, author_id=user.id, file_id=file_id
+    )
+    db.add(photo)
+    await db.commit()
+    return photo
+
+
 @pytest.mark.parametrize(
     "column",
     [
@@ -332,6 +430,8 @@ async def _opslog_attachment(db: AsyncSession, org_id: str, file_id: uuid.UUID):
         "events.listings.image_file_id",
         "incidents.attachment.file_id",
         "opslog.entry_attachment.file_id",
+        "workorders.line.file_id",
+        "tenancies.document.file_id",
     ],
 )
 async def test_a_file_referenced_by_each_column_is_kept_until_that_reference_goes(
@@ -374,6 +474,14 @@ async def test_a_file_referenced_by_each_column_is_kept_until_that_reference_goe
         elif column == "incidents.attachment.file_id":
             detach = _delete_row(
                 db_async, await _incident_attachment(db_async, org.id, row.id)
+            )
+        elif column == "workorders.line.file_id":
+            detach = _delete_row(
+                db_async, await _work_order_photo(db_async, org.id, row.id)
+            )
+        elif column == "tenancies.document.file_id":
+            detach = _delete_row(
+                db_async, await _tenancy_document(db_async, org.id, row.id)
             )
         else:
             detach = _delete_row(
@@ -658,6 +766,11 @@ NOT_UPLOAD_IDS = {
     ("hr.employee_document", "uploaded_by_user_id"): "the uploader's user id",
     ("hr.signed_document", "supersedes_document_id"): "links two signed documents",
     ("hr.signed_document", "signature_version"): "a version id, not a file",
+    ("hr.read_sign_version", "document_id"): "the document the version belongs to",
+    (
+        "hr.read_sign_version",
+        "employee_document_id",
+    ): "an HR document row, not an upload",
     ("events.admissions", "scan_job_id"): "the Scan job that admitted a ticket (#4004)",
 }
 FILE_LIKE = re.compile(

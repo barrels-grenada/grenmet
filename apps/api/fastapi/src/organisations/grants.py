@@ -1,11 +1,12 @@
 """Membership grants and the organisation-permission resolver (ADR-0044, S1).
 
 ``effective_keys`` is the only place organisation-bound permission keys are
-resolved. The global checks (``has_permission`` and friends) deny those keys on
+resolved (``holds_key`` is the same rule as SQL, for a list of members; change both).
+The global checks (``has_permission`` and friends) deny those keys on
 purpose (``auth.policy.is_organisation_bound``); a member's keys come from:
 
 * the implicit bundle of their ``MembershipRole`` (owner and admin hold every
-  organisation key of every product; member holds none),
+  ordinary product key, excluding grant-only keys; member holds none),
 * plus the bundles of their live ``org.membership_grant`` rows,
 * intersected with the products the organisation is entitled to.
 
@@ -17,7 +18,7 @@ audit actor is the grantor, so grant history commits with the change.
 
 import logging
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -28,7 +29,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.models import User
-from src.auth.permissions import ALL_PERMISSION_KEYS, ORGANISATION_BOUND_KEYS
+from src.auth.permissions import (
+    ALL_PERMISSION_KEYS,
+    DECLARED_PERMISSIONS,
+    ORGANISATION_BOUND_KEYS,
+)
 from src.exceptions import AppException
 from src.organisations import api_key_scopes, product_hooks, role_bundles
 from src.organisations.exceptions import (
@@ -65,6 +70,15 @@ logger = logging.getLogger(__name__)
 _PRODUCT_KEYS: frozenset[str] = frozenset(
     ORGANISATION_BOUND_KEYS - set(api_key_scopes.declared_scopes())
 )
+
+
+GRANT_ONLY = frozenset(p.key for p in DECLARED_PERMISSIONS if p.grant_only)
+#: Role bundles of grant-only keys. A bundle is wholly grant-only or wholly ordinary
+#: (``test_grant_only_roles.py``): nobody could give a mixed one.
+GRANT_ONLY_ROLES = frozenset(
+    name for name, keys in role_bundles.ROLE_BUNDLES.items() if keys & GRANT_ONLY
+)
+_GRANT_ONLY_PRODUCTS = frozenset(role_bundles.product_of_key(k) for k in GRANT_ONLY)
 
 
 def product_keys() -> frozenset[str]:
@@ -117,9 +131,6 @@ async def effective_keys(
     function does not check the organisation's status."""
     if membership.status != MembershipStatus.ACTIVE.value:
         return frozenset()
-    keys: set[str] = set()
-    if membership.role in (MembershipRole.OWNER.value, MembershipRole.ADMIN.value):
-        keys |= product_keys()
     role_keys = await session.scalars(
         select(MembershipGrant.role_key).where(
             MembershipGrant.membership_id == membership.id,
@@ -128,22 +139,77 @@ async def effective_keys(
             _granter_is_active(membership.organisation_id),
         )
     )
-    for role_key in role_keys.all():
+    keys = _keys_of(membership.role, role_keys.all(), membership_id=membership.id)
+    if not keys:
+        return frozenset()
+    entitled = await entitled_products(session, membership.organisation_id)
+    return frozenset(k for k in keys if role_bundles.product_of_key(k) in entitled)
+
+
+def _keys_of(role: str, role_keys: Iterable[str], *, membership_id: str) -> set[str]:
+    """What a membership role and its live grants give, before the entitlement."""
+    keys: set[str] = set()
+    if role in (MembershipRole.OWNER.value, MembershipRole.ADMIN.value):
+        keys |= product_keys() - GRANT_ONLY
+    for role_key in role_keys:
         bundle = role_bundles.bundle_keys(role_key)
         if bundle is None:
             logger.warning(
                 "Grant names a role bundle that no longer exists",
-                extra={"membership_id": membership.id, "role_key": role_key},
+                extra={"membership_id": membership_id, "role_key": role_key},
             )
             continue
         keys |= bundle
     # Fail closed (ADR-0080, S1): only keys of the active catalogue resolve, so a key
     # left in a bundle by a module that is switched off in DOMAINS grants nothing.
-    keys &= ALL_PERMISSION_KEYS
-    if not keys:
-        return frozenset()
-    entitled = await entitled_products(session, membership.organisation_id)
-    return frozenset(k for k in keys if role_bundles.product_of_key(k) in entitled)
+    return keys & ALL_PERMISSION_KEYS
+
+
+async def holders(
+    session: AsyncSession, *, organisation_id: str, permission_keys: Collection[str]
+) -> dict[uuid.UUID, frozenset[str]]:
+    """The active members who hold any of the keys, with those they hold.
+
+    The same answer as ``effective_keys`` for each member, from one query for the
+    whole organisation. Members who hold none are left out."""
+    entitled = await entitled_products(session, organisation_id)
+    wanted = {
+        key
+        for key in permission_keys
+        if is_product_key(key) and role_bundles.product_of_key(key) in entitled
+    }
+    if not wanted:
+        return {}
+    rows = await session.execute(
+        select(
+            Membership.id, Membership.user_id, Membership.role, MembershipGrant.role_key
+        )
+        .outerjoin(
+            MembershipGrant,
+            and_(
+                MembershipGrant.membership_id == Membership.id,
+                MembershipGrant.organisation_id == Membership.organisation_id,
+                *_live(utc_now()),
+                _granter_is_active(organisation_id),
+            ),
+        )
+        .where(
+            Membership.organisation_id == organisation_id,
+            Membership.status == MembershipStatus.ACTIVE.value,
+        )
+    )
+    members: dict[uuid.UUID, tuple[str, str, list[str]]] = {}
+    for membership_id, user_id, role, role_key in rows.tuples():
+        _, _, role_keys = members.setdefault(user_id, (membership_id, role, []))
+        if role_key is not None:
+            role_keys.append(role_key)
+    held = {
+        user_id: frozenset(
+            wanted & _keys_of(role, role_keys, membership_id=membership_id)
+        )
+        for user_id, (membership_id, role, role_keys) in members.items()
+    }
+    return {user_id: keys for user_id, keys in held.items() if keys}
 
 
 async def has_org_permission(
@@ -154,19 +220,81 @@ async def has_org_permission(
     return permission_key in await effective_keys(session, membership=membership)
 
 
+def holds_key(*, organisation_id: str, permission_key: str) -> ColumnElement[bool]:
+    """``has_org_permission`` as a condition on ``Membership``: the same rule for a
+    whole list of members inside one query. A grant-only key is not held by being
+    owner or administrator."""
+    if not is_product_key(permission_key) or permission_key not in ALL_PERMISSION_KEYS:
+        return false()
+    role_keys = [
+        role
+        for role, keys in role_bundles.ROLE_BUNDLES.items()
+        if permission_key in keys
+    ]
+    implicit = (
+        false()
+        if permission_key in GRANT_ONLY
+        else Membership.role.in_(
+            [MembershipRole.OWNER.value, MembershipRole.ADMIN.value]
+        )
+    )
+    return and_(
+        Membership.organisation_id == organisation_id,
+        Membership.status == MembershipStatus.ACTIVE.value,
+        select(OrganisationApp.app_key)
+        .where(
+            OrganisationApp.organisation_id == organisation_id,
+            OrganisationApp.app_key == role_bundles.product_of_key(permission_key),
+            OrganisationApp.enabled.is_(True),
+        )
+        .exists(),
+        or_(
+            implicit,
+            Membership.id.in_(
+                select(MembershipGrant.membership_id).where(
+                    MembershipGrant.organisation_id == organisation_id,
+                    MembershipGrant.role_key.in_(role_keys),
+                    *_live(utc_now()),
+                    _granter_is_active(organisation_id),
+                )
+            ),
+        ),
+    )
+
+
 def required_keys(bundle: frozenset[str]) -> set[str]:
     return set(bundle) | {
         f"{role_bundles.product_of_key(key)}.team.manage" for key in bundle
     }
 
 
-async def _require_may_change(
-    session: AsyncSession, context: OrgContext, bundle: frozenset[str]
-) -> None:
-    """The grantor holds every key in the bundle and each product's team-manage key."""
+def _is_owner_session(context: OrgContext) -> bool:
+    return context.role == MembershipRole.OWNER and context.session_app is None
+
+
+def may_change_bundle(
+    context: OrgContext, bundle: frozenset[str], held: frozenset[str]
+) -> bool:
+    """Grant-only roles require an owner, without giving the owner data access."""
     required = required_keys(bundle)
+    if bundle & GRANT_ONLY:
+        return (
+            _is_owner_session(context)
+            and bundle <= GRANT_ONLY
+            and bundle <= ALL_PERMISSION_KEYS
+            and required - GRANT_ONLY <= held
+        )
+    return required <= held
+
+
+async def _require_may_change(
+    session: AsyncSession,
+    context: OrgContext,
+    bundle: frozenset[str],
+    token: str | None,
+) -> None:
     held = await effective_keys(session, membership=context.membership)
-    if not required <= held:
+    if not may_change_bundle(context, bundle, held):
         logger.warning(
             "Role change refused: grantor does not hold the bundle",
             extra={
@@ -175,6 +303,16 @@ async def _require_may_change(
             },
         )
         raise GrantNotHeldError()
+    if bundle & GRANT_ONLY:
+        await _require_two_step(session, context, token)
+
+
+async def _require_two_step(
+    session: AsyncSession, context: OrgContext, token: str | None
+) -> None:
+    from src.auth import privileged_mfa
+
+    await privileged_mfa.require_mfa_session(session, context.user, token=token)
 
 
 async def _expiry_ceiling(
@@ -237,18 +375,30 @@ async def _take_account_lock(session: AsyncSession, user_id: uuid.UUID) -> None:
     )
 
 
-async def refuse_deleted_account(session: AsyncSession, user_id: uuid.UUID) -> None:
+async def hold_accounts(session: AsyncSession, *user_ids: uuid.UUID) -> None:
+    """Take the account lock of each of these people, in id order. A deletion that runs is
+    waited for, and one that comes later waits for this transaction. For a write that
+    reads a person's name or changes a record of theirs: before any row lock, because the
+    deletion takes the account first and the person's records after it."""
+    for user_id in sorted(set(user_ids)):
+        await _take_account_lock(session, user_id)
+
+
+async def refuse_deleted_account(session: AsyncSession, *user_ids: uuid.UUID) -> None:
     """For something a person saves about themselves (a photo, a signature, a name on a
-    leaderboard, a profile): wait for a deletion of the account that is running, and
-    refuse when it went through. Unlike ``lock_user`` it reads nothing else and leaves
-    the loaded user and its roles alone."""
+    leaderboard, a profile, a form): wait for a deletion of the account that is running,
+    and refuse when it went through. The same for a form that somebody files for another
+    person: name both. Unlike ``lock_user`` it reads nothing else and leaves the loaded
+    user and its roles alone."""
     from src.auth.utils import ANONYMISED_PASSWORD_MARKER
 
-    await _take_account_lock(session, user_id)
+    await hold_accounts(session, *user_ids)
     deleted = await session.scalar(
-        select(User.id).where(
-            User.id == user_id, User.hashed_password == ANONYMISED_PASSWORD_MARKER
+        select(User.id)
+        .where(
+            User.id.in_(user_ids), User.hashed_password == ANONYMISED_PASSWORD_MARKER
         )
+        .limit(1)
     )
     if deleted is not None:
         raise AppException("This account has been deleted", 409)
@@ -385,6 +535,7 @@ async def grant_role(
     membership_id: str,
     role_key: str,
     expires_at: datetime | None = None,
+    token: str | None = None,
 ) -> MembershipGrant:
     """Give a member a role bundle. ``expires_at`` is UTC; a timezone-aware value
     is converted, a naive one is taken as UTC. A grantor whose own keys expire
@@ -425,7 +576,9 @@ async def grant_role(
         raise MembershipNotFoundError()
     if target.id == context.membership.id:
         raise SelfGrantError()
-    await _require_may_change(session, context, bundle)
+    await _require_may_change(
+        session, replace(context, membership=grantor), bundle, token
+    )
     ceiling = await _expiry_ceiling(session, context.membership, required_keys(bundle))
     if ceiling is not None and (expires_at is None or expires_at > ceiling):
         raise GrantExpiryExceedsGrantorError()
@@ -541,6 +694,8 @@ def _supported_grant_ids(
             bundle = role_bundles.bundle_keys(grant.role_key)
             if grantor is None or bundle is None or grantor.id not in held:
                 continue
+            if bundle & GRANT_ONLY and grantor.role != MembershipRole.OWNER.value:
+                continue
             have = held[grantor.id]
             if have is not None and not required_keys(bundle) <= have:
                 continue
@@ -617,7 +772,11 @@ async def _end_cascaded(
 
 
 async def revoke_grant_detailed(
-    session: AsyncSession, context: OrgContext, *, grant_id: str
+    session: AsyncSession,
+    context: OrgContext,
+    *,
+    grant_id: str,
+    token: str | None = None,
 ) -> GrantRevocation:
     """Revoke a grant and every grant that depended on it (ADR-0044 S3, #527).
 
@@ -653,17 +812,23 @@ async def revoke_grant_detailed(
         raise SelfGrantError()
     bundle = role_bundles.bundle_keys(grant.role_key)
     if bundle is not None:
-        await _require_may_change(session, context, bundle)
+        await _require_may_change(session, context, bundle, token)
     else:
         # Renamed or retired role: still needs authority. Use the product's
         # team-manage key when the role_key prefix names one, else refuse.
         # Product keys contain no "-" (registry test), so the text before the first
         # "-" is the whole product key, matching ``_product_filter``.
-        team_key = f"{grant.role_key.partition('-')[0]}.team.manage"
+        product = grant.role_key.partition("-")[0]
+        team_key = f"{product}.team.manage"
         if team_key not in product_keys() or team_key not in await effective_keys(
             session, membership=context.membership
         ):
             raise GrantNotHeldError()
+        if product in _GRANT_ONLY_PRODUCTS:
+            # The retired role may have been grant-only: ask for what those ask.
+            if not _is_owner_session(context):
+                raise GrantNotHeldError()
+            await _require_two_step(session, context, token)
     if grant.revoked_at is not None:
         return GrantRevocation(grant=grant, cascaded=0)
 
@@ -714,9 +879,15 @@ def _grantor_membership(members: dict[str, Membership], grant: MembershipGrant) 
 
 
 async def revoke_grant(
-    session: AsyncSession, context: OrgContext, *, grant_id: str
+    session: AsyncSession,
+    context: OrgContext,
+    *,
+    grant_id: str,
+    token: str | None = None,
 ) -> MembershipGrant:
-    return (await revoke_grant_detailed(session, context, grant_id=grant_id)).grant
+    return (
+        await revoke_grant_detailed(session, context, grant_id=grant_id, token=token)
+    ).grant
 
 
 async def issued_recipient_ids(
@@ -726,14 +897,17 @@ async def issued_recipient_ids(
     user_id: uuid.UUID,
     products: Collection[str] | None = None,
 ) -> list[str]:
-    """Membership ids of the people holding live grants that ``user_id`` issued here.
+    """Membership ids of the people ``user_id`` gave a role that lets them pass on more.
 
-    Read before those grants are ended, so the cascade can start from them."""
+    Read before those grants are ended, so the cascade can start from them. Grant-only
+    roles are left out: they give no right to delegate, so what their holders gave out
+    rests on something else."""
     rows = await session.scalars(
         select(MembershipGrant.membership_id)
         .where(
             MembershipGrant.organisation_id == organisation_id,
             MembershipGrant.granted_by == user_id,
+            MembershipGrant.role_key.not_in(GRANT_ONLY_ROLES),
             *_live(utc_now()),
             *_product_filter(products),
         )
@@ -755,10 +929,10 @@ async def end_issued_transitively(
     """End every live grant the seed members issued, then every grant their recipients
     issued, transitively (ADR-0044 S3, #527). Returns the grants ended.
 
-    Used when a member is demoted or removed. Owners and admins are never traversed,
-    neither as seeds nor as recipients: their keys come from their role and their own
-    grants stay. Each end is audited with its trigger and root. The cascade is not
-    capped (#951): it flushes every ``CASCADE_FLUSH_BATCH`` ends inside the caller's
+    Demotion or removal ends grants that depend on the old role. Active admins
+    keep ordinary grants they issued. Owner-only grants end on demotion.
+    Each end is audited with its trigger and root. The cascade is not capped
+    (#951): it flushes every ``CASCADE_FLUSH_BATCH`` ends inside the caller's
     transaction. Callers hold the roster lock and this function flushes."""
     audit_service.set_actor(session, actor_id)
     now = utc_now()
@@ -771,6 +945,7 @@ async def end_issued_transitively(
     for grant in live:
         if grant.granted_by is not None:
             issued.setdefault(grant.granted_by, []).append(grant)
+    seeds = set(seed_membership_ids)
     frontier = list(dict.fromkeys(seed_membership_ids))
     seen_members = set(frontier)
     seen_grants: set[str] = set()
@@ -780,9 +955,20 @@ async def end_issued_transitively(
         member = members.get(frontier.pop())
         if member is None:
             continue
-        if member.status == MembershipStatus.ACTIVE.value and member.role in privileged:
+        privileged_member = (
+            member.status == MembershipStatus.ACTIVE.value and member.role in privileged
+        )
+        if privileged_member and not (
+            member.id in seeds
+            and trigger == "demoted"
+            and member.role == MembershipRole.ADMIN.value
+        ):
             continue
         for grant in issued.get(member.user_id, []):
+            bundle = role_bundles.bundle_keys(grant.role_key)
+            owner_only = bool(bundle and bundle & GRANT_ONLY)
+            if privileged_member and not owner_only:
+                continue
             if grant.id in seen_grants:
                 continue
             seen_grants.add(grant.id)
@@ -797,7 +983,8 @@ async def end_issued_transitively(
             )
             if ended % CASCADE_FLUSH_BATCH == 0:
                 await session.flush()
-            if grant.membership_id not in seen_members:
+            # An owner-only grant never gives its recipient delegation rights.
+            if not owner_only and grant.membership_id not in seen_members:
                 seen_members.add(grant.membership_id)
                 frontier.append(grant.membership_id)
     await session.flush()

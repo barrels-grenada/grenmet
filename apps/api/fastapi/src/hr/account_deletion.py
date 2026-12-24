@@ -8,6 +8,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import datetime
+from functools import partial
 from typing import Any
 
 from sqlalchemy import String, cast, delete, literal, select, update
@@ -72,7 +73,6 @@ async def _clear_hr_personal_details(
     change would store the old phone number or birth date in the audit trail."""
     from src.hr.leave.models import LeaveRequest
     from src.hr.models import UserAddress, UserProfile
-    from src.hr.parking.models import ParkingPermit
     from src.hr.signatures.models import SavedSignature
     from src.staff.models import EmploymentRecord
 
@@ -101,9 +101,9 @@ async def _clear_hr_personal_details(
     if not employed_before:
         await session.execute(delete(UserAddress).where(UserAddress.user_id == user_id))
     # Contact details inside records that stay: the phone typed on a leave request and
-    # on a parking permit, and the roster name. The address typed for a leave follows
-    # the home address: kept with the employment record, removed with it for anyone
-    # else, and by the six-year job (``hr/retention.py``) for former staff.
+    # on a parking permit (``_clear_permits``), and the roster name. The address typed for
+    # a leave follows the home address: kept with the employment record, removed with it
+    # for anyone else, and by the six-year job (``hr/retention.py``) for former staff.
     leave_values: dict[str, Any] = {"contact_phone": None}
     if not employed_before:
         leave_values["leave_address"] = None
@@ -112,22 +112,7 @@ async def _clear_hr_personal_details(
         .where(LeaveRequest.user_id == user_id)
         .values(**leave_values)
     )
-    await session.execute(
-        update(ParkingPermit).where(ParkingPermit.user_id == user_id).values(phone=None)
-    )
-    # Who collected the decal is typed by the officer and can be anybody. It goes only
-    # when it is the holder's own name.
-    names = await _own_names(session, user_id)
-    collected = await session.execute(
-        select(ParkingPermit.id, ParkingPermit.received_by).where(
-            ParkingPermit.user_id == user_id, ParkingPermit.received_by.is_not(None)
-        )
-    )
-    await session.execute(
-        update(ParkingPermit)
-        .where(ParkingPermit.id.in_([i for i, by in collected if _plain(by) in names]))
-        .values(received_by=None)
-    )
+    await _clear_permits(session, user_id)
     await session.execute(
         update(EmploymentRecord)
         .where(EmploymentRecord.user_id == user_id)
@@ -219,9 +204,9 @@ async def _redact_record_audit(
     session: AsyncSession, user_id: uuid.UUID, *, employed_before: bool
 ) -> None:
     """The audit copies of the contact details cleared inside kept records: the leave
-    phone (and the leave address, for a person with no employment record), the permit
-    (``_redact_permit_audit``) and the roster name. Rows are found by the ids of the
-    person's own records; the same rule as ``_redact_audit``."""
+    phone (and the leave address, for a person with no employment record) and the roster
+    name. Rows are found by the ids of the person's own records; the same rule as
+    ``_redact_audit``. Those of the permits: ``_clear_permits``."""
     from src.audit.models import AuditEntry
 
     leave_fields = {"contact_phone"} | (set() if employed_before else {"leave_address"})
@@ -237,7 +222,6 @@ async def _redact_record_audit(
         )
     )
     await _redact_rows(session, leave.all(), leave_fields)
-    await _redact_permit_audit(session, user_id)
     roster = await session.execute(
         select(AuditEntry.id, AuditEntry.changes).where(
             AuditEntry.entity_type == "employee",
@@ -248,11 +232,17 @@ async def _redact_record_audit(
     await _redact_rows(session, roster.all(), {"roster_name"})
 
 
-async def _redact_permit_audit(session: AsyncSession, user_id: uuid.UUID) -> None:
-    """The person's phone, and their own name as the one who collected the decal, in the
-    trail of every permit they held at any time. A permit can move to somebody else, so
-    each trail is read in the order it was written. A value that still stands on a permit
-    of somebody else goes too when it was written while the person held it."""
+async def _clear_permits(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """The phone, and the person's own name as the one who collected the decal, on every
+    permit they hold or held and in its audit trail. The permits stay.
+
+    A permit can move to somebody else, so a value belongs to whoever held the permit
+    when it was written: that holds for the person of today as for an earlier one. The
+    officer types who collected the decal, and it can be anybody. It goes only when it is
+    exactly the person's own name; on the permit they hold today, whenever it was typed.
+
+    The permits are locked before anything is read, in id order. A change that is being
+    saved finishes first, and is then in the row and in the trail."""
     from src.audit import service as audit_service
     from src.audit.models import AuditEntry
     from src.hr.parking.models import ParkingPermit
@@ -264,8 +254,7 @@ async def _redact_permit_audit(session: AsyncSession, user_id: uuid.UUID) -> Non
     )
 
     ids = await record_ids(session, "parking_permit", [user_id])
-    names = await _own_names(session, user_id)
-    live = {
+    permits = {
         str(permit.id): permit
         for permit in await session.execute(
             select(
@@ -273,7 +262,10 @@ async def _redact_permit_audit(session: AsyncSession, user_id: uuid.UUID) -> Non
                 ParkingPermit.user_id,
                 ParkingPermit.phone,
                 ParkingPermit.received_by,
-            ).where(ParkingPermit.id.in_([uuid.UUID(i) for i in ids]))
+            )
+            .where(ParkingPermit.id.in_([uuid.UUID(i) for i in ids]))
+            .order_by(ParkingPermit.id)
+            .with_for_update()
         )
     }
     trails: dict[str, list[Row]] = defaultdict(list)
@@ -287,39 +279,43 @@ async def _redact_permit_audit(session: AsyncSession, user_id: uuid.UUID) -> Non
         .order_by(AuditEntry.created_at, AuditEntry.id)
     ):
         trails[permit_id].append((entry_id, changes))
+    names = await _own_names(session, user_id)
 
-    def goes(field: str, value: Any) -> bool:
-        return field == "phone" or (
-            field == "received_by" and _plain(str(value)) in names
+    def goes(field: str, value: Any, held: bool, *, holds_now: bool) -> bool:
+        if field == "phone":
+            return held
+        return (
+            field == "received_by"
+            and (held or holds_now)
+            and _plain(str(value)) in names
         )
 
-    for permit_id, rows in trails.items():
-        permit = live.get(permit_id)
+    # By permit, not by trail: a permit can be older than its trail, and a draft that is
+    # gone has only the trail.
+    for permit_id in ids:
+        permit, rows = permits.get(permit_id), trails[permit_id]
         holder = permit.user_id if permit else None
+        person_s = partial(goes, holds_now=holder == user_id)
         for entry_id, changes in redact_while_held(
-            rows, person=user_id, holder=holder, goes=goes
+            rows, person=user_id, holder=holder, goes=person_s
         ):
             await audit_service.redact_changes(
                 session, entry_id=entry_id, changes=changes
             )
-        if permit is None or holder == user_id:
-            continue  # gone, or cleared with the person's own permits
+        if permit is None:
+            continue
         writers = last_written_by(rows, holder=holder)
-        theirs = [
+        cleared = [
             field
-            for field, value in (
-                ("phone", permit.phone),
-                ("received_by", permit.received_by),
-            )
-            if value is not None
-            and writers[field] == str(user_id)
-            and goes(field, value)
+            for field in ("phone", "received_by")
+            if (value := getattr(permit, field)) is not None
+            and person_s(field, value, writers[field] == str(user_id))
         ]
-        if theirs:
+        if cleared:
             await session.execute(
                 update(ParkingPermit)
                 .where(ParkingPermit.id == permit.id)
-                .values(dict.fromkeys(theirs))
+                .values(dict.fromkeys(cleared))
             )
 
 

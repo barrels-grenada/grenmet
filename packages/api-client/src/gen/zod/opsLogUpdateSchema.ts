@@ -31,6 +31,13 @@ export const opsLogUpdateSchema = z.object({
    */
   automatic_entries: z.union([z.boolean(), z.null().nullable()]).optional(),
   /**
+   * Airport
+   * ICAO location indicator; null clears it.
+   */
+  airport: z
+    .union([z.string().regex(/^[A-Z]{4}$/), z.null().nullable()])
+    .optional(),
+  /**
    * Archived
    */
   archived: z.union([z.boolean(), z.null().nullable()]).optional(),

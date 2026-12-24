@@ -1091,7 +1091,8 @@ async def mark_deposit_received(
 ) -> BookingStudioDetail:
     """Staff record that the deposit paid to the business by hand arrived. No money
     moves through Barrels and no ledger entry is written. Audited, with a staff-only
-    history note that sends no calendar update. Mails are not sent."""
+    history note that sends no calendar update. Mails are not sent. For a customer whose
+    contact is erased the reference is not kept: it is often the name on a transfer."""
     moment = now or utc_now()
     managed = await public.load_by_id(session, booking_id, organisation_id, lock=True)
     booking = managed.booking
@@ -1112,6 +1113,13 @@ async def mark_deposit_received(
             422,
         )
     reference = (payload.reference or "").strip() or None
+    note = f"Deposit received by {_METHOD_LABELS[payload.method]}"
+    if reference:
+        # Read after the booking is locked: an erasure that ran meanwhile has cleared it.
+        await session.refresh(managed.contact, ["erased_at"])
+        if managed.contact.erased_at is not None:
+            reference = None
+            note += ". The reference is not kept: the customer's details are erased"
     booking.deposit_received_at = received_at
     booking.deposit_received_method = payload.method.value
     booking.deposit_received_reference = reference
@@ -1138,7 +1146,7 @@ async def mark_deposit_received(
         status,
         status,
         actor_user_id=actor.id,
-        note=f"Deposit received by {_METHOD_LABELS[payload.method]}",
+        note=note,
         staff_note=True,
     )
     await session.flush()

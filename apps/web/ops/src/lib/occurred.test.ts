@@ -23,12 +23,16 @@ describe("occurredField", () => {
     expect(later.error?.issues[0]?.message).toContain("in the future");
   });
 
-  it.each(["yesterday", "2026-12-24", "2026-02-30T10:00", "2026-12-24T25:00"])(
-    "refuses %s",
-    (typed) => {
-      expect(occurredField.safeParse(typed).success).toBe(false);
-    }
-  );
+  it.each([
+    "0026-12-24T10:00",
+    "2016-12-24T10:00",
+    "yesterday",
+    "2026-12-24",
+    "2026-02-30T10:00",
+    "2026-12-24T25:00",
+  ])("refuses %s", (typed) => {
+    expect(occurredField.safeParse(typed).success).toBe(false);
+  });
 });
 
 describe("occurredWords", () => {

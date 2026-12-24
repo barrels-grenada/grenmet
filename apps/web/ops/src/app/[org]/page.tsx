@@ -18,6 +18,10 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Now" };
 
+/** What a refused plain post can have wrong; the page can't know which. */
+const CHECK =
+  "Check that the text is there and that the time is neither in the future nor more than a year ago. What you typed was not kept.";
+
 export default async function NowPage({
   params,
   searchParams,
@@ -33,12 +37,19 @@ export default async function NowPage({
   // Here "entry" is only the quick log entry, whose text a redirect loses.
   const notice = noticeFromFlash(flash, {
     entry: {
-      conflict: "The log entry was not added. The text you typed was not kept.",
+      conflict:
+        "The log entry was not added. If you chose a category, it must be one of the chosen log. The text you typed was not kept.",
+      invalid: `The log entry was not added. ${CHECK}`,
       failed: "That did not go through. The text you typed was not kept.",
     },
+    incident: { invalid: `The incident was not opened. ${CHECK}` },
   });
   const session = await requireSession(`/${org}`);
   const safetyMenu = wall ? false : hasSafety(session.accessToken, org);
+  // Read beside the picture, so the forms do not hold it up.
+  const choicesLoad = wall
+    ? undefined
+    : loadFormChoices(session.accessToken, org);
   const result = await loadPicture(session.accessToken, org);
   const initialReadAt = Date.now();
 
@@ -46,10 +57,7 @@ export default async function NowPage({
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(`/${org}`)}`);
   if (result.kind === "not-found") notFound();
-  const choices =
-    result.kind === "ok" && !wall
-      ? await loadFormChoices(session.accessToken, org)
-      : undefined;
+  const choices = result.kind === "ok" ? await choicesLoad : undefined;
 
   return (
     <Shell

@@ -187,6 +187,17 @@ export async function addLogEntry(
     });
     return { kind: "ok", message: `Entry added to ${log.name}.` };
   } catch (error) {
+    if (
+      input.category_id &&
+      error instanceof OpsApiError &&
+      error.status === 422
+    ) {
+      return {
+        kind: "conflict",
+        message:
+          "The entry was not added: the category is not one of this log. Choose the category again.",
+      };
+    }
     return failure(error);
   }
 }

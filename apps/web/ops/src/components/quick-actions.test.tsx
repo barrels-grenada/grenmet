@@ -148,6 +148,54 @@ describe("QuickActions", () => {
     expect(page).toContain('<optgroup label="B">');
   });
 
+  it("keeps a log and category chosen before the page ran", () => {
+    const logs = [
+      { categories: [{ id: "k1", name: "Fuel" }], id: "l1", name: "A" },
+      { categories: [{ id: "k2", name: "Birds" }], id: "l2", name: "B" },
+    ];
+    const page = <QuickActions {...props} categories={[]} logs={logs} />;
+    const container = document.createElement("div");
+    document.body.append(container);
+    container.innerHTML = renderToString(page);
+    for (const [name, value] of [
+      ["logId", "l2"],
+      ["category_id", "k2"],
+    ]) {
+      const select = container.querySelector<HTMLSelectElement>(
+        `[name=${name}]`
+      );
+      if (select) select.value = value as string;
+    }
+    render(page, { container, hydrate: true });
+    expect(screen.getByLabelText("Log")).toHaveValue("l2");
+    expect(screen.getByLabelText("Category (optional)")).toHaveValue("k2");
+  });
+
+  it("shows the first log with its own categories after an entry went in", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("{}", { status: 201 }))
+    );
+    const logs = [
+      { categories: [{ id: "k1", name: "Fuel" }], id: "l1", name: "A" },
+      { categories: [{ id: "k2", name: "Birds" }], id: "l2", name: "B" },
+    ];
+    render(<QuickActions {...props} categories={[]} logs={logs} />);
+    fireEvent.change(screen.getByLabelText("Log"), { target: { value: "l2" } });
+    fireEvent.change(screen.getByLabelText("Category (optional)"), {
+      target: { value: "k2" },
+    });
+    fireEvent.change(screen.getByLabelText(WHAT_HAPPENED), {
+      target: { value: "Runway swept" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
+    await screen.findByText("Entry added.");
+    expect(screen.getByLabelText("Log")).toHaveValue("l1");
+    const category = screen.getByLabelText("Category (optional)");
+    expect(category).toHaveValue("");
+    expect(category).toHaveTextContent("Fuel");
+  });
+
   it("shows the refusal and keeps what was typed", async () => {
     vi.stubGlobal(
       "fetch",

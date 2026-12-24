@@ -105,7 +105,7 @@ export function IncidentWeather({
             </IncidentSubmit>
           </form>
           <details>
-            <summary className="flex min-h-11 cursor-pointer items-center text-sm underline underline-offset-2">
+            <summary className="cursor-pointer py-3 text-sm underline underline-offset-2">
               Type the report in
             </summary>
             <form action={action} className="space-y-3" method="post">

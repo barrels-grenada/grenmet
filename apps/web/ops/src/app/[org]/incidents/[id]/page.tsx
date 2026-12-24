@@ -224,13 +224,13 @@ export default async function IncidentPage({
     },
     weather: {
       invalid:
-        "Choose the airport. A typed report also needs its text and the time it was observed, which can't be in the future.",
+        "Choose the airport. A typed report also needs its text and the time it was observed, which can't be in the future or more than a year ago. A report you typed was not kept.",
       "not-found":
-        "No weather report of that airport was found from 90 minutes before to 30 minutes after the incident. You can type one in.",
+        "We could not find a weather report of that airport from 90 minutes before to 30 minutes after the incident. There may be none, or the observations can't be read now. You can type one in.",
       conflict:
-        "The weather was not changed: the incident is locked, or its time was changed just now.",
+        "The weather was not changed: the incident is locked, or its time was changed just now. A report you typed was not kept.",
       failed:
-        "We could not confirm whether the weather report was saved. Look at the weather on this incident before you try again.",
+        "We could not confirm whether the weather report was saved. Look at the weather on this incident before you try again. If it is not there, a report you typed was not kept.",
     },
   });
 

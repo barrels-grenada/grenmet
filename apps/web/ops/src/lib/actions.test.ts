@@ -84,6 +84,23 @@ describe("addLogEntry", () => {
     });
   });
 
+  it("sends the category, and says so when it is of another log", async () => {
+    api.listLogs.mockResolvedValue([log]);
+    api.createLogEntry.mockRejectedValue(new OpsApiError(422));
+    const result = await addLogEntry("tok", "gaa", {
+      category_id: "k2",
+      text: "x",
+    });
+    expect(api.createLogEntry).toHaveBeenCalledWith("tok", "org-1", "log-1", {
+      category_id: "k2",
+      text: "x",
+    });
+    expect(result).toMatchObject({
+      kind: "conflict",
+      message: expect.stringContaining("not one of this log"),
+    });
+  });
+
   it("says so when there is no open log", async () => {
     api.listLogs.mockResolvedValue([]);
     expect((await addLogEntry("tok", "gaa", { text: "x" })).kind).toBe(
@@ -145,6 +162,22 @@ describe("reportIncident", () => {
 });
 
 describe("loadFormChoices", () => {
+  it("brings the categories and places of each open log", async () => {
+    api.listLogs.mockResolvedValue([{ ...log, airport: "TGPY" }]);
+    api.listIncidentCategories.mockResolvedValue([]);
+    api.listLogCategories.mockResolvedValue([
+      { archived_at: null, id: "k1", name: "Fuel", parent_id: null },
+    ]);
+    api.listLogEntries.mockResolvedValue({
+      data: [{ location: "Stand 2", private: false }],
+    });
+    expect(await loadFormChoices("tok", "gaa")).toMatchObject({
+      airports: { known: { code: "TGPY" } },
+      logs: [{ categories: [{ id: "k1", name: "Fuel" }], id: "log-1" }],
+      places: ["Stand 2"],
+    });
+  });
+
   it("does without the extras that fail or hang", async () => {
     vi.useFakeTimers();
     api.listLogs.mockResolvedValue([log]);

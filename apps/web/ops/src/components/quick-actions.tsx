@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useEffect, useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { AirportChoices, Choice } from "@/lib/form-choices";
 import { occurredWords } from "@/lib/occurred";
 
@@ -75,7 +75,15 @@ function Options({ choices = [] }: { choices?: readonly Choice[] }) {
 function LogFields({ logs }: { logs: readonly LogChoice[] }) {
   const [logId, setLogId] = useState(logs[0]?.id);
   const [running, setRunning] = useState(false);
-  useEffect(() => setRunning(true), []);
+  const [early, setEarly] = useState("");
+  const log = useRef<HTMLSelectElement>(null);
+  const category = useRef<HTMLSelectElement>(null);
+  // On a slow connection a person can choose before the page runs: keep both.
+  useLayoutEffect(() => {
+    if (log.current) setLogId(log.current.value);
+    setEarly(category.current?.value ?? "");
+    setRunning(true);
+  }, []);
   const sorted = logs.filter(({ categories }) => categories?.length);
   const chosen = logs.find(({ id }) => id === logId);
   const follow = running || logs.length === 1;
@@ -88,7 +96,7 @@ function LogFields({ logs }: { logs: readonly LogChoice[] }) {
             className={FIELD}
             name="logId"
             onChange={(event) => setLogId(event.target.value)}
-            value={logId}
+            ref={log}
           >
             <Options choices={logs} />
           </select>
@@ -99,9 +107,10 @@ function LogFields({ logs }: { logs: readonly LogChoice[] }) {
           Category (optional)
           <select
             className={FIELD}
-            defaultValue=""
-            key={follow ? logId : "all"}
+            defaultValue={early}
+            key={running ? logId : "all"}
             name="category_id"
+            ref={category}
           >
             <option value="">No category</option>
             {follow ? (
@@ -168,6 +177,8 @@ export function QuickActions({
   const placesId = useId();
   const [status, setStatus] = useState<Status>(initialNotice);
   const [busy, setBusy] = useState(false);
+  /** Starts the log fields anew: a reset empties the page, not their state. */
+  const [sent, setSent] = useState(0);
   const base = `/api/org/${encodeURIComponent(org)}`;
 
   async function submit(
@@ -204,6 +215,7 @@ export function QuickActions({
       });
       if (good) {
         form.reset();
+        setSent((count) => count + 1);
         onDone?.();
       }
     } catch {
@@ -240,7 +252,7 @@ export function QuickActions({
           onSubmit={(e) => submit(e, "log-entry", "Entry added.")}
         >
           <h2 className="font-semibold">Add a log entry</h2>
-          <LogFields logs={logs} />
+          <LogFields key={sent} logs={logs} />
           <label className="block text-sm">
             What happened
             <textarea

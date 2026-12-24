@@ -7,7 +7,6 @@ at the moment the request arrived. The password used is the listed one, so each 
 stops at the check and changes nothing.
 """
 
-import hashlib
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -25,16 +24,10 @@ from src.database import async_session_factory
 from tests.factories import make_user
 
 BREACHED = "breached-passphrase-2026"
+# How the range service writes it: five characters of the digest, and the rest.
+BREACHED_RANGE, BREACHED_REST = "86E98", "3C4EE6962A715084B31F6511CE6E32C46A1"
 CURRENT = "password123"
 CLEAN = "a-fresh-unlisted-phrase-7"
-
-
-def _digest(password: str) -> str:
-    return (
-        hashlib.sha1(password.encode("utf-8"), usedforsecurity=False)
-        .hexdigest()
-        .upper()
-    )
 
 
 class _Watch:
@@ -50,9 +43,8 @@ class _Watch:
         self.open_at_request.append(
             None if session is None else session.in_transaction()
         )
-        breached = _digest(BREACHED)
-        if request.url.path.rsplit("/", 1)[-1] == breached[:5]:
-            return httpx.Response(200, text=f"{breached[5:]}:12\r\nFFFFFF:0\r\n")
+        if request.url.path.rsplit("/", 1)[-1] == BREACHED_RANGE:
+            return httpx.Response(200, text=f"{BREACHED_REST}:12\r\nFFFFFF:0\r\n")
         return httpx.Response(200, text="")
 
 

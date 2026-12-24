@@ -1,6 +1,6 @@
 # GAA next wave: mbia, gaa.gd, Janitor, Bus, Parking, Flyer rewards
 
-**Status:** Working plan (each slice starts after its blocking decisions). Progress checked against `dev` on 11 Dec 2026: the mbia first slice and its contrast fix, the Janitor first slice and app scaffold, and build lane 4 are done; gaa.gd, the Bus app, parking and flyer rewards are not started  
+**Status:** Working plan (each slice starts after its blocking decisions). Progress checked against `dev` on 11 Dec 2026: the mbia first slice and its contrast fix, the Janitor first slice and app scaffold, and build lane 4 are done; the GAA corporate site is built and not deployed (23 Dec 2026); the Bus app, parking and flyer rewards are not started  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-11 (progress notes; the plan is from 2026-10-27)
 
@@ -61,14 +61,16 @@ of ADR-0036 are on `dev`.
 
 ## 2. gaa.gd: GAA corporate site (port 3060, `@barrelsgd/web-gaa`)
 
-**What exists:** the port and the `gaa` reserved name. Source content is in
-`apps/web/mbia/content/{corporate,development,news,business}/`; GAA owns its
-marks (ADR-0033).
+**What exists:** the first version, `apps/web/gaa` (23 Dec 2026), not deployed.
+Its text comes from `apps/web/mbia/content/{corporate,development,news}/`, which
+stays on mbia until GAA names who approves the content (question 1); the
+redirects follow in that change. GAA owns its marks (ADR-0033).
 
 **First slice:** a static Next.js export with MDX via Content Collections,
 the same pattern as `apps/web/commit`.
-- Pages: about, leadership, and a news index built from the existing MDX.
-- `robots.ts` and `sitemap.ts`; the site stays indexed.
+- Pages: about, leadership, airports and projects; careers, news and tenders are
+  built and switched off (`docs/env.md`).
+- `robots.ts` and `sitemap.ts`; search engines list it only with `GAA_LAUNCHED`.
 - Served at `gaa.barrels.gd` on Cloudflare Pages.
 
 **Non-goals:** sign-in, stored forms or a CMS in the first release (any of

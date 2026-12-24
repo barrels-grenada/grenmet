@@ -168,13 +168,14 @@ function imagesForPath(path) {
   if (workspaceManifest.test(path)) return { ...noImages, web: webImages };
   const shared = packageImages(path);
   if (shared) return { ...noImages, web: shared };
-  // Elections, Babydoll (Vercel), Commit (Cloudflare Pages) and the phone
+  // Elections, Babydoll, Commit, the GAA corporate site and the phone
   // apps under apps/pwa deploy independently. Their manifests still affect
   // Docker installation layers above, but their source does not enter them.
   if (
     path.startsWith("apps/web/elections/") ||
     path.startsWith("apps/web/babydoll/") ||
     path.startsWith("apps/web/commit/") ||
+    path.startsWith("apps/web/gaa/") ||
     path.startsWith("apps/pwa/") ||
     path.startsWith("apps/web/barrels/")
   )

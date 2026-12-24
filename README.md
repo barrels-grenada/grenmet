@@ -29,6 +29,7 @@ barrelsgd/
 │   │   ├── docs/               # Public Barrels documentation (static MDX)
 │   │   ├── elections/          # Elections Grenada coverage and civic education (static)
 │   │   ├── events/             # Barrels Events: discovery, community and organiser console
+│   │   ├── gaa/                # GAA corporate website (static)
 │   │   ├── gaa-admin/          # GMS/GAA staff portal
 │   │   ├── games/              # Barrels Games: small browser games (static)
 │   │   ├── gms/                # Public GMS weather website (design system reference app)

@@ -255,6 +255,41 @@ async def test_staff_can_still_remove_the_photo_after_the_period(
     assert await db_async.scalar(select(OrgUpload.id).limit(1)) is None
 
 
+async def test_erase_keeps_a_photo_something_else_still_points_at(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, shelf: Shelf
+) -> None:
+    crew = await make_crew(db_async)
+    code = await open_place(async_client, crew)
+    first = await report_sorted(async_client, db_async, crew, code, months_ago=1)
+    second = await report_sorted(
+        async_client, db_async, crew, code, months_ago=1, photo=False
+    )
+    photo = (await fresh(db_async, first)).photo_file_id
+    await db_async.execute(
+        text("UPDATE cases.public_report SET photo_file_id = :p WHERE id = :i"),
+        {"p": photo, "i": second},
+    )
+    await db_async.commit()
+
+    async def erase(report_id: str) -> None:
+        erased = await async_client.post(
+            f"{REPORTS}/{report_id}/erase",
+            headers=crew.h(crew.owner),
+            json={"reason": "A face is in the photo"},
+        )
+        assert erased.status_code == 200, erased.text
+
+    await erase(first)
+    assert shelf.deleted == []
+    assert (await fresh(db_async, first)).photo_file_id is None
+    assert (await fresh(db_async, second)).photo_file_id == photo
+    assert await db_async.scalar(select(OrgUpload.id).where(OrgUpload.id == photo))
+    # The last report that points at it takes it along.
+    await erase(second)
+    assert len(shelf.deleted) == 1
+    assert not await db_async.scalar(select(OrgUpload.id).where(OrgUpload.id == photo))
+
+
 @pytest.mark.parametrize(("months_ago", "goes"), [(13, True), (11, False)])
 async def test_a_report_nobody_sorted_counts_from_its_arrival_and_still_waits(
     months_ago: int,

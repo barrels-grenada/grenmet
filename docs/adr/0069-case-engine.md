@@ -50,7 +50,7 @@ Note 23 December 2026 (first slice of #1878, API only, decisions 3, 7 and 9 buil
   says so, promises no more than that who you are is not stored, and says that the bot
   check (Cloudflare) sees the visitor's address. The
   words, photo, place, time and state stay until staff remove them (owner decision,
-  24 December 2026). A daily job does it; `safety.reports.delete` lets
+  24 December 2026). A daily job removes the name and contact; `safety.reports.delete` lets
   staff remove the whole content of one report at once (words, photo and place detail too; the
   reason is kept, the text is not), and a report still waiting is closed in the same
   step. Both use one function. Removal also clears the copy in the case made from the

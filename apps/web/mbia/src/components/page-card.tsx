@@ -3,11 +3,13 @@ import type { Route } from "next";
 import Link from "next/link";
 
 export function PageCard({
+  action = "Read more",
   href,
   title,
   dek,
   meta,
 }: {
+  action?: string;
   href: string;
   title: string;
   dek: string;
@@ -30,7 +32,7 @@ export function PageCard({
         {dek}
       </p>
       <span className="text-gaa-sea mt-4 flex items-center gap-1.5 text-sm font-medium">
-        Read more
+        {action}
         <ArrowRight
           aria-hidden="true"
           className="size-4 transition-transform group-hover:translate-x-0.5"

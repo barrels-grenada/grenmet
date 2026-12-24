@@ -16,16 +16,16 @@ tooling.
 | Path | Covers |
 | --- | --- |
 | `apps/api/fastapi/AGENTS.md` | FastAPI conventions, testing, OpenAPI contract |
-| `apps/api/fastapi/src/<domain>/AGENTS.md` | Owners: auth, analytics, hr, cap, wxproducts, wxwatch, nhc, audit, notifications, operations, subscriptions, contact_forms, feedback, organisations, flights, models_guidance, storage, billing, worker, eregister, janitorial, transport, events, stores, baseline, environmental, almanac, push, rewards, rewards_social, rewards_gamification, bookings, webhooks_out, contacts, payments, feature_flags, hazard_library, content_distribution, ticketing, commerce, staff, app_waitlists, aviationmet, aviation_reports, climate_bulletins, tropical_systems, forecasts, opspicture, salesbus, forecast_verification, iwxxm |
+| `apps/api/fastapi/src/<domain>/AGENTS.md` | Owners: auth, analytics, hr, cap, wxproducts, wxwatch, nhc, audit, notifications, operations, subscriptions, contact_forms, feedback, organisations, flights, models_guidance, storage, billing, worker, eregister, janitorial, transport, events, stores, baseline, environmental, almanac, push, rewards, rewards_social, rewards_gamification, bookings, webhooks_out, contacts, payments, feature_flags, hazard_library, content_distribution, ticketing, commerce, staff, app_waitlists, aviationmet, aviation_reports, climate_bulletins, tropical_systems, forecasts, opspicture, salesbus, forecast_verification, iwxxm, workorders, inspections, tenancies, passes, fleet, requests |
 | `apps/api/fastapi/src/ticketing/AGENTS.md` | Ticketing: Barrels Events Scanner (ADR-0076) |
 | `apps/web/<app>/AGENTS.md` | account, admin, auth, bookings, cap, cms, docs, elections, events, gaa-admin, games, gms, gmsdash, hr, mbia, ops, signal |
 | `apps/web/barrels/AGENTS.md` | barrels.gd, becoming Grenada's app store (#2475) |
 | `apps/web/babydoll/AGENTS.md` | Babydoll Beauty Bar client website |
 | `apps/web/commit/AGENTS.md` | Commit, the Barrels engineering blog (one post per release) |
-| `apps/pwa/<app>/AGENTS.md` | Phone apps on `packages/pwa-kit` (`pnpm new:pwa`; script `dev:pwa:<app>`): Events Scanner (ticket scanner, directory `printix` until renamed to `events-scanner`, ADR-0076; 3064), shopkeeper, salesbus, janitor |
+| `apps/pwa/<app>/AGENTS.md` | Phone apps on `packages/pwa-kit` (`pnpm new:pwa`; script `dev:pwa:<app>`): Events Scanner (ticket scanner, directory `printix` until renamed to `events-scanner`, ADR-0076; 3064), shopkeeper, salesbus, janitor, bus |
 | `packages/bookings-web/AGENTS.md` | Public booking flow (slot picker, booking form, manage-booking, Turnstile) used by the bookings app; host owns server calls |
 | `packages/<pkg>/AGENTS.md`, `tests/kit/AGENTS.md` | api-client, auth, bookings-web, email-templates, gms, pwa-kit, theme, ui; shared Playwright kit |
-| `docs/playbooks/full-stack-feature.md` | End-to-end: model → migration → route → OpenAPI → client → UI → tests |
+| `docs/playbooks/full-stack-feature.md` | End to end, from model to tests |
 
 ## Commands
 

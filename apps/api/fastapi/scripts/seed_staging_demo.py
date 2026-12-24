@@ -25,12 +25,12 @@ Online bookings (pending, deposit unpaid, deposit paid) are made through
 what production produces; staff entries use ``studio.create_booking``. Every slot
 sits inside the provider's weekly hours.
 
-Mail: the run marks the outbox rows it generates for the demo (by organisation,
-organiser/listing/order/ticket id or demo address) as done before each of its own
-commits, so ``drain_outbox`` (cron, seconds 10 and 40 of every minute) never sees
-them pending. Service functions that commit themselves (``create_listing``,
-``claim_tickets``) can leave a row visible for a moment; the demo has no followers
-and the unpaid order issues no tickets, so those rows have no recipients.
+Mail: while the run works, nothing is queued in this process, and its session refuses
+a row in an outgoing table. The mail that the hourly jobs would send later for the
+demo's own bookings and tickets is closed in advance (``close_later_mail``).
+
+The businesses are saved first, then the bookings and events, each as a whole: a run
+that breaks off never leaves an order without its payment.
 
 Idempotent: every item is looked up by a stable key first, so a second run
 creates nothing and never overwrites edits. Bookings are found by their notes
@@ -39,8 +39,7 @@ run create the booking again, which can then fail on a slot conflict. Unpaid
 bookings and orders are released by the platform's own expiry jobs after about 30
 minutes (that is the behaviour under test); they are not recreated on a re-run.
 Concurrent runs are serialised for their whole length by a session-level advisory
-lock held on a connection of its own (a transaction-level lock ends at the first
-commit).
+lock held on a connection of its own.
 
 Usage, from ``apps/api/fastapi`` inside the staging ``api`` container::
 
@@ -63,16 +62,19 @@ import uuid
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Iterator
+    from collections.abc import AsyncIterator, Callable, Iterator, Sequence
+    from contextlib import AbstractAsyncContextManager
 
-    from sqlalchemy import CursorResult
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from src.auth.models import User
     from src.organisations.models import MembershipRole
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 ENABLE_VAR = "DEMO_SEED_ENABLED"
 ALLOWED_ENVIRONMENT = "staging"
@@ -82,7 +84,9 @@ STUDIO_NAME = "Demo Glow Studio (synthetic)"
 STUDIO_SLUG = "demo-glow-studio"
 DEMO_DEPOSIT_LINK = "https://paypal.me/demo-deposit"
 ORGANISER_SLUG = "demo-island-events"
+ORGANISER_NAME = "Demo Island Events"
 PENDING_ORGANISER_SLUG = "demo-pending-promoters"
+PENDING_ORGANISER_NAME = "Demo Pending Promoters"
 EMAIL_DOMAIN = "example.com"
 GRENADA_OFFSET = timedelta(hours=-4)
 _LOCK_ID = 73190508
@@ -114,6 +118,9 @@ PROVIDERS = (
     ("Demo Ana", (0, 1, 2, 3, 4), time(9), time(17)),
     ("Demo Bea", (1, 2, 3, 4, 5), time(10), time(18)),
 )
+
+type BookingSpec = tuple[str, int, int, int, int, str, str]
+type ListingSpec = tuple[str, str, str, str, int, tuple[tuple[str, int, int], ...]]
 
 # key, service index, provider index, nearest day offset, local hour, kind, customer.
 # The day moves on to the provider's next (or, for a negative offset, previous)
@@ -185,7 +192,9 @@ def check_allowed(environment: str, enabled: str | None, database: str) -> None:
 @dataclass
 class SeedResult:
     created: list[str] = field(default_factory=list)
-    #: Naive UTC start of the run; the outbox cleanup only touches newer rows.
+    #: What was left alone, and why.
+    skipped: list[str] = field(default_factory=list)
+    #: Naive UTC start of the run: every date is counted from it.
     started: datetime = field(default_factory=lambda: _utc_now())
 
     def add(self, what: str) -> None:
@@ -219,15 +228,27 @@ def at(
 
 @contextmanager
 def manual_rail_only() -> Iterator[None]:
-    """No Stripe network calls: deposits and orders use the manual rail."""
+    """No payment provider is called: deposits and orders use the manual rail, also
+    when somebody has connected Stripe or WiPay to a demo business."""
+    from src.payments import service as payments_service
     from src.payments.config import payments_settings
 
-    before = payments_settings.STRIPE_SECRET_KEY
+    async def not_ready(*_args: Any, **_kwargs: Any) -> bool:
+        return False
+
+    key, ready = payments_settings.STRIPE_SECRET_KEY, payments_service.wipay_ready
     payments_settings.STRIPE_SECRET_KEY = None
+    payments_service.wipay_ready = not_ready
     try:
         yield
     finally:
-        payments_settings.STRIPE_SECRET_KEY = before
+        payments_settings.STRIPE_SECRET_KEY = key
+        payments_service.wipay_ready = ready
+
+
+def username_for(key: str) -> str:
+    # Letters, digits and underscores only, and no reserved word (#2680).
+    return "demo_" + key.replace("-", "_").replace("moderator", "modr")
 
 
 async def _user(session: AsyncSession, key: str) -> User:
@@ -247,8 +268,7 @@ async def _user(session: AsyncSession, key: str) -> User:
         session=session,
         user_create=UserCreate(
             email=email,
-            # Letters, digits and underscores only, and no reserved word (#2680).
-            username="demo_" + key.replace("-", "_").replace("moderator", "modr"),
+            username=username_for(key),
             # Random and thrown away: nobody can sign in as a demo account.
             password=secrets.token_urlsafe(24),
             first_name=first,
@@ -430,7 +450,11 @@ async def seed_studio(
 
 
 async def seed_bookings(
-    session: AsyncSession, actor: User, now: datetime, result: SeedResult
+    session: AsyncSession,
+    actor: User,
+    now: datetime,
+    result: SeedResult,
+    bookings: Sequence[BookingSpec] = BOOKINGS,
 ) -> None:
     from sqlalchemy import select
 
@@ -466,7 +490,7 @@ async def seed_bookings(
             )
         )
     )
-    for key, s_idx, p_idx, days, hour, kind, who in BOOKINGS:
+    for key, s_idx, p_idx, days, hour, kind, who in bookings:
         note = f"{NOTE_PREFIX}{key}"
         if note in done:
             continue
@@ -556,34 +580,23 @@ async def seed_bookings(
                 await public.transition(
                     session, managed.booking, target, note=f"Demo: {kind}"
                 )
-        await _commit(session, result)
+        await session.commit()
         result.add(f"studio:booking:{key}")
 
 
-async def seed_events(
+async def seed_organisers(
     session: AsyncSession,
     organiser_user: User,
     pending_user: User,
     moderator: User,
-    buyers: dict[str, User],
     member: User | None,
     result: SeedResult,
-    now: datetime,
 ) -> None:
     from sqlalchemy import select
 
-    from src.events import order_fulfilment, order_payments, schemas
-    from src.events.models import Listing, Order, Organiser, TicketTier
-    from src.events.service import (
-        create_listing,
-        create_organiser,
-        organiser_verification,
-        ticketing,
-    )
-    from src.organisations import verification
+    from src.events.models import Organiser
+    from src.events.service import create_organiser, organiser_verification
     from src.organisations.models import MembershipRole, PlatformOrganisation
-    from src.payments import schemas as payment_schemas
-    from src.payments import service as payments_service
 
     organiser = await session.scalar(
         select(Organiser).where(Organiser.slug == ORGANISER_SLUG)
@@ -592,7 +605,7 @@ async def seed_events(
         organiser = await create_organiser(
             session,
             organiser_user,
-            name="Demo Island Events",
+            name=ORGANISER_NAME,
             slug=ORGANISER_SLUG,
             bio="Synthetic organiser for staging demos.",
         )
@@ -607,10 +620,11 @@ async def seed_events(
         result.add("events:member")
     platform = await session.get(PlatformOrganisation, org_id)
     assert platform is not None
-    if platform.verified_at is None:
+    # Only while nobody has decided: a moderator may have withdrawn it since.
+    if platform.verified_at is None and platform.verification_decided_at is None:
         # The approval path moderation uses (platform write, legacy flag,
         # activity row), decided by a dedicated demo moderator, never by the
-        # organiser itself. Its approval notice is silenced before the commit.
+        # organiser itself.
         await organiser_verification.apply_decision(
             session,
             moderator,
@@ -619,8 +633,7 @@ async def seed_events(
             reason="Demo seed: synthetic organiser",
         )
         result.add("events:organiser-verified")
-    await _commit(session, result)
-    verification.clear_cache(org_id)
+    await session.commit()
 
     if (
         await session.scalar(
@@ -631,15 +644,45 @@ async def seed_events(
         await create_organiser(
             session,
             pending_user,
-            name="Demo Pending Promoters",
+            name=PENDING_ORGANISER_NAME,
             slug=PENDING_ORGANISER_SLUG,
             bio="Waiting in the moderation queue.",
         )
-        await _commit(session, result)
+        await session.commit()
         result.add("events:pending-organiser")
 
+
+async def seed_events(
+    session: AsyncSession,
+    organiser_user: User,
+    buyers: dict[str, User],
+    result: SeedResult,
+    now: datetime,
+    specs: Sequence[ListingSpec] = LISTINGS,
+) -> None:
+    """Needs ``seed_organisers`` first, saved: whether an organiser may publish is
+    read outside this transaction."""
+    from sqlalchemy import select
+
+    from src.events import order_fulfilment, order_payments, schemas
+    from src.events.models import Listing, Order, Organiser, TicketTier
+    from src.events.service import create_listing, ticketing
+    from src.organisations import verification
+    from src.payments import schemas as payment_schemas
+    from src.payments import service as payments_service
+
+    organiser = (
+        await session.scalars(select(Organiser).where(Organiser.slug == ORGANISER_SLUG))
+    ).one()
+    assert organiser.organisation_id is not None
+    org_id = organiser.organisation_id
+    verification.clear_cache(org_id)
+    if not await verification.organisation_is_verified(org_id):
+        result.skipped.append(f"events: '{organiser.name}' is not approved any more")
+        return
+
     listings: list[Listing] = []
-    for title, summary, category, venue, days, tiers in LISTINGS:
+    for title, summary, category, venue, days, tiers in specs:
         listing = await session.scalar(
             select(Listing).where(
                 Listing.organiser_id == organiser.id, Listing.title == title
@@ -721,70 +764,87 @@ async def seed_events(
                 order_id=order.id,
                 intent_id=intent.id,
             )
-            await _commit(session, result)
+            await session.commit()
         state = "paid" if paid else "unpaid"
         result.add(f"events:order:{listing.slug}:{buyer_key}:{state}")
 
 
-async def silence_outbox(session: AsyncSession, started: datetime) -> int:
-    """Mark this run's undelivered outbox rows for the demo organisations done,
-    so no mail or notification reaches a demo address and no handler replays
-    demo money events. Only rows created since ``started`` that belong to the
-    demo (its organisation ids, its organiser, listing, order and ticket ids,
-    or a demo address) are touched; other organisations' rows never are."""
-    from sqlalchemy import or_, select, update
+async def close_later_mail(session: AsyncSession) -> None:
+    """Take the keys of the mail that the hourly jobs would queue later: the reminder
+    of each demo booking and demo ticket, and the notices that a request or a deposit
+    ran out. Those jobs queue each mail once, so a row that is already done stops it.
 
-    from src.events.models import Listing, Order, Organiser, Ticket
+    Only for the demo's own customers, whose addresses nobody owns. A tester's booking
+    keeps its mail, also when its notes look like the demo's."""
+    from sqlalchemy import select
+    from sqlalchemy.dialects.postgresql import insert
+
+    from src.auth.models import User
+    from src.bookings.models import Booking, Customer
+    from src.bookings.reminders import REMINDER_DEDUPE_PREFIX
+    from src.contacts.models import Contact
+    from src.events.models import Listing, Organiser, Ticket
+    from src.events.reminders import reminder_key
+    from src.notifications.outbox_handlers import EMAIL_SEND
     from src.outbox import Outbox, OutboxStatus
 
-    organisers = (
-        await session.execute(
-            select(Organiser.id, Organiser.organisation_id).where(
-                Organiser.slug.in_([ORGANISER_SLUG, PENDING_ORGANISER_SLUG])
-            )
-        )
-    ).all()
-    org_ids = [STUDIO_ID] + [o for _i, o in organisers if o]
-    organiser_ids = [i for i, _o in organisers]
-    listing_ids = list(
-        await session.scalars(
-            select(Listing.id).where(Listing.organiser_id.in_(organiser_ids))
-        )
-    )
-    order_ids = list(
-        await session.scalars(select(Order.id).where(Order.listing_id.in_(listing_ids)))
-    )
-    ticket_ids = list(
-        await session.scalars(
-            select(Ticket.id).where(Ticket.listing_id.in_(listing_ids))
-        )
-    )
-    entity_ids = [
-        str(x) for x in (*organiser_ids, *listing_ids, *order_ids, *ticket_ids)
-    ]
-    outcome = await session.execute(
-        update(Outbox)
+    now = _utc_now()
+    customers = {email_for(f"customer-{booking[-1]}") for booking in BOOKINGS}
+    bookings = await session.scalars(
+        select(Booking.id)
+        .join(Customer, Customer.id == Booking.customer_id)
+        .join(Contact, Contact.id == Customer.contact_id)
         .where(
-            Outbox.status == OutboxStatus.PENDING.value,
-            Outbox.created_at >= started,
-            or_(
-                Outbox.organisation_id.in_(org_ids),
-                Outbox.payload["entity_id"].astext.in_(entity_ids),
-                Outbox.payload["to_email"].astext.like(f"demo-%@{EMAIL_DOMAIN}"),
-            ),
+            Booking.organisation_id == STUDIO_ID,
+            Booking.notes.like(f"{NOTE_PREFIX}%"),
+            Contact.email.in_(customers),
+            Booking.starts_at > now,
         )
-        .values(status=OutboxStatus.DONE.value, last_error="demo seed: not delivered")
     )
-    return int(cast("CursorResult[Any]", outcome).rowcount or 0)
-
-
-async def _commit(session: AsyncSession, result: SeedResult) -> None:
-    """Silence the demo's outbox rows, then commit, so nothing the seed queued
-    is ever visible as pending to the ``drain_outbox`` job."""
-    silenced = await silence_outbox(session, result.started)
-    if silenced:
-        result.add(f"outbox:silenced:{silenced}")
-    await session.commit()
+    keys = [
+        f"{prefix}{booking_id}"
+        for booking_id in bookings
+        for prefix in (
+            REMINDER_DEDUPE_PREFIX,
+            "booking-expired:",
+            "booking-payment-lapsed:",
+            "booking-studio-unpaid:",
+        )
+    ]
+    tickets = await session.execute(
+        select(Listing.id, User.id, Listing.starts_at)
+        .join(Ticket, Ticket.listing_id == Listing.id)
+        .join(User, User.id == Ticket.user_id)
+        .join(Organiser, Organiser.id == Listing.organiser_id)
+        .where(
+            Organiser.slug == ORGANISER_SLUG,
+            User.email.in_([email_for(key) for key in USERS]),
+            Listing.starts_at > now,
+        )
+        .distinct()
+    )
+    keys += [reminder_key(*row) for row in tickets.tuples()]
+    if not keys:
+        return
+    # On the connection: the session itself refuses every row in this table.
+    connection = await session.connection()
+    await connection.execute(
+        insert(Outbox)
+        .values(
+            [
+                {
+                    "id": uuid.uuid4(),
+                    "topic": EMAIL_SEND,
+                    "payload": {},
+                    "dedupe_key": key,
+                    "status": OutboxStatus.DONE.value,
+                    "last_error": "demo seed: not delivered",
+                }
+                for key in keys
+            ]
+        )
+        .on_conflict_do_nothing(index_elements=["topic", "dedupe_key"])
+    )
 
 
 @asynccontextmanager
@@ -835,31 +895,78 @@ async def _verified_member(session: AsyncSession, member_email: str) -> User:
     return member
 
 
+@asynccontextmanager
+async def quiet_run(
+    session: AsyncSession,
+) -> AsyncIterator[Callable[[], AbstractAsyncContextManager[AsyncSession]]]:
+    """One run at a time, which tells nobody. Gives ``whole``: a session of its own
+    whose work is saved together, or not at all.
+
+    The services commit as they go. In ``whole`` each commit only closes a savepoint."""
+    from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+    from scripts.sample_data.common import forbid_outgoing, nothing_queued
+
+    engine = session.bind
+    assert isinstance(engine, AsyncEngine), "the demo seed needs an async engine"
+
+    @asynccontextmanager
+    async def whole() -> AsyncIterator[AsyncSession]:
+        async with (
+            engine.connect() as connection,
+            connection.begin(),
+            AsyncSession(
+                connection,
+                expire_on_commit=False,
+                join_transaction_mode="create_savepoint",
+            ) as own,
+        ):
+            forbid_outgoing(own)
+            yield own
+            await close_later_mail(own)
+            await own.commit()
+
+    async with _serialised(session):
+        with nothing_queued(), manual_rail_only():
+            yield whole
+
+
+async def seed_businesses(
+    session: AsyncSession, result: SeedResult, *, member_email: str | None = None
+) -> None:
+    """The accounts, the studio and the organisers. Saved before the rest."""
+    member = await _verified_member(session, member_email) if member_email else None
+    users = {key: await _user(session, key) for key in USERS}
+    await seed_studio(session, users["studio"], member, result)
+    await seed_organisers(
+        session,
+        users["organiser"],
+        users["pending"],
+        users["moderator"],
+        member,
+        result,
+    )
+
+
+async def seed_activity(session: AsyncSession, result: SeedResult) -> None:
+    """The bookings, the events and their orders."""
+    now = result.started  # naive UTC, like every service-layer timestamp
+    users = {key: await _user(session, key) for key in USERS}
+    await seed_bookings(session, users["studio"], now, result)
+    await seed_events(session, users["organiser"], users, result, now)
+
+
 async def seed_demo(
     session: AsyncSession, *, member_email: str | None = None
 ) -> SeedResult:
-    """Create what is missing, committing as it goes. Call ``check_allowed``
-    first; this function does not know which environment it is in."""
+    """Create what is missing. Call ``check_allowed`` first; this function does not
+    know which environment it is in."""
     result = SeedResult()
-    async with _serialised(session):
-        now = result.started  # naive UTC, like every service-layer timestamp
-        member = await _verified_member(session, member_email) if member_email else None
-        users = {key: await _user(session, key) for key in USERS}
-        with manual_rail_only():
-            await seed_studio(session, users["studio"], member, result)
-            await _commit(session, result)
-            await seed_bookings(session, users["studio"], now, result)
-            await seed_events(
-                session,
-                users["organiser"],
-                users["pending"],
-                users["moderator"],
-                {key: users[key] for key in ("buyer1", "buyer2", "buyer3")},
-                member,
-                result,
-                now,
-            )
-        await _commit(session, result)
+    async with quiet_run(session) as whole:
+        async with whole() as own:
+            await seed_businesses(own, result, member_email=member_email)
+        async with whole() as own:
+            await seed_activity(own, result)
     return result
 
 
@@ -892,7 +999,12 @@ async def run(*, apply: bool, member_email: str | None) -> int:
 
     async with async_session_factory() as session:
         result = await seed_demo(session, member_email=member_email)
-    sys.stdout.write(json.dumps({"dry_run": False, "created": result.created}) + "\n")
+    sys.stdout.write(
+        json.dumps(
+            {"dry_run": False, "created": result.created, "skipped": result.skipped}
+        )
+        + "\n"
+    )
     return 0
 
 

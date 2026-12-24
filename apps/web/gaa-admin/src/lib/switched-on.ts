@@ -13,8 +13,10 @@ const read = cache((keys: string) =>
 );
 
 /**
- * Which of these release switches are on; an error reads as off. The menu, a page
- * and a panel that ask for the same keys share one request and one answer.
+ * Which of these release switches are on; an error reads as off. Calls in one page
+ * view with exactly the same keys, in any order, share one request and one answer.
+ * The menu asks for all its keys at once, so a page that asks for one of several
+ * makes its own request.
  */
 export function switchedOn(
   keys: readonly string[]

@@ -35,13 +35,14 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (SHIFT_PAGE,)
 | API route | A last parameter `Annotated[None, Depends(require_flag(SHIFT_PAGE.key))]`, as `PasskeysOn` in `src/auth/passkeys/router.py`: the sign-in answers first, then 404. Put the 404 in `responses`. Not in `dependencies=[…]`, which runs before the sign-in. A changed route asks `is_enabled` and keeps its old answer when off |
 | New job, sweep or outbox handler | First line: `if not await is_enabled(session, SHIFT_PAGE.key): return`. Off means no message, no email and no request to outside. What was queued while on is dropped, not kept for later |
 | Changed job, sweep or handler | Ask `is_enabled` only around the new step. Never return early: that would stop what already works live and lose its messages |
-| Screen | First line of the page: `if (!(await switchedOn(["met-shift-page"])).has("met-shift-page")) notFound();` (`@/lib/switched-on` in GMS Admin). A 404 of its data is not enough: a person without the right gets a 403 first and would see an unfinished page |
+| Screen | First line of the page: `if (!(await switchedOn(["met-shift-page"])).has("met-shift-page")) notFound();` (`@/lib/switched-on` in GMS Admin). A 404 of its data is not enough: a person without the right may get a 403 first and would see an unfinished page |
 | Menu item | GMS Admin: `releaseSwitch: "met-shift-page"` on the item in `sidebar-items.tsx`; the layout asks the API and leaves it out of the menu and the search. Another staff app: the same two calls, `switchedOn` (`@barrelsgd/auth/server`) and `withoutSwitchedOff` (`@barrelsgd/admin-kit/lib/navigation`) |
 | New panel on an existing page | `if (!(await switchedOn(["met-shift-page"])).has("met-shift-page")) return null;`, before the panel reads anything |
 | Job that deletes personal data | Never switched off: what was written while on must still go in time |
 | Migration | Not switched. It only adds, so the live version runs with it ([workflow](workflow.md)) |
 
-`switchedOn` asks the API once per page view for the same keys. It reads an error as off:
+In GMS Admin, calls in one page view with exactly the same keys share one request; the
+function in `@barrelsgd/auth/server` asks each time. `switchedOn` reads an error as off:
 until the switch is removed, a page can answer "not found" while the API fails. Use it in
 staff apps, not on public pages with many visitors: those follow the 404 of their own
 data.

@@ -14,6 +14,8 @@ precedent.
   So that a person in danger sees the warning before anything else.
 - **Reading public information needs no account; doing something needs a Barrels account.**
   So that nobody has to sign up to be safe, and every other action has an owner.
+  The approved exceptions, such as weather and warning alerts on a phone, are
+  listed in [the account audit](security/account-required-audit.md).
 - **Nobody types what the system can work out, and the forecaster may always change it; the worked-out and the issued value are both kept.**
   So that typing errors fall, judgement stays with the person and every change can be traced.
 - **Staff screens never rearrange themselves.**

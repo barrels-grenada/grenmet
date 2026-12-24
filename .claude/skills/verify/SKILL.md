@@ -14,6 +14,20 @@ Local addresses only, never staging or production. Submit, send, issue or
 publish only on the stack that `scripts/verification/e2e-api.sh` starts, because
 it refuses real email. On any other running stack, only read.
 
+That script does not reset every setting, so before `prepare`, `serve` or a
+journey, in each terminal you use, print the names (never the values) of what
+could point elsewhere:
+
+```bash
+compgen -e | grep -Ei '_DATABASE_URL$|^E2E_|^STAGING_E2E_|^FIRST_SUPERUSER'
+ls apps/api/fastapi/.env.local
+```
+
+Go on only when the first prints nothing and the file does not exist. Otherwise
+`unset` the names in that terminal; with an `.env.local`, use a checkout without
+one. The weather databases then stay unconfigured: report weather writes as not
+checked, unless you set their addresses to empty databases made for this walk.
+
 ## Steps
 
 1. **Find the app and port** in `docs/ports.md`. Ask what already answers:
@@ -48,7 +62,9 @@ it refuses real email. On any other running stack, only read.
    still refuses a missing or wrong token or signature where it takes one. A `me`
    route answers 401 signed out. An `org` or `admin` route answers 401 signed
    out, 404 to somebody outside the organisation, 403 to a member without the
-   permission, and succeeds with it. The route's own `AGENTS.md` and tests win
+   permission, and succeeds with it. The 404 is for a record of another
+   organisation; a route that takes the organisation as a parameter, like the
+   one below, may answer 403 instead. The route's own `AGENTS.md` and tests win
    over this list: never loosen a route to match it.
    A 422 means the call was wrong, not that access was checked. Signed out:
 

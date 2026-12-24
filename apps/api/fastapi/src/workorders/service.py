@@ -594,7 +594,8 @@ async def change_status(
             check.done_at = None
             check.done_recorded_at = None
         for check in await _checks(session, order):
-            check.changed_at = utc_now()
+            check.changed_at = None
+            check.cleared_version = order.version + 1
     order.version += 1
     await _announce(session, order)
     await session.flush()
@@ -801,8 +802,9 @@ async def tick(
     user_id: uuid.UUID,
     body: schemas.WorkOrderCheckUpdate,
 ) -> WorkOrder:
-    """Set one item. Like a line it needs no version and does not raise it. The newest
-    change counts, whatever the order in which phones deliver them."""
+    """Set one item. Like a line it does not raise the version. The newest change
+    counts, whatever the order in which phones deliver them, and opening the order
+    again clears only what was set before it."""
     order = await _locked(session, org, order_id, None)
     check = await by_id(session, WorkOrderCheck, org, check_id)
     if check.order_id != order.id:
@@ -811,6 +813,13 @@ async def tick(
     claimed = body.occurred_at
     if claimed is None or claimed > now:
         claimed = now
+    if check.cleared_version is not None:
+        if body.version is not None:
+            before_clearing = body.version < check.cleared_version
+        else:
+            before_clearing = claimed < await history.last_opened(session, order)
+        if before_clearing:
+            return order
     if check.changed_at is not None and claimed < check.changed_at:
         return order
     if (check.done_by is not None) == body.done:

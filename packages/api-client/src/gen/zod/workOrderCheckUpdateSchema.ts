@@ -17,4 +17,11 @@ export const workOrderCheckUpdateSchema = z.strictObject({
    * Done
    */
   done: z.boolean(),
+  /**
+   * Version
+   * The version of the order on the screen when the item was set. It tells a change made after the order was opened again from one made before, whatever the clock of the phone says.
+   */
+  version: z
+    .union([z.int().min(1).max(2147483647), z.null().nullable()])
+    .optional(),
 });

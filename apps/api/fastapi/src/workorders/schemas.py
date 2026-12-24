@@ -210,9 +210,19 @@ class WorkOrderAssignment(WorkOrderVersion):
         return self
 
 
-# A tick needs no version either: setting what is set already changes nothing.
+# A tick is never refused for its version: setting what is set already changes nothing.
 class WorkOrderCheckUpdate(PhoneTime):
     done: bool
+    version: int | None = Field(
+        default=None,
+        ge=1,
+        le=2147483647,
+        description=(
+            "The version of the order on the screen when the item was set. It tells a "
+            "change made after the order was opened again from one made before, "
+            "whatever the clock of the phone says."
+        ),
+    )
 
 
 # Lines are only added, so they need no version of the order.

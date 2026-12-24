@@ -19,7 +19,7 @@
 - **Account deletion** clears requests sent from the account's address only when that address was verified.
 - No API key reaches this product (`NO_API_KEY_PRODUCTS`).
 
-Out of scope so far: uploads, text messages, payments, staff screens.
+Staff screens: `apps/web/ops` (`/<org>/requests`). Out of scope so far: uploads, text messages, payments.
 
 ## Tests
 

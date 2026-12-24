@@ -294,6 +294,13 @@ async def test_assignment_to_a_person_who_can_open_it_or_a_known_team(
     assert "Jane" not in notice.title + notice.body
     # A notice is also mailed: it never says which kind.
     assert "ost property" not in notice.title + notice.body
+    # Somebody can still take it over after the team left the settings.
+    settings = {"open_kinds": [], "airports": [], "teams": [], "retention_days": 90}
+    await async_client.put(f"{API}/org/settings", headers=owner, json=settings)
+    kept = await put(
+        url, {"assignee_user_id": str(desk.owner.id), "team": "Terminal desk"}
+    )
+    assert kept.status_code == 200, kept.text
     cleared = await put(url, {})
     assert cleared.json()["assignee_user_id"] is None
 

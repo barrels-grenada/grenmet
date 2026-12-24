@@ -472,7 +472,8 @@ async def assign(
     request = await find(session, context, request_id, lock=True)
     if is_closed(request):
         raise RequestConflictError("A closed request cannot be assigned")
-    if body.team is not None:
+    # A team taken out of the settings stays on the request until somebody changes it.
+    if body.team is not None and body.team != request.team:
         settings = await get_settings(session, context.organisation_id)
         if body.team not in settings.teams:
             raise AppValidationError("Choose one of the teams in the settings")

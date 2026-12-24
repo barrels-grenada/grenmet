@@ -1,6 +1,10 @@
 import "server-only";
 
-import type { PlanPublic, TemplateDetail } from "@barrelsgd/api-client";
+import type {
+  PlanAssignee,
+  PlanPublic,
+  TemplateDetail,
+} from "@barrelsgd/api-client";
 import {
   inspectionMeSchema,
   inspectionsCreateAirfieldStarter,
@@ -9,20 +13,22 @@ import {
   inspectionsGetMe,
   inspectionsGetTemplate,
   inspectionsListPlaces,
+  inspectionsListPlanAssignees,
   inspectionsListPlans,
   inspectionsListTemplates,
   inspectionsPublishTemplate,
   inspectionsSaveTemplateDraft,
   inspectionsUpdatePlan,
   placeListSchema,
+  planAssigneeListSchema,
   planListSchema,
   planPublicSchema,
   templateDetailSchema,
   templateListSchema,
 } from "@barrelsgd/api-client";
 import type { ActionResult } from "@/lib/actions";
-import { orgRequest, safeId } from "@/lib/api";
-import type { Changed } from "@/lib/inspections/drafts";
+import { OpsApiError, orgRequest, safeId } from "@/lib/api";
+import type { Changed, Refused } from "@/lib/inspections/drafts";
 import {
   move,
   print,
@@ -111,20 +117,44 @@ export function loadChecklist(token: string, slug: string, id: string) {
   });
 }
 
+/**
+ * Who can be named on a plan; null when it could not be read. FastAPI gives the
+ * list only to somebody who may plan.
+ */
+async function assigneesOf(
+  token: string,
+  orgId: string
+): Promise<PlanAssignee[] | null> {
+  try {
+    const { data } = await orgRequest(
+      token,
+      orgId,
+      planAssigneeListSchema,
+      (client) => inspectionsListPlanAssignees({ client }).unwrap()
+    );
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 export function loadPlans(token: string, slug: string) {
   return load(token, slug, async (orgId) => {
-    const [plans, checklists, may, places] = await Promise.all([
+    const keys = setupKeys(token, orgId);
+    const [plans, checklists, may, places, people] = await Promise.all([
       allPlans(token, orgId),
       allChecklists(token, orgId),
-      setupKeys(token, orgId),
+      keys,
       // Suggestions only: the page works without them.
       orgRequest(token, orgId, placeListSchema, (client) =>
         inspectionsListPlaces({ client }).unwrap()
       ).catch(() => ({ data: [] as string[] })),
+      keys.then(({ plan }) => (plan ? assigneesOf(token, orgId) : null)),
     ]);
     return {
       checklists: checklists.data,
       may,
+      people,
       places: places.data,
       plans: plans.data,
     };
@@ -208,6 +238,17 @@ const keptNote = (checklist: TemplateDetail, description: string) =>
     ? `${DRAFT_NOTE} ${description}`.trim().slice(0, 4000)
     : description;
 
+/** FastAPI's words when the draft is not the one that was read (`service.py`). */
+const RACED = "Somebody else saved this checklist since you opened it";
+const TRIES = 2;
+
+const REFUSALS: Record<Refused | "raced", ActionResult> = {
+  changed: { kind: "conflict", message: CHECKLIST_CONFLICT },
+  last: { kind: "failed", message: LAST_POINT },
+  raced: { kind: "conflict", message: CHECKLIST_CONFLICT },
+  twice: { kind: "conflict", message: SAVED_ALREADY },
+};
+
 function draftChange(
   form: `checklist-${Exclude<ChecklistStep, "publish">}`,
   make: (
@@ -215,27 +256,45 @@ function draftChange(
   ) => Changed | { description: string; name: string },
   anchor?: string
 ) {
+  /** One read, change and save. FastAPI refuses it when somebody saved in between. */
+  async function once(
+    token: string,
+    orgId: string,
+    id: string
+  ): Promise<Refused | "raced" | "saved"> {
+    const checklist = await oneChecklist(token, orgId, id);
+    const base = checklist.draft ?? checklist.published;
+    const now = sectionsOf(checklist);
+    const made = make(checklist);
+    if (typeof made === "string") return made;
+    if (made === now) return "saved";
+    const body = {
+      ...(Array.isArray(made)
+        ? { sections: made }
+        : { ...made, sections: now }),
+      based_on: base && { revision: base.revision, version: base.version },
+    };
+    const path = { template_id: safeId(id) };
+    try {
+      await orgRequest(token, orgId, templateDetailSchema, (client) =>
+        inspectionsSaveTemplateDraft({ body, client, path }).unwrap()
+      );
+      return "saved";
+    } catch (error) {
+      if (error instanceof OpsApiError && error.detail === RACED) {
+        return "raced";
+      }
+      throw error;
+    }
+  }
   return (token: string, slug: string, id: string): Promise<ActionResult> =>
     write(token, slug, CHECKLIST_CONFLICT, async (orgId) => {
-      const checklist = await oneChecklist(token, orgId, id);
-      const now = sectionsOf(checklist);
-      const made = make(checklist);
-      if (made === "changed") {
-        return { kind: "conflict", message: CHECKLIST_CONFLICT };
+      let outcome = await once(token, orgId, id);
+      // Two people can save different points at the same moment: read again.
+      for (let again = 0; outcome === "raced" && again < TRIES; again += 1) {
+        outcome = await once(token, orgId, id);
       }
-      if (made === "twice") {
-        return { kind: "conflict", message: SAVED_ALREADY };
-      }
-      if (made === "last") return { kind: "failed", message: LAST_POINT };
-      if (made !== now) {
-        const body = Array.isArray(made)
-          ? { sections: made }
-          : { ...made, sections: now };
-        const path = { template_id: safeId(id) };
-        await orgRequest(token, orgId, templateDetailSchema, (client) =>
-          inspectionsSaveTemplateDraft({ body, client, path }).unwrap()
-        );
-      }
+      if (outcome !== "saved") return REFUSALS[outcome];
       return {
         kind: "ok",
         message: INSPECTION_SUBJECT[form],
@@ -308,7 +367,7 @@ export const CHECKLIST_CHANGES: {
 
 /** What the form of a plan can change; pausing has its own button. */
 export function plannedAs(plan: PlanPublic) {
-  const { active: _active, assignee_user_id: _person, ...rest } = plan;
+  const { active: _active, ...rest } = plan;
   return print(rest);
 }
 

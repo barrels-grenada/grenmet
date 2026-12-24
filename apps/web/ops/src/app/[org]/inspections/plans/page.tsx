@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { PlanPublic, TemplatePublic } from "@barrelsgd/api-client";
+import type {
+  PlanAssignee,
+  PlanPublic,
+  TemplatePublic,
+} from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
@@ -117,7 +121,57 @@ function When({ plan }: { plan: PlanPublic | undefined }) {
   );
 }
 
-function PlanFields({ plan }: { plan?: PlanPublic }) {
+const ROLES = { inspector: "inspector", supervisor: "supervisor" } as const;
+
+const personWords = ({ name, role }: PlanAssignee) =>
+  `${name ?? "A member without a name"} (${ROLES[role]})`;
+
+function WhoDoesIt({
+  people,
+  plan,
+}: {
+  people: PlanAssignee[] | null;
+  plan: PlanPublic | undefined;
+}) {
+  if (people === null) {
+    return (
+      <p className="text-muted-foreground">
+        The list of people could not be read, so{" "}
+        {plan
+          ? "who does the round stays as it is."
+          : "the round is for whoever is on duty."}
+      </p>
+    );
+  }
+  const now = plan?.assignee_user_id ?? "";
+  const listed = !now || people.some((person) => person.user_id === now);
+  return (
+    <label className="block">
+      Who does it
+      <select className={FIELD} defaultValue={now} name="assignee">
+        <option value="">Whoever is on duty</option>
+        {listed ? null : (
+          <option value={now}>
+            The person named now, no longer on the list
+          </option>
+        )}
+        {people.map((person) => (
+          <option key={person.user_id} value={person.user_id}>
+            {personWords(person)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function PlanFields({
+  people,
+  plan,
+}: {
+  people: PlanAssignee[] | null;
+  plan?: PlanPublic;
+}) {
   return (
     <>
       <label className="block">
@@ -145,6 +199,7 @@ function PlanFields({ plan }: { plan?: PlanPublic }) {
           name="location"
         />
       </label>
+      <WhoDoesIt people={people} plan={plan} />
       <When plan={plan} />
       <Minutes
         label="Late when not started after this many minutes"
@@ -176,15 +231,19 @@ function Pause({ api, plan }: { api: string; plan: PlanPublic }) {
   );
 }
 
-function Whose({ me, plan }: { me: string; plan: PlanPublic }) {
-  if (plan.assignee_user_id === null) return null;
-  return (
-    <p>
-      {plan.assignee_user_id === me
-        ? "Given to you."
-        : "Given to one person. The rounds of today show the name."}
-    </p>
-  );
+function Whose({
+  me,
+  people,
+  plan,
+}: {
+  me: string;
+  people: PlanAssignee[] | null;
+  plan: PlanPublic;
+}) {
+  if (plan.assignee_user_id === null) return <p>For whoever is on duty.</p>;
+  if (plan.assignee_user_id === me) return <p>For you.</p>;
+  const name = people?.find((p) => p.user_id === plan.assignee_user_id)?.name;
+  return <p>For {name ?? "one person. The rounds of today show the name"}.</p>;
 }
 
 function Plan({
@@ -192,12 +251,14 @@ function Plan({
   checklist,
   me,
   may,
+  people,
   plan,
 }: {
   api: string;
   checklist: TemplatePublic | undefined;
   me: string;
   may: boolean;
+  people: PlanAssignee[] | null;
   plan: PlanPublic;
 }) {
   return (
@@ -215,7 +276,7 @@ function Plan({
           Late after {plan.grace_minutes} minutes, missed after{" "}
           {plan.close_minutes}.
         </p>
-        <Whose me={me} plan={plan} />
+        <Whose me={me} people={people} plan={plan} />
       </div>
       {may ? (
         <>
@@ -233,7 +294,7 @@ function Plan({
               <p className="text-muted-foreground">
                 Rounds that were due before now stay as they are.
               </p>
-              <PlanFields plan={plan} />
+              <PlanFields people={people} plan={plan} />
               <button className={BUTTON} type="submit">
                 Save the plan
               </button>
@@ -249,10 +310,12 @@ function NewPlan({
   api,
   checklists,
   org,
+  people,
 }: {
   api: string;
   checklists: TemplatePublic[];
   org: string;
+  people: PlanAssignee[] | null;
 }) {
   const ready = checklists.filter((c) => c.published_version !== null);
   return (
@@ -283,10 +346,7 @@ function NewPlan({
               ))}
             </select>
           </label>
-          <PlanFields />
-          <p className="text-muted-foreground">
-            The round is for whoever is on duty.
-          </p>
+          <PlanFields people={people} />
           <button className={BUTTON} type="submit">
             Make the plan
           </button>
@@ -317,7 +377,7 @@ export default async function PlansPage({
         "plan-new": { conflict: NOT_MADE },
       }}
     >
-      {({ checklists, may, places, plans }) => {
+      {({ checklists, may, people, places, plans }) => {
         const byId = new Map(checklists.map((c) => [c.id, c]));
         return (
           <>
@@ -334,6 +394,7 @@ export default async function PlansPage({
                   key={plan.id}
                   may={may.plan}
                   me={may.id}
+                  people={people}
                   plan={plan}
                 />
               ))}
@@ -344,7 +405,12 @@ export default async function PlansPage({
               ))}
             </datalist>
             {may.plan ? (
-              <NewPlan api={api} checklists={checklists} org={org} />
+              <NewPlan
+                api={api}
+                checklists={checklists}
+                org={org}
+                people={people}
+              />
             ) : null}
           </>
         );

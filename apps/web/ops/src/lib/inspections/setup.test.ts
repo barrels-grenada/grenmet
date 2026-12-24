@@ -165,11 +165,36 @@ describe("changing a checklist", () => {
     });
     expect(written()).toEqual([
       {
-        body: { sections: [{ ...part, title: "Two" }] },
+        body: {
+          based_on: { revision: 1, version: 3 },
+          sections: [{ ...part, title: "Two" }],
+        },
         method: "PUT",
         path: `${AT}/draft`,
       },
     ]);
+  });
+
+  it("reads again when somebody saved another part in between", async () => {
+    const other = { ...part, key: "two", title: "Other" };
+    let first = true;
+    request.mockImplementation(({ method }) => {
+      if (method !== "PUT" || !first) return now;
+      first = false;
+      now = {
+        ...checklist,
+        draft: { ...inUse, sections: [part, other], version: 4 },
+      };
+      throw new OpsApiError(
+        409,
+        "Somebody else saved this checklist since you opened it"
+      );
+    });
+    await expect(rename(print("One"))).resolves.toMatchObject({ kind: "ok" });
+    expect(written()[1].body).toEqual({
+      based_on: { revision: 1, version: 4 },
+      sections: [{ ...part, title: "Two" }, other],
+    });
   });
 
   it("writes nothing over a change of somebody else", async () => {
@@ -189,6 +214,7 @@ describe("changing a checklist", () => {
     });
     await change("tok", "gaa", ID);
     expect(written()[0].body).toEqual({
+      based_on: { revision: 1, version: 3 },
       description: "",
       name: "Runway",
       sections: [part],
@@ -272,7 +298,7 @@ describe("a plan", () => {
     expect(written()).toEqual([]);
   });
 
-  it("changes without touching who has it, and not over another change", async () => {
+  it("leaves who has it when the list was not there, and refuses an old page", async () => {
     plans = [plan];
     const change = (seen: string) =>
       changePlan(
@@ -292,6 +318,15 @@ describe("a plan", () => {
       message: PLAN_CONFLICT,
     });
     expect(written()).toHaveLength(1);
+  });
+
+  it.each([
+    ["", null],
+    [KEY, KEY],
+  ])("is given to whom the form names: %j", async (assignee, id) => {
+    const form = { ...planForm, assignee, template_id: ID };
+    await makePlan("tok", "gaa", newPlanSchema.parse(form));
+    expect(written()[0].body.assignee_user_id).toBe(id);
   });
 
   it("pauses with one press", async () => {

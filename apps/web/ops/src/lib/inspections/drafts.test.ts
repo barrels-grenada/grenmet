@@ -266,6 +266,7 @@ describe("what the form of a plan sends", () => {
 
   it("puts the times in order and drops what does not belong", () => {
     expect(newPlanSchema.parse(plan).plan).toEqual({
+      assignee_user_id: undefined,
       close_minutes: 240,
       frequency: "daily",
       grace_minutes: 60,

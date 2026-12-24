@@ -55,6 +55,7 @@ const LOWEST = /^Lowest/u;
 const MOVE = /^Move/u;
 const PLANNED = /^Every Monday and Friday at 06:00 and 18:00$/u;
 const PUBLISH = /^Publish version/u;
+const PEOPLE = [{ name: "Ada", role: "inspector", user_id: "u2" }];
 const YOURS = /^Answers that are in order/u;
 
 const params = Promise.resolve({ id: ID, org: "gaa" });
@@ -194,7 +195,13 @@ describe("the plans", () => {
 
   it("says when a round is due, and that it is paused", async () => {
     loads.loadPlans.mockResolvedValue(
-      ok({ checklists: [checklist], may: ALL, places: [], plans: [plan] })
+      ok({
+        checklists: [checklist],
+        may: ALL,
+        people: PEOPLE,
+        places: [],
+        plans: [{ ...plan, assignee_user_id: "u2" }],
+      })
     );
     await show(await PlansPage({ params }));
     expect(screen.getByText(PLANNED)).toBeVisible();
@@ -203,6 +210,8 @@ describe("the plans", () => {
     ).toBeVisible();
     const change = screen.getByText(CHANGE, { selector: "summary *" });
     const form = within(change.closest("details") as HTMLElement);
+    expect(screen.getByText("For Ada.")).toBeVisible();
+    expect(form.getByLabelText("Who does it")).toHaveValue("u2");
     expect(form.getByLabelText("Time 2")).toHaveValue("18:00");
     expect(form.getByLabelText("Friday")).toBeChecked();
     expect(form.getByLabelText("Tuesday")).not.toBeChecked();
@@ -213,6 +222,7 @@ describe("the plans", () => {
       ok({
         checklists: [{ ...checklist, published_version: null }],
         may: ALL,
+        people: null,
         places: [],
         plans: [],
       })

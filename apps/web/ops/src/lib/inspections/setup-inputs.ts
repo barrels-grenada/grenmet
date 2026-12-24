@@ -229,6 +229,11 @@ const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/u;
 
 /** Loose: the times and the ticked days are read by `planOf`. */
 const planFields = z.looseObject({
+  /** Not there when the list could not be read: then nobody is changed. */
+  assignee: z
+    .union([z.literal(""), z.uuid()], STALE_FORM)
+    .optional()
+    .transform((given) => (given === "" ? null : given)),
   close_minutes: minutes(1),
   frequency: z.enum(["daily", "weekly", "monthly"], "Choose how often"),
   grace_minutes: minutes(0),
@@ -274,6 +279,7 @@ function planOf(given: z.output<typeof planFields>, context: z.RefinementCtx) {
     return stop("A round is late first and missed after that");
   }
   return {
+    assignee_user_id: given.assignee,
     close_minutes: given.close_minutes,
     frequency: given.frequency,
     grace_minutes: given.grace_minutes,

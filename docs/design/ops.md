@@ -192,8 +192,8 @@ it waits for text that is not saved yet.
      approved the draft. They were not compared with ICAO Doc 9137: the airport must do that
      before it approves one, and the pages say so.
    - *Plans (`/plans`):* which checklist, where, on which days and times, and when a round is
-     late or missed. A plan is for whoever is on duty: FastAPI has no list of people to pick
-     from for this product. FastAPI takes no key for a new checklist or plan, so a second
+     late or missed. A plan is for whoever is on duty, or for one person from FastAPI's
+     list of members who may do a round. FastAPI takes no key for a new checklist or plan, so a second
      send is known by its name.
 
 12. **Work orders (`/<org>/work`, `.../<id>`):** in the menu only for a person who may

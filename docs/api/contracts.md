@@ -4247,6 +4247,7 @@ Same organisation header and `opslog` entitlement; one key for each step. Bundle
   `PATCH`, `drop` and `PUT /entries/{entry_id}/follow-up` take an optional
   `expected_updated_at`: the `updated_at` you read. When the action was changed since
   they answer 409 with the current `updated_at`; a form always sends it.
+- `GET /logs` answers `can_manage`: whether the reader holds `opslog.settings.manage`.
 - `PATCH /logs/{log_id}`: a log without an `airport` can be given one. Once a daily
   report of its airport was sent for a day since the log's first entry, changing or
   clearing it is 409: archive the log and start a new one.

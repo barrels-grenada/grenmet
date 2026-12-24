@@ -93,6 +93,7 @@ docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python sc
 | `ops` | A log of its own in the GAA organisation, with entries on the last three days, and four incidents: closed, open, an exercise and a draft. A later run fills the log up to that day |
 | `stores` | One store room and five items whose codes start with `SAMPLE`, their opening stock, and six requisitions of `sample-services` in different states. Needs `people` first |
 | `shop` | A business of its own, "Sample Corner Shop (made-up data)": six priced products, today's three cash sales, and a sales route with today's run. A later run adds that day's sales and run |
+| `bookings` | The demo studio and events organiser of `seed_staging_demo.py`, now also for local development. When no demo booking or event is still to come, a new set with current dates is added beside the old one |
 
 - Readings go only into UTC days without any reading, and the newest two days stay empty. `rehearse_observation_day.py` needs an empty day: use one of those two, or one older than nine days.
 - The daily newsletter leaves out every forecast marked SAMPLE (`src/forecasts/newsletter_source.py`). A real forecast keeps its place: no sample land forecast is published for a day that has a real one of any kind, nor while a real evening forecast runs. A real one that is published after the samples is not protected: a later sample of the same day still replaces it at 12:00 and 18:00, so withdraw that sample first. The sample evening forecast also supplies the four following days until a real evening forecast is issued.
@@ -104,6 +105,7 @@ docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python sc
 - Locally every database must be on the same server and port, on this machine, with the server written the same way (`localhost` and `127.0.0.1` count as two). This stops a run when one address goes through a tunnel to a deployed database.
 - The sample staff have no role, and their addresses are on the do-not-mail list. None of their forms waits for a decision and none of their courses is about to run out, because the daily HR reminders tell everyone with the `hr-admin` role. To try approvals, make a form with a tester's own account. As with any form, its final approval tells the `hr-admin` holders.
 - The seed gives nobody access. To see the shop, add a tester to that business in the admin app. The log and the incidents show only while those apps are switched on for GAA.
+- `bookings` closes the mail rows it causes before each commit, as `seed_staging_demo.py` does, instead of refusing them. It covers the demo's own addresses and records only. The reminders and expiry notices that the hourly jobs would send for those bookings and tickets are closed in advance; what a tester books is mailed as usual.
 - The sample log takes no automatic entries, and opening a sample incident posts nothing to the other logs.
 - A new area is one module in `scripts/sample_data/` and one line in `AREAS`. Invented names and `example.com` addresses only, never an export of a real database.
 

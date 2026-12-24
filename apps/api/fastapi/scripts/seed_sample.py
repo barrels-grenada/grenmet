@@ -1,7 +1,8 @@
 """Load made-up sample data into a local or staging system. Production is refused.
 
 The same set for local development and staging, one area at a time or all of them.
-Today: ``weather``, ``people``, ``ops``, ``stores`` and ``shop`` (see scripts/README.md).
+Today: ``weather``, ``people``, ``ops``, ``stores``, ``shop`` and
+``bookings`` (see scripts/README.md).
 
 Without ``--apply`` it only says what it would do. With ``--apply`` it adds what is
 missing: a second run adds nothing twice, and nothing that is already there is changed
@@ -37,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from scripts.sample_data import ops, people, shop, stores, weather
+from scripts.sample_data import bookings, ops, people, shop, stores, weather
 from scripts.sample_data.common import (
     Account,
     Database,
@@ -78,6 +79,9 @@ AREAS: dict[str, Area] = {
         stores.plan, stores.seed, stores.databases, stores.ACCOUNTS, stores.check
     ),
     "shop": Area(shop.plan, shop.seed, shop.databases, [shop.SHOPKEEPER], shop.check),
+    "bookings": Area(
+        bookings.plan, bookings.seed, bookings.databases, (), bookings.check
+    ),
 }
 
 

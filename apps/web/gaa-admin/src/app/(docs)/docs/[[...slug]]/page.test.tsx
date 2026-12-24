@@ -4,9 +4,9 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { docsPages } from "@/lib/docs/pages";
 import DocsPage, { generateStaticParams } from "./page";
 
+vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("not-found");
@@ -14,19 +14,19 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("/docs", () => {
-  it("sits inside the signed-in (admin) group, which redirects without a session", () => {
+  it("sits in the signed-in (docs) group, not the portal frame", () => {
     const dir = path.resolve(import.meta.dirname, "../../");
     expect(existsSync(path.join(dir, "layout.tsx"))).toBe(true);
     expect(existsSync(path.join(import.meta.dirname, "page.tsx"))).toBe(true);
-    expect(path.basename(dir)).toBe("(admin)");
+    expect(path.basename(dir)).toBe("(docs)");
   });
 
-  it("renders the index with its document list and every page link", async () => {
+  it("renders the index with its document list and the way on", async () => {
     render(await DocsPage({ params: Promise.resolve({}) }));
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "Met Office documentation",
+        name: "Met Office Resource Centre",
       })
     ).toBeInTheDocument();
     expect(
@@ -34,10 +34,16 @@ describe("/docs", () => {
         name: "Read document: Tropical Cyclone Emergency Plan",
       })
     ).toHaveAttribute("href", "/docs/hurricane-plan");
-    const list = screen.getByRole("navigation", {
-      name: "All documentation pages",
+    const pager = screen.getByRole("navigation", {
+      name: "Previous and next page",
     });
-    expect(list.querySelectorAll("a")).toHaveLength(docsPages.length - 1);
+    expect(pager.querySelector('a[rel="next"]')).toHaveAttribute(
+      "href",
+      "/docs/hurricane-plan"
+    );
+    expect(
+      screen.getByRole("link", { name: "Before the season" })
+    ).toHaveAttribute("href", "/docs/pre-season/general");
   });
 
   it("renders a moved page with links under /docs", async () => {
@@ -57,7 +63,7 @@ describe("/docs", () => {
       expect(screen.getAllByRole("heading").length).toBeGreaterThan(0);
       unmount();
     }
-    expect(generateStaticParams()).toHaveLength(39);
+    expect(generateStaticParams()).toHaveLength(40);
   });
 
   it("answers an unknown page with not-found", async () => {

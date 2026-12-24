@@ -165,6 +165,15 @@ def _exact_visibility(metres: int) -> int:
     return UNLIMITED_VISIBILITY_M if metres >= CAVOK_VISIBILITY_M else metres
 
 
+def _precipitates(token: str) -> bool:
+    """Precipitation of any intensity, or a thunderstorm, at the aerodrome."""
+    code = token.lstrip("+-")
+    if code.startswith("VC"):
+        return False
+    pairs = {code[i : i + 2] for i in range(0, len(code), 2)}
+    return bool(pairs & (_PRECIPITATION | {"TS"}))
+
+
 def _matters(token: str) -> bool:
     """Moderate or heavy precipitation, or a thunderstorm, at the aerodrome."""
     code = token.lstrip("+-")
@@ -313,9 +322,11 @@ def taf_group(
 ) -> Group:
     """The elements one group of a TAF states.
 
-    A ``temporary`` group (TEMPO, PROB) that names only weather in the vicinity says
-    nothing about the aerodrome: showers near by do not stop the prevailing rain.
-    Weather that the coding rules forbid makes the weather of the group unknown."""
+    A ``temporary`` group (TEMPO, PROB) that names only weather that is not scored says
+    nothing about the weather: showers near by, drizzle, a squall or a funnel cloud do
+    not stop the prevailing rain. Drizzle is precipitation to ICAO, so it is stated in
+    ``exact``. Weather that the coding rules forbid makes the weather of the group
+    unknown."""
     if forecast.cavok:
         return Group(
             wind=_taf_wind(forecast),
@@ -337,18 +348,17 @@ def taf_group(
         ceiling = ceiling_category(_ceiling_ft(layers))
     weather: frozenset[TafPhenomenon] | None = None
     precipitation: bool | None = None
-    only_near = bool(forecast.weather) and all(
-        token.startswith("VC") for token in forecast.weather
-    )
-    unknown = not all(map(aviation_rules.is_allowed_weather, forecast.weather))
-    if not unknown and (
-        forecast.no_significant_weather
-        or (forecast.weather and not (temporary and only_near))
-    ):
+    tokens = forecast.weather
+    unknown = not all(map(aviation_rules.is_allowed_weather, tokens))
+    # Light rain counts here also when it is read as no rain: it says the rain is light.
+    scored = any(_phenomena(token) for token in tokens)
+    all_of_it = forecast.no_significant_weather or (bool(tokens) and not temporary)
+    if not unknown and (all_of_it or scored):
         weather = NO_WEATHER.union(
-            *(_phenomena(token, light_rain=light_rain) for token in forecast.weather)
+            *(_phenomena(token, light_rain=light_rain) for token in tokens)
         )
-        precipitation = any(_matters(token) for token in forecast.weather)
+    if not unknown and (all_of_it or scored or any(map(_precipitates, tokens))):
+        precipitation = any(_matters(token) for token in tokens)
     return Group(
         wind=_taf_wind(forecast),
         visibility=(

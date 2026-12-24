@@ -322,7 +322,7 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
             400,
         )
     # After the token lookup (no outbound call for a made-up link), before the link is spent.
-    await breached_passwords.refuse_if_breached(body.new_password)
+    await breached_passwords.refuse_if_breached(body.new_password, session=session)
     user = await target_user(session, user_id)
     challenge = await modern_service.consume(session, body.token, PURPOSE)
     issuer = await session.get(User, uuid.UUID(challenge.data["actor_id"]))

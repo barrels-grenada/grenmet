@@ -296,8 +296,8 @@ creates synthetic data through the same service functions the API uses:
 Guards (all must hold or it refuses, exit code 2): `ENVIRONMENT=staging`,
 `DEMO_SEED_ENABLED=true` in the environment of the command, and
 `POSTGRES_DB` ending in `_staging` (`app_staging` does). Idempotent; safe to
-repeat. The seed forces the **manual rail**, so it never calls Stripe, and it
-marks its own outbox rows done so no mail leaves.
+repeat. The seed forces the **manual rail**, so it never calls Stripe or WiPay.
+It queues nothing in the outbox while it runs, so no mail leaves.
 
 Run from the droplet (using the `"${C[@]}"` invocation defined in section 3, which
 the `cd` to `infra/docker` makes work):

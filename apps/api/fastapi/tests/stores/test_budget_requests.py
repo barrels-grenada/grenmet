@@ -264,6 +264,26 @@ async def test_a_request_cancelled_after_it_was_sent_stays_readable(
     assert listing.json()["count"] == 1
 
 
+@pytest.mark.parametrize(("sent", "kept"), [(None, "USD"), ("EUR", "EUR")])
+async def test_a_change_without_a_currency_keeps_the_one_of_the_draft(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    sent: str | None,
+    kept: str,
+) -> None:
+    user = await requester(db_async)
+    draft = await asked(async_client, user, currency="USD")
+    body = {key: value for key, value in BODY.items() if key != "currency"}
+    if sent:
+        body["currency"] = sent
+    changed = await async_client.patch(
+        f"{API}/budget-requests/{draft['id']}", headers=auth(user), json=body
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["currency"] == kept
+    assert (await read(async_client, user, draft["id"])).json()["currency"] == kept
+
+
 # --- Change, submit, cancel ----------------------------------------------------
 
 

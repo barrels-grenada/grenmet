@@ -652,7 +652,12 @@ async def update_request(
         raise StoresStateError("Only a draft budget request can be changed")
     _require_own_department(ctx, req)
     audit_service.set_actor(session, ctx.user.id)
+    # The schema fills in a currency when none was sent. On a change that would turn
+    # the amounts of a draft in another currency into XCD, so the stored one stays.
+    stored_currency = req.currency
     _fill(req, payload)
+    if "currency" not in payload.model_fields_set:
+        req.currency = stored_currency
     req.updated_at = utc_now()
     await session.flush()
     await session.refresh(req)

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-24
 
 The one home of the merge procedure, the review records, the file groups, the
 blast-radius gate and the hooks. Other docs link here and do not restate it.
@@ -264,6 +264,12 @@ one home for that schedule. Scheduled workflows run from the default branch,
 | ------ | -------------------------------------------------------------------- | ----------- |
 | `main` | Hourly at :17, 08:17 to 17:17, Monday to Friday (owner, 15 Dec 2026) | Yes         |
 | `dev`  | Same                                                                 | Same        |
+
+GitHub drops many of those slots, so a Cloudflare timer also starts the same
+workflow **every hour at :17, day and night, every day** (since 24 Dec 2026;
+`docs/operations/staging-promotion-automation.md` → Cloudflare cron trigger).
+A start does nothing when `dev` is not ahead of `staging` or while a staging
+deploy or smoke is running.
 
 Check with `git show origin/main:.github/workflows/promote-staging.yml`
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).

@@ -13,9 +13,9 @@ highlights:
   - "An observation typed by hand goes public after approval. The approved reading stays while a correction waits."
 ---
 
-{/* Covers dev up to 8713da1d1 (24 December 2026). Before the release: set the date, count again, and add a line for each of these once it is in the release commit: 4816, 4933, 4939, 4941, 4843, 4951, 4928, 4927, 4930, 4885, 4934. */}
+{/* Covers dev up to 17c56ecdc (24 December 2026). Before the release: set the date, count again, and add a line for each of these once it is in the release commit: 4816, 4933, 4951, 4928, 4927, 4930, 4885, 4934. */}
 
-Version 1.29.0 carries the work merged after v1.28.1: 1,092 commits, including 174
+Version 1.29.0 carries the work merged after v1.28.1: 1,181 commits, including 180
 pull requests. It includes three migrations for the main database, one each for the
 eRegister, cleaning and bus databases, and one for the content system.
 
@@ -35,6 +35,8 @@ eRegister, cleaning and bus databases, and one for the content system.
 <Entry app="gms">Added a check that tells the observer when an hour is not seen on WMO's network. It stays off until switched on. #4849 #4853 #4859 #4945</Entry>
 <Entry>Added public weather warnings to the Operations desk and wall screen. #4893</Entry>
 <Entry>Added the checklist, notes and reopening to the incident page in Operations. #4790</Entry>
+<Entry app="gms">Gave people without GMS Pro access a first screen with the warnings in effect and the issued forecast. #4941</Entry>
+<Entry>Named the next area and when it is due in the cleaners' phone app, kept work and reports made without signal, and showed supervisors each area of a shift. #4939</Entry>
 <Entry app="admin">Added a Devices screen for making pairing codes, checking when an on-site device last made contact and revoking its access. #4631</Entry>
 <Entry app="api">Added scores for issued TAFs against the reports that followed, with the ICAO ranges, a score for moderate or heavier rain and a comparison with the last report. #4744 #4768</Entry>
 <Entry app="api">Gave removing a staff photo, shift types and public holidays their own permissions and granted them to the roles that could already do this. #4712 #4812</Entry>
@@ -43,7 +45,7 @@ eRegister, cleaning and bus databases, and one for the content system.
 <Entry app="api">Added a read-only database check-up that is run by hand. #4907</Entry>
 <Entry app="api">Added invented weather, staff, stock and bookings for local development and staging. Production refuses them. #4932 #4944 #4948 #4950</Entry>
 <Entry app="api">Added a manual test that opens a real backup with the owner's key and reports table and row counts. #4729</Entry>
-<Entry app="api">Added a deployment option for point-in-time recovery of the main database with a reviewed and scanned image. It is off by default. #4621 #4622</Entry>
+<Entry app="api">Added a deployment option for point-in-time recovery of the main database, with a scanned image, a weekly base backup and a check before every restore. It is off by default. #4621 #4622 #4843</Entry>
 </New>
 
 <Improved>
@@ -60,7 +62,7 @@ eRegister, cleaning and bus databases, and one for the content system.
 <Entry app="gms">Marked drafts past their end time, kept older reviews visible and linked the latest delivery failure to the warning. #4752 #4765</Entry>
 <Entry app="gms">Explained warnings in one way across the weather site and offered every year on record. #4813 #4789</Entry>
 <Entry app="gms">Made the page of an issued forecast readable and named forecast days by date. #4845 #4862</Entry>
-<Entry app="gms">Put GMS bulletins on one-page sheets with the alerts in force. The Climate Bulletin has two pages. #4919</Entry>
+<Entry app="gms">Put GMS bulletins on one-page sheets with the alerts in force. The Climate Bulletin has two pages. #4919 #4955</Entry>
 <Entry app="gms">Kept one TAF in force at an aerodrome, refreshed the open desk and checked group times and weather codes more strictly. #4768</Entry>
 <Entry app="gms">Suggested a bulletin number for a new alert at its issue time and kept a number that the forecaster typed. #4776</Entry>
 <Entry app="gms">Kept forecast times with the date they belong to. #4916</Entry>

@@ -109,6 +109,16 @@ async def _get(
     return project
 
 
+async def get_project(
+    session: AsyncSession, *, organisation_id: str, project_id: str
+) -> OpsLogProjectPublic:
+    project = await _get(
+        session, organisation_id=organisation_id, project_id=project_id
+    )
+    [public] = await _public(session, [project])
+    return public
+
+
 async def _require_room(session: AsyncSession, organisation_id: str) -> None:
     """Refuse one project too many. The lock lasts until the commit, so two people
     cannot both take the last place."""

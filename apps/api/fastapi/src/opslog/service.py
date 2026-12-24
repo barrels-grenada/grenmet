@@ -46,6 +46,7 @@ from .schemas import (
     OpsLogEntryCreate,
     OpsLogEntryUpdate,
     OpsLogUpdate,
+    version_stamp,
 )
 
 logger = logging.getLogger(__name__)
@@ -501,6 +502,18 @@ async def locked_entry(
         can_read_private=can_read_private,
         lock=True,
     )
+
+
+def require_version(entry: OpsLogEntry, expected: datetime | None) -> None:
+    """Refuse a change based on an older state, with the names ``cases`` uses. Call it
+    under the row lock. ``None``: the caller did not say what it read."""
+    if expected is None or naive_utc(expected) == entry.updated_at:
+        return
+    error = OpsLogConflictError(
+        "Someone else changed this action. Read it again first."
+    )
+    error.extra["updated_at"] = version_stamp(entry.updated_at)
+    raise error
 
 
 async def get_entry(

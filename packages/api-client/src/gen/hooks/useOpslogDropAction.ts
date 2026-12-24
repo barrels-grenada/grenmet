@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { opslogDropAction } from "../clients/opslogDropAction.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogActionConflict } from "../models/OpsLogActionConflict.js";
 import type { OpsLogActionDrop } from "../models/OpsLogActionDrop.js";
 import type { OpsLogActionPublic } from "../models/OpsLogActionPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -46,7 +47,7 @@ export function opslogDropActionMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | OpsLogActionConflict
       | ValidationErrorResponse
     >,
     OpslogDropActionOptions,
@@ -79,7 +80,7 @@ export function useOpslogDropAction<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | OpsLogActionConflict
         | ValidationErrorResponse
       >,
       OpslogDropActionOptions,
@@ -113,7 +114,7 @@ export function useOpslogDropAction<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | OpsLogActionConflict
       | ValidationErrorResponse
     >,
     OpslogDropActionOptions,
@@ -127,7 +128,7 @@ export function useOpslogDropAction<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | OpsLogActionConflict
       | ValidationErrorResponse
     >,
     OpslogDropActionOptions,
@@ -146,7 +147,7 @@ export function useOpslogDropAction<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | OpsLogActionConflict
       | ValidationErrorResponse
     >,
     OpslogDropActionOptions,

@@ -18,7 +18,7 @@ Service functions flush; routers commit.
 
 import uuid
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 
 import sqlalchemy as sa
 from sqlalchemy import func, select
@@ -191,6 +191,7 @@ async def _public(
                 closed_at=entry.follow_up_closed_at,
                 closed_by_name=names.get(closer) if closer else None,
                 dropped_reason=entry.follow_up_dropped_reason,
+                updated_at=entry.updated_at,
             )
         )
     return found
@@ -204,6 +205,19 @@ async def _one(
     )
     [public] = await _public(session, [(entry, log)], membership=membership)
     return public
+
+
+async def get_action(
+    session: AsyncSession, *, membership: Membership, entry_id: str
+) -> OpsLogActionPublic:
+    """An action its writer just made; those are never private."""
+    entry = await service.visible_entry(
+        session,
+        organisation_id=membership.organisation_id,
+        entry_id=entry_id,
+        can_read_private=False,
+    )
+    return await _one(session, entry, membership=membership)
 
 
 async def list_actions(
@@ -328,6 +342,7 @@ async def _locked(
     organisation_id: str,
     entry_id: str,
     can_read_private: bool,
+    expected_updated_at: datetime | None = None,
 ) -> OpsLogEntry:
     entry = await service.locked_entry(
         session,
@@ -340,6 +355,7 @@ async def _locked(
     )
     if entry.follow_up_closed_at is not None:
         raise OpsLogConflictError("This action is closed. Open it again first.")
+    service.require_version(entry, expected_updated_at)
     return entry
 
 
@@ -359,6 +375,7 @@ async def update_action(
         organisation_id=organisation_id,
         entry_id=entry_id,
         can_read_private=can_read_private,
+        expected_updated_at=payload.expected_updated_at,
     )
     sent = payload.model_fields_set
     if "owner_id" in sent and payload.owner_id != entry.follow_up_owner_id:
@@ -414,6 +431,7 @@ async def set_dropped(
     user: User,
     can_read_private: bool,
     reason: str,
+    expected_updated_at: datetime | None = None,
 ) -> OpsLogActionPublic:
     """It will not be done. The reason stays on the entry and in its history."""
     entry = await _locked(
@@ -421,6 +439,7 @@ async def set_dropped(
         organisation_id=membership.organisation_id,
         entry_id=entry_id,
         can_read_private=can_read_private,
+        expected_updated_at=expected_updated_at,
     )
     _require_action(entry)
     entry.follow_up_dropped_reason = reason

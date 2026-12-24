@@ -9578,6 +9578,7 @@ export { occurrenceState } from "./models/OccurrenceState.js";
 export type { OfferReply } from "./models/OfferReply.js";
 export type { OnboardingStatus } from "./models/OnboardingStatus.js";
 export type { OpenFinding } from "./models/OpenFinding.js";
+export type { OpsLogActionConflict } from "./models/OpsLogActionConflict.js";
 export type { OpsLogActionCreate } from "./models/OpsLogActionCreate.js";
 export type { OpsLogActionDrop } from "./models/OpsLogActionDrop.js";
 export type { OpsLogActionPage } from "./models/OpsLogActionPage.js";
@@ -23147,6 +23148,7 @@ export { occurrenceStateSchema } from "./zod/occurrenceStateSchema.js";
 export { offerReplySchema } from "./zod/offerReplySchema.js";
 export { onboardingStatusSchema } from "./zod/onboardingStatusSchema.js";
 export { openFindingSchema } from "./zod/openFindingSchema.js";
+export { opsLogActionConflictSchema } from "./zod/opsLogActionConflictSchema.js";
 export { opsLogActionCreateSchema } from "./zod/opsLogActionCreateSchema.js";
 export { opsLogActionDropSchema } from "./zod/opsLogActionDropSchema.js";
 export { opsLogActionPageSchema } from "./zod/opsLogActionPageSchema.js";
@@ -23219,6 +23221,7 @@ export {
 export {
   opslogCreateActionBodySchema,
   opslogCreateActionErrorSchema,
+  opslogCreateActionHeaderIdempotencyKeySchema,
   opslogCreateActionHeadersSchema,
   opslogCreateActionHeaderXBarrelsOrganisationSchema,
   opslogCreateActionPathLogIdSchema,
@@ -23343,6 +23346,7 @@ export {
 export {
   opslogCreateProjectNoteBodySchema,
   opslogCreateProjectNoteErrorSchema,
+  opslogCreateProjectNoteHeaderIdempotencyKeySchema,
   opslogCreateProjectNoteHeadersSchema,
   opslogCreateProjectNoteHeaderXBarrelsOrganisationSchema,
   opslogCreateProjectNotePathProjectIdSchema,
@@ -23359,6 +23363,7 @@ export {
 export {
   opslogCreateProjectBodySchema,
   opslogCreateProjectErrorSchema,
+  opslogCreateProjectHeaderIdempotencyKeySchema,
   opslogCreateProjectHeadersSchema,
   opslogCreateProjectHeaderXBarrelsOrganisationSchema,
   opslogCreateProjectResponseSchema,

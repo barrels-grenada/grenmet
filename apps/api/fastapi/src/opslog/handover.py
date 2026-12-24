@@ -106,9 +106,11 @@ async def set_follow_up(
     user: User,
     can_read_private: bool,
     open_item: bool,
+    expected_updated_at: datetime | None = None,
 ) -> service.EntryView:
     """Mark an entry as an open item, or close it. Repeating a call changes
-    nothing. The entry's text is untouched, so every edit rule allows it."""
+    nothing; a repeated call that would undo what somebody did since is refused when
+    it says which version it was based on. The entry's text is untouched, so every edit rule allows it."""
     entry = await service.locked_entry(
         session,
         organisation_id=organisation_id,
@@ -120,6 +122,7 @@ async def set_follow_up(
     )
     is_open = entry.follow_up_at is not None and entry.follow_up_closed_at is None
     if open_item and not is_open:
+        service.require_version(entry, expected_updated_at)
         if entry.follow_up_at is not None and entry.follow_up_closed_at is not None:
             session.add(
                 OpsLogFollowUpPeriod(
@@ -142,6 +145,7 @@ async def set_follow_up(
         if entry.follow_up_at is None:
             raise OpsLogConflictError("This entry is not an open item")
         if is_open:
+            service.require_version(entry, expected_updated_at)
             entry.follow_up_closed_at = utc_now()
             entry.follow_up_closed_by = user.id
     await session.flush()

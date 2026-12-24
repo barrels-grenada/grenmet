@@ -22,4 +22,11 @@ export const opsLogActionUpdateSchema = z.object({
    * Due On
    */
   due_on: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Expected Updated At
+   * Echo the updated_at you read exactly; 409 with the current one when it was changed since. Omit for an unconditional write.
+   */
+  expected_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
 });

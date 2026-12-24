@@ -12335,6 +12335,7 @@ export { occurrenceStateSchema } from "./occurrenceStateSchema.js";
 export { offerReplySchema } from "./offerReplySchema.js";
 export { onboardingStatusSchema } from "./onboardingStatusSchema.js";
 export { openFindingSchema } from "./openFindingSchema.js";
+export { opsLogActionConflictSchema } from "./opsLogActionConflictSchema.js";
 export { opsLogActionCreateSchema } from "./opsLogActionCreateSchema.js";
 export { opsLogActionDropSchema } from "./opsLogActionDropSchema.js";
 export { opsLogActionPageSchema } from "./opsLogActionPageSchema.js";
@@ -12407,6 +12408,7 @@ export {
 export {
   opslogCreateActionBodySchema,
   opslogCreateActionErrorSchema,
+  opslogCreateActionHeaderIdempotencyKeySchema,
   opslogCreateActionHeadersSchema,
   opslogCreateActionHeaderXBarrelsOrganisationSchema,
   opslogCreateActionPathLogIdSchema,
@@ -12531,6 +12533,7 @@ export {
 export {
   opslogCreateProjectNoteBodySchema,
   opslogCreateProjectNoteErrorSchema,
+  opslogCreateProjectNoteHeaderIdempotencyKeySchema,
   opslogCreateProjectNoteHeadersSchema,
   opslogCreateProjectNoteHeaderXBarrelsOrganisationSchema,
   opslogCreateProjectNotePathProjectIdSchema,
@@ -12547,6 +12550,7 @@ export {
 export {
   opslogCreateProjectBodySchema,
   opslogCreateProjectErrorSchema,
+  opslogCreateProjectHeaderIdempotencyKeySchema,
   opslogCreateProjectHeadersSchema,
   opslogCreateProjectHeaderXBarrelsOrganisationSchema,
   opslogCreateProjectResponseSchema,

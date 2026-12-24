@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { opsLogActionConflictSchema } from "./opsLogActionConflictSchema.js";
 import { opsLogActionPublicSchema } from "./opsLogActionPublicSchema.js";
 import { opsLogActionUpdateSchema } from "./opsLogActionUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -53,10 +54,10 @@ export const opslogUpdateActionStatus403Schema = apiErrorSchema;
 export const opslogUpdateActionStatus404Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * OpsLogActionConflict
+ * ``updated_at`` comes with a stale ``expected_updated_at`` only.
  */
-export const opslogUpdateActionStatus409Schema = apiErrorSchema;
+export const opslogUpdateActionStatus409Schema = opsLogActionConflictSchema;
 
 /**
  * ValidationErrorResponse

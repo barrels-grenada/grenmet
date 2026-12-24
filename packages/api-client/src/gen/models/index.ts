@@ -1199,6 +1199,7 @@ export { occurrenceState } from "./OccurrenceState.js";
 export type { OfferReply } from "./OfferReply.js";
 export type { OnboardingStatus } from "./OnboardingStatus.js";
 export type { OpenFinding } from "./OpenFinding.js";
+export type { OpsLogActionConflict } from "./OpsLogActionConflict.js";
 export type { OpsLogActionCreate } from "./OpsLogActionCreate.js";
 export type { OpsLogActionDrop } from "./OpsLogActionDrop.js";
 export type { OpsLogActionPage } from "./OpsLogActionPage.js";

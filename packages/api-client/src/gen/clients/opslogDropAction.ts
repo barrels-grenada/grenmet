@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogActionConflict } from "../models/OpsLogActionConflict.js";
 import type { OpsLogActionDrop } from "../models/OpsLogActionDrop.js";
 import type { OpsLogActionPublic } from "../models/OpsLogActionPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -21,7 +22,7 @@ type OpslogDropActionResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": OpsLogActionConflict;
   "422": ValidationErrorResponse;
 };
 

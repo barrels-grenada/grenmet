@@ -15,13 +15,16 @@ Same rules as ``router``: the organisation named in ``X-Barrels-Organisation``, 
 - ``opslog.projects.write``: the weekly note of a project.
 """
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Response, status
 from fastapi.concurrency import run_in_threadpool
 
+from src import idempotency
 from src.db_io import end_transaction
 from src.dependencies import SessionDep
+from src.models import BaseModel
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.utils.pdf_response import pdf_response
 
@@ -48,7 +51,14 @@ from .report_schemas import (
     OpsLogReportSubmit,
     OpsLogReportUpdate,
 )
-from .router import READ_ERRORS, WRITE_ERRORS, OpsLogReader, OpsLogWriter, _can_private
+from .router import (
+    ACTION_ERRORS,
+    READ_ERRORS,
+    WRITE_ERRORS,
+    OpsLogReader,
+    OpsLogWriter,
+    _can_private,
+)
 
 router = APIRouter(prefix="/opslog", tags=["opslog"])
 
@@ -81,6 +91,41 @@ AirportQuery = Annotated[Airport | None, Query()]
 VersionQuery = Annotated[int | None, Query(ge=1, le=100_000)]
 Skip = Annotated[int, Query(ge=0, le=10_000)]
 Limit = Annotated[int, Query(ge=1, le=service.MAX_PAGE)]
+
+
+async def _once(
+    session: SessionDep,
+    response: Response,
+    org: OrgContext,
+    *,
+    key: str | None,
+    what: str,
+    body: BaseModel,
+    make: Callable[[], Awaitable[str]],
+) -> str:
+    """Make a record once for each person and ``Idempotency-Key``, and give its id. The
+    caller answers the record as it is now, so no text lives on in a stored answer."""
+    if key is None:
+        return await make()
+
+    async def handler() -> idempotency.HandlerResult:
+        return status.HTTP_201_CREATED, {"id": await make()}
+
+    result = await idempotency.run_idempotent(
+        session,
+        scope=f"opslog:{org.user.id}",
+        organisation_id=org.organisation_id,
+        key=key,
+        request_body={
+            "user": str(org.user.id),
+            "what": what,
+            **body.model_dump(mode="json"),
+        },
+        handler=handler,
+    )
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    return str(result.body["id"])
 
 
 # --- actions ------------------------------------------------------------------------
@@ -153,15 +198,32 @@ async def create_action(
     *,
     session: SessionDep,
     org: ActionAssigner,
+    response: Response,
+    key: idempotency.OptionalIdempotencyKey,
     log_id: str,
     payload: OpsLogActionCreate,
 ) -> Any:
-    action = await actions.create_action(
+    async def make() -> str:
+        made = await actions.create_action(
+            session,
+            membership=org.membership,
+            log_id=log_id,
+            author=org.user,
+            payload=payload,
+        )
+        return made.id
+
+    entry_id = await _once(
         session,
-        membership=org.membership,
-        log_id=log_id,
-        author=org.user,
-        payload=payload,
+        response,
+        org,
+        key=key,
+        what=f"action:{log_id}",
+        body=payload,
+        make=make,
+    )
+    action = await actions.get_action(
+        session, membership=org.membership, entry_id=entry_id
     )
     await session.commit()
     return action
@@ -176,7 +238,7 @@ async def create_action(
         "one. A closed action is refused with 409."
     ),
     operation_id="opslogUpdateAction",
-    responses=WRITE_ERRORS,
+    responses=ACTION_ERRORS,
 )
 async def update_action(
     *,
@@ -227,7 +289,7 @@ async def set_action_started(
         "the reason and keeps it in the organisation's history."
     ),
     operation_id="opslogDropAction",
-    responses=WRITE_ERRORS,
+    responses=ACTION_ERRORS,
 )
 async def set_action_dropped(
     *,
@@ -243,6 +305,7 @@ async def set_action_dropped(
         user=org.user,
         can_read_private=await _can_private(session, org),
         reason=payload.reason,
+        expected_updated_at=payload.expected_updated_at,
     )
     await session.commit()
     return action
@@ -275,10 +338,27 @@ async def list_projects(*, session: SessionDep, org: ReportReader) -> Any:
     responses=WRITE_ERRORS,
 )
 async def create_project(
-    *, session: SessionDep, org: ProjectManager, payload: OpsLogProjectCreate
+    *,
+    session: SessionDep,
+    org: ProjectManager,
+    response: Response,
+    key: idempotency.OptionalIdempotencyKey,
+    payload: OpsLogProjectCreate,
 ) -> Any:
-    project = await projects.create_project(
-        session, organisation_id=org.organisation_id, author=org.user, payload=payload
+    async def make() -> str:
+        made = await projects.create_project(
+            session,
+            organisation_id=org.organisation_id,
+            author=org.user,
+            payload=payload,
+        )
+        return made.id
+
+    project_id = await _once(
+        session, response, org, key=key, what="project", body=payload, make=make
+    )
+    project = await projects.get_project(
+        session, organisation_id=org.organisation_id, project_id=project_id
     )
     await session.commit()
     return project
@@ -325,15 +405,32 @@ async def create_project_note(
     *,
     session: SessionDep,
     org: ProjectWriter,
+    response: Response,
+    key: idempotency.OptionalIdempotencyKey,
     project_id: str,
     payload: OpsLogProjectNoteCreate,
 ) -> Any:
-    project = await projects.add_note(
+    async def make() -> str:
+        made = await projects.add_note(
+            session,
+            organisation_id=org.organisation_id,
+            project_id=project_id,
+            author=org.user,
+            payload=payload,
+        )
+        return made.id
+
+    made_id = await _once(
         session,
-        organisation_id=org.organisation_id,
-        project_id=project_id,
-        author=org.user,
-        payload=payload,
+        response,
+        org,
+        key=key,
+        what=f"note:{project_id}",
+        body=payload,
+        make=make,
+    )
+    project = await projects.get_project(
+        session, organisation_id=org.organisation_id, project_id=made_id
     )
     await session.commit()
     return project

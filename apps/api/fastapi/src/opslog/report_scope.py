@@ -12,12 +12,18 @@ from datetime import datetime
 from typing import NamedTuple
 
 import sqlalchemy as sa
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.organisations import day_sections
 
-from .models import OpsLog, OpsLogEntry, OpsLogEntrySource, OpsLogFollowUpPeriod
+from .models import (
+    OpsLog,
+    OpsLogEntry,
+    OpsLogEntrySource,
+    OpsLogFollowUpPeriod,
+    OpsLogHandover,
+)
 
 NAMED_LOGS = 5
 
@@ -214,6 +220,65 @@ async def logs_without_airport(
         f"Airport not stated on: {shown}. The entries, handovers and actions there "
         "are not in this report."
     ]
+
+
+async def moved_with_their_log(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    airport: str | None,
+    entry_ids: Sequence[str],
+    handover_ids: Sequence[str],
+) -> dict[tuple[str, str | None], int]:
+    """How many of these no longer belong to ``airport`` because their log was set to
+    another one since: by the name of the log and its airport now.
+
+    An entry whose record names an airport follows the record, not the log. One about
+    every airport, such as a national warning, never leaves."""
+    log_is_elsewhere = OpsLog.airport.is_distinct_from(airport)
+    entries = (
+        (
+            await session.execute(
+                select(OpsLogEntry, OpsLog)
+                .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
+                .where(
+                    OpsLogEntry.organisation_id == organisation_id,
+                    OpsLogEntry.id.in_(entry_ids),
+                    log_is_elsewhere,
+                )
+            )
+        )
+        .tuples()
+        .all()
+    )
+    automatic = OpsLogEntrySource.AUTOMATIC.value
+    named = await _record_airports(
+        session,
+        organisation_id,
+        {(e.source_kind, e.source_id) for e, _ in entries if e.source == automatic},
+    )
+    moved: Counter[tuple[str, str | None]] = Counter()
+    for entry, log in entries:
+        if entry.source == automatic:
+            source = day_sections.entry_source(entry.source_kind)
+            if source is None or source.airports is None:
+                continue
+            if named.get((source.kind, entry.source_id or "")):
+                continue
+        moved[(log.name, log.airport)] += 1
+    handovers = await session.execute(
+        select(OpsLog.name, OpsLog.airport, func.count())
+        .join(OpsLogHandover, OpsLogHandover.log_id == OpsLog.id)
+        .where(
+            OpsLogHandover.organisation_id == organisation_id,
+            OpsLogHandover.id.in_(handover_ids),
+            log_is_elsewhere,
+        )
+        .group_by(OpsLog.name, OpsLog.airport)
+    )
+    for name, now_at, count in handovers.tuples():
+        moved[(name, now_at)] += count
+    return dict(moved)
 
 
 class ActionState(NamedTuple):

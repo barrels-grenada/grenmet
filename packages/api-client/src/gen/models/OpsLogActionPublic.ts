@@ -32,4 +32,8 @@ export type OpsLogActionPublic = {
   closed_at: string | null;
   closed_by_name: string | null;
   dropped_reason: string | null;
+  /**
+   * Format: `date-time`
+   */
+  updated_at: string;
 };

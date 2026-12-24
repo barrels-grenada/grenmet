@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { opslogUpdateAction } from "../clients/opslogUpdateAction.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogActionConflict } from "../models/OpsLogActionConflict.js";
 import type { OpsLogActionPublic } from "../models/OpsLogActionPublic.js";
 import type { OpsLogActionUpdate } from "../models/OpsLogActionUpdate.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -46,7 +47,7 @@ export function opslogUpdateActionMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | OpsLogActionConflict
       | ValidationErrorResponse
     >,
     OpslogUpdateActionOptions,
@@ -79,7 +80,7 @@ export function useOpslogUpdateAction<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | OpsLogActionConflict
         | ValidationErrorResponse
       >,
       OpslogUpdateActionOptions,
@@ -113,7 +114,7 @@ export function useOpslogUpdateAction<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | OpsLogActionConflict
       | ValidationErrorResponse
     >,
     OpslogUpdateActionOptions,
@@ -127,7 +128,7 @@ export function useOpslogUpdateAction<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | OpsLogActionConflict
       | ValidationErrorResponse
     >,
     OpslogUpdateActionOptions,
@@ -146,7 +147,7 @@ export function useOpslogUpdateAction<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | OpsLogActionConflict
       | ValidationErrorResponse
     >,
     OpslogUpdateActionOptions,

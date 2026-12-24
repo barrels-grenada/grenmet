@@ -1,13 +1,29 @@
 """Request and response bodies of the operations log (ADR-0025 schema names)."""
 
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
+from typing import Annotated
 
-from pydantic import Field
+from pydantic import Field, PlainSerializer
 
 from src.models import BaseModel, UtcDateTime
 
 from .models import MAX_EDIT_WINDOW_MINUTES, OpsLogEditRule, OpsLogEntrySource
+
+
+def version_stamp(value: datetime) -> str:
+    """With microseconds, which ``UtcDateTime`` drops: two changes in one second
+    are two versions. The same form as in ``cases``."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return (
+        value.astimezone(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
+    )
+
+
+OpsLogVersion = Annotated[
+    UtcDateTime, PlainSerializer(version_stamp, return_type=str, when_used="json")
+]
 
 
 class OpsLogCreate(BaseModel):
@@ -133,6 +149,8 @@ class OpsLogEntryPublic(BaseModel):
     follow_up_at: UtcDateTime | None = None
     #: When the open item was closed; null while it is open.
     follow_up_closed_at: UtcDateTime | None = None
+    #: Send it back as ``expected_updated_at`` with a change of the open item.
+    updated_at: OpsLogVersion
 
 
 class OpsLogEntryPage(BaseModel):
@@ -189,6 +207,20 @@ class OpsLogFollowUpUpdate(BaseModel):
     closed with ``open: false``."""
 
     open: bool
+    expected_updated_at: OpsLogVersion | None = Field(
+        default=None,
+        description=(
+            "Echo the updated_at you read exactly; 409 with the current one when it "
+            "was changed since. Omit for an unconditional write."
+        ),
+    )
+
+
+class OpsLogActionConflict(BaseModel):
+    """``updated_at`` comes with a stale ``expected_updated_at`` only."""
+
+    detail: str
+    updated_at: OpsLogVersion | None = None
 
 
 class OpsLogHandoverCreate(BaseModel):

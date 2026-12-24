@@ -18,6 +18,14 @@ export const opslogCreateProjectHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const opslogCreateProjectHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * OpsLogProjectPublic
  */
 export const opslogCreateProjectStatus201Schema = opsLogProjectPublicSchema;
@@ -77,4 +85,5 @@ export const opslogCreateProjectBodySchema = opsLogProjectCreateSchema;
 
 export const opslogCreateProjectHeadersSchema = z.object({
   "X-Barrels-Organisation": opslogCreateProjectHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": opslogCreateProjectHeaderIdempotencyKeySchema,
 });

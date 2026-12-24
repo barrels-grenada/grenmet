@@ -48,6 +48,9 @@ import DailyReportsPage from "./daily/page";
 import ProjectsPage from "./projects/page";
 
 const DROP = /^Drop:/u;
+const PAST_AIRPORT = /TGPZ.*earlier days/u;
+const CHANGE_ROUTE = /\/change$/u;
+const UUID = /^[\da-f-]{36}$/u;
 const DONE = /^Done:/u;
 const CHANGED_SINCE = /1 log entry of this day was written or changed/u;
 const SEND = /^Send/u;
@@ -157,6 +160,7 @@ const action = {
   closed_at: null,
   closed_by_name: null,
   dropped_reason: null,
+  updated_at: "2026-12-23T10:00:00.123456Z",
 };
 const actionData = (people: unknown, row: object = action) =>
   ok({
@@ -298,6 +302,7 @@ describe("the list of daily reports", () => {
       ok({
         data: [{ id: "olr_1", day: "2026-12-22", airport: null, latest: null }],
         airports: ["TGPY", "TGPZ"],
+        past_airports: [],
         today: "2026-12-23",
         has_more: false,
       })
@@ -317,6 +322,50 @@ describe("the list of daily reports", () => {
       within(screen.getByLabelText("Airport")).getAllByRole("option")
     ).toHaveLength(2);
     expect(screen.getByText("Started, not sent")).toBeInTheDocument();
+  });
+});
+
+describe("an airport that only archived logs name", () => {
+  const justAfterMidnight = async (sent: string[]) => {
+    loads.loadReports.mockResolvedValue(
+      ok({
+        data: sent.map((airport) => ({
+          airport,
+          day: "2026-12-22",
+          id: `olr_${airport}`,
+          latest: { number: 1, submitted_at: "2026-12-23T04:05:00Z" },
+        })),
+        airports: ["TGPY"],
+        past_airports: ["TGPZ"],
+        today: "2026-12-23",
+        has_more: false,
+      })
+    );
+    vi.useFakeTimers({
+      now: new Date("2026-12-23T04:20:00Z"),
+      toFake: ["Date"],
+    });
+    await show(DailyReportsPage({ params, searchParams: none }));
+    vi.useRealTimers();
+  };
+
+  it("can be chosen, after the ones in use", async () => {
+    await justAfterMidnight([]);
+    const options = within(screen.getByLabelText("Airport"))
+      .getAllByRole<HTMLOptionElement>("option")
+      .map((option) => option.value);
+    expect(options).toEqual(["TGPY", "TGPZ"]);
+    expect(
+      screen.getByRole("option", { name: PAST_AIRPORT })
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["is not waited for", ["TGPY"], "2026-12-23"],
+    ["does not stand in for one in use", ["TGPZ"], "2026-12-22"],
+  ])("%s when a day is done", async (_, sent, day) => {
+    await justAfterMidnight(sent);
+    expect(screen.getByLabelText("Day")).toHaveValue(day);
   });
 });
 
@@ -408,6 +457,32 @@ describe("the actions", () => {
       })
     );
     expect(document.querySelector('[name="source_id"]')).toBeNull();
+  });
+});
+
+describe("what a form carries from the page", () => {
+  const value = (form: HTMLFormElement, name: string) =>
+    new FormData(form).get(name);
+
+  it("is the version of the action, and one id for a new record", async () => {
+    loads.loadActions.mockResolvedValue(
+      actionData([{ id: "u-1", name: "Alex Sample", sees_private: false }])
+    );
+    await show(ActionsPage({ params, searchParams: none }));
+    const forms = [...document.querySelectorAll("form")];
+    const changes = forms.filter((form) =>
+      CHANGE_ROUTE.test(form.getAttribute("action") ?? "")
+    );
+    expect(changes.map((form) => value(form, "change"))).toEqual(
+      expect.arrayContaining(["done", "assign", "drop"])
+    );
+    for (const form of changes) {
+      expect(value(form, "version")).toBe(action.updated_at);
+    }
+    const making = forms.filter((form) => !changes.includes(form));
+    expect(making.map((form) => value(form, "request"))).toEqual([
+      expect.stringMatching(UUID),
+    ]);
   });
 });
 

@@ -14,13 +14,17 @@ const DIGITS = /^\d{1,4}$/u;
 
 function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
   const sentFor = (day: string) =>
-    list.data.filter((r) => r.day === day && r.latest).length;
+    list.data.filter(
+      (r) => r.day === day && r.latest && list.airports.includes(r.airport)
+    ).length;
   const offered = dayToReport(
     list.today,
     new Date().toISOString(),
-    // With two airports a day is only done when both reports are sent.
+    // With two airports a day is only done when both reports are sent. No day
+    // waits for a past airport, and its report does not stand in for another.
     (day) => sentFor(day) >= list.airports.length
   );
+  const airports = [...list.airports, ...list.past_airports];
   return (
     <form
       action={`/api/org/${encodeURIComponent(org)}/daily`}
@@ -42,23 +46,20 @@ function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
             type="date"
           />
         </label>
-        {list.airports.length > 1 ? (
+        {airports.length > 1 ? (
           <label className="block">
             Airport
             <select className={FIELD} name="airport">
-              {list.airports.map((code) => (
+              {airports.map((code) => (
                 <option key={code ?? ""} value={code ?? ""}>
                   {airportName(code)}
+                  {list.past_airports.includes(code) ? ", earlier days" : ""}
                 </option>
               ))}
             </select>
           </label>
         ) : (
-          <input
-            name="airport"
-            type="hidden"
-            value={list.airports.at(0) ?? ""}
-          />
+          <input name="airport" type="hidden" value={airports.at(0) ?? ""} />
         )}
       </div>
       {offered === list.today ? null : (

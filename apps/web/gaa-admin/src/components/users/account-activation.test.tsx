@@ -594,25 +594,32 @@ it("shows the API reason for a 409 and a wait message for 429", async () => {
   );
 });
 
-it("warns when the verification email could not be delivered", async () => {
-  server.use(
-    http.post(
-      "http://localhost/api/v1/auth/onboarding/test-user/resend-verification",
-      () => HttpResponse.json({ delivered: false, message: "failed" })
-    )
-  );
-  mount();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Resend verification email" })
-  );
-  await fillReason();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Send verification email" })
-  );
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "The mail could not be sent"
-  );
-});
+it.each([
+  ["failed", "The mail could not be sent"],
+  [
+    "Held: test environment. The link was not sent: this address is not on the list of testers.",
+    "Held: test environment. The link was not sent",
+  ],
+])(
+  "says why the verification email did not go out: %s",
+  async (message, words) => {
+    server.use(
+      http.post(
+        "http://localhost/api/v1/auth/onboarding/test-user/resend-verification",
+        () => HttpResponse.json({ delivered: false, message })
+      )
+    );
+    mount();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Resend verification email" })
+    );
+    await fillReason();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Send verification email" })
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
+  }
+);
 
 it("describes an already-activated account neutrally from the returned status", async () => {
   const activated = {

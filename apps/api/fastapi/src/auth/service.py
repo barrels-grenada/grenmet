@@ -312,6 +312,7 @@ async def update_user(
             session,
             email=previous_email,
             change=account_notices.Change.PASSWORD_CHANGED,
+            kind="broadcast",
         )
     await session.commit()
     await session.refresh(db_user)
@@ -715,7 +716,10 @@ async def set_password(
     )
     await record_auth_event(session, user, audit_action, method="password")
     account_notices.notify(
-        session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
+        session,
+        email=user.email,
+        change=account_notices.Change.PASSWORD_CHANGED,
+        kind="requested",
     )
     await session.commit()
     logger.info("Password changed", extra={"user_id": str(user.id)})
@@ -1129,6 +1133,8 @@ async def delete_user(
         to_email=user.email,
         subject=notice.subject,
         dedupe_key=f"account-deleted:{user_id}",
+        # Without an actor the person deleted their own account.
+        kind="requested" if actor is None else "broadcast",
         transactional=True,
         template=layout.CARD_TEMPLATE,
         props=layout.to_props(notice),

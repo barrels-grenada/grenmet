@@ -34,6 +34,7 @@ import {
   visitWaitsAt,
   withVisit,
 } from "@/lib/day";
+import type { DroppedWork } from "@/lib/dropped-work";
 import { labelAreaCode } from "@/lib/label";
 import { takePendingLabel } from "@/lib/pending-label";
 import { photoDepsFor, queuePhotos } from "@/lib/photo-queue";
@@ -80,6 +81,8 @@ type Panel =
     };
 
 const NO_PANEL: Panel = { name: "none" };
+/** Kept for the person who tapped: no signal, or their session ended just then. */
+const KEEP_KINDS: readonly Problem["kind"][] = ["no-signal", "session-ended"];
 const NO_SIGNAL = { ok: false, problem: { kind: "no-signal" } } as const;
 
 /** Problems that say nothing about the report itself: it is kept and sent later. */
@@ -87,6 +90,8 @@ const SEND_LATER: readonly Problem["kind"][] = [
   "no-signal",
   "failed",
   "rate-limited",
+  // It waits for the cleaner who wrote it, whoever is signed in by then.
+  "session-ended",
 ];
 
 function isOffline(): boolean {
@@ -348,6 +353,8 @@ function ProblemScreen(props: {
  * failed load says so with "Try again" and never shows sample data.
  */
 export function CleanerWork(props: {
+  /** This person's waiting work that got too old and was deleted unsent. */
+  readonly dropped?: readonly DroppedWork[];
   readonly now?: () => Date;
   /** Told when a screen takes the whole phone, so the tabs can step aside. */
   readonly onWholeScreen?: (whole: boolean) => void;
@@ -440,6 +447,17 @@ export function CleanerWork(props: {
     onWholeScreen?.(wholeScreen);
   }, [onWholeScreen, wholeScreen]);
 
+  // What a line or an open area says of dropped work ("it sends by itself", "photo
+  // sent") is no longer true.
+  const { dropped } = props;
+  useEffect(() => {
+    if (dropped && dropped.length > 0) {
+      setNotice(null);
+      setOpenArea((open) => open && { ...open, photos: 0 });
+      setPanel((open) => (open.name === "area" ? NO_PANEL : open));
+    }
+  }, [dropped]);
+
   const { areas, data, day, next } = knownDay(load, jobs, now);
 
   function show(target: Panel) {
@@ -474,7 +492,7 @@ export function CleanerWork(props: {
     problem: Problem | null,
     payload: WorkPayload,
     key?: string,
-    kinds: readonly Problem["kind"][] = ["no-signal"]
+    kinds: readonly Problem["kind"][] = KEEP_KINDS
   ): Promise<boolean> {
     if (queue && problem && kinds.includes(problem.kind)) {
       await queue.enqueue(payload.type, payload, key);

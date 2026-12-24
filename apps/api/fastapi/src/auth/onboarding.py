@@ -273,11 +273,17 @@ async def resend_verification(
         await modern_service.email_request(
             request, session, EmailRequest(email=user.email), await_delivery=True
         )
-    except modern_service.VerificationDeliveryError:
+    except modern_service.VerificationDeliveryError as exc:
         await session.rollback()
         delivered = False
+        message = (
+            f"{exc}. The link was not sent: this address is not on the list of testers."
+            if isinstance(exc, modern_service.VerificationHeldError)
+            else "Delivery is unavailable; the link was not sent."
+        )
     else:
         delivered = True
+        message = "A verification link has been sent."
     await audit.record_change(
         session,
         entity_type="account",
@@ -288,14 +294,7 @@ async def resend_verification(
         changes={"reason": (None, reason), "admin_override": (False, True)},
     )
     await session.commit()
-    return VerificationResend(
-        delivered=delivered,
-        message=(
-            "A verification link has been sent."
-            if delivered
-            else "Delivery is unavailable; the link was not sent."
-        ),
-    )
+    return VerificationResend(delivered=delivered, message=message)
 
 
 async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> None:
@@ -353,6 +352,7 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
         session,
         email=user.email,
         change=account_notices.password_change(was_pending=first_password),
+        kind="requested",
     )
     await session.commit()
 

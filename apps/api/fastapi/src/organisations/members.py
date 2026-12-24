@@ -509,6 +509,7 @@ async def invite(
     notification_service.enqueue_email(
         session=session,
         to_email=clean,
+        kind="requested",
         subject=f"You are invited to join {context.organisation.name}",
         transactional=True,
         organisation_id=context.organisation_id,

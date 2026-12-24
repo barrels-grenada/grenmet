@@ -12,6 +12,10 @@ class WxWatchConfig(BaseSettings):
         env_ignore_empty=True,
     )
     DATABASE_URL: str | None = None
+    # This process's pool for this database. The defaults are SQLAlchemy's; the
+    # worker is given less (docs/env.md connection budget).
+    DATABASE_POOL_SIZE: int = 5
+    DATABASE_MAX_OVERFLOW: int = 10
     INGEST_TOKEN: SecretStr | None = None
     # Scoped to POST /wxwatch/receiver-alerts only (#4142). While unset, that
     # route still accepts INGEST_TOKEN so a rollout can set the API first.

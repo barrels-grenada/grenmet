@@ -341,7 +341,7 @@ async def open_order(
                 )
             )
         await session.flush()
-    await _announce(session, order)
+    await announce(session, order)
     logger.info(
         "Work order opened", extra={"organisation_id": org, "target_id": order.id}
     )
@@ -390,7 +390,7 @@ async def details(
     return checks.all(), lines.all(), await history.of(session, order)
 
 
-async def _announce(
+async def announce(
     session: AsyncSession, order: WorkOrder, *, answering: str | None = None
 ) -> None:
     """Tell the module that asked for this order where it stands.
@@ -501,7 +501,7 @@ async def answer_again(
             line_id=line.id if line else None,
         )
         order.version += 1
-    await _announce(session, order, answering=request_id)
+    await announce(session, order, answering=request_id)
     await session.flush()
 
 
@@ -599,7 +599,7 @@ async def change_status(
             check.changed_at = None
             check.cleared_version = order.version + 1
     order.version += 1
-    await _announce(session, order)
+    await announce(session, order)
     await session.flush()
     return order
 
@@ -706,7 +706,7 @@ async def assign(
         actor_id,
     )
     order.version += 1
-    await _announce(session, order)
+    await announce(session, order)
     await session.flush()
     return order
 

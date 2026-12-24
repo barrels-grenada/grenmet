@@ -15,6 +15,7 @@ from src.organisations.dependencies import (
     require_org_permission,
 )
 from src.pagination import PaginationDep
+from src.utils.query_types import SqlText
 
 from . import execution, findings, service, starter
 from .models import Finding, FindingStatus, InspectionStatus, Severity, SubjectKind
@@ -453,7 +454,7 @@ async def list_inspections(
     context: Reader,
     page: PaginationDep,
     template_id: Annotated[str | None, Query(max_length=40)] = None,
-    location: Annotated[str | None, Query(max_length=200)] = None,
+    location: Annotated[SqlText | None, Query(max_length=200)] = None,
     status_filter: Annotated[InspectionStatus | None, Query(alias="status")] = None,
     subject_kind: SubjectKind | None = None,
     subject_reference: Annotated[str | None, Query(max_length=80)] = None,
@@ -638,7 +639,7 @@ async def list_findings(
     severity: Severity | None = None,
     open_only: bool = False,
     awaiting_check: bool = False,
-    location: Annotated[str | None, Query(max_length=200)] = None,
+    location: Annotated[SqlText | None, Query(max_length=200)] = None,
     no_location: bool = False,
 ) -> FindingPage:
     found = await findings.page(

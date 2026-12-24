@@ -84,20 +84,22 @@ async def finding_solved(session: AsyncSession, event: IntegrationEvent) -> None
     """Close the done order of a solved finding in the name of who checked it.
 
     An order that is not done, that this person completed, or that changed since the
-    version they knew only notes it."""
+    version they knew only notes it, once."""
     body = _read(FindingSolved, event)
     org = body.organisation_id
     order = await service.unfinished_for(session, org, FINDING_KIND, body.finding_id)
     if order is None:
         return
     audit_service.set_actor(session, body.solved_by)
-    history.record(session, order, WorkOrderStep.FINDING_SOLVED, body.solved_by)
-    await session.flush()
-    if (
+    closes = (
         order.status == WorkOrderStatus.DONE.value
         and (order.id, order.version) == (body.order_id, body.order_version)
         and order.completed_by != body.solved_by
-    ):
+    )
+    if closes or not await _noted(session, order, WorkOrderStep.FINDING_SOLVED):
+        history.record(session, order, WorkOrderStep.FINDING_SOLVED, body.solved_by)
+        await session.flush()
+    if closes:
         await service.change_status(
             session,
             org,

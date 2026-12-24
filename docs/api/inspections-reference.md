@@ -80,6 +80,7 @@ times already missed stay missed.
 - **Photos.** Upload with app `inspections`, purpose `inspection-photo`; the
   uploader must be the person who sends the answer or finding. Reading one needs
   `findings.read`; one about a person's work follows the rule of that inspection (404).
+  One not sent with anything yet opens for its uploader and `inspections.persons.read`.
   Location metadata is removed.
 - **Finish.** `{"signature_name": "..."}`. Failed criteria become open findings.
 - **Lists.** `/today` has `occurrences` and `ad_hoc`; `/occurrences?date_from&date_to&state`
@@ -108,7 +109,8 @@ opening, at each change of status and whenever somebody else gets the work.
 A finding shows who has its order in `work_order_assigned_to`,
 `work_order_assigned_to_name` or `work_order_team`. These are null for a caller without
 `workorders.orders.read`; `work_order_taken` says to everybody whether a member or a team
-has it. A cancelled order, a new request and `not-solved` clear them.
+has it. The answer to a change (`POST`, `PATCH`) leaves them null too: read the finding
+again. A cancelled order, a new request and `not-solved` clear them.
 
 - Another `request_id` than the latest, another `order_id` than the one heard
   of, or a `version` not higher than the stored one, is ignored.

@@ -10,12 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
+from src.auth.account_deletion import AccountDeletion
 from src.auth.models import User
 from src.auth.shown_names import name_of
 from src.notifications.models import Notification
 from src.organisations.models import MembershipRole
 from src.organisations.service import add_member
 from src.utils.datetime import utc_now
+from src.workorders.account_deletion import on_account_deleted
 from tests.factories import make_user
 from tests.inspections.support import grant
 from tests.inspections.test_inspections import CRITERIA, Org
@@ -209,6 +211,12 @@ async def test_a_reopened_order_says_that_its_finding_was_solved(
     await pair.drain()
     order = await pair.order()
     assert (order["status"], _steps(order)[-1]) == ("open", "finding_solved")
+    # A version without news makes inspections say it again; it is noted once.
+    await pair.press("/details", title="Lamp at gate 4")
+    await pair.press("", team="Electrical")
+    await pair.drain()
+    steps = _steps(await pair.order())
+    assert (steps[-1], steps.count("finding_solved")) == ("assigned", 1)
 
 
 async def test_older_news_of_a_finding_changes_nothing(org: Org, pair: Pair) -> None:
@@ -389,6 +397,9 @@ async def test_a_finding_shows_who_has_its_order(org: Org, pair: Pair) -> None:
     await pair.press("", assigned_to=str(org.inspector.id))
     name = name_of(org.inspector)
     assert await holder() == (True, str(org.inspector.id), name, None)
+    # The answer to a change says only that somebody has it.
+    changed = await org.call("PATCH", path, {"title": "Lamp"})
+    assert _holder(changed) == (True, None, None, None)
     # Given to another before it is done: the status stays, the finding hears of it.
     await pair.press("", team="Electrical")
     assert await holder() == (True, None, None, "Electrical")
@@ -412,3 +423,16 @@ async def test_a_cancelled_order_is_with_nobody(org: Org, pair: Pair) -> None:
     read = await org.call("GET", f"/findings/{pair.finding}")
     assert read["work_order_status"] == "cancelled"
     assert _holder(read) == (False, None, None, None)
+
+
+async def test_a_deleted_account_gives_its_order_up(org: Org, pair: Pair) -> None:
+    await pair.drain()
+    await pair.press("", assigned_to=str(org.inspector.id))
+    # The news of the assignment is still on its way when the account goes.
+    deletion = AccountDeletion(org.inspector.id, utc_now(), (org.id,))
+    await on_account_deleted(org.db, deletion)
+    await org.db.commit()
+    await pair.drain()
+    read = await org.call("GET", f"/findings/{pair.finding}")
+    assert _holder(read) == (False, None, None, None)
+    assert (await pair.order())["assigned_to"] is None

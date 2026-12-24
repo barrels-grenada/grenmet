@@ -430,6 +430,7 @@ async def test_open_findings_by_place(org: Org) -> None:
     assert await listed("location=apron") == set()
     assert await listed("no_location=true") == {"Radio", "Phone"}
     assert await listed("no_location=true&location=Apron") == set()
+    await org.call("GET", "/findings?location=%00", status=422)
 
     # Somebody else's finding of a person's work is not counted for the viewer.
     template = await org.template()

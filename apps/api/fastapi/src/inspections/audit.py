@@ -3,7 +3,8 @@
 A person's reference and name and free text about a fault are masked for readers
 without ``audit.view_sensitive``: on an inspection of a person's work that text is
 about the person. The typed signature is left out: ``finished_by`` says who signed, and
-the name goes with a deleted account. Answers are not tracked: they are append-only.
+the name goes with a deleted account. Who has a work order is in the history of that
+order. Answers are not tracked: they are append-only.
 """
 
 from src.audit import registry
@@ -27,7 +28,6 @@ def register() -> None:
         (TemplateVersion, "inspection_template_version", "Checklist version", ()),
         (Plan, "inspection_plan", "Inspection plan", ()),
         (Correction, "inspection_correction", "Inspection correction", ("text",)),
-        (Finding, "inspection_finding", "Inspection finding", _FAULT_TEXT),
     ):
         registry.track(
             model,
@@ -37,6 +37,15 @@ def register() -> None:
             label=label,
             sensitive=sensitive,
         )
+    registry.track(
+        Finding,
+        record_type="inspection_finding",
+        entity_type=SUBJECT,
+        entity_id_attr="organisation_id",
+        label="Inspection finding",
+        exclude=("work_order_assigned_to", "work_order_team"),
+        sensitive=_FAULT_TEXT,
+    )
     registry.track(
         Inspection,
         record_type="inspection",

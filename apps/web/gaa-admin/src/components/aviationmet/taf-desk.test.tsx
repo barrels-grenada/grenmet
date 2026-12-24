@@ -45,6 +45,7 @@ const RE_NOT_AVAILABLE = /Coding check: not available/u;
 const RE_NEXT = /Next routine TAF/u;
 const RE_DIFFERS = /Differs from the report of/u;
 const RE_REPORT = /METAR TGPY 171300Z/u;
+const RE_NOT_FULLY = /Not fully compared with the report of/u;
 const RE_LEFT_WIND = /Not compared: wind\b/u;
 const RE_LEFT_TWO = /Not compared: visibility, weather/u;
 const RE_AGREES = /The TAF agrees with this report/u;
@@ -439,6 +440,7 @@ describe("TafDesk check and issue", () => {
         }),
       ];
       renderDesk();
+      expect(await screen.findByText(RE_NOT_FULLY)).toBeTruthy();
       await openRow(RE_ROW);
       expect(await screen.findByText(words)).toBeTruthy();
       expect(screen.queryByText(RE_AGREES)).toBeNull();
@@ -460,6 +462,7 @@ describe("TafDesk check and issue", () => {
     await openRow(RE_ROW);
     expect(await screen.findByText(RE_AGREES)).toBeTruthy();
     expect(screen.queryByText(RE_DIFFERS)).toBeNull();
+    expect(screen.queryByText(RE_NOT_FULLY)).toBeNull();
     cleanup();
     rows = [
       issuedTaf({

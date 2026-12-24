@@ -30,6 +30,8 @@ class Reports:
         self.found: AerodromeReport | None = None
         self.fails = False
         self.hangs = False
+        #: Lets a lookup that was given up close its session.
+        self.closes = asyncio.Event()
         self.asked: list[str] = []
 
     async def nearest(self, station: str, at: datetime) -> AerodromeReport | None:
@@ -39,10 +41,10 @@ class Reports:
             raise RuntimeError("weather database")
         if self.hangs:
             try:
-                await asyncio.sleep(30)
+                await asyncio.Event().wait()
             finally:
                 # Closing the session of a stalled line takes its time as well.
-                await asyncio.sleep(3)
+                await self.closes.wait()
         return self.found
 
     def give(self, body: str, *, minutes_ago: int = 5) -> None:
@@ -229,6 +231,10 @@ async def test_a_database_that_never_answers_does_not_hold_the_taf_up(
     began = time.monotonic()
     check = await _read(async_client, world, current)
     assert time.monotonic() - began < 2
+    [left] = service_taf_watch._given_up
+    reports.closes.set()
+    await asyncio.wait({left})
+    assert not service_taf_watch._given_up
     assert check is not None
     assert check["report"] is None
 

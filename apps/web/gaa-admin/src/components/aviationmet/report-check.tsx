@@ -65,16 +65,23 @@ export function ReportCheck({ check }: { check: TafReportCheck }) {
   );
 }
 
-/** One line for the list; nothing without a difference. */
+/** One line for the list; nothing when the TAF agrees or there is no report. */
 export function ReportCheckLine({ check }: { check: TafReportCheck | null }) {
-  if (!check?.observed_at || check.differences.length === 0) return null;
+  if (!check?.observed_at) return null;
+  const report = `the report of ${formatDesk(check.observed_at)}`;
+  if (check.differences.length === 0) {
+    return check.not_compared.length === 0 ? null : (
+      <span className="text-muted-foreground block text-xs">
+        Not fully compared with {report}
+      </span>
+    );
+  }
   const names = check.differences.map((item) =>
     ELEMENT[item.element].toLowerCase()
   );
   return (
     <span className="block text-xs font-medium">
-      Differs from the report of {formatDesk(check.observed_at)}:{" "}
-      {names.join(", ")}
+      Differs from {report}: {names.join(", ")}
     </span>
   );
 }

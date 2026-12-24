@@ -148,6 +148,15 @@ def test_an_fm_ends_every_group_before_it(group: str) -> None:
     [
         ("09012KT 9999 FEW018", []),
         ("CAVOK", ["wind"]),
+        ("///12KT 9999 FEW018", ["wind"]),
+        ("///12G25KT 9999 FEW018", ["wind"]),
+        ("VRB05KT 9999 FEW018", []),
+        # Cut off before the cloud: nobody can tell whether weather was left out.
+        ("09012KT 9999", ["weather", "cloud"]),
+        ("09012KT 9999 -SHRA", ["cloud"]),
+        ("09012KT 9999 BKN///", ["cloud"]),
+        ("09012KT 9999 //////TCU", ["cloud"]),  # an automatic station
+        ("09012KT 9999 NSC", []),
         ("09012KT //// FEW018", ["visibility"]),
         ("09012KT 9999 // FEW018", ["weather"]),
         ("09012KT 9999 MIRA FEW018", ["weather"]),
@@ -160,6 +169,12 @@ def test_what_was_not_compared_is_named(body: str, left: list[str]) -> None:
     found = _compare(7, body)
     assert found.differences == []
     assert found.not_compared == left
+
+
+def test_a_report_that_is_cut_off_does_not_end_the_rain() -> None:
+    rainy = "TAF TGPY 180400Z 1806/1906 09012KT 9999 RA FEW018="
+    assert _found(7, "09012KT 9999", taf=rainy) == {}
+    assert _found(7, "09012KT 9999 FEW018", taf=rainy) == RAIN
 
 
 def test_a_group_nobody_can_read_leaves_its_weather_open() -> None:

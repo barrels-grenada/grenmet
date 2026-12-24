@@ -25,6 +25,8 @@ from .aviation_rules import WEATHER, is_allowed_weather, report_state
 WatchElement = Literal["wind", "visibility", "weather", "cloud"]
 
 _TIME = re.compile(r"^\d{6}Z$")
+#: Its speed is known and its direction is not: half a wind is not compared.
+_UNKNOWN_DIRECTION = re.compile(r"^///P?\d{2}")
 _UNKNOWN_WEATHER = "//"
 _UNKNOWN_CLOUD = re.compile(r"^(BKN|OVC|VV|///)///")
 _CEILING = re.compile(r"^(BKN|OVC|VV)\d{3}")
@@ -151,6 +153,8 @@ def _observed(report: str) -> ChangeState:
     if state.cloud is not None:
         state = replace(state, cloud=changes.Cloud(state.cloud.ceiling_ft))
     ceiling = False
+    # No weather is said only by a report that goes on to its cloud, as in the scores.
+    weather_known = state.cloud is not None
     for token in body:
         if token in _TREND:
             break
@@ -158,12 +162,17 @@ def _observed(report: str) -> ChangeState:
             WEATHER.match(token) and not is_allowed_weather(token)
         ):
             state = replace(state, weather=None)
+        elif WEATHER.match(token):
+            weather_known = True
+        elif _UNKNOWN_DIRECTION.match(token):
+            state = replace(state, wind=None)
         elif _CEILING.match(token):
             ceiling = True
         elif _UNKNOWN_CLOUD.match(token) and not ceiling:
             # Layers stand from the lowest up: one above a known ceiling changes nothing.
             state = replace(state, cloud=None)
-    return state
+            weather_known = weather_known or state.visibility_m is not None
+    return state if weather_known else replace(state, weather=None)
 
 
 def _wind_words(state: ChangeState) -> str:

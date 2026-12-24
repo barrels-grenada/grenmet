@@ -9,6 +9,7 @@ from src.domain_manifest import Domain, Mount, PermissionDef
 DOMAIN = Domain(
     name="stores",
     registrations=("src.stores.audit", "src.stores.notifications"),
+    account_deletion=("src.stores.account_deletion:on_account_deleted",),
     schemas=("stores",),
     model_modules=("src.stores.models",),
     mounts=(Mount("stores.stores", "src.stores.router:router"),),

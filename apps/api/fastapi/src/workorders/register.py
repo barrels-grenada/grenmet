@@ -35,6 +35,7 @@ DOMAIN = Domain(
     schemas=("workorders",),
     model_modules=("src.workorders.models",),
     registrations=("src.workorders.audit",),
+    account_deletion=("src.workorders.account_deletion:on_account_deleted",),
     upload_references=(
         "src.workorders.models:WorkOrderLine.file_id",
         "src.workorders.models:WorkOrderLine.source_file_id",

@@ -510,9 +510,13 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
     from src.events import account_deletion as events_deletion
     from src.fleet import account_deletion as fleet_deletion
     from src.hr import account_deletion as hr_deletion
+    from src.inspections import account_deletion as inspections_deletion
+    from src.opslog import account_deletion as opslog_deletion
     from src.passes import account_deletion as passes_deletion
+    from src.stores import account_deletion as stores_deletion
     from src.tenancies import privacy as tenancies_privacy
     from src.ticketing import account_deletion as ticketing_deletion
+    from src.workorders import account_deletion as workorders_deletion
     from src.wxproducts import account_deletion as wxproducts_deletion
 
     steps = account_deletion_steps()
@@ -520,12 +524,16 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
     # HR clears details after access ends: the order delete_user always used.
     assert steps == [
         ticketing_deletion.on_account_deleted,
+        opslog_deletion.on_account_deleted,
+        workorders_deletion.on_account_deleted,
+        inspections_deletion.on_account_deleted,
         tenancies_privacy.on_account_deleted,
         owner_leaves.on_account_deleted,
         events_deletion.on_account_deleted,
         hr_deletion.on_account_deleted,
         fleet_deletion.on_account_deleted,
         passes_deletion.on_account_deleted,
+        stores_deletion.on_account_deleted,
         wxproducts_deletion.on_account_deleted,
     ]
 

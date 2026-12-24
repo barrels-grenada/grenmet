@@ -733,10 +733,10 @@ async def copy_to_purpose(
     if source is None or source.purpose not in PURPOSES:
         return None
     raw = await run_in_threadpool(storage.storage_service.get_object, source.object_key)
+    if raw is None:
+        return None
     try:
-        clean = await run_in_threadpool(
-            functools.partial(_served_bytes, source, raw, target)
-        )
+        clean = await run_in_threadpool(_served_bytes, source.content_type, raw, target)
     except image_metadata.ImageRejectedError:
         return None
     if len(clean) > target.max_bytes:

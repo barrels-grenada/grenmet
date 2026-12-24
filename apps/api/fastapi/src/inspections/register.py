@@ -27,6 +27,7 @@ DOMAIN = Domain(
     schemas=("inspections",),
     model_modules=("src.inspections.models",),
     registrations=("src.inspections.audit", "src.inspections.record_links"),
+    account_deletion=("src.inspections.account_deletion:on_account_deleted",),
     upload_references=("src.inspections.models:Photo.file_id",),
     events=(
         EventDef(

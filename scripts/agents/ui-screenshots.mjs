@@ -103,7 +103,7 @@ export function planShots({ origin, paths, widths, themes }) {
   return shots;
 }
 
-async function capture(browser, shot, outDir) {
+export async function capture(browser, shot, outDir) {
   const context = await browser.newContext({
     colorScheme: shot.theme,
     viewport: { width: shot.width, height: VIEWPORT_HEIGHT },
@@ -129,12 +129,26 @@ async function capture(browser, shot, outDir) {
       waitUntil: "networkidle",
       timeout: NAVIGATION_TIMEOUT_MS,
     });
+    // Next's App Router can hydrate sliders later than the surrounding body.
+    // React attaches props to each node as it hydrates (see tests/staging).
+    await page.waitForFunction(() => {
+      if (!window.__next_f) return true;
+      const hydrated = (node) =>
+        Object.keys(node).some((key) => key.startsWith("__reactProps$"));
+      return (
+        hydrated(document.body) &&
+        [...document.querySelectorAll('input[type="range"]')].every(hydrated)
+      );
+    });
     // The design system's dark mode is class-based; mirror next-themes.
     await page.evaluate((theme) => {
       document.documentElement.classList.toggle("dark", theme === "dark");
-      document.documentElement.style.colorScheme = theme;
     }, shot.theme);
-    await page.screenshot({ path: join(outDir, shot.file), fullPage: true });
+    await page.screenshot({
+      path: join(outDir, shot.file),
+      fullPage: true,
+      caret: "initial",
+    });
   } catch (caught) {
     error =
       caught instanceof Error ? caught.message.split("\n")[0] : String(caught);

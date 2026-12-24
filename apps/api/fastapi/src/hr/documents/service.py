@@ -59,15 +59,22 @@ from .schemas import DocumentUpload, EmployeeDocumentCreate, EmployeeDocumentUpd
 
 logger = logging.getLogger(__name__)
 
-# Scans and office documents. Anything not listed is rejected outright rather
-# than stored as application/octet-stream — an HR file whose type is unknown is
-# a file nobody can safely open later.
+# What a new upload may be: PDF and images (ADR-0091). Anything not listed is
+# rejected outright rather than stored as application/octet-stream — an HR file
+# whose type is unknown is a file nobody can safely open later. Keep the names in
+# DOCUMENT_FORMATS_HELP (hr/constants.py) and the upload form in step.
 ALLOWED_CONTENT_TYPES: dict[str, str] = {
     "application/pdf": ".pdf",
     "image/png": ".png",
     "image/jpeg": ".jpg",
     "image/webp": ".webp",
     "image/tiff": ".tiff",
+}
+
+# What a stored document may be: downloads read this map, never the one above.
+# Office documents filed before ADR-0091 stay and keep their extension.
+STORED_CONTENT_TYPES: dict[str, str] = {
+    **ALLOWED_CONTENT_TYPES,
     "application/msword": ".doc",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
     "application/vnd.ms-excel": ".xls",
@@ -84,10 +91,10 @@ STORAGE_PREFIX = "hr/documents"
 
 
 def _extension_for(content_type: str, filename: str) -> str:
-    """Prefer the extension the allowlist dictates over whatever the client sent."""
-    allowed = ALLOWED_CONTENT_TYPES.get(content_type)
-    if allowed:
-        return allowed
+    """Prefer the extension the stored type dictates over whatever the client sent."""
+    known = STORED_CONTENT_TYPES.get(content_type)
+    if known:
+        return known
     guessed = mimetypes.guess_extension(content_type)
     if guessed:
         return guessed
@@ -103,9 +110,7 @@ def object_key_for(
 
 def _validate_upload(upload: DocumentUpload) -> None:
     if upload.content_type not in ALLOWED_CONTENT_TYPES:
-        raise HRValidationError(
-            ERROR_DOCUMENT_TYPE_NOT_ALLOWED.format(content_type=upload.content_type)
-        )
+        raise HRValidationError(ERROR_DOCUMENT_TYPE_NOT_ALLOWED)
     if len(upload.filename) > 255:
         raise HRValidationError("Document filename must be 255 characters or fewer")
     if not upload.data:
@@ -118,19 +123,12 @@ def _validate_upload(upload: DocumentUpload) -> None:
         )
 
 
-async def _sniff_upload(upload: DocumentUpload) -> None:
-    """Magic-byte and extension checks; zip parsing runs off the event loop."""
-    # The declared type and name are claims: the bytes must agree (#2922).
-    if not await run_in_threadpool(
-        sniff.matches_content_type, upload.content_type, upload.data
-    ):
-        raise HRValidationError(
-            ERROR_DOCUMENT_CONTENT_MISMATCH.format(content_type=upload.content_type)
-        )
+def _sniff_upload(upload: DocumentUpload) -> None:
+    """The declared type and name are claims: the bytes must agree (#2922)."""
+    if not sniff.matches_content_type(upload.content_type, upload.data):
+        raise HRValidationError(ERROR_DOCUMENT_CONTENT_MISMATCH)
     if not sniff.extension_matches(upload.content_type, upload.filename):
-        raise HRValidationError(
-            ERROR_DOCUMENT_EXTENSION_MISMATCH.format(content_type=upload.content_type)
-        )
+        raise HRValidationError(ERROR_DOCUMENT_EXTENSION_MISMATCH)
 
 
 def safe_download_filename(document: EmployeeDocument) -> str:
@@ -254,7 +252,7 @@ async def create_document(
         raise HRValidationError("Document title cannot be blank")
     payload.title = payload.title.strip()
     _validate_upload(upload)
-    await _sniff_upload(upload)
+    _sniff_upload(upload)
     _validate_dates(payload.issued_date, payload.expiry_date)
 
     document_id = uuid.uuid4()

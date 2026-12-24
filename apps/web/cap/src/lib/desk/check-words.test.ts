@@ -10,6 +10,9 @@ const API_MESSAGES = [
   "restriction is required when scope is Restricted",
   "addresses are required when scope is Private",
   "references are required for Update, Cancel, Ack, and Error",
+  "an Alert takes no references: use an Update or a Cancel",
+  "identifier must follow the CAP character rules: no spaces, commas, < or &",
+  "references[1].sender must follow the CAP character rules: no spaces, commas, < or &",
   "at least one info block is required",
   "info[1].category is required",
   "info[1].event is required",
@@ -48,6 +51,12 @@ const COMPUTER_WORDS =
   /info\b|area\[|is required|_|GMS:|GMS product|urn:|UTC|UUID|geometry|polygon|block/u;
 
 describe("the check's messages in a forecaster's words", () => {
+  it("shows the retired product sentence as the API wrote it", () => {
+    const sentence =
+      "This draft still has the retired product Advisory. Open Edit draft, choose Outlook, Watch or Warning, and save, or ask a colleague who can edit.";
+    expect(checkWords([sentence])).toEqual([sentence]);
+  });
+
   it.each(API_MESSAGES)("puts %j in words", (message) => {
     const [words] = checkWords([message]);
     expect(words).not.toMatch(COMPUTER_WORDS);

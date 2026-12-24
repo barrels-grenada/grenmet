@@ -78,7 +78,7 @@ Keep this file current in the PR that changes the behaviour.
 
 ### Lock order
 
-- **Lock order (#3357, #3364):** every auth path locks the account row first, then credential rows, then session rows (`revoke_access_material`, passkey ceremonies, `rotate_session`, `second_step_recovery`). Never lock a session before its account. Tests `tests/auth/test_auth_lock_order.py`.
+- **Lock order (#3357, #3364):** every auth path locks the account row first, then credential rows, then session rows (`revoke_access_material`, passkey ceremonies, `rotate_session`, `second_step_recovery`). Never lock a session before its account. Spending a challenge or an emailed code locks its account first (`modern_service.lock_challenge_account`). Tests `tests/auth/test_auth_lock_order.py`.
 
 ### Continue link and newsletter
 

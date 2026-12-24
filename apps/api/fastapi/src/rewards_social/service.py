@@ -27,6 +27,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import shown_names
 from src.auth.models import User
 from src.config import settings
 from src.feature_flags import service as flags
@@ -253,13 +254,13 @@ class Board:
     my_score: int | None
 
 
-def _display_name(
-    alias: str | None, show_name: bool, first_name: str, last_name: str
-) -> str:
-    if show_name and first_name:
-        initial = f" {last_name[:1]}." if last_name else ""
-        return f"{first_name}{initial}"
-    return alias or ANONYMOUS_ALIAS
+def _short_name(first: str, last: str, email: str) -> str:
+    """Show a first name and last initial only when the first name survived."""
+    first, last = first.strip(), last.strip()
+    shown = shown_names.shown_name(first, last, email)
+    if not first or shown != f"{first} {last}".strip():
+        return "Member"
+    return f"{first} {last[0]}." if last else first
 
 
 async def leaderboard(
@@ -299,6 +300,7 @@ async def leaderboard(
             LeaderboardOptIn.opted_in_at.label("opted_in_at"),
             User.first_name.label("first_name"),
             User.last_name.label("last_name"),
+            User.email.label("email"),
             score.label("score"),
         )
         .join(User, User.id == LeaderboardOptIn.user_id)
@@ -318,8 +320,10 @@ async def leaderboard(
     rows = [
         {
             "rank": row.rank,
-            "display_name": _display_name(
-                row.alias, row.show_name, row.first_name, row.last_name
+            "display_name": (
+                _short_name(row.first_name, row.last_name, row.email)
+                if viewer_id is not None and row.show_name
+                else row.alias or ANONYMOUS_ALIAS
             ),
             "score": row.score,
             "is_me": viewer_id is not None and row.user_id == viewer_id,
@@ -480,11 +484,6 @@ async def list_active_challenges(
 # --- gifting -----------------------------------------------------------------------
 
 
-def _short_name(user: User) -> str:
-    initial = f" {user.last_name[:1]}." if user.last_name else ""
-    return f"{user.first_name}{initial}"
-
-
 def reversible_until(gift: Gift) -> datetime | None:
     if gift.reversed_at is not None:
         return None
@@ -575,7 +574,9 @@ async def gift_view(session: AsyncSession, gift: Gift) -> dict[str, Any]:
         "id": gift.id,
         "kind": gift.kind,
         "venue_name": venue.name,
-        "counterpart_name": _short_name(recipient),
+        "counterpart_name": _short_name(
+            recipient.first_name, recipient.last_name, recipient.email
+        ),
         "created_at": gift.created_at,
         "reversed_at": gift.reversed_at,
         "reversible_until": reversible_until(gift),
@@ -624,7 +625,9 @@ async def list_gifts(
             "id": gift.id,
             "kind": gift.kind,
             "venue_name": venue_name,
-            "counterpart_name": _short_name(counterpart),
+            "counterpart_name": _short_name(
+                counterpart.first_name, counterpart.last_name, counterpart.email
+            ),
             "created_at": gift.created_at,
             "reversed_at": gift.reversed_at,
             "reversible_until": reversible_until(gift) if sent else None,

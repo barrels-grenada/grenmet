@@ -80,6 +80,11 @@ def error_class(job: CapJobEvent) -> str | None:
         return None
     result = job.result if isinstance(job.result, dict) else {}
     value = result.get("error_class")
+    if value == "PublishError" and job.kind == "publish.wis2box":
+        # The hand-off names what was wrong: the sender or the document (#913).
+        named = result.get("error")
+        if isinstance(named, str) and _CLASS_NAME.match(named):
+            return named
     if isinstance(value, str) and _CLASS_NAME.match(value):
         return value
     return "Unknown"

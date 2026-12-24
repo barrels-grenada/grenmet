@@ -26,15 +26,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import provider_health
 from src.cap.config import Wis2boxCapConfig, wis2box_cap_config
 from src.cap.models import (
+    CapAlert,
     CapJobEvent,
+    CapJobStatus,
     CapLifecycleState,
     CapMessageType,
+    CapReference,
     CapScope,
     CapSettings,
     CapSnapshot,
     CapStatus,
 )
-from src.cap.publish.publishers import PublishError, _resolve_alert
+from src.cap.publish.publishers import (
+    PublishDeferred,
+    PublishError,
+    _resolve_alert,
+)
 from src.cap.tasks import WIS2_MSG_TYPES
 from src.storage.wis2box_incoming import (
     Sink,
@@ -298,6 +305,31 @@ async def publish_wis2box_job(
         )
     if alert.lifecycle_state in _UNPUBLISHED:
         return _skipped("alert is not published")
+    # A later message of the warning names this one: once that message has been
+    # handed over, this one is dropped, also on a retry by hand (#913). While it is
+    # being handed over this one waits, because that hand-off can still fail.
+    later = await session.execute(
+        select(CapAlert.identifier, CapJobEvent.status)
+        .join(CapReference, CapReference.alert_id == CapAlert.id)
+        .join(CapJobEvent, CapJobEvent.alert_id == CapAlert.id)
+        .where(
+            CapReference.identifier == alert.identifier,
+            CapAlert.msg_type.in_((CapMessageType.UPDATE, CapMessageType.CANCEL)),
+            CapAlert.published_at.is_not(None),
+            CapAlert.id != alert.id,
+            CapJobEvent.kind == KIND,
+            CapJobEvent.status.in_((CapJobStatus.SUCCEEDED, CapJobStatus.RUNNING)),
+        )
+    )
+    states = {status: identifier for identifier, status in later.all()}
+    if handed_over := states.get(CapJobStatus.SUCCEEDED):
+        return _skipped(
+            f"a later message ({handed_over}) of this warning was handed over"
+        )
+    if CapJobStatus.RUNNING in states:
+        raise PublishDeferred(
+            {"error": "LaterMessageRunning", "identifier": alert.identifier}
+        )
     snapshot = (
         await session.get(CapSnapshot, job.snapshot_id) if job.snapshot_id else None
     )

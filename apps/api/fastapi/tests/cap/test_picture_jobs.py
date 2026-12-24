@@ -150,6 +150,11 @@ async def test_update_redraws_the_replaced_card(
 
     _, redraw = await _jobs(db_async, alert.id, "publish.social_image")
     (news,) = await _jobs(db_async, draft.id, "publish.social_image")
+    assert redraw.payload["standing"] == "replaced"
+    # Neither job for the replaced warning has recorded a successful write.
+    assert await pictures.known_out_of_date(
+        session=db_async, alert_id=alert.id, kind=first.kind
+    )
     for job in (news, redraw, first):
         assert (await _run(db_async, job)).status == CapJobStatus.SUCCEEDED
 
@@ -248,6 +253,58 @@ async def test_expiring_by_hand_redraws_both_pictures_as_ended(
     )
     await _draw_all(db_async, alert.id)
     assert [c["standing"] for c in both] == ["current", "current", "ended", "ended"]
+
+
+@pytest.mark.usefixtures("both")
+async def test_redraws_carry_the_state_they_are_for(db_async: AsyncSession) -> None:
+    alert, user = await _published(db_async)
+    await _draw_all(db_async, alert.id)
+    await cap_service.expire_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+    for kind in _PICTURE_JOBS:
+        assert (await _jobs(db_async, alert.id, kind))[-1].payload[
+            "standing"
+        ] == "ended"
+
+    other, other_user = await _published(db_async)
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=other_user,
+        alert_id=other.id,
+        payload=CapAlertAction(note="Issued in error"),
+    )
+    for kind in _PICTURE_JOBS:
+        assert (await _jobs(db_async, other.id, kind))[-1].payload[
+            "standing"
+        ] == "cancelled"
+
+
+@pytest.mark.usefixtures("both")
+async def test_a_cancel_redraw_that_gave_up_is_not_queued_again(
+    db_async: AsyncSession,
+) -> None:
+    alert, user = await _published(db_async)
+    await _draw_all(db_async, alert.id)
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=CapAlertAction(note="Issued in error"),
+    )
+    for kind in _PICTURE_JOBS:
+        redraw = (await _jobs(db_async, alert.id, kind))[-1]
+        redraw.status = CapJobStatus.FAILED
+        redraw.attempts = 5
+    await db_async.commit()
+
+    # Still the state that failed: a person retries that one, nothing is queued.
+    assert await pictures.queue_stale_pictures(session=db_async) == 0
+    for kind in _PICTURE_JOBS:
+        assert len(await _jobs(db_async, alert.id, kind)) == 2
 
 
 async def test_a_job_run_after_the_time_is_over_says_ended(

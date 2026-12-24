@@ -54,8 +54,9 @@ to its legacy role link. This field does not remove any organisation boundary or
 permission-specific rule. The compatible, default-empty `global_permission_keys`
 projection includes only preserved never-scoped legacy authority; canonical
 department-manager appointments require live scoped grants and cannot enter it.
-Shared HR shift and public-holiday definitions require this global
-`roster.manage` authority or a superuser for writes; organisation `ALL`,
+Shared HR shift and public-holiday definitions require this global authority
+for their own key (`roster.shift_types.manage`, `roster.holidays.manage`,
+`roster.holidays.remove`; #3424) or a superuser for writes; organisation `ALL`,
 department and SELF grants cannot mutate definitions shared by other employers.
 
 ## HR payroll inputs (slice 1, added 31 Oct 2026)
@@ -156,7 +157,9 @@ tax, NIS or bank field exists in any request, response or export.
 - Deduction types follow the same gate as tax tables and schemes: created
   `PROVISIONAL`, confirmed by someone else with `hr.payroll.tables.confirm`, and
   an unconfirmed type blocks issue. `requires_authorisation` is not settable on
-  create (always true). Anyone who may confirm tables may read them. Creators
+  create (always true). Anyone who may confirm tables may read them, but not
+  each person's enrolments (`GET employee-deductions` needs
+  `hr.payroll.read.amounts` or `hr.payroll.rates.manage`). Creators
   and confirmers of any table or type a period uses cannot approve it for issue.
 - `POST periods/{period_id}/table-state-refresh` (organisation-wide
   `hr.payroll.approve` and `hr.payroll.read.amounts`, MFA, not the preparer or quantities approver) copies the
@@ -2011,7 +2014,7 @@ attachment consumer and its access policy are implemented.
 | Endpoint                                          | Access and purpose                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/v1/hr/document-employees`               | Paginated, name-searchable employee choices filtered by active document assignments before counting                                                                                                                                                                                                                                                                                   |
-| `POST /api/v1/hr/documents`                       | `hr.document.create` for self; filing for another employee also requires scoped `hr.document.manage`                                                                                                                                                                                                                                                                                  |
+| `POST /api/v1/hr/documents`                       | `hr.document.create` for self; filing for another employee also requires scoped `hr.document.manage`. The file is a PDF or an image (PNG, JPEG, WebP, TIFF); any other type is refused (400) and the message names the accepted formats (ADR-0091)                                                                                                                                    |
 | `GET /api/v1/hr/documents`                        | Own documents by default; explicit employee/department filters can only narrow access                                                                                                                                                                                                                                                                                                 |
 | `GET /api/v1/hr/documents/{document_id}`          | Same category and scope policy as listing                                                                                                                                                                                                                                                                                                                                             |
 | `GET /api/v1/hr/documents/{document_id}/download` | Rechecks access and audits each download (`download`, ids only); private, no-store 307 redirect to a 120-second signed URL; the protection is the signed `attachment` disposition (encoded safe filename) and stored content type, not the `nosniff` header on the redirect itself. Uploads are refused (400) when the bytes or file extension do not match the declared type (#2922) |
@@ -2176,13 +2179,13 @@ the others. Mappings and roster changes are applied by reprocess, not on upload.
 
 ### Public holidays
 
-| Endpoint                                                 | Permission             | Purpose                                                                                                                                             |
-| -------------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/hr/rosters/public-holidays`                 | `roster.view`          | List holidays, optionally by `year` (2000-2100; outside that range returns 422)                                                                     |
-| `POST /api/v1/hr/rosters/public-holidays`                | global `roster.manage` | Add a holiday (optional `source`, `needs_verification`)                                                                                             |
-| `PUT /api/v1/hr/rosters/public-holidays/{holiday_id}`    | global `roster.manage` | Edit name, date, source or verification flag; a date already in use returns 400                                                                     |
-| `POST /api/v1/hr/rosters/public-holidays/provisional`    | global `roster.manage` | Add the provisional Grenada calendar for `year` (2000-2100), skipping dates already present; rows carry `source` "provisional - verify with GAA HR" |
-| `DELETE /api/v1/hr/rosters/public-holidays/{holiday_id}` | global `roster.manage` | Remove a holiday                                                                                                                                    |
+| Endpoint                                                 | Permission                      | Purpose                                                                                                                                             |
+| -------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/hr/rosters/public-holidays`                 | `roster.view`                   | List holidays, optionally by `year` (2000-2100; outside that range returns 422)                                                                     |
+| `POST /api/v1/hr/rosters/public-holidays`                | global `roster.holidays.manage` | Add a holiday (optional `source`, `needs_verification`)                                                                                             |
+| `PUT /api/v1/hr/rosters/public-holidays/{holiday_id}`    | global `roster.holidays.manage` | Edit name, date, source or verification flag; a date already in use returns 400                                                                     |
+| `POST /api/v1/hr/rosters/public-holidays/provisional`    | global `roster.holidays.manage` | Add the provisional Grenada calendar for `year` (2000-2100), skipping dates already present; rows carry `source` "provisional - verify with GAA HR" |
+| `DELETE /api/v1/hr/rosters/public-holidays/{holiday_id}` | global `roster.holidays.remove` | Remove a holiday                                                                                                                                    |
 
 Limits are `min_rest_hours`, `max_consecutive_days` and `max_weekly_hours`, stored
 on `hr.department_policy`. A null limit disables that rule and no defaults are
@@ -2191,7 +2194,8 @@ never blocks saving, publishing or swaps. It also reads neighbouring published
 periods so a run or rest gap that crosses a period boundary is seen. Weeks run
 Sunday to Saturday by shift start date. Publishing also runs the check and records any
 warnings on the `PUBLISHED` revision (summary and a `rule_warnings` snapshot entry,
-present only when there are warnings); a shift exchange can be checked with `GET /api/v1/hr/shift-swaps/{shift_swap_id}/rule-check`,
+present only when there are warnings; the reason given for publishing despite them is
+read only in the override log, `rule-overrides`); a shift exchange can be checked with `GET /api/v1/hr/shift-swaps/{shift_swap_id}/rule-check`,
 which reports only the breaches the exchange would introduce for the two employees
 (visible to them and to `roster.view` holders in the department) and never blocks
 approval; the approvals inbox shows it for shift exchanges. Changes
@@ -2272,11 +2276,13 @@ these anonymous endpoints:
 | `GET /api/cap/alerts`                                 | Published, expired, and cancelled alerts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GET /api/cap/past`                                   | Expired and cancelled alerts, including naturally expired messages; a replaced message carries `replaced_by_identifier`, and a cancelled message carries `cancellation_reason` when its CAP Cancel includes a note                                                                                                                                                                                                                                                                                                                |
 | `GET /api/cap/alerts/{identifier}`                    | Public alert by CAP identifier; `replaced_by_identifier` links an earlier message to its published Update, and `cancellation_reason` exposes the Cancel note                                                                                                                                                                                                                                                                                                                                                                      |
-| `GET /api/cap/alerts/{identifier}/attachments/{kind}` | Actual public alerts in published, expired or cancelled state only. `kind` is `pdf`, `social` or `map`; redirects with `Cache-Control: no-store` to a private object URL valid for 60 seconds. Draft/private/restricted/exercise alerts are denied. Previously issued links can remain usable for up to 60 seconds after a visibility change. Missing objects return the storage provider's not-found response. Worker results now use this API path instead of direct bucket URLs; historical stored job URLs are not rewritten. |
+| `GET /api/cap/alerts/{identifier}/attachments/{kind}` | Only published, expired or cancelled Actual public alerts qualify. Other alerts return 404. For `pdf`, `social` or `map`, the redirect points to a private object URL valid for 60 seconds, which stays usable for that time after a visibility change. Outdated pictures return 404. Once a warning is cancelled, replaced or ended, pictures with no recorded state or successful job also return 404. Redirects and 404s send `Cache-Control: no-store`. After a redirect, storage returns its own missing-object response. |
 | `GET /api/cap/alerts.geojson`                         | Active Actual alerts as GeoJSON; exercises are excluded                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `GET /api/cap/active-map`                             | Active Actual alerts as GeoJSON for map consumers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `GET /api/cap/rss.xml`                                | Active Actual alerts plus Actual Cancel messages published within 24 hours; exercises are excluded                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `GET /api/cap/{identifier}.xml`                       | Latest CAP XML snapshot for an identifier                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+
+Worker results use the attachment route. Previously stored job URLs are unchanged.
 
 Every successful answer above except `warnings` and the attachment redirect (both
 `no-store`) sends `Cache-Control: public, max-age=0, s-maxage=60, stale-if-error=86400`,
@@ -2293,10 +2299,10 @@ A normal publish checks the generated XML against the official OASIS CAP 1.2 sch
 
 `GET /api/v1/cap/alerts` (permission `cap.alert.read`) lists the staff's warnings, filtered by `lifecycle_state`. `exclude_cancel=true` leaves Cancel messages out: they stay `PUBLISHED` for good, so the published warnings in force are `lifecycle_state=PUBLISHED&exclude_cancel=true`, not the newest published messages.
 
-`POST /api/v1/cap/alerts/{id}/updates` (permission `cap.alert.create`) starts an Update of a published Alert or Update: a Draft with `msg_type: Update` that copies the content, keeps the status, sender and scope, and references the original (its stored `sent`, exactly). It goes through the normal approval; publishing it supersedes the original. 201 for a new draft, 200 with the existing one when an Update of that alert is already being prepared (draft, submitted or approved). 409 when the alert is not published, is not an Alert or Update, or was imported; 422 when it does not follow the CAP 1.2 schema. The original's audit trail records `update_started`.
+`POST /api/v1/cap/alerts/{id}/updates` (permission `cap.alert.create`) starts an Update of a published Alert or Update: a Draft with `msg_type: Update` that copies the content, keeps the status, sender and scope, and references the original (its stored `sent`, exactly). It goes through the normal approval; publishing it supersedes the original, and the published Update also names every earlier unexpired message of the warning after it (#913). An Alert takes no references (422 on submit and publish; an imported one keeps its sender's). Identifiers and senders written here follow the CAP character rules, no spaces, commas, `<` or `&` (422 on save, submit and publish; an import keeps what its sender wrote, and a warning that is out can always be cancelled). 201 for a new draft, 200 with the existing one when an Update of that alert is already being prepared (draft, submitted or approved). 409 when the alert is not published, is not an Alert or Update, or was imported; 422 when it does not follow the CAP 1.2 schema. The original's audit trail records `update_started`.
 
 CAP feed sources (`GET /api/v1/cap/feeds` needs `cap.feed.read`, `POST /api/v1/cap/feeds`, `PATCH /api/v1/cap/feeds/{id}`, permission `cap.feed.manage`; `DELETE /api/v1/cap/feeds/{id}` needs `cap.feed.delete`, split in #3424) accept only an https URL on port 443 (an explicit `:443` is fine) with a host and no credentials, and no literal private or local host. `PATCH` checks the URL only when it changes. A feed saved on plain http earlier is flagged (`insecure_since`, `grace_ends_at`, `grace_expired` on `CapFeedImportPublic`), keeps being fetched for 14 days from the flag, then is skipped (`last_error` `plain http no longer allowed`) and not deleted. The check runs at save and does no DNS lookup. A refused URL is a 422 with one generic message that does not name the host. A feed's `last_error` is a generic class message (`host refused`, `could not fetch` or `ingest failed`); the detail is in the server log.
-`PATCH /api/v1/cap/settings` accepts `web` only as one https address and `contact` only as plain text (no control characters, line breaks or angle brackets); other values are a 422. Settings changes are recorded in the CAP audit trail as changed field names with old and new values, except `signing_certificate_ref`, which is masked.
+`PATCH /api/v1/cap/settings` accepts `sender` only within the CAP character rules (no spaces, commas, `<` or `&`), `web` only as one https address and `contact` only as plain text (no control characters, line breaks or angle brackets); other values are a 422. Settings changes are recorded in the CAP audit trail as changed field names with old and new values, except `signing_certificate_ref`, which is masked.
 
 An import (`POST /api/v1/cap/alerts/import`, feeds too) is refused only when it is malformed XML or contains a DTD (400). Any other problem is stored: `schema_conformant: false`, with every problem in `schema_error`. An import changed to be storable is flagged the same way and lists each change. `import_source` is `feed` or `manual`. Publishing an imported alert, normally or in an emergency, needs `confirm_imported: true` in the request body (409 without it). Save-time checks (422, naming the value): a `responseType` outside the nine CAP values, a `language` that is not an xs:language tag, a `web` address with spaces, quotes or angle brackets, a character XML cannot carry (vertical tab and form feed become newlines), and a non-finite altitude, ceiling or coordinate. The import body is capped at 5 MB.
 
@@ -2487,6 +2493,10 @@ department; transfers and supervisors across organisations are rejected.
 `approval_authority` (the `can_approve_*` flags) was removed from `UserProfilePublic` and from the body of `PATCH /api/v1/hr/employment/{user_id}`, in #3257 (the table is dropped later) (deprecated in #3244; no approval ever read it).
 
 Since #3424 (D3, D4) a department transfer on that route also needs `hr.employment.transfer` (at the destination too), a status change or end-date change needs `hr.employment.end`, and `PATCH /api/v1/hr/rosters/periods/{period_id}/publish` and `/close` need `roster.period.publish` and `roster.period.close` (a grid import with `publish: true` needs `roster.period.publish` before anything is written); each is held with the broad key by every default role and copied to existing roles by migration `hremploymentrostersplits20261217`.
+
+`PATCH /api/v1/hr/employment/{user_id}` answers with the employment record (`EmploymentRecordPublic`), the same body as `GET` and `POST` on that path. Until 22 December 2026 it answered with `UserProfilePublic`; no client read it.
+
+Since #3424 the lists every organisation shares have their own keys instead of `roster.manage`: `roster.shift_types.manage` for `POST /api/v1/hr/rosters/shifts` and `PATCH /api/v1/hr/rosters/shifts/{code}`, `roster.holidays.manage` for adding, loading and editing public holidays, and `roster.holidays.remove` for removing one. As before, only a role held without a scope counts (`global_permission_keys` in effective access). `GET /api/v1/hr/rosters/shifts?include_inactive=true` accepts `roster.manage` or `roster.shift_types.manage`. Migration `rostersharedkeys20270113` copies the three keys to every role holding `roster.manage`, with one `MIGRATION_GRANT` audit row per role and key, except `department-manager` and `department-assistant-manager`, which could never change these lists. A role given `roster.manage` after this release does not get them with it.
 
 Since #3424 the clock point routes (`/api/v1/hr/attendance/clock-sites*`) also need `attendance.sites.manage` and the terminal routes (`/api/v1/hr/attendance/terminal-*`: device mappings, import, reprocess, punch list) also need `attendance.terminals.manage`, each in addition to `roster.manage` over the department. Every default role holding `roster.manage` holds both, and migration `attendancekeysplits20270103` copies them to existing roles with one `MIGRATION_GRANT` audit row per role and key.
 
@@ -2845,13 +2855,16 @@ earlier issues as Morning / Midday / Evening tabs beside the newest.
 ### Public current conditions
 
 `GET /api/v1/eregister/public/current` is anonymous and `no-store`. It returns the
-newest SYNOP for MBIA (station 78958) that is not rejected or superseded (by state
-or by a newer row's `supersedes_id`) and is not timed more than 15 minutes ahead,
+newest SYNOP for MBIA (station 78958) that is accepted (an hour the hourly-sheet
+importer made stays public as a draft; a correction that is not accepted yet leaves
+the approved version public; a keyed draft is never public) and is not timed more
+than 15 minutes ahead and not older than 7 days,
 decoded into public units: temperature/dew point (°C), relative humidity (Magnus),
 wind (compass, kt, mph; `wind_calm`), MSL pressure (hPa) with 3-hour trend,
 precipitation with its period (trace flagged), 24-hour rainfall, plain-English
-present weather and cloud cover. `status` is `provisional` until the reading is
-`accepted` (`historical` for an imported archive record), following real-time practice; weather.gd labels it so. Staff fields
+present weather and cloud cover. `status` is `accepted` for an approved hour,
+`provisional` only for an imported hour not yet accepted, and `historical` for an
+imported archive record; weather.gd labels it so. Staff fields
 (actor, QC notes, raw TAC, WIS2 data) never leave `src/eregister/public.py`. No
 reading returns `{"observation": null}`; an unavailable register returns 503.
 
@@ -2881,8 +2894,8 @@ the period and `incomplete` lists the variables withheld (`rain`, `tx`, `tn`, `t
 The current, unfinished year therefore reads incomplete, not low. This changed the
 first six indices too (TXx, TNn, Rx1day, R10mm, CDD, CWD): a sparse month or year that
 used to publish a value now returns `null` with the variable in `incomplete`.
-`provisional` is true unless every contributing
-reading is `accepted` or `historical`; `climate` is `null` with no readings for the
+`provisional` is true while a contributing
+imported hour is not yet `accepted`; a keyed draft and a correction not yet accepted do not count (#3041); `climate` is `null` with no readings for the
 year. `years` (added for the yearly chart) lists every year with readings, oldest
 first, as `{year, annual, provisional, to_date}` under the same rules, whichever
 `year` was asked for; `to_date` (also on `climate`) is true until the year is over.
@@ -2895,13 +2908,13 @@ Readings dated before 1900 are not read. No 1991-2020 baseline or percentile ind
 `GET /api/v1/eregister/public/month-summary[?month=YYYY-MM]` is anonymous, rate
 limited (60/minute per IP) and cached (`public, max-age=300,
 stale-while-revalidate=600`; 503 is `no-store`). It aggregates, in SQL, the same
-non-rejected, non-superseded MBIA SYNOPs as `/public/current` for one UTC month
+MBIA SYNOPs that `/public/current` may show (accepted, plus imported hours not yet accepted, and archive hours) for one UTC month, with no 7-day limit
 (default: the current month to date; future months are empty). Rainfall is the sum
 of one daily total per UTC date, taken from the 24-hour rainfall group (RRR, trace
 990 counts as 0 mm); a rain day is a daily total of at least 0.2 mm (WMO-No. 100,
 `rain_day_threshold_mm`). Temperature extremes are the highest/lowest of the
 section 3 maximum/minimum groups and decimal air temperatures, with the time of
-each. `provisional` is true unless every contributing reading is `accepted`.
+each. `provisional` is true while an imported hour in the month is not `accepted`.
 Climpact figures (owner, 1 Nov 2026) come from the same daily totals:
 `heavy_rain_days` counts totals of at least 10 mm (R10mm,
 `heavy_rain_threshold_mm`); `longest_dry_spell_days` with its
@@ -3010,8 +3023,8 @@ The endpoint and GMS request use no-store. Database/validation failures return
 not No active warnings. GMS validates the generated Kubb contract. Existing
 `/api/cap/latest-active` consumers are unchanged. Publishing an Update retires
 only the local messages it validly references. Cancelling publishes a distinct
-CAP Cancel message that references the original and requires a reason in its
-`note`; it preserves the original message identity and XML snapshot. The past endpoint also includes messages
+CAP Cancel message that references the original first and then every earlier
+unexpired message of the warning (#913), and requires a reason in its `note`; it preserves the original message identity and XML snapshot. The past endpoint also includes messages
 whose information blocks have naturally expired, while replacement links keep
 superseded messages out of GMS's Ended list. No database migration.
 
@@ -3106,7 +3119,7 @@ Recording and reading the register (`POST` and `GET
 /api/v1/eregister/observations`, `GET .../{id}/sends`) need one of
 `eregister.observe` (role `eregister-observer`), `eregister.qc` or
 `eregister.send`; anyone else gets `403`. A saved SYNOP shows on the public
-weather site as provisional, so a signed-in account alone is not enough.
+weather site only once it is accepted, so a signed-in account alone is not enough.
 
 _Action keys (#3424, migration `eregistersplits20261212`)._ Each action has its own
 key and no longer accepts the broad one: accept, reject, reopen, review and correct
@@ -3212,6 +3225,9 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   section 3) and the instrument chart time marks `time_mark_anemograph`,
   `time_mark_barograph`, `time_mark_rain_recorder` and
   `time_mark_thermohygrograph` (free text, not observation values).
+- _Empty values._ At every hour an empty visibility, total cloud, wind, air
+  temperature, wet bulb or pressure gets a note (`missing_value`, a warning). A slash
+  means not observed and gets none.
 
 #### eRegister send actions
 
@@ -3493,7 +3509,10 @@ confirmation of all personnel entries and operational answers. This report does
 not create or approve the employee's attendance record.
 
 Staffing also returns the linked actual attendance ID, arrival/departure and
-workflow review status. M/E coverage references the same D attendance. These
+workflow review status, to readers of the department's attendance
+(`timesheet.read.department` over it) and to each person for their own shift;
+for anyone else who files the report these four fields are null and they write down
+what they observed. M/E coverage references the same D attendance. Where shown, the
 times prefill report observations in Grenada local time; the reporter still
 confirms personnel status. Report edits never change actual attendance. The
 staffing feed omits employee attendance notes and correction reasons.
@@ -3599,7 +3618,7 @@ as a new application. Issuance does not rewrite the original signed evidence.
 
 Roster writes and CSV/grid imports enforce the filing department scope and employee membership. They preserve assignment IDs and protect actual attendance and legacy recorded/submitted/approved timesheets. Catalogue and assignment locks serialize timing edits with first punches. Attendance history reads use the recorded filing department after transfers; unchanged terminal reviews reopen as a fresh cycle, retaining prior steps. Generic workflow submission cannot bypass the attendance submit route.
 
-Signed document history also uses the original filing department after an employee transfer. Department read/manage grants do not expose the former department's documents to the new department; SELF-only and expired grants cannot read another employee's history. Existing owner and named counterpart access remains available.
+Signed document history also uses the original filing department after an employee transfer. Department read/manage grants do not expose the former department's documents to the new department; SELF-only and expired grants cannot read another employee's history. Existing owner access remains available. The colleague of a shift exchange reads the signed copies that name them, whoever a later version names.
 
 ### Explicit CMS access
 

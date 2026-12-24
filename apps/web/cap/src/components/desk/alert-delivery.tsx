@@ -7,7 +7,7 @@ import { RetryDeliveryButton } from "@/components/desk/retry-delivery-button";
 
 type Reach = Pick<
   CapAlertPublic,
-  "lifecycle_state" | "msg_type" | "scope" | "status"
+  "info" | "lifecycle_state" | "msg_type" | "scope" | "status"
 >;
 
 export interface AlertDeliveryProps {
@@ -34,19 +34,28 @@ const STATUS_WORDS: Record<CapDeliveryChannelPublic["status"], string> = {
   succeeded: "Delivered",
 };
 
+/** A part without an expiry stays in effect; the API ends a warning later, in a sweep. */
+function inEffect(alert: Reach): boolean {
+  const now = Date.now();
+  return (alert.info ?? []).some(
+    (part) => !part.expires || Date.parse(part.expires) > now
+  );
+}
+
 /**
  * The API marks the public feed "succeeded" once any warning is published. The
- * CAP feeds carry Actual only; of the rest, the weather website shows a public
+ * feeds carry only scope Public, and the CAP feeds Actual only; of the rest, the weather website shows a public
  * Exercise or Test while it is published, labelled as such
  * (`WARNINGS_FEED_STATUSES` in src/cap/public_queries.py).
  */
-function drillFeedWords(alert: Reach): string {
+function publicFeedWords(alert: Reach): string {
+  if (alert.scope !== "Public") return "Not published to the public";
+  if (alert.status === "Actual") return STATUS_WORDS.succeeded;
   const listed =
-    alert.scope === "Public" &&
     (alert.status === "Exercise" || alert.status === "Test") &&
     (alert.msg_type === "Alert" || alert.msg_type === "Update");
   if (!listed) return "Not on the website";
-  return alert.lifecycle_state === "PUBLISHED"
+  return alert.lifecycle_state === "PUBLISHED" && inEffect(alert)
     ? "On the website, marked as a drill"
     : "No longer on the website";
 }
@@ -57,9 +66,8 @@ function statusWords(
 ): string {
   return channel.key === "public_feed" &&
     channel.status === "succeeded" &&
-    alert &&
-    alert.status !== "Actual"
-    ? drillFeedWords(alert)
+    alert
+    ? publicFeedWords(alert)
     : STATUS_WORDS[channel.status];
 }
 

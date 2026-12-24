@@ -11,12 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import outbox
 from src.auth import apps
 from src.auth.config import auth_settings
-from src.auth.models import User
+from src.auth.models import RoleAssignmentScope, User
 from src.notifications import service as notification_service
 from src.notifications.models import (
     Notification,
     NotificationDelivery,
     NotificationPreference,
+    NotificationSetting,
 )
 from src.opslog import category_follow, outbox_handlers
 from src.opslog.messages import CATEGORY_ENTRY_TOPIC
@@ -26,6 +27,8 @@ from src.organisations.models import (
     OrganisationStatus,
     PlatformOrganisation,
 )
+from src.staff.models import Organisation
+from tests.factories import assign_role, make_role_with_permission
 from tests.opslog.test_opslog_outbox import _send
 from tests.opslog.test_opslog_routes import API, World, _entry, _grant, _log, _world
 
@@ -201,6 +204,35 @@ async def test_the_author_is_not_told(
     await _write(async_client, world, log_id, category, author=world.writer)
     await _drain(db_async)
     assert await _notes(db_async, world) == []
+
+
+async def test_the_author_is_not_told_through_a_role_of_the_settings(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, log_id, category = await _setup(async_client, db_async)
+    db_async.add(Organisation(id=world.org_id, code=world.org_id, name="Airport"))
+    await db_async.flush()
+    role, _ = await make_role_with_permission(db_async)
+    for user in (world.owner, world.plain):
+        await assign_role(
+            db_async,
+            user=user,
+            role=role,
+            scope=RoleAssignmentScope.ALL,
+            organisation_id=world.org_id,
+        )
+    db_async.add(
+        NotificationSetting(
+            organisation_id=world.org_id,
+            event_key=CATEGORY_ENTRY_TOPIC,
+            recipient_roles=[role.name],
+        )
+    )
+    await db_async.commit()
+    await _write(async_client, world, log_id, category, author=world.owner)
+    await _drain(db_async)
+    told = {note.recipient_user_id for note in await _notes(db_async, world)}
+    assert told == {world.writer.id, world.plain.id}
 
 
 async def test_a_follower_without_the_read_key_is_not_told(

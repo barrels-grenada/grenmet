@@ -33,6 +33,7 @@ export const DRAFT_COOKIES = [0, 1, 2].map(
 export const DRAFT_MAX_AGE = 300;
 /** Which page holds a draft, on "/" so that sign-out can clear it. */
 export const DRAFT_PATH_COOKIE = `${DRAFT_COOKIES_SECURE ? "__Host-" : ""}ops_draft_at`;
+export const SIGNED_OUT_REASON = "Your session ended. Sign in again.";
 /**
  * The only sentences a kept reason may be. A cookie value is never shown as
  * written: anything else is dropped, and the page says its own words.
@@ -49,7 +50,7 @@ export const DRAFT_REASONS: readonly string[] = [
   "Not a real date",
   "Your role does not allow this. Ask an administrator for access.",
   "Organisation not found.",
-  "Your session ended. Sign in again.",
+  SIGNED_OUT_REASON,
 ];
 /** The only typed fields worth keeping; anything else posted is dropped. */
 const KEPT = ["from", "to", "note"];
@@ -122,11 +123,9 @@ function isFresh(at: unknown): boolean {
   return typeof at === "number" && Date.now() - at <= DRAFT_MAX_AGE * 1000;
 }
 
-/** The kept draft, only for the person who typed it and what it was about. */
-export function draftFor(
-  read: (name: string) => string | undefined,
-  { about, by }: { about: string; by: string }
-): Draft | null {
+type ReadCookie = (name: string) => string | undefined;
+
+function readDraft(read: ReadCookie, by: string): Draft | null {
   const text = unseal(DRAFT_COOKIES.map((name) => read(name) ?? "").join(""));
   if (!text) return null;
   try {
@@ -136,7 +135,7 @@ export function draftFor(
     ) as Signed;
     return isFresh(at) &&
       value.by === by &&
-      value.about === about &&
+      typeof value.about === "string" &&
       typeof value.reason === "string" &&
       isFields(value.fields)
       ? {
@@ -147,4 +146,19 @@ export function draftFor(
   } catch {
     return null;
   }
+}
+
+/** Sign-in returns to a path without the log picker query. */
+export function draftLogAfterSignIn(read: ReadCookie, by: string) {
+  const draft = readDraft(read, by);
+  return draft?.reason === SIGNED_OUT_REASON ? draft.about : undefined;
+}
+
+/** The kept draft, only for the person who typed it and what it was about. */
+export function draftFor(
+  read: ReadCookie,
+  { about, by }: { about: string; by: string }
+): Draft | null {
+  const draft = readDraft(read, by);
+  return draft?.about === about ? draft : null;
 }

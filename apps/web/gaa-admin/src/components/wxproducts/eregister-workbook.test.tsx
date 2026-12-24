@@ -13,6 +13,7 @@ function renderWorkbook(
     onSaveStationSettings?: ComponentProps<
       typeof ERegisterWorkbook
     >["onSaveStationSettings"];
+    onSubmit?: () => void;
     onValueChange?: (key: string, value: string) => void;
     expectedMetar?: string | null;
     stationSettings?: StationSettings | null;
@@ -27,7 +28,7 @@ function renderWorkbook(
       observedAt="2026-07-07T23:00"
       onBack={vi.fn()}
       onSaveStationSettings={extra.onSaveStationSettings}
-      onSubmit={vi.fn()}
+      onSubmit={extra.onSubmit ?? vi.fn()}
       onValidate={vi.fn()}
       onValidationIssuesChange={vi.fn()}
       onValidationStateChange={vi.fn()}
@@ -197,6 +198,19 @@ it("saves the four station amounts, leaving a blank box empty", async () => {
   await waitFor(() =>
     expect(screen.getByText("Station settings saved.")).toBeTruthy()
   );
+});
+
+it("saves the station amounts without saving the observation as a draft", async () => {
+  const onSave = vi.fn().mockResolvedValue("saved");
+  const onSubmit = vi.fn();
+  renderWorkbook([], {
+    onSaveStationSettings: onSave,
+    onSubmit,
+    stationSettings: STATION_78958,
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  expect(onSubmit).not.toHaveBeenCalled();
 });
 
 it("refuses an amount that is not a number and says who may change them", async () => {

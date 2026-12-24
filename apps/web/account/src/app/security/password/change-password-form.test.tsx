@@ -64,6 +64,127 @@ describe("ChangePasswordForm", () => {
     );
   });
 
+  it("confirm gate reports a rejected replay to the caller", async () => {
+    vi.mocked(changeAccountPassword)
+      .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(confirmItsYouAction).mockResolvedValueOnce({ ok: true });
+    render(<ChangePasswordForm twoStep={false} />);
+    fill("New password", "new-password-4567");
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+    await screen.findByRole("region", { name: "Confirm it's you" });
+    fill("Account password", "old-password-123");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Password change failed. Try again."
+    );
+    expect(changeAccountPassword).toHaveBeenCalledTimes(2);
+    expect(
+      screen.queryByRole("region", { name: "Confirm it's you" })
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Change password" })
+    ).toBeEnabled();
+  });
+
+  it("sends the password that the field shows when Confirm it's you is accepted", async () => {
+    vi.mocked(changeAccountPassword)
+      .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
+      .mockResolvedValueOnce({ status: "ok", value: {} } as never);
+    vi.mocked(confirmItsYouAction).mockResolvedValue({ ok: true });
+    render(<ChangePasswordForm twoStep={false} />);
+    fill("New password", "new-password-4567");
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await screen.findByRole("region", { name: "Confirm it's you" });
+    expect(
+      screen.getByRole("button", { name: "Change password" })
+    ).toBeDisabled();
+    fill("New password", "another-password-89");
+    fill("Account password", "old-password-123");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    expect(await screen.findByText("Password changed")).toBeVisible();
+    expect(changeAccountPassword).toHaveBeenLastCalledWith(
+      "another-password-89"
+    );
+  });
+
+  it("takes the password when the confirmation is sent and locks the field until the answer", async () => {
+    let accept: (result: { ok: true }) => void = () => undefined;
+    vi.mocked(changeAccountPassword)
+      .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
+      .mockResolvedValueOnce({ status: "ok", value: {} } as never);
+    vi.mocked(confirmItsYouAction).mockReturnValueOnce(
+      new Promise((resolve) => {
+        accept = resolve;
+      })
+    );
+    render(<ChangePasswordForm twoStep={false} />);
+    fill("New password", "new-password-4567");
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await screen.findByRole("region", { name: "Confirm it's you" });
+    expect(screen.getByLabelText("New password")).not.toHaveAttribute(
+      "readonly"
+    );
+    fill("Account password", "old-password-123");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    expect(screen.getByLabelText("New password")).toHaveAttribute("readonly");
+    fill("New password", "half");
+    accept({ ok: true });
+    expect(await screen.findByText("Password changed")).toBeVisible();
+    expect(changeAccountPassword).toHaveBeenLastCalledWith("new-password-4567");
+  });
+
+  it("unlocks the field when the confirmation is refused", async () => {
+    vi.mocked(changeAccountPassword).mockResolvedValueOnce({
+      status: "confirm",
+      message: "Confirm first.",
+    });
+    let refuse: (result: { ok: false; message: string }) => void = () =>
+      undefined;
+    vi.mocked(confirmItsYouAction).mockReturnValueOnce(
+      new Promise((resolve) => {
+        refuse = resolve;
+      })
+    );
+    render(<ChangePasswordForm twoStep={false} />);
+    fill("New password", "new-password-4567");
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await screen.findByRole("region", { name: "Confirm it's you" });
+    fill("Account password", "old-password-123");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    expect(screen.getByLabelText("New password")).toHaveAttribute("readonly");
+    refuse({ ok: false, message: "Not accepted." });
+    expect(await screen.findByText("Not accepted.")).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByLabelText("New password")).not.toHaveAttribute(
+        "readonly"
+      )
+    );
+    expect(changeAccountPassword).toHaveBeenCalledOnce();
+  });
+
+  it("sends no confirmation while the new password fails the form's check", async () => {
+    vi.mocked(changeAccountPassword).mockResolvedValueOnce({
+      status: "confirm",
+      message: "Confirm first.",
+    });
+    render(<ChangePasswordForm twoStep={false} />);
+    fill("New password", "new-password-4567");
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await screen.findByRole("region", { name: "Confirm it's you" });
+    // jsdom knows no minimum length; an empty required field fails the same check.
+    fill("New password", "");
+    fill("Account password", "old-password-123");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    expect(confirmItsYouAction).not.toHaveBeenCalled();
+    expect(changeAccountPassword).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole("button", { name: "Confirm it's you" })
+    ).toBeEnabled();
+  });
+
   it("shows the refusal and does not claim success", async () => {
     vi.mocked(changeAccountPassword).mockResolvedValue({
       status: "error",

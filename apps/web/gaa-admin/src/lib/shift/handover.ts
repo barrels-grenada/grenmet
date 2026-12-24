@@ -67,7 +67,7 @@ export const HEADINGS: readonly {
     key: "actions",
     title: "Work left",
   },
-  { hint: "Anything else.", key: "other", title: "Anything else" },
+  { hint: "What does not fit above.", key: "other", title: "Anything else" },
 ];
 
 const HOUR = 3_600_000;
@@ -77,7 +77,10 @@ const MAX_TEXT = 500;
 const RECENT = 12 * HOUR;
 
 export interface HandoverSources {
-  aerodromeWarnings: Reading<Pick<WarningPublic, "text" | "valid_to">[]>;
+  /** Issued here: in force, still to begin, or just ended. */
+  aerodromeWarnings: Reading<
+    Pick<WarningPublic, "text" | "valid_from" | "valid_to">[]
+  >;
   /** The public warnings, as sentences. */
   alerts: Reading<string[]>;
   metar: Reading<{ observedAt: string; raw: string } | null>;
@@ -186,13 +189,23 @@ export function handoverLines(
     );
   }
   if (aerodromeWarnings.ok) {
+    const open = aerodromeWarnings.data.filter(
+      (warning) => Date.parse(warning.valid_to) > now.getTime()
+    );
+    const texts = open.map((warning) =>
+      Date.parse(warning.valid_from) > now.getTime()
+        ? `Starts at ${grenadaClock(new Date(warning.valid_from))}: ${warning.text}`
+        : `In force: ${warning.text}`
+    );
+    // Not "none in force": one can be issued outside this system.
+    if (texts.length === 0) texts.push("No aerodrome warning recorded here");
     lines.push(
-      ...aerodromeWarnings.data.map(
-        (warning): HandoverLine => ({
+      ...texts.map(
+        (text): HandoverLine => ({
           as_of: at,
           heading: "aviation",
           source: "Aviation warnings",
-          text: `In force: ${warning.text}`,
+          text,
         })
       )
     );
@@ -201,6 +214,14 @@ export function handoverLines(
     // An unreadable source has one line of its own below.
     if (duty.type === "observation" || duty.state === "unknown") continue;
     lines.push(dutyLine(headingOf(duty), duty, at));
+  }
+  // While TAFs are issued elsewhere, a refusal is normal and each TAF says so.
+  if (duties.some((duty) => duty.type === "taf" && duty.state === "unknown")) {
+    lines.push({
+      heading: "aviation",
+      source: "Not filled in",
+      text: "The TAFs could not be read.",
+    });
   }
   lines.push(...observationLine(duties, at), ...unread(sources));
   return lines.map((line) => ({
@@ -220,9 +241,9 @@ export function standing(rows: readonly HandoverPublic[]): HandoverPublic[] {
 }
 
 /**
- * The shifts that still need a handover, the one that ends first on top: while
- * two overlap, the outgoing one hands over. A shift before the last one handed
- * over stays without: its news would come after what followed it.
+ * The shifts that still need a handover, the one that ends nearest to now on
+ * top: while two overlap, the outgoing one hands over. A shift before the last
+ * one handed over stays without: its news would come after what followed it.
  */
 export function shiftsToHandOver(
   shifts: readonly ShiftWindow[],
@@ -238,7 +259,11 @@ export function shiftsToHandOver(
         shift.start.getTime() > last &&
         now.getTime() - shift.end.getTime() < RECENT
     )
-    .sort((a, b) => a.end.getTime() - b.end.getTime());
+    .sort(
+      (a, b) =>
+        Math.abs(a.end.getTime() - now.getTime()) -
+        Math.abs(b.end.getTime() - now.getTime())
+    );
 }
 
 /** The faults and actions that the next handover has to answer for. */

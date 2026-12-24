@@ -8,13 +8,13 @@ accepted; the API never edits or deletes one.
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations import grants
 from src.organisations.dependencies import OrgContext, require_org_permission
-from src.pagination import PaginationDep
+from src.pagination import MAX_PAGE, PaginationParams
 
 from . import service_handover as service
 from .schemas_handover import (
@@ -67,20 +67,24 @@ async def create_handover(
     responses=READ_ERRORS,
 )
 async def list_handovers(
-    *, session: SessionDep, org: Reader, pagination: PaginationDep
+    *,
+    session: SessionDep,
+    org: Reader,
+    page: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 1,
+    # Below the usual limit: one handover can be long.
+    size: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> Any:
     rows, count = await service.list_handovers(
         session,
         organisation_id=org.organisation_id,
         reader_id=org.user.id,
-        pagination=pagination,
+        pagination=PaginationParams(page=page, size=size),
     )
-    size = pagination.size
     held = await grants.effective_keys(session, membership=org.membership)
     return HandoverPage(
         data=rows,
         count=count,
-        page=pagination.page,
+        page=page,
         size=size,
         total_pages=(count + size - 1) // size if count > 0 else 1,
         can_write=WRITE_KEY in held,

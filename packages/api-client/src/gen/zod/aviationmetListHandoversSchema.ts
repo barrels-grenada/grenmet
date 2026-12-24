@@ -10,7 +10,6 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 /**
  * Page
- * Page number (1-indexed)
  */
 export const aviationmetListHandoversQueryPageSchema = z
   .int()
@@ -21,14 +20,13 @@ export const aviationmetListHandoversQueryPageSchema = z
 
 /**
  * Size
- * Items per page
  */
 export const aviationmetListHandoversQuerySizeSchema = z
   .int()
   .min(1)
-  .max(1000)
+  .max(50)
   .optional()
-  .default(100);
+  .default(20);
 
 /**
  * X-Barrels-Organisation

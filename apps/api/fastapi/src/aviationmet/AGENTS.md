@@ -76,7 +76,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   purpose: the Met Office shares its organisation with the airport's log readers. An
   organisation's handovers form one line under one advisory lock: a new one names the newest
   it saw (`previous_id`, else 409) and answers for every item open there (else 422), so no
-  fault gets lost. A correction is a new row (`corrects_id`) and is accepted again. Someone
+  fault gets lost. A correction is a new row (`corrects_id`), by the same writer, and is accepted again. Someone
   else than the writer accepts, once. `lines` are what the web app filled in, as the signer
   saw them; the API does not check them against the records. The facts have no end date; the
   trigger refuses every UPDATE and DELETE except emptying who signed after `names_until`

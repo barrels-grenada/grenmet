@@ -131853,11 +131853,9 @@
               "type": "integer",
               "maximum": 1000000,
               "minimum": 1,
-              "description": "Page number (1-indexed)",
               "default": 1,
               "title": "Page"
-            },
-            "description": "Page number (1-indexed)"
+            }
           },
           {
             "name": "size",
@@ -131865,13 +131863,11 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "maximum": 1000,
+              "maximum": 50,
               "minimum": 1,
-              "description": "Items per page",
-              "default": 100,
+              "default": 20,
               "title": "Size"
-            },
-            "description": "Items per page"
+            }
           },
           {
             "name": "X-Barrels-Organisation",

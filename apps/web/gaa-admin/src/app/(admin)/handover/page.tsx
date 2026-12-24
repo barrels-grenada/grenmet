@@ -42,6 +42,13 @@ export const metadata: Metadata = {
   description: "What one Met Office shift tells the next.",
 };
 
+interface Search {
+  /** "1" to correct the newest handover. */
+  correct?: string | string[];
+  /** The start of the shift to hand over, instead of the one that ends now. */
+  shift?: string | string[];
+}
+
 /** The public warnings as sentences: headline, level and what is to come. */
 async function readAlerts(now: Date): Promise<Reading<string[]>> {
   const alerts = await loadAlerts();
@@ -97,6 +104,7 @@ async function formOf(
     return {
       carried: carriedItems(newest, true),
       correction: true,
+      filledAt: null,
       lines: newest.lines,
       notes: newest.notes,
       previousId: newest.id,
@@ -112,6 +120,7 @@ async function formOf(
   return {
     carried: carriedItems(newest, false),
     correction: false,
+    filledAt: now.toISOString(),
     lines: await fillIn(shift, now),
     notes: [],
     previousId: newest?.id ?? null,
@@ -152,7 +161,7 @@ function NewestPanel({
             Correct this handover
           </Button>
         ) : null}
-        {canWrite && waiting && !newest.created_by_me ? (
+        {mayAccept(newest, canWrite) ? (
           <AcceptForm handoverId={newest.id} key={newest.id} />
         ) : null}
       </div>
@@ -160,7 +169,20 @@ function NewestPanel({
   );
 }
 
-function Earlier({ rows }: { rows: readonly HandoverPublic[] }) {
+/** Whether this person may sign as the one who takes over. */
+const mayAccept = (row: HandoverPublic, canWrite: boolean): boolean =>
+  canWrite &&
+  row.accepted_at === null &&
+  row.corrected_by_id === null &&
+  !row.created_by_me;
+
+function Earlier({
+  canWrite,
+  rows,
+}: {
+  canWrite: boolean;
+  rows: readonly HandoverPublic[];
+}) {
   if (rows.length === 0) return null;
   return (
     <Panel description="The last week, newest first." title="Earlier handovers">
@@ -177,6 +199,9 @@ function Earlier({ rows }: { rows: readonly HandoverPublic[] }) {
               </summary>
               <div className="pt-3">
                 <HandoverView handover={row} />
+                {mayAccept(row, canWrite) ? (
+                  <AcceptForm handoverId={row.id} />
+                ) : null}
               </div>
             </details>
           </li>
@@ -186,18 +211,42 @@ function Earlier({ rows }: { rows: readonly HandoverPublic[] }) {
   );
 }
 
-async function handoverPanels(page: HandoverPage, correct: boolean) {
+/** The other shifts that still have no handover, for a writer who means one. */
+function OtherShifts({ shifts }: { shifts: readonly ShiftWindow[] }) {
+  if (shifts.length === 0) return null;
+  return (
+    <p className="text-muted-foreground mb-4 text-sm">
+      Another shift?{" "}
+      {shifts.map((shift) => (
+        <Link
+          className="text-foreground mr-3 underline underline-offset-4"
+          href={`/handover?shift=${encodeURIComponent(shift.start.toISOString())}`}
+          key={shift.start.toISOString()}
+        >
+          {shift.title}, {when(shift.start.toISOString())}
+        </Link>
+      ))}
+    </p>
+  );
+}
+
+async function handoverPanels(
+  page: HandoverPage,
+  { correct, shift: chosen }: Search
+) {
   const now = new Date();
   const catalogue = await loadShiftCatalogue();
-  const { hours } = shiftHours(catalogue.ok ? catalogue.data : []);
+  const { complete, hours } = shiftHours(catalogue.ok ? catalogue.data : []);
   const { current, previous } = shiftsAround(now, hours);
   const newest = page.data[0] ?? null;
-  const [next] = shiftsToHandOver(
+  const open = shiftsToHandOver(
     previous ? [...current, previous] : current,
     page.data,
     now
   );
-  const correcting = correct && newest?.created_by_me === true;
+  const next =
+    open.find((shift) => shift.start.toISOString() === chosen) ?? open[0];
+  const correcting = correct === "1" && newest?.created_by_me === true;
   const form = page.can_write
     ? await formOf(newest, correcting, next, now)
     : null;
@@ -211,16 +260,25 @@ async function handoverPanels(page: HandoverPage, correct: boolean) {
           description="For the person who is leaving. Filled in from the saved records; add what the next shift needs to know."
           title={`${form.correction ? "Correct" : "Hand over"}: ${heading(form.shift.title, form.shift.from, form.shift.to)}`}
         >
+          {complete || form.correction ? null : (
+            <p className="text-muted-foreground mb-4 text-sm">
+              The roster's shift list could not be used, so the usual shift
+              hours are shown.
+            </p>
+          )}
+          {form.correction ? null : (
+            <OtherShifts shifts={open.filter((shift) => shift !== next)} />
+          )}
           <HandoverForm
             {...form}
-            key={`${form.previousId}-${form.shift.from}-${form.correction}`}
+            key={`${form.shift.from}-${form.correction}`}
           />
         </Panel>
       ) : null}
       {newest || form ? null : (
         <PanelEmpty>No shift handover has been written yet.</PanelEmpty>
       )}
-      <Earlier rows={page.data.slice(1)} />
+      <Earlier canWrite={page.can_write} rows={page.data.slice(1)} />
     </>
   );
 }
@@ -228,9 +286,9 @@ async function handoverPanels(page: HandoverPage, correct: boolean) {
 export default async function ShiftHandoverPage({
   searchParams,
 }: {
-  searchParams: Promise<{ correct?: string | string[] }>;
+  searchParams: Promise<Search>;
 }) {
-  const [{ correct }, handovers] = await Promise.all([
+  const [search, handovers] = await Promise.all([
     searchParams,
     loadHandovers(),
   ]);
@@ -241,7 +299,7 @@ export default async function ShiftHandoverPage({
         title="Shift handover"
       />
       {handovers.ok ? (
-        await handoverPanels(handovers.data, correct === "1")
+        await handoverPanels(handovers.data, search)
       ) : (
         <PanelUnavailable message={handovers.message} />
       )}

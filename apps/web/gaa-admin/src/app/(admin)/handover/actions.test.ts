@@ -1,0 +1,89 @@
+import { beforeEach, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  accept: vi.fn(),
+  create: vi.fn(),
+  organisation: vi.fn(),
+  report: vi.fn(),
+  revalidate: vi.fn(),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
+vi.mock("@/lib/report-error", () => ({ reportError: mocks.report }));
+vi.mock("@barrelsgd/api-client", async (original) => ({
+  ...(await original<typeof import("@barrelsgd/api-client")>()),
+  aviationmetAcceptHandover: mocks.accept,
+  aviationmetCreateHandover: mocks.create,
+}));
+vi.mock("../_components/home-loaders", () => ({
+  signedInClient: async () => ({}),
+}));
+vi.mock("../_components/shift-loaders", () => ({
+  loadOrganisation: mocks.organisation,
+}));
+
+import { acceptHandover, writeHandover } from "./actions";
+import { NO_ANSWER } from "./no-answer";
+
+const DRAFT = {
+  period_from: "2026-12-24T09:30:00Z",
+  period_to: "2026-12-24T18:00:00Z",
+  previous_id: null,
+  shift_code: "M",
+  shift_title: "Morning shift",
+};
+const refused = (status: number, detail: unknown) => ({
+  error: { detail },
+  response: { status },
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.organisation.mockResolvedValue({ data: "org_1", ok: true });
+});
+
+it("sends a handover for the person's organisation", async () => {
+  mocks.create.mockResolvedValue({ data: { id: "avh_1" } });
+  expect(await writeHandover(DRAFT)).toEqual({ ok: true });
+  expect(mocks.create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      body: expect.objectContaining(DRAFT),
+      headers: { "X-Barrels-Organisation": "org_1" },
+    })
+  );
+  expect(mocks.revalidate).toHaveBeenCalledWith("/handover");
+});
+
+it("sends nothing that the API would refuse to read", async () => {
+  const answer = await writeHandover({ ...DRAFT, shift_code: "" });
+  expect(answer).toHaveProperty("error");
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
+it("tells an account that could not be checked from one without the right", async () => {
+  mocks.organisation.mockResolvedValue({ message: "no", ok: false });
+  expect(await acceptHandover("avh_1", "")).toEqual({
+    error: expect.stringContaining("Nothing was sent"),
+  });
+  mocks.organisation.mockResolvedValue({ data: null, ok: true });
+  expect(await acceptHandover("avh_1", "")).toEqual({
+    error: "Your account cannot write a shift handover.",
+  });
+  expect(mocks.accept).not.toHaveBeenCalled();
+});
+
+it("gives the API's reason, and says so when there was no answer", async () => {
+  mocks.accept.mockResolvedValue(refused(409, "Already accepted."));
+  expect(await acceptHandover("avh_1", " ok ")).toEqual({
+    error: "Already accepted. Copy your notes before you reload the page.",
+  });
+  expect(mocks.accept).toHaveBeenCalledWith(
+    expect.objectContaining({ body: { remark: "ok" } })
+  );
+  mocks.accept.mockResolvedValue(refused(422, [{ msg: "private text" }]));
+  expect(await acceptHandover("avh_1", "")).toEqual({
+    error: "Check what you filled in and try again.",
+  });
+  mocks.accept.mockResolvedValue({ response: { status: 503 } });
+  expect(await acceptHandover("avh_1", "")).toEqual(NO_ANSWER);
+  expect(mocks.report).toHaveBeenCalledOnce();
+});

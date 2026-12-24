@@ -10,6 +10,7 @@ import { revalidatePath } from "next/cache";
 import { reportError } from "@/lib/report-error";
 import { signedInClient } from "../_components/home-loaders";
 import { loadOrganisation } from "../_components/shift-loaders";
+import { NO_ANSWER } from "./no-answer";
 
 export type Outcome = { error: string } | { ok: true };
 
@@ -33,7 +34,13 @@ async function send(
 ): Promise<Outcome> {
   try {
     const mine = await loadOrganisation();
-    if (!(mine.ok && mine.data)) {
+    if (!mine.ok) {
+      return {
+        error:
+          "Nothing was sent, because your account could not be checked. Try again. If it keeps failing, sign in again in another tab first.",
+      };
+    }
+    if (!mine.data) {
       return { error: "Your account cannot write a shift handover." };
     }
     const { data, error, response } = await ask(mine.data);
@@ -45,10 +52,16 @@ async function send(
       case 401:
         return { error: "Sign in again, then send it once more." };
       case 403:
-        return { error: "Your account cannot write a shift handover." };
+        return {
+          error:
+            sentence(error) ?? "Your account cannot write a shift handover.",
+        };
+      case 409:
+        return {
+          error: `${sentence(error) ?? "The handover has changed."} Copy your notes before you reload the page.`,
+        };
       case 400:
       case 404:
-      case 409:
       case 422:
         return {
           error: sentence(error) ?? "Check what you filled in and try again.",
@@ -58,12 +71,7 @@ async function send(
     }
   } catch (error) {
     reportError(error, "handover");
-    // It may have been saved before the answer was lost. A second try is safe:
-    // the API refuses a handover that does not follow the newest one.
-    return {
-      error:
-        "We could not tell whether it was saved. Copy your notes, reload the page and look before you try again.",
-    };
+    return NO_ANSWER;
   }
 }
 

@@ -5,7 +5,7 @@ from typing import Annotated, Self
 
 from pydantic import Field, StringConstraints, model_validator
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, TextInput, UtcDateTime
 
 Text = StringConstraints(strip_whitespace=True, min_length=1)
 #: More open faults and actions than one shift can hand over in a talk.
@@ -36,7 +36,7 @@ class HandoverItemState(str, Enum):
     CLOSED = "closed"
 
 
-class HandoverLine(BaseModel):
+class HandoverLine(TextInput):
     """One fact that the system filled in, with where it came from."""
 
     heading: HandoverHeading
@@ -46,19 +46,19 @@ class HandoverLine(BaseModel):
     as_of: UtcDateTime | None = None
 
 
-class HandoverNote(BaseModel):
+class HandoverNote(TextInput):
     heading: HandoverHeading
     text: Annotated[str, Text, Field(max_length=2000)]
 
 
-class NewHandoverItem(BaseModel):
+class NewHandoverItem(TextInput):
     kind: HandoverItemKind
     text: Annotated[str, Text, Field(max_length=500)]
     #: Who was told, as a role ("instrument technician"), never a name.
     told: Annotated[str, Text, Field(max_length=120)] | None = None
 
 
-class CarriedHandoverItem(BaseModel):
+class CarriedHandoverItem(TextInput):
     """What became of an item of the handover before. Its text stays as it was."""
 
     key: str = Field(min_length=1, max_length=40)
@@ -80,7 +80,7 @@ class HandoverItem(BaseModel):
     updated_at: UtcDateTime | None
 
 
-class HandoverCreate(BaseModel):
+class HandoverCreate(TextInput):
     previous_id: str | None = Field(
         max_length=100,
         description=(
@@ -116,7 +116,7 @@ class HandoverCreate(BaseModel):
         return self
 
 
-class HandoverAccept(BaseModel):
+class HandoverAccept(TextInput):
     remark: Annotated[str, Text, Field(max_length=1000)] | None = None
 
 

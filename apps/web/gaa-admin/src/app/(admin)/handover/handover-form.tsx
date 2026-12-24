@@ -21,17 +21,21 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { HEADINGS } from "@/lib/shift/handover";
 import { writeHandover } from "./actions";
 import { FilledLines, ItemText } from "./handover-view";
+import { NO_ANSWER } from "./no-answer";
 
 export interface HandoverFormProps {
   /** The faults and actions that need an answer. */
   carried: HandoverItem[];
   /** True to replace the newest handover instead of following it. */
   correction: boolean;
+  /** When the lines were filled in; null when they are not filled in again. */
+  filledAt: string | null;
   lines: HandoverLine[];
   notes: HandoverNote[];
   previousId: string | null;
@@ -63,6 +67,9 @@ const LISTS: Record<
   },
 };
 
+/** Older lines are filled in again before anybody signs them. */
+const FRESH_MS = 10 * 60_000;
+
 /**
  * The outgoing person's part. The system's lines are shown and cannot be
  * edited here; a person adds notes, faults and actions, and signs.
@@ -70,6 +77,7 @@ const LISTS: Record<
 export function HandoverForm({
   carried,
   correction,
+  filledAt,
   lines,
   notes: written,
   previousId,
@@ -131,6 +139,19 @@ export function HandoverForm({
       setError("Fill in each new fault and action, or remove it.");
       return;
     }
+    if (filledAt && Date.now() - Date.parse(filledAt) > FRESH_MS) {
+      setError(
+        "The filled-in lines were more than ten minutes old, so they are being filled in again. Look through them, then sign."
+      );
+      // The same shift, so that the form and what was typed stay.
+      start(() => {
+        router.replace(
+          `/handover?shift=${encodeURIComponent(shift.from)}` as Route
+        );
+        router.refresh();
+      });
+      return;
+    }
     setError(null);
     start(async () => {
       const outcome = await writeHandover({
@@ -151,7 +172,7 @@ export function HandoverForm({
         previous_id: previousId,
         shift_code: shift.code,
         shift_title: shift.title,
-      });
+      }).catch(() => NO_ANSWER);
       if ("error" in outcome) {
         setError(outcome.error);
         return;
@@ -171,6 +192,9 @@ export function HandoverForm({
     >
       <section className="space-y-3">
         <h3 className="text-sm font-medium">Faults and actions</h3>
+        <p className="text-muted-foreground text-xs">
+          Here and in the notes, write roles and not names.
+        </p>
         {carried.length === 0 && items.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             None were left open by the last handover.

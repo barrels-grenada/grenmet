@@ -22,7 +22,11 @@ from src.exceptions import AppValidationError
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
-from .exceptions import RecordNotFoundError, WarningConflictError
+from .exceptions import (
+    HandoverAuthorError,
+    RecordNotFoundError,
+    WarningConflictError,
+)
 from .models import ShiftHandover, ShiftHandoverAcceptance
 from .schemas_handover import (
     MAX_ITEMS,
@@ -142,6 +146,8 @@ async def create_handover(
         raise WarningConflictError(
             "A newer handover was written meanwhile. Read it, then write yours."
         )
+    if payload.correction and previous and previous.created_by != author.id:
+        raise HandoverAuthorError()
     corrects_id = payload.previous_id if payload.correction else None
     corrected = select(ShiftHandover.corrects_id).where(
         ShiftHandover.organisation_id == organisation_id,

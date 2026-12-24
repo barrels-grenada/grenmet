@@ -12,7 +12,23 @@ const [morning] = around.current;
 
 const SOURCES: HandoverSources = {
   aerodromeWarnings: {
-    data: [{ text: "TGPY AD WRNG 1", valid_to: "2026-12-24T20:00:00Z" }],
+    data: [
+      {
+        text: "TGPY AD WRNG 1",
+        valid_from: "2026-12-24T16:00:00Z",
+        valid_to: "2026-12-24T20:00:00Z",
+      },
+      {
+        text: "TGPY AD WRNG 2",
+        valid_from: "2026-12-24T18:15:00Z",
+        valid_to: "2026-12-24T22:00:00Z",
+      },
+      {
+        text: "TGPY AD WRNG 0",
+        valid_from: "2026-12-24T12:00:00Z",
+        valid_to: "2026-12-24T14:00:00Z",
+      },
+    ],
     ok: true,
   },
   alerts: { data: ["Small craft advisory. Moderate"], ok: true },
@@ -75,6 +91,7 @@ it("fills in what the records say, under the heading where it belongs", () => {
     ["weather", "METAR TGPY 241700Z"],
     ["warnings", "Small craft advisory. Moderate"],
     ["aviation", "In force: TGPY AD WRNG 1"],
+    ["aviation", "Starts at 14:15: TGPY AD WRNG 2"],
     ["weather", "Morning Forecast, due 07:00: issued"],
     ["weather", "Midday Forecast, due 12:00: late, not issued"],
     ["aviation", "TAF from 18Z, due 12:00: not recorded here"],
@@ -112,18 +129,34 @@ it("says what it could not read instead of leaving it out", () => {
   );
 });
 
-it("hands over the shift that ends first, and none before the last one", () => {
+it("never says that no aerodrome warning is in force", () => {
+  const lines = linesFor({
+    ...SOURCES,
+    aerodromeWarnings: { data: [], ok: true },
+  });
+  expect(lines.map((line) => line.text)).toContain(
+    "No aerodrome warning recorded here"
+  );
+});
+
+it("offers the shift that ends now, and none before the last one", () => {
+  const keysAt = (time: string, rows: HandoverPublic[]) => {
+    const now = new Date(time);
+    const { current, previous } = shiftsAround(now, FALLBACK_HOURS);
+    const shifts = previous ? [...current, previous] : current;
+    return shiftsToHandOver(shifts, rows, now).map((shift) => shift.key);
+  };
+  // 13:45 with no handover before: the morning shift, not the night before it.
+  expect(keysAt("2026-12-24T17:45:00Z", [])).toEqual(["morning", "night"]);
   // 05:45: the night shift has 15 minutes left and the morning shift is in.
-  const now = new Date("2026-12-24T09:45:00Z");
-  const { current, previous } = shiftsAround(now, FALLBACK_HOURS);
-  const shifts = previous ? [...current, previous] : current;
-  const keys = (rows: HandoverPublic[]) =>
-    shiftsToHandOver(shifts, rows, now).map((shift) => shift.key);
-  expect(keys([])).toEqual(["evening", "night", "morning"]);
+  const early = "2026-12-24T09:45:00Z";
+  expect(keysAt(early, [])[0]).toBe("night");
   const night = handover({ period_from: "2026-12-24T02:30:00Z" });
-  expect(keys([night])).toEqual(["morning"]);
+  expect(keysAt(early, [night])).toEqual(["morning"]);
   // A corrected handover no longer counts; the correction does.
-  expect(keys([{ ...night, corrected_by_id: "avh_2" }])).toHaveLength(3);
+  expect(keysAt(early, [{ ...night, corrected_by_id: "avh_2" }])).toHaveLength(
+    3
+  );
 });
 
 it("carries open items on, and all of them into a correction", () => {

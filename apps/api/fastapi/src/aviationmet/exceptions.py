@@ -30,3 +30,14 @@ class TafNotFoundError(AppException):
 class RecordNotFoundError(AppException):
     def __init__(self, what: str) -> None:
         super().__init__(f"{what} not found", status.HTTP_404_NOT_FOUND)
+
+
+class HandoverAuthorError(AppException):
+    """Somebody else than its writer tries to correct a shift handover (403)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Only the person who wrote a handover can correct it. Say what differs "
+            "when you take over, or in your own handover.",
+            status.HTTP_403_FORBIDDEN,
+        )

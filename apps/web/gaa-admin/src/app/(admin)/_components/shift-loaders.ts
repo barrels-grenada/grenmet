@@ -27,6 +27,8 @@ import { AERODROME } from "./next-issues";
 const PRODUCT_LIMIT = 100;
 /** More than ten days of routine TAFs. */
 const TAF_LIMIT = 50;
+/** Issued warnings end within a day, so this is every one of them. */
+const WARNING_LIMIT = 100;
 /** About a week of shifts. */
 const HANDOVER_LIMIT = 21;
 
@@ -146,7 +148,7 @@ function loadTafs(): Promise<Reading<TafRecord[]>> {
   );
 }
 
-/** The aerodrome and wind-shear warnings in force. */
+/** The newest issued aerodrome and wind-shear warnings, also those to begin. */
 export function loadAerodromeWarnings(): Promise<Reading<WarningPublic[]>> {
   return readMet(
     "the aerodrome warnings",
@@ -154,7 +156,7 @@ export function loadAerodromeWarnings(): Promise<Reading<WarningPublic[]>> {
       aviationmetListWarnings({
         client: await signedInClient(),
         headers: { "X-Barrels-Organisation": organisationId },
-        query: { active: true },
+        query: { size: WARNING_LIMIT, status: "issued" },
         throwOnError: false,
       }),
     (page) => page.data

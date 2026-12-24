@@ -11,11 +11,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   accept: vi.fn(),
   handovers: vi.fn(),
+  refresh: vi.fn(),
   replace: vi.fn(),
   write: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: mocks.replace }),
+  useRouter: () => ({ refresh: mocks.refresh, replace: mocks.replace }),
 }));
 vi.mock("./actions", () => ({
   acceptHandover: mocks.accept,
@@ -44,6 +45,10 @@ import Page from "./page";
 const SIGN = "Sign and hand over";
 const ACCEPT = "Sign and take over";
 const HAND_OVER = /^Hand over: Evening shift/u;
+const HAND_OVER_MORNING = /^Hand over: Morning shift/u;
+const EVENING_LINK = /^Evening shift/u;
+const DROPPED = /^The connection dropped/u;
+const OLD_LINES = /more than ten minutes old/u;
 const CHOOSE = /Choose open or closed/u;
 const STILL_OPEN = /^Is it still open/u;
 const WRONG = /^What is wrong/u;
@@ -91,7 +96,7 @@ const pageOf = (data: HandoverPublic[], can_write = true) => ({
   ok: true,
 });
 
-const open = async (search: { correct?: string } = {}) =>
+const open = async (search: { correct?: string; shift?: string } = {}) =>
   render(await Page({ searchParams: Promise.resolve(search) }));
 
 beforeEach(() => {
@@ -170,6 +175,46 @@ it("keeps what was typed when the API refuses it", async () => {
     await screen.findByText("This shift already has a handover")
   ).toBeTruthy();
   expect(note.value).toBe("Showers");
+});
+
+it("keeps what was typed when the connection drops", async () => {
+  mocks.handovers.mockResolvedValue(pageOf([]));
+  mocks.write.mockRejectedValue(new Error("offline"));
+  await open();
+  const note = screen.getByLabelText<HTMLTextAreaElement>(WEATHER);
+  fireEvent.change(note, { target: { value: "Showers" } });
+  fireEvent.click(screen.getByRole("button", { name: SIGN }));
+  expect(await screen.findByText(DROPPED)).toBeTruthy();
+  expect(note.value).toBe("Showers");
+});
+
+it("fills in old lines again before anybody signs them", async () => {
+  mocks.handovers.mockResolvedValue(pageOf([]));
+  await open();
+  vi.setSystemTime(new Date("2026-12-24T19:45:00Z"));
+  fireEvent.click(screen.getByRole("button", { name: SIGN }));
+  expect(screen.getByText(OLD_LINES)).toBeTruthy();
+  await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+  expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("hands over another shift when the writer chooses it", async () => {
+  mocks.handovers.mockResolvedValue(pageOf([]));
+  await open({ shift: "2026-12-24T09:30:00.000Z" });
+  expect(screen.getByRole("heading", { name: HAND_OVER_MORNING })).toBeTruthy();
+  expect(screen.getByRole("link", { name: EVENING_LINK })).toBeTruthy();
+});
+
+it("lets an earlier handover still be taken over", async () => {
+  mocks.handovers.mockResolvedValue(
+    pageOf([
+      { ...NEWEST, created_by_me: true, id: "avh_2" },
+      { ...NEWEST, period_from: "2026-12-24T02:30:00Z" },
+    ])
+  );
+  await open();
+  fireEvent.click(screen.getByRole("button", { hidden: true, name: ACCEPT }));
+  await waitFor(() => expect(mocks.accept).toHaveBeenCalledWith("avh_1", ""));
 });
 
 it("starts a correction from what was signed, then leaves it", async () => {

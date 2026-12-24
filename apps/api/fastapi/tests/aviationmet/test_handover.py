@@ -204,6 +204,7 @@ async def test_a_correction_is_a_new_entry_and_is_accepted_again(
         "carried": [{"key": key, "state": "closed", "update": "It was the cable"}],
         "notes": [{"heading": "weather", "text": "Haze, not smoke"}],
     }
+    await _refused(async_client, world, forecaster, correction, 403)
     second = await _write(async_client, world, observer, correction)
     assert second["corrects_id"] == first["id"]
     assert second["accepted_at"] is None
@@ -239,6 +240,7 @@ async def test_a_correction_is_a_new_entry_and_is_accepted_again(
         {"correction": True},
         {"notes": [{"heading": "weather", "text": "a"}] * 2},
         {"notes": [{"heading": "weather", "text": "   "}]},
+        {"notes": [{"heading": "weather", "text": "a\x00b"}]},
         {"carried": [{"key": "avi_unknown", "state": "closed"}]},
     ],
 )

@@ -8,11 +8,13 @@ import {
   FieldLabel,
 } from "@barrelsgd/ui/components/ui/field";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { acceptHandover } from "./actions";
+import { NO_ANSWER } from "./no-answer";
 
 /** The incoming person's signature, after the two have talked it through. */
 export function AcceptForm({ handoverId }: { handoverId: string }) {
+  const id = useId();
   const [remark, setRemark] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -23,24 +25,26 @@ export function AcceptForm({ handoverId }: { handoverId: string }) {
         event.preventDefault();
         setError(null);
         start(async () => {
-          const outcome = await acceptHandover(handoverId, remark);
+          const outcome = await acceptHandover(handoverId, remark).catch(
+            () => NO_ANSWER
+          );
           if ("error" in outcome) setError(outcome.error);
         });
       }}
     >
       <Field>
-        <FieldLabel htmlFor="handover-remark">
+        <FieldLabel htmlFor={id}>
           What you agreed or still question (optional)
         </FieldLabel>
         <Textarea
-          id="handover-remark"
+          id={id}
           maxLength={1000}
           onChange={(event) => setRemark(event.target.value)}
           value={remark}
         />
         <FieldDescription>
-          Talk it through with the outgoing person first. You sign with your own
-          account.
+          Talk it through with the outgoing person first. Write roles, not
+          names. You sign with your own account.
         </FieldDescription>
       </Field>
       {error ? <FieldError>{error}</FieldError> : null}

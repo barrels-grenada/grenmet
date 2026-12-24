@@ -502,9 +502,9 @@ ACCOUNT = {
 async def test_an_account_the_seed_did_not_make_is_never_used(
     db_async: AsyncSession, stores: Stores, changed: dict[str, Any]
 ) -> None:
-    db_async.add(User(**ACCOUNT, hashed_password="x"))
+    account = User(**ACCOUNT, hashed_password="x")
+    db_async.add(account)
     await db_async.commit()
-    account = (await db_async.scalars(select(User))).all()[-1]
     for field, value in changed.items():
         setattr(account, field, value)
     await db_async.commit()

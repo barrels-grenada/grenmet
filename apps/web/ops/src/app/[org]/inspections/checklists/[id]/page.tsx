@@ -340,8 +340,10 @@ export default async function ChecklistPage({
               </p>
               {isDrafted(checklist) ? (
                 <p className="font-medium">
-                  How serious each fault is, is a suggestion of the draft. The
-                  airport decides every level.
+                  This draft was not compared with ICAO Doc 9137. The airport
+                  must do that before it approves the checklist. How serious
+                  each fault is, is only a suggestion: the airport decides every
+                  level.
                 </p>
               ) : null}
             </header>

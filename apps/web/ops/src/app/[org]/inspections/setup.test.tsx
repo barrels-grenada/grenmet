@@ -47,6 +47,7 @@ import ChecklistsPage from "./checklists/page";
 import PlansPage from "./plans/page";
 
 const ID = "itp_0123456789abcdef";
+const NOT_COMPARED = /not compared with ICAO Doc 9137/u;
 const APPROVED = /approves this checklist/u;
 const CHANGE = /^: Runway round$/u;
 const HOW_SERIOUS = /^How serious/u;
@@ -113,6 +114,7 @@ describe("one checklist", () => {
       selector: "p",
     });
     expect(header).toBeVisible();
+    expect(screen.getByText(NOT_COMPARED)).toBeVisible();
     expect(screen.getByRole("checkbox", { name: APPROVED })).not.toBeChecked();
     const button = screen.getByRole("button", { name: PUBLISH });
     const sent = new FormData(button.closest("form") ?? undefined);

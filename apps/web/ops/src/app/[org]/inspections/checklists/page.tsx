@@ -45,9 +45,10 @@ function FromDraft({ api }: { api: string }) {
   return (
     <KeptForm action={api} className={FORM} once={randomUUID()}>
       <p>
-        These drafts follow the subjects of ICAO Annex 14 and Doc 9137, in our
-        own words. Nobody has approved them. The airport checks and changes
-        every point, and its level, before it publishes one.
+        These drafts are written in our own words on subjects of ICAO Annex 14.
+        Nobody has compared them with ICAO Doc 9137, and nobody has approved
+        them. The airport must do both, and decide every level, before it
+        publishes one.
       </p>
       <label className="block">
         Draft to start from

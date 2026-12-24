@@ -189,7 +189,8 @@ it waits for text that is not saved yet.
      level of a fault starts empty on a new point and must be there before publishing, which
      also asks for a tick that the airport approved the checklist. The ready drafts
      (`starters.ts`) come with levels: the pages call them suggestions, and say that nobody
-     approved the draft.
+     approved the draft. They were not compared with ICAO Doc 9137: the airport must do that
+     before it approves one, and the pages say so.
    - *Plans (`/plans`):* which checklist, where, on which days and times, and when a round is
      late or missed. A plan is for whoever is on duty: FastAPI has no list of people to pick
      from for this product. FastAPI takes no key for a new checklist or plan, so a second

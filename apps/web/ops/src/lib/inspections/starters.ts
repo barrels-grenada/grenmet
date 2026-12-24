@@ -3,8 +3,8 @@ import type { TemplateCreate } from "@barrelsgd/api-client";
 /**
  * Draft checklists to start from, in our own words, from the subjects of ICAO
  * Annex 14 Volume I (condition of the movement area, maintenance, visual aids,
- * obstacles) and Doc 9137 (airport services). Not ICAO text and not approved: the
- * airport checks, changes and publishes them. FastAPI has the one for the whole
+ * obstacles). Not ICAO text, NOT compared with Doc 9137 (airport services) and not
+ * approved: the airport must do both before it publishes them. FastAPI has the one for the whole
  * airfield (`inspections/starter.py`).
  */
 

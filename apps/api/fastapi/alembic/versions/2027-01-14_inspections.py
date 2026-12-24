@@ -451,12 +451,17 @@ def upgrade() -> None:
         ),
         sa.UniqueConstraint("id", "organisation_id", name="finding_id_key"),
         sa.UniqueConstraint(
-            "inspection_id", "criterion_key", name="finding_inspection_id_key"
-        ),
-        sa.UniqueConstraint(
             "organisation_id", "client_key", name="finding_organisation_id_key"
         ),
         schema="inspections",
+    )
+    op.create_index(
+        "finding_point_key",
+        "finding",
+        ["inspection_id", "criterion_key"],
+        unique=True,
+        schema="inspections",
+        postgresql_where=sa.text("status IN ('open', 'work_ordered')"),
     )
     op.create_index(
         "finding_inspection_idx",

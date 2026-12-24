@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import ColumnElement, Date, Select, cast, func, or_, select, true
+from sqlalchemy import ColumnElement, Date, Select, and_, cast, func, or_, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -376,7 +376,9 @@ async def answer(
     except IntegrityError as exc:
         # The same key raced to another inspection.
         raise InspectionConflictError("This client_key is already in use") from exc
-    if result is AnswerResult.FAIL and not await _still_known(session, criterion, row):
+    if result is AnswerResult.FAIL and not await _is_known(
+        session, inspection, criterion, row
+    ):
         await _raise_at_once(session, inspection, criterion, row)
     return row
 
@@ -422,15 +424,69 @@ def _level(criterion: Criterion, row: Answer) -> Severity:
 
 
 async def _finding_of(
-    session: AsyncSession, inspection_id: str, criterion_key: str
+    session: AsyncSession, inspection_id: str, criterion: Criterion, row: Answer
 ) -> Finding | None:
+    """The finding of this point in this round that speaks for the answer."""
     found: Finding | None = await session.scalar(
-        select(Finding).where(
+        select(Finding)
+        .where(
             Finding.inspection_id == inspection_id,
-            Finding.criterion_key == criterion_key,
+            Finding.criterion_key == row.criterion_key,
+            # Closed after the answer arrived: this very fault was looked at.
+            or_(
+                _speaks_for(_level(criterion, row)),
+                Finding.closed_at >= row.received_at,
+            ),
         )
+        # An unsolved one first; there is at most one.
+        .order_by(Finding.closed_at.desc().nulls_first(), Finding.id)
+        .limit(1)
     )
     return found
+
+
+def _speaks_for(level: Severity) -> ColumnElement[bool]:
+    """A solved finding speaks for no fault, an accepted one only for a fault that is
+    no worse."""
+    return or_(
+        Finding.status.in_(findings.UNSOLVED),
+        and_(
+            Finding.status == FindingStatus.ACCEPTED.value,
+            Finding.severity.in_([s.value for s in Severity if not _below(s, level)]),
+        ),
+    )
+
+
+def _same_round(inspection: Inspection) -> tuple[ColumnElement[bool], ...]:
+    """Another inspection with the same checklist of the same thing in the same place."""
+    return (
+        Inspection.template_id == inspection.template_id,
+        Inspection.id != inspection.id,
+        Inspection.location.is_not_distinct_from(inspection.location),
+        Inspection.subject_reference.is_not_distinct_from(inspection.subject_reference),
+    )
+
+
+async def _is_known(
+    session: AsyncSession, inspection: Inspection, criterion: Criterion, row: Answer
+) -> bool:
+    """Whether the finding the answer names still speaks for this fault: one of the
+    same point in an earlier round. A phone without signal can name one that was
+    closed meanwhile."""
+    if row.known_finding_id is None:
+        return False
+    found = await session.scalar(
+        select(Finding.id)
+        .join(Inspection, Inspection.id == Finding.inspection_id)
+        .where(
+            Finding.id == row.known_finding_id,
+            Finding.organisation_id == inspection.organisation_id,
+            Finding.criterion_key == row.criterion_key,
+            _speaks_for(_level(criterion, row)),
+            *_same_round(inspection),
+        )
+    )
+    return found is not None
 
 
 def _add_finding(
@@ -469,31 +525,17 @@ def _add_photos(finding: Finding, photo_ids: list[str]) -> None:
     finding.photo_ids = list(merged)[:MAX_PHOTOS]
 
 
-async def _still_known(
-    session: AsyncSession, criterion: Criterion, row: Answer
-) -> bool:
-    """Whether the finding the answer names still speaks for this fault. A phone
-    without signal can name one that was closed meanwhile: a solved one speaks for
-    nothing any more, an accepted one only for a fault that is no worse."""
-    if row.known_finding_id is None:
-        return False
-    known = await findings.get_finding(
-        session, row.organisation_id, row.known_finding_id
-    )
-    if known.status == FindingStatus.ACCEPTED.value:
-        return not _below(Severity(known.severity), _level(criterion, row))
-    return known.status in findings.UNSOLVED
-
-
 async def _raise_at_once(
     session: AsyncSession,
     inspection: Inspection,
     criterion: Criterion,
     row: Answer,
 ) -> None:
-    """An urgent fault does not wait for the signature. One finding a point."""
-    existing = await _finding_of(session, inspection.id, criterion.key)
+    """An urgent fault does not wait for the signature. One unsolved finding a point."""
+    existing = await _finding_of(session, inspection.id, criterion, row)
     if existing is not None:
+        if existing.status not in findings.UNSOLVED:
+            return
         _add_photos(existing, row.photo_ids)
         level = _level(criterion, row)
         if _below(Severity(existing.severity), level):
@@ -616,10 +658,11 @@ async def finish(
         inspection.passed = True if judged and not inspection.not_checked else None
     for key in failed:
         row = given[key]
-        existing = await _finding_of(session, inspection.id, key)
+        existing = await _finding_of(session, inspection.id, criteria[key], row)
         if existing is not None:
-            _add_photos(existing, row.photo_ids)
-        elif not await _still_known(session, criteria[key], row):
+            if existing.status in findings.UNSOLVED:
+                _add_photos(existing, row.photo_ids)
+        elif not await _is_known(session, inspection, criteria[key], row):
             _add_finding(session, inspection, criteria[key], row)
     await session.flush()
 
@@ -798,12 +841,7 @@ async def _open_findings(
             whose,
             Finding.status.in_(findings.UNSOLVED),
             Finding.criterion_key.is_not(None),
-            Inspection.template_id == inspection.template_id,
-            Inspection.id != inspection.id,
-            Inspection.location.is_not_distinct_from(inspection.location),
-            Inspection.subject_reference.is_not_distinct_from(
-                inspection.subject_reference
-            ),
+            *_same_round(inspection),
         )
         .order_by(Finding.raised_at, Finding.id)
         .limit(200)

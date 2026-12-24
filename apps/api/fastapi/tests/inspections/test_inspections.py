@@ -1580,3 +1580,75 @@ async def test_each_request_for_a_finding_has_a_higher_number(org: Org) -> None:
     )
     numbers = [m["request_number"] for m in queued if m["source_id"] == finding]
     assert sorted(numbers) == [1, 2, 3]
+
+
+async def _open_of(org: Org) -> list[str]:
+    listed = await org.call("GET", "/findings?open_only=true")
+    return [f["id"] for f in listed["data"]]
+
+
+@pytest.mark.parametrize("other", ["by_hand", "other_point", "other_place"])
+async def test_a_known_fault_is_one_of_the_same_point(org: Org, other: str) -> None:
+    template = await org.template()
+    photos = [await org.photo()]
+    if other == "by_hand":
+        body = {"client_key": "lamp", "title": "Lamp broken", "severity": "low"}
+        named = (await org.call("POST", "/findings", body))["id"]
+    else:
+        place = {"location": "Hangar 9"} if other == "other_place" else {}
+        first = await org.start(template, **place)
+        depth = 9 if other == "other_point" else 1
+        surface = "pass" if other == "other_point" else "fail"
+        await org.answer(
+            first, "surface", result=surface, photo_ids=photos if depth == 1 else []
+        )
+        await org.answer(first, "depth", number=depth)
+        named = (await org.finish(first))["findings"][0]["id"]
+    inspection = await org.start(template)
+    # Critical: it does not wait for the signature.
+    await org.answer(
+        inspection,
+        "surface",
+        result="fail",
+        severity="critical",
+        known_finding_id=named,
+        photo_ids=photos,
+    )
+    found = await _open_of(org)
+    assert len(found) == 2
+    assert named in found
+    await org.answer(inspection, "depth", number=1)
+    (new,) = (await org.finish(inspection))["findings"]
+    assert new["severity"] == "critical"
+    assert sorted(await _open_of(org)) == sorted([named, new["id"]])
+
+
+async def test_a_point_that_fails_again_after_its_finding_was_solved(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    photos = [await org.photo()]
+    fail = {"result": "fail", "photo_ids": photos}
+    await org.answer(inspection, "surface", raise_now=True, **fail)
+    (first,) = await _open_of(org)
+    await org.call("POST", f"/findings/{first}/solve", {"note": "Swept"})
+    await org.answer(inspection, "surface", severity="critical", **fail)
+    (second,) = await _open_of(org)
+    await org.answer(inspection, "depth", number=1)
+    shown = (await org.finish(inspection))["findings"]
+    assert {f["id"]: (f["status"], f["severity"]) for f in shown} == {
+        first: ("solved", "medium"),
+        second: ("open", "critical"),
+    }
+
+
+async def test_a_finding_solved_before_the_signature_is_not_raised_again(
+    org: Org,
+) -> None:
+    inspection = await org.start(await org.template())
+    photos = [await org.photo()]
+    await org.answer(
+        inspection, "surface", result="fail", raise_now=True, photo_ids=photos
+    )
+    (first,) = await _open_of(org)
+    await org.call("POST", f"/findings/{first}/solve", {"note": "Swept"})
+    await org.answer(inspection, "depth", number=1)
+    assert [f["id"] for f in (await org.finish(inspection))["findings"]] == [first]

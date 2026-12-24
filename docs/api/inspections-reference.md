@@ -132,7 +132,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
 - A failing answer takes `severity`, `immediate_action`, `location`,
   `latitude`, `longitude`. A level below the point's needs `severity_reason`.
 - `raise_now`, or a critical level, makes the finding at once; finish adds none
-  for that point. `known_finding_id` makes none while that finding still stands: one solved
+  for that point. `known_finding_id` makes none while that finding still stands and is one
+  of `open_findings` (same point, checklist, thing and place): one solved
   meanwhile makes a new finding, and an accepted one does when the fault is worse than
   what was accepted. An inspection lists `open_findings` of earlier rounds.
 - Publishing needs `severity` and `fault_label` on every point that can fail.

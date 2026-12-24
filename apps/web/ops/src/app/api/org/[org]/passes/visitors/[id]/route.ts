@@ -1,7 +1,7 @@
 import { handleAction } from "@/lib/action-route";
 import { keptTextPage } from "@/lib/kept-text";
-import { returnVisitor } from "@/lib/passes/data";
 import { nothingSchema } from "@/lib/passes/inputs";
+import { returnVisitor } from "@/lib/passes/steps";
 import { typedField } from "@/lib/typed-fields";
 
 export const dynamic = "force-dynamic";

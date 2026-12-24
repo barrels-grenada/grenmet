@@ -1,18 +1,5 @@
 import { post, stepRoute } from "@/lib/step-route";
 import {
-  addDocument,
-  confirmCheck,
-  endTenancy,
-  giveNotice,
-  handOut,
-  itemBack,
-  itemLost,
-  saveCheck,
-  startCheck,
-  startTenancy,
-  withdrawDocument,
-} from "@/lib/tenancies/data";
-import {
   checkConfirmSchema,
   checkSaveSchema,
   checkStartSchema,
@@ -25,6 +12,19 @@ import {
   withdrawSchema,
 } from "@/lib/tenancies/inputs";
 import { tenancyFormPage } from "@/lib/tenancies/pages";
+import {
+  addDocument,
+  confirmCheck,
+  endTenancy,
+  giveNotice,
+  handOut,
+  itemBack,
+  itemLost,
+  saveCheck,
+  startCheck,
+  startTenancy,
+  withdrawDocument,
+} from "@/lib/tenancies/steps";
 
 export const dynamic = "force-dynamic";
 

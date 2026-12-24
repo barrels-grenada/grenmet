@@ -21,7 +21,8 @@ vi.mock("@barrelsgd/api-client", async (original) => ({
 
 import { OpsApiError } from "@/lib/api";
 import { SAVED_ALREADY } from "@/lib/once";
-import { loadVehicles, releaseVehicle, submitCheck } from "./data";
+import { loadVehicles } from "./data";
+import { releaseVehicle, submitCheck } from "./steps";
 
 const ID = "1b0e6c1e-6a4e-4e58-9b06-0a3f0f8b9a01";
 const REQUEST = "7f0a3f5e-0d64-4f6c-9a51-2f1f0b6a3c11";

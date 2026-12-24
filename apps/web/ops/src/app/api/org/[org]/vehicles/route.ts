@@ -1,6 +1,6 @@
 import { handleAction } from "@/lib/action-route";
-import { addVehicle } from "@/lib/fleet/data";
 import { newVehicleSchema } from "@/lib/fleet/inputs";
+import { addVehicle } from "@/lib/fleet/steps";
 import { keptTextPage } from "@/lib/kept-text";
 import { typedField } from "@/lib/typed-fields";
 

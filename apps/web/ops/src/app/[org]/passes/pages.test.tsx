@@ -30,7 +30,7 @@ vi.mock("@/lib/session", () => ({
       userId: "u-me",
     }),
 }));
-vi.mock("@/lib/passes/data", () => ({ ...loads, PASS_CONFLICT: "" }));
+vi.mock("@/lib/passes/data", () => loads);
 
 import { Ask } from "@/components/passes/ask";
 import { ReportFrame } from "@/components/report-frame";

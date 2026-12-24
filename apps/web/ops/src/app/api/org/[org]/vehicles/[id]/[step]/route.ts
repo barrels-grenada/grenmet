@@ -1,14 +1,4 @@
 import {
-  blockVehicle,
-  changeVehicle,
-  orderWork,
-  recordRepair,
-  releaseVehicle,
-  reportFault,
-  retireVehicle,
-  submitCheck,
-} from "@/lib/fleet/data";
-import {
   blockSchema,
   changeSchema,
   checkSchema,
@@ -19,6 +9,16 @@ import {
   retireSchema,
 } from "@/lib/fleet/inputs";
 import { fleetFormPage } from "@/lib/fleet/pages";
+import {
+  blockVehicle,
+  changeVehicle,
+  orderWork,
+  recordRepair,
+  releaseVehicle,
+  reportFault,
+  retireVehicle,
+  submitCheck,
+} from "@/lib/fleet/steps";
 import { post, stepRoute } from "@/lib/step-route";
 
 export const dynamic = "force-dynamic";

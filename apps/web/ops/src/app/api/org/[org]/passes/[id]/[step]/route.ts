@@ -1,14 +1,4 @@
 import {
-  approve,
-  correct,
-  issue,
-  refuse,
-  reportLost,
-  returnCard,
-  revoke,
-  sendBack,
-} from "@/lib/passes/data";
-import {
   applySchema,
   approveSchema,
   issueSchema,
@@ -17,6 +7,16 @@ import {
   reviewSchema,
 } from "@/lib/passes/inputs";
 import { passFormPage } from "@/lib/passes/pages";
+import {
+  approve,
+  correct,
+  issue,
+  refuse,
+  reportLost,
+  returnCard,
+  revoke,
+  sendBack,
+} from "@/lib/passes/steps";
 import { post, stepRoute } from "@/lib/step-route";
 
 export const dynamic = "force-dynamic";

@@ -3,7 +3,7 @@ and approved eRegister observations."""
 
 import json
 from collections.abc import AsyncGenerator
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -348,6 +348,16 @@ async def _lows(day: date = DAY) -> tuple[Decimal | None, Decimal | None]:
     return found.min_c, found.day_min_c
 
 
+async def _hours(
+    register: AsyncSession, first: datetime, count: int, *but: datetime
+) -> None:
+    """A temperature of 27.0 in each of ``count`` hours, except those of ``but``."""
+    for step in range(count):
+        when = first + timedelta(hours=step)
+        if when not in but:
+            await _reading(register, when, air_temp="270")
+
+
 async def test_the_minima_of_a_night_and_of_a_day(register: AsyncSession) -> None:
     """The night runs from 18:00 to 07:00, the day from 07:00 to 07:00."""
     # 18:00 the evening before and 08:00: outside the night.
@@ -357,14 +367,39 @@ async def test_the_minima_of_a_night_and_of_a_day(register: AsyncSession) -> Non
     # 02:00 and 07:00 of the night, the second lower than the thermometer's minimum.
     await _reading(register, at(10, 6), air_temp="244", s3_min_temp="190")
     await _reading(register, at(10, 11), air_temp="240")
-    # The next morning closes the 24 hours.
+    # The next morning closes the 24 hours; its own reading is of the next day.
+    await _hours(register, at(10, 13), 23)
     await _reading(register, at(11, 12), air_temp="210", s3_min_temp="238")
     assert await _lows() == (Decimal("24.0"), Decimal("23.8"))
+
+
+@pytest.mark.parametrize(
+    ("hour", "night", "day"),
+    [
+        (at(9, 22), "24.1", "23.8"),  # 18:00: before both
+        (at(9, 23), "20.0", "23.8"),  # 19:00: the first of the night
+        (at(10, 11), "20.0", "23.8"),  # 07:00: the last of the night
+        (at(10, 12), "24.1", "20.0"),  # 08:00: the first of the day
+        (at(11, 11), "24.1", "20.0"),  # 07:00 the next morning: the last of the day
+        (at(11, 12), "24.1", "23.8"),  # 08:00: after both
+    ],
+)
+async def test_the_edges_of_the_night_and_of_the_day(
+    register: AsyncSession, hour: datetime, night: str, day: str
+) -> None:
+    await _hours(register, at(9, 22), 39, hour, at(10, 12), at(11, 12))
+    for morning, low in ((at(10, 12), "241"), (at(11, 12), "238")):
+        air = "200" if morning == hour else "270"
+        await _reading(register, morning, air_temp=air, s3_min_temp=low)
+    if hour not in {at(10, 12), at(11, 12)}:
+        await _reading(register, hour, air_temp="200")
+    assert await _lows() == (Decimal(night), Decimal(day))
 
 
 async def test_a_cold_shower_by_day_is_the_minimum_of_the_day(
     register: AsyncSession,
 ) -> None:
+    await _hours(register, at(10, 13), 23, at(10, 19), at(11, 0), at(11, 6))
     await _reading(register, at(10, 12), s3_min_temp="241")
     await _reading(register, at(11, 12), s3_min_temp="238")
     # The report of 02:00 looks back 24 hours: 24.1 can be that of the night before.
@@ -378,12 +413,34 @@ async def test_a_cold_shower_by_day_is_the_minimum_of_the_day(
     assert await _lows() == (Decimal("24.1"), Decimal("22.7"))
 
 
-async def test_a_later_minimum_needs_that_of_the_morning_beside_it(
+async def test_the_report_of_two_at_night_can_hold_the_minimum(
     register: AsyncSession,
 ) -> None:
-    await _reading(register, at(11, 0), s3_min_temp="227")
+    await _hours(register, at(10, 13), 23, at(11, 6))
+    await _reading(register, at(10, 12), s3_min_temp="241")
+    await _reading(register, at(11, 6), s3_min_temp="225")
+    await _reading(register, at(11, 12), s3_min_temp="238")
+    assert await _lows() == (Decimal("24.1"), Decimal("22.5"))
+
+
+async def test_a_low_that_can_be_of_the_night_before_leaves_the_day_open(
+    register: AsyncSession,
+) -> None:
+    """Without the report of 08:00 nobody knows on which side of it 22.7 was."""
+    await _hours(register, at(10, 13), 23, at(11, 0))
     await _reading(register, at(11, 12), s3_min_temp="238")
     assert await _lows() == (None, Decimal("23.8"))
+    await _reading(register, at(11, 0), s3_min_temp="227")
+    assert await _lows() == (None, None)
+
+
+async def test_a_day_with_too_few_hours_has_no_minimum(register: AsyncSession) -> None:
+    await _reading(register, at(10, 12), s3_min_temp="241")
+    await _reading(register, at(11, 12), s3_min_temp="238")
+    await _hours(register, at(10, 13), 17)
+    assert await _lows() == (Decimal("24.1"), None)
+    await _reading(register, at(11, 8), air_temp="270")
+    assert await _lows() == (Decimal("24.1"), Decimal("23.8"))
 
 
 async def test_a_stored_value_that_is_not_text_does_not_count(

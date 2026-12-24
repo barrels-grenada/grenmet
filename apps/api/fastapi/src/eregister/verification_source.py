@@ -16,7 +16,9 @@ an hourly air temperature never stands in for it. Two minima are given:
   08:00 the next morning, or a lower value of those hours: an hourly temperature, or
   the minimum of the reports of 20:00 and 02:00. These look back 18 and 24 hours, so
   they count only when they are below that of 08:00 the same morning, which means
-  that they came after it.
+  that they came after it. The day has no minimum when fewer than 18 of its hours have a
+  temperature (the rule of the wind), or when such a lower value cannot be placed
+  because the report of 08:00 the same morning is missing.
 
 The periods of the reports are those of WMO Region IV: 12 hours at 12 UTC, 18 at 00
 UTC, 24 at 06 UTC. Rainfall is the 24 hour
@@ -100,6 +102,8 @@ DAY_FROM = timedelta(hours=8)
 MORNING_REPORT = 8
 EVENING_REPORT = 20
 NIGHT_REPORT = 2
+#: Fewer hourly temperatures than this and a dip between the reports can be missed.
+DAY_HOURS_MIN = 18
 #: The first reading of a night that begins at 18:00, and the last of one that ends at 07:00.
 NIGHT_FROM = 19
 NIGHT_TO = 7
@@ -137,12 +141,16 @@ def _night_low(night: _Day) -> float | None:
 
 
 def _day_low(seen: _Day, following: _Day) -> float | None:
-    """The lowest from 07:00 to 07:00; ``None`` without the report of the next morning."""
-    if following.morning_low is None:
+    """The lowest from 07:00 to 07:00; ``None`` when the readings cannot tell."""
+    if following.morning_low is None or len(seen.day_air) < DAY_HOURS_MIN:
         return None
-    before = seen.morning_low
-    later = [low for low in seen.later_lows if before is not None and low < before]
-    return min([following.morning_low, *seen.day_air, *later])
+    lowest = min([following.morning_low, *seen.day_air])
+    later = min(seen.later_lows, default=lowest)
+    if later >= lowest:
+        return lowest
+    if seen.morning_low is None:  # it can be that of the night before
+        return None
+    return later if later < seen.morning_low else lowest
 
 
 def _observed(day: date, seen: _Day, following: _Day) -> ObservedDay:

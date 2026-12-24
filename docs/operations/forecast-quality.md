@@ -120,7 +120,10 @@ are not scored: a gust that was not keyed is not a day without gusts.
 The minimum recorded at 08:00 covers 12 hours, so it does not show a cold shower of the
 afternoon. The hourly temperatures of the day count too, and so do the minima recorded
 at 20:00 (18 hours back) and 02:00 (24 hours back) when they are below that of 08:00 the
-same morning: they then came after it. Without the minimum of 08:00 there is no score:
+same morning: they then came after it. A day with fewer than 18 hourly temperatures has
+no minimum (the rule of the wind), nor has one where such a lower value cannot be placed
+because the report of 08:00 that morning is missing. Without the minimum of 08:00 the next
+morning there is no score:
 an hourly temperature never stands in for a recorded extreme. A side that is missing gives no
 score, never zero. The later days (2 to 4) are not scored yet; day N's
 minimum would be the lowest of day N's own 24 hours.
@@ -140,7 +143,11 @@ the end, and the 24 hours of minimum, rain and wind that ended that morning. Bot
 over the days that have both. Climatology needs the official normals. Each measure
 carries its number of days and is marked below 30.
 
-The job scores the last 62 days again every night, so a late approval counts. Each
+The job scores the last 100 days again every night, so a late approval counts, and days
+from before the job ran are scored too: both sides are read from what is stored. A
+forecast saved after midnight never counts, so an evening outlook that was not published
+in the system leaves its day without a score for good. A missing reading can still be
+added and approved later. Each
 row keeps the number of the rules it was scored with (`scoring.METHOD`); when that
 number is raised, the next run scores every older day again from the stored forecasts
 and readings, and until then the page leaves those days out.

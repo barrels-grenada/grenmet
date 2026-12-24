@@ -9,13 +9,13 @@ Published forecasts scored against approved observations at MBIA (78958), issue
 
 - Product module, tier `high`, schema `forecast_verification` (main database, table `daily_score`), entitlement `gaa-admin`.
 - Two read routes in the `org` zone, `GET /forecast-verification/org/mbia` and `GET /forecast-verification/org/tafs`, both behind `gaa-admin.forecast-verification.read` (declared in `register.py`). No superuser bypass, read only.
-- Worker job `score_forecasts` (06:20 UTC = 02:20 Grenada, `jobs.py`) rescores the last 62 days with `service.score_recent`; upserts on `(station_id, day)`, so it is safe to rerun and a late approval fills in its day. Raise `scoring.METHOD` when what is compared changes: the next run then scores every older day again.
+- Worker job `score_forecasts` (06:20 UTC = 02:20 Grenada, `jobs.py`) rescores the last 100 days with `service.score_recent`; upserts on `(station_id, day)`, so it is safe to rerun and a late approval fills in its day. Raise `scoring.METHOD` when what is compared changes: the next run then scores every older day again.
 - Imports no other product (ADR-0077): wxproducts (`wxproducts/verification_source.py`) and eRegister (`eregister/verification_source.py`) register their sources with `src/verification_sources.py` from their manifests. For TAF verification so do aviationmet (issued TAFs) and aviation_reports (METAR, SPECI).
 
 ## Invariants
 
 - The forecast matched is the evening outlook of the day before, newest revision saved before the day began (Grenada midnight); a late revision or a withdrawn product never counts.
-- Approved (`accepted`) SYNOP readings only; recorded section 3 extremes only (an hourly air temperature never stands in for a missing one, but a lower one of the same hours counts for a minimum); a missing value is `null`, never zero and never a correct forecast.
+- Approved (`accepted`) SYNOP readings only; recorded section 3 extremes only (an hourly air temperature never stands in for a missing one, but a lower one of the same hours counts for a minimum); the minimum of the 24 hours needs 18 hourly temperatures; a missing value is `null`, never zero and never a correct forecast.
 - A forecast day runs from 07:00 to 07:00: `min_c` is compared with the lowest in those 24 hours (`day_min_c`), `tonight_min_c` with the lowest from 18:00 to 07:00 before it (GMS, 24 December 2026). The 24 hour rain of the 12 UTC report belongs to the day before the report.
 - No result by forecaster, and no single day outside the staff route.
 - The forecast is national, the observation one station: say so (`BASIS`), never present it as national accuracy.

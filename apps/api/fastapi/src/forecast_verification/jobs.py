@@ -11,7 +11,7 @@ from src.worker.cron_monitor import monitored
 
 @monitored(schedule="20 6 * * *", checkin_margin=30, max_runtime=300)
 async def score_forecasts(_ctx: dict[str, Any]) -> int:
-    """Score the last 62 days of forecasts against approved MBIA observations.
+    """Score the last 100 days of forecasts against approved MBIA observations.
 
     06:20 UTC is 02:20 in Grenada, after the day has closed. Safe to rerun."""
     from src.database import async_session_factory

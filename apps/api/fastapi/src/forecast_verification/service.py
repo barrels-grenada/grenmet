@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 #: The one station of the first slice: Maurice Bishop International Airport.
 MBIA_STATION = "78958"
 #: Days back the nightly job rescores, so a late approval fills in its day.
-RESCORE_DAYS = 62
+RESCORE_DAYS = 100
 #: Rows of one write.
 WRITE_ROWS = 500
 #: The longest range one read may ask for.

@@ -717,3 +717,79 @@ async def test_nothing_goes_out_that_the_sender_did_not_see(
     assert _texts(fresh, "log") == ["Meanwhile"]
     sent = await _send(async_client, world, fresh, seen_key=fresh["seen_key"])
     assert sent.status_code == 200, sent.text
+
+
+async def test_what_names_no_airport_is_said_instead_of_nothing(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    owner = world.h(world.owner)
+    await _log(async_client, world, airport="TGPY")
+    log_id = (await _log(async_client, world, name="Old log"))["id"]
+    await _entry(
+        async_client, world, log_id, world.writer, text="Inspected", occurred_at=NOON
+    )
+    await _entry(
+        async_client,
+        world,
+        log_id,
+        world.owner,
+        text="Private matter",
+        occurred_at=NOON,
+        private=True,
+    )
+    for text, values in {
+        "Still open": {},
+        "Done that day": {"follow_up_closed_at": START + HOUR},
+    }.items():
+        made = await _action(async_client, world, log_id, text)
+        await _set(
+            db_async,
+            made["id"],
+            occurred_at=START - HOUR,
+            follow_up_at=START - HOUR,
+            **values,
+        )
+    shift = await async_client.post(
+        f"{API}/logs/{log_id}/handovers",
+        headers=owner,
+        json={
+            "period_from": "2026-11-24T10:00:00Z",
+            "period_to": "2026-11-24T18:00:00Z",
+        },
+    )
+    assert shift.status_code == 201, shift.text
+    project = await async_client.post(
+        f"{API}/projects", headers=owner, json={"name": "Roof repair"}
+    )
+    await db_async.execute(
+        update(OpsLogProject)
+        .where(OpsLogProject.id == project.json()["id"])
+        .values(created_at=START - HOUR)
+    )
+    await db_async.commit()
+
+    draft = await _start(async_client, world, airport="TGPY")
+    for key, gap in {
+        "log": "1 entry in Old log",
+        "handovers": "1 handover in Old log",
+        "actions": "1 action in Old log",
+        "actions_closed": "1 action in Old log",
+        "projects": "Roof repair",
+    }.items():
+        part = _part(draft, key)
+        assert part["state"] == "not_reported"
+        assert part["note"] == "Something is recorded, but not for which airport.", key
+        assert gap in part["gaps"][0]
+    sent = await _send(async_client, world, draft)
+    page = daily_report_pdf.render_report_html(
+        OpsLogReportPublic.model_validate(sent.json()), "Example Airport"
+    )
+    assert "1 handover in Old log" in page
+    assert "No shift was handed over" not in page
+    # In its own report everything has its place, and an empty day still reads so.
+    own = await _start(async_client, world)
+    assert _texts(own, "actions") == ["Still open"]
+    assert all(not part["gaps"] for part in own["content"]["parts"])
+    quiet = await _start(async_client, world, airport="TGPY", day="2026-11-20")
+    assert _part(quiet, "handovers")["note"] == "No shift was handed over on this day."

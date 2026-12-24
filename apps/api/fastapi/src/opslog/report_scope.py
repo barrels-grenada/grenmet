@@ -7,7 +7,7 @@ when the report is gathered and again for each reader.
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import NamedTuple
 
@@ -329,3 +329,72 @@ def action_states(organisation_id: str, moment: datetime) -> ActionState:
         latest.c.closed_at,
         latest.c.dropped_reason,
     )
+
+
+#: The note of a part whose only records name no airport: never "nothing happened".
+UNPLACED = "Something is recorded, but not for which airport."
+
+
+def not_placed(noun: str, plural: str, found: Mapping[str, int]) -> list[str]:
+    """Says how much a report of a named airport could not place, and in which logs."""
+    if not found:
+        return []
+    names = sorted(found)
+    shown = ", ".join(
+        f"{found[name]} {noun if found[name] == 1 else plural} in {name}"
+        for name in names[:NAMED_LOGS]
+    )
+    if len(names) > NAMED_LOGS:
+        shown += f" and more in {len(names) - NAMED_LOGS} other logs"
+    return [f"Not shown, because the log names no airport: {shown}."]
+
+
+async def unplaced_entries(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    airport: str | None,
+    where: Sequence[sa.ColumnElement[bool]],
+) -> dict[str, int]:
+    """How many entries name no airport, by the name of their log: the log has none,
+    and neither has the record of an automatic entry. Private ones are not counted."""
+    if airport is None:
+        return {}
+    rows = (
+        (
+            await session.execute(
+                select(
+                    OpsLog.name,
+                    OpsLogEntry.source,
+                    OpsLogEntry.source_kind,
+                    OpsLogEntry.source_id,
+                )
+                .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
+                .where(
+                    OpsLogEntry.organisation_id == organisation_id,
+                    OpsLogEntry.private.is_(False),
+                    OpsLog.airport.is_(None),
+                    *where,
+                )
+            )
+        )
+        .tuples()
+        .all()
+    )
+    automatic = OpsLogEntrySource.AUTOMATIC.value
+    named = await _record_airports(
+        session,
+        organisation_id,
+        {(kind, ref) for _, source, kind, ref in rows if source == automatic},
+    )
+    found: Counter[str] = Counter()
+    for name, source, kind, ref in rows:
+        if source == automatic:
+            about = day_sections.entry_source(kind)
+            # One about every airport stands in every report.
+            if about is not None and about.airports is None:
+                continue
+            if named.get((kind or "", ref or "")):
+                continue
+        found[name] += 1
+    return dict(found)

@@ -13,4 +13,11 @@ export const opsLogActionDropSchema = z.object({
    * Reason
    */
   reason: z.string().min(1).max(500),
+  /**
+   * Expected Updated At
+   * Echo the updated_at you read exactly; 409 with the current one when it was changed since. Omit for an unconditional write.
+   */
+  expected_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
 });

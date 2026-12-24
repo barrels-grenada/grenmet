@@ -23,6 +23,14 @@ export const opslogCreateActionHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const opslogCreateActionHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * OpsLogActionPublic
  * An open item of the log with who does it and by when. ``id`` is the entry's.
  */
@@ -87,4 +95,5 @@ export const opslogCreateActionPathSchema = z.object({
 
 export const opslogCreateActionHeadersSchema = z.object({
   "X-Barrels-Organisation": opslogCreateActionHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": opslogCreateActionHeaderIdempotencyKeySchema,
 });

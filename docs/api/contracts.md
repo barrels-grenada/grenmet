@@ -4194,6 +4194,12 @@ and `opslog.reports.read`.
   cut). A private action given to somebody who may not see private entries is 422. Done and open again stay
   `PUT /entries/{entry_id}/follow-up`. A closed action answers 409. `source` links the
   record it comes from by kind and id; one the writer may not read is 422.
+  `PATCH`, `drop` and `PUT /entries/{entry_id}/follow-up` take an optional
+  `expected_updated_at`: the `updated_at` you read. When the action was changed since
+  they answer 409 with the current `updated_at`; a form always sends it.
+- A new action, project or project note takes an optional `Idempotency-Key` header
+  (ADR-0026): a repeat by the same person within 24 hours makes nothing new and answers
+  the record as it is now, with `Idempotency-Replayed: true`.
 - Daily report: `GET|POST /daily-reports` (`opslog.reports.read`; `.write`, one for each
   airport and Grenada day, a repeated POST opens the same one),
   `GET /daily-reports/{report_id}` (as sent; `version` for an earlier one),

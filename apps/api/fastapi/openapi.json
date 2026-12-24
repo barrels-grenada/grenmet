@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "x",
+    "title": "Barrels Grenada",
     "description": "The Barrels Grenada API for authenticated administration, human resources, weather products, CAP alerts, and observation registration.",
     "contact": {
       "name": "Barrels Grenada maintainers"
@@ -97703,7 +97703,7 @@
           "opslog"
         ],
         "summary": "Mark an entry as an open item, or close it",
-        "description": "An open item is listed on every shift handover until it is closed. The entry's text does not change, so every edit rule allows this; archived logs refuse. Repeating a call changes nothing.",
+        "description": "An open item is listed on every shift handover until it is closed. The entry's text does not change, so every edit rule allows this; archived logs refuse. Repeating a call changes nothing. With `expected_updated_at`, a call that would change an item somebody changed since is 409.",
         "operationId": "opslogSetEntryFollowUp",
         "security": [
           {
@@ -97811,11 +97811,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The action was changed since, is closed, or its log is archived",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/OpsLogActionConflict"
                 }
               }
             }
@@ -98812,6 +98812,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -99012,11 +99031,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The action was changed since, is closed, or its log is archived",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/OpsLogActionConflict"
                 }
               }
             }
@@ -99254,11 +99273,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "The action was changed since, is closed, or its log is archived",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/OpsLogActionConflict"
                 }
               }
             }
@@ -99392,6 +99411,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -99644,6 +99682,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -175930,6 +175987,32 @@
         ],
         "title": "OpenFinding"
       },
+      "OpsLogActionConflict": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "OpsLogActionConflict",
+        "description": "``updated_at`` comes with a stale ``expected_updated_at`` only."
+      },
       "OpsLogActionCreate": {
         "properties": {
           "text": {
@@ -175999,6 +176082,19 @@
             "maxLength": 500,
             "minLength": 1,
             "title": "Reason"
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the updated_at you read exactly; 409 with the current one when it was changed since. Omit for an unconditional write."
           }
         },
         "type": "object",
@@ -176205,6 +176301,11 @@
               }
             ],
             "title": "Dropped Reason"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
           }
         },
         "type": "object",
@@ -176227,7 +176328,8 @@
           "started_at",
           "closed_at",
           "closed_by_name",
-          "dropped_reason"
+          "dropped_reason",
+          "updated_at"
         ],
         "title": "OpsLogActionPublic",
         "description": "An open item of the log with who does it and by when. ``id`` is the entry's."
@@ -176293,6 +176395,19 @@
               }
             ],
             "title": "Due On"
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the updated_at you read exactly; 409 with the current one when it was changed since. Omit for an unconditional write."
           }
         },
         "type": "object",
@@ -176818,6 +176933,11 @@
             ],
             "title": "Follow Up Closed At"
           },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
           "comments": {
             "items": {
               "$ref": "#/components/schemas/OpsLogCommentPublic"
@@ -176850,6 +176970,7 @@
           "comment_count",
           "edited_at",
           "created_at",
+          "updated_at",
           "comments"
         ],
         "title": "OpsLogEntryDetail"
@@ -177013,6 +177134,11 @@
               }
             ],
             "title": "Follow Up Closed At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
           }
         },
         "type": "object",
@@ -177030,7 +177156,8 @@
           "record",
           "comment_count",
           "edited_at",
-          "created_at"
+          "created_at",
+          "updated_at"
         ],
         "title": "OpsLogEntryPublic"
       },
@@ -177103,6 +177230,19 @@
           "open": {
             "type": "boolean",
             "title": "Open"
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the updated_at you read exactly; 409 with the current one when it was changed since. Omit for an unconditional write."
           }
         },
         "type": "object",

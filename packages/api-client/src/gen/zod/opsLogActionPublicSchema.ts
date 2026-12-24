@@ -85,4 +85,8 @@ export const opsLogActionPublicSchema = z.object({
    * Dropped Reason
    */
   dropped_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
 });

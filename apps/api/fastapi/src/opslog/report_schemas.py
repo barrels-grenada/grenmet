@@ -11,7 +11,7 @@ from src.models import BaseModel, UtcDateTime
 from src.utils.text import refuse_nul
 
 from .models import ProjectState
-from .schemas import OpsLogRecordRef
+from .schemas import OpsLogRecordRef, OpsLogVersion
 
 Airport = Annotated[
     str,
@@ -45,6 +45,17 @@ class ActionFilter(str, Enum):
     FINISHED = "finished"
 
 
+ExpectedVersion = Annotated[
+    OpsLogVersion | None,
+    Field(
+        description=(
+            "Echo the updated_at you read exactly; 409 with the current one when it "
+            "was changed since. Omit for an unconditional write."
+        ),
+    ),
+]
+
+
 class OpsLogActionSource(BaseModel):
     kind: str = Field(min_length=1, max_length=60, pattern=r"^[a-z_]+\.[a-z_]+$")
     id: Annotated[str, Field(min_length=1, max_length=100), NoNul]
@@ -68,10 +79,12 @@ class OpsLogActionUpdate(BaseModel):
     owner_id: uuid.UUID | None = None
     team: Annotated[str, _words(80), NoNul] | None = None
     due_on: date | None = None
+    expected_updated_at: ExpectedVersion = None
 
 
 class OpsLogActionDrop(BaseModel):
     reason: Annotated[str, _words(500), NoNul]
+    expected_updated_at: ExpectedVersion = None
 
 
 class OpsLogActionPublic(BaseModel):
@@ -98,6 +111,8 @@ class OpsLogActionPublic(BaseModel):
     closed_at: UtcDateTime | None
     closed_by_name: str | None
     dropped_reason: str | None
+    #: Send it back as ``expected_updated_at`` with your change.
+    updated_at: OpsLogVersion
 
 
 class OpsLogActionPage(BaseModel):

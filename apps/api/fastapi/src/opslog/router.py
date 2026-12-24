@@ -32,6 +32,7 @@ from src.utils.pdf_response import pdf_response
 from . import attachments, handover, handover_pdf, service, summary
 from .models import OpsLogEntry, OpsLogEntrySource
 from .schemas import (
+    OpsLogActionConflict,
     OpsLogAttachmentCreate,
     OpsLogAttachmentPublic,
     OpsLogCategoryCreate,
@@ -76,6 +77,15 @@ OpsLogManager = Annotated[
 
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
+
+
+ACTION_ERRORS: dict[int | str, dict[str, Any]] = {
+    **WRITE_ERRORS,
+    409: {
+        "model": OpsLogActionConflict,
+        "description": "The action was changed since, is closed, or its log is archived",
+    },
+}
 
 
 async def _can_private(session: SessionDep, org: OrgContext) -> bool:
@@ -144,6 +154,7 @@ def _entry(
         created_at=entry.created_at,
         follow_up_at=entry.follow_up_at,
         follow_up_closed_at=entry.follow_up_closed_at,
+        updated_at=entry.updated_at,
     )
 
 
@@ -561,10 +572,11 @@ async def set_summary_subscription(
     description=(
         "An open item is listed on every shift handover until it is closed. The "
         "entry's text does not change, so every edit rule allows this; archived "
-        "logs refuse. Repeating a call changes nothing."
+        "logs refuse. Repeating a call changes nothing. With `expected_updated_at`, a call that "
+        "would change an item somebody changed since is 409."
     ),
     operation_id="opslogSetEntryFollowUp",
-    responses=WRITE_ERRORS,
+    responses=ACTION_ERRORS,
 )
 async def set_follow_up(
     *,
@@ -580,6 +592,7 @@ async def set_follow_up(
         user=org.user,
         can_read_private=await _can_private(session, org),
         open_item=payload.open,
+        expected_updated_at=payload.expected_updated_at,
     )
     await session.commit()
     [public] = await _entries(session, org, [view])

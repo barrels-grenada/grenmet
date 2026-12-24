@@ -411,3 +411,92 @@ async def test_an_automatic_action_is_at_the_airport_of_its_record(
     assert (page["data"][0]["airport"], page["unfinished"]) == ("TGPZ", 1)
     other = await _list(async_client, world, world.owner, airport="TGPY")
     assert (_texts(other), other["unfinished"]) == ([], 0)
+
+
+async def test_a_repeated_or_old_form_does_not_undo_newer_work(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    owner = world.h(world.owner)
+    log_id = (await _log(async_client, world))["id"]
+    action = await _action(async_client, world, log_id, "Repair the fence")
+    url = f"{API}/actions/{action['id']}"
+    drop = {"reason": "Not needed", "expected_updated_at": action["updated_at"]}
+    dropped = await async_client.post(f"{url}/drop", headers=owner, json=drop)
+    assert dropped.status_code == 200, dropped.text
+    # A colleague opens it again; the first person's phone repeats the drop.
+    entry_url = f"{API}/entries/{action['id']}/follow-up"
+    again = await async_client.put(
+        entry_url,
+        headers=world.h(world.writer),
+        json={"open": True, "expected_updated_at": dropped.json()["updated_at"]},
+    )
+    assert again.status_code == 200, again.text
+    current = again.json()["updated_at"]
+    repeated = await async_client.post(f"{url}/drop", headers=owner, json=drop)
+    assert repeated.status_code == 409
+    assert repeated.json()["updated_at"] == current
+    # The same for "done", and for a form filled in before.
+    old = {"expected_updated_at": action["updated_at"]}
+    done = await async_client.put(entry_url, headers=owner, json={"open": False, **old})
+    assert done.status_code == 409
+    given = await async_client.patch(url, headers=owner, json={"team": "Late", **old})
+    assert given.status_code == 409
+    [row] = (await _list(async_client, world, world.owner))["data"]
+    assert (row["state"], row["team"], row["updated_at"]) == ("open", None, current)
+
+    fresh = await async_client.patch(
+        url, headers=owner, json={"team": "Fences", "expected_updated_at": current}
+    )
+    assert fresh.status_code == 200, fresh.text
+    assert fresh.json()["updated_at"] != current
+    # Closing twice is no conflict: the second call would change nothing.
+    close = {"open": False, "expected_updated_at": fresh.json()["updated_at"]}
+    for _ in range(2):
+        closed = await async_client.put(entry_url, headers=owner, json=close)
+        assert closed.status_code == 200, closed.text
+    # Older callers say nothing, and nothing is compared.
+    reopened = await async_client.put(entry_url, headers=owner, json={"open": True})
+    assert reopened.status_code == 200
+
+
+async def test_a_repeated_request_makes_one_record(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    await _grant(db_async, world.org_id, world.plain, "opslog-supervisor")
+    log_id = (await _log(async_client, world))["id"]
+
+    async def post(
+        path: str, body: dict[str, object], key: str, user: User | None = None
+    ) -> httpx.Response:
+        headers = {**world.h(user or world.owner), "Idempotency-Key": key}
+        return await async_client.post(f"{API}{path}", headers=headers, json=body)
+
+    actions_url = f"/logs/{log_id}/actions"
+    body: dict[str, object] = {"text": "Repair the fence"}
+    first = await post(actions_url, body, "a")
+    again = await post(actions_url, body, "a")
+    assert (first.status_code, again.status_code) == (201, 201), again.text
+    assert again.json()["id"] == first.json()["id"]
+    assert again.headers["Idempotency-Replayed"] == "true"
+    assert (await post(actions_url, {"text": "Other"}, "a")).status_code == 409
+    # A key of one person never answers another.
+    other = await post(actions_url, body, "a", world.plain)
+    assert other.json()["id"] != first.json()["id"]
+    assert (await _list(async_client, world, world.owner))["count"] == 2
+
+    project = await post("/projects", {"name": "Lights"}, "a")
+    assert project.status_code == 409  # The key names another request.
+    project = await post("/projects", {"name": "Lights"}, "p")
+    repeated = await post("/projects", {"name": "Lights"}, "p")
+    assert repeated.json()["id"] == project.json()["id"]
+
+    # An old note that a phone sends again does not cover the newer one.
+    notes = f"/projects/{project.json()['id']}/notes"
+    note = {"state": "on_track", "next_step": "Order"}
+    await post(notes, {**note, "percent": 10}, "n1")
+    await post(notes, {**note, "percent": 60}, "n2", world.plain)
+    late = await post(notes, {**note, "percent": 10}, "n1")
+    assert late.status_code == 201, late.text
+    assert late.json()["latest"]["percent"] == 60

@@ -212,7 +212,11 @@ async def start_request(
     response_model=SenderRequestDetail,
     status_code=status.HTTP_200_OK,
     summary="Ask the sender a question",
-    description="Mails the question and waits for the sender.",
+    description=(
+        "Mails the question and waits for the sender. The mail points to the site's "
+        "contact form for the answer, except for passenger assistance: there the "
+        "question itself must say how to answer, for example with a phone number."
+    ),
     responses=WRITE_ERRORS,
 )
 async def wait_for_request_sender(

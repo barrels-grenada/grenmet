@@ -118,6 +118,15 @@ async def _already_stored(
     return request
 
 
+async def require_sendable(
+    session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
+) -> None:
+    """The form is open, or this is a second try of a request that is stored: its
+    sender gets the reference even when the form was closed in between."""
+    if await _already_stored(session, site, body) is None:
+        await require_target(session, site, body)
+
+
 async def _saved_since(
     session: AsyncSession, request: SenderRequest, age: timedelta, *, same_sender: bool
 ) -> int:
@@ -240,7 +249,7 @@ async def submit(
         return request
     inbox = contact_service.site_recipient(site.key, site)
     if inbox:
-        mail.queue(
+        mail.tell_staff(
             session,
             request=request,
             to=inbox,
@@ -253,7 +262,7 @@ async def submit(
             extra={"organisation_id": site.organisation_id, "subject_id": request.id},
         )
     if await _may_confirm(session, request):
-        mail.queue(
+        mail.confirm(
             session,
             request=request,
             to=email,
@@ -261,7 +270,6 @@ async def submit(
                 site_name=site.name, kind=request.kind, reference=request.reference
             ),
             run_at=run_at,
-            key=mail.received_key(request),
         )
     return request
 

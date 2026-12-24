@@ -22,7 +22,7 @@ from src.requests.models import (
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 from tests.organisations.support import headers_for
-from tests.requests.support import API, PAST, Desk, open_desk
+from tests.requests.support import API, PAST, Desk, open_desk, site_of
 
 
 async def _stored(db: AsyncSession, request_id: str) -> SenderRequest:
@@ -412,6 +412,21 @@ async def test_erasing_leaves_the_organisations_other_mail_alone(
         select(OutboundEmail.subject).where(OutboundEmail.to_email == address)
     )
     assert left.all() == ["Your newsletter"]
+
+
+async def test_erasing_the_inboxs_own_address_keeps_the_notices_about_others(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    inbox = (await site_of(db_async, desk.site_key)).contact_recipient
+    assert inbox is not None
+    other = await desk.request_id("feedback", email="somebody-else@example.com")
+    own = await desk.request_id("feedback", email=inbox)
+    await _erase(desk, inbox)
+    left = await db_async.scalars(
+        select(OutboundEmail.dedupe_key).where(OutboundEmail.to_email == inbox)
+    )
+    assert set(left.all()) == {f"request-notice:{other}", f"request-notice:{own}"}
 
 
 async def test_an_export_says_how_many_assistance_requests_it_leaves_out(

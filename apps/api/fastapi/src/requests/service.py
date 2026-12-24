@@ -262,7 +262,7 @@ async def _mail_sender(
     await dispatch.drop_unsent_by_key(
         session, dedupe_key=mail.received_key(request), reason=ANSWERED_FIRST
     )
-    mail.queue(
+    mail.answer(
         session,
         request=request,
         to=request.email,

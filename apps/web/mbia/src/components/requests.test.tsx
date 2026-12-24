@@ -151,6 +151,33 @@ describe("RequestForm", () => {
     expect(api.sendRequest).not.toHaveBeenCalled();
   });
 
+  it("takes no changes while it sends", async () => {
+    open(["feedback"]);
+    let refuse: (result: unknown) => void = () => undefined;
+    api.sendRequest.mockReturnValue(
+      new Promise((resolve) => {
+        refuse = resolve;
+      })
+    );
+    const user = userEvent.setup();
+    render(<RequestForm slug="feedback" />);
+    await user.selectOptions(
+      await screen.findByLabelText("What would you like to send?"),
+      "feedback"
+    );
+    await user.type(screen.getByLabelText("Your message"), "Hard to read.");
+    await user.type(screen.getByLabelText("Your name"), "Jane Reader");
+    const email = screen.getByLabelText("Email");
+    await user.type(email, "jane@example.test");
+    await user.click(screen.getByRole("button", { name: "Send request" }));
+    expect(email).toBeDisabled();
+    await user.type(email, "x");
+    refuse({ ok: false, message: "Verification failed." });
+    expect(await screen.findByText("Verification failed.")).toBeInTheDocument();
+    expect(email).toBeEnabled();
+    expect(email).toHaveValue("jane@example.test");
+  });
+
   it("keeps the answers after a refusal or a lost connection", async () => {
     open(["feedback"]);
     api.sendRequest

@@ -138,13 +138,16 @@ function OpenForm({
           {definition.notice}
         </p>
       ) : null}
-      {fields.map((field) => (
-        <RequestFieldInput
-          field={field}
-          key={field.name}
-          problem={problems[field.name]}
-        />
-      ))}
+      {/* A change made while sending would be lost with the form. */}
+      <fieldset className="min-w-0 space-y-6" disabled={sending}>
+        {fields.map((field) => (
+          <RequestFieldInput
+            field={field}
+            key={field.name}
+            problem={problems[field.name]}
+          />
+        ))}
+      </fieldset>
       <p className="text-gaa-muted text-sm">
         We use your answers only to handle this request. We remove them and your
         contact details {retentionDays} days after the request is closed. More

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import turnstile
 from src.contact_forms import service as contact_service
 from src.db_io import assert_no_open_transaction
+from src.notifications import dispatch
 from src.notifications.models import EmailSuppression, Notification, OutboundEmail
 from src.organisations import sites
 from src.organisations.models import PublicSite
@@ -203,6 +204,32 @@ async def test_a_second_try_after_a_lost_answer_is_the_same_request(
     assert elsewhere.json()["reference"] != first.json()["reference"]
 
 
+async def test_a_second_try_gets_its_reference_after_the_form_closed(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client, airports=("North",))
+    payload = form("feedback", airport="North")
+    url = f"{API}/public/{desk.site_key}/requests"
+    first = await async_client.post(url, json=payload)
+    assert first.status_code == 201
+    changes: tuple[dict[str, list[str]], ...] = (
+        {"airports": ["South"]},
+        {"open_kinds": []},
+    )
+    for closed in changes:
+        await db_async.execute(
+            update(RequestSettings)
+            .where(RequestSettings.organisation_id == desk.org_id)
+            .values(**closed)
+        )
+        await db_async.commit()
+        again = await async_client.post(url, json=payload)
+        assert (again.status_code, again.json()) == (201, first.json())
+    assert await _count(db_async, desk) == 1
+    fresh = await async_client.post(url, json=form("feedback", airport="North"))
+    assert fresh.status_code == 404
+
+
 async def test_another_airport_under_the_same_id_is_refused(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -312,11 +339,11 @@ async def test_an_answer_drops_a_confirmation_that_still_waits(
     mails = await db_async.execute(
         select(OutboundEmail.dedupe_key, OutboundEmail.status).where(
             OutboundEmail.organisation_id == desk.org_id,
-            OutboundEmail.dedupe_key.startswith(f"request:{request_id}:"),
+            OutboundEmail.dedupe_key.contains(str(request_id)),
         )
     )
-    states = {key.rsplit(":", 1)[1]: state for key, state in mails.all() if key}
-    assert states.pop("received") == "skipped"
+    states = {key: state for key, state in mails.all() if key}
+    assert states.pop(f"request:{request_id}:received") == "skipped"
     # The staff mail and the answer still go out.
     assert list(states.values()) == ["pending", "pending"]
 
@@ -361,6 +388,32 @@ async def test_a_suppressed_address_gets_no_confirmation(
     await db_async.commit()
     assert (await desk.send("feedback", email=address)).status_code == 201
     assert await _mails_to(db_async, desk, address) == 0
+
+
+async def test_a_bounce_while_the_confirmation_waits_stops_it(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(public, "BUSY_AN_HOUR", 0)
+    desk = await open_desk(db_async, async_client)
+    address = form()["email"]
+    assert (await desk.send("feedback", email=address)).status_code == 201
+    db_async.add(EmailSuppression(email_hash=hash_email(address), reason="bounce"))
+    await db_async.commit()
+    waiting = await db_async.scalar(
+        select(OutboundEmail).where(OutboundEmail.to_email == address)
+    )
+    assert waiting is not None
+    sent: list[Any] = []
+
+    def sender(**mail: Any) -> None:
+        sent.append(mail)
+
+    await dispatch.send_outbound_row(db_async, waiting, attempts=1, sender=sender)
+    assert sent == []
+    assert waiting.status == "skipped"
+    assert waiting.last_error == "Address is on the suppression list"
 
 
 async def test_a_flood_slows_the_mails_rings_staff_once_and_closes_nothing(

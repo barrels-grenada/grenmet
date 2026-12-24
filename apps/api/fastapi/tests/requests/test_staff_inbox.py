@@ -143,6 +143,30 @@ async def test_the_work_on_a_request_is_kept_as_history_and_mailed(
     assert not any("Internal" in text for text in texts)
 
 
+async def test_a_question_about_assistance_never_points_to_the_contact_form(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Its messages reach people who may not read assistance requests."""
+    desk = await open_desk(db_async, async_client)
+    officer = await desk.member("requests-officer", "requests-assistance")
+    told = {}
+    for kind in ("feedback", "assistance"):
+        address = f"{kind}-{desk.site_key}@example.com"
+        request_id = await desk.request_id(kind, email=address)
+        question = {"answer": "Call 555 0100: which flight?"}
+        asked = await desk.post(f"/requests/{request_id}/wait", officer, question)
+        assert asked.status_code == 200, asked.text
+        mail = await db_async.scalar(
+            select(OutboundEmail).where(OutboundEmail.to_email == address)
+        )
+        assert mail is not None
+        told[kind] = json.dumps(mail.props)
+    instruction = "To answer, use the contact form"
+    assert instruction in told["feedback"]
+    assert instruction not in told["assistance"]
+    assert "Do not use the contact form" in told["assistance"]
+
+
 async def test_a_closed_request_needs_the_reopen_key(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

@@ -29,6 +29,12 @@ _TITLES: dict[RequestAction, str] = {
 _HOW_TO_ANSWER = (
     "To answer, use the contact form on our website and give this reference."
 )
+#: The contact form's messages go to an inbox that people without
+#: ``requests.assistance.read`` can open, and are kept longer than a request.
+_HOW_TO_ANSWER_ASSISTANCE = (
+    "Please answer in the way the question asks. Do not use the contact form on our "
+    "website for this: other staff can read its messages."
+)
 
 
 def _rows(kind: str, reference: str) -> tuple[layout.Row, ...]:
@@ -74,12 +80,17 @@ def answer(
     text: str | None,
 ) -> layout.EmailCard:
     waiting = action is RequestAction.WAITING
+    how = (
+        _HOW_TO_ANSWER_ASSISTANCE
+        if kind == RequestKind.ASSISTANCE.value
+        else _HOW_TO_ANSWER
+    )
     lines = tuple(line.strip() for line in (text or "").splitlines() if line.strip())
     card = layout.EmailCard(
         eyebrow=organisation_name,
         title=_TITLES[action],
         rows=_rows(kind, reference),
-        paragraphs=(*lines, _HOW_TO_ANSWER) if waiting else lines,
+        paragraphs=(*lines, how) if waiting else lines,
         footer=(
             "You are getting this email because this address was used on a request form."
         ),

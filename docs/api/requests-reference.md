@@ -32,7 +32,7 @@ and take at most 32 KiB (413; 411 without a length).
 
 `request_key` is a random UUID the form makes. The same request sent again with the same
 key on the same site answers the first reference and stores nothing; other answers with
-that key are a 409.
+that key are a 409. This holds after the form closes or its airports change.
 
 Sending works in this order: size, fields, the limit a minute, the site and form, the bot
 check with no transaction open, the limit an hour, the site and form again, the write. The
@@ -46,7 +46,7 @@ The write waits at most 5 seconds for each lock. After that the answer is 503, n
 stored and the same request, with the same `request_key`, may be sent again.
 
 One mailbox gets at most 5 confirmations a day from an organisation, counted across dots
-and `+` tags. A suppressed address gets none.
+and `+` tags. A suppressed address gets none, also when it is suppressed while the mail waits.
 
 `details` in the request body is typed by `details.kind`. `airport` is needed when the
 forms route lists airports and refused when it lists none.
@@ -59,7 +59,7 @@ organisation is 404.
 | Route | Key |
 | --- | --- |
 | `GET /org/requests` (`kind`, `state`, `team`, `mine`, `page`, `size`), `GET /org/requests/{id}` | `requests.requests.read`; assistance requests also need `requests.assistance.read` |
-| `POST /org/requests/{id}/start`, `/wait` (mails a question) | `requests.requests.progress` |
+| `POST /org/requests/{id}/start`, `/wait` (mails a question; for passenger assistance the question must say how to answer, because the mail does not point to the contact form) | `requests.requests.progress` |
 | `GET /org/requests/{id}/assignees` (id and name of members who may open it), `PUT /org/requests/{id}/assignment` (person, team, both or neither) | `requests.requests.assign` |
 | `POST /org/requests/{id}/notes` (never mailed) | `requests.notes.write` |
 | `POST /org/requests/{id}/complete`, `/decline` | `requests.requests.complete`, `.decline` |

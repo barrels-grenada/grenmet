@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.personal_data import Person, Section, money, read_pages, utc_text
+from src.bookings.deposit_payments import awaits_acceptance
 from src.bookings.models import (
     Booking,
     BookingAddOn,
@@ -59,6 +60,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
             Booking.starts_at,
             Booking.ends_at,
             Booking.status,
+            Booking.pay_after_acceptance,
             Booking.price_minor,
             Booking.deposit_minor,
             Booking.deposit_to_business_minor,
@@ -156,7 +158,10 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
                     "status": b.status,
                     "price": money(b.price_minor, b.currency),
                     "deposit_due_online": money(b.deposit_minor, b.currency)
-                    if b.deposit_minor
+                    if b.deposit_minor and not awaits_acceptance(b)
+                    else None,
+                    "deposit_due_once_accepted": money(b.deposit_minor, b.currency)
+                    if awaits_acceptance(b)
                     else None,
                     "deposit_asked_by_the_business": money(
                         b.deposit_to_business_minor, b.currency
@@ -175,7 +180,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
                 }
                 for b in bookings
             ],
-            note="A deposit here is what was due or asked for, not a receipt. Only bookings "
+            note="A deposit here is what was due or asked for, not a receipt. A request the business has not accepted yet owes nothing: its deposit is listed as due once accepted. Only bookings "
             "made since the business's record was linked to your account, or that you claimed, are here. If we have no date for the link, none are here. The notes, "
             "names and reasons typed with a booking, the business's own notes about you and "
             "its staff's remarks are not in this file.",

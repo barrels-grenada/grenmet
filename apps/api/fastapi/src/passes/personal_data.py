@@ -2,8 +2,9 @@
 
 Found by the account that applied (``applicant_id``), never by an address. The file has
 the request as the person typed it (name, company, phone, note) and where it stands: the
-organisation, the level, what was asked, the status, the number and the dates. Never the
-reason the security team gave for a decision, which is the organisation's own record.
+organisation, the level, what was asked, the status, the reason given for a decision, the
+number and the dates. The applicant reads the reason with the request in the app, so the
+file has it too.
 """
 
 from sqlalchemy import select
@@ -22,6 +23,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
             AccessPass.action,
             AccessPass.level,
             AccessPass.status,
+            AccessPass.reason,
             AccessPass.number,
             AccessPass.applicant_name,
             AccessPass.company,
@@ -49,6 +51,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
                     "asked_for": r.action,
                     "level": r.level,
                     "status": r.status,
+                    "reason": r.reason,
                     "number": r.number,
                     "name_on_request": r.applicant_name,
                     "company": r.company,
@@ -62,7 +65,6 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
                 }
                 for r in rows
             ],
-            note="The reason the security team gave for a decision is not in this file: "
-            "it is the organisation's own record.",
+            note="The reason is as the security team wrote it for you.",
         )
     ]

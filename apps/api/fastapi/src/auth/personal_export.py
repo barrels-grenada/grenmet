@@ -9,6 +9,7 @@ mail that a download was made (``account_notices``), without its content.
 
 import json
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, Literal
@@ -45,7 +46,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "Nothing to ask: they are never given out, to anyone.",
     },
     {
-        "what": "Records kept by your employer, including staff files, leave, attendance, duty rosters, pay, signed forms, staff credentials and the names on weather products",
+        "what": "Records kept by your employer, including staff files, leave, attendance, duty rosters, pay, signed forms, read-and-sign receipts, staff training, the operations log, staff credentials and the names on weather products",
         "why": "Your employer controls these records, not Barrels Grenada. For airport and weather staff that is Grenada Airports Authority and the Grenada Meteorological Service.",
         "ask": "Staff: ask your HR team.",
     },
@@ -65,12 +66,12 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "Ask Barrels Grenada, or the organisation you wrote to.",
     },
     {
-        "what": "The organisation's own records of its work: work orders, inspections and their findings, vehicles, keys and checks, tenant handovers, and the reason the security team gave for a decision on a pass request",
-        "why": "They are records of the organisation or the employer. A name in them is there because of the work, a key or a signature, not as your own data. Your own pass requests are in this file.",
+        "what": "The organisation's own records of its work: work orders, inspections and their findings, vehicles, keys and checks, tenant handovers and visitor passes",
+        "why": "They are records of the organisation or the employer. Your name can be in them because of the work, a key or a signature. Your own pass requests, with the reason given for each, are in this file.",
         "ask": "Staff: ask your HR team. Others: ask the organisation.",
     },
     {
-        "what": "Your saved stop, your check-ins and your undone check-ins on the staff bus",
+        "what": "Your saved stop, your check-ins and your undone check-ins on the staff bus, and the runs you drove",
         "why": "The staff bus keeps them in its own database, which this download does not read yet.",
         "ask": "Ask Barrels Grenada.",
     },
@@ -252,7 +253,11 @@ def _written(made: dict[str, Any], file_format: Literal["json", "html"]) -> Down
 
 
 async def make_download(
-    session: AsyncSession, *, user: User, file_format: Literal["json", "html"]
+    session: AsyncSession,
+    *,
+    user: User,
+    file_format: Literal["json", "html"],
+    still_signed_in: Callable[[AsyncSession, User], Awaitable[None]],
 ) -> Download:
     """Build the file, write one audit line (who, when, which form) and queue the notice
     to the person. Neither holds the content or a count per section.
@@ -260,8 +265,13 @@ async def make_download(
     Both are staged right after the count, before the file is made: reading the photo
     ends the transaction (and with it the account lock), and they are committed with it,
     so the next request counts this download. A download that breaks off still counts as
-    one of the five. The transaction ends before the file is written out."""
+    one of the five. The transaction ends before the file is written out.
+
+    ``still_signed_in`` runs once the account is locked and read again, before the audit
+    line and the notice: a sign-in that ended or aged while this request waited for the
+    lock (an email change on another device ends the other sessions) refuses it."""
     await require_download_allowed(session, user)
+    await still_signed_in(session, user)
     stage_entry(
         session,
         entity_type="account",

@@ -9,7 +9,6 @@ an account gets the account.
 
 import base64
 import json
-import math
 import threading
 import uuid
 from datetime import timedelta
@@ -474,6 +473,10 @@ async def test_a_mailing_list_row_with_no_hash_is_found_by_the_verified_address(
     assert {"oldlist", "newsletter"} <= lists
 
 
+async def _signed_in(_session: AsyncSession, _user: User) -> None:
+    """The sign-in check of the route, which the route tests cover."""
+
+
 async def test_a_deletion_that_ends_while_the_download_waits_gives_no_file(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -491,7 +494,9 @@ async def test_a_deletion_that_ends_while_the_download_waits_gives_no_file(
         .execution_options(synchronize_session=False)
     )
     with pytest.raises(personal_export.NoExportForDeletedAccountError):
-        await personal_export.make_download(db_async, user=stale, file_format="json")
+        await personal_export.make_download(
+            db_async, user=stale, file_format="json", still_signed_in=_signed_in
+        )
     rows = list(
         await db_async.scalars(
             select(AuditEntry).where(AuditEntry.record_type == "personal_export")
@@ -585,7 +590,7 @@ async def test_the_file_is_written_out_in_a_thread_after_the_account_is_let_go(
 
     monkeypatch.setattr(personal_export, "_written", watched)
     download = await personal_export.make_download(
-        db_async, user=user, file_format=file_format
+        db_async, user=user, file_format=file_format, still_signed_in=_signed_in
     )
     assert seen == [(False, False)]
     assert user.email.encode() in download.content
@@ -694,8 +699,10 @@ async def test_long_sections_are_read_in_pages_from_the_database(
     bodies = {r["body"] for r in rows}
     assert {f"page-{i:02d}" for i in range(10)} <= bodies
     assert seen
-    assert all("LIMIT" in s for s in seen)
-    assert len(seen) >= math.ceil(len(rows) / 3)
+    # One statement, read from a cursor three rows at a time: no offset, no new query
+    # per page.
+    assert len(seen) == 1
+    assert not any("OFFSET" in s for s in seen)
 
 
 async def test_the_file_is_built_when_asked_not_taken_from_a_stored_copy(

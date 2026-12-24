@@ -32,6 +32,7 @@ import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Protocol
 from urllib.parse import quote, urlencode
 
 from sqlalchemy import select
@@ -162,7 +163,16 @@ def needs_acceptance(profile: BookingProfile, svc: Service) -> bool:
     return bool(profile.requires_confirmation or svc.new_clients_only)
 
 
-def awaits_acceptance(booking: Booking) -> bool:
+class _PaymentState(Protocol):
+    """The three fields ``awaits_acceptance`` reads: a ``Booking``, or a row that
+    selected them."""
+
+    pay_after_acceptance: bool
+    status: str
+    deposit_minor: int
+
+
+def awaits_acceptance(booking: _PaymentState) -> bool:
     """A request whose payment is asked only after the business accepts it, and
     which the business has not accepted yet: nothing is due and nothing was paid."""
     return (

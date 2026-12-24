@@ -15,6 +15,7 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import (
     app_service,
@@ -878,17 +879,22 @@ async def download_my_data(
     token: TokenDep,
     payload: Annotated[PersonalExportRequest, Body()] = PersonalExportRequest(),
 ) -> Response:
-    await require_recent_sign_in(
-        session,
-        current_user,
-        token,
-        message=(
-            "For your safety, confirm it's you before downloading your data. "
-            "Downloading needs a sign-in or a confirmation from the last 10 minutes."
-        ),
+    message = (
+        "For your safety, confirm it's you before downloading your data. "
+        "Downloading needs a sign-in or a confirmation from the last 10 minutes."
     )
+    await require_recent_sign_in(session, current_user, token, message=message)
+
+    async def still_signed_in(locked: AsyncSession, user: User) -> None:
+        await require_recent_sign_in(
+            locked, user, token, message=message, read_again=True
+        )
+
     download = await personal_export.make_download(
-        session, user=current_user, file_format=payload.format
+        session,
+        user=current_user,
+        file_format=payload.format,
+        still_signed_in=still_signed_in,
     )
     await session.commit()
     return Response(

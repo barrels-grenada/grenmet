@@ -78,15 +78,16 @@ def money(minor: int | None, currency: str | None) -> str | None:
 async def read_pages(
     session: AsyncSession, statement: Select[Any], *, page_size: int | None = None
 ) -> list[Any]:
-    """All rows of an ordered ``statement``, read ``PAGE_SIZE`` rows per query.
+    """All rows of ``statement``, fetched ``PAGE_SIZE`` rows at a time.
 
-    The statement must end in a total order (a unique column last), or pages overlap."""
+    One statement runs once and its rows are fetched from a cursor, so every row comes
+    from the same snapshot: a row removed while the pages are fetched is neither
+    skipped nor repeated, as it could be when each page was a new query with an
+    offset. Only the rows are held, never the connection's other work: no other
+    statement runs on the session until the rows are read."""
     size = page_size or PAGE_SIZE
     rows: list[Any] = []
-    offset = 0
-    while True:
-        page = (await session.execute(statement.limit(size).offset(offset))).all()
+    result = await session.stream(statement)
+    async for page in result.partitions(size):
         rows.extend(page)
-        if len(page) < size:
-            return rows
-        offset += size
+    return rows

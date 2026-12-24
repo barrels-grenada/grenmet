@@ -4,6 +4,7 @@ import { fileAbsenteeReportAction } from "@/app/[orgSlug]/forms/absentee/actions
 import { fileShiftExchangeAction } from "@/app/[orgSlug]/forms/shift-exchange/actions";
 import { fileDailyStatusAction } from "@/app/[orgSlug]/forms/status/actions";
 import { requestLeaveAction } from "@/app/[orgSlug]/me/leave/actions";
+import { NO_ANSWER } from "@/lib/keep-on-loss";
 import { sentFields } from "@/lib/sent-fields";
 import { AbsenteeReportForm } from "./absentee-report-form";
 import { DailyStatusForm } from "./daily-status-form";
@@ -174,5 +175,39 @@ describe("a refused form", () => {
         expect(input).toHaveValue(wanted[index]);
       }
     }
+  });
+
+  it("keeps the form and its id when the answer is lost", async () => {
+    const ids: unknown[] = [];
+    vi.mocked(fileAbsenteeReportAction).mockImplementation((...sent) => {
+      ids.push(sent[2].get("request_id"));
+      return Promise.reject(new TypeError("Failed to fetch"));
+    });
+    render(<AbsenteeReportForm {...SHARED} today="2026-12-24" />);
+    fill({ "Day of the absence": "2026-12-20", Notes: "Called at six" });
+    const button = screen.getByRole("button", {
+      name: "Sign and send absentee report",
+    });
+    const form = button.closest("form") as HTMLFormElement;
+    await act(async () => fireEvent.submit(form));
+    expect(screen.getByRole("alert")).toHaveTextContent(NO_ANSWER);
+    expectKept({ "Day of the absence": "2026-12-20", Notes: "Called at six" });
+    await act(async () => fireEvent.submit(form));
+    expect(ids).toEqual(["first-opening", "first-opening"]);
+  });
+
+  it("asks once about the day of a form left open overnight", async () => {
+    render(<AbsenteeReportForm {...SHARED} today="2020-01-01" />);
+    const form = screen
+      .getByRole("button", { name: "Sign and send absentee report" })
+      .closest("form") as HTMLFormElement;
+    vi.mocked(fileAbsenteeReportAction).mockClear();
+    await act(async () => fireEvent.submit(form));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This form was opened before today"
+    );
+    expect(fileAbsenteeReportAction).not.toHaveBeenCalled();
+    await act(async () => fireEvent.submit(form));
+    expect(fileAbsenteeReportAction).toHaveBeenCalledOnce();
   });
 });

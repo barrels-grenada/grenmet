@@ -9,6 +9,7 @@ import { useActionState, useId, useState } from "react";
 import { fileShiftExchangeAction } from "@/app/[orgSlug]/forms/shift-exchange/actions";
 import { RequestIdField } from "@/components/request-id-field";
 import type { CoApproverChoice } from "@/lib/hr-co-approvers";
+import { keepOnLoss } from "@/lib/keep-on-loss";
 import type { MyShifts } from "@/lib/my-shifts";
 import type { ShiftExchangeState } from "@/lib/shift-exchange-state";
 import {
@@ -53,7 +54,7 @@ export function ShiftExchangeForm({
 }) {
   const id = useId();
   const [state, action, pending] = useActionState<ShiftExchangeState, FormData>(
-    fileShiftExchangeAction.bind(null, orgSlug),
+    keepOnLoss(fileShiftExchangeAction.bind(null, orgSlug)),
     SHIFT_EXCHANGE_IDLE
   );
   const [problem, setProblem] = useState<string | null>(null);

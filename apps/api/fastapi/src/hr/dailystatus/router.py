@@ -110,12 +110,12 @@ async def create_status_report(
     idempotency_key: OptionalIdempotencyKey,
     payload: StatusReportCreate,
 ) -> Any:
-    async def create(commit: bool) -> StatusReport:
+    async def create() -> StatusReport:
         report, _entries = await service.create_status_report(
             session=session,
             current_user=current_user,
             payload=payload,
-            commit=commit,
+            commit=False,
         )
         return report
 
@@ -123,11 +123,13 @@ async def create_status_report(
         session,
         model=StatusReport,
         actor=current_user,
+        permission_key="status.report.create",
         department_id=payload.department_id,
         key=idempotency_key,
         payload=payload,
         create=create,
     )
+    await session.commit()
     entries = await service.report_entries(session, report.id)
     return StatusReportDetails(
         report=await submission_public(session, report, StatusReportPublic),

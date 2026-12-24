@@ -18,7 +18,9 @@ import {
   checkAbsenteeFields,
   SHIFT_CODE_MAX_LENGTH,
 } from "@/lib/absentee-report-state";
+import { keepOnLoss } from "@/lib/keep-on-loss";
 import type { MyShifts } from "@/lib/my-shifts";
+import { todayInGrenada } from "@/lib/roster-format";
 import type { SignatureChoice } from "./leave-request-form";
 import { SignatureField } from "./leave-request-form";
 import { RosteredShiftFields } from "./rostered-shift-fields";
@@ -32,6 +34,9 @@ const FIELD_CLASS =
  * person is the signed-in user and the department is their own, so neither is
  * a field. Signing is a consent checkbox that sends the saved signature version.
  */
+const OLD_DAY =
+  "This form was opened before today, and its day is still the one from then. Check the day, then send again.";
+
 export function AbsenteeReportForm({
   departmentName,
   orgSlug,
@@ -57,8 +62,12 @@ export function AbsenteeReportForm({
   const [state, action, pending] = useActionState<
     AbsenteeReportState,
     FormData
-  >(fileAbsenteeReportAction.bind(null, orgSlug), ABSENTEE_REPORT_IDLE);
+  >(
+    keepOnLoss(fileAbsenteeReportAction.bind(null, orgSlug)),
+    ABSENTEE_REPORT_IDLE
+  );
   const [problem, setProblem] = useState<string | null>(null);
+  const [oldDaySeen, setOldDaySeen] = useState(false);
 
   if (state.status === "done") {
     return (
@@ -79,11 +88,21 @@ export function AbsenteeReportForm({
 
   function check(event: FormEvent<HTMLFormElement>) {
     const data = new FormData(event.currentTarget);
-    const found = checkAbsenteeFields({
+    const reportDate = String(data.get("report_date") ?? "");
+    let found = checkAbsenteeFields({
       endTime: String(data.get("end_time") ?? ""),
-      reportDate: String(data.get("report_date") ?? ""),
+      reportDate,
       startTime: String(data.get("start_time") ?? ""),
     });
+    // The form filled in the day it was opened on: ask once when that has passed.
+    if (
+      !(found || oldDaySeen) &&
+      reportDate === today &&
+      today < todayInGrenada()
+    ) {
+      found = OLD_DAY;
+      setOldDaySeen(true);
+    }
     setProblem(found);
     if (found) {
       event.preventDefault();

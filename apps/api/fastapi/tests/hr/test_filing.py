@@ -1,14 +1,15 @@
 """A form that is sent again is stored once (absence, exchange, daily status)."""
 
+import asyncio
 import uuid
 from typing import Any
 
 import pytest
 from httpx import AsyncClient, Response
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import User
+from src.auth.models import User, UserRoleAssignment, UserRoleLink
 from src.hr.absentee.models import AbsenteeReport
 from src.hr.dailystatus.models import StatusReport, StatusReportEntry
 from src.hr.exchange.models import ShiftSwapRequest
@@ -183,8 +184,39 @@ async def test_a_key_shows_nothing_to_somebody_else(
 
     answer = await _send(async_client, (path, model, other, payload), key)
 
+    assert answer.status_code == 403
+
+    role, _ = await make_role_with_permission(db_async, "absentee.report.create")
+    await assign_role(db_async, user=other, role=role)
+    answer = await _send(async_client, (path, model, other, payload), key)
     assert answer.status_code == 409
     assert answer.json()["detail"] == ERROR_FORM_ALREADY_SENT
+
+
+async def test_a_stored_form_is_not_shown_after_the_right_is_taken_away(
+    db_async: AsyncSession, async_client: AsyncClient
+) -> None:
+    form = await _absence(db_async)
+    key = str(uuid.uuid4())
+    assert (await _send(async_client, form, key)).status_code == 201
+    for held in (UserRoleAssignment, UserRoleLink):
+        await db_async.execute(delete(held).where(held.user_id == form[2].id))
+    await db_async.commit()
+
+    assert (await _send(async_client, form, key)).status_code == 403
+
+
+async def test_two_sends_at_the_same_moment_store_one_form(
+    db_async: AsyncSession, async_client: AsyncClient
+) -> None:
+    form = await _absence(db_async)
+    key = str(uuid.uuid4())
+
+    answers = await asyncio.gather(*(_send(async_client, form, key) for _ in range(2)))
+
+    assert [answer.status_code for answer in answers] == [201, 201]
+    assert answers[0].json()["id"] == answers[1].json()["id"]
+    assert await _count(db_async, AbsenteeReport) == 1
 
 
 async def test_without_a_key_each_request_is_a_form(

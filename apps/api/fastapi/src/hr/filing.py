@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import idempotency
 from src.auth.models import User
+from src.auth.policy import require_permission
 from src.exceptions import AppException
 from src.staff.models import Department
 
@@ -40,18 +41,21 @@ async def file_once[T: FiledForm](
     *,
     model: type[T],
     actor: User,
+    permission_key: str,
     department_id: str,
     key: str | None,
     payload: BaseModel,
-    create: Callable[[bool], Awaitable[T]],
+    create: Callable[[], Awaitable[T]],
 ) -> T:
     """Create the form, or return the one that this key already created.
 
-    ``create`` gets whether it commits: with a key it must not, so that the form
-    and the key are stored together. The key belongs to the actor: from somebody
-    else, or with other answers, it is refused and shows nothing. Only the form's
-    id is kept with the key, never its answers.
+    ``create`` must not commit: the caller does, so that the form and the key are
+    stored together. The key belongs to the actor: from somebody else, or with
+    other answers, it is refused and shows nothing. Only the form's id is kept with
+    the key, never its answers. ``permission_key`` is also asked for a form that was
+    stored before, when ``create`` does not run.
     """
+    require_permission(current_user=actor, permission_key=permission_key)
     organisation_id = (
         await session.scalar(
             select(Department.organisation_id).where(Department.id == department_id)
@@ -60,10 +64,10 @@ async def file_once[T: FiledForm](
         else None
     )
     if key is None or organisation_id is None:
-        return await create(True)
+        return await create()
 
     async def handler() -> idempotency.HandlerResult:
-        form = await create(False)
+        form = await create()
         return status.HTTP_201_CREATED, {"id": str(form.id)}
 
     try:
@@ -82,7 +86,6 @@ async def file_once[T: FiledForm](
         raise FormAlreadySentError from error
     except idempotency.IdempotencyInProgressError as error:
         raise FormBeingSavedError from error
-    await session.commit()
     form = await session.get(model, uuid.UUID(result.body["id"]))
     if form is None:  # Sent, then removed.
         raise FormAlreadySentError

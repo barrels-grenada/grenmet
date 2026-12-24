@@ -90,16 +90,18 @@ async def create_absentee_report(
         session,
         model=AbsenteeReport,
         actor=current_user,
+        permission_key="absentee.report.create",
         department_id=payload.department_id,
         key=idempotency_key,
         payload=payload,
-        create=lambda commit: service.create_absentee_report(
+        create=lambda: service.create_absentee_report(
             session=session,
             current_user=current_user,
             payload=payload,
-            commit=commit,
+            commit=False,
         ),
     )
+    await session.commit()
     return await submission_public(session, result, AbsenteeReportPublic)
 
 

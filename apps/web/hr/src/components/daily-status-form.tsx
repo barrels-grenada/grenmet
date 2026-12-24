@@ -14,6 +14,7 @@ import {
   STATUS_REMARKS_MAX_LENGTH,
   STATUS_TEXT_MAX_LENGTH,
 } from "@/lib/daily-status-state";
+import { keepOnLoss } from "@/lib/keep-on-loss";
 import type { SentFields } from "@/lib/sent-fields";
 import type { SignatureChoice } from "./leave-request-form";
 import { SignatureField } from "./leave-request-form";
@@ -117,7 +118,7 @@ export function DailyStatusForm({
 }) {
   const id = useId();
   const [state, action, pending] = useActionState<DailyStatusState, FormData>(
-    fileDailyStatusAction.bind(null, orgSlug),
+    keepOnLoss(fileDailyStatusAction.bind(null, orgSlug)),
     DAILY_STATUS_IDLE
   );
 

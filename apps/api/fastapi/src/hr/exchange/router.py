@@ -122,16 +122,18 @@ async def create_shift_swap(
         session,
         model=ShiftSwapRequest,
         actor=current_user,
+        permission_key="shift_swap.request.create.self",
         department_id=payload.department_id,
         key=idempotency_key,
         payload=payload,
-        create=lambda commit: service.create_shift_swap_request(
+        create=lambda: service.create_shift_swap_request(
             session=session,
             current_user=current_user,
             payload=payload,
-            commit=commit,
+            commit=False,
         ),
     )
+    await session.commit()
     return await submission_public(session, result, ShiftSwapRequestPublic)
 
 

@@ -9,6 +9,7 @@ import Link from "next/link";
 import type { FormEvent, ReactNode } from "react";
 import { useActionState, useId, useState } from "react";
 import { requestLeaveAction } from "@/app/[orgSlug]/me/leave/actions";
+import { keepOnLoss } from "@/lib/keep-on-loss";
 import type { LeaveRequestState } from "@/lib/leave-request-state";
 import {
   checkLeaveDates,
@@ -59,7 +60,9 @@ export function LeaveRequestForm({
 }) {
   const id = useId();
   const [state, action, pending] = useActionState<LeaveRequestState, FormData>(
-    requestLeaveAction.bind(null, orgSlug),
+    keepOnLoss(requestLeaveAction.bind(null, orgSlug), (data) => ({
+      coApprovers: data.getAll("co_approver_user_ids").map(String),
+    })),
     LEAVE_REQUEST_IDLE
   );
   const sent = state.sent ?? {};

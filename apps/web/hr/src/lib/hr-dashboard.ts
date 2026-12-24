@@ -1,5 +1,9 @@
 import "server-only";
-import type { WorkflowInboxItem } from "@barrelsgd/api-client";
+import type {
+  DepartmentPublic,
+  RosterCalendarEntry,
+  WorkflowInboxItem,
+} from "@barrelsgd/api-client";
 import { hrGetInboxStatus200Schema } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
@@ -16,6 +20,7 @@ import {
   payrollSummary,
 } from "@/lib/hr-dashboard-model";
 import { loadPayPeriods } from "@/lib/hr-payroll-periods";
+import type { RosterLoad } from "@/lib/hr-roster";
 import { loadRosterDepartments, loadRosterWindow } from "@/lib/hr-roster";
 import { reportError } from "@/lib/report-error";
 import { todayInGrenada } from "@/lib/roster-format";
@@ -87,11 +92,62 @@ export async function loadPayrollSection(
   return { ok: true, value: payrollSummary(load.periods) };
 }
 
+const ROSTER_BATCH_SIZE = 6;
+/** For all roster reads of a visit together: the whole page waits for them. */
+const ROSTER_LIMIT_MS = 10_000;
+
+interface DepartmentRead {
+  department: string;
+  load: RosterLoad<RosterCalendarEntry[]>;
+}
+
+/** Reads the rosters a few at a time. What has no answer in time is left out. */
+async function readRosters(
+  accessToken: string,
+  departments: readonly DepartmentPublic[],
+  date: string
+): Promise<DepartmentRead[]> {
+  const reads: DepartmentRead[] = [];
+  let late = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeUp = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      late = true;
+      reportError(new Error("Roster reads ran out of time"), "hr-roster-limit");
+      resolve();
+    }, ROSTER_LIMIT_MS);
+  });
+  const readOne = async (department: DepartmentPublic) => {
+    const load = await loadRosterWindow(accessToken, {
+      departmentId: department.id,
+      start: date,
+      end: date,
+    });
+    if (!late) {
+      reads.push({ department: department.name, load });
+    }
+  };
+  const readAll = async () => {
+    for (let i = 0; i < departments.length && !late; i += ROSTER_BATCH_SIZE) {
+      await Promise.all(
+        departments.slice(i, i + ROSTER_BATCH_SIZE).map(readOne)
+      );
+    }
+  };
+  try {
+    await Promise.race([readAll(), timeUp]);
+  } finally {
+    clearTimeout(timer);
+  }
+  return reads;
+}
+
 export interface RosterCover {
   date: string;
-  /** Departments in the organisation the person may see; only `MAX_DEPARTMENTS` are read. */
+  /** Successful reads, including departments with no shifts. */
+  departmentsRead: number;
   departmentsTotal: number;
-  /** Departments whose roster could not be read. */
+  /** Failed, refused or too late, excluding departments beyond the limit. */
   failed: number;
   rows: CoverRow[];
 }
@@ -105,33 +161,21 @@ export async function loadRosterCover(
     return departments;
   }
   const date = todayInGrenada();
-  const reads = await Promise.all(
-    departments.value.slice(0, MAX_DEPARTMENTS).map(async (department) => ({
-      department: department.name,
-      load: await loadRosterWindow(accessToken, {
-        departmentId: department.id,
-        start: date,
-        end: date,
-      }),
-    }))
-  );
+  const selected = departments.value.slice(0, MAX_DEPARTMENTS);
+  const reads = await readRosters(accessToken, selected, date);
   const granted = reads.flatMap(({ department, load }) =>
     load.ok ? [{ department, entries: load.value }] : []
   );
-  const unreadable = reads.filter(
-    ({ load }) => !load.ok && load.reason === "unavailable"
-  ).length;
-  if (granted.length === 0 && reads.length > 0) {
-    return unreadable > 0
-      ? { ok: false, reason: "unavailable" }
-      : { ok: false, reason: "not-granted" };
+  if (granted.length === 0 && selected.length > 0) {
+    return { ok: false, reason: "unavailable" };
   }
   return {
     ok: true,
     value: {
       date,
+      departmentsRead: granted.length,
       departmentsTotal: departments.value.length,
-      failed: unreadable,
+      failed: selected.length - granted.length,
       rows: coverToday(granted),
     },
   };

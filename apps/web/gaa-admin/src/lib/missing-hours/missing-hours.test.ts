@@ -9,6 +9,8 @@ vi.mock("@/lib/auth-config", () => ({
   getSessionCookieName: () => "session",
 }));
 
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+
 import { nth } from "@/test/nth";
 import { cleanDay, loadMissingHours } from "./missing-hours";
 
@@ -44,7 +46,7 @@ it("asks for one day of 78958 with the session cookie", async () => {
   expect(url.searchParams.get("end")).toBe("2026-12-10");
   expect(url.searchParams.get("station_id")).toBe("78958");
   expect(options.headers.Cookie).toBe("session=opaque-secret");
-  expect(result.counts.sent).toBe(1);
+  expect(result.ok && result.data.counts.sent).toBe(1);
 });
 
 it.each([
@@ -54,12 +56,18 @@ it.each([
   [500, "unavailable"],
 ])("turns a %i into a readable message", async (status, message) => {
   mocks.fetch.mockResolvedValue(new Response("{}", { status }));
-  await expect(loadMissingHours("2026-12-10")).rejects.toThrow(message);
+  expect(await loadMissingHours("2026-12-10")).toEqual({
+    message: expect.stringContaining(message),
+    ok: false,
+  });
 });
 
 it("needs a session", async () => {
   mocks.cookie.mockResolvedValue(null);
-  await expect(loadMissingHours("2026-12-10")).rejects.toThrow("Sign in to");
+  expect(await loadMissingHours("2026-12-10")).toEqual({
+    message: "Sign in to view the missing hours.",
+    ok: false,
+  });
   expect(mocks.fetch).not.toHaveBeenCalled();
 });
 
@@ -70,4 +78,6 @@ it("keeps only a real calendar day, else today", () => {
   expect(cleanDay("nope", now)).toBe("2026-12-17");
   expect(cleanDay(["2026-12-10"], now)).toBe("2026-12-17");
   expect(cleanDay(undefined, now)).toBe("2026-12-17");
+  expect(cleanDay("1999-12-31", now)).toBe("2026-12-17");
+  expect(cleanDay("2000-01-01", now)).toBe("2000-01-01");
 });

@@ -10,8 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
 from src.auth import apps
+from src.auth import service as auth_service
 from src.auth.config import auth_settings
 from src.auth.models import RoleAssignmentScope, User
+from src.exceptions import AppException
 from src.notifications import service as notification_service
 from src.notifications.models import (
     Notification,
@@ -252,6 +254,46 @@ async def test_a_follower_without_the_read_key_is_not_told(
         _path(category), headers=headers, json={"following": True}
     )
     assert denied.status_code == 403
+
+
+async def test_a_follower_deleted_before_sending_is_not_told(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, log_id, category = await _setup(async_client, db_async)
+    await _write(async_client, world, log_id, category)
+    await auth_service.delete_user(session=db_async, user=world.writer)
+    await db_async.commit()
+    await _drain(db_async)
+    assert await _notes(db_async, world) == []
+    assert (
+        await db_async.scalar(
+            select(func.count())
+            .select_from(OpsLogCategoryFollower)
+            .where(OpsLogCategoryFollower.user_id == world.writer.id)
+        )
+        == 0
+    )
+
+
+async def test_a_deleted_account_cannot_follow(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, _, category = await _setup(async_client, db_async, follow=False)
+    await auth_service.delete_user(session=db_async, user=world.writer)
+    await db_async.commit()
+    with pytest.raises(AppException) as refused:
+        await category_follow.set_following(
+            db_async,
+            organisation_id=world.org_id,
+            category_id=category,
+            user_id=world.writer.id,
+            following=True,
+        )
+    assert refused.value.status_code == 409
+    await db_async.rollback()
+    assert (
+        await db_async.scalar(select(func.count(OpsLogCategoryFollower.user_id))) == 0
+    )
 
 
 async def test_repeats_fold_into_one_unread_notification(

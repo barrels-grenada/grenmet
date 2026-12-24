@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "opslogfollow20270113"
-down_revision = "rostersharedkeys20270113"
+down_revision = "fleet20270114"
 branch_labels = None
 depends_on = None
 

@@ -11,7 +11,7 @@ Datetimes are naive UTC.
 
 import secrets
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Any
 
@@ -92,6 +92,9 @@ class OpsLog(Base):
     #: Whether this log receives automatic entries from other modules when a
     #: message names no log.
     automatic_entries: Mapped[bool] = mapped_column(default=True)
+    #: The airport the log is about (ICAO location indicator). NULL for an
+    #: organisation with one airport, or a log about no airport in particular.
+    airport: Mapped[str | None] = mapped_column(String(4))
     archived_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
@@ -171,6 +174,14 @@ class OpsLogEntry(Base):
     #: Set when the open item is closed; NULL while it is still open.
     follow_up_closed_at: Mapped[datetime | None]
     follow_up_closed_by: Mapped[uuid.UUID | None]
+    #: An open item is an action (``actions.py``): who does it and by which
+    #: Grenada day, when someone started, and why it was dropped if it was.
+    follow_up_owner_id: Mapped[uuid.UUID | None]
+    #: A department or company that does it, never a person.
+    follow_up_team: Mapped[str | None] = mapped_column(String(80))
+    follow_up_due_on: Mapped[date | None]
+    follow_up_started_at: Mapped[datetime | None]
+    follow_up_dropped_reason: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -305,6 +316,182 @@ class OpsLogSummarySubscriber(Base):
     organisation_id: Mapped[str] = mapped_column(
         String(100), ForeignKey("org.organisation.id", ondelete="CASCADE"), index=True
     )
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class OpsLogFollowUpPeriod(Base):
+    """An earlier opening of an action that was closed and then opened again. The
+    entry holds the latest opening only; the daily report needs to know how an
+    action stood on a day gone by. Rows are only ever inserted, and name nobody."""
+
+    __tablename__ = "follow_up_period"
+    __table_args__ = (
+        sa.CheckConstraint("closed_at >= opened_at", name="order"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=lambda: f"olf_{secrets.token_hex(8)}"
+    )
+    entry_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.entry.id", ondelete="CASCADE"), index=True
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="CASCADE"), index=True
+    )
+    opened_at: Mapped[datetime]
+    started_at: Mapped[datetime | None]
+    closed_at: Mapped[datetime]
+    dropped_reason: Mapped[str | None] = mapped_column(String(500))
+
+
+class OpsLogDailyReport(Base):
+    """The daily report of one airport and one Grenada day: what the duty manager
+    adds by hand. What the system gathers is read live until it is sent, and then
+    kept in a version. It has no stored status: it is sent once it has a version."""
+
+    __tablename__ = "daily_report"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "organisation_id",
+            "airport",
+            "day",
+            name="daily_report_organisation_airport_day",
+            postgresql_nulls_not_distinct=True,
+        ),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=lambda: f"olr_{secrets.token_hex(8)}"
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="CASCADE")
+    )
+    airport: Mapped[str | None] = mapped_column(String(4))
+    day: Mapped[date]
+    staffing: Mapped[str | None] = mapped_column(Text)
+    equipment: Mapped[str | None] = mapped_column(Text)
+    works: Mapped[str | None] = mapped_column(Text)
+    remark: Mapped[str | None] = mapped_column(Text)
+    #: Counts the edits, so two duty managers cannot overwrite each other unseen.
+    revision: Mapped[int] = mapped_column(default=1)
+    created_by: Mapped[uuid.UUID]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_by: Mapped[uuid.UUID | None]
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
+class OpsLogDailyReportVersion(Base):
+    """A report as it was sent. Rows are only ever inserted; a later change is a
+    new version with a reason."""
+
+    __tablename__ = "daily_report_version"
+    __table_args__ = (
+        sa.UniqueConstraint("report_id", "number", name="daily_report_version_number"),
+        sa.CheckConstraint("number = 1 OR reason IS NOT NULL", name="reason"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=lambda: f"olv_{secrets.token_hex(8)}"
+    )
+    report_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.daily_report.id", ondelete="CASCADE")
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="CASCADE"), index=True
+    )
+    number: Mapped[int]
+    reason: Mapped[str | None] = mapped_column(String(500))
+    #: ``daily_report.StoredContent``.
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    submitted_by: Mapped[uuid.UUID]
+    submitted_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class ProjectState(str, Enum):
+    ON_TRACK = "on_track"
+    AT_RISK = "at_risk"
+    DELAYED = "delayed"
+    FINISHED = "finished"
+
+
+class OpsLogProject(Base):
+    """A project whose weekly progress stands in the daily report."""
+
+    __tablename__ = "project"
+    __table_args__ = (
+        sa.CheckConstraint("char_length(name) BETWEEN 1 AND 120", name="name"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=lambda: f"olp_{secrets.token_hex(8)}"
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="CASCADE"), index=True
+    )
+    airport: Mapped[str | None] = mapped_column(String(4))
+    name: Mapped[str] = mapped_column(String(120))
+    archived_at: Mapped[datetime | None]
+    created_by: Mapped[uuid.UUID]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
+class OpsLogProjectArchivedPeriod(Base):
+    """A time a project was archived before it was put back in the list. The project
+    holds the latest archiving only; the report of a day gone by needs the earlier
+    ones. Rows are only ever inserted, and name nobody."""
+
+    __tablename__ = "project_archived_period"
+    __table_args__ = (
+        sa.CheckConstraint("restored_at >= archived_at", name="order"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=lambda: f"ola_{secrets.token_hex(8)}"
+    )
+    project_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.project.id", ondelete="CASCADE"), index=True
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="CASCADE"), index=True
+    )
+    archived_at: Mapped[datetime]
+    restored_at: Mapped[datetime]
+
+
+class OpsLogProjectNote(Base):
+    """How a project stood in one week. Rows are only ever inserted; the newest
+    note of a week counts."""
+
+    __tablename__ = "project_note"
+    __table_args__ = (
+        sa.CheckConstraint(f"state IN ({_values(ProjectState)})", name="state"),
+        sa.CheckConstraint("percent BETWEEN 0 AND 100", name="percent"),
+        sa.Index("project_note_project_week_idx", "project_id", "week_of"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=lambda: f"oln_{secrets.token_hex(8)}"
+    )
+    project_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.project.id", ondelete="CASCADE")
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="CASCADE"), index=True
+    )
+    #: The Monday of the week.
+    week_of: Mapped[date]
+    state: Mapped[str] = mapped_column(String(10))
+    percent: Mapped[int] = mapped_column(sa.SmallInteger)
+    next_step: Mapped[str] = mapped_column(String(500))
+    risk: Mapped[str | None] = mapped_column(String(500))
+    author_id: Mapped[uuid.UUID]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 

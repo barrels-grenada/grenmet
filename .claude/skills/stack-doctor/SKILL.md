@@ -1,6 +1,6 @@
 ---
 name: stack-doctor
-description: Read-only health check of the local dev environment — Docker engine identity, port allocation vs docs/ports.md, Node/pnpm toolchain, container and service health. Use when the stack misbehaves, ports collide, containers act oddly, or before starting environment work.
+description: Use when the stack misbehaves, ports collide, containers act oddly, or before starting environment work. Read-only health check of the local dev environment — Docker engine identity, port allocation vs docs/ports.md, Node/pnpm toolchain, container and service health.
 ---
 
 # Stack Doctor

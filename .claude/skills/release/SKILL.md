@@ -1,6 +1,6 @@
 ---
 name: release
-description: "Drives the release pipeline dev → staging → main → tagged release with CI gating. Staging promotion is automatic; the skill checks release readiness and stops for the owner before main and production. Use when promoting dev to staging, or when the user asks to release, promote or ship to production."
+description: "Use when promoting dev to staging, or when the user asks to release, promote or ship to production. Drives the release pipeline dev → staging → main → tagged release with CI gating. Staging promotion is automatic; the skill checks release readiness and stops for the owner before main and production."
 allowed-tools: Bash(pnpm *), Bash(turbo run *), Bash(gh *), Bash(git *), Bash(curl *)
 ---
 
@@ -9,7 +9,7 @@ allowed-tools: Bash(pnpm *), Bash(turbo run *), Bash(gh *), Bash(git *), Bash(cu
 Follow `docs/operations/release-runbook.md`. Work reaches `dev` by PR into `dev`
 that the agent merges once CI is green and the review is clean (`/commit` step
 4). Staging promotion is automatic (owner, 2-3 Dec 2026): `promote-staging.yml`
-opens and merges the staging PR at the hourly weekday cuts, 08:17 to 17:17 Grenada,
+opens and merges the staging PR every three hours at :17, day and night,
 with `staging-smoke.yml` testing the deploy (smoke and journeys on that exact commit: only a green run marks the tree verified for production, the end-to-end testing decision (#3077); re-run on the same commit with `gh run rerun <run-id> --failed`). Production follows the owner's one daily
 approval (morning summary about 07:30 Grenada, `docs/scrum.md` → Release); automatic rollback runs only while `AUTO_ROLLBACK_ENABLED` is `true`. Monitor each staging
 deployment. Main merges and production publication/deployment need the owner's

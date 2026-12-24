@@ -102,7 +102,7 @@ async def set_subscribed(
     return subscribed
 
 
-async def readers(
+async def members_who_can_read(
     session: AsyncSession, *, organisation_id: str, user_ids: list[uuid.UUID]
 ) -> list[uuid.UUID]:
     """Those of ``user_ids`` who are still active members holding the read key."""
@@ -219,7 +219,7 @@ async def _send_for_log(
             )
         )
     ).all()
-    recipients = await readers(
+    recipients = await members_who_can_read(
         session, organisation_id=log.organisation_id, user_ids=list(subscribers)
     )
     if not recipients:

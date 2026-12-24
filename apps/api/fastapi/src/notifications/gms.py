@@ -14,6 +14,7 @@ Domain code (CAP) calls the helpers here inside its own transaction; the
 time-based events are swept by ``gms_sweeps`` from an ARQ cron.
 """
 
+import logging
 import uuid
 from collections.abc import Awaitable, Callable, Collection
 from datetime import UTC, datetime
@@ -32,11 +33,15 @@ from . import service as notification_service
 from .config import notification_settings
 from .events import Audience, EventDef
 
+logger = logging.getLogger(__name__)
+_warned_kinds: set[str] = set()
+
 FORECAST_OVERDUE = "gms.forecast_overdue"
 REVIEW_REQUESTED = "gms.review_requested"
 WARNING_CHANGED = "gms.warning_changed"
 WARNING_EXPIRING = "gms.warning_expiring"
 OBSERVATION_MISSING = "gms.observation_missing"
+OBSERVATION_NOT_ON_NETWORK = "gms.observation_not_on_network"
 SEND_FAILED = "gms.send_failed"
 RECORD_QUERY = "gms.record_query"
 NHC_PRODUCT = "gms.nhc_product"
@@ -96,8 +101,8 @@ def register() -> None:
             description="A weather warning was published, replaced by an update, or cancelled.",
             audience=_AUDIENCE.format("All GMS staff"),
             title="Warning {{ action }}: {{ headline }}",
-            body="{{ identifier }} was {{ action }}.",
-            variables=("action", "headline", "identifier"),
+            body="{{ identifier }} was {{ action }}.{{ more }}",
+            variables=("action", "headline", "identifier", "more"),
             receivers=GMS_RECEIVERS,
             urgent=True,
         ),
@@ -141,6 +146,22 @@ def register() -> None:
             grouped=True,
         ),
         EventDef(
+            key=OBSERVATION_NOT_ON_NETWORK,
+            label="Observation not seen on WMO's network",
+            description=(
+                "An hourly report or a correction was not approved or not found on WMO's "
+                "network in time, has arrived after all, or the network could not be read."
+            ),
+            audience=_AUDIENCE.format(
+                "The observer on duty; with no roster or nobody on shift, all register staff who record observations"
+            ),
+            title="{{ subject }}",
+            body="{{ detail }}",
+            variables=("subject", "detail"),
+            receivers=GMS_RECEIVERS,
+            urgent=True,
+        ),
+        EventDef(
             key=SEND_FAILED,
             label="Send failed",
             description="A WIS2 publication, an email or a warning delivery used every attempt and failed.",
@@ -148,8 +169,8 @@ def register() -> None:
                 "The staff on duty who can send, and administrators"
             ),
             title="Send failed: {{ what }}",
-            body="{{ detail }} Check the sending history and retry.",
-            variables=("what", "detail"),
+            body="{{ detail }}{% if can_retry | default(true) %} Check the sending history and retry.{% endif %}",
+            variables=("what", "detail", "can_retry"),
             receivers=GMS_RECEIVERS,
             urgent=True,
             grouped=True,
@@ -169,8 +190,8 @@ def register() -> None:
             label="New National Hurricane Center product",
             description="A new National Hurricane Center product was collected into the archive.",
             audience=_AUDIENCE.format("All GMS staff"),
-            title="New National Hurricane Center product",
-            body="{{ product }} was collected.",
+            title="National Hurricane Center update",
+            body="{{ product }} {{ 'were' if ', ' in product else 'was' }} collected.",
             variables=("product",),
             receivers=GMS_RECEIVERS,
             grouped=True,
@@ -283,16 +304,47 @@ async def duty_or_holders(
 async def duty_forecasters(
     session: AsyncSession, kind: str, *, now: datetime | None = None
 ) -> set[uuid.UUID]:
-    """Forecasters allowed to author ``kind``, on shift if the roster says, else all."""
+    """Forecasters who may author ``kind`` and publish it, on shift if the roster says.
+
+    Publishing needs the grade policy and ``wxproducts.products.publish``, so a
+    person who could not publish the overdue product is not told. The key is
+    counted as the publish route counts it: organisation-wide, or an old role link;
+    a superuser passes ``require_permission`` without a role.
+    """
+    from src.auth import access
     from src.baseline import product_access
+    from src.baseline.product_author import PRODUCT_ACTION_KEYS
 
     staff = await gms_staff(session)
-    allowed = await product_access.users_who_may_author(session, kind, staff)
+    authors = await product_access.users_who_may_author(session, kind, staff)
+    publishers = await access.users_holding_org_wide_key(
+        session, authors, PRODUCT_ACTION_KEYS["publish"]
+    )
+    superusers = set(
+        (
+            await session.execute(
+                select(User.id).where(
+                    User.id.in_(list(authors)), User.is_superuser.is_(True)
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    allowed = authors & (publishers | superusers)
     # Nobody may author this kind: do not page every GMS employee. Ask the
     # people who already hear other GMS events (senior forecasters, approvers).
     candidates = allowed or await permission_holders(
         session, (*REGISTER_REVIEW_PERMISSIONS, "cap.alert.approve")
     )
+    if not candidates and kind not in _warned_kinds:
+        # Once per kind and process: the sweep runs every 5 minutes.
+        _warned_kinds.add(kind)
+        logger.warning(
+            "Nobody can publish a forecast and nobody holds the fallback permissions",
+            # The log filter keeps only code names: no hyphen.
+            extra={"area": f"gms.forecast_overdue.{kind.replace('-', '_')}"},
+        )
     on_duty, _covered = await duty_roster(session, now)
     return (candidates & on_duty) or candidates
 
@@ -312,6 +364,8 @@ async def tell(
     dedupe_key: str | None = None,
     exclude: Collection[uuid.UUID] = (),
     group_key: str | None = None,
+    batch: notification_service.NotificationBatch | None = None,
+    recipients_only: bool = False,
 ) -> int:
     """Queue a GMS event in the caller's transaction (the caller commits)."""
     return await notification_service.notify(
@@ -326,4 +380,6 @@ async def tell(
         dedupe_key=dedupe_key,
         exclude=exclude,
         group_key=group_key,
+        batch=batch,
+        recipients_only=recipients_only,
     )

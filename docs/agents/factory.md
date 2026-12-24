@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-22
 
 How agent work in this repository is defined, run, measured and improved. Each
 layer is a file or a command in this repository, so the factory itself is
@@ -28,8 +28,8 @@ flowchart LR
   B --> P[PR into dev, marked ready]
   P --> R[Fresh-context review + security-reviewer pass]
   R -->|finding| B
-  R -->|clean| G[review-gate.mjs: Security review line on risk:high and agent-rules PRs]
-  G -->|enforcement files: hooks, settings, .github, package.json, scripts/agents| OM[Owner merges]
+  R -->|clean| G[review-gate.mjs: Security review line on risk:high, agent-rules and sensitive PRs]
+  G -->|enforcement files: hooks, settings, .codex, rulesets, CODEOWNERS| OM[Owner merges]
   G -->|everything else| Q[Merge queue: full CI on dev + PR]
   OM --> Q
   Q -->|red| B
@@ -231,10 +231,6 @@ Not built yet; each needs its own change:
   instead of a skill step.
 - Make the security review a required GitHub status from a pinned App, so the
   agent-rules lane does not rest on the agent's own statement.
-- The vendored `to-prd`, `to-issues` and `implement` skills cannot be edited
-  here (see [skill-standard.md](skill-standard.md)); the label trust rule and
-  the heavy-command rule for them live in [triage-labels.md](triage-labels.md)
-  and [tool-usage.md](tool-usage.md).
 
 ## Hook and review gaps still open
 

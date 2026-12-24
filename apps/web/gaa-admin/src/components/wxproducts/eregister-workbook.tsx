@@ -7,6 +7,7 @@ import type {
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import {
   CircleAlert,
@@ -33,7 +34,17 @@ interface Station {
 type ValidationIssue = SynopValidationIssue;
 type Status = "idle" | "checking" | "valid" | "invalid" | "error";
 /** "unchanged": the hour is already approved with these values; nothing was saved. */
-type SaveStatus = "idle" | "saving" | "saved" | "unchanged" | "error";
+export type SaveStatus =
+  | "idle"
+  | "saving"
+  | "saved"
+  | "unchanged"
+  | "rejected"
+  /** The check before saving gave no answer. */
+  | "unchecked"
+  /** Pressed without signal: nothing left this page. */
+  | "offline"
+  | "error";
 
 /** Save and approve in one step; notes (warnings) ask for a confirmation first. */
 export interface ApprovalController {
@@ -79,6 +90,8 @@ interface Props {
   canEmail?: boolean;
   /** Holds `eregister.observations.publish` (#3424); the button is hidden otherwise. */
   canPublish?: boolean;
+  /** The entry replaced one that may or may not have been approved. */
+  correctionInDoubt?: boolean;
   /** The hour the readings were taken for, when the form now shows another one. */
   earlierHour?: string | null;
   /** Why emailing is not possible now (the observation is not accepted); null when it is. */
@@ -281,6 +294,7 @@ export function ERegisterWorkbook({
   canPublish = true,
   earlierHour = null,
   emailBlocked = null,
+  correctionInDoubt = false,
   issues,
   validationStatus,
   saveStatus,
@@ -678,6 +692,32 @@ export function ERegisterWorkbook({
               changed.
             </p>
           )}
+          {saveStatus === "rejected" && (
+            <p className="text-destructive text-xs" role="alert">
+              The entry for this hour was rejected in the meantime, so nothing
+              was saved. Ask why first. If your values are right, save again:
+              that makes a new entry.
+            </p>
+          )}
+          {saveStatus === "unchecked" && (
+            <p className="text-destructive text-xs" role="alert">
+              Not saved: the checks could not run. What you typed is still here.
+              Try again.
+            </p>
+          )}
+          {/* A check that was only asked for; an approval says it in its own words. */}
+          {validationStatus === "error" &&
+            saveStatus !== "unchecked" &&
+            approval?.status !== "error" && (
+              <p className="text-destructive text-xs" role="alert">
+                The checks could not run. Try again.
+              </p>
+            )}
+          {saveStatus === "offline" && (
+            <p className="text-destructive text-xs" role="alert">
+              {NOT_SENT}
+            </p>
+          )}
           {saveStatus === "error" && (
             <p className="text-destructive text-xs" role="alert">
               Draft could not be saved. Check the API and try again.
@@ -692,7 +732,6 @@ export function ERegisterWorkbook({
           disabled={approval?.busy}
         >
           <StationSettingsCard
-            key={JSON.stringify(stationSettings)}
             onSave={onSaveStationSettings}
             settings={stationSettings}
           />
@@ -731,6 +770,13 @@ export function ERegisterWorkbook({
             <code className="bg-muted block overflow-x-auto rounded-lg px-3 py-3 font-mono text-xs whitespace-nowrap">
               {expectedMetar ?? metarPreview}
             </code>
+            {correctionInDoubt && (
+              <p className="border-border border-l-warning rounded-md border border-l-4 px-3 py-2 text-xs">
+                This entry replaced an earlier one, and the register cannot tell
+                whether that one was approved. If its report already went out,
+                add COR after METAR before you send this one.
+              </p>
+            )}
             <div className="flex gap-2">
               <Input
                 aria-label="METAR or SPECI as sent"

@@ -1,11 +1,11 @@
+import { warningLevelHeading } from "@barrelsgd/gms/warning-levels";
 import { ShieldAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { fetchPublicAlert } from "@/lib/cap";
 import { cn } from "@/lib/utils";
 import { toWarningDetail, warningHref } from "@/lib/warning-detail";
 
-const FRAME =
-  "flex flex-col gap-2 rounded-gm-card border border-gm-border bg-gm-surface p-4";
+const FRAME = "ui-card flex flex-col gap-2 p-4";
 
 /**
  * An official warning attached to an editorial post. Its words come live from
@@ -34,16 +34,28 @@ export async function LinkedAlert({
   }
   const detail = toWarningDetail(result.alert);
   if (!detail) return null;
+  const replaced = Boolean(result.alert.replaced_by_identifier);
+  // An All Clear warns of nothing: no word here may read as a warning in effect.
+  const allClear = detail.level === "all-clear";
+  const [now, later] = allClear
+    ? ["All clear", "All clear from"]
+    : ["In effect", "Starts"];
+  const running = detail.startsLater ? `${later} ${detail.startsLater}` : now;
+  const state = detail.ended ? "Ended" : running;
+  const what = allClear ? "message" : "warning";
+  // The box opens with one part. The others are named too: a warning to come must
+  // never stand behind the words "All clear" alone.
+  const others = replaced || detail.ended ? [] : detail.others;
   return (
     <aside
-      aria-label={`Official warning: ${detail.event}`}
+      aria-label={`Official ${what}: ${detail.event}`}
       className={cn(FRAME, className)}
     >
-      <p className="text-gm-heading text-label leading-label flex flex-wrap items-center gap-2 font-bold tracking-wider uppercase">
+      <p className="ui-kicker text-gm-heading flex flex-wrap items-center gap-2">
         <ShieldAlertIcon aria-hidden="true" className="size-4" />
-        Official warning
+        Official {what}
         <span className="bg-gm-surface-panel text-caption leading-caption rounded-full px-2 py-0.5 font-bold tracking-normal normal-case">
-          {detail.ended ? "Ended" : "In effect"}
+          {replaced ? "Replaced" : state}
         </span>
       </p>
       <p className="text-body-base text-gm-heading leading-body-base font-bold">
@@ -52,16 +64,37 @@ export async function LinkedAlert({
       {detail.areas.length > 0 && (
         <p className="text-body leading-body">{detail.areas.join(", ")}</p>
       )}
-      {detail.expires && !detail.ended && (
+      {detail.expires && !detail.ended && !replaced && !allClear && (
         <p className="text-body-sm text-gm-text-secondary leading-body-sm">
           Until {detail.expires}
         </p>
+      )}
+      {others.length > 0 && (
+        <div className="text-body-sm leading-body-sm flex flex-col gap-1">
+          <p className="text-gm-heading font-semibold">
+            This message also says:
+          </p>
+          <ul className="flex flex-col gap-1">
+            {others.map((part) => (
+              <li key={part.id}>
+                <span className="font-semibold">
+                  {warningLevelHeading(part.level)}
+                </span>
+                : {part.headline}.{" "}
+                {part.areas.length > 0
+                  ? part.areas.join(", ")
+                  : "Areas not stated"}
+                {part.starts ? `, from ${part.starts}` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <Link
         className="text-body text-gm-blue-ink leading-body w-fit font-semibold underline"
         href={warningHref(identifier) as never}
       >
-        Read the warning
+        Read the {what}
       </Link>
     </aside>
   );

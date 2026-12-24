@@ -11,6 +11,7 @@ from sqlalchemy.pool import NullPool
 from src.nhc import service as nhc_service
 from src.nhc.importer import import_manifest
 from src.wxwatch import database
+from src.wxwatch.config import wxwatch_settings
 from tests.nhc.test_nhc_import import fixture_manifest
 from tests.wxwatch.test_migration import migrate
 
@@ -158,11 +159,11 @@ async def test_worker_coalesces_widened_running_pull_and_reports_partial(
 
     monkeypatch.setattr(database, "create_session", archive_sessions)
     monkeypatch.setattr(
-        nhc.wxwatch_settings,
+        wxwatch_settings,
         "DATABASE_URL",
         weather_engine.url.render_as_string(hide_password=False),
     )
-    monkeypatch.setattr(nhc.wxwatch_settings, "NHC_ROOT", tmp_path)
+    monkeypatch.setattr(wxwatch_settings, "NHC_ROOT", tmp_path)
     actor = uuid4()
     async with archive_sessions() as session:
         first = await nhc_service.create_job(
@@ -204,11 +205,11 @@ async def test_worker_recovers_expired_lease(
 
     monkeypatch.setattr(database, "create_session", archive_sessions)
     monkeypatch.setattr(
-        nhc.wxwatch_settings,
+        wxwatch_settings,
         "DATABASE_URL",
         weather_engine.url.render_as_string(hide_password=False),
     )
-    monkeypatch.setattr(nhc.wxwatch_settings, "NHC_ROOT", tmp_path)
+    monkeypatch.setattr(wxwatch_settings, "NHC_ROOT", tmp_path)
     async with archive_sessions() as session:
         first = await nhc_service.create_job(
             session, "pull", {"families": ["marine"]}, uuid4()
@@ -293,11 +294,11 @@ async def test_native_grid_sampling_prefill_retains_location_period_and_units(
     import_manifest(tmp_path, "manifest.json", engine=weather_engine)
     monkeypatch.setattr(database, "create_session", archive_sessions)
     monkeypatch.setattr(
-        nhc.wxwatch_settings,
+        wxwatch_settings,
         "DATABASE_URL",
         weather_engine.url.render_as_string(hide_password=False),
     )
-    monkeypatch.setattr(nhc.wxwatch_settings, "NHC_ROOT", tmp_path)
+    monkeypatch.setattr(wxwatch_settings, "NHC_ROOT", tmp_path)
     async with archive_sessions() as session:
         edition = await session.scalar(text("SELECT id FROM archive_editions"))
         request = await nhc_service.create_job(

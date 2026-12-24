@@ -208,18 +208,38 @@ def test_props_carry_the_unsubscribe_link_and_only_test_sends_show_a_notice() ->
     assert notice.startswith("This is a test copy")
 
 
+def _period(
+    day: str, high: float | None, low: float | None, summary: str = "Fair"
+) -> SimpleNamespace:
+    return SimpleNamespace(date=day, high=high, low=low, details={"summary": summary})
+
+
 def test_forecast_lines_report_the_first_two_days_in_celsius() -> None:
     forecast = SimpleNamespace(
         periods=[
-            SimpleNamespace(date="2026-10-28", high=31.4, low=24.2),
-            SimpleNamespace(date="2026-10-29", high=None, low=None),
-            SimpleNamespace(date="2026-10-30", high=30.0, low=23.6),
-            SimpleNamespace(date="2026-10-31", high=30.0, low=23.6),
-            SimpleNamespace(date="2026-11-01", high=30.0, low=23.6),
+            _period("2026-10-28", 31.4, 24.2),
+            _period("2026-10-29", None, None),
+            _period("2026-10-30", 30.0, 23.6),
+            _period("2026-10-31", 30.0, 23.6),
+            _period("2026-11-01", 30.0, 23.6),
         ]
     )
     assert wx_newsletter.forecast_lines(forecast) == [
         "2026-10-28: high 31 °C, low 24 °C",
+    ]
+
+
+def test_a_made_up_forecast_is_left_out_of_the_newsletter() -> None:
+    sample = "SAMPLE DATA, not real weather. Sunny."
+    forecast = SimpleNamespace(
+        periods=[
+            _period("2026-10-28", 31.4, 24.2, sample),
+            _period("2026-10-29", 30.0, 23.6),
+            _period("2026-10-30", 30.0, 23.6),
+        ]
+    )
+    assert wx_newsletter.forecast_lines(forecast) == [
+        "2026-10-29: high 30 °C, low 24 °C",
     ]
 
 
@@ -378,6 +398,20 @@ async def test_public_alerts_link_to_the_alert_page_in_grenada_time(
     ours = [a for a in alerts if a.link.endswith(f"/alerts/{encoded}")]
     assert ours, "the published alert is in the digest"
     assert "/alerts/" in ours[0].link
+
+
+async def test_the_digest_tells_the_strongest_part_with_its_start(
+    db_async: AsyncSession,
+) -> None:
+    from tests.cap.parts import now_and_later
+
+    warning, start = await now_and_later(db_async)
+    alerts = await cap_newsletter.public_alerts(db_async)
+    encoded = quote(warning.identifier, safe="")
+    (ours,) = [a for a in alerts if a.link.endswith(f"/alerts/{encoded}")]
+    local = start.replace(tzinfo=UTC).astimezone(newsletter.GRENADA)
+    assert ours.headline == f"Extreme rain in the South (from {local:%d %b %Y, %H:%M})"
+    assert ours.areas == "South (other areas have their own level)"
 
 
 def test_cap_and_wxproducts_install_the_digest_sources() -> None:

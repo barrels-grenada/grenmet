@@ -7,13 +7,15 @@ Requests only queue work: email rows go to the notifications outbox
 
 import html
 import logging
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import bindparam, func, select, text
+from sqlalchemy import and_, bindparam, func, or_, select, text
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -78,12 +80,13 @@ class SendableObservation:
         self.workbook = workbook
         self.decoded = decoded
         # How many earlier rows this one replaces: 0 for an original, 1 for the
-        # first correction (CCA), 2 for the next (CCB).
+        # first correction (CCA), 2 for the next (CCB). The WIS2 file carries it.
+        # The email has a count of its own (``email_indicator``).
         self.correction_sequence = correction_sequence
 
     @property
     def correction_indicator(self) -> str | None:
-        """The BBB indicator of a corrected bulletin (CCA, CCB, ...), if any."""
+        """The BBB indicator that goes with ``correction_sequence``, if any."""
         return corrections.bbb_indicator(self.correction_sequence)
 
     @property
@@ -117,7 +120,10 @@ async def load_sendable(
     ) and state not in SENDABLE_ACCEPTED_STATES:
         raise AppException("Only QC-accepted observations can be sent", 409)
     issues = entries.validation_issues(
-        data["body"] or {}, data["observed_at"], stored=True
+        data["body"] or {},
+        data["observed_at"],
+        station_id=data["station_id"],
+        stored=True,
     )
     errors = [issue for issue in issues if issue.severity == "error"]
     if errors:
@@ -246,17 +252,18 @@ def _celsius(kelvin: float | None) -> str:
     return "-" if kelvin is None else f"{kelvin - 273.15:.1f} °C"
 
 
-def email_content(item: SendableObservation, tac: str) -> tuple[str, str]:
+def email_content(
+    item: SendableObservation, tac: str, indicator: str | None
+) -> tuple[str, str]:
+    """Subject and text. ``indicator`` is the BBB indicator (CCA, CCB, ...) that marks a
+    corrected report in the bulletin heading (WMO-No. 386); None for a report that
+    corrects nothing anybody received."""
     state = item.row.get("state")
-    correction = bool(item.row.get("supersedes_id"))
     observed = item.observed_at.astimezone(UTC)
     subject = (
-        f"{corrections.COR_MODIFIER + ' ' if correction else ''}SYNOP "
+        f"{corrections.COR_MODIFIER + ' ' if indicator else ''}SYNOP "
         f"{item.station_id} {observed:%d %b %Y %H%M}Z"
     )
-    # The BBB indicator (CCA, CCB, ...) marks a corrected report in the bulletin
-    # heading (WMO-No. 386).
-    indicator = item.correction_indicator if correction else None
     tac = f"{indicator}\n{tac}" if indicator else tac
     decoded = item.decoded
     wind = (
@@ -298,6 +305,120 @@ def email_content(item: SendableObservation, tac: str) -> tuple[str, str]:
     return subject, body
 
 
+async def _received(
+    session: AsyncSession, rows: Sequence[ERegisterSend]
+) -> list[ERegisterSend]:
+    """The hand-offs that somebody received or still can.
+
+    An email counts when it reached one of its addresses or still can; one that the
+    provider refused at once, or that was stopped, does not. In doubt it counts, because
+    two different reports for one hour without the label are worse than a label too many:
+    a mail given up after several tries can have arrived with one of them, and nobody can
+    tell any more once its record was cleaned up. A WIS2 file counts once it was
+    delivered: one that waits is never sent after its report was replaced.
+    """
+    mail_ids = {
+        row.id: [UUID(value) for value in (row.detail or {}).get("email_ids", [])]
+        for row in rows
+    }
+    never_left = set(
+        await session.scalars(
+            select(OutboundEmail.id).where(
+                OutboundEmail.id.in_([i for ids in mail_ids.values() for i in ids]),
+                or_(
+                    OutboundEmail.status == OutboundEmailStatus.SKIPPED.value,
+                    and_(
+                        OutboundEmail.status == OutboundEmailStatus.FAILED.value,
+                        OutboundEmail.next_retry_at.is_(None),
+                        OutboundEmail.attempts <= 1,
+                    ),
+                ),
+            )
+        )
+    )
+    return [
+        row
+        for row in rows
+        if (row.target == TARGET_WIS2 and row.status == STATUS_SENT)
+        or any(mail not in never_left for mail in mail_ids[row.id])
+    ]
+
+
+async def email_indicator(
+    session: AsyncSession, item: SendableObservation, observation_id: UUID, report: str
+) -> str | None:
+    """The BBB indicator an email of this report carries; None when it corrects nothing.
+
+    It corrects something when another report of the station for the same time went out,
+    by email or to WIS2 (#3041): one it replaces, however many entries nobody received
+    lie between them, and also one that was rejected since. The letter is one more than
+    the highest on those emails, and at least the number of those reports, so readers
+    never get one letter for two reports. A repeat of the same ``report`` (its coded
+    text) carries the label of the first time. An entry that was edited in place, after
+    an email that only some received, is another report.
+
+    The holder of the hour, which the WIS2 path asks, cannot tell it: after an approval
+    WIS2 goes first and the correction holds the hour itself, and an email alone never
+    takes one. The caller holds the station's send lock.
+    """
+    rows = (
+        await session.scalars(
+            select(ERegisterSend)
+            .where(
+                ERegisterSend.station_id == item.station_id,
+                ERegisterSend.observed_at
+                == item.observed_at.astimezone(UTC).replace(tzinfo=None),
+            )
+            .order_by(ERegisterSend.created_at, ERegisterSend.id)
+            .execution_options(populate_existing=True)
+        )
+    ).all()
+    received = await _received(session, rows)
+    own = [
+        row
+        for row in received
+        if row.observation_id == observation_id and row.target == TARGET_EMAIL
+    ]
+    # Rows from before #3041 hold no text: they count as the same report.
+    if own and own[-1].detail.get("report", report) == report:
+        return cast("str | None", own[-1].detail.get("correction_indicator"))
+    others = [row for row in received if row.observation_id != observation_id] + own
+    if not others:
+        return None
+    highest = max(
+        corrections.sequence_of(row.detail.get("correction_indicator"))
+        if row.target == TARGET_EMAIL
+        else 0
+        for row in others
+    )
+    return corrections.bbb_indicator(
+        max(len({row.observation_id for row in others}), highest + 1)
+    )
+
+
+async def _require_unchanged(
+    register: AsyncSession,
+    item: SendableObservation,
+    observation_id: UUID,
+    states: Collection[str],
+) -> None:
+    """Recheck under the lock of the hour: this observation may have been replaced,
+    reopened or edited while this request waited, and ``item`` was loaded before."""
+    current = (
+        await register.execute(
+            text("SELECT state, body FROM register_observations WHERE id = :id"),
+            {"id": str(observation_id)},
+        )
+    ).first()
+    state = current.state if current else "missing"
+    if current is None or state not in states:
+        raise SendRefusedByPolicyError(f"A {state} observation cannot be sent")
+    if current.body != item.row["body"]:
+        raise SendRefusedByPolicyError(
+            "The observation changed while it was being queued"
+        )
+
+
 async def queue_email(
     *,
     session: AsyncSession,
@@ -314,12 +435,23 @@ async def queue_email(
     recipients = eregister_settings.recipients
     if not recipients:
         raise AppException(NO_RECIPIENTS_MESSAGE, 409)
+    await lock_wis2_hour(session, item.station_id, item.observed_at)
+    await _require_unchanged(
+        register,
+        item,
+        observation_id,
+        # Also the state it was loaded in, where the settings let a draft be emailed.
+        {*SENDABLE_ACCEPTED_STATES, item.row["state"]},
+    )
     await _claim(session, observation_id, TARGET_EMAIL, resend=resend)
-    subject, body = email_content(item, encode.synop_tac(item.workbook))
+    report = encode.synop_tac(item.workbook)
+    indicator = await email_indicator(session, item, observation_id, report)
+    subject, body = email_content(item, report, indicator)
     outbox: list[OutboundEmail] = [
         notification_service.enqueue_email(
             session=session,
             to_email=address,
+            kind="broadcast",
             subject=subject,
             transactional=True,
             html=body,
@@ -336,8 +468,9 @@ async def queue_email(
         recipients=len(recipients),
         detail={
             "email_ids": [str(mail.id) for mail in outbox],
-            "correction": bool(item.row.get("supersedes_id")),
-            "correction_indicator": item.correction_indicator,
+            "correction": indicator is not None,
+            "correction_indicator": indicator,
+            "report": report,
         },
         created_by=user.id,
     )
@@ -406,7 +539,7 @@ def _wis2_hour_key(station_id: str, observed_at: datetime) -> Any:
 async def lock_wis2_hour(
     session: AsyncSession, station_id: str, observed_at: datetime
 ) -> None:
-    """One at a time for an hour: queue, correct, reopen, hold, release, deliver.
+    """One at a time for an hour: queue, email, correct, reopen, hold, release, deliver.
 
     An original and its correction write one filename, so they must not interleave:
     without this an original paused after claiming the gate could commit its send row
@@ -706,8 +839,13 @@ async def _skip_undelivered_mail(session: AsyncSession, row: ERegisterSend) -> N
     ids = [UUID(value) for value in (row.detail or {}).get("email_ids", [])]
     if not ids:
         return
+    # Read fresh: the session can hold these rows from before, and a mail that left
+    # meanwhile must stay sent.
     mails = await session.scalars(
-        select(OutboundEmail).where(OutboundEmail.id.in_(ids)).with_for_update()
+        select(OutboundEmail)
+        .where(OutboundEmail.id.in_(ids))
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     for mail in mails:
         waiting = mail.status == OutboundEmailStatus.PENDING.value or (
@@ -775,21 +913,7 @@ async def queue_wis2(
         # A configured sink publishes its own station only.
         raise SendRefusedByPolicyError(reason)
     await lock_wis2_hour(session, item.station_id, item.observed_at)
-    # Recheck under the lock: this observation may have been replaced, reopened or
-    # edited while this request waited, and ``item`` was loaded before.
-    current = (
-        await register.execute(
-            text("SELECT state, body FROM register_observations WHERE id = :id"),
-            {"id": str(observation_id)},
-        )
-    ).first()
-    state = current.state if current else "missing"
-    if current is None or state not in SENDABLE_ACCEPTED_STATES:
-        raise SendRefusedByPolicyError(f"A {state} observation cannot be sent")
-    if current.body != item.row["body"]:
-        raise SendRefusedByPolicyError(
-            "The observation changed while it was being queued"
-        )
+    await _require_unchanged(register, item, observation_id, SENDABLE_ACCEPTED_STATES)
     # The gate comes first: an hour owned by the automatic source is never
     # queued, and a station-hour is claimed by one observation only. A WIS2
     # file is never queued twice, so `resend` does not apply here.
@@ -919,6 +1043,12 @@ async def _settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
     return True
 
 
+HAND_OFF_STOPPED_MESSAGE = (
+    "The database did not answer in time. When nothing else is listed for this report, "
+    "send it by hand."
+)
+
+
 async def dispatch_after_acceptance(
     *,
     session: AsyncSession,
@@ -931,7 +1061,9 @@ async def dispatch_after_acceptance(
     Best effort: a hand-off that is refused (hour owned by the automatic source,
     WIS2 or recipients not configured) never undoes the acceptance. It is recorded
     as a failed send with the reason, so the send history explains why nothing went.
-    An hour older than the 31-day window is never sent to WIS2 (refused by policy).
+    So is one that a database error stopped, such as a wait for the lock of the hour
+    past the limit of a query. An hour older than the 31-day window is never sent to
+    WIS2 (refused by policy).
     """
     # A refused hand-off rolls the session back, which expires the user object; keep
     # the id so the failed-send record and the next hand-off do not touch it.
@@ -961,9 +1093,14 @@ async def dispatch_after_acceptance(
                     user=user,
                     resend=False,
                 )
-        except (HTTPException, AppException) as exc:
+        except (HTTPException, AppException, DBAPIError) as exc:
             await session.rollback()
             detail = str(getattr(exc, "detail", None) or getattr(exc, "message", ""))
+            if isinstance(exc, DBAPIError):
+                # Its own text holds the query. The transaction in the register can be
+                # broken too, and it holds the shared lock on the station.
+                await register.rollback()
+                detail = HAND_OFF_STOPPED_MESSAGE
             logger.info(
                 "eRegister %s hand-off skipped after acceptance: %s", target, detail
             )

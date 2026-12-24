@@ -1,5 +1,6 @@
 import pytest
 from pydantic import SecretStr
+from sqlalchemy import text
 
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
@@ -93,7 +94,6 @@ async def test_private_local_files_and_symlink_escape(
 async def test_expired_run_can_be_reclaimed(
     async_client, image_database, weather_engine, monkeypatch
 ):
-    from sqlalchemy import text
 
     assert image_database is None
     monkeypatch.setattr(wxwatch_settings, "LOCAL_IMAGES_DIR", None)
@@ -127,7 +127,6 @@ async def test_catalogue_sightings_times_corrections_and_atomic_failure(
     import hashlib
 
     from PIL import Image
-    from sqlalchemy import text
 
     monkeypatch.setattr(wxwatch_settings, "INGEST_TOKEN", SecretStr(TOKEN))
     monkeypatch.setattr(wxwatch_settings, "LOCAL_IMAGES_DIR", tmp_path)
@@ -230,3 +229,40 @@ async def test_gnca_run_ingest_and_prefix_enforced(
             url, json=payload | {"storage_path": other}, headers=HEADERS
         )
         assert rejected.status_code == 422
+
+
+@pytest.mark.no_db_reset
+async def test_ecmwf_maps_of_two_times_are_one_product(
+    async_client, image_database, monkeypatch, weather_engine
+):
+    assert image_database is None
+    monkeypatch.setattr(wxwatch_settings, "LOCAL_IMAGES_DIR", None)
+    monkeypatch.setattr(wxwatch_settings, "INGEST_TOKEN", SecretStr(TOKEN))
+    run = await async_client.post(
+        "/api/v1/wxwatch/runs", json={"source": "ecmwf_charts"}, headers=HEADERS
+    )
+    assert run.status_code == 200, run.text
+    # Every chart has an address of its own, so the address cannot name the product.
+    for hour in ("15", "18"):
+        name = f"20261223{hour}_medium-wind-10m.png"
+        stored = await async_client.post(
+            "/api/v1/wxwatch/ingest",
+            json={
+                "run_id": run.json()["id"],
+                "storage_path": f"ecmwf_charts/{name}",
+                "name": name,
+                "image_url": f"https://charts.ecmwf.int/streaming/{hour}.png",
+                "checksum": f"map-{hour}",
+                "fetched_at": "2026-12-23T18:05:00Z",
+                "observation_time": f"2026-12-23T{hour}:00:00Z",
+            },
+            headers=HEADERS,
+        )
+        assert stored.status_code == 200, stored.text
+    with weather_engine.connect() as connection:
+        keys = connection.scalars(
+            text(
+                "SELECT product_key FROM weather_images WHERE spider_name='ecmwf_charts'"
+            )
+        ).all()
+    assert keys == ["ecmwf_charts:medium-wind-10m.png"] * 2

@@ -1,8 +1,13 @@
+import Link from "next/link";
+import { ModelMap } from "@/components/model-map";
 import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
 import { SatelliteImages } from "@/components/pages/satellite-images";
-import { fetchSatelliteLatest } from "@/lib/satellite";
+import { wallClockLabel } from "@/lib/clock";
+import { fetchPublishedProducts } from "@/lib/products";
+import { fetchSatelliteLatest, modelMap } from "@/lib/satellite";
+import { latestSynopsis } from "@/lib/weather-pages";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -10,26 +15,43 @@ export const metadata = {
   description: "Cloud and storm systems across the Eastern Caribbean.",
 };
 
+/** The pictures, what the forecaster reads in them, and the wind that moves it all. */
 export default async function SatellitePage() {
-  const result = await fetchSatelliteLatest();
+  const [result, forecasts] = await Promise.all([
+    fetchSatelliteLatest(),
+    fetchPublishedProducts(),
+  ]);
+  const synopsis =
+    forecasts.status === "ok" ? latestSynopsis(forecasts.products) : null;
+  const wind = modelMap(result.images, "wind");
   return (
     <>
       <PageHeader
-        description="Cloud and storms across the region."
+        description="Cloud and storms from the Caribbean to Africa."
         title="Satellite"
       />
       <PageSection>
         <SatelliteImages images={result.images} status={result.status} />
       </PageSection>
-      <PageSection heading="Reading the two channels">
-        <Prose
-          paragraphs={[
-            "The visible channel shows sunlight reflected from cloud tops, so it is only useful in daylight. Thick cloud appears bright, thin cloud appears grey.",
-            "The infrared channel measures temperature and works around the clock. The coldest tops appear brightest, which is how the tallest and most active storm cells are identified overnight.",
-            "Satellite imagery for the Eastern Caribbean comes from the GOES series operated by NOAA/NESDIS. It is not a GMS product.",
-          ]}
-        />
-      </PageSection>
+      {synopsis && (
+        <PageSection heading="What our forecaster says">
+          <Prose paragraphs={synopsis.paragraphs} />
+          <p className="text-body-sm text-gm-text-secondary leading-body-sm mt-2">
+            <Link
+              className="text-gm-blue-ink underline underline-offset-4"
+              href={`/weather/issued/${synopsis.id}`}
+            >
+              {synopsis.kindLabel}
+            </Link>
+            , issued {wallClockLabel(synopsis.issuedAt)} AST
+          </p>
+        </PageSection>
+      )}
+      {wind && (
+        <PageSection heading="Wind around us" id="wind">
+          <ModelMap image={wind} kind="wind" />
+        </PageSection>
+      )}
     </>
   );
 }

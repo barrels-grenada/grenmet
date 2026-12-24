@@ -22,7 +22,11 @@ const KINDS = {
 };
 
 export function countSuppressions() {
-  const files = execSync("git ls-files", { cwd: root, encoding: "utf8" })
+  const files = execSync("git ls-files", {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024, // the list passed the 1 MiB default
+  })
     .split("\n")
     .filter((file) => SOURCE.test(file) && !EXCLUDED.test(file));
   const counts = Object.fromEntries(

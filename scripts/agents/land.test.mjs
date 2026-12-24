@@ -1,7 +1,16 @@
 import "../lib/pin-repo.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
@@ -16,6 +25,7 @@ import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import {
   classifyPaths,
   clean,
+  defaultGh,
   EXIT,
   evaluate,
   loadPull,
@@ -28,6 +38,7 @@ import {
 } from "./land.mjs";
 import { verdictFor } from "./review-gate.mjs";
 
+const APP_STOPPED = /gh-as-app: stopped, no App token/u;
 const CONTEXT = /"context":\s*"([^"]+)"/gu;
 const WORKFLOW_FILES = {
   "API Client Generation": "ci-api-client.yml",
@@ -45,7 +56,7 @@ const MERGED_AT = "2026-12-05T18:00:00Z";
 const ORDINARY = "apps/web/gms/src/app/page.tsx";
 const HIGH_RISK = "apps/api/fastapi/src/auth/service.py";
 const SKILL = ".claude/skills/land/SKILL.md";
-const OWNER_SCRIPT = "scripts/agents/land.mjs";
+const OWNER_SCRIPT = ".claude/hooks/block-dangerous-git.mjs";
 
 const QUEUED_STILL = /^QUEUED: the PR is still in the merge queue/mu;
 const NOT_MERGED_OPEN = /^NOT MERGED: the PR state is OPEN/mu;
@@ -88,7 +99,8 @@ const BLOCKED_FILES = /changed-file list is unavailable/u;
 const BLOCKED_STATE = /^BLOCKED: GitHub reports merge state BLOCKED/mu;
 const BLOCKED_REPO =
   /^BLOCKED: the merge hook refuses: .*only marcus100\/grenmet/mu;
-const OWNER_MERGE = /^OWNER-MERGE: scripts\/agents\/land\.mjs$/mu;
+const OWNER_MERGE =
+  /^OWNER-MERGE: \.claude\/hooks\/block-dangerous-git\.mjs$/mu;
 const ALSO_FAILING = /^Also: {5}1 failing check/mu;
 const MERGE_FAILED = /^MERGE FAILED: head changed$/mu;
 const NOT_MERGED = NOT_MERGED_OPEN;
@@ -140,8 +152,8 @@ const REFUSED_CHANGED =
 const REFUSED_RETARGET =
   /^REFUSED: the PR changed after it was read \(now OPEN, base main, /mu;
 const HOOK_DOWN = /^BLOCKED: .*the merge hook could not be asked/mu;
-const OWNER_RENAMED = /^OWNER-MERGE: \.github\/workflows\/old\.yml$/mu;
-const OWNER_PAGE_TWO = /^OWNER-MERGE: package\.json$/mu;
+const OWNER_RENAMED = /^OWNER-MERGE: \.husky\/old-check$/mu;
+const OWNER_PAGE_TWO = /^OWNER-MERGE: \.mcp\.json$/mu;
 const OWNER_SPOOF = /^OWNER-MERGE: \.claude\/hooks\/a READY$/mu;
 const OWNER_HIDDEN = /^OWNER-MERGE: \.claude\/hooks\/a b\.mjs$/mu;
 
@@ -373,7 +385,7 @@ const AGENT_RULES_PASS = {
     "agent-rules files changed; the Security review line names this head, no owner needed",
 };
 const OWNER_ENFORCEMENT = {
-  details: ["enforcement: package.json"],
+  details: ["enforcement: .mcp.json"],
   name: "owner-paths",
   status: "OWNER-MERGE",
   summary: "enforcement files changed; agents stop, the owner merges",
@@ -1129,7 +1141,7 @@ test("renamed files count under their old name too", () => {
     files: [
       {
         filename: "docs/old-workflow.md",
-        previous_filename: ".github/workflows/old.yml",
+        previous_filename: ".husky/old-check",
         status: "renamed",
       },
     ],
@@ -1143,7 +1155,7 @@ test("more than 100 files: every page is read", () => {
     { length: 149 },
     (_unused, index) => `apps/web/gms/src/app/page-${index}.tsx`
   );
-  const { exitCode, text } = land(["7"], { files: [...many, "package.json"] });
+  const { exitCode, text } = land(["7"], { files: [...many, ".mcp.json"] });
   assert.equal(exitCode, EXIT.OWNER_MERGE);
   assert.match(text, OWNER_PAGE_TWO);
   assert.equal(land(["7"], { files: many }).exitCode, EXIT.READY);
@@ -1398,7 +1410,7 @@ test("path classes match the hook's OWNER_ONLY_PATHS and SAFETY_PATHS", () => {
   const source = readFileSync(HOOK, "utf8");
   const owner = hookPatterns(source, OWNER_LIST);
   const safety = hookPatterns(source, SAFETY_LIST);
-  assert.ok(owner.length >= 20 && safety.length >= 5, "lists were read");
+  assert.ok(owner.length >= 12 && safety.length >= 18, "lists were read");
   // One sample per hook pattern. A pattern added to the hook with no sample
   // here fails below, so this list is reviewed whenever the hook's lists move.
   const samples = [
@@ -1407,6 +1419,7 @@ test("path classes match the hook's OWNER_ONLY_PATHS and SAFETY_PATHS", () => {
     ".claude/settings.local.json",
     ".codex/config.toml",
     ".agents/rules/settings.json",
+    "scripts/agents/settings/default.rules",
     "scripts/agents/land.mjs",
     "scripts/ops/promote-staging.mjs",
     ".devcontainer/devcontainer.json",
@@ -1422,9 +1435,15 @@ test("path classes match the hook's OWNER_ONLY_PATHS and SAFETY_PATHS", () => {
     "infra/github/rulesets.json",
     "docs/CODEOWNERS",
     ".husky/pre-commit",
+    "scripts/lib/newest-checks.mjs",
+    "scripts/agents/gh-as-app",
+    "scripts/agents/app-token.mjs",
+    "infra/backups/age-recipients.txt",
+    "scripts/ops/accepted-journey-skips.json",
+    "scripts/ops/parked-journeys.json",
+    "infra/backups/restore.sh",
     "package.json",
     "scripts/guardrails/risk-tier.mjs",
-    "infra/backups/age-recipients.txt",
     "scripts/verification/receipt.mjs",
     ".claude/skills/land/SKILL.md",
     ".agents/rules/ultracite.mdc",
@@ -1693,4 +1712,71 @@ test("a removal followed by a new queue entry or a new commit is not EJECTED", (
 test("an unreadable timeline does not invent an ejection", () => {
   const result = land(["7"], { timelineFails: true });
   assert.ok(!result.text.includes("EJECTED"));
+});
+
+// A fake gh on PATH that says which token it got; no real key is read.
+function asApp(args, { key, token = true }) {
+  const root = mkdtempSync(join(tmpdir(), "land-gh-"));
+  const saved = { ...process.env };
+  try {
+    const cache = join(root, "cache");
+    mkdirSync(cache);
+    mkdirSync(join(root, "config"));
+    if (key) {
+      writeFileSync(join(root, "config", "barrels-factory.pem"), "not a key");
+      writeFileSync(
+        join(root, "config", "barrels-factory.json"),
+        JSON.stringify({ app_id: 1, installation_id: 77 })
+      );
+      writeFileSync(
+        join(cache, "token-77.json"),
+        JSON.stringify({
+          expires_at: new Date(
+            Date.now() + (token ? 3_600_000 : -1)
+          ).toISOString(),
+          token: "app-token-test",
+        })
+      );
+    }
+    const fake = join(root, "gh");
+    writeFileSync(
+      fake,
+      '#!/bin/sh\necho "token=$GH_TOKEN"\necho "refused" >&2\nexit 1\n'
+    );
+    chmodSync(fake, 0o755);
+    Object.assign(process.env, {
+      GH_TOKEN: "",
+      GRENMET_FACTORY_APP: "on",
+      GRENMET_FACTORY_CACHE_DIR: cache,
+      GRENMET_FACTORY_CONFIG_DIR: join(root, "config"),
+      PATH: `${root}:${process.env.PATH}`,
+    });
+    return defaultGh(args);
+  } finally {
+    for (const name of Object.keys(process.env))
+      if (!(name in saved)) delete process.env[name];
+    Object.assign(process.env, saved);
+    rmSync(root, { force: true, recursive: true });
+  }
+}
+
+test("only the pinned merge command runs as the App, and only where its key exists", () => {
+  const pinned = ["pr", "merge", "7", "--merge", "--match-head-commit", HEAD];
+  assert.equal(asApp(pinned, { key: true }).stdout, "token=app-token-test\n");
+  assert.equal(
+    asApp(["api", "user"], { key: true }).stdout,
+    "token=\n",
+    "an App token cannot answer reads such as gh api user"
+  );
+  const stopped = asApp(pinned, { key: true, token: false });
+  assert.notEqual(stopped.status, 0);
+  assert.equal(stopped.stdout, "", "no merge with another login");
+  assert.match(stopped.stderr, APP_STOPPED, "the reason reaches the report");
+  const fallback = asApp(pinned, { key: false });
+  assert.equal(fallback.stdout, "token=\n");
+  assert.equal(
+    fallback.stderr,
+    "refused\n",
+    "the wrapper's warning must not hide GitHub's reason"
+  );
 });

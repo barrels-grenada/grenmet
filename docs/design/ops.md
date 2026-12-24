@@ -1,11 +1,11 @@
 ---
 colors:
-  primary: "#0b132b"
-  primary-accent: "#0b63ee"
+  primary: "#150578"
+  primary-accent: "#1565e6"
   background: "#ffffff"
   foreground: "#111827"
-  muted-foreground: "#6b7280"
-  border: "#d0d5dd"
+  muted-foreground: "#5d6472"
+  border: "#cfe0f3"
   warning: "#ff9900"
   destructive: "#cc0033"
 ---
@@ -23,24 +23,32 @@ shift. It is a GAA/GMS client surface, so it carries the GMS palette
 A duty controller or a supervisor with the screen in the corner of their eye. So:
 
 - The picture follows events as they happen. Below it sit two forms for the duty manager, "Add a log entry" and "Open an incident". Each reports the outcome. With scripts on, a failed submission keeps the fields on screen while the page stays open.
-- A warning is never missed: active met warnings sit in a full-width banner at the
-  top, above every section, in the `destructive` tokens (severe) or `warning`
+- Two panels sit at the top, above every section, side by side (one below the
+  other on a phone): "Aviation warnings" and "Public weather warnings". Each says
+  under its title for whom it is, so an empty one never speaks for the other.
+- An aviation warning uses the `destructive` tokens (severe) or `warning`
   tokens (the rest), with the title, the severity word and the time it was issued.
-  Colour is never the only signal: the severity is written out.
-- Calm when nothing is wrong: no banner, then "No active warnings".
+  A public warning uses the words and colours of the weather site
+  (`@barrelsgd/gms/warning-levels`), then what, where and until when; on the desk
+  its title opens the public page. One that starts later stands under "Starts
+  later" with its start. Colour is never the only signal.
+- "No active aviation warnings" and "No public weather warnings in effect" are
+  said only after a good read. A list that cannot be read says so, with what was
+  known last. Practice (exercise or test) is one plain line without a colour.
+- Now and the wall show all times in Grenada time.
 
 ## Shell
 
 Every screen except the wall screen sits in the shared admin shell
 (`@barrelsgd/admin-kit`, ADR-0068; `docs/web/admin-kit.md`): sidebar with Now,
-Incidents and Ops log (the organisation list at `/`), top bar with the page
+Incidents, Ops log and, for people who may read it, Safety (the organisation list at `/`), top bar with the page
 title, search, theme and layout controls, and the signed-in person with sign-out
 at the foot of the sidebar. Colours stay the GMS palette.
 
 ## Screens
 
-1. **Now (`/<org>`):** the warnings banner, then one card per other section (incidents, ops
-   log; the aerodrome and wind shear warnings are the banner) with its open items, newest first.
+1. **Now (`/<org>`):** the two warning panels, then one card per other section (incidents, ops
+   log) with its open items, newest first.
    A section the organisation has not switched on says "Not switched on"; it is
    never shown as empty.
 2. **Home (`/`):** sends a person with one organisation straight to its Now view,
@@ -49,7 +57,8 @@ at the foot of the sidebar. Colours stay the GMS palette.
 
 3. **Wall screen (`/<org>?wall=1`):** the same picture for a screen on the wall,
    read at 3 m on 1080p: body text 30 px and up (`text-3xl`), titles larger, two
-   columns, no forms, header or sign-out, hidden cursor, "Updated HH:MM" always
+   columns, the public warnings in the right half (at most three, with how many more
+   there are above them), no links to them, no forms, header or sign-out, hidden cursor, "Updated HH:MM" always
    shown. Escape or the "Exit wall screen" link returns to the desk view.
 
 4. **Incidents (`/<org>/incidents`, `/<org>/incidents/<id>`):** a list filtered
@@ -70,12 +79,86 @@ at the foot of the sidebar. Colours stay the GMS palette.
 5. **Ops log (`/<org>/log`, `/<org>/log/entries/<id>`):** one day's entries of a log,
    newest first, with a day picker, a search box and (for several logs) a log
    picker, all one plain GET form. An entry shows its updates and a form to add
-   one. Same tokens as the incident screens; no wall variant.
+   one. Same tokens as the incident screens; no wall variant. From it, "Airports of
+   the logs" (`/<org>/log/airports`) lists the open logs, each with an airport choice,
+   a box to confirm it and its own Save; a refusal stands beside that button.
 
 6. **Shift handover (`/<org>/log/handovers`, `.../<id>`):** reached from the ops
    log. A form (shift start and end, note) and past handovers; one handover shows
    open items, items closed in the shift, an acknowledge button for someone else
    and a PDF download. Used on phones too: one column, 44 px controls.
+
+7. **Daily report (`/<org>/daily`, `.../<id>`, `.../<id>/edit`):** the days, one sent
+   version, and the page to complete it. One column of at most 48rem. The day is the
+   24 px heading; parts are separated by rules, not cards. A part with nothing in it
+   says "Not reported" with an icon and the reason, never an empty space. The four own
+   fields and both buttons (send, save) are one form, so a send never loses typed text.
+   What a part leaves out stands under it in a bordered line. Until 06:00 the day offered
+   is the one that ended, while its report is not sent.
+
+8. **Actions (`/<org>/actions`):** to do, mine, done or dropped. State and "Late" are an
+   icon with words; late rows come first. "Done" is the one filled button of a row.
+   Giving and dropping an action open in place and stay away from people without the key.
+   After writing one the page opens at it, marked "Just added".
+
+9. **Projects (`/<org>/projects`):** name, newest weekly note, and a form for this week.
+
+Controls on these three are 48 px high. Refused forms keep the text (`KeptForm`).
+
+**What a form carries.** Forms on the report, action, project and safety pages send
+back, in hidden fields, what the page put in them; the report routes refuse a form
+without them.
+
+- `writer`: who opened the page. People share computers, so a form is refused when
+  somebody else signed in meanwhile. Pages wrap their forms in `WriterProvider`.
+- `version`: the `updated_at` of an action or log entry as it was shown. An action form
+  also sends only the fields that differ from what it showed.
+- `seen_key`: the gathered part of the report as the sender read it, never from the
+  answer to the save just before the send.
+- `latest`: the note of the project that the form started from. A newer one is not
+  covered: the note is refused and the text stays.
+- `request` (`once={randomUUID()}`): one id for each shown form that makes a record, sent
+  as `Idempotency-Key`, so a second send makes no second record.
+
+A safety step that locks other forms (`submit`, `waive`, `close`) sets `afterOthers`, so
+it waits for text that is not saved yet.
+
+10. **Safety (`/<org>/safety`, `/new`, `/<programme>/<id>`):** the screens of the
+   `cases` module, for safety staff on a laptop and for reporters and action
+   owners on a phone. In the menu, on Now and on an incident only for a person
+   who may read safety issues.
+   - *List:* "Needs you first" (investigations that came back, my actions, then
+     the decisions I may take), then the open issues: late actions on top, then
+     the highest risk, then the oldest. FastAPI counts, orders and filters. Row:
+     title, step, risk now, number of late actions with the first date.
+     Filters: step and risk now.
+   - *Issue:* six steps, one box "What to do now", then report, risk,
+     investigation, corrective actions and closing on one page.
+   - *Risk grid:* a real table with one radio button per square. One Tab stop;
+     the arrows move the way they point. Each square is named in full
+     (likelihood, severity, level). The meaning of each level is ours only for the
+     example grid; an organisation's own grid shows its own names alone.
+   - *Two people:* each form carries a print of what the person saw. If that
+     part changed, nothing is saved and the text stays. A form with text shows
+     beside it what the issue says now, and the next save replaces that. A
+     decision (approve, accept, close) has no such second save: a link opens the
+     issue as it is now. When the risk grid changed, the form shows the new grid
+     with the chosen square kept, because a risk is saved only at the level that
+     was shown.
+     While a form saves, its fields are locked and the focus is on "Saving…".
+   - *From an incident:* the link is made, but title, place and time are copied
+     only with "Use this ...": readers of an issue may not be readers of incidents.
+   - *Failed parts:* when only "what waits for me" or the list of people cannot
+     be read, the rest of the page stays and says what is missing; it never
+     claims "nothing" then.
+   - *Rights:* a button is there only for somebody who may press it. Where a
+     decision waits for somebody else, one line says who that is. A person who
+     only reads sees one line at the top instead of "What to do now".
+   - *Dates:* "Late, was due 3 Dec 2026" or "Due 3 Dec 2026". FastAPI says what
+     is late; the page does not count days.
+   - Browser titles, addresses and logs carry no title, text or name of an issue.
+   - No `loading.tsx`: with scripts off a streamed page would keep its skeleton.
+     The Now card streams, and its waiting state is a working link.
 
 ## States
 

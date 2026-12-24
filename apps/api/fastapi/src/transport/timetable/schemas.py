@@ -1,6 +1,7 @@
 from datetime import date
 from enum import Enum
 from typing import Annotated, Self
+from uuid import UUID
 
 from pydantic import Field, model_validator
 
@@ -23,6 +24,8 @@ ServiceTime = Annotated[
         description="HH:MM after service-day midnight; may exceed 24:00",
     ),
 ]
+#: A day somebody can mean. The last days of the calendar cannot be turned into a time.
+ServiceDay = Annotated[date, Field(ge=date(2000, 1, 1), le=date(2199, 12, 31))]
 Text = Annotated[str, Field(min_length=1, max_length=200)]
 LongText = Annotated[str, Field(max_length=2000)]
 
@@ -191,6 +194,31 @@ class TimetableVersionDetail(BaseModel):
     issues: list[TimetableIssue]
 
 
+class LostAssignment(BaseModel):
+    """A driver was given this run, or the office cancelled it, and it did not go
+    to a bus of the new timetable: there is none, or several fit."""
+
+    serviceDate: date
+    routeNumber: int
+    routeName: str
+    direction: TransportDirection
+    departsAt: UtcDateTime
+    cancelled: bool = Field(
+        description="The office cancelled it. Cancel the right bus again."
+    )
+    driverUserId: UUID | None
+    driverName: str | None
+
+
+class TimetablePublished(TimetableVersionDetail):
+    lostAssignments: list[LostAssignment] = Field(
+        description=(
+            "Drivers whose run is not in this timetable, to be told, and "
+            "cancellations that fit several of its buses, to be made again."
+        )
+    )
+
+
 class TimetableVersionCreate(BaseModel):
     label: Text
     notes: LongText | None = None
@@ -202,7 +230,7 @@ class TimetableVersionUpdate(TimetableVersionCreate):
 
 
 class TimetablePublish(BaseModel):
-    effectiveDate: date
+    effectiveDate: ServiceDay
 
 
 class TimetableStopTimeInput(BaseModel):

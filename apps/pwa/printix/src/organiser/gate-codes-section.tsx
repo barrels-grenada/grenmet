@@ -100,7 +100,8 @@ export function GateCodesSection({
   const load = useCallback(() => {
     latest.current += 1;
     const request = latest.current;
-    listGateCodes(session, organisation.id, eventId).then((outcome) => {
+    // listGateCodes never rejects: a failure is an outcome, shown below.
+    void listGateCodes(session, organisation.id, eventId).then((outcome) => {
       if (request !== latest.current) {
         return;
       }

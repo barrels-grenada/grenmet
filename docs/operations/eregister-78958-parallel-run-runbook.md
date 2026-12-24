@@ -37,15 +37,17 @@ Hour X is the first hour that is **not** sent. An example of the form, not a pla
 02:00 UTC on Tuesday 2 February, which is 22:00 on Monday 1 February in Grenada; the 21:00 hour in
 Grenada is the last one that is sent. Without that word in writing, everything goes on.
 
-**The word is confirmed by a call.** Before anybody stops, starts or approves something on the GMS
-lead's word, they call the GMS lead on the number they already have, never one from the message, and
-hear it confirmed. No confirmation: everything goes on, and a held draft stays a draft.
+**The word is confirmed by a call.** Before anybody stops, starts or approves something, or sends a
+corrected report, on the GMS lead's word, they call the GMS lead on the number they already have, never
+one from the message, and hear it confirmed. No confirmation: everything goes on, and a held draft
+stays a draft. **Turning eRegister's sending off never waits for a call.**
 
 **One rule for corrections during the run:** a correction in eRegister does not reach WMO. If a report
-that has gone out was wrong, **whoever sent it sends the corrected report**, the way they do today, on
-every route the wrong one used, and tells the GMS lead. **If that person is off duty, or the mistake is
-found later, whoever finds it calls the GMS lead at once, at night too, and the GMS lead has the
-corrected report sent.** So when eRegister shows a mistake after the report has gone out, check the
+that has gone out was wrong, **whoever sent it sends the corrected report** on their own route, the way
+they do today, and tells the GMS lead, who makes sure that every other route the wrong one used is
+corrected too. **If that person is off duty, or the mistake is found later, whoever finds it calls the
+GMS lead at once, at night too, and the GMS lead has the corrected report sent.** If the GMS lead does
+not answer, leave a message with the hour and the right values, and keep trying. So when eRegister shows a mistake after the report has gone out, check the
 report that was sent. The same mistake is corrected in the paper register and the Excel sheet too.
 
 **The public weather pages show an hour of eRegister once it is approved,** whether sending is on or
@@ -201,7 +203,7 @@ issue. **Checks 1 to 3 and check 7 go on every day after
    **Observers look for the same banner before they start an hour.** If one calls because it is
    missing, the GMS lead has a switch holder do this check at once, also at night. Until `false` is
    read, that hour stays a draft. The switch holder reads the setting once more just before the GMS
-   lead says that the draft may be approved. The GMS lead says it in a call.
+   lead says that the draft may be approved. The observer hears it in a call that the observer makes.
 2. **Every hour accepted.** GMS Admin, Missing hours (`/wxproducts/hourly/missing`), for the
    UTC day: every hour reads "Recorded, not sent (accepted)". In the API
    (`GET /api/v1/eregister/org/missing-hours`) that is status `recorded` **and**
@@ -243,7 +245,8 @@ issue. **Checks 1 to 3 and check 7 go on every day after
    (Comma delimited)". Save a **copy**: "Save As" turns the open workbook itself into a CSV. This
    should take about two minutes a day (an estimate, not timed yet). Hand over that CSV rather than the
    whole workbook, because it holds only the hourly sheet. If it has to be the workbook, the platform
-   runtime saves the CSV from it and deletes its copy of the workbook at once. The GMS lead also saves
+   runtime saves the CSV from it and deletes its copy of the workbook at once. A cell is compared as
+   Excel shows it. A 10.4 that is shown as 10 is compared as 10. The GMS lead also saves
    the export, but only if the platform runtime has no account that may (section 1). **The platform
    runtime does the comparison.** Where the two differ, the **paper register** says which one is
    right. If the report that went out was wrong too, call the GMS lead at once: the rule for
@@ -270,7 +273,8 @@ issue. **Checks 1 to 3 and check 7 go on every day after
 7. **Every email report went out.** eRegister cannot see the EDIS email, so once a day the GMS lead asks
    the EDIS sender one question: **"Did the report of every hour of the UTC day go out?"** That is up to
    and with the 19:00 hour in Grenada. The sender looks through the sent messages for all 24 hours, not
-   from memory. If shifts share the work, the GMS lead asks each one. If a report did not go out, the
+   from memory. If shifts share the work, the GMS lead asks each one. An hour that nobody can confirm
+   counts as not sent. If a report did not go out, the
    sender sends it the way they do today for a missed hour, never from eRegister. The GMS lead gives
    the answer to the platform runtime for the log. It is about the present route, so it does not count
    for the go decision.
@@ -336,7 +340,7 @@ daily checks 1 to 3 and check 7 go on.
 2. **Preconditions** (plan, section 1.2): in production, `WIS2BOX_S3_ENDPOINT_URL`,
    `WIS2BOX_S3_BUCKET`, `WIS2BOX_TOPIC_HIERARCHY`, `WIS2BOX_S3_ACCESS_KEY_ID` and
    `WIS2BOX_S3_SECRET_ACCESS_KEY` set and a test file reaches wis2box.
-   **`WIS2BOX_CAP_TOPIC_HIERARCHY` stays unset**: it is the switch for handing CAP warnings
+   **`WIS2BOX_CAP_TOPIC_HIERARCHY` must be unset**: it is the switch for handing CAP warnings
    to wis2box, which uses the same storage settings. Also `EREGISTER_OBS_RECIPIENTS` set,
    `EREGISTER_SEND_REQUIRE_ACCEPTED` true, worker job `send_wis2_publications` running, the
    `eregister-sends` and `wis2-sends` monitors configured. Do not switch on without them:
@@ -468,7 +472,7 @@ before the plan for the change replaces them.*
 | Monday 18 January | GMS lead | Owner | Go or no-go recommendation against section 4 | Issue comment with the recommendation only; the reasons go privately |
 | Before the cutover hour (earlier draft, section 5) | GMS lead | Observers, reviewers, switch holders | The first hour eRegister sends. Record both ways up to it, and approve every hour as soon as it is observed | Staff notice |
 | At the flip (earlier draft, section 5) | GMS lead | Observer on duty, reviewers, switch holders | Sending is on and stays on, so check 1 ends. Ask before entering or changing an earlier hour | In person or by phone, then staff notice |
-| Cutover hour (earlier draft, section 5) | Platform runtime | GMS lead, reviewers, switch holders, old-route operators, wis2box operator | Switch flipped, first hour reference | Issue comment, plus a call at the first hour |
+| Cutover hour (earlier draft, section 5) | Platform runtime | GMS lead, reviewers, switch holders, old-route operators, wis2box operator | Switch flipped, first hour reference | Privately, plus a call at the first hour |
 | Any rollback (earlier draft, section 5) | GMS lead | Owner, observers, reviewers, switch holders, platform runtime, old-route operators | Reason, hour the old route resumes | Same day. The hour in an issue comment and a staff notice, the reason privately |
 | After declaring (earlier draft, section 5) | GMS lead | Observers | eRegister is the method that sends; keep the paper record until the GMS lead says to stop | Staff notice |
 
@@ -515,8 +519,9 @@ and the two dates stay open: they are filled in only on the day that the GMS lea
 > - Does eRegister show you a mistake after the report has gone out? A correction in eRegister
 >   doesn't reach WMO, so please check the report that was sent. If it was wrong too, whoever sent it
 >   sends the corrected one, the way you do today, and tells your GMS lead. Are they off duty, or do
->   you find it later? Call your GMS lead at once, at night too. Please correct the paper register
->   and the Excel sheet as well.
+>   you find it later? Call your GMS lead at once, at night too. Can't reach them? Leave a message
+>   with the hour and the right values, and keep trying. Please correct the paper register and the
+>   Excel sheet as well.
 > - Please never press the send buttons or "Recover". Approving is all it needs.
 > - Missed an hour? No stress. Put it in as soon as you can and let your GMS lead know.
 >
@@ -558,5 +563,5 @@ Checked against `dev` on 22 December 2026.
 | Per-station sending switch (PR #4261) and send refusal | #4228 |
 | Comparison script (PR #4259) | #4227 |
 | Observers' guide | #4226 |
-| Production send monitoring configuration | #645 |
-| Weather stack and wis2box on the home server | #4083 |
+| Send monitoring, before sending goes on | #645 |
+| Weather stack and wis2box | #4083 |

@@ -10,17 +10,31 @@ way: the TAF desk (``aviationmet``) gives the TAFs it issued and
 supplies an optional native IFS temperature reference for MBIA (#2426).
 
 Plain data in, plain data out. Days are Grenada calendar days (UTC-4 all year).
-With no source registered (a module switched off, a database not configured)
-the answer is an empty list or ``None`` for a single day. A missing observation
-is not zero rainfall and a missing forecast is not a correct one.
+An unregistered source returns an empty list or ``None`` for a single day.
+If a registered forecast or observation source lacks its database address,
+the deployed worker fails the scoring job. Local and test runs return an
+empty list. A missing observation is not zero rainfall and a missing forecast
+is not a correct one.
 """
 
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.exceptions import AppException
+
+
+class PeriodRefused(AppException):
+    """A period that cannot be scored (422), in the shape every route documents: the
+    reason is in ``detail``, and no single field is at fault."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason, 422)
+        self.extra = {"errors": []}
 
 
 @dataclass(frozen=True)
@@ -74,10 +88,24 @@ class IssuedTaf:
 
 @dataclass(frozen=True)
 class ReportText:
-    """A METAR or SPECI as sent: the time it reports, and its text."""
+    """A METAR or SPECI as sent: the time it reports, its text, and when it was sent."""
 
     observed_at: datetime  # timezone aware
     text: str
+    #: When it was sent, timezone aware. ``None`` when that is not known: it then says
+    #: what was observed, never what a forecaster knew.
+    issued_at: datetime | None
+
+
+_CORRECTION = re.compile(r"COR|CC([A-Z])")
+
+
+def correction_number(text: str) -> int:
+    """0 for a first report, 1 for ``COR`` or ``CCA``, 2 for ``CCB``, and so on.
+
+    It stands before the aerodrome, or after its time in some reports."""
+    found = (_CORRECTION.fullmatch(word) for word in text.upper().split()[:4])
+    return max((ord(m[1] or "A") - ord("A") + 1 for m in found if m), default=0)
 
 
 #: ``(first day, last day)`` inclusive to one forecast per day that has one.

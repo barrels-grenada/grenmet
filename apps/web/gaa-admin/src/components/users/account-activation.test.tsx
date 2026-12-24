@@ -141,6 +141,36 @@ it("requires identity confirmation, displays blockers, and can revoke a private 
     ).not.toBeInTheDocument()
   );
 });
+it("keeps the private link nowhere but on the screen", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { unmount } = render(
+    <SecurityUrlProvider url="https://auth.example/security">
+      <QueryClientProvider client={client}>
+        <AccountActivation open user={user} />
+      </QueryClientProvider>
+    </SecurityUrlProvider>
+  );
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create activation link" })
+  );
+  await screen.findByDisplayValue(
+    "https://auth.example/activate#token=private"
+  );
+  const kept = () =>
+    JSON.stringify(
+      client
+        .getMutationCache()
+        .getAll()
+        .map(({ state }) => state)
+    );
+  await waitFor(() => expect(kept()).not.toContain("token=private"));
+  unmount();
+  expect(kept()).not.toContain("token=private");
+});
+
 it("asks for the authenticator code when issuing a link needs step-up, then issues once (#3424)", async () => {
   let posts = 0;
   server.use(
@@ -293,6 +323,140 @@ it.each([
   }
 );
 
+it.each([
+  [
+    "Revoke activation link",
+    "staff@example.com: Unable to revoke the link. Try again.",
+  ],
+  [
+    "Replace activation link",
+    "staff@example.com: Unable to issue a link. Refresh the account and try again.",
+  ],
+  ["Confirm activation", "staff@example.com: Something went wrong. Try again."],
+])(
+  "says in a toast that %s failed when the dialog was closed before the answer",
+  async (action, words) => {
+    const said = vi.spyOn(toast, "error");
+    said.mockClear();
+    issued = true;
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const asked = vi.fn();
+    async function fail() {
+      asked();
+      await held;
+      return new HttpResponse(null, { status: 503 });
+    }
+    const base = "http://localhost/api/v1/auth/onboarding/test-user";
+    server.use(
+      http.post(`${base}/activation`, fail),
+      http.delete(`${base}/activation`, fail),
+      http.post(`${base}/admin-activate`, fail)
+    );
+    const { unmount } = mount();
+    fireEvent.click(await screen.findByRole("checkbox"));
+    if (action === "Confirm activation") {
+      fireEvent.click(screen.getByRole("button", { name: "Activate account" }));
+      fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+        target: { value: "Verified in person at the front desk" },
+      });
+    }
+    fireEvent.click(screen.getByRole("button", { name: action }));
+    await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+    unmount();
+    answer();
+    await waitFor(() => expect(said).toHaveBeenCalledExactlyOnceWith(words));
+  }
+);
+
+it("says that a link was made, but not which, when the dialog was closed before the answer", async () => {
+  const said = vi.spyOn(toast, "info");
+  said.mockClear();
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = vi.fn();
+  server.use(
+    http.post(
+      "http://localhost/api/v1/auth/onboarding/test-user/activation",
+      async () => {
+        asked();
+        await held;
+        return HttpResponse.json({
+          activation_url: "https://auth.example.com/activate#token=private",
+          expires_at: "2026-10-10T00:00:00Z",
+        });
+      }
+    )
+  );
+  const { unmount } = mount();
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create activation link" })
+  );
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  unmount();
+  answer();
+  await waitFor(() =>
+    expect(said).toHaveBeenCalledExactlyOnceWith(
+      "A link was made for staff@example.com, but it is not shown any more. Make a new one when you need it."
+    )
+  );
+});
+
+it.each([
+  [
+    "a mail that could not be sent",
+    false,
+    "error",
+    "staff@example.com: The mail could not be sent. Check the mail settings, then try again.",
+  ],
+  [
+    "a mail that was sent",
+    true,
+    "success",
+    "staff@example.com: Verification email sent to staff@example.com.",
+  ],
+] as const)(
+  "tells in a toast about %s when the dialog was closed before the answer",
+  async (_, delivered, kind, words) => {
+    const said = vi.spyOn(toast, kind);
+    said.mockClear();
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const asked = vi.fn();
+    server.use(
+      http.post(
+        "http://localhost/api/v1/auth/onboarding/test-user/resend-verification",
+        async () => {
+          asked();
+          await held;
+          return HttpResponse.json({ delivered, message: "" });
+        }
+      )
+    );
+    const { unmount } = mount();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Resend verification email" })
+    );
+    fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+      target: { value: "Asked for it at the front desk" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Send verification email" })
+    );
+    await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+    unmount();
+    answer();
+    await waitFor(() => expect(said).toHaveBeenCalledExactlyOnceWith(words));
+  }
+);
+
 it("hides identity approval from ordinary staff", () => {
   actor.is_superuser = false;
   mount();
@@ -430,25 +594,32 @@ it("shows the API reason for a 409 and a wait message for 429", async () => {
   );
 });
 
-it("warns when the verification email could not be delivered", async () => {
-  server.use(
-    http.post(
-      "http://localhost/api/v1/auth/onboarding/test-user/resend-verification",
-      () => HttpResponse.json({ delivered: false, message: "failed" })
-    )
-  );
-  mount();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Resend verification email" })
-  );
-  await fillReason();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Send verification email" })
-  );
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "The mail could not be sent"
-  );
-});
+it.each([
+  ["failed", "The mail could not be sent"],
+  [
+    "Held: test environment. The link was not sent: this address is not on the list of testers.",
+    "Held: test environment. The link was not sent",
+  ],
+])(
+  "says why the verification email did not go out: %s",
+  async (message, words) => {
+    server.use(
+      http.post(
+        "http://localhost/api/v1/auth/onboarding/test-user/resend-verification",
+        () => HttpResponse.json({ delivered: false, message })
+      )
+    );
+    mount();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Resend verification email" })
+    );
+    await fillReason();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Send verification email" })
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
+  }
+);
 
 it("describes an already-activated account neutrally from the returned status", async () => {
   const activated = {

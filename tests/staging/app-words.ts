@@ -90,7 +90,8 @@ export const NOT_FOUND = /page not found/iu;
 
 // GMS Pro (apps/web/gmsdash).
 export const DASHBOARD_HEADING = /^gms pro$/iu;
-export const ORGANISATIONS_HEADING = /^your organisations$/iu;
+export const WARNINGS_HEADING = /^warnings$/iu;
+export const WARNINGS_UNAVAILABLE = /warnings unavailable/iu;
 export const RAW_GUIDANCE_NOTE = /raw model guidance/iu;
 export const ACCESS_EXPLAINED = /^how access works$/iu;
 export const METEOGRAM_HEADING = /^meteogram$/iu;
@@ -116,14 +117,13 @@ export const HUB_TITLE = /grenada weather alerts/iu;
 export const VALIDATION_PASSED = "Validation passed.";
 export const APPROVE_AND_PUBLISH_BUTTON = "Approve and publish";
 export const PRACTICE_NOTICE = "Practice: nobody is notified";
-export const CHECKED_TICK = "I have checked this warning";
-export const CONFIRM_PUBLISH_BUTTON = "Approve and publish now";
+export const CONFIRM_PUBLISH_BUTTON = "Publish practice warning";
 export const PUBLISHED_MESSAGE = "Published.";
 export const REVIEW_PENDING = "Self-approved — review pending";
 export const CANCEL_ALERT_BUTTON = "Cancel alert";
 export const CANCEL_REASON = "Cancellation reason";
 export const CONFIRM_CANCEL_BUTTON = "Confirm cancellation";
-export const CANCELLED_MESSAGE = "Cancelled. A public CAP Cancel message";
+export const CANCELLED_MESSAGE = "Cancelled. A CAP Cancel message";
 
 // Headings of the other sites (tests/staging/sites.ts).
 export const DOCS_HOME = /barrels documentation/iu;
@@ -148,6 +148,7 @@ const ACCOUNT_PROFILE = "apps/web/account/src/app/profile/page.tsx";
 const ACCOUNT_SECURITY = "apps/web/account/src/app/security/page.tsx";
 const SKY_HERO = "apps/web/gms/src/components/home/sky-hero.tsx";
 const GMSDASH_HOME = "apps/web/gmsdash/src/app/(site)/page.tsx";
+const BASIC_HOME = "apps/web/gmsdash/src/components/basic-home.tsx";
 const ADMIN_HOME = "apps/web/admin/src/app/(console)";
 const CAP_DESK = "apps/web/cap/src/app/desk/page.tsx";
 const CAP_ACTIONS = "apps/web/cap/src/components/desk/alert-actions.tsx";
@@ -381,12 +382,17 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "DASHBOARD_HEADING",
     pattern: DASHBOARD_HEADING,
-    sources: [at(GMSDASH_HOME, ">GMS Pro<")],
+    sources: [at(GMSDASH_HOME, ">GMS Pro<"), at(BASIC_HOME, 'title="GMS Pro"')],
   },
   {
-    name: "ORGANISATIONS_HEADING",
-    pattern: ORGANISATIONS_HEADING,
-    sources: [at(GMSDASH_HOME, ">Your organisations<")],
+    name: "WARNINGS_HEADING",
+    pattern: WARNINGS_HEADING,
+    sources: [at(BASIC_HOME, ">Warnings<")],
+  },
+  {
+    name: "WARNINGS_UNAVAILABLE",
+    pattern: WARNINGS_UNAVAILABLE,
+    sources: [at(BASIC_HOME, ">Warnings unavailable.<")],
   },
   {
     name: "RAW_GUIDANCE_NOTE",
@@ -493,14 +499,9 @@ export const APP_WORDS: AppWord[] = [
     sources: [at(CAP_DIALOG, '"Practice: nobody is notified"')],
   },
   {
-    name: "CHECKED_TICK",
-    pattern: CHECKED_TICK,
-    sources: [at(CAP_DIALOG, "I have checked this warning </Tick>")],
-  },
-  {
     name: "CONFIRM_PUBLISH_BUTTON",
     pattern: CONFIRM_PUBLISH_BUTTON,
-    sources: [at(CAP_DIALOG, 'action: "Approve and publish now"')],
+    sources: [at(CAP_DIALOG, 'Alert: "Publish practice warning"')],
   },
   {
     name: "PUBLISHED_MESSAGE",
@@ -530,7 +531,7 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "CANCELLED_MESSAGE",
     pattern: CANCELLED_MESSAGE,
-    sources: [at(CAP_ACTIONS, '"Cancelled. A public CAP Cancel message')],
+    sources: [at(CAP_ACTIONS, '"Cancelled. A CAP Cancel message')],
   },
   {
     name: "DOCS_HOME",

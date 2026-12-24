@@ -25,11 +25,27 @@ import { productInputSchema } from "@/lib/wxproducts/product-input";
 
 class ProductApiError extends Error {
   readonly status: number;
+  readonly unknownFields: unknown[];
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, unknownFields: unknown[] = []) {
     super(message);
     this.status = status;
+    this.unknownFields = unknownFields;
   }
+}
+
+/** The fields a 422 names as unknown to this API. */
+function unknownFieldsOf(body: unknown): unknown[] {
+  const refusal = z
+    .object({
+      errors: z.array(
+        z.object({ type: z.string(), loc: z.array(z.unknown()) })
+      ),
+    })
+    .safeParse(body);
+  return (refusal.data?.errors ?? [])
+    .filter(({ type }) => type === "extra_forbidden")
+    .map(({ loc }) => loc.at(-1));
 }
 
 function toUiValues(
@@ -84,17 +100,23 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
     redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
-  const body: unknown = await response.json();
   if (!response.ok) {
+    // The status decides about a refusal: an empty 401 or a 403 page on the way to our API is
+    // one too. Any other answer that cannot be read stays a failed call.
+    const body: unknown =
+      response.status === 401 || response.status === 403
+        ? await response.json().catch(() => null)
+        : await response.json();
     const detail = z.object({ detail: z.string() }).safeParse(body);
     throw new ProductApiError(
       [400, 403, 409, 422].includes(response.status) && detail.success
         ? detail.data.detail
         : "Check your session and connection, then try again.",
-      response.status
+      response.status,
+      unknownFieldsOf(body)
     );
   }
-  return body;
+  return response.json();
 }
 function withoutActorIdentity(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
@@ -143,14 +165,26 @@ export async function loadProductsAction(
 ) {
   try {
     if (kind !== undefined && !isProductKind(kind))
-      return { ok: false as const, error: "Unknown product type" };
+      return {
+        ok: false as const,
+        refused: false as const,
+        error: "Unknown product type",
+      };
     if (
       issueDate !== undefined &&
       !z.string().date().safeParse(issueDate).success
     )
-      return { ok: false as const, error: "Select a valid issue date" };
+      return {
+        ok: false as const,
+        refused: false as const,
+        error: "Select a valid issue date",
+      };
     if (!Number.isSafeInteger(offset) || offset < 0)
-      return { ok: false as const, error: "Invalid archive page" };
+      return {
+        ok: false as const,
+        refused: false as const,
+        error: "Invalid archive page",
+      };
     const query = new URLSearchParams({ limit: "50", offset: String(offset) });
     if (kind !== undefined) query.set("kind", kind);
     if (issueDate !== undefined) query.set("issue_date", issueDate);
@@ -159,9 +193,20 @@ export async function loadProductsAction(
     );
     return { ok: true as const, products: products.map(toUiStoredProduct) };
   } catch (error) {
+    // Trying again does not help somebody who may not see them.
+    if (
+      error instanceof ProductApiError &&
+      (error.status === 401 || error.status === 403)
+    )
+      return {
+        ok: false as const,
+        refused: true as const,
+        error: error.message,
+      };
     reportError(error, "wxproducts");
     return {
       ok: false as const,
+      refused: false as const,
       error: "Could not load saved products. Try again.",
     };
   }
@@ -205,19 +250,35 @@ export async function previewProductAction(raw: unknown) {
     const session = browserSessionSchema.parse(
       await request("/_backend/browser-session")
     );
-    const preview = productPreviewSchema.parse(
-      await request("/_backend/weather/products/preview", {
+    const ask = (body: typeof input) =>
+      request("/_backend/weather/products/preview", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "X-CSRF-Token": session.csrfToken,
         },
-        body: JSON.stringify(input),
-      })
-    );
+        body: JSON.stringify(body),
+      });
+    // An API without `id` refuses the whole preview, and without a preview no
+    // alert can go out. A preview saves nothing, so ask once more without it.
+    const answer = await ask(input).catch((error: unknown) => {
+      const { id, ...rest } = input;
+      if (
+        id &&
+        error instanceof ProductApiError &&
+        error.unknownFields.includes("id")
+      )
+        return ask(rest);
+      throw error;
+    });
+    const preview = productPreviewSchema.parse(answer);
     return {
       ok: true as const,
-      preview: { ...preview, values: toUiValues(preview.values) },
+      preview: {
+        ...preview,
+        values: toUiValues(preview.values),
+        warnings: preview.warnings ?? [],
+      },
     };
   } catch (error) {
     reportError(error, "wxproducts");

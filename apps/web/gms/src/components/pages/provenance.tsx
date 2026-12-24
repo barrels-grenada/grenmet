@@ -9,7 +9,15 @@ import {
 import { cn } from "@/lib/utils";
 
 export type ProvenanceKind = "forecast" | "observation" | "satellite";
-export type ProvenanceStatus = "external" | "provisional" | "verified";
+/**
+ * "issued" is for a forecast: it can only be verified afterwards, against what
+ * happened. "accepted" is for an observation GMS has checked.
+ */
+export type ProvenanceStatus =
+  | "accepted"
+  | "external"
+  | "issued"
+  | "provisional";
 
 const TIME_LABEL: Record<ProvenanceKind, string> = {
   forecast: "Issued",
@@ -17,9 +25,10 @@ const TIME_LABEL: Record<ProvenanceKind, string> = {
   satellite: "Imaged",
 };
 const STATUS_LABEL: Record<ProvenanceStatus, string> = {
+  accepted: "Checked and accepted by GMS",
   external: "External source",
+  issued: "Issued by GMS",
   provisional: "Provisional, not yet quality checked",
-  verified: "Verified",
 };
 const OBSERVATION_LAST_REPORT =
   "It is the last report received, not current conditions.";

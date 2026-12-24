@@ -20,12 +20,19 @@ from . import service as weather_forecast
 logger = logging.getLogger(__name__)
 
 FORECAST_DAYS = 2
+#: How the summary of a made-up forecast starts (``scripts/sample_data/weather.py``).
+SAMPLE_MARK = "SAMPLE DATA"
 
 
 def forecast_lines(forecast: Any) -> list[str]:
-    """One line per forecast day: the high and low in degrees Celsius (WMO units)."""
+    """One line per forecast day: the high and low in degrees Celsius (WMO units).
+
+    A made-up forecast is left out: the line would quote its numbers without its mark.
+    """
     lines: list[str] = []
     for period in forecast.periods[:FORECAST_DAYS]:
+        if period.details.get("summary", "").startswith(SAMPLE_MARK):
+            continue
         parts: list[str] = []
         if period.high is not None:
             parts.append(f"high {round(period.high)} °C")

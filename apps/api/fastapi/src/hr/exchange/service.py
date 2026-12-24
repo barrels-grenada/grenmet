@@ -11,17 +11,19 @@ from src.hr.constants import (
     ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED,
     ERROR_SHIFT_SWAP_NOT_DRAFT,
 )
-from src.hr.dependencies import get_shift_swap_request_or_404
+from src.hr.dependencies import get_shift_swap_request_or_404, lock_form
 from src.hr.exceptions import (
     HRPermissionDeniedError,
     HRValidationError,
     ShiftSwapNotFoundError,
 )
 from src.hr.models import EDITABLE_STATUSES, RequestStatus
+from src.hr.organisations import working_in_department
 from src.hr.signatures import service as signature_service
 from src.hr.workflow import transitions as workflow_transitions
 from src.hr.workflow.models import WorkflowInstance, WorkflowStatus, WorkflowType
 from src.hr.workflow.service import start_workflow_for_entity, submit_draft_workflow
+from src.organisations import grants
 from src.utils.datetime import utc_now
 
 from . import roster_effects
@@ -52,23 +54,10 @@ def agreement_gate(
 async def validate_coapprovers(
     session: AsyncSession, request: ShiftSwapRequest, colleagues: list[uuid.UUID]
 ) -> list[uuid.UUID]:
-    from src.hr.models import EmploymentRecord, EmploymentStatus
-
     required = agreement_gate(request, colleagues)
-    found = set(
-        (
-            await session.execute(
-                select(EmploymentRecord.user_id).where(
-                    EmploymentRecord.user_id.in_(required),
-                    EmploymentRecord.department_id == request.department_id,
-                    EmploymentRecord.status == EmploymentStatus.ACTIVE,
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-    if found != set(required):
+    if await working_in_department(session, required, request.department_id) != set(
+        required
+    ):
         raise HRValidationError(
             "Co-approvers must be active members of the request department"
         )
@@ -131,6 +120,7 @@ async def create_shift_swap_request(
     require_permission(
         current_user=current_user, permission_key="shift_swap.request.create.self"
     )
+    await grants.refuse_deleted_account(session, current_user.id)
     request = ShiftSwapRequest(
         requesting_user_id=current_user.id,
         counterpart_user_id=payload.counterpart_user_id,
@@ -182,17 +172,10 @@ async def create_shift_swap_request(
 async def _own_request_to_change(
     session: AsyncSession, current_user: User, shift_swap_id: uuid.UUID
 ) -> ShiftSwapRequest:
-    """The requester's own exchange, locked and as last saved. An edit, a send and a
-    delete all start here, before they look at its status, so each waits for the one
-    before it and sees what that one saved."""
-    request = await session.scalar(
-        select(ShiftSwapRequest)
-        .where(ShiftSwapRequest.id == shift_swap_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
+    await grants.refuse_deleted_account(session, current_user.id)
+    request = await lock_form(
+        session, ShiftSwapRequest, shift_swap_id, ShiftSwapNotFoundError
     )
-    if request is None:
-        raise ShiftSwapNotFoundError()
     if request.requesting_user_id != current_user.id:
         raise HRPermissionDeniedError(ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED)
     return request

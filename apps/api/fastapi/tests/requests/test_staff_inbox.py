@@ -1,0 +1,539 @@
+"""The staff inbox: keys, states, answers, assignment, settings, found items (#1892)."""
+
+import json
+from typing import Any
+
+import httpx
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.audit.models import AuditEntry
+from src.notifications.models import Notification, OutboundEmail
+from tests.factories import make_user
+from tests.organisations.support import headers_for
+from tests.requests.support import API, PAST, Desk, open_desk
+
+REASON = {"answer": "Because of the example rule."}
+ITEM = {
+    "category": "bag",
+    "description": "Blue backpack",
+    "found_on": PAST,
+    "place_found": "Gate 2",
+    "storage_place": "Shelf 4",
+}
+
+
+async def _item(desk: Desk) -> str:
+    made = await desk.post("/found-items", desk.owner_headers, ITEM)
+    assert made.status_code == 201, made.text
+    return str(made.json()["id"])
+
+
+async def test_a_member_without_a_role_reaches_nothing(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    nobody = await desk.member()
+    for path in ("/requests", "/found-items", "/settings"):
+        answer = await async_client.get(f"{API}/org{path}", headers=nobody)
+        assert answer.status_code == 403
+    for path in ("/people/export", "/people/erase"):
+        assert (
+            await desk.post(path, nobody, {"email": "a@example.com"})
+        ).status_code == 403
+
+
+async def test_owners_and_admins_do_not_hold_one_persons_data(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Both keys need a role given by name, in a bundle of their own, and a session
+    that passed the second step."""
+    desk = await open_desk(db_async, async_client)
+    keeper = await desk.keeper()
+    one_step = await desk.member("requests-privacy")
+    for path in ("/people/export", "/people/erase"):
+        body = {"email": "a@example.com"}
+        assert (await desk.post(path, desk.owner_headers, body)).status_code == 403
+        assert (await desk.post(path, one_step, body)).status_code == 403
+        assert (await desk.post(path, keeper, body)).status_code == 200
+    answer = await async_client.get(f"{API}/org/requests", headers=keeper)
+    assert answer.status_code == 403
+
+
+async def test_an_organisation_without_the_product_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client, apps=())
+    answer = await async_client.get(f"{API}/org/requests", headers=desk.owner_headers)
+    assert answer.status_code == 403
+
+
+async def test_lists_and_people_routes_show_one_organisation_only(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    ours = await open_desk(db_async, async_client)
+    theirs = await open_desk(db_async, async_client)
+    address = "shared-sender@example.com"
+    await ours.send("feedback", email=address)
+    await _item(ours)
+    for path in ("/requests", "/found-items"):
+        seen = await async_client.get(f"{API}/org{path}", headers=theirs.owner_headers)
+        assert seen.json() == {"data": [], "count": 0}
+    exported = await theirs.post(
+        "/people/export", await theirs.keeper(), {"email": address}
+    )
+    assert exported.json() == {"requests": [], "assistance_left_out": 0}
+    erased = await theirs.post(
+        "/people/erase", await theirs.keeper(), {"email": address}
+    )
+    assert erased.json() == {"requests": 0}
+    kept = await ours.post("/people/export", await ours.keeper(), {"email": address})
+    assert len(kept.json()["requests"]) == 1
+    await async_client.put(
+        f"{API}/org/settings",
+        headers=theirs.owner_headers,
+        json={"open_kinds": [], "airports": [], "teams": [], "retention_days": 90},
+    )
+    settings = await async_client.get(f"{API}/org/settings", headers=ours.owner_headers)
+    assert settings.json()["retention_days"] == 180
+
+
+async def _texts(db: AsyncSession, desk: Desk, address: str) -> list[str]:
+    """The mails that wait for one sender."""
+    mails = await db.scalars(
+        select(OutboundEmail).where(
+            OutboundEmail.to_email == address,
+            OutboundEmail.organisation_id == desk.org_id,
+        )
+    )
+    return [json.dumps(mail.props) for mail in mails.all()]
+
+
+async def test_the_work_on_a_request_is_kept_as_history_and_mailed(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    address = "history-sender@example.com"
+    request_id = await desk.request_id("lost_property", email=address)
+    officer = await desk.member("requests-officer")
+    base = f"/requests/{request_id}"
+    steps: tuple[tuple[str, dict[str, Any] | None, str], ...] = (
+        ("start", None, "in_progress"),
+        ("wait", {"answer": "What colour is the tag?"}, "waiting_for_sender"),
+        ("notes", {"text": "Internal: ask the night team"}, "waiting_for_sender"),
+        ("start", None, "in_progress"),
+        ("complete", {"answer": "We found your bag."}, "done"),
+    )
+    for step, body, state in steps:
+        answer = await desk.post(f"{base}/{step}", officer, body)
+        assert answer.status_code in {200, 201}, answer.text
+        assert answer.json()["state"] == state
+        if step == "wait":
+            asked = await _texts(db_async, desk, address)
+    history = answer.json()["history"]
+    assert [(line["action"], line["sent_to_sender"]) for line in history] == [
+        ("received", False),
+        ("started", False),
+        ("waiting", True),
+        ("note", False),
+        ("started", False),
+        ("completed", True),
+    ]
+    # Nothing had left yet, so each answer took the place of the mail before it.
+    assert len(asked) == 1
+    assert "What colour is the tag?" in asked[0]
+    texts = await _texts(db_async, desk, address)
+    assert len(texts) == 1
+    assert "We found your bag." in texts[0]
+    assert "Internal" not in asked[0] + texts[0]
+
+
+async def test_a_question_about_assistance_never_points_to_the_contact_form(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Its messages reach people who may not read assistance requests."""
+    desk = await open_desk(db_async, async_client)
+    officer = await desk.member("requests-officer", "requests-assistance")
+    told = {}
+    for kind in ("feedback", "assistance"):
+        address = f"{kind}-{desk.site_key}@example.com"
+        request_id = await desk.request_id(kind, email=address)
+        question = {"answer": "Call 555 0100: which flight?"}
+        asked = await desk.post(f"/requests/{request_id}/wait", officer, question)
+        assert asked.status_code == 200, asked.text
+        mail = await db_async.scalar(
+            select(OutboundEmail).where(OutboundEmail.to_email == address)
+        )
+        assert mail is not None
+        told[kind] = json.dumps(mail.props)
+    instruction = "To answer, use the contact form"
+    assert instruction in told["feedback"]
+    assert instruction not in told["assistance"]
+    assert "Do not use the contact form" in told["assistance"]
+
+
+async def test_a_closed_request_needs_the_reopen_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    base = f"/requests/{await desk.request_id()}"
+    officer = await desk.member("requests-officer")
+    manager = await desk.member("requests-manager")
+    assert (
+        await desk.post(f"{base}/reopen", manager, {"reason": "Not closed yet"})
+    ).status_code == 409
+    assert (await desk.post(f"{base}/decline", officer, REASON)).status_code == 200
+    assert (await desk.post(f"{base}/start", officer)).status_code == 409
+    assert (await desk.post(f"{base}/complete", officer, {})).status_code == 409
+    reason = {"reason": "The sender wrote again"}
+    assert (await desk.post(f"{base}/reopen", officer, reason)).status_code == 403
+    reopened = await desk.post(f"{base}/reopen", manager, reason)
+    assert reopened.json()["state"] == "in_progress"
+    assert reopened.json()["closed_at"] is None
+
+
+@pytest.mark.parametrize("kind", ["filming", "late_opening", "cold_storage"])
+async def test_an_approval_kind_ends_only_with_the_approve_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, kind: str
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    officer = await desk.member("requests-officer")
+    approver = await desk.member("requests-approver")
+    base = f"/requests/{await desk.request_id(kind)}"
+    assert (await desk.post(f"{base}/complete", officer, REASON)).status_code == 409
+    assert (await desk.post(f"{base}/decline", officer, REASON)).status_code == 409
+    assert (await desk.post(f"{base}/approve", officer, REASON)).status_code == 403
+    assert (await desk.post(f"{base}/reject", officer, REASON)).status_code == 403
+    approved = await desk.post(f"{base}/approve", approver, REASON)
+    assert approved.json()["state"] == "done"
+    other = f"/requests/{await desk.request_id(kind)}"
+    assert (await desk.post(f"{other}/reject", approver, {})).status_code == 422
+    refused = await desk.post(f"{other}/reject", approver, REASON)
+    assert refused.json()["state"] == "declined"
+
+
+async def test_an_ordinary_kind_cannot_be_approved(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    approver = await desk.member("requests-approver")
+    base = f"/requests/{await desk.request_id('feedback')}"
+    assert (await desk.post(f"{base}/approve", approver, REASON)).status_code == 409
+
+
+async def test_assistance_is_hidden_without_its_own_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    request_id = await desk.request_id("assistance")
+    officer = await desk.member("requests-officer")
+    helper = await desk.member("requests-assistance")
+    url = f"{API}/org/requests"
+    hidden = await async_client.get(url, headers=officer)
+    assert hidden.json() == {"data": [], "count": 0}
+    asked = await async_client.get(url, headers=officer, params={"kind": "assistance"})
+    assert asked.json()["count"] == 0
+    assert (
+        await async_client.get(f"{url}/{request_id}", headers=officer)
+    ).status_code == 404
+    assert (
+        await desk.post(f"/requests/{request_id}/start", officer)
+    ).status_code == 404
+    seen = await async_client.get(f"{url}/{request_id}", headers=helper)
+    assert seen.json()["details"]["needs"] == ["wheelchair"]
+
+
+async def test_assignment_to_a_person_who_can_open_it_or_a_known_team(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    request_id = await desk.request_id()
+    assistance_id = await desk.request_id("assistance")
+    url = f"{API}/org/requests/{request_id}/assignment"
+    officer, stranger, bare = [await make_user(db_async) for _ in range(3)]
+    await desk.join(officer, "requests-officer")
+    await desk.join(bare)
+    owner = desk.owner_headers
+
+    async def put(target: str, body: dict[str, Any]) -> httpx.Response:
+        return await async_client.put(target, headers=owner, json=body)
+
+    for user in (stranger, bare):
+        assert (await put(url, {"assignee_user_id": str(user.id)})).status_code == 422
+    assert (await put(url, {"team": "No such team"})).status_code == 422
+    done = await put(
+        url, {"assignee_user_id": str(officer.id), "team": "Terminal desk"}
+    )
+    assert done.status_code == 200, done.text
+    assert done.json()["team"] == "Terminal desk"
+    # An officer may not read assistance, so cannot be given one.
+    refused = await put(
+        f"{API}/org/requests/{assistance_id}/assignment",
+        {"assignee_user_id": str(officer.id)},
+    )
+    assert refused.status_code == 422
+    mine = await async_client.get(
+        f"{API}/org/requests",
+        headers=headers_for(officer, desk.org_id),
+        params={"mine": True, "state": "new", "team": "Terminal desk"},
+    )
+    assert [row["id"] for row in mine.json()["data"]] == [request_id]
+    notice = await db_async.scalar(
+        select(Notification).where(Notification.recipient_user_id == officer.id)
+    )
+    assert notice is not None
+    assert "Jane" not in notice.title + notice.body
+    # A notice is also mailed: it never says which kind.
+    assert "ost property" not in notice.title + notice.body
+    cleared = await put(url, {})
+    assert cleared.json()["assignee_user_id"] is None
+
+
+async def test_a_disabled_account_is_not_offered_or_given_a_request(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """They keep their membership, but cannot sign in to do the work."""
+    desk = await open_desk(db_async, async_client)
+    officer = await make_user(db_async)
+    await desk.join(officer, "requests-officer")
+    officer.is_active = False
+    await db_async.commit()
+    base = f"{API}/org/requests/{await desk.request_id()}"
+    listed = await async_client.get(f"{base}/assignees", headers=desk.owner_headers)
+    assert [row["user_id"] for row in listed.json()["data"]] == [str(desk.owner.id)]
+    given = await async_client.put(
+        f"{base}/assignment",
+        headers=desk.owner_headers,
+        json={"assignee_user_id": str(officer.id)},
+    )
+    assert given.status_code == 422
+
+
+async def test_settings_open_the_forms(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client, open_kinds=())
+    manager = await desk.member("requests-manager")
+    officer = await desk.member("requests-officer")
+    body = {
+        "open_kinds": ["filming"],
+        "airports": ["North", "South"],
+        "teams": ["Ramp"],
+        "retention_days": 120,
+    }
+    url = f"{API}/org/settings"
+    assert (await async_client.put(url, headers=officer, json=body)).status_code == 403
+    saved = await async_client.put(url, headers=manager, json=body)
+    assert saved.json() == body
+    offered = await async_client.get(f"{API}/public/{desk.site_key}/forms")
+    assert offered.json() == {
+        "kinds": ["filming"],
+        "airports": ["North", "South"],
+        "retention_days": 120,
+    }
+    for wrong in ({"retention_days": 5}, {"teams": ["Ramp", "Ramp"]}):
+        refused = await async_client.put(url, headers=manager, json={**body, **wrong})
+        assert refused.status_code == 422
+
+
+async def test_a_found_item_is_matched_and_handed_over(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    officer = await desk.member("requests-officer")
+    manager = await desk.member("requests-manager")
+    request_id = await desk.request_id()
+    feedback_id = await desk.request_id("feedback")
+    item = f"/found-items/{await _item(desk)}"
+    read = await async_client.get(f"{API}/org{item}", headers=officer)
+    assert read.json()["reference"].startswith("FND-")
+    moved = await async_client.patch(
+        f"{API}/org{item}", headers=officer, json={"storage_place": "Safe"}
+    )
+    assert moved.json()["storage_place"] == "Safe"
+    assert moved.json()["place_found"] == ITEM["place_found"]
+    assert (
+        await desk.post(f"{item}/match", officer, {"request_id": feedback_id})
+    ).status_code == 409
+    matched = await desk.post(f"{item}/match", officer, {"request_id": request_id})
+    assert matched.json()["state"] == "matched"
+    shown = await async_client.get(f"{API}/org/requests/{request_id}", headers=officer)
+    assert shown.json()["found_item_ids"] == [matched.json()["id"]]
+    # A matched item cannot be thrown away.
+    note = {"note": "Given to charity"}
+    assert (await desk.post(f"{item}/dispose", manager, note)).status_code == 409
+    person = {"handed_over_to": "Jane Reader", "identity_checked": False}
+    assert (await desk.post(f"{item}/hand-over", officer, person)).status_code == 422
+    person["identity_checked"] = True
+    given = await desk.post(f"{item}/hand-over", officer, person)
+    assert given.json()["state"] == "handed_over"
+    assert given.json()["identity_checked"] is True
+    assert (await desk.post(f"{item}/unmatch", officer)).status_code == 409
+    edit = await async_client.patch(
+        f"{API}/org{item}", headers=officer, json={"storage_place": "Gone"}
+    )
+    assert edit.status_code == 409
+
+
+async def test_disposal_has_its_own_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    officer = await desk.member("requests-officer")
+    manager = await desk.member("requests-manager")
+    item = f"/found-items/{await _item(desk)}"
+    note = {"note": "Given to charity"}
+    assert (await desk.post(f"{item}/dispose", officer, note)).status_code == 403
+    gone = await desk.post(f"{item}/dispose", manager, note)
+    assert gone.json()["state"] == "disposed"
+    held = await async_client.get(
+        f"{API}/org/found-items",
+        headers=officer,
+        params={"state": "stored", "category": "bag", "found_from": PAST},
+    )
+    assert held.json()["count"] == 0
+
+
+async def test_the_audit_trail_names_no_sender(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    request_id = await desk.request_id("assistance", email="audited@example.com")
+    owner = desk.owner_headers
+    await desk.post(f"/requests/{request_id}/notes", owner, {"text": "Call Jane back"})
+    await desk.post(f"/requests/{request_id}/complete", owner, REASON)
+    item = f"/found-items/{await _item(desk)}"
+    person = {"handed_over_to": "Jane Reader", "identity_checked": True}
+    await desk.post(f"{item}/hand-over", owner, person)
+    rows = await db_async.scalars(
+        select(AuditEntry).where(AuditEntry.organisation_id == desk.org_id)
+    )
+    # The settings row names the open forms, which are public anyway.
+    kinds_of_row = {"request", "request_found_item"}
+    found = [row for row in rows.all() if row.record_type in kinds_of_row]
+    assert {row.record_type for row in found} == kinds_of_row
+    written = json.dumps([row.changes for row in found])
+    for secret in (
+        "Jane",
+        "audited@",
+        "wheelchair",
+        "backpack",
+        "555 0100",
+        # The organisation's history has readers without the assistance key.
+        "assistance",
+        "Shelf 4",
+    ):
+        assert secret not in written
+
+
+async def _last_mail(db: AsyncSession, address: str) -> OutboundEmail:
+    mail = await db.scalar(
+        select(OutboundEmail)
+        .where(OutboundEmail.to_email == address)
+        .order_by(OutboundEmail.created_at.desc())
+        .limit(1)
+    )
+    assert mail is not None
+    return mail
+
+
+@pytest.mark.parametrize(
+    ("kind", "step", "decision", "title"),
+    [
+        ("filming", "approve", "approved", "Your request was approved"),
+        ("filming", "reject", "declined", "Your request was declined"),
+        ("feedback", "complete", "done", "Your request is done"),
+        ("feedback", "decline", "declined", "Your request was declined"),
+    ],
+)
+async def test_the_mail_and_the_lookup_name_the_decision(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    kind: str,
+    step: str,
+    decision: str,
+    title: str,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    address = f"decided-{step}-{desk.site_key}@example.com"
+    request_id = await desk.request_id(kind, email=address)
+    base = f"/requests/{request_id}"
+    owner = desk.owner_headers
+    closed = await desk.post(f"{base}/{step}", owner, REASON)
+    assert closed.status_code == 200, closed.text
+    mail = await _last_mail(db_async, address)
+    assert mail.subject.startswith(title)
+    lookup = {"reference": closed.json()["reference"], "email": address}
+    url = f"{API}/public/{desk.site_key}/status"
+    found = await async_client.post(url, json=lookup)
+    assert found.json()["decision"] == decision
+
+    reason = "Internal: the night team was wrong"
+    await desk.post(f"{base}/reopen", owner, {"reason": reason})
+    again = await _last_mail(db_async, address)
+    assert again.id != mail.id
+    assert again.subject.startswith("We are looking at your request again")
+    assert "Internal" not in json.dumps(again.props)
+    found = await async_client.post(url, json=lookup)
+    assert (found.json()["state"], found.json()["decision"]) == ("in_progress", None)
+
+
+async def test_nobody_decides_on_a_request_from_their_own_address(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    name = f"approver{desk.site_key[-10:]}"
+    approver = await make_user(db_async, email=f"{name}@gmail.com")
+    await desk.join(approver, "requests-approver")
+    own = headers_for(approver, desk.org_id)
+    # The same mailbox, spelled differently.
+    request_id = await desk.request_id("filming", email=f"{name}+film@gmail.com")
+    for step in ("approve", "reject"):
+        refused = await desk.post(f"/requests/{request_id}/{step}", own, REASON)
+        assert refused.status_code == 409, refused.text
+    colleague = await desk.member("requests-approver")
+    decided = await desk.post(f"/requests/{request_id}/approve", colleague, REASON)
+    assert decided.json()["state"] == "done"
+
+
+async def test_who_can_be_assigned_is_listed_by_name(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    officer, helper, bare = [await make_user(db_async) for _ in range(3)]
+    await desk.join(officer, "requests-officer")
+    await desk.join(helper, "requests-assistance")
+    await desk.join(bare)
+    helping = headers_for(helper, desk.org_id)
+    ordinary = await desk.request_id("feedback")
+    assistance = await desk.request_id("assistance")
+
+    async def listed(request_id: str, headers: dict[str, str]) -> httpx.Response:
+        return await async_client.get(
+            f"{API}/org/requests/{request_id}/assignees", headers=headers
+        )
+
+    everybody = {str(person.id) for person in (officer, helper, desk.owner)}
+    seen = (await listed(ordinary, desk.owner_headers)).json()["data"]
+    assert {row["user_id"] for row in seen} == everybody
+    assert {tuple(sorted(row)) for row in seen} == {("name", "user_id")}
+    assert {row["name"] for row in seen} == {"Test User"}
+    # Assistance: only those who may open it, and the list itself is closed to others.
+    seen = (await listed(assistance, helping)).json()["data"]
+    assert {row["user_id"] for row in seen} == everybody - {str(officer.id)}
+    hidden = await listed(assistance, headers_for(officer, desk.org_id))
+    assert hidden.status_code == 404
+    assert (await listed(ordinary, headers_for(bare, desk.org_id))).status_code == 403
+    # One role is enough to give an assistance request to somebody.
+    given = await async_client.put(
+        f"{API}/org/requests/{assistance}/assignment",
+        headers=helping,
+        json={"assignee_user_id": str(desk.owner.id)},
+    )
+    assert given.status_code == 200, given.text
+    notice = await db_async.scalar(
+        select(Notification).where(Notification.recipient_user_id == desk.owner.id)
+    )
+    assert notice is not None
+    assert "ssistance" not in notice.title + notice.body

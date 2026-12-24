@@ -58,12 +58,13 @@ export const loadHr = cache(() =>
 );
 
 const API_PREFIX = /\/api\/v1(?=\/|$)/u;
-// The station filter keeps this to TGPY's own reports; a few rows cover
-// rejected or unreadable ones the filter on state does not already drop.
-const METAR_LOOKUP = 5;
+// The station's newest entries of every kind and state: a METAR may be typed in
+// a SYNOP row, and a correction not yet accepted still hides its original. 100
+// rows are about two days of hourly SYNOPs with their METARs.
+const METAR_LOOKUP = 100;
 const DENIED = new Set([401, 403]);
 
-/** The newest accepted METAR for TGPY from the observation register. The
+/** TGPY's newest register entries, for `pickLatestMetar`. The
  *  register needs an observe, QC or send permission. Without one the API
  *  answers 401/403: that is an expected state, shown as a notice and not
  *  reported, so it does not raise a Sentry event on every refresh. */
@@ -88,9 +89,7 @@ export const loadLatestMetar = cache(
       const result = await eregisterListRegisterObservations({
         client,
         query: {
-          kind: "METAR",
           limit: METAR_LOOKUP,
-          state: "accepted",
           station_id: TGPY_STATION_ID,
         },
         throwOnError: false,

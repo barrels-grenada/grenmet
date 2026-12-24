@@ -13,6 +13,7 @@ from src.auth import apps
 from src.auth.config import auth_settings
 from src.notifications import events
 from src.notifications import service as notification_service
+from src.organisations import grants
 from src.organisations.models import OrganisationStatus, PlatformOrganisation
 from src.utils.datetime import utc_now
 
@@ -76,6 +77,9 @@ async def set_following(
     user_id: uuid.UUID,
     following: bool,
 ) -> None:
+    # Before any row lock: a deletion of this account that is running is waited for,
+    # and a deleted account cannot start following (409).
+    await grants.refuse_deleted_account(session, user_id)
     category = await service.get_category(
         session, organisation_id=organisation_id, category_id=category_id
     )
@@ -169,7 +173,12 @@ async def notify_followers(
             .distinct()
         )
     ).all()
-    recipients = await summary.readers(
+    # A deletion that is running is waited for, and one that comes later waits for
+    # this transaction, so a deleted account is never told. Account deletion takes
+    # the account first and never locks a category row, so this order cannot cycle.
+    await grants.hold_accounts(session, *followers)
+    # Read at sending time: a follower who left or lost the read key is not told.
+    recipients = await summary.members_who_can_read(
         session,
         organisation_id=organisation_id,
         user_ids=[user_id for user_id in followers if user_id != author_id],

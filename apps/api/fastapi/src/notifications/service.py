@@ -1,15 +1,17 @@
 import logging
 import uuid
-from collections.abc import Collection, Iterable
-from dataclasses import dataclass
+from collections.abc import Collection, Iterable, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy import String, any_, exists, func, literal, or_, select, update
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
+from src import recipients as recipient_policy
 from src.auth import policy as auth_policy
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.exceptions import AppException, NotFoundError
@@ -53,7 +55,7 @@ logger = logging.getLogger(__name__)
 
 MANAGE_PERMISSION = "notifications.manage"
 
-# Outbox topic that sends one ``OutboundEmail`` row (payload: its id only).
+# Outbox topic that sends one ``OutboundEmail`` row by id.
 EMAIL_DELIVER = "email.deliver"
 
 
@@ -196,10 +198,49 @@ async def is_snoozed(
     return (await session.execute(statement.limit(1))).first() is not None
 
 
+async def snoozed_entity_ids(
+    session: AsyncSession,
+    organisation_id: str | None,
+    event_key: str,
+    entity_type: str,
+    entity_ids: Collection[object],
+) -> set[str]:
+    """Which of ``entity_ids`` ``is_snoozed`` would silence, in one query.
+
+    Ids are compared as text, as the snooze stores them (a source may use uuids).
+
+    For a sweep that must leave snoozed items out before it applies a limit.
+    """
+    if not entity_ids or _is_urgent(event_key):
+        return set()
+    rows = await session.execute(
+        select(NotificationSnooze.entity_type, NotificationSnooze.entity_id).where(
+            NotificationSnooze.event_key == event_key,
+            NotificationSnooze.until > utc_now(),
+            NotificationSnooze.created_at > utc_now() - MAX_SNOOZE,
+            NotificationSnooze.organisation_id.is_(None)
+            if organisation_id is None
+            else (
+                NotificationSnooze.organisation_id.is_(None)
+                | (NotificationSnooze.organisation_id == organisation_id)
+            ),
+        )
+    )
+    snoozes = rows.all()
+    wanted = {str(entity_id) for entity_id in entity_ids}
+    if any(snoozed_id is None for _type, snoozed_id in snoozes):
+        return wanted
+    return {
+        snoozed_id
+        for snoozed_type, snoozed_id in snoozes
+        if snoozed_type == entity_type and snoozed_id in wanted
+    }
+
+
 async def _active_targets(
     session: AsyncSession,
     *,
-    setting: EffectiveSetting,
+    roles: tuple[str, ...],
     organisation_id: str | None,
     recipients: Iterable[uuid.UUID],
     department_id: str | None,
@@ -208,7 +249,7 @@ async def _active_targets(
     """``recipients`` plus the configured roles, less ``exclude`` and inactive accounts."""
     targets = set(recipients) | await users_with_roles(
         session,
-        setting.roles,
+        roles,
         organisation_id=organisation_id,
         department_id=department_id,
     )
@@ -258,6 +299,25 @@ def _channels(
     return in_bell, email
 
 
+async def effective_recipients(
+    session: AsyncSession,
+    *,
+    event_key: str,
+    organisation_id: str | None,
+    recipients: Iterable[uuid.UUID],
+) -> set[uuid.UUID]:
+    """Everyone ``notify`` would tell: ``recipients`` plus the configured roles."""
+    setting = await effective_setting(session, organisation_id, event_key)
+    return await _active_targets(
+        session,
+        roles=setting.roles,
+        organisation_id=organisation_id,
+        recipients=recipients,
+        department_id=None,
+        exclude=(),
+    )
+
+
 async def count_reachable(
     session: AsyncSession,
     *,
@@ -276,7 +336,7 @@ async def count_reachable(
     event = events.get(event_key)
     active = await _active_targets(
         session,
-        setting=setting,
+        roles=setting.roles,
         organisation_id=organisation_id,
         recipients=recipients,
         department_id=None,
@@ -288,6 +348,74 @@ async def count_reachable(
     return sum(
         any(_channels(event, setting, choices.get(user_id))) for user_id in active
     )
+
+
+# Room for the list inside the 1,000 character body, beside the template's words.
+_BATCH_LIST_MAX = 800
+
+
+@dataclass
+class NotificationBatch:
+    """One sweep of a grouped event. Collect only items new to each recipient."""
+
+    variable: str
+    created: dict[uuid.UUID, Notification] = field(default_factory=dict)
+    values: dict[uuid.UUID, list[str]] = field(default_factory=dict)
+
+    def add(self, user_id: uuid.UUID, value: str) -> str:
+        values = self.values.setdefault(user_id, [])
+        if value not in values:
+            values.append(value)
+        listed = ", ".join(values)
+        if len(listed) <= _BATCH_LIST_MAX:
+            return listed
+        # Name whole items only and count the rest; never cut one in half.
+        listed = listed[:_BATCH_LIST_MAX].rsplit(", ", 1)[0]
+        return f"{listed} and {len(values) - listed.count(', ') - 1} more"
+
+
+async def counted_keys(session: AsyncSession, keys: list[str]) -> set[str]:
+    """Which of a grouped event's ``dedupe_key:user_id`` keys are already counted,
+    in one query with one array parameter however many keys there are."""
+    rows = await session.scalars(
+        select(NotificationOccurrence.dedupe_key).where(
+            NotificationOccurrence.dedupe_key == any_(literal(keys, ARRAY(String)))
+        )
+    )
+    return set(rows)
+
+
+async def _deliveries(
+    session: AsyncSession, notices: Sequence[Notification]
+) -> list[NotificationDelivery]:
+    """The email of each notice, for the worker. One that a test environment holds is
+    final at once, so no worker finds it. Production holds nothing and reads nothing."""
+    held: set[uuid.UUID] = set()
+    if notices and recipient_policy.uses_test_list():
+        people = {notice.recipient_user_id for notice in notices}
+        rows = await session.execute(
+            select(User.id, User.email).where(User.id.in_(people))
+        )
+        emails = dict(rows.tuples().all())
+        for notice in notices:
+            kind = await events.email_kind(
+                session,
+                notice.event_key,
+                receiver=notice.recipient_user_id,
+                entity_id=notice.entity_id,
+            )
+            if recipient_policy.held(kind, email=emails.get(notice.recipient_user_id)):
+                held.add(notice.id)
+    return [
+        NotificationDelivery(
+            notification_id=notice.id,
+            status=(
+                DeliveryStatus.SKIPPED if notice.id in held else DeliveryStatus.PENDING
+            ).value,
+            last_error=recipient_policy.HELD if notice.id in held else None,
+        )
+        for notice in notices
+    ]
 
 
 async def notify(
@@ -305,9 +433,12 @@ async def notify(
     suppress_within: timedelta | None = None,
     exclude: Iterable[uuid.UUID] = (),
     group_key: str | None = None,
+    batch: NotificationBatch | None = None,
+    recipients_only: bool = False,
 ) -> int:
     """Queue ``event_key`` for ``recipients`` plus the event's configured roles.
 
+    For a reply to specific recipients, ``recipients_only`` skips the extra roles.
     Adds rows to the caller's transaction and never sends anything itself. The
     person who caused the event is normally in ``exclude``. With ``dedupe_key``
     each recipient is told at most once for that key. With ``suppress_within``
@@ -316,6 +447,8 @@ async def notify(
     A grouped event folds into the recipient's unread notification of the same
     ``group_key`` (count up, newest text, no second email). Each person's bell
     and email choice applies; an urgent event always reaches the bell.
+    Pass a fresh batch per sweep to list the items together and fold email-only
+    rows within that sweep, even though those rows can never be marked read.
     Returns how many people were notified.
     """
     event = events.get(event_key)
@@ -330,7 +463,7 @@ async def notify(
         return 0
     active = await _active_targets(
         session,
-        setting=setting,
+        roles=() if recipients_only else setting.roles,
         organisation_id=organisation_id,
         recipients=recipients,
         department_id=department_id,
@@ -377,6 +510,7 @@ async def notify(
     choices = await _choices(session, active, event_key)
     title = events.render(setting.title, context)[:200]
     body = events.render(setting.body, context)[:1000]
+    rendered: dict[str, tuple[str, str]] = {}
     folded: dict[uuid.UUID, Notification] = {}
     if event.grouped:
         open_rows = (
@@ -385,9 +519,7 @@ async def notify(
                     Notification.recipient_user_id.in_(active),
                     Notification.event_key == event_key,
                     Notification.read_at.is_(None),
-                    # A hidden (bell-off) row is never read, so folding into it
-                    # would silence every later email: those recipients get a
-                    # fresh row and an email each time.
+                    # Never reuse a hidden row from an earlier sweep.
                     Notification.in_bell.is_(True),
                     Notification.group_key.is_(None)
                     if group_key is None
@@ -398,7 +530,7 @@ async def notify(
         for row in open_rows:
             folded.setdefault(row.recipient_user_id, row)
     refresh: list[Notification] = []
-    deliveries: list[NotificationDelivery] = []
+    emailed: list[Notification] = []
     occurrences: list[tuple[str, uuid.UUID | None]] = []
     queued = 0
     now = utc_now()
@@ -412,6 +544,16 @@ async def notify(
             continue
         queued += 1
         existing = folded.get(user_id)
+        if event.grouped and batch is not None:
+            existing = batch.created.get(user_id, existing if in_bell else None)
+            summary = batch.add(user_id, str(context[batch.variable]))
+            if summary not in rendered:
+                fields = {**context, batch.variable: summary}
+                rendered[summary] = (
+                    events.render(setting.title, fields)[:200],
+                    events.render(setting.body, fields)[:1000],
+                )
+            title, body = rendered[summary]
         if existing is not None:
             # SQL expression: concurrent folds each add one instead of
             # overwriting each other's count.
@@ -440,20 +582,17 @@ async def notify(
             group_key=group_key if event.grouped else None,
         )
         session.add(notification)
+        if event.grouped and batch is not None:
+            batch.created[user_id] = notification
         if event.grouped and keys.get(user_id):
             occurrences.append((keys[user_id], notification.id))
         if email:
-            deliveries.append(
-                NotificationDelivery(
-                    notification_id=notification.id,
-                    status=DeliveryStatus.PENDING.value,
-                )
-            )
+            emailed.append(notification)
     # No ORM relationship orders the inserts, so land parents before the outbox.
     await session.flush()
     for row in refresh:
         await session.refresh(row, ["repeat_count"])
-    session.add_all(deliveries)
+    session.add_all(await _deliveries(session, emailed))
     session.add_all(
         NotificationOccurrence(dedupe_key=key, notification_id=notification_id)
         for key, notification_id in occurrences
@@ -1095,17 +1234,24 @@ def suppressed_address(email_hash: Any, email: Any) -> Any:
 
 
 def _queue_delivery(
-    session: AsyncSession, email_id: uuid.UUID, *, run_at: datetime | None = None
+    session: AsyncSession,
+    email_id: uuid.UUID,
+    *,
+    kind: recipient_policy.EmailKind | None,
+    run_at: datetime | None = None,
 ) -> None:
     """Add the outbox row that sends ``email_id``; the payload holds no personal data.
 
     ``run_at`` paces a batch: the row is not due before that time."""
     now = utc_now()
+    payload = {"outbound_email_id": str(email_id)}
+    if kind is not None:
+        payload["kind"] = kind
     session.add(
         outbox.Outbox(
             id=uuid.uuid4(),
             topic=EMAIL_DELIVER,
-            payload={"outbound_email_id": str(email_id)},
+            payload=payload,
             dedupe_key=str(email_id),
             attempts=0,
             next_attempt_at=run_at or now,
@@ -1122,17 +1268,20 @@ def enqueue_email(
     to_email: str,
     subject: str,
     transactional: bool,
+    kind: recipient_policy.EmailKind | None = None,
     template: str | None = None,
     props: dict[str, Any] | None = None,
     html: str | None = None,
     organisation_id: str | None = None,
+    run_at: datetime | None = None,
 ) -> OutboundEmail:
     """Queue an email for the worker, inside the caller's transaction.
 
     The ``OutboundEmail`` row holds the content and is the delivery log; an
     ``email.deliver`` outbox row (same transaction) sends it and owns retry and
     backoff. Non-transactional mail is dropped at send time for suppressed
-    addresses.
+    addresses. Mail that a test environment holds is final at once: no content is
+    kept and no worker finds it. ``run_at`` delays the send.
 
     Pass ``organisation_id`` whenever the mail may go to an organisation's contact.
     Contact erasure matches mail on the address AND this organisation, so a row
@@ -1141,18 +1290,24 @@ def enqueue_email(
     success. Leave it out only for mail that belongs to no business (staff,
     superuser, account or public mail; see ``contacts/AGENTS.md``, erasure).
     """
+    held = recipient_policy.held(kind, email=to_email)
     row = OutboundEmail(
         id=uuid.uuid4(),
         to_email=normalise_email(to_email),
         subject=subject[:300],
         template=template,
-        props=props or {},
-        html=html,
+        props={} if held else props or {},
+        html=None if held else html,
         transactional=transactional,
         organisation_id=organisation_id,
+        status=(
+            OutboundEmailStatus.SKIPPED if held else OutboundEmailStatus.PENDING
+        ).value,
+        last_error=recipient_policy.HELD if held else None,
     )
     session.add(row)
-    _queue_delivery(session, row.id)
+    if not held:
+        _queue_delivery(session, row.id, kind=kind, run_at=run_at)
     return row
 
 
@@ -1165,10 +1320,12 @@ async def enqueue_email_once(
     template: str,
     props: dict[str, Any],
     run_at: datetime | None = None,
+    skip_reason: str | None = None,
     organisation_id: str | None = None,
 ) -> bool:
     """Queue a non-transactional email unless ``dedupe_key`` was already queued.
 
+    With a skip reason, record a final delivery without queueing its content.
     Returns True when a new row was written. Suppressed addresses are skipped
     here and again at send time. ``run_at`` delays the send (batch pacing). The
     caller commits. The unique ``outbound_email.dedupe_key`` index decides, so rows
@@ -1185,6 +1342,8 @@ async def enqueue_email_once(
     email = normalise_email(to_email)
     if await is_suppressed(session=session, email=email):
         return False
+    if recipient_policy.held("broadcast", email=email):
+        skip_reason = recipient_policy.HELD
     email_id = uuid.uuid4()
     result = await session.execute(
         pg_insert(OutboundEmail)
@@ -1193,10 +1352,15 @@ async def enqueue_email_once(
             to_email=email,
             subject=subject[:300],
             template=template,
-            props=props,
+            props={} if skip_reason else props,
             transactional=False,
             dedupe_key=dedupe_key[:200],
-            status=OutboundEmailStatus.PENDING.value,
+            status=(
+                OutboundEmailStatus.SKIPPED.value
+                if skip_reason
+                else OutboundEmailStatus.PENDING.value
+            ),
+            last_error=skip_reason,
             attempts=0,
             created_at=utc_now(),
             organisation_id=organisation_id,
@@ -1208,5 +1372,6 @@ async def enqueue_email_once(
     )
     if not getattr(result, "rowcount", 0):
         return False
-    _queue_delivery(session, email_id, run_at=run_at)
+    if not skip_reason:
+        _queue_delivery(session, email_id, kind="broadcast", run_at=run_at)
     return True

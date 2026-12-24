@@ -18,11 +18,17 @@ Periods (docs/security.md, Data retention):
   or failed with no retry left) and were queued over 90 days ago: deleted (owner
   decision, 29 Nov 2026, #1629). Unsent mail is never deleted here. Deleting a row
   frees its ``dedupe_key``; every key in use is bound to one event, day or job
-  (``cap-alert:<alert>:<sub>``, ``newsletter:<day>:<sub>``,
+  (``cap-mail:<alert>:<sub>``, ``newsletter:<day>:<sub>``,
   ``cap-job-failed:<job>:<address>``), none of which is queued again 90 days on.
 * ``deleted_username_hold`` and ``held_username`` rows past ``held_until`` (90 days
   after an account deletion or a username change, #2685): deleted. They stopped
   blocking the name at ``held_until``; this only removes the leftover row.
+* ``auth_challenge`` rows (emailed links and codes) that ended over 7 days ago:
+  deleted, with or without an account. Every reader refuses an ended token the same
+  way as a missing one, so this changes no answer; it ends how long the address in
+  such a row is kept. Passkey ceremonies still drop their own.
+  Somebody who types a code seven days after it ended is refused whether the row is
+  still there or purged.
 * ``username_rename`` rows of anonymised accounts (#2693): deleted. Account deletion
   removes the row; this catches one a deletion left behind.
 
@@ -52,6 +58,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import placeholders
 from src.auth.models import DeletedUsernameHold, HeldUsername, User, UsernameRename
+from src.auth.modern_models import AuthChallenge
 from src.auth.utils import ANONYMISED_PASSWORD_MARKER
 from src.contact_forms.models import ContactDataRequest, ContactMessage
 from src.feedback.models import PageFeedback
@@ -74,6 +81,7 @@ FEEDBACK_COMMENT_RETENTION_MONTHS = 24
 OUTBOX_RETENTION_DAYS = 30
 NOTIFICATION_OCCURRENCE_RETENTION_DAYS = 30
 OUTBOUND_EMAIL_RETENTION_DAYS = 90
+AUTH_CHALLENGE_RETENTION_DAYS = 7
 BATCH_SIZE = 500
 
 
@@ -89,6 +97,7 @@ class PurgeResult:
     outbound_emails: int = 0
     username_holds: int = 0
     username_renames: int = 0
+    auth_challenges: int = 0
 
     @property
     def total(self) -> int:
@@ -103,6 +112,7 @@ class PurgeResult:
             + self.outbound_emails
             + self.username_holds
             + self.username_renames
+            + self.auth_challenges
         )
 
 
@@ -192,6 +202,7 @@ async def purge_expired(
     outbox_cutoff = now - timedelta(days=OUTBOX_RETENTION_DAYS)
     occurrence_cutoff = now - timedelta(days=NOTIFICATION_OCCURRENCE_RETENTION_DAYS)
     mail_cutoff = now - timedelta(days=OUTBOUND_EMAIL_RETENTION_DAYS)
+    challenge_cutoff = now - timedelta(days=AUTH_CHALLENGE_RETENTION_DAYS)
 
     result = PurgeResult(
         contact_messages=await _delete_batched(
@@ -242,6 +253,9 @@ async def purge_expired(
         username_renames=await _delete_batched(
             session, UsernameRename, UsernameRename.user_id.in_(_anonymised_ids())
         ),
+        auth_challenges=await _delete_batched(
+            session, AuthChallenge, AuthChallenge.expires_at < challenge_cutoff
+        ),
     )
     logger.info(
         "Retention purge finished",
@@ -256,6 +270,7 @@ async def purge_expired(
             "outbound_emails": result.outbound_emails,
             "username_holds": result.username_holds,
             "username_renames": result.username_renames,
+            "auth_challenges": result.auth_challenges,
         },
     )
     return result

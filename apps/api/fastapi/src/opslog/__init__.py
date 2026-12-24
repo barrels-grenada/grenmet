@@ -52,6 +52,31 @@ scoped: the airport authority is one organisation like any other.
   no warning on either. People are stored as ids and named at
   read. Private items are filtered at read. Open incidents are not pulled in:
   mark the incident's automatic entry.
+- **Actions** (`actions.py`, #1873): an open item with `follow_up_owner_id`,
+  `follow_up_team`, `follow_up_due_on`, `follow_up_started_at` and
+  `follow_up_dropped_reason`. No second list and no stored status: the state is read
+  from those columns, so handovers carry actions as they always carried open items.
+  Never add a table for tasks here; safety actions stay in `cases`. `follow_up_period`
+  is not one: it keeps an earlier opening when an action is opened again, so the report
+  of a past day still knows how the action stood.
+- **Daily report** (`daily_report.py`, `daily_report_pdf.py`, #1873): one row for each
+  airport (`log.airport`) and Grenada day with four own fields; everything else is
+  gathered live and copied into an insert-only `daily_report_version` when it is sent.
+  Other modules add a part through `src/organisations/day_sections.py`, never by an
+  import. A part with nothing in it is "not reported". Private entries never enter.
+  Everything reads as it stood at the end of the day (`Day.moment`). `report_scope.py`
+  decides which entries stand in it: an automatic entry keeps its module's read key and
+  its record's airport (`day_sections.EntrySource`), at gathering and for each reader.
+- **Airport of a log** (`service.update_log`): a log without one can always be given
+  one. It can be changed or cleared only until a daily report of that airport is sent
+  for a day on or after the log's first entry; then 409: archive the log and start a new
+  one. `daily_report._moved_away` covers a report sent while the log had no airport.
+- **Projects** (`projects.py`, #1873): a name and an insert-only weekly note.
+  The report of a past day lists the projects that were in the list at its end
+  (`project_archived_period` keeps an archiving that was undone). A note written late
+  for an earlier week counts for that week.
+- Routes of these three: `report_router.py`; bodies: `report_schemas.py`; migration
+  `2027-01-14_opslog_daily_report.py`.
 - **Not built yet** (issue #1875): structured logs.
 
 Keyword search (`q`) is an unindexed `ILIKE` within one log; fine at airport volumes,

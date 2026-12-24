@@ -1716,7 +1716,11 @@ async def test_an_undo_that_fits_no_bus_for_certain_is_refused(
 
 @pytest.mark.parametrize("ended", [False, True])
 async def test_a_mark_is_read_with_its_own_key_while_another_takes_its_place(
-    world: World, clock: dict[str, datetime], *, ended: bool
+    world: World,
+    clock: dict[str, datetime],
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    ended: bool,
 ) -> None:
     async def press(step: str, key: str) -> None:
         response = await world.client.post(
@@ -1756,7 +1760,7 @@ async def test_a_mark_is_read_with_its_own_key_while_another_takes_its_place(
                 await press("end" if ended else "stop", "mark-two")
             return result
 
-        session.execute = between  # type: ignore[method-assign]
+        monkeypatch.setattr(session, "execute", between)
         [item] = [
             service._view(item)
             for item in await service._day_runs(

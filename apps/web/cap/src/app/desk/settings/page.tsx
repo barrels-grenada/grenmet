@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import {
   DeskForbidden,
   DeskRefused,
@@ -34,6 +35,12 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">CAP settings</h1>
+      <Link
+        className="text-info inline-flex min-h-11 items-center underline"
+        href="/desk/settings/offices"
+      >
+        Offices to tell of every warning
+      </Link>
       <SettingsForm initial={settings} key={settings.updated_at} />
     </div>
   );

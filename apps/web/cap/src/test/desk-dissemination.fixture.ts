@@ -1,6 +1,7 @@
 import type {
   CapDisseminationEntryPublic,
   CapDisseminationLogPublic,
+  CapOfficeToTell,
   CapPostEventReviewPublic,
 } from "@barrelsgd/api-client";
 
@@ -42,7 +43,13 @@ export function postEventReview(
 
 export function disseminationLog(
   entries: CapDisseminationEntryPublic[] = [],
-  reviews: CapPostEventReviewPublic[] = []
+  reviews: CapPostEventReviewPublic[] = [],
+  offices: CapOfficeToTell[] = []
 ): CapDisseminationLogPublic {
-  return { alert_id: DISSEMINATION_ALERT_ID, entries, reviews };
+  return {
+    alert_id: DISSEMINATION_ALERT_ID,
+    entries,
+    offices_to_tell: offices,
+    reviews,
+  };
 }

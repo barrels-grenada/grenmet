@@ -27,8 +27,29 @@ const CHANNEL_CODES = [
   "other",
 ];
 
-function renderForm() {
-  return render(<DisseminationForm alertId={ALERT_ID} />);
+const TOWER = {
+  channel: "phone",
+  name: "Airport tower",
+  toldAt: null,
+} as const;
+const AGENCY = {
+  channel: "email",
+  name: "Disaster agency",
+  toldAt: "2026-12-21T18:30:00Z",
+} as const;
+const FILLED_IN = /Filled in from the list of offices: Airport tower, Phone/u;
+
+function renderForm(
+  offices: Parameters<typeof DisseminationForm>[0]["offices"] = null,
+  canManageOffices = false
+) {
+  return render(
+    <DisseminationForm
+      alertId={ALERT_ID}
+      canManageOffices={canManageOffices}
+      offices={offices}
+    />
+  );
 }
 
 function fill({
@@ -66,6 +87,71 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("the offices to tell", () => {
+  it("fills in the office and its usual channel, says so, and leaves the time to the person", async () => {
+    renderForm([TOWER, AGENCY]);
+    const time = screen.getByLabelText("Time (Grenada time)");
+    fireEvent.change(time, { target: { value: "2026-12-21T09:00" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fill in Airport tower" })
+    );
+    expect(screen.getByLabelText("Channel")).toHaveValue("phone");
+    expect(screen.getByLabelText("Who was told (optional)")).toHaveValue(
+      "Airport tower"
+    );
+    expect(time).toHaveValue("");
+    expect(time).toHaveFocus();
+    expect(time).toHaveAccessibleDescription(FILLED_IN);
+    expect(action.recordDissemination).not.toHaveBeenCalled();
+
+    fireEvent.change(time, { target: { value: "2026-12-21T14:30" } });
+    fireEvent.click(screen.getByRole("button", SUBMIT));
+    await waitFor(() =>
+      expect(action.recordDissemination).toHaveBeenCalledWith(ALERT_ID, {
+        channel: "phone",
+        disseminated_at: "2026-12-21T18:30:00.000Z",
+        note: null,
+        recipient: "Airport tower",
+      })
+    );
+    await waitFor(() => expect(screen.queryByText(FILLED_IN)).toBeNull());
+  });
+
+  it("stops saying that a value came from the list once it is changed", () => {
+    renderForm([TOWER]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fill in Airport tower" })
+    );
+    fireEvent.change(screen.getByLabelText("Channel"), {
+      target: { value: "email" },
+    });
+    expect(screen.queryByText(FILLED_IN)).toBeNull();
+  });
+
+  it("has no button for an office that is recorded", () => {
+    renderForm([AGENCY]);
+    expect(
+      screen.getByText("Offices to tell: 1 of 1 recorded")
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Fill in Disaster agency" })
+    ).toBeNull();
+  });
+
+  it("says that an empty list cannot show who is left, and links to it only for those who keep it", () => {
+    const { unmount } = renderForm([]);
+    expect(
+      screen.getByText("cannot show who is left", { exact: false })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
+    unmount();
+    renderForm([], true);
+    expect(
+      screen.getByRole("link", { name: "Change the list of offices" })
+    ).toHaveAttribute("href", "/desk/settings/offices");
+  });
 });
 
 describe("DisseminationForm", () => {

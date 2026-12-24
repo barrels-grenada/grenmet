@@ -124,8 +124,9 @@ export default async function DeskAlertPage({
           {hasDisseminationLog(alert.lifecycle_state) ? (
             <DisseminationLog
               alertId={alert.id}
+              canManageOffices={gate.permissions.settingsManage}
               canRecord={gate.permissions.disseminationRecord}
-              entries={dissemination ? dissemination.entries : null}
+              log={dissemination}
             />
           ) : null}
           {isClosedAlert(alert.lifecycle_state) ? (

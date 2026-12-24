@@ -8,6 +8,7 @@ export function deskSettings(
     created_at: "2026-10-01T00:00:00Z",
     feed_limit: 50,
     id: "22222222-2222-4222-8222-222222222222",
+    offices_to_tell: [],
     sender: "gms.gd",
     sender_name: "Grenada Meteorological Service",
     signing_certificate_ref: null,

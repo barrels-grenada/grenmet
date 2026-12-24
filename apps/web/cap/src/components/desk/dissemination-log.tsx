@@ -1,15 +1,19 @@
-import type { CapDisseminationEntryPublic } from "@barrelsgd/api-client";
+import type { CapDisseminationLogPublic } from "@barrelsgd/api-client";
 import { grenadaTime } from "@/components/desk/desk-panels";
 import { DisseminationForm } from "@/components/desk/dissemination-form";
+import { OfficesToTell } from "@/components/desk/offices-to-tell";
 import { STAFF_ACTOR_LABEL } from "@/lib/desk/audit-labels";
 import { DISSEMINATION_CHANNEL_LABELS } from "@/lib/desk/dissemination";
+import { officeStatuses } from "@/lib/desk/offices-to-tell";
 
 export interface DisseminationLogProps {
   alertId: string;
+  /** `cap.settings.manage`: link to the list of offices. */
+  canManageOffices: boolean;
   /** `cap.dissemination.record`: show the form under the entries. */
   canRecord: boolean;
-  /** Entries in the API's order. `null` when the log could not be read. */
-  entries: readonly CapDisseminationEntryPublic[] | null;
+  /** Entries in the API's order, and the offices to tell. `null` when the log could not be read. */
+  log: Pick<CapDisseminationLogPublic, "entries" | "offices_to_tell"> | null;
 }
 
 /**
@@ -19,9 +23,15 @@ export interface DisseminationLogProps {
  */
 export function DisseminationLog({
   alertId,
+  canManageOffices,
   canRecord,
-  entries,
+  log,
 }: DisseminationLogProps) {
+  // Without the entries nobody can say which offices are left, so no list.
+  const statuses = log
+    ? officeStatuses(log.offices_to_tell, log.entries)
+    : null;
+  const entries = log ? log.entries : null;
   return (
     <section
       aria-labelledby="alert-dissemination-heading"
@@ -72,7 +82,16 @@ export function DisseminationLog({
       ) : null}
       {canRecord ? (
         <div className="border-border border-t pt-4">
-          <DisseminationForm alertId={alertId} />
+          <DisseminationForm
+            alertId={alertId}
+            canManageOffices={canManageOffices}
+            offices={statuses}
+          />
+        </div>
+      ) : null}
+      {statuses && !canRecord ? (
+        <div className="border-border border-t pt-4">
+          <OfficesToTell canManage={canManageOffices} offices={statuses} />
         </div>
       ) : null}
     </section>

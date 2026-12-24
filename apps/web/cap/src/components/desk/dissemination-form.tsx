@@ -1,5 +1,6 @@
 "use client";
 
+import type { CapOfficeToTell } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
@@ -10,8 +11,9 @@ import {
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { Loader2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { recordDissemination } from "@/app/desk/alerts/[id]/dissemination-actions";
+import { OfficesToTell } from "@/components/desk/offices-to-tell";
 import {
   PermanentSaveStatus,
   usePermanentSave,
@@ -22,6 +24,7 @@ import {
   grenadaInputToIso,
 } from "@/lib/desk/dissemination";
 import type { DeskError } from "@/lib/desk/errors";
+import type { OfficeStatus } from "@/lib/desk/offices-to-tell";
 
 const TIME_ERROR: DeskError = {
   items: [],
@@ -43,16 +46,39 @@ const MAYBE_SAVED: DeskError = {
  * Records a call, radio message or other contact that told someone about this
  * warning. The time is never filled in for the forecaster: a page left open
  * would record the wrong time. Only "Use time now" fills it, on request.
+ * Choosing an office fills in its name and usual channel, and says so; both can
+ * be changed, and nothing is recorded until the forecaster saves.
  */
-export function DisseminationForm({ alertId }: { alertId: string }) {
+export function DisseminationForm({
+  alertId,
+  canManageOffices,
+  offices,
+}: {
+  alertId: string;
+  canManageOffices: boolean;
+  /** The offices to tell and what is recorded. `null` when not known. */
+  offices: readonly OfficeStatus[] | null;
+}) {
   const router = useRouter();
   const idPrefix = useId();
   const channelRef = useRef<HTMLSelectElement>(null);
+  const recipientRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
   const { error, pending, refuse, save, saved } = usePermanentSave({
     maybeSaved: MAYBE_SAVED,
   });
+
+  const [filledIn, setFilledIn] = useState<CapOfficeToTell | null>(null);
+
+  function choose(office: CapOfficeToTell) {
+    if (channelRef.current) channelRef.current.value = office.channel;
+    if (recipientRef.current) recipientRef.current.value = office.name;
+    // A time typed for another office must not go with this one.
+    if (timeRef.current) timeRef.current.value = "";
+    setFilledIn(office);
+    timeRef.current?.focus();
+  }
 
   function submit(form: HTMLFormElement) {
     const data = new FormData(form);
@@ -76,12 +102,14 @@ export function DisseminationForm({ alertId }: { alertId: string }) {
         focusAfterSave: channelRef,
         onSaved: () => {
           form.reset();
+          setFilledIn(null);
           router.refresh();
         },
       }
     );
   }
 
+  const filledId = `${idPrefix}-filled`;
   const titleId = `${idPrefix}-title`;
   const helpId = `${idPrefix}-recipient-help`;
 
@@ -98,12 +126,25 @@ export function DisseminationForm({ alertId }: { alertId: string }) {
         Record who was told
       </h3>
       <fieldset className="space-y-3" disabled={pending}>
+        {offices ? (
+          <OfficesToTell
+            canManage={canManageOffices}
+            offices={offices}
+            onChoose={choose}
+          />
+        ) : null}
+        <p className="text-body-sm" id={filledId}>
+          {filledIn
+            ? `Filled in from the list of offices: ${filledIn.name}, ${DISSEMINATION_CHANNEL_LABELS[filledIn.channel]}. Change them if it went another way, then add the time.`
+            : null}
+        </p>
         <div className="space-y-2">
           <Label htmlFor={`${idPrefix}-channel`}>Channel</Label>
           <NativeSelect
             className="w-full [&_select]:h-11 [&_select]:text-base"
             id={`${idPrefix}-channel`}
             name="channel"
+            onChange={() => setFilledIn(null)}
             ref={channelRef}
             required
           >
@@ -121,6 +162,7 @@ export function DisseminationForm({ alertId }: { alertId: string }) {
           <Label htmlFor={`${idPrefix}-time`}>Time (Grenada time)</Label>
           <div className="flex flex-wrap gap-2">
             <Input
+              aria-describedby={filledIn ? filledId : undefined}
               className="h-11 w-full text-base sm:flex-1"
               id={`${idPrefix}-time`}
               name="disseminated_at"
@@ -152,6 +194,8 @@ export function DisseminationForm({ alertId }: { alertId: string }) {
             id={`${idPrefix}-recipient`}
             maxLength={200}
             name="recipient"
+            onChange={() => setFilledIn(null)}
+            ref={recipientRef}
           />
           <p className="text-body-sm text-muted-foreground" id={helpId}>
             A role or office is enough, for example the airport duty officer.

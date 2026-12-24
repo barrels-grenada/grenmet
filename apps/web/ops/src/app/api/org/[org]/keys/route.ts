@@ -1,0 +1,21 @@
+import { handleAction } from "@/lib/action-route";
+import { newKeySchema } from "@/lib/fleet/key-inputs";
+import { addKey } from "@/lib/fleet/keys";
+
+export const dynamic = "force-dynamic";
+
+/** Add a key. FastAPI checks `fleet.keys.write`. */
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ org: string }> }
+) {
+  const { org } = await params;
+  return handleAction(
+    request,
+    Promise.resolve({ org }),
+    newKeySchema,
+    "key-new",
+    addKey,
+    `/${encodeURIComponent(org)}/keys/new`
+  );
+}

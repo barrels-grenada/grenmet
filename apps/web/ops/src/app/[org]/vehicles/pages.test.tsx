@@ -131,6 +131,7 @@ const one = (extra: object) =>
     checks: [],
     events: [],
     faults: null,
+    keys: null,
     list,
     vehicle: vehicle(),
     ...extra,

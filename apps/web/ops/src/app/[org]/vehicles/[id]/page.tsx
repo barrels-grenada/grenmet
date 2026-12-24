@@ -2,6 +2,7 @@ import type { DefectPublic, VehiclePublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { Drive } from "@/components/fleet/drive";
 import { Checks, Events, Faults } from "@/components/fleet/history";
+import { KeyState } from "@/components/fleet/key-state";
 import { Block, Release, ReportFault, Retire } from "@/components/fleet/steps";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
 import { loadVehicle, VEHICLE_CONFLICT } from "@/lib/fleet/data";
@@ -121,7 +122,7 @@ export default async function VehiclePage({
         "vehicle-retire": conflict,
       }}
     >
-      {({ can, checks, events, faults, list, vehicle }) => (
+      {({ can, checks, events, faults, keys, list, vehicle }) => (
         <>
           <a className={LINK} href={base}>
             All vehicles
@@ -143,6 +144,23 @@ export default async function VehiclePage({
                 can={can}
                 faults={faults}
               />
+            </Part>
+          ) : null}
+          {keys && keys.length > 0 ? (
+            <Part title="Keys">
+              <ul className="divide-y">
+                {keys.map((item) => (
+                  <li className="space-y-2 py-4" key={item.id}>
+                    <a
+                      className={LINK}
+                      href={`/${encodeURIComponent(org)}/keys/${encodeURIComponent(item.id)}`}
+                    >
+                      {item.number}
+                    </a>
+                    <KeyState item={item} />
+                  </li>
+                ))}
+              </ul>
             </Part>
           ) : null}
           <Part title="Details">

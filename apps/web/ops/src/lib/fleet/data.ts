@@ -12,6 +12,7 @@ import {
   fleetGetVehicle,
   fleetListChecks,
   fleetListDefects,
+  fleetListKeys,
   fleetListVehicles,
   fleetMeSchema,
   fleetReleaseVehicle,
@@ -25,6 +26,7 @@ import {
   fleetVehicleHistory,
   paginatedResponseCheckPublicSchema,
   paginatedResponseDefectPublicSchema,
+  paginatedResponseKeyPublicSchema,
   paginatedResponseVehicleEventPublicSchema,
   paginatedResponseVehiclePublicSchema,
   vehicleEventPublicSchema,
@@ -57,9 +59,10 @@ export const VEHICLE_CONFLICT =
 const VEHICLES = 200;
 const CHECKS = 10;
 const EVENTS = 20;
+const KEYS = 20;
 const FAULTS = 100;
 /** The most FastAPI gives at once. */
-const ALL = 1000;
+export const ALL = 1000;
 
 /** The fleet permissions this person holds now; FastAPI decides again on each step. */
 export const rightsOf = cache(async (token: string, orgId: string) => {
@@ -143,7 +146,24 @@ export function loadVehicle(token: string, slug: string, id: string) {
             }).unwrap()
         )
       : null;
-    return { ...read, events: events.data, faults: faults?.data ?? null };
+    const keys = read.can.has("fleet.keys.read")
+      ? await orgRequest(
+          token,
+          orgId,
+          paginatedResponseKeyPublicSchema,
+          (client) =>
+            fleetListKeys({
+              client,
+              query: { size: KEYS, vehicle_id: id },
+            }).unwrap()
+        )
+      : null;
+    return {
+      ...read,
+      events: events.data,
+      faults: faults?.data ?? null,
+      keys: keys?.data ?? null,
+    };
   });
 }
 
@@ -194,10 +214,10 @@ export function loadVehicleForm(token: string, slug: string, id?: string) {
 }
 
 /** FastAPI's words when one key comes with other content (`fleet/service.py`). */
-const KEY_USED = "This step was sent before";
+export const KEY_USED = "This step was sent before";
 
 /** The key and the time every step carries. The time is that of the press. */
-const phone = (request: string) => ({
+export const phone = (request: string) => ({
   client_key: request,
   client_time: new Date().toISOString(),
 });

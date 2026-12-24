@@ -2,6 +2,8 @@ import type {
   Answer,
   Drive,
   DriveReason,
+  KeyEventPublic,
+  KeyStatus,
   Kind,
   Result,
   VehicleEventPublic,
@@ -72,4 +74,24 @@ export const ORDER_WORDS: Record<string, string> = {
   refused: "refused",
   requested: "asked for, no answer yet",
   waiting: "waiting",
+};
+
+export const KEY_WORDS: Record<KeyStatus, string> = {
+  in: "In storage",
+  lost: "Lost",
+  out: "Signed out",
+  retired: "Retired",
+};
+
+export const KEY_EVENT_WORDS: Record<KeyEventPublic["action"], string> = {
+  changed: "Details changed",
+  declined: "Offer declined",
+  found: "Found",
+  handed_over: "Handed over",
+  offered: "Offered",
+  reported_lost: "Reported lost",
+  retired: "Retired",
+  signed_out: "Signed out",
+  taken_back: "Taken back",
+  withdrawn: "Offer taken back",
 };

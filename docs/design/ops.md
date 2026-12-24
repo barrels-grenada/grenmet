@@ -191,6 +191,16 @@ it waits for text that is not saved yet.
    - *Details (`.../new`, `.../<id>/edit`):* places in use are offered to pick from. A
      change sends only the fields that differ from what the form showed.
 
+13. **Keys (`/<org>/keys`, `/new`, `/<id>`):** in the menu for every member while the product
+   is on, because anybody can hold a key. First "Offered to you" (two answers), then
+   "Keys you have" with "Pass it to a colleague", then the key desk for its officers.
+   - *Desk:* where the key is, in words with an icon; "Late" and "The holder is no longer
+     in this organisation" stand under it. Only the steps that fit the state are there. A
+     colleague is chosen from the list, a person of another company is written with it.
+     At a handover the date of the loan stands in the form and says where it is from.
+   - *Places:* what a key opens shows only when FastAPI sends it. It is never in an
+     address, so the search is by number.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

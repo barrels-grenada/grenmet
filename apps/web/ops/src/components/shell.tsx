@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Gauge,
+  KeyRound,
   ShieldCheck,
   Siren,
 } from "lucide-react";
@@ -24,7 +25,7 @@ import { fieldMenu, NO_FIELD_WORK } from "@/lib/field-menu";
  * `filterNavigation` reads: "org" items need an organisation in the address,
  * "home" items are the organisation list. FastAPI still decides access on every
  * call, so no item is hidden for a permission the page itself checks. Safety,
- * Inspections and Vehicles are the exceptions: most people have no access to them, so they
+ * Inspections, Vehicles and Keys are the exceptions: most people have no access to them, so they
  * show only when FastAPI let this person read them (`hasSafety`, `fieldMenu`).
  */
 const NAVIGATION: AdminNavGroup[] = [
@@ -99,6 +100,18 @@ function orgNavigation(
                 title: "Vehicles",
                 url: `${base}/vehicles`,
                 icon: <CarFront />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.keys
+          ? [
+              {
+                id: "keys",
+                title: "Keys",
+                url: `${base}/keys`,
+                icon: <KeyRound />,
                 requires: "org",
                 tab: true,
               },

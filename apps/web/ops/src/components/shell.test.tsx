@@ -45,7 +45,7 @@ vi.mock("@barrelsgd/admin-kit/components/admin-shell", async () => {
 const fieldMenu = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/field-menu", () => ({
   fieldMenu,
-  NO_FIELD_WORK: { inspections: false, vehicles: false },
+  NO_FIELD_WORK: { inspections: false, keys: false, vehicles: false },
 }));
 
 import { opsNavigation, Shell } from "./shell";
@@ -77,6 +77,7 @@ describe("ops shell", () => {
   it.each([
     ["Inspections", "inspections"],
     ["Vehicles", "vehicles"],
+    ["Keys", "keys"],
   ])("shows %s only to a person who may read them", async (name, part) => {
     for (const may of [true, false]) {
       fieldMenu.mockResolvedValueOnce({ [part]: may });

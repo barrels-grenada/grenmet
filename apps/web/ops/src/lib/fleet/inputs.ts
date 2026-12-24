@@ -1,4 +1,4 @@
-import type { Answer, VehicleChange } from "@barrelsgd/api-client";
+import type { Answer } from "@barrelsgd/api-client";
 import { z } from "zod";
 import { requestId, STALE_FORM } from "@/lib/once";
 
@@ -119,13 +119,13 @@ export const retireSchema = z.object({
   reason: words("Say why it is retired"),
 });
 
-const required = (missing: string, most: number) =>
+export const required = (missing: string, most: number) =>
   z
     .string(missing)
     .trim()
     .min(1, missing)
     .max(most, `Keep it to ${most} characters`);
-const orNull = (most: number) =>
+export const orNull = (most: number) =>
   z
     .string()
     .trim()
@@ -169,17 +169,22 @@ export const newVehicleSchema = z.object({
 /** Beside each field: what the page showed, so only a change is sent. */
 export const SHOWN_FIELD = "shown.";
 
-export const changeSchema = z
-  .looseObject(details)
-  .transform((form, context) => {
+/** The fields of a form that differ from what the page showed. */
+export function changesOf<T extends Record<string, z.ZodType>>(details: T) {
+  return z.looseObject(details).transform((form, context) => {
+    const now: Record<string, unknown> = form;
     const changed = Object.entries(details).flatMap(([field, schema]) => {
-      const now = form[field];
-      const shown = schema.safeParse(form[`${SHOWN_FIELD}${field}`]).data;
-      return now === (shown ?? null) ? [] : [[field, now]];
+      const shown = schema.safeParse(now[`${SHOWN_FIELD}${field}`]).data;
+      return now[field] === (shown ?? null) ? [] : [[field, now[field]]];
     });
     if (changed.length === 0) {
       context.addIssue({ code: "custom", message: "Nothing was changed yet." });
       return z.NEVER;
     }
-    return Object.fromEntries(changed) as Partial<VehicleChange>;
+    return Object.fromEntries(changed) as {
+      [Field in keyof T]?: z.output<T[Field]>;
+    };
   });
+}
+
+export const changeSchema = changesOf(details);

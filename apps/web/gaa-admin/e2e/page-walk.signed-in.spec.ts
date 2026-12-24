@@ -122,11 +122,13 @@ const PAGES: readonly StaffPage[] = [
 ];
 
 const PAGE_FILE = "page.tsx";
+// The sign-in page is here: the only pages of this app outside the staff gate.
+const OPEN_PAGES = "(full-width-pages)";
 const ROUTE_GROUP = /^\(.+\)$/u;
 const OPTIONAL_REST = /^\[\[\.\.\..+\]\]$/u;
 const FILE_KINDS = new Set(["font", "image", "script", "stylesheet"]);
 const FAILURE_WORDS =
-  /could not (?:be )?(?:load|read)|unable to (?:load|read)|unavailable|page not found|something went wrong/iu;
+  /could not (?:be )?(?:load|read)|unable to (?:load|read)|cannot (?:see|view)|do not have (?:access|permission)|unavailable|page not found|something went wrong/iu;
 const LOADING_WORDS = /^loading/iu;
 const REGISTER_READS = /\/api\/v1\/eregister\//u;
 // The production build sends the content security policy; `next dev` does not.
@@ -134,11 +136,11 @@ const PRODUCTION = processEnv.E2E_WEB_SERVER === "start";
 const CANCELLED = "net::ERR_ABORTED";
 const DROPPABLE = new Set(["font", "image"]);
 
-/** The fixed addresses of the page files under `folder`; `[id]` pages need a record. */
-function staticPages(folder: string): string[] {
-  return readdirSync(folder, { recursive: true, encoding: "utf8" })
+/** The fixed addresses of the staff pages in `app`; `[id]` pages need a record. */
+function staticPages(app: string): string[] {
+  return readdirSync(app, { recursive: true, encoding: "utf8" })
     .map((file) => file.split(sep))
-    .filter((parts) => parts.at(-1) === PAGE_FILE)
+    .filter((parts) => parts.at(-1) === PAGE_FILE && parts[0] !== OPEN_PAGES)
     .map((parts) =>
       parts
         .slice(0, -1)
@@ -246,7 +248,7 @@ test(
   },
   ({ baseURL }, testInfo) => {
     expect(baseURL).toBe(ORIGIN);
-    const app = join(testInfo.project.testDir, "..", "src", "app", "(admin)");
+    const app = join(testInfo.project.testDir, "..", "src", "app");
     expect(PAGES.map(({ path }) => path).sort()).toEqual(staticPages(app));
   }
 );

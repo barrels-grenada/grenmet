@@ -18,6 +18,7 @@ from src.cap.leading import (
     part_to_tell,
     strongest_first,
 )
+from src.cap.levels import PRODUCT_PARAMETER
 from src.cap.schemas import CapAlertPublic, CapInfoPublic
 
 
@@ -45,23 +46,34 @@ def _level_areas_period(info: CapInfoPublic) -> tuple[object, ...]:
     )
 
 
-def _words(info: CapInfoPublic) -> tuple[str | None, ...]:
-    return (info.event, info.description, info.instruction)
+def _told(info: CapInfoPublic) -> tuple[str | None, ...]:
+    """What a sheet tells of a part beside its level, areas and period."""
+    product = next(
+        (str(p.value) for p in info.parameters if p.value_name == PRODUCT_PARAMETER),
+        None,
+    )
+    return (
+        info.event,
+        info.description,
+        info.instruction,
+        info.certainty,
+        product,
+    )
 
 
 def _entries(parts: list[CapInfoPublic]) -> list[CapInfoPublic]:
     """Every part, the strongest first, each once.
 
-    A part is another's double only when its level, areas, period, language and words
-    are all the same. A part in another language always stays: nothing in the alert
-    says whether it is a translation or another danger.
+    A part is another's double only when its level, areas, period, language, words,
+    certainty and product are all the same. A part in another language always stays:
+    nothing in the alert says whether it is a translation or another danger.
     """
     entries: list[CapInfoPublic] = []
     for part in strongest_first(parts):
         if not any(
             _level_areas_period(part) == _level_areas_period(other)
             and main_language(part) == main_language(other)
-            and _words(part) == _words(other)
+            and _told(part) == _told(other)
             for other in entries
         ):
             entries.append(part)

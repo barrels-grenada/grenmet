@@ -24,17 +24,22 @@ export function placeValue(place: PlaceAsked): string {
   return place.kind === "none" ? NONE : "";
 }
 
-export function openFor(days: number): string {
+const dayOf = (time: Date) =>
+  time.toLocaleDateString("en-CA", { timeZone: "America/Grenada" });
+
+/** In days of the calendar: found last night is open for one day this morning. */
+export function openFor(raisedAt: string, now: number): string {
+  const [first, today] = [new Date(raisedAt), new Date(now)].map((time) =>
+    Date.parse(dayOf(time))
+  ) as [number, number];
+  const days = Math.max(0, Math.round((today - first) / 86_400_000));
   if (days === 0) return "Open since today";
   return days === 1 ? "Open for 1 day" : `Open for ${days} days`;
 }
 
 /** Whether the day to solve it by is over, by the calendar of the airport. */
 export function isOverdue(solveBefore: string, now: number): boolean {
-  const today = new Date(now).toLocaleDateString("en-CA", {
-    timeZone: "America/Grenada",
-  });
-  return solveBefore < today;
+  return solveBefore < dayOf(new Date(now));
 }
 
 type Held = Pick<
@@ -53,7 +58,7 @@ type Held = Pick<
 /** How an order ended without the finding being solved (`messages.py`). */
 const CAME_BACK: Partial<Record<string, string>> = {
   cancelled: "the work order was cancelled",
-  not_solved: "the work was done, but the fault is still there",
+  not_solved: "the fault is still there after the last work order",
   refused: "no work order was made",
 };
 

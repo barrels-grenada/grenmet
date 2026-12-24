@@ -58,8 +58,8 @@ function Check({
             type="submit"
             value={done ? "no" : "yes"}
           >
-            {done ? "Take back" : "Done"}
-            <span className="sr-only">: {check.label}</span>
+            {done ? "Take back" : "Done"}{" "}
+            <span className="sr-only">{check.label}</span>
           </button>
         </KeptForm>
       ) : null}
@@ -121,7 +121,7 @@ export function WorkSheet({
         </p>
       ) : null}
       {finishing && may.complete && left.length === 0 ? (
-        <KeptForm action={`${action}/complete`} once={once.complete ?? ""}>
+        <KeptForm action={`${action}/complete`} last once={once.complete ?? ""}>
           <input name="version" type="hidden" value={version} />
           <button className={BUTTON} type="submit">
             The work is finished

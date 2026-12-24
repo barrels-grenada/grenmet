@@ -174,6 +174,19 @@ describe("answering a point", () => {
     expect(post.mock.calls[1]?.[1].body).toBe(post.mock.calls[0]?.[1].body);
   });
 
+  it("no longer warns before leaving once the answer is given up", () => {
+    const { lights } = draw();
+    fireEvent.click(lights.getByRole("button", { name: "Fault" }));
+    fireEvent.input(lights.getByRole("textbox", { name: NOTE }), {
+      target: { value: "Broken" },
+    });
+    const asks = () =>
+      !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(asks()).toBe(true);
+    fireEvent.click(lights.getByRole("button", { name: "Cancel" }));
+    expect(asks()).toBe(false);
+  });
+
   it("gives up an unsent photo together with its answer", async () => {
     const { lights } = draw();
     fireEvent.click(lights.getByRole("button", { name: "Fault" }));

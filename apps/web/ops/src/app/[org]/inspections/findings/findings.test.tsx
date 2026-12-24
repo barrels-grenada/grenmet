@@ -35,6 +35,7 @@ import {
 } from "@/lib/inspections/finding-words";
 import FindingsPage from "./page";
 
+const LEFT_OUT = /^Findings about the work of one person are left out/u;
 const WORK_ORDER = /^Work order/u;
 const held = {
   awaiting_check: false,
@@ -49,11 +50,10 @@ const held = {
 };
 const finding = (extra: object = {}) => ({
   ...held,
-  age_days: 12,
   id: "fnd_1",
   inspection_id: "ins_1",
   location: "Apron 2",
-  raised_at: "2026-12-12T12:00:00Z",
+  raised_at: new Date(Date.now() - 12 * 86_400_000).toISOString(),
   raised_by_name: "Ada",
   safety_case_reference: null,
   severity: "high",
@@ -72,6 +72,7 @@ async function open(data: object, asked: Record<string, string> = {}) {
       ],
       by_severity: { critical: 0, high: 2, low: 1, medium: 0 },
       count: 3,
+      reads: { orders: true, persons: true },
       data: [finding()],
       ...data,
     },
@@ -110,7 +111,7 @@ describe("the open findings", () => {
       "Open for 12 days",
       "Who has it: Bo",
     ]) {
-      expect(one.getByText(words)).toBeVisible();
+      expect(one.getAllByText(words)[0]).toBeVisible();
     }
     expect(one.getByText("Late", { exact: false })).toBeVisible();
     expect(one.getByRole("link", { name: WORK_ORDER })).toHaveAttribute(
@@ -140,6 +141,31 @@ describe("the open findings", () => {
     await open({ count: 0, data: [] }, { place: "at:Gate 4" });
     expect(screen.getByLabelText("Place")).toHaveValue("at:Gate 4");
     expect(screen.getByText("Nothing is open here now.")).toBeVisible();
+  });
+
+  it("never say that nothing is open when the page is only too far on", async () => {
+    await open({ count: 50, data: [] }, { page: "2" });
+    expect(screen.queryByText("Nothing is open here now.")).toBeNull();
+    expect(screen.getByRole("link", { name: "Page before" })).toBeVisible();
+  });
+
+  it("say what this person may not read", async () => {
+    await open({
+      by_place: [],
+      by_severity: { critical: 0, high: 0, low: 0, medium: 0 },
+      count: 0,
+      data: [],
+      reads: { orders: false, persons: false },
+    });
+    expect(
+      screen.getByText("There are no open findings that you may read.")
+    ).toBeVisible();
+    expect(screen.getByText(LEFT_OUT)).toBeVisible();
+    cleanup();
+    await open({ reads: { orders: false, persons: true } });
+    expect(screen.queryByText(LEFT_OUT)).toBeNull();
+    expect(screen.queryByRole("link", { name: WORK_ORDER })).toBeNull();
+    expect(screen.getByText("Work order WO-2026-0001")).toBeVisible();
   });
 
   it("keep the place on the next page", async () => {
@@ -176,15 +202,18 @@ describe("the words of a finding", () => {
     ],
     [
       { status: "open" as const, work_order_status: "not_solved" },
-      "Nobody: the work was done, but the fault is still there",
+      "Nobody: the fault is still there after the last work order",
     ],
   ])("say who has it: %j", (extra, words) => {
     expect(whoHasIt({ ...held, ...extra }, "u-me")).toBe(words);
   });
 
   it("count days, and are late only after the last day in Grenada", () => {
-    expect(openFor(0)).toBe("Open since today");
-    expect(openFor(1)).toBe("Open for 1 day");
+    const morning = Date.parse("2026-12-24T12:00:00Z");
+    expect(openFor("2026-12-24T11:00:00Z", morning)).toBe("Open since today");
+    // 23:00 in Grenada, the evening before.
+    expect(openFor("2026-12-24T03:00:00Z", morning)).toBe("Open for 1 day");
+    expect(openFor("2026-12-12T12:00:00Z", morning)).toBe("Open for 12 days");
     // 03:00 UTC on the 25th is still the 24th in Grenada.
     const night = Date.parse("2026-12-25T03:00:00Z");
     expect(isOverdue("2026-12-24", night)).toBe(false);

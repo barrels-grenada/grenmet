@@ -38,6 +38,12 @@ function Begin({ me, order, org }: Part) {
         </p>
       ) : null}
       {other ? <p>{holder(order, me.id)}.</p> : null}
+      {order.team ? (
+        <p className="break-words">
+          For the team {order.team}, so nobody takes it alone. The history shows
+          who started it.
+        </p>
+      ) : null}
       {me.start && !other ? (
         <StepForm order={order} org={org} step="start" words={words} />
       ) : null}

@@ -4,7 +4,7 @@ import { Camera } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useRef, useState } from "react";
 import { LINK } from "@/components/controls";
-import { useLeaveWarning } from "@/components/use-leave-warning";
+import { useUnsentPhoto } from "@/components/use-unsent-photo";
 import { PHOTOS_MOST } from "@/lib/photo-rules";
 import { readyPhoto, sendPhoto } from "@/lib/send-photo";
 
@@ -23,7 +23,7 @@ function Photo({ name, src }: Readonly<{ name: string; src: string }>) {
         onClick={() => setMissing(false)}
         type="button"
       >
-        Try again<span className="sr-only">: {name}</span>
+        Try again <span className="sr-only">{name}</span>
       </button>
     </div>
   ) : (
@@ -102,7 +102,7 @@ export function PhotoField({
   /** Not sent yet. The camera keeps no copy, so it stays here to try again. */
   const [unsent, setUnsent] = useState<Unsent | null>(null);
   const words = useRef<HTMLParagraphElement>(null);
-  useLeaveWarning(unsent !== null, words);
+  useUnsentPhoto(unsent !== null, words);
 
   function hold(next: Unsent | null) {
     setUnsent(next);

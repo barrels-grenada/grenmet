@@ -7,8 +7,17 @@ vi.mock("@/lib/api", async () => {
   const client = createFetch({
     baseURL: "https://api.test",
     transport: ({ url }) => {
-      asked(Object.fromEntries(new URL(url).searchParams));
-      return Promise.resolve(Response.json({}));
+      const { pathname, searchParams } = new URL(url);
+      if (pathname.endsWith("/findings")) {
+        asked(Object.fromEntries(searchParams));
+        return Promise.resolve(Response.json({ count: 0 }));
+      }
+      // Work orders are off for this organisation.
+      return Promise.resolve(
+        pathname.includes("workorders")
+          ? Response.json({ detail: "Off" }, { status: 403 })
+          : Response.json({ can: ["inspections.findings.read"] })
+      );
     },
   });
   const orgRequest: typeof actual.orgRequest = async (
@@ -39,7 +48,10 @@ describe("asking for the open findings", () => {
   ])("sends the place %j", async (place, query) => {
     await expect(
       loadFindings("tok", "gaa", { page: 3, place })
-    ).resolves.toMatchObject({ kind: "ok" });
+    ).resolves.toMatchObject({
+      data: { count: 0, reads: { orders: false, persons: false } },
+      kind: "ok",
+    });
     expect(asked).toHaveBeenCalledWith({
       open_only: "true",
       page: "3",

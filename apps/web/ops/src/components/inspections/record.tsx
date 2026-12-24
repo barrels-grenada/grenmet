@@ -108,7 +108,10 @@ export function Outcome({ inspection }: { inspection: InspectionDetail }) {
     .filter(([count]) => Boolean(count))
     .map(([count, words]) => `${count} ${words}`);
   const verdict = {
-    fail: `${inspection.failed_count ?? 0} faults found`,
+    fail:
+      inspection.failed_count === 1
+        ? "1 fault found"
+        : `${inspection.failed_count ?? 0} faults found`,
     none: "No overall result",
     pass: "Everything checked is in order",
   };

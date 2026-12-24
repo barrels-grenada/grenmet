@@ -38,7 +38,7 @@ import InspectionsPage from "./page";
 
 const TEMPLATE = "itp_0123456789abcdef";
 const DUE = "2026-12-24T10:00:00Z";
-const START = /^Start: Runway round/u;
+const START = /^Start Runway round/u;
 const ANYWAY = /^Start anyway/u;
 const GO_ON = /^Go on/u;
 const LATE = /^Late/u;

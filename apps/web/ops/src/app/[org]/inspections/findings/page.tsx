@@ -24,9 +24,20 @@ const LEVELS = ["critical", "high", "medium", "low"] as const;
 
 const PAGE = /^[1-9]\d{0,3}$/u;
 
-function Totals({ counts }: { counts: FindingPage["by_severity"] }) {
+function Totals({
+  counts,
+  whole,
+}: {
+  counts: FindingPage["by_severity"];
+  /** Whether this person may read every finding. */
+  whole: boolean;
+}) {
   const all = LEVELS.reduce((sum, level) => sum + (counts[level] ?? 0), 0);
-  if (all === 0) return <p>There are no open findings.</p>;
+  if (all === 0) {
+    return (
+      <p>There are no open findings{whole ? "" : " that you may read"}.</p>
+    );
+  }
   return (
     <p>
       {all === 1 ? "1 open finding" : `${all} open findings`} in all places:{" "}
@@ -82,7 +93,24 @@ function Filter({
   );
 }
 
-function Links({ finding, org }: { finding: FindingPublic; org: string }) {
+/** An empty list: nothing open here, or only a page that is no longer there. */
+function Nothing({ count, hasPlaces }: { count: number; hasPlaces: boolean }) {
+  if (count > 0) {
+    return <p>The list became shorter. Go to the page before.</p>;
+  }
+  return hasPlaces ? <p>Nothing is open here now.</p> : null;
+}
+
+function Links({
+  finding,
+  org,
+  orders,
+}: {
+  finding: FindingPublic;
+  org: string;
+  /** Whether this person may open work orders. */
+  orders: boolean;
+}) {
   const { inspection_id, title, work_order_id, work_order_number } = finding;
   return (
     <div className="flex flex-wrap gap-2">
@@ -91,16 +119,17 @@ function Links({ finding, org }: { finding: FindingPublic; org: string }) {
           className={LINK}
           href={`${org}/inspections/${encodeURIComponent(inspection_id)}`}
         >
-          Inspection<span className="sr-only">: {title}</span>
+          Inspection <span className="sr-only">{title}</span>
         </a>
       ) : null}
-      {work_order_id ? (
+      {work_order_id && !orders ? <p>Work order {work_order_number}</p> : null}
+      {work_order_id && orders ? (
         <a
           className={LINK}
           href={`${org}/work/${encodeURIComponent(work_order_id)}`}
         >
-          Work order {work_order_number}
-          <span className="sr-only">: {title}</span>
+          Work order {work_order_number}{" "}
+          <span className="sr-only">{title}</span>
         </a>
       ) : null}
     </div>
@@ -111,11 +140,13 @@ function Row({
   finding,
   me,
   now,
+  orders,
   org,
 }: {
   finding: FindingPublic;
   me: string;
   now: number;
+  orders: boolean;
   org: string;
 }) {
   const late = isOverdue(finding.solve_before, now);
@@ -125,7 +156,7 @@ function Row({
       <div className="min-w-0 space-y-1">
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <strong>{SEVERITY_WORDS[finding.severity]}</strong>
-          <span>{openFor(finding.age_days)}</span>
+          <span>{openFor(finding.raised_at, now)}</span>
           {late ? (
             <span className="inline-flex items-center gap-1.5 font-medium">
               <TriangleAlert aria-hidden="true" className="size-4" />
@@ -146,7 +177,7 @@ function Row({
             : ""}
         </p>
       </div>
-      <Links finding={finding} org={org} />
+      <Links finding={finding} orders={orders} org={org} />
     </li>
   );
 }
@@ -209,7 +240,7 @@ export default async function FindingsPage({
       title="open findings"
       what="The findings"
     >
-      {({ by_place, by_severity, count, data }) => (
+      {({ by_place, by_severity, count, data, reads }) => (
         <>
           <header className="space-y-2">
             <a className={LINK} href={`${home}/inspections`}>
@@ -217,11 +248,18 @@ export default async function FindingsPage({
             </a>
             <h1 className="text-2xl font-semibold">Open findings</h1>
             <p>As of {when(new Date(now).toISOString())}.</p>
-            <Totals counts={by_severity} />
+            <Totals counts={by_severity} whole={reads.persons} />
+            {reads.persons ? null : (
+              <p>
+                Findings about the work of one person are left out, here and in
+                the counts, unless you raised them yourself. Your role may not
+                read them.
+              </p>
+            )}
           </header>
           <Filter base={base} place={place} places={by_place} />
-          {data.length === 0 && by_place.length > 0 ? (
-            <p>Nothing is open here now.</p>
+          {data.length === 0 ? (
+            <Nothing count={count} hasPlaces={by_place.length > 0} />
           ) : null}
           <ol className="divide-y">
             {data.map((finding) => (
@@ -230,6 +268,7 @@ export default async function FindingsPage({
                 key={finding.id}
                 me={userId}
                 now={now}
+                orders={reads.orders}
                 org={home}
               />
             ))}

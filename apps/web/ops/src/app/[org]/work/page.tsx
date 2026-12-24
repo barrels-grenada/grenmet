@@ -64,8 +64,7 @@ function Orders({
               className={LINK}
               href={`/${encodeURIComponent(org)}/work/${encodeURIComponent(order.id)}`}
             >
-              Open
-              <span className="sr-only">: {order.number}</span>
+              Open <span className="sr-only">{order.number}</span>
             </a>
           </div>
         </li>

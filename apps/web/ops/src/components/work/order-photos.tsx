@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { LINK } from "@/components/controls";
 import { PhotoField } from "@/components/photo-field";
-import { useLeaveWarning } from "@/components/use-leave-warning";
+import { useUnsentPhoto } from "@/components/use-unsent-photo";
 import { useWriter } from "@/components/writer";
 import { PHOTO_FAILED } from "@/lib/photo-rules";
 import { useSameSend } from "@/lib/same-send";
@@ -30,7 +30,7 @@ export function OrderPhotos({
 
   // Leaving now would lose the photo, also when another form reloads the page.
   const words = useRef<HTMLParagraphElement>(null);
-  useLeaveWarning(waiting !== null, words);
+  useUnsentPhoto(waiting !== null, words);
 
   async function attach(id: string) {
     setBusy(true);
@@ -78,18 +78,30 @@ export function OrderPhotos({
       ) : null}
       {problem ? (
         <p className="outline-none" ref={words} role="alert" tabIndex={-1}>
-          {problem}{" "}
-          {waiting ? (
-            <button
-              className={LINK}
-              disabled={busy}
-              onClick={() => attach(waiting)}
-              type="button"
-            >
-              Try again
-            </button>
-          ) : null}
+          {problem}
         </p>
+      ) : null}
+      {waiting && !busy ? (
+        <div className="flex flex-wrap gap-2">
+          <button
+            className={LINK}
+            onClick={() => attach(waiting)}
+            type="button"
+          >
+            Try again
+          </button>
+          <button
+            className={LINK}
+            onClick={() => {
+              send.wentIn();
+              setWaiting(null);
+              setProblem(null);
+            }}
+            type="button"
+          >
+            Leave it out
+          </button>
+        </div>
       ) : null}
       {waiting && !problem ? (
         <p className="outline-none" ref={words} role="status" tabIndex={-1}>

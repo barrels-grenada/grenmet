@@ -224,8 +224,8 @@ function Pause({ api, plan }: { api: string; plan: PlanPublic }) {
       once={randomUUID()}
     >
       <button className={LINK} type="submit">
-        {plan.active ? "Pause" : "Go on again"}
-        <span className="sr-only">: {plan.name}</span>
+        {plan.active ? "Pause" : "Go on again"}{" "}
+        <span className="sr-only">{plan.name}</span>
       </button>
     </KeptForm>
   );
@@ -283,7 +283,7 @@ function Plan({
           <Pause api={api} plan={plan} />
           <details>
             <summary className={`${LINK} cursor-pointer`}>
-              Change<span className="sr-only">: {plan.name}</span>
+              Change <span className="sr-only">{plan.name}</span>
             </summary>
             <KeptForm
               action={`${api}/${encodeURIComponent(plan.id)}/change`}

@@ -4,3 +4,6 @@
  * is empty.
  */
 export const unsaved = new Set<object>();
+
+/** The photos among them: a form that ends the record waits for these. */
+export const unsentPhotos = new Set<object>();

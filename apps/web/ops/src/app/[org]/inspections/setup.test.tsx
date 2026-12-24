@@ -49,7 +49,7 @@ import PlansPage from "./plans/page";
 const ID = "itp_0123456789abcdef";
 const NOT_COMPARED = /not compared with ICAO Doc 9137/u;
 const APPROVED = /approves this checklist/u;
-const CHANGE = /^: Runway round$/u;
+const CHANGE = /^Runway round$/u;
 const HOW_SERIOUS = /^How serious/u;
 const LOWEST = /^Lowest/u;
 const MOVE = /^Move/u;
@@ -206,7 +206,7 @@ describe("the plans", () => {
     await show(await PlansPage({ params }));
     expect(screen.getByText(PLANNED)).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Go on again: Runway round" })
+      screen.getByRole("button", { name: "Go on again Runway round" })
     ).toBeVisible();
     const change = screen.getByText(CHANGE, { selector: "summary *" });
     const form = within(change.closest("details") as HTMLElement);

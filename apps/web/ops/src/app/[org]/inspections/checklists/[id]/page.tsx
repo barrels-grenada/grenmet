@@ -159,8 +159,7 @@ function Part({
                   className={LINK}
                   href={`${base}/points/${encodeURIComponent(point.key)}`}
                 >
-                  Change
-                  <span className="sr-only">: {point.label}</span>
+                  Change <span className="sr-only">{point.label}</span>
                 </a>
                 <Moves
                   api={api}

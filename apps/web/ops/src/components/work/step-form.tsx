@@ -27,13 +27,13 @@ export function StepForm({
     <KeptForm
       action={`${workAt(org, order.id)}/${step}`}
       className={className}
+      last={step === "close"}
       once={randomUUID()}
     >
       <input name="version" type="hidden" value={order.version} />
       {children}
       <button className={BUTTON} type="submit">
-        {words}
-        <span className="sr-only">: {order.number}</span>
+        {words} <span className="sr-only">{order.number}</span>
       </button>
     </KeptForm>
   );

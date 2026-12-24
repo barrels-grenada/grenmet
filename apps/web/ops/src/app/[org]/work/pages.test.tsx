@@ -48,9 +48,10 @@ const CLOSE = /^I checked it/u;
 const AGAIN = /^Try again/u;
 const ACCEPTED = /^The fault behind this work was accepted/u;
 const UPDATED = /: Updated$/u;
+const PHOTO_WAITS = /^A photo on this page did not go out yet/u;
 const OTHER = /Somebody else checks it/u;
 const START = /^Start/u;
-const DONE = /^Done: Lamp/u;
+const DONE = /^Done Lamp/u;
 const FINISH = "The work is finished";
 const NEEDED = /^Before you can finish: Lamp works/u;
 const ALL = {
@@ -201,6 +202,31 @@ describe("one work order", () => {
     expect(await screen.findByText("Not kept.")).toBeVisible();
     expect(screen.getByText(NEEDED)).toBeVisible();
     expect(screen.queryByRole("button", { name: FINISH })).toBeNull();
+  });
+
+  it("is not finished while a photo of it waits", async () => {
+    await open(mine);
+    const post = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: "f1" }))
+      .mockResolvedValueOnce(
+        Response.json({ kind: "conflict", message: "It is closed." })
+      )
+      .mockResolvedValue(Response.json({ kind: "failed", message: "No." }));
+    vi.stubGlobal("fetch", post);
+    fireEvent.change(screen.getByLabelText("Add a photo"), {
+      target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+    });
+    const leave = await screen.findByRole("button", { name: "Leave it out" });
+    fireEvent.click(screen.getByRole("button", { name: FINISH }));
+    expect(await screen.findByText(PHOTO_WAITS)).toBeVisible();
+    expect(post).toHaveBeenCalledTimes(2);
+    // Refused for good: there has to be a way out.
+    fireEvent.click(leave);
+    expect(screen.queryByText("It is closed.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: FINISH }));
+    await screen.findByText("No.");
+    expect(post).toHaveBeenCalledTimes(3);
   });
 
   it("does not wait for an optional check", async () => {

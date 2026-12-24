@@ -182,8 +182,13 @@ function SaveRow({
       <button
         className={`${LINK} disabled:opacity-60`}
         disabled={waiting}
-        onClick={onCancel}
-        type="reset"
+        onClick={(event) => {
+          // Before the button is taken away: with it goes its own reset, and
+          // the form would stay on the list of what is not saved.
+          event.currentTarget.form?.reset();
+          onCancel();
+        }}
+        type="button"
       >
         Cancel
       </button>

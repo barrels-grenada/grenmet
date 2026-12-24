@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { WriterField } from "@/components/writer";
 import { goTo, nextPage } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
-import { unsaved } from "@/lib/unsaved";
+import { unsaved, unsentPhotos } from "@/lib/unsaved";
 
 /** Longer than the server waits for FastAPI, twice. */
 const STAY_TIMEOUT_MS = 30_000;
@@ -39,6 +39,9 @@ const TYPED_SINCE_HERE: Said = {
 };
 const OTHER_FORM: Said = {
   text: "Saved. Another part of this page has text or a photo that is not saved yet, so the page was not refreshed. Save that too, or copy the text if this record is closed now.",
+};
+const PHOTO_WAITS: Said = {
+  text: "A photo on this page did not go out yet, so nothing was sent. Wait for it, send it again or leave it out first.",
 };
 const NO_ANSWER: Said = {
   next: "look",
@@ -140,6 +143,7 @@ export function KeptForm({
   className,
   keep,
   once,
+  last = false,
   stay,
 }: Readonly<{
   action: string;
@@ -149,6 +153,8 @@ export function KeptForm({
   keep?: string;
   /** For a form that makes a record: its own id, so a second send makes no second one. */
   once?: string;
+  /** For a form that ends the record: a photo that still waits would be lost. */
+  last?: boolean;
   stay?: Stay;
 }>) {
   const [said, setSaid] = useState<Said | null>(null);
@@ -234,11 +240,21 @@ export function KeptForm({
     setBusy(false);
   }
 
+  function start(event: React.SubmitEvent<HTMLFormElement>) {
+    if (!(last && unsentPhotos.size > 0)) {
+      send(event);
+      return;
+    }
+    event.preventDefault();
+    // A new object each time, so that the focus comes back to the words.
+    setSaid({ ...PHOTO_WAITS });
+  }
+
   return (
     <form
       action={action}
       aria-busy={busy}
-      className={className}
+      className={className ?? "space-y-3"}
       method="post"
       onInput={(event) => unsaved.add(event.currentTarget)}
       onReset={(event) => {
@@ -247,7 +263,7 @@ export function KeptForm({
         event.preventDefault();
         unsaved.delete(event.currentTarget);
       }}
-      onSubmit={send}
+      onSubmit={start}
       ref={own}
     >
       <WriterField />

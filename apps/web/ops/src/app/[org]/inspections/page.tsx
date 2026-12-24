@@ -71,8 +71,7 @@ function See({
       className={goOn ? BUTTON : LINK}
       href={`${base}/inspections/${encodeURIComponent(id)}`}
     >
-      {goOn ? "Go on" : "Read"}
-      <span className="sr-only">: {name}</span>
+      {goOn ? "Go on" : "Read"} <span className="sr-only">{name}</span>
     </a>
   );
 }
@@ -105,9 +104,9 @@ function Start({
       <input name="plan_id" type="hidden" value={round.plan_id} />
       <input name="due_at" type="hidden" value={round.due_at} />
       <button className={quiet ? LINK : BUTTON} type="submit">
-        {quiet ? "Start anyway" : "Start"}
+        {quiet ? "Start anyway" : "Start"}{" "}
         <span className="sr-only">
-          : {round.name}, {clock(round.due_at)}
+          {round.name}, {clock(round.due_at)}
         </span>
       </button>
     </KeptForm>

@@ -1004,3 +1004,46 @@ async def test_an_entry_about_an_access_pass_needs_its_own_key(
     assert "Access passes" in fresh["cannot_send"]
     assert "Security desk" in fresh["cannot_send"]
     assert "owner or administrator" not in fresh["cannot_send"]
+
+
+async def test_categories_of_one_name_stay_apart(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+
+    async def category(name: str, parent_id: str | None = None) -> str:
+        made = await async_client.post(
+            f"{API}/logs/{log_id}/categories",
+            headers=world.h(world.owner),
+            json={"name": name, "parent_id": parent_id},
+        )
+        assert made.status_code == 201, made.text
+        return str(made.json()["id"])
+
+    airside, landside = await category("Airside"), await category("Landside")
+    lights = await category("Lights", airside)
+    for text, category_id in {
+        "Edge light out": await category("Edge", lights),
+        "Lights checked": lights,
+        "Car park dark": await category("Lights", landside),
+        "Gate shut": landside,
+        "No place": None,
+    }.items():
+        await _entry(
+            async_client,
+            world,
+            log_id,
+            world.writer,
+            text=text,
+            occurred_at=NOON,
+            category_id=category_id,
+        )
+    draft = await _start(async_client, world)
+    assert [(ln["group"], ln["text"]) for ln in _part(draft, "log")["lines"]] == [
+        ("Airside / Lights", "Lights checked"),
+        ("Airside / Lights / Edge", "Edge light out"),
+        ("Landside", "Gate shut"),
+        ("Landside / Lights", "Car park dark"),
+        ("No category", "No place"),
+    ]

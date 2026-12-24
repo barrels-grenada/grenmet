@@ -34,7 +34,7 @@ from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import defer
+from sqlalchemy.orm import aliased, defer
 
 from src import aerodrome_reports
 from src.auth.models import User
@@ -198,16 +198,24 @@ async def _log_part(
     session: AsyncSession, at: Day, held: frozenset[str]
 ) -> tuple[StoredPart, list[StoredEntry]]:
     scope = await _scope(session, at, held, _day_entries(at))
+    # The whole path: "Lights" can stand under Airside and under Landside. There are
+    # at most MAX_CATEGORY_DEPTH levels.
+    parent, top = aliased(OpsLogCategory), aliased(OpsLogCategory)
+    category_path = func.nullif(
+        func.concat_ws(" / ", top.name, parent.name, OpsLogCategory.name), ""
+    )
     rows = (
         (
             await session.execute(
-                select(OpsLogEntry, OpsLog.name, OpsLogCategory.name)
+                select(OpsLogEntry, OpsLog.name, category_path)
                 .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
                 .outerjoin(OpsLogCategory, OpsLogCategory.id == OpsLogEntry.category_id)
+                .outerjoin(parent, parent.id == OpsLogCategory.parent_id)
+                .outerjoin(top, top.id == parent.parent_id)
                 .where(scope.condition, *_day_entries(at))
                 .order_by(
                     OpsLog.name,
-                    OpsLogCategory.name.asc().nulls_last(),
+                    category_path.asc().nulls_last(),
                     OpsLogEntry.occurred_at,
                     OpsLogEntry.id,
                 )

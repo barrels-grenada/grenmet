@@ -845,11 +845,13 @@ export { inspectionsCreateTemplate } from "./clients/inspectionsCreateTemplate.j
 export { inspectionsFinishInspection } from "./clients/inspectionsFinishInspection.js";
 export { inspectionsGetFinding } from "./clients/inspectionsGetFinding.js";
 export { inspectionsGetInspection } from "./clients/inspectionsGetInspection.js";
+export { inspectionsGetMe } from "./clients/inspectionsGetMe.js";
 export { inspectionsGetTemplate } from "./clients/inspectionsGetTemplate.js";
 export { inspectionsGetToday } from "./clients/inspectionsGetToday.js";
 export { inspectionsListFindings } from "./clients/inspectionsListFindings.js";
 export { inspectionsListInspections } from "./clients/inspectionsListInspections.js";
 export { inspectionsListOccurrences } from "./clients/inspectionsListOccurrences.js";
+export { inspectionsListPlaces } from "./clients/inspectionsListPlaces.js";
 export { inspectionsListPlans } from "./clients/inspectionsListPlans.js";
 export { inspectionsListTemplates } from "./clients/inspectionsListTemplates.js";
 export { inspectionsOrderWork } from "./clients/inspectionsOrderWork.js";
@@ -5884,6 +5886,12 @@ export {
   inspectionsGetInspectionQueryOptions,
   useInspectionsGetInspection,
 } from "./hooks/useInspectionsGetInspection.js";
+export type { InspectionsGetMeQueryKey } from "./hooks/useInspectionsGetMe.js";
+export {
+  inspectionsGetMeQueryKey,
+  inspectionsGetMeQueryOptions,
+  useInspectionsGetMe,
+} from "./hooks/useInspectionsGetMe.js";
 export type { InspectionsGetTemplateQueryKey } from "./hooks/useInspectionsGetTemplate.js";
 export {
   inspectionsGetTemplateQueryKey,
@@ -5914,6 +5922,12 @@ export {
   inspectionsListOccurrencesQueryOptions,
   useInspectionsListOccurrences,
 } from "./hooks/useInspectionsListOccurrences.js";
+export type { InspectionsListPlacesQueryKey } from "./hooks/useInspectionsListPlaces.js";
+export {
+  inspectionsListPlacesQueryKey,
+  inspectionsListPlacesQueryOptions,
+  useInspectionsListPlaces,
+} from "./hooks/useInspectionsListPlaces.js";
 export type { InspectionsListPlansQueryKey } from "./hooks/useInspectionsListPlans.js";
 export {
   inspectionsListPlansQueryKey,
@@ -9760,6 +9774,7 @@ export type { IncidentWeather } from "./models/IncidentWeather.js";
 export type { IncidentWeatherSet } from "./models/IncidentWeatherSet.js";
 export type { InspectionConflict } from "./models/InspectionConflict.js";
 export type { InspectionDetail } from "./models/InspectionDetail.js";
+export type { InspectionMe } from "./models/InspectionMe.js";
 export type { InspectionPage } from "./models/InspectionPage.js";
 export type { InspectionPublic } from "./models/InspectionPublic.js";
 export type { InspectionStart } from "./models/InspectionStart.js";
@@ -10298,6 +10313,7 @@ export type { PhotoLink } from "./models/PhotoLink.js";
 export type { PhotoUploadSetup } from "./models/PhotoUploadSetup.js";
 export type { PictureItemPublic } from "./models/PictureItemPublic.js";
 export type { PictureSection } from "./models/PictureSection.js";
+export type { PlaceList } from "./models/PlaceList.js";
 export type { PlaceSearch } from "./models/PlaceSearch.js";
 export type { PlainSummary } from "./models/PlainSummary.js";
 export type { PlanCreate } from "./models/PlanCreate.js";
@@ -22486,6 +22502,7 @@ export { incidentWeatherSchema } from "./zod/incidentWeatherSchema.js";
 export { incidentWeatherSetSchema } from "./zod/incidentWeatherSetSchema.js";
 export { inspectionConflictSchema } from "./zod/inspectionConflictSchema.js";
 export { inspectionDetailSchema } from "./zod/inspectionDetailSchema.js";
+export { inspectionMeSchema } from "./zod/inspectionMeSchema.js";
 export { inspectionPageSchema } from "./zod/inspectionPageSchema.js";
 export { inspectionPublicSchema } from "./zod/inspectionPublicSchema.js";
 export { inspectionStartSchema } from "./zod/inspectionStartSchema.js";
@@ -22617,6 +22634,17 @@ export {
   inspectionsGetInspectionStatus422Schema,
 } from "./zod/inspectionsGetInspectionSchema.js";
 export {
+  inspectionsGetMeErrorSchema,
+  inspectionsGetMeHeadersSchema,
+  inspectionsGetMeHeaderXBarrelsOrganisationSchema,
+  inspectionsGetMeResponseSchema,
+  inspectionsGetMeStatus200Schema,
+  inspectionsGetMeStatus400Schema,
+  inspectionsGetMeStatus401Schema,
+  inspectionsGetMeStatus403Schema,
+  inspectionsGetMeStatus422Schema,
+} from "./zod/inspectionsGetMeSchema.js";
+export {
   inspectionsGetTemplateErrorSchema,
   inspectionsGetTemplateHeadersSchema,
   inspectionsGetTemplateHeaderXBarrelsOrganisationSchema,
@@ -22645,6 +22673,7 @@ export {
   inspectionsListFindingsErrorSchema,
   inspectionsListFindingsHeadersSchema,
   inspectionsListFindingsHeaderXBarrelsOrganisationSchema,
+  inspectionsListFindingsQueryAwaitingCheckSchema,
   inspectionsListFindingsQueryOpenOnlySchema,
   inspectionsListFindingsQueryPageSchema,
   inspectionsListFindingsQuerySchema,
@@ -22696,6 +22725,17 @@ export {
   inspectionsListOccurrencesStatus403Schema,
   inspectionsListOccurrencesStatus422Schema,
 } from "./zod/inspectionsListOccurrencesSchema.js";
+export {
+  inspectionsListPlacesErrorSchema,
+  inspectionsListPlacesHeadersSchema,
+  inspectionsListPlacesHeaderXBarrelsOrganisationSchema,
+  inspectionsListPlacesResponseSchema,
+  inspectionsListPlacesStatus200Schema,
+  inspectionsListPlacesStatus400Schema,
+  inspectionsListPlacesStatus401Schema,
+  inspectionsListPlacesStatus403Schema,
+  inspectionsListPlacesStatus422Schema,
+} from "./zod/inspectionsListPlacesSchema.js";
 export {
   inspectionsListPlansErrorSchema,
   inspectionsListPlansHeadersSchema,
@@ -25962,6 +26002,7 @@ export { photoLinkSchema } from "./zod/photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./zod/photoUploadSetupSchema.js";
 export { pictureItemPublicSchema } from "./zod/pictureItemPublicSchema.js";
 export { pictureSectionSchema } from "./zod/pictureSectionSchema.js";
+export { placeListSchema } from "./zod/placeListSchema.js";
 export { placeSearchSchema } from "./zod/placeSearchSchema.js";
 export { plainSummarySchema } from "./zod/plainSummarySchema.js";
 export { planCreateSchema } from "./zod/planCreateSchema.js";

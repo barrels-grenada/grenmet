@@ -355,7 +355,7 @@ def answer_public(
             **{
                 name: getattr(row, name)
                 for name in AnswerPublic.model_fields
-                if name != "replaced"
+                if name not in ("replaced", "answered_by_name")
             },
             **({} if words else _WORDS),
             "replaced": replaced,
@@ -746,7 +746,11 @@ async def add_correction(
 
 
 def correction_public(row: Correction, *, words: bool = True) -> CorrectionPublic:
-    values = {name: getattr(row, name) for name in CorrectionPublic.model_fields}
+    values = {
+        name: getattr(row, name)
+        for name in CorrectionPublic.model_fields
+        if name != "created_by_name"
+    }
     return CorrectionPublic.model_validate(values if words else {**values, "text": ""})
 
 
@@ -782,7 +786,15 @@ def public(
     result = None
     if inspection.passed is not None:
         result = AnswerResult.PASS if inspection.passed else AnswerResult.FAIL
-    computed = {"subject", "result", "template_name", "version", "received_late"}
+    computed = {
+        "subject",
+        "result",
+        "template_name",
+        "version",
+        "received_late",
+        "started_by_name",
+        "finished_by_name",
+    }
     return InspectionPublic.model_validate(
         {
             **{

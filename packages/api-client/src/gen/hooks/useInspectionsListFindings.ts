@@ -26,6 +26,7 @@ type InspectionsListFindingsOptions = {
     status?: FindingStatus | null;
     severity?: Severity | null;
     open_only?: boolean;
+    awaiting_check?: boolean;
     page?: number;
     size?: number;
   };
@@ -82,7 +83,7 @@ export function inspectionsListFindingsQueryOptions(
 
 /**
  * `GET /api/v1/inspections/org/findings`
- * @description Worst first, then oldest; with unsolved counts by severity.
+ * @description Worst first, then oldest; with unsolved counts by severity. `awaiting_check` keeps those whose repair is reported done.
  * @summary List findings
  */
 export function useInspectionsListFindings<

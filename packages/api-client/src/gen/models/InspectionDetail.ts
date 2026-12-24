@@ -28,12 +28,14 @@ export type InspectionDetail = {
    * Format: `uuid`
    */
   started_by: string;
+  started_by_name?: string | null;
   /**
    * Format: `date-time`
    */
   started_at: string;
   client_started_at: string | null;
   finished_by: string | null;
+  finished_by_name?: string | null;
   finished_at: string | null;
   signature_name: string | null;
   result: AnswerResult | null;

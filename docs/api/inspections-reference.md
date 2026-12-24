@@ -16,12 +16,13 @@ Keys start with `inspections.`. Roles: I inspector, S supervisor, V viewer.
 
 | Route | Key | Roles |
 | --- | --- | --- |
+| `GET /me` | any key of this product | I S V |
 | `GET /templates`, `GET /templates/{id}` | `templates.read` | I S V |
 | `POST /templates`, `POST /templates/starters/daily-airfield`, `PUT /templates/{id}/draft` | `templates.write` | S |
 | `POST /templates/{id}/publish` | `templates.publish` | S |
 | `GET /plans` | `plans.read` | I S V |
 | `POST /plans`, `PATCH /plans/{id}` | `plans.write` | S |
-| `GET /today`, `GET /occurrences`, `GET /inspections`, `GET /inspections/{id}` | `inspections.read` | I S V |
+| `GET /today`, `GET /places`, `GET /occurrences`, `GET /inspections`, `GET /inspections/{id}` | `inspections.read` | I S V |
 | `POST /inspections`, `POST /inspections/{id}/answers`, `PUT /inspections/{id}/paused` | `inspections.write` | I S |
 | `POST /inspections/{id}/finish` | `inspections.finish` | I S |
 | `POST /inspections/{id}/corrections` | `inspections.correct` | S |
@@ -49,6 +50,9 @@ times already missed stay missed.
 
 ## For the screens
 
+- **Who and what.** `GET /me` is `{user_id, can}` with the keys held here. Beside
+  every account id stands its name (`started_by_name`, `raised_by_name`, ...), null
+  when the account has none to show. `GET /places` lists places to suggest.
 - **Templates.** A criterion has `kind` `pass_fail`, `number` (`min_value`,
   `max_value`, `unit`), `text` or `choice` (`choices: [{value, fails}]`);
   `required`; `require_photo` and `require_note` (`never`, `on_fail`, `always`);
@@ -69,7 +73,7 @@ times already missed stay missed.
   `findings.read`. Location metadata is removed.
 - **Finish.** `{"signature_name": "..."}`. Failed criteria become open findings.
 - **Lists.** `/today` has `occurrences` and `ad_hoc`; `/occurrences?date_from&date_to&state`
-  (up to 62 days); `/findings?status&severity&open_only` (worst then oldest, with
+  (up to 62 days); `/findings?status&severity&open_only&awaiting_check` (worst then oldest, with
   `by_severity` of all unsolved); `/inspections?template_id&location&status`;
   `/results/by-criterion?template_id&date_from&date_to` (`month`,
   `criterion_key`, `answered`, `failed`).

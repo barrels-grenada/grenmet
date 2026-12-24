@@ -1,0 +1,174 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const request = vi.hoisted(() => vi.fn());
+const membershipFor = vi.hoisted(() => vi.fn());
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
+  const client = createFetch({
+    baseURL: "https://api.test",
+    transport: async ({ body, method, url }) =>
+      Response.json(
+        await request({
+          body: body === undefined ? undefined : JSON.parse(String(body)),
+          method,
+          path: new URL(url).pathname.replace("/api/v1", ""),
+        })
+      ),
+  });
+  const orgRequest: typeof actual.orgRequest = async (
+    _token,
+    _organisation,
+    _parser,
+    operation
+  ) => (await operation(client)) as never;
+  return { ...actual, orgRequest };
+});
+vi.mock("@/lib/actions", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/lib/actions")>("@/lib/actions");
+  return { ...actual, membershipFor };
+});
+
+import { createFetch } from "@barrelsgd/api-client";
+import { OpsApiError } from "@/lib/api";
+import { answerSchema } from "@/lib/inspections/answer";
+import { recordAnswer, startInspection } from "@/lib/inspections/data";
+import { startInspectionSchema } from "@/lib/inspections/inputs";
+import { INSPECTION_PAGE, inspectionFormPage } from "@/lib/inspections/pages";
+import { flashValue, noticeFromFlash } from "@/lib/notice";
+import { SAVED_ALREADY } from "@/lib/once";
+
+const KEY = "00000000-0000-4000-8000-0000000000aa";
+const TEMPLATE = "itp_0123456789abcdef";
+const start = (extra: object = {}) =>
+  startInspectionSchema.parse({
+    request: KEY,
+    template: `${TEMPLATE}.3`,
+    ...extra,
+  });
+
+beforeEach(() => {
+  request.mockReset();
+  membershipFor.mockResolvedValue({
+    organisation: { id: "org_1", name: "Example Airport" },
+  });
+});
+
+describe("starting an inspection", () => {
+  it("sends the version that was shown, under the form's own key", async () => {
+    request.mockResolvedValue({ id: "ins_1" });
+    const outcome = await startInspection(
+      "tok",
+      "gaa",
+      start({ due_at: "", location: " Apron ", plan_id: "" })
+    );
+    expect(request).toHaveBeenCalledWith({
+      body: {
+        client_key: KEY,
+        location: "Apron",
+        template_id: TEMPLATE,
+        template_version: 3,
+      },
+      method: "POST",
+      path: "/inspections/org/inspections",
+    });
+    expect(outcome).toMatchObject({ kind: "ok", to: "/gaa/inspections/ins_1" });
+  });
+
+  it("says so when somebody else started it first", async () => {
+    request.mockRejectedValue(new OpsApiError(409, ""));
+    await expect(startInspection("tok", "gaa", start())).resolves.toMatchObject(
+      { kind: "conflict" }
+    );
+  });
+
+  it("needs a checklist", () => {
+    expect(startInspectionSchema.safeParse({ request: KEY }).success).toBe(
+      false
+    );
+  });
+});
+
+describe("recording an answer", () => {
+  const ID = "ins_0123456789abcdef";
+  const at = "2026-12-24T10:00:00.000Z";
+  const lights = { key: "lights", kind: "pass_fail", label: "Edge lights" };
+  const record = (extra: object, key = "lights") =>
+    recordAnswer(
+      "tok",
+      "gaa",
+      ID,
+      answerSchema.parse({ at, criterion: key, request: KEY, ...extra })
+    );
+  function api(answer: () => unknown) {
+    request.mockImplementation(({ method }) =>
+      method === "GET"
+        ? { sections: [{ criteria: [lights], key: "s", title: "S" }] }
+        : answer()
+    );
+  }
+
+  it("sends the key and the time of the press", async () => {
+    api(() => ({ replaced: false }));
+    await expect(record({ answer: "pass" })).resolves.toMatchObject({
+      kind: "ok",
+    });
+    expect(request).toHaveBeenLastCalledWith({
+      body: {
+        client_key: KEY,
+        client_time: at,
+        criterion_key: "lights",
+        result: "pass",
+      },
+      method: "POST",
+      path: `/inspections/org/inspections/${ID}/answers`,
+    });
+  });
+
+  it("does not claim an answer counts when a later one does", async () => {
+    api(() => ({ replaced: true }));
+    await expect(record({ answer: "pass" })).resolves.toMatchObject({
+      kind: "conflict",
+    });
+  });
+
+  it("says that it was saved when the key comes with other words", async () => {
+    api(() => {
+      throw new OpsApiError(409, "This client_key sent a different answer");
+    });
+    await expect(record({ answer: "pass" })).resolves.toEqual({
+      kind: "conflict",
+      message: SAVED_ALREADY,
+    });
+  });
+
+  it("writes nothing without a reason or for a point that is not there", async () => {
+    api(() => ({ replaced: false }));
+    await expect(record({ answer: "not_checked" })).resolves.toMatchObject({
+      kind: "failed",
+    });
+    await expect(record({ answer: "pass" }, "other")).resolves.toMatchObject({
+      kind: "failed",
+    });
+    expect(request.mock.calls.map(([call]) => call.method)).toEqual([
+      "GET",
+      "GET",
+    ]);
+  });
+});
+
+describe("the pages of a form", () => {
+  it("are known for a notice and for sign-in", () => {
+    expect(inspectionFormPage("gaa", "inspections")).toBe("/gaa/inspections");
+    expect(inspectionFormPage("gaa", "inspections/ins_1/answer")).toBe(
+      "/gaa/inspections/ins_1"
+    );
+    expect(inspectionFormPage("gaa", "other")).toBeNull();
+    expect(INSPECTION_PAGE.test("/gaa/inspections/ins_1")).toBe(true);
+    expect(INSPECTION_PAGE.test("/gaa/inspections/ins_1/x")).toBe(false);
+    expect(noticeFromFlash(flashValue("ok", "inspection-start"))).toMatchObject(
+      { good: true }
+    );
+  });
+});

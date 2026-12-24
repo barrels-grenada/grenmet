@@ -9,8 +9,10 @@ export type Occurrence = {
   plan_id: string;
   name: string;
   template_id: string;
+  template_name: string;
   location: string | null;
   assignee_user_id: string | null;
+  assignee_name?: string | null;
   /**
    * Format: `date-time`
    */

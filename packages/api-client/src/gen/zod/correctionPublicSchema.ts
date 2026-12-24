@@ -26,6 +26,10 @@ export const correctionPublicSchema = z.object({
    */
   created_by: z.uuid(),
   /**
+   * Created By Name
+   */
+  created_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Created At
    */
   created_at: z.iso.datetime(),

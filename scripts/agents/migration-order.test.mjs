@@ -24,6 +24,10 @@ const API = "apps/api/fastapi";
 const MAIN = `${API}/alembic/versions`;
 const BUS = `${API}/src/transport/migrations/versions`;
 const CHANGES_LANDED = /already in dev, and this branch changes it/u;
+const REMOVED = /this branch removes .*b1\.py, which dev has; put it back/u;
+const KEEP_LOWER = /join lower and keep its copy/u;
+const SETTLE = /b1\.py says something else in lower/u;
+const TWINS = /two\.py and .*b1\.py are both step b1/u;
 const SAME_ID = /different steps with the same id b2/u;
 const KEEP_COPY = /also in one with another parent or name; join one/u;
 const TWO_HEADS = /branch itself has 2 heads: b1, b2/u;
@@ -133,6 +137,65 @@ test("a step that landed is never the one to change", (t) => {
   assert.match(row.problems[0], CHANGES_LANDED);
 });
 
+test("a branch that removes a landed step stops, also when it adds one", (t) => {
+  const { branch, commit, git, rows } = fixture(t);
+  commit("more", { ...main("b1", "a"), ...main("c1", "b1") });
+  branch("cuts", "dev", main("d1", "c1"));
+  git("rm", "-q", `${MAIN}/b1.py`);
+  git("commit", "-q", "-m", "cut");
+  assert.match(rows(["cuts"])[0].problems[0], REMOVED);
+});
+
+test("a step of the branch before this one can still move", (t) => {
+  const { branch, commit, git, rows } = fixture(t);
+  commit("more", main("a2", "a"));
+  branch("lower", "dev~1", main("b1", "a"));
+  branch("upper", "lower", main("b2", "b1"));
+  git("switch", "-q", "lower");
+  commit("moves", main("b1", "a2"));
+  git("switch", "-q", "upper");
+  commit("also", {
+    [`${MAIN}/b1.py`]: `${step("b1", "a")}`.replace(
+      "Revises: a",
+      "Revises: a now"
+    ),
+  });
+  const [, upper] = rows(["lower", "upper"]);
+  assert.equal(upper.state, "STOP");
+  assert.match(upper.problems[0], SETTLE);
+  commit("only the parent", main("b1", "z"));
+  const [, moved] = rows(["lower", "upper"]);
+  assert.equal(moved.state, "CHANGE");
+  assert.match(moved.notes[0], KEEP_LOWER);
+});
+
+test("two files with one id stop their own branch only", (t) => {
+  const { branch, git, root, rows } = fixture(t);
+  branch("both", "dev", {
+    ...main("b1", "a"),
+    [`${MAIN}/two.py`]: step("b1", "a"),
+  });
+  branch("fine", "dev", main("c1", "a"));
+  const [both, fine] = rows(["both", "fine"]);
+  assert.match(both.problems[0], TWINS);
+  assert.equal(fine.state, "OK");
+  git("update-ref", "refs/remotes/origin/both", "both");
+  const [database] = waiting({ base: "dev", cwd: root, fetch: false });
+  assert.equal(database.steps.length, 2);
+});
+
+test("the docstring keeps what follows the parent", (t) => {
+  const { branch, git, read, root } = fixture(t);
+  branch("one", "dev", main("b1", "a"));
+  const file = `${MAIN}/c1.py`;
+  const odd = (down) =>
+    `"""c1\n\nRevises: ${down}"""\nrevision = "c1"\ndown_revision = "${down}"\n`;
+  branch("two", "dev", { [file]: odd("a") });
+  git("merge", "-q", "--no-edit", "one");
+  fix({ base: "one", cwd: root, fetch: false });
+  assert.equal(read(file), odd("b1"));
+});
+
 test("a branch that is only behind is not blamed", (t) => {
   const { branch, commit, git, rows } = fixture(t);
   branch("lower", "dev", main("b1", "a"));
@@ -222,23 +285,24 @@ test("--fix changes the two parent lines and nothing else", (t) => {
   });
   const [, row] = rows(["one", "two"]);
   assert.deepEqual(row.changes[0].pinned, [pin]);
-  assert.throws(() => fix({ base: "one", cwd: root }), JOIN_ONE);
+  assert.throws(() => fix({ fetch: false, base: "one", cwd: root }), JOIN_ONE);
   git("merge", "-q", "--no-edit", "one");
-  const edits = fix({ base: "one", cwd: root });
+  const edits = fix({ fetch: false, base: "one", cwd: root });
   assert.deepEqual(
     edits.map(({ pinned, rev, to }) => [rev, to, pinned]),
     [["c1", "b1", [pin]]]
   );
   assert.equal(read(`${MAIN}/c1.py`), step("c1", "b1", "x = 'a'\n"));
   assert.equal(git("status", "--porcelain"), `M ${MAIN}/c1.py`);
-  assert.deepEqual(fix({ base: "one", cwd: root }), []);
+  assert.deepEqual(fix({ fetch: false, base: "one", cwd: root }), []);
 });
 
 test("--fix refuses before it writes anything", (t) => {
   const { branch, commit, git, root, write } = fixture(t);
   branch("lower", "dev", main("l1", "a"));
   branch("upper", "lower", main("u1", "a"));
-  const run = (options) => () => fix({ base: "dev", cwd: root, ...options });
+  const run = (options) => () =>
+    fix({ fetch: false, base: "dev", cwd: root, ...options });
   write(main("a", null, "changed = True\n"));
   assert.throws(run(), NEVER_CHANGED);
   git("checkout", "-q", "--", ".");
@@ -257,7 +321,7 @@ test("--fix --onto follows the branch that lands just before", (t) => {
   const { branch, root } = fixture(t);
   branch("lower", "dev", main("l1", "a"));
   branch("upper", "lower", main("u1", "a"));
-  const edits = fix({ base: "dev", cwd: root, onto: "lower" });
+  const edits = fix({ fetch: false, base: "dev", cwd: root, onto: "lower" });
   assert.deepEqual(moves([{ changes: edits }]), ["u1>l1"]);
 });
 

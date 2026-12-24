@@ -45,7 +45,7 @@ const TREE_LINE = /^\d+ blob (?<blob>[0-9a-f]+)\t(?<file>.+)$/u;
 const NOT_WORK =
   /^origin(?:$|\/(?:HEAD|dev|staging|main)$|\/gh-readonly-queue\/)/u;
 const DOWN_LINE = /^(?<lead>down_revision[^=\n]*=[ \t]*)["'][^"'\n]+["']/mu;
-const REVISES_LINE = /^(?<lead>Revises:[ \t]*)\S.*$/mu;
+const REVISES_LINE = /^(?<lead>Revises:[ \t]*)[^\s"',]+/mu;
 
 function git(cwd, args, input) {
   const r = spawnSync("git", args, {
@@ -102,6 +102,10 @@ function reader(cwd) {
   };
 }
 
+// Files whose id another file of the same branch already has, per Map of steps.
+const twins = new WeakMap();
+const twinsOf = (steps) => twins.get(steps) ?? [];
+
 /** Map of versions directory to a Map of step id to step. */
 function chains(files) {
   const found = new Map();
@@ -110,11 +114,8 @@ function chains(files) {
     const dir = dirname(step.file);
     if (!found.has(dir)) found.set(dir, new Map());
     const steps = found.get(dir);
-    if (steps.has(step.rev))
-      throw new Error(
-        `${step.file} and ${steps.get(step.rev).file} are both step ${step.rev}`
-      );
-    steps.set(step.rev, step);
+    if (steps.has(step.rev)) twins.set(steps, [...twinsOf(steps), step]);
+    else steps.set(step.rev, step);
   }
   return found;
 }
@@ -151,6 +152,10 @@ const withoutParent = (step) =>
 export function planSteps(landed, mine) {
   const fresh = new Set([...mine.keys()].filter((rev) => !landed.has(rev)));
   const plan = { changes: [], notes: [], problems: [], steps: [] };
+  for (const { file, rev } of twinsOf(mine))
+    plan.problems.push(
+      `${file} and ${mine.get(rev).file} are both step ${rev}`
+    );
   if (fresh.size === 0) return plan;
   const landedHeads = headsOf(landed);
   if (landedHeads.length > 1) {
@@ -199,12 +204,18 @@ export function planSteps(landed, mine) {
 }
 
 /**
- * Steps both sides have with a different text. The branch may just be behind; it
- * must not have changed a landed step, and two steps must not share one id.
+ * Landed steps the branch has with another text, or no longer has. It may just be
+ * behind; it must not have changed or removed them, and two steps must not share one
+ * id. `fixed` is the base: what it holds never changes, a branch before this one can.
  */
-function compareShared({ bases, landed, mine }) {
+function compareShared({ bases, fixed, landed, mine }) {
   const problems = [];
   const notes = [];
+  for (const [rev, { file, from }] of landed)
+    if (!mine.has(rev) && bases(from).some((steps) => steps.has(rev)))
+      problems.push(
+        `this branch removes ${file}, which ${from.label} has; put it back`
+      );
   for (const [rev, step] of mine) {
     const there = landed.get(rev);
     if (!there || (there.text === step.text && there.file === step.file))
@@ -213,13 +224,18 @@ function compareShared({ bases, landed, mine }) {
     const same = (a, b) => a?.text === b.text && a.file === b.file;
     if (before.some((old) => same(old, step))) continue;
     const { label } = there.from;
-    if (before.some(Boolean))
+    const known = before.some(Boolean);
+    if (known && there.from === fixed)
       problems.push(
         `${step.file} is already in ${label}, and this branch changes it; add a new step instead`
       );
     else if (withoutParent(step) === withoutParent(there))
       notes.push(
         `${step.file} is also in ${label} with another parent or name; join ${label} and keep its copy`
+      );
+    else if (known)
+      problems.push(
+        `${step.file} says something else in ${label}; settle which text is right before either lands`
       );
     else
       problems.push(
@@ -250,7 +266,7 @@ export function plan({
   names,
 }) {
   const read = reader(cwd);
-  const start = resolve(cwd, base, false);
+  const start = resolve(cwd, base, fetch);
   const landed = new Map();
   const land = (dir, steps, from) => {
     if (!landed.has(dir)) landed.set(dir, new Map());
@@ -260,17 +276,29 @@ export function plan({
   const databases = new Map();
   for (const name of names) {
     const item = resolve(cwd, name, fetch);
-    for (const [dir, mine] of read(item.sha)) {
+    const basesOf = new Map();
+    const bases = (from) => {
+      if (!basesOf.has(from.sha))
+        basesOf.set(
+          from.sha,
+          lines(must(cwd, ["merge-base", "--all", from.sha, item.sha]))
+        );
+      return basesOf.get(from.sha).map((sha) => read(sha));
+    };
+    const chain = read(item.sha);
+    for (const dir of new Set([...landed.keys(), ...chain.keys()])) {
+      const mine = chain.get(dir) ?? new Map();
       if (!landed.has(dir)) landed.set(dir, new Map());
       const there = landed.get(dir);
       if (!databases.has(dir))
         databases.set(dir, { dir, rows: [], start: headsOf(there) });
-      const bases = (from) =>
-        lines(must(cwd, ["merge-base", "--all", from.sha, item.sha])).map(
-          (sha) => read(sha).get(dir) ?? new Map()
-        );
       const row = planSteps(there, mine);
-      const shared = compareShared({ bases, landed: there, mine });
+      const shared = compareShared({
+        bases: (from) => bases(from).map((dirs) => dirs.get(dir) ?? new Map()),
+        fixed: start,
+        landed: there,
+        mine,
+      });
       row.notes.push(...shared.notes);
       row.problems.push(...shared.problems);
       for (const change of row.changes)
@@ -318,23 +346,26 @@ export function waiting({
   base = "origin/dev",
   cwd = process.cwd(),
   days = DAYS,
+  fetch = true,
   now = Date.now(),
 }) {
   const read = reader(cwd);
-  const there = read(resolve(cwd, base, false).sha);
+  const { sha: start } = resolve(cwd, base, fetch);
+  const there = read(start);
   const databases = new Map();
-  for (const { ref, sha } of recentRefs(cwd, { base, days, now }))
+  for (const { ref, sha } of recentRefs(cwd, { base: start, days, now }))
     for (const [dir, steps] of read(sha)) {
       const landed = there.get(dir) ?? new Map();
       const fresh = headsOf(steps)
         .flatMap((head) => inOrder(steps, head))
-        .filter((rev) => !landed.has(rev));
+        .filter((rev) => !landed.has(rev))
+        .map((rev) => steps.get(rev))
+        .concat(twinsOf(steps));
       if (fresh.length === 0) continue;
       if (!databases.has(dir))
         databases.set(dir, { dir, start: headsOf(landed), steps: new Map() });
       const known = databases.get(dir).steps;
-      for (const rev of fresh) {
-        const { down, file } = steps.get(rev);
+      for (const { down, file, rev } of fresh) {
         const key = `${file} ${rev} ${down.join(",")}`;
         if (!known.has(key))
           known.set(key, { branches: new Set(), down, file, rev });
@@ -408,11 +439,16 @@ function requireJoined(here, landed, label) {
 }
 
 /** Repairs the checked-out branch. Everything is worked out before a file is written. */
-export function fix({ base = "origin/dev", cwd = process.cwd(), onto = base }) {
+export function fix({
+  base = "origin/dev",
+  cwd = process.cwd(),
+  fetch = true,
+  onto = base,
+}) {
   const root = text(must(cwd, ["rev-parse", "--show-toplevel"]));
   const read = reader(root);
-  const landed = read(resolve(root, base, false).sha);
-  const before = read(resolve(root, onto, false).sha);
+  const landed = read(resolve(root, base, fetch).sha);
+  const before = read(resolve(root, onto, fetch).sha);
   const here = stepsHere(root);
   requireJoined(here, landed, base);
   requireJoined(here, before, onto);

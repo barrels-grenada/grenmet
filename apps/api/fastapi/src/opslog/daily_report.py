@@ -767,6 +767,25 @@ async def _airports(session: AsyncSession, organisation_id: str) -> list[str | N
     return sorted(found, key=lambda airport: (airport is None, airport or ""))
 
 
+async def _past_airports(
+    session: AsyncSession, organisation_id: str, current: Collection[str | None]
+) -> list[str | None]:
+    """The airports only archived logs and projects name. Their earlier days can still
+    be reported, but no new day waits for a report of them."""
+    logs = await session.scalars(
+        select(OpsLog.airport)
+        .where(OpsLog.organisation_id == organisation_id)
+        .distinct()
+    )
+    named = await session.scalars(
+        select(OpsLogProject.airport)
+        .where(OpsLogProject.organisation_id == organisation_id)
+        .distinct()
+    )
+    past = {*logs, *named}.difference(current)
+    return sorted(past, key=lambda airport: (airport is None, airport or ""))
+
+
 async def list_reports(
     session: AsyncSession,
     *,
@@ -792,9 +811,11 @@ async def list_reports(
     ).all()
     page = rows[:limit]
     versions = await _versions(session, [r.id for r in page])
+    airports = await _airports(session, organisation_id)
     return OpsLogReportList(
         data=[_summary(r, versions.get(r.id, [])) for r in page],
-        airports=await _airports(session, organisation_id),
+        airports=airports,
+        past_airports=await _past_airports(session, organisation_id, airports),
         today=local_today(),
         skip=skip,
         limit=limit,
@@ -1006,7 +1027,10 @@ async def create_report(
         raise AppValidationError("The day has not begun yet")
     if day < EARLIEST_DAY:
         raise AppValidationError(f"The earliest day is {EARLIEST_DAY:%d %B %Y}")
-    if airport not in await _airports(session, organisation_id):
+    current = await _airports(session, organisation_id)
+    if airport not in current and airport not in await _past_airports(
+        session, organisation_id, current
+    ):
         raise AppValidationError("No log, project or record is set to this airport")
     same_day = select(OpsLogDailyReport).where(
         OpsLogDailyReport.organisation_id == organisation_id,

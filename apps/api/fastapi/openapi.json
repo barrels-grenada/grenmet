@@ -99386,7 +99386,7 @@
           "opslog"
         ],
         "summary": "Add a project to the report",
-        "description": "It appears in every daily report from now on until it is archived.",
+        "description": "It appears in the daily reports of its airport from now on until it is archived.",
         "operationId": "opslogCreateProject",
         "security": [
           {
@@ -178522,6 +178522,20 @@
             "type": "array",
             "title": "Airports"
           },
+          "past_airports": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Past Airports"
+          },
           "today": {
             "type": "string",
             "format": "date",
@@ -178544,6 +178558,7 @@
         "required": [
           "data",
           "airports",
+          "past_airports",
           "today",
           "skip",
           "limit",

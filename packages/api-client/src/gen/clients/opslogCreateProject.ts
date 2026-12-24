@@ -27,7 +27,7 @@ type OpslogCreateProjectResponses = {
 
 /**
  * `POST /api/v1/opslog/org/projects`
- * @description It appears in every daily report from now on until it is archived.
+ * @description It appears in the daily reports of its airport from now on until it is archived.
  * @summary Add a project to the report
  */
 export function opslogCreateProject<ThrowOnError extends boolean = true>(

@@ -4218,6 +4218,8 @@ Same organisation header and `opslog` entitlement; one key for each step. Bundle
   record it is about. `gaps` says in words what a part leaves out. The draft's
   `cannot_send`, and a 403 on submit, name who can send when the sender may not read a
   part the last version holds. Days before 2000 are 422.
+  `past_airports` of the list names those of archived logs and projects only: a POST for
+  an earlier day takes them too.
   The draft's `seen_key` stands for the gathered parts; sent back on submit (optional, a
   form always sends it) it answers 409 when they changed since. A 409 also says when a
   log was set to another airport after the last version, which a new one would lose.

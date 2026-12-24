@@ -882,3 +882,24 @@ async def test_a_log_keeps_the_airport_it_was_reported_for(
         url, headers=owner, json={"airport": "TGPY", "name": "Tower log"}
     )
     assert (renamed.status_code, renamed.json()["airport"]) == (200, "TGPY")
+
+
+async def test_the_days_of_an_archived_log_can_still_be_reported(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    owner = world.h(world.owner)
+    old = await _log(async_client, world, airport="TGPZ", name="Old log")
+    await _entry(
+        async_client, world, old["id"], world.writer, text="Closed", occurred_at=NOON
+    )
+    await _log(async_client, world, airport="TGPY")
+    gone = await async_client.patch(
+        f"{API}/logs/{old['id']}", headers=owner, json={"archived": True}
+    )
+    assert gone.status_code == 200, gone.text
+    listed = (await async_client.get(REPORTS, headers=owner)).json()
+    assert (listed["airports"], listed["past_airports"]) == (["TGPY"], ["TGPZ"])
+    assert _texts(await _start(async_client, world, airport="TGPZ"), "log") == [
+        "Closed"
+    ]

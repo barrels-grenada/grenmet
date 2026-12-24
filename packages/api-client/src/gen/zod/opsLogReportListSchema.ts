@@ -20,6 +20,10 @@ export const opsLogReportListSchema = z.object({
    */
   airports: z.array(z.union([z.string(), z.null().nullable()])),
   /**
+   * Past Airports
+   */
+  past_airports: z.array(z.union([z.string(), z.null().nullable()])),
+  /**
    * Today
    */
   today: z.iso.date(),

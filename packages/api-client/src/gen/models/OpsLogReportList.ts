@@ -11,6 +11,7 @@ import type { OpsLogReportSummary } from "./OpsLogReportSummary.js";
 export type OpsLogReportList = {
   data: OpsLogReportSummary[];
   airports: (string | null)[];
+  past_airports: (string | null)[];
   /**
    * Format: `date`
    */

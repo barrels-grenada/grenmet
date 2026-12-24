@@ -282,6 +282,8 @@ class OpsLogReportList(BaseModel):
     data: list[OpsLogReportSummary]
     #: The airports named on logs and projects; null stands for "none named".
     airports: list[str | None]
+    #: Named only on archived ones: earlier days can still be reported.
+    past_airports: list[str | None]
     #: Today in Grenada.
     today: date
     skip: int

@@ -10,8 +10,8 @@ from src.integration_events import IntegrationEvent
 from src.organisations import entitlements, service
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
+from src.workorders.messages import WorkOrderChanged, WorkOrderCompletion
 
-from . import senders
 from .support import World, phone
 
 
@@ -24,12 +24,17 @@ async def reply(
     org: str | None = None,
     repaired_by: UUID | None = None,
 ) -> None:
-    data = senders.OrderChanged(
+    now = utc_now()
+    data = WorkOrderChanged(
         organisation_id=w.org,
         repaired_by=repaired_by,
+        repaired_at=now if repaired_by else None,
+        completions=[WorkOrderCompletion(by=repaired_by, at=now)]
+        if repaired_by and status == "done"
+        else [],
         source_kind=kind,
-        source_id=UUID(row["id"]),
-        request_id=UUID(row["request_id"]),
+        source_id=row["id"],
+        request_id=row["request_id"],
         order_id=None if status == "refused" else "wo_1",
         order_number=None if status == "refused" else "WO-2026-0001",
         version=version,
@@ -104,7 +109,7 @@ async def test_requests_refusal_and_stale_events(
     assert refused["work_order_status"] == "refused"
     current = await w.call(order, {})
     assert current["request_id"] != safety_row["request_id"]
-    await reply(w, current, 2, "finished")
+    await reply(w, current, 2, "done")
     await reply(w, current, 1, "open")
     await reply(w, current, 2, "open")
     await reply(w, safety_row, None, "refused")
@@ -112,7 +117,7 @@ async def test_requests_refusal_and_stale_events(
     await reply(w, current, 7, "open", kind="other")
     await reply(w, current, 8, "open", org="other")
     row = (await w.call("/defects?safety=true"))["data"][0]
-    assert row["work_order_status"] == "finished"
+    assert row["work_order_status"] == "done"
     assert row["status"] == "open"
     assert (await w.call(path))["status"] == "blocked"
     queued = (
@@ -142,7 +147,7 @@ async def test_cancelled_retry_and_external_repairer(
     await reply(w, first, 1, "cancelled")
     current = await w.call(route + "/work-order", {})
     assert current["request_id"] != first["request_id"]
-    await reply(w, current, 2, "finished", repaired_by=w.owner.id)
+    await reply(w, current, 2, "done", repaired_by=w.owner.id)
     row = (await w.call("/defects"))["data"][0]
     assert row["work_order_repaired_by"] == str(w.owner.id)
     await w.grant(w.driver, "workshop")

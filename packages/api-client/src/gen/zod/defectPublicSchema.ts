@@ -91,4 +91,8 @@ export const defectPublicSchema = z.object({
    * Work Order Repaired By
    */
   work_order_repaired_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Work Order Repaired At
+   */
+  work_order_repaired_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

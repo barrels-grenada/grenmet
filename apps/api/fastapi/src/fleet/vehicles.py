@@ -14,7 +14,7 @@ from src.pagination import PaginatedResponse, PaginationParams
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from . import notifications, service, transitions
+from . import notifications, service, transitions, work_orders
 from . import schemas as s
 from .models import Defect, Vehicle, VehicleCheck, VehicleEvent
 from .transitions import Conflict
@@ -261,6 +261,18 @@ async def move(
             # records the repair here, or arrive later as a separate update.
             # Everybody it named counts, also before the work was sent back.
             since = vehicle.released_at
+            # While work on a repaired fault goes on elsewhere, or the news of it is
+            # still on its way, nobody knows yet who has to stay away from release.
+            unsettled = defects.where(
+                Defect.repaired_at.is_not(None),
+                Defect.work_order_status.not_in(work_orders.SETTLED),
+            )
+            if since is not None:
+                unsettled = unsettled.where(Defect.repaired_at > since)
+            if await session.scalar(unsettled.limit(1)):
+                raise Conflict(
+                    "The work order of a repaired fault is not finished yet. Complete or cancel it in Work orders, then release the vehicle."
+                )
             named = Defect.work_order_repairs.contains([{"by": str(actor)}])
             repaired = or_(Defect.repaired_by == actor, named)
             if since is not None:

@@ -149,7 +149,9 @@ Post to `block` or
 the first blocking event and stays the same through further faults. A stale ID
 returns 409. All safety defects must be repaired. Anyone who recorded a repair
 of any defect since the last release, or was named as a repairer on its work
-order, must leave release to someone else.
+order, must leave release to someone else. While the work order of a fault repaired
+since the last release is not finished, or the news of it still waits, nobody can
+release the vehicle (409): complete or cancel the order first.
 
 ## Defects and messages
 
@@ -169,9 +171,9 @@ Replies must match the current request and advance its version. A refusal has
 no order or version and answers only a pending request. Finishing an
 order leaves the defect and vehicle for their own decisions.
 
-The readers for `tenancies.key_handed_out`, `tenancies.key_taken_back` and
-`workorders.order_changed` await their publishers' event declarations.
-Their registration lines are in `src/fleet/register.py`.
+An answer names everybody who completed the order and when
+(`work_order_repaired_by` and `work_order_repaired_at` show the present one), so the
+date is that of the work, in whatever order the messages arrive.
 
 ## Daily work
 

@@ -39,4 +39,5 @@ export type DefectPublic = {
   work_order_version: number | null;
   work_order_reason: string | null;
   work_order_repaired_by: string | null;
+  work_order_repaired_at: string | null;
 };

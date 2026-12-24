@@ -530,6 +530,8 @@ async def test_the_source_hears_a_refusal_when_the_product_is_off(
         "source_id": source_id,
         "request_id": None,
         "repaired_by": None,
+        "repaired_at": None,
+        "completions": [],
     }
     assert await heard() == [
         {
@@ -658,7 +660,20 @@ async def test_the_messages_of_inspections_and_ours_stay_the_same(
         assert set(said[status]) == set(example), status
         who = str(w.officer.id) if example["repaired_by"] else None
         assert said[status]["repaired_by"] == who, status
-        for field in set(example) - refs - {"repaired_by"}:
+        when = said[status]["repaired_at"]
+        assert (when is None) == (example["repaired_at"] is None), status
+        assert said[status]["completions"] == (
+            [{"by": who, "at": when}] if example["completions"] else []
+        )
+        for field in (
+            set(example)
+            - refs
+            - {
+                "repaired_by",
+                "repaired_at",
+                "completions",
+            }
+        ):
             assert said[status][field] == example[field], (status, field)
         for field in refs:
             assert (said[status][field] is None) == (example[field] is None), field

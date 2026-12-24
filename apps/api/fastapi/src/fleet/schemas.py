@@ -361,6 +361,7 @@ class DefectPublic(DefectReportPublic):
     work_order_version: int | None
     work_order_reason: str | None
     work_order_repaired_by: UUID | None
+    work_order_repaired_at: UtcDateTime | None
 
 
 class PlaceSearch(Input):

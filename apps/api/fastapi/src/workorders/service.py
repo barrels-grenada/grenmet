@@ -413,6 +413,11 @@ async def _announce(
             version=order.version,
             reason=order.cancel_reason,
             repaired_by=order.completed_by,
+            repaired_at=order.completed_at,
+            completions=[
+                messages.WorkOrderCompletion(by=done.by, at=done.at)
+                for done in await history.completions(session, order)
+            ],
         ),
         key=key if answering is None else f"{key}:{answering}",
     )

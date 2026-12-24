@@ -104,6 +104,8 @@ async def test_open_delivery_and_status_feedback(
         "order_number": order.number,
         "reason": None,
         "repaired_by": None,
+        "repaired_at": None,
+        "completions": [],
     }
     assert opened.payload["data"] == {**shared, "status": "open", "version": 1}
     assert event.payload["data"] == {**shared, "status": "assigned", "version": 2}

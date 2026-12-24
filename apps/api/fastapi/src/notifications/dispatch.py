@@ -23,12 +23,12 @@ from src import email_layout, operational_metrics, recipients
 from src.auth import apps, placeholders
 from src.auth.models import User
 from src.email_config import email_settings
-from src.outbox import Outbox, OutboxStatus
+from src.outbox import Outbox, OutboxStatus, retry_delay_seconds
 from src.subscriptions.constants import NEWSLETTER_TEMPLATE
 from src.utils.datetime import utc_now
-from src.utils.retry_state import backoff_seconds, is_exhausted
+from src.utils.retry_state import is_exhausted
 
-from . import events, service, transitions, usefulness
+from . import events, retry, service, transitions, usefulness
 from .config import notification_settings
 from .models import Notification, NotificationDelivery, OutboundEmail
 
@@ -36,9 +36,9 @@ logger = logging.getLogger(__name__)
 
 Sender = Callable[..., None]
 
-# Same backoff curve as the CAP outbox (src/cap/publish/dispatch.py).
-_RETRY_BASE_SECONDS = 10
-_RETRY_MAX_SECONDS = 3600
+# A run of the notification drain stops after this many failures in a row: the provider
+# is down, and the mails not tried stay due and spend no attempt.
+_STRIKES = 3
 
 _templates = Environment(
     loader=FileSystemLoader(
@@ -219,11 +219,15 @@ async def _settle_too_late[MailT: (OutboundEmail, NotificationDelivery)](
     logger.error(TOO_OLD_MESSAGE, len(rows), source, extra={"area": "email.gave_up"})
 
 
-def _next_try(attempts: int, max_attempts: int) -> datetime | None:
-    """When to try again after the ``attempts``-th failure; None when none is left."""
-    if is_exhausted(attempts, max_attempts):
+def _next_try(
+    row: OutboundEmail | NotificationDelivery, max_attempts: int
+) -> datetime | None:
+    """When to try a failed mail again; None when no attempt is left, or when it would
+    come too late to be useful."""
+    if is_exhausted(row.attempts, max_attempts):
         return None
-    return utc_now() + timedelta(seconds=_retry_delay_seconds(attempts))
+    moment = utc_now() + timedelta(seconds=_retry_delay_seconds(row.attempts))
+    return moment if moment < row.created_at + usefulness.DEFAULT else None
 
 
 def outbound_idempotency_key(row: OutboundEmail) -> str:
@@ -233,9 +237,7 @@ def outbound_idempotency_key(row: OutboundEmail) -> str:
 
 
 def _retry_delay_seconds(attempts: int) -> int:
-    return backoff_seconds(
-        attempts, base_seconds=_RETRY_BASE_SECONDS, max_seconds=_RETRY_MAX_SECONDS
-    )
+    return retry_delay_seconds(attempts, retry.ORDINARY.max_pause_seconds)
 
 
 def _origin(url: str) -> str:
@@ -345,7 +347,7 @@ async def _deliver(
                 exc, source=NOTIFICATION_DELIVERY, delivery_id=str(delivery.id)
             )
             return
-        retry_at = _next_try(delivery.attempts, max_attempts)
+        retry_at = _next_try(delivery, max_attempts)
         transitions.mark_failed(delivery, failure_reason(exc), retry_at=retry_at)
         if retry_at is None:
             _log_gave_up(
@@ -393,14 +395,18 @@ async def process_due_deliveries(
         # worker could then send twice.
         .with_for_update(skip_locked=True)
     )
-    handled = 0
+    handled = strikes = 0
     while handled < limit:
         delivery = await session.scalar(due)
         if delivery is None:
             break
         await _deliver(session, delivery, send, max_attempts=max_attempts)
+        waits = transitions.is_waiting(delivery)
         await session.commit()
         handled += 1
+        strikes = strikes + 1 if waits else 0
+        if strikes >= _STRIKES:
+            break
     if handled:
         logger.info("Processed notification emails", extra={"count": handled})
     return handled
@@ -637,7 +643,7 @@ async def _deliver_outbound(
             transitions.mark_failed(row, failure_reason(exc), retry_at=None)
             await _report_refused(exc, source=LEGACY_OUTBOUND, email_id=str(row.id))
             return
-        retry_at = _next_try(row.attempts, max_attempts)
+        retry_at = _next_try(row, max_attempts)
         transitions.mark_failed(row, failure_reason(exc), retry_at=retry_at)
         if retry_at is None:
             _log_gave_up(

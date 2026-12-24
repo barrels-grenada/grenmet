@@ -12,7 +12,8 @@ Delivery is at-least-once, one row per transaction: the handler's own writes and
 the row's ``done`` status commit together, so a handler that only writes to the
 main database runs exactly once. Handlers that touch anything else must be
 idempotent. A failure backs off 1 minute doubling to 1 hour and the row is
-``dead`` after ``MAX_ATTEMPTS`` failures. A short mail rate limit costs warning
+``dead`` after ``MAX_ATTEMPTS`` failures, unless the topic registers a rule of its own
+(``RetryPolicy``; mail does, ``notifications/retry.py``). A short mail rate limit costs warning
 mail no attempt for the first hour. Payloads may hold personal data: a
 finished (``done``) row's payload is cleared, ``src.worker.retention`` deletes
 done and dead rows after 30 days, and nothing here logs payloads.
@@ -71,9 +72,10 @@ _clock = time.monotonic
 # the jobs that queue the next warning keep a place.
 _MAX_LONG_RUNS = 2
 _long_runs: set[object] = set()
-# The sender shares its cooldown across runs. Repeated refusals also stop
-# this run from working through the rest of the mail queue.
-_RATE_LIMIT_STRIKES = 3
+# The sender shares its cooldown across runs. Repeated refusals, or a provider that
+# does not answer, also stop this run from working through the rest of the mail queue:
+# the mails not tried stay due and spend no attempt.
+_MAIL_STRIKES = 3
 # How long after it was queued a warning mail is retried free under a short rate
 # limit. Other mail never is: a sign-in or booking code must not arrive hours late.
 _WARNING_FREE_RETRY = timedelta(minutes=60)
@@ -148,10 +150,23 @@ class OutboxMessage:
     attempts: int
 
 
+@dataclass(frozen=True)
+class RetryPolicy:
+    """How long a failing message is tried. ``until``: no try is planned at or after it."""
+
+    max_attempts: int = MAX_ATTEMPTS
+    max_pause_seconds: int = _RETRY_MAX_SECONDS
+    until: datetime | None = None
+
+
 Handler = Callable[[AsyncSession, OutboxMessage], Awaitable[None]]
 DeadHandler = Callable[[AsyncSession, OutboxMessage, Exception], Awaitable[None]]
 
+#: The policy of one message, from the message and its rank (WARNING, ACCOUNT, ORDINARY).
+RetryRule = Callable[[OutboxMessage, int], RetryPolicy]
+
 _HANDLERS: dict[str, Handler] = {}
+_RETRY_RULES: dict[str, RetryRule] = {}
 _DEAD_HANDLERS: dict[str, DeadHandler] = {}
 _PRIORITIES: dict[str, sa.ColumnElement[int]] = {}
 
@@ -165,11 +180,14 @@ def handler(
     *,
     on_dead: DeadHandler | None = None,
     priority: sa.ColumnElement[int] | None = None,
+    retry: RetryRule | None = None,
 ) -> Callable[[Handler], Handler]:
     """Register the function that performs ``topic``'s side effect.
 
     ``priority`` is a SQL expression returning WARNING, ACCOUNT or ORDINARY
     for a due row of this topic. Unranked topics are ordinary.
+
+    ``retry`` replaces the default ``RetryPolicy``. It must not raise.
 
     ``on_dead`` runs in the transaction that marks a row ``dead`` (a read model
     can record the give-up there); if it raises, its writes are discarded and the
@@ -183,6 +201,8 @@ def handler(
             _DEAD_HANDLERS[topic] = on_dead
         if priority is not None:
             _PRIORITIES[topic] = priority
+        if retry is not None:
+            _RETRY_RULES[topic] = retry
         return function
 
     return register
@@ -192,10 +212,12 @@ def registered_topics() -> list[str]:
     return sorted(_HANDLERS)
 
 
-def retry_delay_seconds(attempts: int) -> int:
+def retry_delay_seconds(
+    attempts: int, max_pause_seconds: int = _RETRY_MAX_SECONDS
+) -> int:
     """Delay after the ``attempts``-th failure: 60 s, 120 s, ... capped at 1 h."""
     return backoff_seconds(
-        attempts, base_seconds=_RETRY_BASE_SECONDS, max_seconds=_RETRY_MAX_SECONDS
+        attempts, base_seconds=_RETRY_BASE_SECONDS, max_seconds=max_pause_seconds
     )
 
 
@@ -355,7 +377,7 @@ async def drain(
     queues: list[deque[_Candidate]] = [deque(), deque(), deque()]
     for row_id, topic, rank in candidates:
         queues[rank].append((row_id, topic))
-    rate_limited = 0
+    mail_strikes = 0
     finished = attempts = regular = 0
     run = object()
     try:
@@ -375,7 +397,7 @@ async def drain(
                 if not queues[WARNING]:
                     break
                 continue
-            if rate_limited >= _RATE_LIMIT_STRIKES and topic.startswith("email."):
+            if mail_strikes >= _MAIL_STRIKES and topic.startswith("email."):
                 continue
             row = await session.scalar(
                 select(Outbox)
@@ -421,16 +443,22 @@ async def drain(
                     exc,
                     now or utc_now(),
                     warning=rank == WARNING,
+                    policy=_retry_policy(message, rank),
                 )
-                if email_module.is_rate_limited(exc):
-                    rate_limited += 1
+                if email_module.is_provider_failure(exc):
+                    mail_strikes += 1
             else:
                 finished += 1
                 if email_module.send_counts["accepted"] > accepted:
-                    rate_limited = 0
+                    mail_strikes = 0
     finally:
         _long_runs.discard(run)
     return finished
+
+
+def _retry_policy(message: OutboxMessage, rank: int) -> RetryPolicy:
+    rule = _RETRY_RULES.get(message.topic)
+    return RetryPolicy() if rule is None else rule(message, rank)
 
 
 def _failure_log(error: Exception, **fields: Any) -> dict[str, Any]:
@@ -466,7 +494,9 @@ async def _record_failure(
     moment: datetime,
     *,
     warning: bool = False,
+    policy: RetryPolicy | None = None,
 ) -> None:
+    policy = policy or RetryPolicy()
     row = await session.scalar(
         select(Outbox)
         .where(Outbox.id == message.id, Outbox.status == OutboxStatus.PENDING.value)
@@ -485,9 +515,13 @@ async def _record_failure(
         dead = False
     else:
         row.attempts += 1
-        delay = timedelta(seconds=retry_delay_seconds(row.attempts))
-        dead = is_exhausted(row.attempts, MAX_ATTEMPTS) or isinstance(
-            error, TerminalFailure
+        delay = timedelta(
+            seconds=retry_delay_seconds(row.attempts, policy.max_pause_seconds)
+        )
+        dead = (
+            is_exhausted(row.attempts, policy.max_attempts)
+            or isinstance(error, TerminalFailure)
+            or (policy.until is not None and moment + delay >= policy.until)
         )
     # The exception type only: messages can quote the payload's personal data.
     row.last_error = type(error).__name__

@@ -688,6 +688,15 @@ def is_rate_limited(error: BaseException) -> bool:
     )
 
 
+def is_provider_failure(error: BaseException) -> bool:
+    """The provider did not take this mail for a reason that will meet the next one too:
+    it is down, asks us to slow down, or refuses our setup."""
+    return (
+        isinstance(error, ResendError)
+        and classify_send_failure(error) is not SendFailure.PERMANENT
+    )
+
+
 def is_short_rate_limit(error: BaseException) -> bool:
     """Too many requests a second: it clears by itself. A used-up daily or monthly
     quota does not, so it is not one of these."""

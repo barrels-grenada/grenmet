@@ -1,5 +1,5 @@
 """Outbox topics owned by notifications (ADR-0026). The outbox is the only email
-retry engine: 1 minute backoff doubling to 1 hour, ``dead`` after 5 failures.
+retry engine: growing pauses for about twelve hours (``retry``), then ``dead``.
 
 ``email.send`` carries the whole message (keys ``to_email``, ``subject``,
 ``transactional`` (bool; non-transactional mail skips suppressed addresses), and
@@ -33,7 +33,7 @@ from src.auth import account_notices, email_cards, email_change
 from src.subscriptions.constants import CONFIRMATION_TEMPLATE
 from src.utils.datetime import utc_now
 
-from . import dispatch, service, transitions, usefulness
+from . import dispatch, retry, service, transitions, usefulness
 from .models import OutboundEmail, OutboundEmailStatus
 
 EMAIL_SEND = "email.send"
@@ -192,6 +192,7 @@ async def _email_send_dead(
 @outbox.handler(
     EMAIL_SEND,
     on_dead=_email_send_dead,
+    retry=retry.rule,
     priority=sa.case(
         (outbox.Outbox.payload["template"].astext == "cap-alert", outbox.WARNING),
         (
@@ -244,7 +245,10 @@ async def _email_deliver_dead(
 
 
 @outbox.handler(
-    service.EMAIL_DELIVER, on_dead=_email_deliver_dead, priority=_delivery_priority()
+    service.EMAIL_DELIVER,
+    on_dead=_email_deliver_dead,
+    priority=_delivery_priority(),
+    retry=retry.rule,
 )
 async def deliver_email(session: AsyncSession, message: outbox.OutboxMessage) -> None:
     row = await _locked_row(session, message)

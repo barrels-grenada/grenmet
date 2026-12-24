@@ -257,7 +257,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NOTIFICATIONS_BATCH_SIZE` | api: notifications | no | no | `50` |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | api: notifications | no | no | `""` |
 | `NOTIFICATIONS_GMS_ORGANISATION_ID` | api: notifications | no | no | `"gaa"` |
-| `NOTIFICATIONS_MAX_ATTEMPTS` | api: notifications | no | no | `5` |
+| `NOTIFICATIONS_MAX_ATTEMPTS` | api: notifications | no | no | `11` |
 | `NOTIFICATIONS_WEB_BASE_URL` | api: notifications | no | no | `"http://localhost:3001"` |
 | `OPENSKY_API_URL` | api: flights | no | no | `"https://opensky-network.org/api"` |
 | `OPENSKY_CLIENT_ID` | api: flights | no | no | unset |

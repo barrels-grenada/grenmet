@@ -687,9 +687,9 @@ async def test_a_retried_notification_email_keeps_its_key_and_no_address(
 
 @pytest.mark.parametrize(
     ("attempts", "seconds"),
-    [(1, 10), (2, 20), (3, 40), (4, 80), (9, 2560), (10, 3600), (20, 3600)],
+    [(1, 60), (2, 120), (3, 240), (8, 7680), (9, 14_400), (10, 14_400)],
 )
-def test_email_retry_delay_doubles_from_ten_seconds_and_caps_at_an_hour(
+def test_email_retry_delay_doubles_from_a_minute_and_caps_at_four_hours(
     attempts: int, seconds: int
 ) -> None:
     assert dispatch._retry_delay_seconds(attempts) == seconds
@@ -714,8 +714,8 @@ async def test_email_delivery_waits_then_stops_when_attempts_run_out(
         )
         await db_async.commit()
 
-    # Three attempts allowed: 10 s and 20 s of wait, and none after the last.
-    for attempt, seconds in ((1, 10), (2, 20), (3, 0)):
+    # Three attempts allowed: 60 s and 120 s of wait, and none after the last.
+    for attempt, seconds in ((1, 60), (2, 120), (3, 0)):
         await make_due()
         before = utc_now()
         assert (

@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from resend.exceptions import ResendError
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +26,7 @@ from src.monitoring import service as monitoring
 from src.notifications import (
     dispatch,
     outbox_handlers,
+    retry,
     service,
     transitions,
     usefulness,
@@ -643,3 +645,175 @@ async def test_a_mail_without_a_message_is_only_sent_while_it_is_fresh(
     assert transitions.state_of(late) is MailState.GAVE_UP
     assert late.last_error == dispatch.TOO_LATE_ERROR
     assert late.to_email not in provider.inbox
+
+
+# ── A long provider outage ────────────────────────────────────────────────────
+
+
+def _pauses(policy: outbox.RetryPolicy) -> list[int]:
+    return [
+        outbox.retry_delay_seconds(attempt, policy.max_pause_seconds)
+        for attempt in range(1, policy.max_attempts)
+    ]
+
+
+@pytest.mark.parametrize("policy", [retry.ORDINARY, retry.URGENT])
+def test_a_mail_is_tried_for_about_twelve_hours_and_never_a_day(
+    policy: outbox.RetryPolicy,
+) -> None:
+    """Resend forgets a key after 24 hours. A try that timed out may have been accepted,
+    so a later one than that could reach the person twice."""
+    whole = timedelta(seconds=sum(_pauses(policy)))
+    assert timedelta(hours=11, minutes=30) <= whole <= timedelta(hours=12, minutes=30)
+    # With the free retries of a throttled warning on top.
+    assert whole + outbox._WARNING_FREE_RETRY < timedelta(hours=24)
+    assert _pauses(policy) == sorted(_pauses(policy))
+
+
+def test_both_drains_try_ordinary_mail_equally_often() -> None:
+    assert (
+        retry.ORDINARY.max_attempts == notification_settings.NOTIFICATIONS_MAX_ATTEMPTS
+    )
+
+
+def test_the_mail_topics_use_the_long_rule_and_other_topics_do_not() -> None:
+    payload = {"useless_after": "2026-12-24T12:00:00"}
+    for topic in ("email.send", "email.deliver"):
+        message = outbox.OutboxMessage(uuid.uuid4(), None, topic, payload, "k", 0)
+        for rank in (outbox.WARNING, outbox.ACCOUNT):
+            assert outbox._retry_policy(message, rank).max_pause_seconds == 900
+        ordinary = outbox._retry_policy(message, outbox.ORDINARY)
+        assert ordinary.max_pause_seconds == 4 * 3600
+        assert ordinary.until == usefulness.from_payload(payload)
+    other = outbox.OutboxMessage(uuid.uuid4(), None, "webhook.deliver", {}, "k", 0)
+    assert outbox._retry_policy(other, outbox.ORDINARY) == outbox.RetryPolicy()
+
+
+def _outage(**_kwargs: object) -> None:
+    raise ResendError(500, "HttpClientError", "timed out", "")
+
+
+async def _drain_until_settled(
+    db: AsyncSession, topic: str, *, recovered_after: timedelta | None, provider: Any
+) -> tuple[Outbox, int]:
+    """Run the drain at each planned time. Returns the message and the failed tries."""
+    message = await db.scalar(select(Outbox).where(Outbox.topic == topic))
+    assert message is not None
+    start = message.next_attempt_at
+    failed = 0
+    while message.status == "pending":
+        moment = message.next_attempt_at
+        back = recovered_after is not None and moment - start >= recovered_after
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(email_module, "send_email", provider if back else _outage)
+            await outbox.drain(db, now=moment, only_topics=[topic])
+        await db.refresh(message)
+        failed += not back
+        assert failed <= 60
+    return message, failed
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_a_mail_outlives_an_outage_of_hours(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider = _Provider()
+    topic, address = await _outbox_mail(db_async, monkeypatch, "deliver")
+    monkeypatch.setitem(outbox._RETRY_RULES, topic, retry.rule)
+
+    message, failed = await _drain_until_settled(
+        db_async, topic, recovered_after=timedelta(hours=6), provider=provider
+    )
+
+    assert (message.status, failed) == ("done", 9)
+    assert provider.inbox == [address]
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_an_outage_past_the_useful_time_ends_the_tries(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    topic, address = await _outbox_mail(
+        db_async,
+        monkeypatch,
+        "deliver",
+        useless_after=datetime.now(UTC) + timedelta(minutes=10),
+    )
+    monkeypatch.setitem(outbox._RETRY_RULES, topic, retry.rule)
+    monkeypatch.setitem(
+        outbox._DEAD_HANDLERS, topic, outbox_handlers._email_deliver_dead
+    )
+
+    message, failed = await _drain_until_settled(
+        db_async, topic, recovered_after=None, provider=None
+    )
+
+    # Tried at 0, 1, 3 and 7 minutes; the next would come after 15.
+    assert (message.status, failed) == ("dead", 4)
+    row = await db_async.scalar(
+        select(OutboundEmail).where(OutboundEmail.to_email == address)
+    )
+    assert row is not None
+    assert transitions.state_of(row) is MailState.GAVE_UP
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_a_run_stops_asking_a_provider_that_is_down(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    topics = [
+        (await _outbox_mail(db_async, monkeypatch, "deliver"))[0] for _ in range(5)
+    ]
+    # The strikes count for the mail topics only.
+    renamed = {topic: f"email.{topic}" for topic in topics}
+    for topic, name in renamed.items():
+        monkeypatch.setitem(outbox._HANDLERS, name, outbox._HANDLERS[topic])
+        await db_async.execute(
+            update(Outbox).where(Outbox.topic == topic).values(topic=name)
+        )
+    await db_async.commit()
+    monkeypatch.setattr(email_module, "send_email", _outage)
+
+    await outbox.drain(db_async, only_topics=list(renamed.values()))
+
+    attempts = (
+        await db_async.scalars(
+            select(Outbox.attempts).where(Outbox.topic.in_(renamed.values()))
+        )
+    ).all()
+    assert sorted(attempts) == [0, 0, 1, 1, 1]
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_the_notification_drain_stops_asking_a_provider_that_is_down(
+    db_async: AsyncSession,
+) -> None:
+    old = utc_now() - timedelta(hours=1)
+    rows = [await _notification_mail(db_async, created_at=old) for _ in range(5)]
+
+    handled = await dispatch.process_due_deliveries(
+        session=db_async, sender=_outage, limit=500
+    )
+
+    assert handled == 3
+    for row in rows:
+        await db_async.refresh(row)
+        assert transitions.is_waiting(row)
+    assert sorted(row.attempts for row in rows) == [0, 0, 1, 1, 1]
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_no_try_is_planned_after_a_notification_email_is_useless(
+    db_async: AsyncSession,
+) -> None:
+    delivery = await _notification_mail(
+        db_async,
+        status="failed",
+        attempts=8,
+        created_at=utc_now() - timedelta(hours=21),
+        next_retry_at=utc_now() - timedelta(minutes=1),
+    )
+    await dispatch.process_due_deliveries(session=db_async, sender=_outage, limit=500)
+    await db_async.refresh(delivery)
+    # The next pause is four hours, past the day this mail is useful.
+    assert transitions.state_of(delivery) is MailState.GAVE_UP

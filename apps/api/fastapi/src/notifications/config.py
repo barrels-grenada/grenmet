@@ -21,7 +21,9 @@ class NotificationConfig(BaseSettings):
     # GMS staff events (src/notifications/gms.py).
     NOTIFICATIONS_GMS_ORGANISATION_ID: str = "gaa"
     NOTIFICATIONS_BATCH_SIZE: int = 50
-    NOTIFICATIONS_MAX_ATTEMPTS: int = 5
+    # With the pauses of ``retry.ORDINARY`` this is about twelve hours. Keep the whole
+    # time under a day (see that module).
+    NOTIFICATIONS_MAX_ATTEMPTS: int = 11
 
     @property
     def allowed_domains(self) -> frozenset[str]:

@@ -36,6 +36,8 @@ const NO_PHOTOS = {
   why: "no file storage here",
 };
 
+const RESOURCES = /^\/resources$/u;
+
 const PAGES: readonly StaffPage[] = [
   { path: "/" },
   { path: "/bus", lacks: "transport" },
@@ -43,7 +45,7 @@ const PAGES: readonly StaffPage[] = [
   { path: "/bus/timetable", lacks: "transport" },
   { path: "/calendar" },
   { path: "/climate" },
-  { path: "/coming-soon", lands: /^\/resources$/u },
+  { path: "/coming-soon", lands: RESOURCES },
   { path: "/docs" },
   { path: "/forecast-verification" },
   { path: "/hr" },
@@ -159,17 +161,35 @@ interface Watch {
 const QUIET_MS = 500;
 const QUIET_AFTER_A_FAILED_READ_MS = 2000;
 
-async function watch(page: Page): Promise<Watch> {
+/**
+ * `forwards`: the page only sends the visitor on. Under a loading screen Next.js
+ * answers 200 and forwards from the browser, which opens the next address as a new
+ * document and drops whatever the first one was still fetching.
+ */
+async function watch(page: Page, forwards: boolean): Promise<Watch> {
   const faults: string[] = [];
   const open = new Set<Request>();
+  const leftBehind = new Set<Request>();
+  let arrived = false;
+  let leaving = false;
   let lastMove = Date.now();
   let quiet = QUIET_MS;
   page.on("pageerror", (error) =>
     faults.push(`page error: ${error.name}: ${error.message}`)
   );
   page.on("request", (request) => {
+    // The first document can still ask for files until the next one arrives.
+    if (leaving) leftBehind.add(request);
+    if (forwards && arrived && request.isNavigationRequest()) {
+      leaving = true;
+      for (const old of open) leftBehind.add(old);
+    }
     open.add(request);
     lastMove = Date.now();
+  });
+  page.on("framenavigated", () => {
+    arrived = true;
+    leaving = false;
   });
   page.on("requestfinished", (request) => {
     open.delete(request);
@@ -183,7 +203,8 @@ async function watch(page: Page): Promise<Watch> {
     // is also reported as dropped, without an answer: the 404 is plain text and
     // `nosniff` refuses it.
     const dropped =
-      reason === CANCELLED && DROPPABLE.has(request.resourceType());
+      reason === CANCELLED &&
+      (DROPPABLE.has(request.resourceType()) || leftBehind.has(request));
     if (FILE_KINDS.has(request.resourceType()) && !dropped) {
       faults.push(`file failed: ${request.url()} (${reason})`);
     }
@@ -275,7 +296,7 @@ test.describe("every staff page opens", {
 
   /** Opens the page, waits until it has asked for everything, and lists its faults. */
   async function open(page: Page, { path, lands }: StaffPage) {
-    const { faults, waitingFor } = await watch(page);
+    const { faults, waitingFor } = await watch(page, lands !== undefined);
     const response = await page.goto(path, { waitUntil: "domcontentloaded" });
     const status = response?.status();
     // Soft: one visit reports everything that is wrong with the page.
@@ -357,6 +378,34 @@ test.describe("every staff page opens", {
             : []),
           "page error: Error: planted",
         ]);
+    }));
+
+  test("a forwarding page may leave a file behind, but not miss one", () =>
+    onPage(async (page) => {
+      const forwards = { lands: RESOURCES, path: "/coming-soon" };
+      const slow = "/_next/static/planted-slow.js";
+      const missing = "/_next/static/planted-missing.js";
+      // Asked for by the first document only, and never answered: it is still on its
+      // way when the browser goes to the next address.
+      await page.route(`**${slow}`, () => undefined);
+      await page.addInitScript(
+        ([from, ...files]) => {
+          if (window.location.pathname !== from) return;
+          document.addEventListener("DOMContentLoaded", () => {
+            for (const file of files) {
+              const script = document.createElement("script");
+              script.src = file;
+              document.body.append(script);
+            }
+          });
+        },
+        [forwards.path, slow, missing]
+      );
+      const asked = page.waitForRequest(`**${slow}`);
+      const { faults } = await open(page, forwards);
+      expect((await asked).failure()?.errorText).toBe(CANCELLED);
+      expect(faults).toContain(`file failed: ${ORIGIN}${missing} (404)`);
+      expect(faults.filter((fault) => !fault.includes(missing))).toEqual([]);
     }));
 
   test("a page whose read fails does not pass", () =>

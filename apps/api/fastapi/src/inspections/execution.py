@@ -35,6 +35,7 @@ from .models import (
     TemplateVersion,
     VersionStatus,
 )
+from .readers import readable
 from .schedule import occurrences
 from .schemas import (
     AnswerKind,
@@ -331,7 +332,23 @@ def _evaluate(criterion: Criterion, body: AnswerSend) -> AnswerResult:
     return AnswerResult.FAIL if failed else AnswerResult.PASS
 
 
-def answer_public(row: Answer, *, replaced: bool = False) -> AnswerPublic:
+#: What an inspector writes or takes a picture of, not what the checklist asks.
+_WORDS: dict[str, object] = {
+    "text": None,
+    "note": None,
+    "photo_ids": [],
+    "severity_reason": None,
+    "immediate_action": None,
+    "location": None,
+    "latitude": None,
+    "longitude": None,
+}
+
+
+def answer_public(
+    row: Answer, *, replaced: bool = False, words: bool = True
+) -> AnswerPublic:
+    """``words=False`` leaves out what follows the rule of the subject."""
     return AnswerPublic.model_validate(
         {
             **{
@@ -339,6 +356,7 @@ def answer_public(row: Answer, *, replaced: bool = False) -> AnswerPublic:
                 for name in AnswerPublic.model_fields
                 if name != "replaced"
             },
+            **({} if words else _WORDS),
             "replaced": replaced,
         }
     )
@@ -724,10 +742,9 @@ async def add_correction(
     return row
 
 
-def correction_public(row: Correction) -> CorrectionPublic:
-    return CorrectionPublic.model_validate(
-        {name: getattr(row, name) for name in CorrectionPublic.model_fields}
-    )
+def correction_public(row: Correction, *, words: bool = True) -> CorrectionPublic:
+    values = {name: getattr(row, name) for name in CorrectionPublic.model_fields}
+    return CorrectionPublic.model_validate(values if words else {**values, "text": ""})
 
 
 def _shows_person(
@@ -811,7 +828,10 @@ async def detail(
     ).one()
     raised = await session.scalars(
         select(Finding)
-        .where(Finding.inspection_id == inspection.id)
+        .where(
+            Finding.inspection_id == inspection.id,
+            readable(viewer_id=viewer_id, sees_persons=sees_persons),
+        )
         .order_by(Finding.raised_at, Finding.id)
     )
     corrections = await session.scalars(
@@ -828,15 +848,18 @@ async def detail(
         )
         .order_by(Answer.criterion_key, Answer.client_time, Answer.received_at)
     )
+    shown = _shows_person(inspection, viewer_id=viewer_id, sees_persons=sees_persons)
     return InspectionDetail(
         **public(
             inspection, name, version, viewer_id=viewer_id, sees_persons=sees_persons
         ).model_dump(),
         sections=await _sections(session, inspection),
-        answers=[answer_public(a) for a in answers],
-        replaced_answers=[answer_public(a, replaced=True) for a in replaced],
+        answers=[answer_public(a, words=shown) for a in answers],
+        replaced_answers=[
+            answer_public(a, replaced=True, words=shown) for a in replaced
+        ],
         findings=[findings.public(f) for f in raised],
-        corrections=[correction_public(c) for c in corrections],
+        corrections=[correction_public(c, words=shown) for c in corrections],
         open_findings=await _open_findings(
             session, inspection, viewer_id=viewer_id, sees_persons=sees_persons
         ),

@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Sequence
 from datetime import date, timedelta
+from typing import Any
 
 from sqlalchemy import case, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -35,7 +36,17 @@ from .messages import (
     FindingSolved,
     WorkOrderOpen,
 )
-from .models import Finding, FindingStatus, Inspection, Photo, Severity, new_id
+from .models import (
+    Finding,
+    FindingStatus,
+    Inspection,
+    Photo,
+    Severity,
+    SubjectKind,
+    TemplateVersion,
+    new_id,
+)
+from .readers import readable
 from .schemas import (
     FindingCreate,
     FindingPublic,
@@ -45,6 +56,8 @@ from .schemas import (
 )
 from .transitions import move_finding
 
+#: What a work order says instead of the text of a finding of a person's work.
+SEE_FINDING = "The details are in the finding, in Inspections."
 PHOTO_PURPOSE = "inspection-photo"
 NOT_SOLVED_STATUS = "not_solved"
 UNSOLVED = (FindingStatus.OPEN.value, FindingStatus.WORK_ORDERED.value)
@@ -122,6 +135,26 @@ def public(finding: Finding) -> FindingPublic:
             and finding.work_order_status in DONE_STATUSES,
         }
     )
+
+
+async def get_readable(
+    session: AsyncSession,
+    organisation_id: str,
+    finding_id: str,
+    *,
+    viewer_id: uuid.UUID,
+    sees_persons: bool,
+) -> Finding:
+    finding = await session.scalar(
+        select(Finding).where(
+            Finding.id == finding_id,
+            Finding.organisation_id == organisation_id,
+            readable(viewer_id=viewer_id, sees_persons=sees_persons),
+        )
+    )
+    if finding is None:
+        raise InspectionNotFoundError("Finding")
+    return finding
 
 
 async def get_finding(
@@ -245,6 +278,24 @@ async def update(
     return finding
 
 
+async def _person_work_label(session: AsyncSession, finding: Finding) -> str | None:
+    """For a finding of a person's work, the checklist's own name of the fault."""
+    sections: list[dict[str, Any]] | None = await session.scalar(
+        select(TemplateVersion.sections)
+        .join(Inspection, Inspection.template_version_id == TemplateVersion.id)
+        .where(
+            Inspection.id == finding.inspection_id,
+            Inspection.subject_kind == SubjectKind.PERSON_WORK.value,
+        )
+    )
+    if sections is None:
+        return None
+    for criterion in (c for s in sections for c in s["criteria"]):
+        if criterion["key"] == finding.criterion_key:
+            return str(criterion.get("fault_label") or criterion["label"])
+    return "Finding of an inspection"
+
+
 async def order_work(
     session: AsyncSession, organisation_id: str, finding_id: str
 ) -> Finding:
@@ -274,9 +325,19 @@ async def order_work(
     finding.work_order_status = None
     finding.work_order_reason = None
     finding.work_order_version = None
-    description = "\n\n".join(
-        part for part in (finding.description, finding.immediate_action) if part
+    title, description, photo_ids = (
+        finding.title,
+        finding.description,
+        finding.photo_ids,
     )
+    if finding.immediate_action:
+        description = "\n\n".join(
+            part for part in (description, finding.immediate_action) if part
+        )
+    if (label := await _person_work_label(session, finding)) is not None:
+        # Everybody who reads work orders reads these.
+        title, description, photo_ids = label, SEE_FINDING, []
+        not_solved_note = not_solved_note and SEE_FINDING
     await outbox.enqueue(
         session,
         topic=WORK_ORDER_OPEN_TOPIC,
@@ -288,12 +349,12 @@ async def order_work(
             source_id=finding.id,
             request_id=request_id,
             request_number=finding.work_order_requests,
-            title=finding.title,
+            title=title,
             description=description,
             place=finding.location,
             priority=PRIORITIES[finding.severity],
             solve_before=due_date(finding).isoformat(),
-            photo_ids=finding.photo_ids,
+            photo_ids=photo_ids,
             latitude=finding.latitude,
             longitude=finding.longitude,
             reason=not_solved_note,
@@ -381,11 +442,17 @@ async def page(
     status: FindingStatus | None,
     severity: Severity | None,
     open_only: bool,
+    viewer_id: uuid.UUID,
+    sees_persons: bool,
     skip: int,
     limit: int,
 ) -> tuple[list[FindingPublic], int, SeverityCounts]:
     """Worst first, then oldest first."""
-    where = [Finding.organisation_id == organisation_id]
+    mine = (
+        Finding.organisation_id == organisation_id,
+        readable(viewer_id=viewer_id, sees_persons=sees_persons),
+    )
+    where = [*mine]
     if status is not None:
         where.append(Finding.status == status.value)
     if severity is not None:
@@ -404,7 +471,7 @@ async def page(
     )
     counts = await session.execute(
         select(Finding.severity, func.count())
-        .where(Finding.organisation_id == organisation_id, Finding.status.in_(UNSOLVED))
+        .where(*mine, Finding.status.in_(UNSOLVED))
         .group_by(Finding.severity)
     )
     return (

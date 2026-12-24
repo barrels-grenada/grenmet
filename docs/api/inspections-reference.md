@@ -31,7 +31,7 @@ Keys start with `inspections.`. Roles: I inspector, S supervisor, V viewer.
 | `POST /findings/{id}/solve` | `findings.verify` | S |
 | `POST /findings/{id}/accept` | `findings.accept` | S |
 | `GET /results/by-criterion` | `results.read` | S |
-| Whose work a `person_work` subject is about | `persons.read` | S, and the inspector who started it |
+| Whose work a `person_work` subject is about, and the words, photos and findings of that inspection | `persons.read` | S, and the inspector who started it |
 
 ## States
 

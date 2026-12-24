@@ -1,5 +1,6 @@
 """Inspections through the routes: templates, plans, offline answers, findings (#1881)."""
 
+import json
 import uuid
 from datetime import datetime, time, timedelta
 from typing import Any
@@ -1694,3 +1695,91 @@ async def test_open_findings_follow_the_rule_of_the_subject(org: Org) -> None:
     assert (await org.call("GET", path, by=org.viewer))["open_findings"] == []
     for reader in (org.inspector, org.owner):
         assert len((await org.call("GET", path, by=reader))["open_findings"]) == 1
+
+
+async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
+    subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
+    inspection = await org.start(await org.template(), subject=subject)
+    said = "J. Example skipped it"
+    where = {"location": "Room 4", "latitude": 12.0, "longitude": -61.7}
+    photos = [await org.photo()]
+    for _ in range(2):  # the first one is replaced
+        await org.answer(
+            inspection,
+            "surface",
+            result="fail",
+            note=said,
+            photo_ids=photos,
+            immediate_action=said,
+            **where,
+        )
+    await org.answer(inspection, "remarks", text=said)
+    await org.answer(inspection, "depth", number=1)
+    (finding,) = (await org.finish(inspection))["findings"]
+    await org.call(
+        "POST",
+        f"/inspections/{inspection}/corrections",
+        {"client_key": "c1", "text": said},
+    )
+    ordinary = await org.call(
+        "POST", "/findings", {"client_key": "f", "title": "Lamp", "severity": "low"}
+    )
+    path, detail = f"/findings/{finding['id']}", f"/inspections/{inspection}"
+
+    other = await make_user(org.db)
+    org.db.add(
+        Membership(
+            id=f"mem_{uuid.uuid4().hex[:16]}",
+            organisation_id=org.id,
+            user_id=other.id,
+            role=MembershipRole.MEMBER.value,
+        )
+    )
+    await org.db.commit()
+    await grant(org.db, org.id, other, "inspections-inspector")
+    for reader in (org.viewer, other):
+        shown = await org.call("GET", detail, by=reader)
+        text = json.dumps({k: v for k, v in shown.items() if k != "sections"})
+        assert said not in text
+        assert "Room 4" not in text
+        assert photos[0] not in text
+        # What the checklist asks stays: which points failed.
+        results = {a["criterion_key"]: a["result"] for a in shown["answers"]}
+        assert (results["surface"], shown["result"]) == ("fail", "fail")
+        assert shown["findings"] == []
+        listed = await org.call("GET", "/findings", by=reader)
+        assert [f["id"] for f in listed["data"]] == [ordinary["id"]]
+        assert (listed["count"], listed["by_severity"]["medium"]) == (1, 0)
+        await org.call("GET", path, by=reader, status=404)
+    await org.call("PATCH", path, {"location": "Room 5"}, by=other, status=404)
+    for reader in (org.inspector, org.owner):
+        shown = await org.call("GET", detail, by=reader)
+        assert shown["findings"][0]["description"] == said
+        assert shown["corrections"][0]["text"] == said
+        assert (await org.call("GET", path, by=reader))["description"] == said
+
+
+async def test_a_work_order_for_a_persons_work_says_what_the_checklist_says(
+    org: Org,
+) -> None:
+    subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
+    inspection = await org.start(await org.template(), subject=subject)
+    photos = [await org.photo()]
+    await org.answer(
+        inspection, "surface", result="fail", note="J. Example", photo_ids=photos
+    )
+    await org.answer(inspection, "depth", number=1)
+    (finding,) = (await org.finish(inspection))["findings"]
+    path = f"/findings/{finding['id']}"
+    await org.call("PATCH", path, {"title": "J. Example again"})
+    await org.call("POST", f"{path}/work-order")
+    sent = await org.db.scalar(
+        select(outbox.Outbox.payload).where(
+            outbox.Outbox.topic == "workorders.open",
+            outbox.Outbox.organisation_id == org.id,
+        )
+    )
+    assert sent is not None
+    assert sent["title"] == "Surface damaged"
+    assert sent["photo_ids"] == []
+    assert "J. Example" not in json.dumps(sent)

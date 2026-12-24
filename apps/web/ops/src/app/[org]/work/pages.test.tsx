@@ -35,6 +35,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/work/data", () => ({
   ...loads,
   ORDERS_ON_PAGE: 50,
+  TICK_NOT_KEPT: "",
   WORK_CONFLICT: "",
 }));
 

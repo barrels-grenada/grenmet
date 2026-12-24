@@ -704,6 +704,21 @@ existing release, dispatch **Deploy** with `image_tag=sha-<commit>`, the
 no digest list, `manual_redeploy`. A tree that never passed through dev has no
 fallback: merge it into dev first.
 
+**Rolling staging back below the test recipient list (#3041).** Older images write to
+anybody. So take away what staging needs to send before they start, and give it back
+only when the rule is deployed again. In the GitHub environment `staging`:
+
+- `RESEND_API_KEY`: a key that Resend refuses. A deploy does not go on without one.
+- `WEBPUSH_VAPID_PRIVATE_KEY`, `META_PAGE_ACCESS_TOKEN` and
+  `WIS2BOX_S3_SECRET_ACCESS_KEY`: removed.
+- `ORG_SECRET_ENCRYPTION_KEYS`: removed. Then no signed webhook leaves. A CAP webhook
+  without a signing secret, or with one from before the encryption, needs no key: switch
+  those off on the warning desk.
+
+Keep the values that you take away: what is stored under the last one opens only with
+the same keys. Then deploy the older images. Until the rule is back, nobody on staging
+gets a code by email. Production holds nothing and needs none of this.
+
 **Rollback by digest.**
 
 1. Find the last good release and its promotion run: `gh release list --limit 3`,

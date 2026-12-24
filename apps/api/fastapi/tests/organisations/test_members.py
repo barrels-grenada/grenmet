@@ -20,6 +20,7 @@ from src.organisations.models import (
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
+from tests.utils.queued_mail import queued_kind
 
 API = "/api/v1/organisations"
 
@@ -99,6 +100,8 @@ async def test_invite_accept_creates_membership_and_spends_the_token(
     )
     assert mail.template == "organisation-invitation"
     assert mail.transactional is True
+    # Nobody can join without it, so it passes the test list (#3041).
+    assert await queued_kind(db_async, mail) == "requested"
     # The invitee may be one of the organisation's contacts: erasure must reach it.
     assert mail.organisation_id == org.id
     assert mail.props["organisationName"] == "Invite Co"

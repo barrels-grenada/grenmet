@@ -21,6 +21,8 @@ from src.push.config import push_settings
 from src.push.models import PushSubscription
 from src.push.schemas import endpoint_is_allowed
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 _URL = "/api/v1/push/subscriptions"
 _GOOD_ENDPOINT = "https://fcm.googleapis.com/fcm/send/"
 

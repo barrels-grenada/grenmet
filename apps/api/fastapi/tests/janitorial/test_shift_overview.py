@@ -327,6 +327,29 @@ async def test_a_night_shift_keeps_its_date_across_midnight(
     assert set((await _statuses(api, night, day=TOMORROW)).values()) == {"not_planned"}
 
 
+async def test_a_finished_round_does_not_hide_one_left_open(
+    api: Api, accounts: Accounts, clock: Clock
+) -> None:
+    clock(_at(TODAY, time(9, 0)))
+    ids = await _roster(api, accounts)
+    day = await _pattern_id(api)
+    first = (await _scan(api, ids["maria"])).json()["id"]
+    await _done(api, ids["maria"], first)
+    clock(_at(TODAY, time(11, 0)))
+    second = (await _scan(api, ids["maria"])).json()["id"]
+    assert second != first
+    assert (await _area(api, day, 10))["status"] == "under_way"
+    clock(_at(TODAY, time(14, 31)))
+    body = (await _view(api, day)).json()
+    assert body["areas"][0]["status"] == "unfinished"
+    assert (body["counts"]["unfinished"], body["counts"]["done"]) == (1, 0)
+    # Marked done late: every round is finished.
+    await _done(api, ids["maria"], second)
+    body = (await _view(api, day)).json()
+    assert body["areas"][0]["status"] == "done"
+    assert (body["counts"]["unfinished"], body["counts"]["done"]) == (0, 1)
+
+
 async def test_an_area_without_a_plan_is_never_missed(
     api: Api, accounts: Accounts, clock: Clock
 ) -> None:

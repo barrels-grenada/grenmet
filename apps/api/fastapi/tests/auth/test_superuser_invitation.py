@@ -28,6 +28,7 @@ from src.notifications import service as notification_service
 from src.notifications.models import OutboundEmail, SuppressionReason
 from src.utils.datetime import utc_now
 from tests.factories import make_user
+from tests.utils.queued_mail import queued_kind
 
 BASE = "/api/v1/auth/superuser-invitations"
 REASON = "Operations lead for the platform, approved by the owner"
@@ -139,6 +140,19 @@ async def test_superuser_invites_and_only_a_hash_is_stored(
     assert row.token_hash == hash_token(token)
     assert row.token_hash != token
     assert row.reason == REASON
+    # The invitation passes the test list, the notice to every superuser does not (#3041).
+    mails = (
+        await db_async.scalars(
+            select(OutboundEmail).where(
+                OutboundEmail.template.in_(
+                    ["superuser-invitation", invitations.NOTICE_TEMPLATE]
+                )
+            )
+        )
+    ).all()
+    kinds = {mail.to_email: await queued_kind(db_async, mail) for mail in mails}
+    assert kinds.pop("new.admin@example.org") == "requested"
+    assert set(kinds.values()) == {"broadcast"}
 
 
 async def test_invitation_list_and_revoke_refuse_non_superusers(

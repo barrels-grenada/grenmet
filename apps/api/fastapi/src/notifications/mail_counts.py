@@ -104,3 +104,14 @@ async def count_mail(
         failed_at,
         error[len(marker) :] if error and error.startswith(marker) else None,
     )
+
+
+async def count_skipped(session: AsyncSession, reason: str, *prefixes: str) -> int:
+    """How many mails under the prefixes were skipped for one reason."""
+    query = sa.select(sa.func.count(OutboundEmail.id)).where(
+        OutboundEmail.dedupe_key.is_not(None),
+        sa.or_(*(_under(p, include_nested=False) for p in prefixes)),
+        OutboundEmail.status == OutboundEmailStatus.SKIPPED.value,
+        OutboundEmail.last_error == reason,
+    )
+    return await session.scalar(query) or 0

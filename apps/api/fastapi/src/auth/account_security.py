@@ -266,7 +266,10 @@ async def new_recovery_codes(
     await record_security(session, user, "recovery_replaced")
     session.add(user)
     account_notices.notify(
-        session, email=user.email, change=account_notices.Change.RECOVERY_CODES
+        session,
+        email=user.email,
+        change=account_notices.Change.RECOVERY_CODES,
+        kind="requested",
     )
     await session.commit()
     return codes

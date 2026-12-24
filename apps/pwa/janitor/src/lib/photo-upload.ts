@@ -147,13 +147,17 @@ export async function uploadPhoto(
     if (!ticket.success) {
       throw invalidResponse();
     }
-    const sent = await fetch(
-      new Request(ticket.data.url, {
-        method: "PUT",
-        headers: ticket.data.headers,
-        body: blob,
-        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-      })
+    // Through the session too, though storage needs no token from it: the ticket may
+    // have come after somebody else took over, and then the bytes stay here.
+    const sent = await session.call(() =>
+      fetch(
+        new Request(ticket.data.url, {
+          method: "PUT",
+          headers: ticket.data.headers,
+          body: blob,
+          signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+        })
+      )
     );
     if (!sent.ok) {
       // An expired ticket (403) or a busy store is tried again from the start;

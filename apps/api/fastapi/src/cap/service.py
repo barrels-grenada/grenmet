@@ -2326,7 +2326,7 @@ async def _import_entry(
     )
 
 
-async def ingest_feed(
+async def import_feed(
     *,
     session: AsyncSession,
     feed: CapFeedImport,
@@ -2472,7 +2472,7 @@ async def ingest_all_active_feeds(
                 system_user = await _system_user(session=session)
                 if feed is None or system_user is None:
                     continue  # deleted meanwhile
-                await ingest_feed(
+                await import_feed(
                     session=session,
                     feed=feed,
                     system_user=system_user,

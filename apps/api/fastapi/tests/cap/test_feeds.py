@@ -98,10 +98,10 @@ async def test_ingest_feed_creates_then_dedupes(db_async: AsyncSession) -> None:
     async with httpx.AsyncClient(
         transport=_feed_handler(["https://feeds.test/a.xml"], bodies)
     ) as client:
-        first = await cap_service.ingest_feed(
+        first = await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
-        second = await cap_service.ingest_feed(
+        second = await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
 
@@ -186,7 +186,7 @@ async def test_a_poison_entry_is_skipped_and_the_feed_carries_on(
     async with httpx.AsyncClient(
         transport=_feed_handler(links, bodies, etag="etag-9")
     ) as client:
-        result = await cap_service.ingest_feed(
+        result = await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
 
@@ -217,7 +217,7 @@ async def test_an_entry_that_fails_half_way_leaves_nothing_and_stops_nothing(
     async with httpx.AsyncClient(
         transport=_feed_handler(list(bodies), bodies)
     ) as client:
-        result = await cap_service.ingest_feed(
+        result = await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
     await db_async.rollback()
@@ -282,7 +282,7 @@ async def test_an_oversized_entry_is_skipped(db_async: AsyncSession) -> None:
     }
     links = ["https://feeds.test/big.xml", "https://feeds.test/good.xml"]
     async with httpx.AsyncClient(transport=_feed_handler(links, bodies)) as client:
-        result = await cap_service.ingest_feed(
+        result = await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
 
@@ -299,7 +299,7 @@ async def test_an_unreachable_feed_records_the_error_and_stays_retryable(
         return httpx.Response(503)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        result = await cap_service.ingest_feed(
+        result = await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
 
@@ -319,7 +319,7 @@ async def test_a_private_feed_address_is_refused_before_any_request(
         return httpx.Response(200, content=_rss([]))
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        result = await cap_service.ingest_feed(
+        result = await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
 
@@ -344,7 +344,7 @@ async def test_the_host_check_runs_even_with_an_injected_client(
         return httpx.Response(200, content=_rss([]))
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        result = await cap_service.ingest_feed(
+        result = await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
 
@@ -368,7 +368,7 @@ async def test_an_entry_from_a_private_address_is_skipped(
                 value=links[0],
                 http_client=client,
             )
-        result = await cap_service.ingest_feed(
+        result = await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
 
@@ -387,7 +387,7 @@ async def test_only_the_first_entries_of_a_poll_are_read(
     bodies = dict.fromkeys(urls, _ENTRY_XML)
     async with httpx.AsyncClient(transport=_feed_handler(urls, bodies)) as client:
         with caplog.at_level(logging.WARNING, logger="src.cap.service"):
-            result = await cap_service.ingest_feed(
+            result = await cap_service.import_feed(
                 session=db_async, feed=feed, system_user=su, http_client=client
             )
 
@@ -427,7 +427,7 @@ async def test_an_entry_the_database_could_not_store_keeps_the_old_etag(
     handler = _feed_handler(list(bodies), bodies, etag="new")
     try:
         async with httpx.AsyncClient(transport=handler) as client:
-            result = await cap_service.ingest_feed(
+            result = await cap_service.import_feed(
                 session=db_async, feed=feed, system_user=su, http_client=client
             )
     finally:
@@ -456,7 +456,7 @@ async def test_a_feed_whose_account_may_not_import_fails_as_a_whole(
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(AuthorizationError):
-            await cap_service.ingest_feed(
+            await cap_service.import_feed(
                 session=db_async, feed=feed, system_user=plain, http_client=client
             )
     assert fetched == []

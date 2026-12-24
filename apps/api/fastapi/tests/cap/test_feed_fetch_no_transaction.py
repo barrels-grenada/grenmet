@@ -48,7 +48,7 @@ async def test_a_feed_is_fetched_with_no_transaction_open(
     assert db_async.in_transaction()
     seen: list[str] = []
     async with _client(db_async, seen) as client:
-        await cap_service.ingest_feed(
+        await cap_service.import_feed(
             session=db_async, feed=feed, system_user=su, http_client=client
         )
     assert seen == [FEED]

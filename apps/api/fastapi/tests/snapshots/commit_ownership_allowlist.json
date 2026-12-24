@@ -169,7 +169,7 @@
   "cap/service.py::create_feed": 1,
   "cap/service.py::delete_feed": 1,
   "cap/service.py::flag_insecure_feed": 1,
-  "cap/service.py::ingest_feed": 5,
+  "cap/service.py::import_feed": 5,
   "cap/service.py::issue_update": 1,
   "cap/service.py::update_alert": 1,
   "cap/service.py::update_feed": 1,

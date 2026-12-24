@@ -551,9 +551,9 @@ async def _build_profile_response(
         identity=ProfileIdentityPublic(
             username=user.username,
             email=user.email,
-            # The phone the person saved on the HR profile (#2732): free text kept in
-            # the legacy column is what they see; otherwise the Account number.
-            phone=profile.phone or user.contact_phone,
+            # The Account number (#2732). The older free text in the legacy column
+            # is shown only while the account has no number.
+            phone=user.contact_phone or profile.phone,
             avatar_url=avatar_url,
             status=UserStatus.ACTIVE if user.is_active else UserStatus.INACTIVE,
         ),
@@ -631,7 +631,7 @@ def _save_hr_phone(*, user: User, profile: UserProfile, phone: object) -> None:
     A recognised Grenadian local form, or any valid E.164 number, is the Account
     number: it goes to ``user.contact_phone`` and ``profile.phone`` is cleared. Any
     other text is kept as typed in ``profile.phone`` and the Account number is left
-    alone (it may drive reminders). Blank clears both.
+    alone (it may drive reminders), so it is still the one shown. Blank clears both.
     """
     if not isinstance(phone, str) or not phone.strip():
         user.contact_phone = None

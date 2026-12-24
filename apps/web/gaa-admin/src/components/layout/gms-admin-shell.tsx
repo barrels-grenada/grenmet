@@ -44,7 +44,9 @@ export function GmsAdminShell({
           placeholder: "Search admin…",
         }}
         user={{
-          links: [{ href: "/profile", icon: <CircleUser />, label: "Profile" }],
+          links: [
+            { href: "/profile", icon: <CircleUser />, label: "My GMS profile" },
+          ],
           signOut: [
             { action: "/auth/logout", label: "Log out" },
             { action: "/auth/logout-all", label: "Log out of all apps" },

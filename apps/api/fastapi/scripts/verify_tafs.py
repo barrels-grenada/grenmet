@@ -22,6 +22,7 @@ from collections import Counter
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -32,7 +33,9 @@ from src.iwxxm import taf as taf_reader
 from src.iwxxm.aviation_rules import validate_aviation
 from src.verification_sources import IssuedTaf, ReportText, correction_number
 
-_START = re.compile(r"(?=\b(?:TAF|METAR|SPECI)\b)")
+_START = re.compile(r"(?=\b(?:TAF|METAR|SPECI)\b)", re.IGNORECASE)
+#: What stands between the last group and the next message.
+_ENDS = re.compile(r"[\s=]*")
 #: ``TAF AMD TGPY 051600Z``: the kind, the aerodrome, and day, hour and minute.
 _HEAD = re.compile(
     r"^(TAF|METAR|SPECI)\s+(?:(?:AMD|COR|CNL|CC[A-Z])\s+){0,2}([A-Z]{4})\s+"
@@ -49,13 +52,24 @@ def _tell(problem: str) -> None:
     print(shown, file=sys.stderr)
 
 
+class Message(NamedTuple):
+    at: datetime
+    #: For the scores: in capitals and without the end sign.
+    text: str
+    #: For the coding check: the letters and the end sign of the file.
+    written: str
+
+
 def messages(
     text: str, *, kinds: tuple[str, ...], aerodrome: str, month: date
-) -> Iterator[tuple[datetime, str]]:
+) -> Iterator[Message]:
     """Each message of ``aerodrome`` with its full time, in the order of the file."""
     year, number, last_day = month.year, month.month, 0
-    for chunk in _START.split(text.upper()):
-        message = " ".join(chunk.split("=")[0].split())
+    for chunk in _START.split(text):
+        body = chunk.split("=")[0]
+        ends = _ENDS.match(chunk, len(body))
+        written = " ".join(body.split())
+        message = written.upper()
         head = _HEAD.match(message)
         if head is None:
             # A damaged header would otherwise vanish without a word.
@@ -73,7 +87,8 @@ def messages(
             _tell(f"Skipped, not a time in the month: {message[:60]}")
             continue
         last_day = day
-        yield moment, message
+        signs = ends.group().count("=") if ends else 0
+        yield Message(moment, message, written + "=" * signs)
 
 
 def unreadable(issued: list[IssuedTaf]) -> Iterator[str]:
@@ -85,28 +100,21 @@ def unreadable(issued: list[IssuedTaf]) -> Iterator[str]:
             yield f"Not scored, {exc}: {item.text[:60]}"
 
 
-def coding(issued: list[IssuedTaf], aerodrome: str) -> Counter[tuple[str, str]]:
+def coding(tafs: list[Message], aerodrome: str) -> Counter[tuple[str, str]]:
     """How many TAFs each coding finding is in, by severity and code."""
     found: Counter[tuple[str, str]] = Counter()
-    for item in issued:
-        issues = validate_aviation(
-            "TAF", aerodrome, f"{item.text}=", issued_at=item.issued_at
-        )
+    for item in tafs:
+        issues = validate_aviation("TAF", aerodrome, item.written, issued_at=item.at)
         found.update({(issue.severity, issue.code) for issue in issues})
     return found
 
 
-def taf_texts(text: str, *, aerodrome: str, month: date) -> list[IssuedTaf]:
-    return [
-        IssuedTaf(at, message)
-        for at, message in messages(
-            text, kinds=("TAF",), aerodrome=aerodrome, month=month
-        )
-    ]
+def taf_messages(text: str, *, aerodrome: str, month: date) -> list[Message]:
+    return list(messages(text, kinds=("TAF",), aerodrome=aerodrome, month=month))
 
 
 def verify(
-    issued: list[IssuedTaf],
+    tafs: list[Message],
     metars: str,
     *,
     aerodrome: str,
@@ -119,14 +127,15 @@ def verify(
         # A file does not say when a correction was sent; a first report is sent at
         # its own time.
         ReportText(at, text, None if correction_number(text) else at)
-        for at, text in messages(
+        for at, text, _ in messages(
             metars, kinds=("METAR", "SPECI"), aerodrome=aerodrome, month=month
         )
     ]
     # Whatever the order of the file: a correction counts after what it corrects.
     reports.sort(key=lambda r: (r.observed_at, correction_number(r.text)))
-    if not issued:
+    if not tafs:
         return None
+    issued = [IssuedTaf(item.at, item.text) for item in tafs]
     for problem in unreadable(issued):
         _tell(problem)
     result = taf_service.score_texts(
@@ -243,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as exc:
         print(f"Cannot read {exc.filename}: {exc.strerror}", file=sys.stderr)
         return 2
-    issued = taf_texts(tafs, aerodrome=args.aerodrome, month=args.month)
+    issued = taf_messages(tafs, aerodrome=args.aerodrome, month=args.month)
     found = verify(
         issued,
         metars,

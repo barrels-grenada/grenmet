@@ -165,6 +165,9 @@ export function EmployeeDocuments({
       {query.isSuccess && !visibleDocuments.length && (
         <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6">
           No documents match these filters.
+          <span className="block">
+            Documents are added by the employee or HR.
+          </span>
         </p>
       )}
       {query.isSuccess && (

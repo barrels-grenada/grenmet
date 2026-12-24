@@ -4,11 +4,18 @@ import type { ProductField, ProductValues } from "@barrelsgd/gms/products";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useEffect, useEffectEvent, useState } from "react";
 import { reportError } from "@/lib/report-error";
-import { TIDE_STANDING_NOTE } from "@/lib/wxproducts/almanac-fill";
+import {
+  readableDate,
+  TIDE_STANDING_NOTE,
+} from "@/lib/wxproducts/almanac-fill";
+import type { OlderDates } from "@/lib/wxproducts/dated-replace";
+import { oldestDate } from "@/lib/wxproducts/dated-replace";
 
 export interface FillApply {
   patch: ProductValues;
   prefix: string;
+  /** Keys that may be overwritten although they have a value. */
+  replace?: string[];
   rows: number;
 }
 
@@ -21,16 +28,23 @@ export interface FillProps {
   ) => {
     current: () => boolean;
     hasSuggestions: boolean;
+    /** Lines for this fill, shown whatever the read answers. */
+    notes: string[];
     values: ProductValues;
   };
   date: string | null;
   fields: readonly ProductField[];
+  /** Values that belong to another date than the section's, with that date. */
+  older?: OlderDates;
   onFill: (apply: FillApply) => string[];
+  /** After a read: true when it left nothing to show (failed, dropped or empty). */
+  onOutcome?: (prefix: string, found: boolean) => void;
 }
 
 interface Answer {
   notes: string[];
   patch: ProductValues;
+  replace?: string[];
   rows?: number;
   summary?: string[];
 }
@@ -48,7 +62,9 @@ export function DatedFillButton({
   beginFill,
   date,
   fields,
+  older,
   onFill,
+  onOutcome,
   prefix,
   read,
   source,
@@ -59,43 +75,57 @@ export function DatedFillButton({
   read: (
     day: string,
     signal: AbortSignal,
-    current: ProductValues
+    current: ProductValues,
+    older: OlderDates
   ) => Promise<Answer>;
   source: "almanac" | "tide table" | "register";
   hint: string;
   values: ProductValues;
 }) {
+  const oldest = oldestDate(older ?? {});
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [lines, setLines] = useState<string[]>([]);
   const fill = useEffectEvent(async (signal: AbortSignal) => {
     const start = beginFill?.(fields, prefix, date);
-    setLines([]);
+    const lead = start?.notes ?? [];
+    setLines(lead);
     setError("");
     setBusy(Boolean(date));
     if (!date) return;
     try {
-      const result = await read(date, signal, start?.values ?? values);
+      const result = await read(
+        date,
+        signal,
+        start?.values ?? values,
+        automatic ? {} : (older ?? {})
+      );
       if (signal.aborted) return;
       if (start && !start.current()) {
+        onOutcome?.(prefix, false);
         setLines([
+          ...lead,
           `Not filled: the form changed while the ${source} was read. Use Fill again.`,
         ]);
         return;
       }
-      const { patch, rows = 0, notes, summary = [] } = result;
-      const written = onFill({ patch, prefix, rows });
-      if (written.length) {
-        setLines([hint, ...summary, ...notes]);
+      const { patch, replace, rows = 0, notes, summary = [] } = result;
+      onOutcome?.(prefix, Object.values(patch).some(Boolean));
+      const written = onFill({ patch, prefix, replace, rows });
+      if (written.some((key) => patch[key])) {
+        setLines([...lead, hint, ...summary, ...notes]);
+      } else if (written.length) {
+        setLines([...lead, ...notes]);
       } else if (start?.hasSuggestions) {
-        setLines([hint]);
+        setLines([...lead, hint]);
       } else if (source === "almanac" && !Object.keys(patch).length) {
-        setLines(["No almanac values for this date."]);
+        setLines([...lead, "No almanac values for this date."]);
       } else if (notes.length) {
-        setLines(notes);
+        setLines([...lead, ...notes]);
       } else {
         setLines([
+          ...lead,
           source === "register"
             ? "Nothing to fill: the midday temperature already has a value."
             : "Nothing to fill: these fields already have values.",
@@ -104,6 +134,7 @@ export function DatedFillButton({
     } catch (cause) {
       if (signal.aborted) return;
       reportError(cause, "wxproducts");
+      onOutcome?.(prefix, false);
       setError(`The ${source} could not be read. Nothing was filled.`);
     } finally {
       if (!signal.aborted) setBusy(false);
@@ -135,6 +166,12 @@ export function DatedFillButton({
             </>
           )}
         </Button>
+        {oldest ? (
+          <span className="text-muted-foreground text-xs">
+            {source === "register" ? "This temperature is" : "These times are"}{" "}
+            for {readableDate(oldest)}.
+          </span>
+        ) : null}
         {date ? null : (
           <span className="text-muted-foreground text-xs">
             {source === "register"
@@ -148,13 +185,12 @@ export function DatedFillButton({
       ) : null}
       <div
         aria-live="polite"
-        className={
-          error
-            ? "text-destructive space-y-0.5 text-xs"
-            : "text-muted-foreground space-y-0.5 text-xs"
-        }
+        className="text-muted-foreground space-y-0.5 text-xs"
       >
-        {error || lines.map((line) => <p key={line}>{line}</p>)}
+        {error ? <p className="text-destructive">{error}</p> : null}
+        {lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
       </div>
     </div>
   );

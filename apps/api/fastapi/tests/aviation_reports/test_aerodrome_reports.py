@@ -1,7 +1,7 @@
 """The Met Service's observations as the source of aerodrome reports (#2888)."""
 
 from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -80,6 +80,28 @@ def _row(
             source_system="test", time_basis="source_observation", raw_tac=text
         ),
     )
+
+
+@pytest.mark.parametrize("correction_first", [True, False])
+@pytest.mark.parametrize("known", [True, False])
+async def test_of_two_reports_of_one_time_the_correction_counts(
+    monkeypatch: pytest.MonkeyPatch, correction_first: bool, known: bool
+) -> None:
+    observed = datetime(2026, 11, 26, 14, 0, tzinfo=UTC)
+    first = _row("METAR", observed, "METAR TGPY 261400Z 09012KT 9999")
+    fixed = _row("METAR", observed, "METAR COR TGPY 261400Z 09012KT 3000")
+    if known:
+        first.issued_at, fixed.issued_at = observed, observed + timedelta(minutes=4)
+
+    async def fake_list(_session: object, **kwargs: object) -> list[ObservationRecord]:
+        rows = [fixed, first] if correction_first else [first, fixed]
+        return rows if kwargs["kind"] == "METAR" else []
+
+    _weather_session(monkeypatch)
+    monkeypatch.setattr(source, "list_observations", fake_list)
+    report = await source.nearest_report("TGPY", naive_utc(2026, 11, 26, 14, 10))
+    assert report is not None
+    assert report.text == "METAR COR TGPY 261400Z 09012KT 3000"
 
 
 async def test_nearest_report_picks_the_closest_across_metar_and_speci(

@@ -33,14 +33,23 @@ const RE_ROW = /TAF TGPY/u;
 const RE_AMENDMENT = /AMD TGPY/u;
 const RE_MORE = /More TAFs exist/u;
 const RE_DENIED = /TAF access needed/u;
+const PLAIN = "Write as plain text";
 const RE_GONE = /TAF TGPY Cancelled/u;
 const RE_NOTHING_SENT = /Nothing was sent/u;
 const RE_TAKEN_IN =
-  /Changes that were complete at 1037Z 23 Dec .* are now part of the base forecast/u;
+  /Changes that were complete at 1037Z 23 Dec .* are now part of the base forecast\. A group that an FM ended is left out/u;
+const RE_OVERTAKEN = /This amendment can no longer be issued/u;
 const RE_ADVICE = /Findings are advice/u;
 const RE_NO_FINDINGS = /Coding check: no findings/u;
 const RE_NOT_AVAILABLE = /Coding check: not available/u;
 const RE_NEXT = /Next routine TAF/u;
+const RE_DIFFERS = /Differs from the report of/u;
+const RE_REPORT = /METAR TGPY 171300Z/u;
+const RE_NOT_FULLY = /Not fully compared with the report of/u;
+const RE_LEFT_WIND = /Not compared: wind\b/u;
+const RE_LEFT_TWO = /Not compared: visibility, weather/u;
+const RE_AGREES = /The TAF agrees with this report/u;
+const RE_NO_REPORT = /No METAR or SPECI of the last 90 minutes/u;
 const RE_SECOND = /another forecaster must check/u;
 const RE_CHECKER = /someone else must issue/u;
 const RE_CHANGED = /changed since you read it/u;
@@ -88,6 +97,7 @@ function taf(over: Record<string, unknown> = {}) {
     message_type: "TAF",
     place: null,
     reason: null,
+    report_check: null,
     revision: 4,
     status: "draft",
     supersedes_id: null,
@@ -259,6 +269,22 @@ describe("TafDesk states", () => {
     expect(screen.getByText(RE_NEXT)).toBeTruthy();
   });
 
+  it("is titled TAF and links to the plain-text composer", async () => {
+    renderDesk();
+    await screen.findByText("No TAFs in force");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("TAF");
+    expect(screen.getByRole("link", { name: PLAIN }).getAttribute("href")).toBe(
+      "/wxproducts/aviation?kind=TAF"
+    );
+  });
+
+  it("offers plain text to a person who is in no organisation", async () => {
+    orgs = [];
+    renderDesk();
+    await screen.findByRole("alert");
+    expect(screen.getByRole("link", { name: PLAIN })).toBeTruthy();
+  });
+
   it("explains a 403 in words", async () => {
     server.use(
       http.get(`${API}/tafs`, () =>
@@ -267,6 +293,8 @@ describe("TafDesk states", () => {
     );
     renderDesk();
     expect(await screen.findByText(RE_DENIED)).toBeTruthy();
+    // Once, as the way forward.
+    expect(screen.getAllByRole("link", { name: PLAIN })).toHaveLength(1);
   });
 
   it("hides Draft without the write key, and says when access cannot be read", async () => {
@@ -348,6 +376,124 @@ describe("TafDesk check and issue", () => {
       (screen.getByRole("button", { name: "Check" }) as HTMLButtonElement)
         .disabled
     ).toBe(false);
+  });
+
+  const issuedTaf = (report_check: unknown) =>
+    taf({
+      issued_at: "2026-12-17T10:00:00Z",
+      place: "in_force",
+      report_check,
+      status: "issued",
+    });
+
+  it("shows where the TAF in force differs from the latest report", async () => {
+    rows = [
+      issuedTaf({
+        differences: [
+          {
+            element: "visibility",
+            forecast: "10 km or more",
+            observed: "3000 m",
+          },
+          {
+            element: "cloud",
+            forecast: "no BKN or OVC",
+            observed: "BKN or OVC at 900 ft",
+          },
+        ],
+        not_compared: ["wind"],
+        observed_at: "2026-12-17T13:00:00Z",
+        report: "METAR TGPY 171300Z 09012KT 3000 SHRA BKN009 24/23 Q1013=",
+      }),
+    ];
+    renderDesk();
+    const line = await screen.findByText(RE_DIFFERS);
+    expect(line.textContent).toContain("visibility, cloud");
+    await openRow(RE_ROW);
+    const list = await screen.findByRole("list", {
+      name: "Differences from the latest report",
+    });
+    expect(list.textContent).toContain(
+      "Visibility: forecast 10 km or more, observed 3000 m"
+    );
+    expect(list.textContent).toContain("observed BKN or OVC at 900 ft");
+    expect(screen.getByText(RE_REPORT)).toBeTruthy();
+    expect(screen.getByText(RE_LEFT_WIND)).toBeTruthy();
+  });
+
+  it.each([
+    [["visibility", "weather"], "What could be compared agrees.", true],
+    [
+      ["wind", "visibility", "weather", "cloud"],
+      "This report could not be compared with the TAF.",
+      false,
+    ],
+  ])(
+    "does not say that the TAF agrees when %j was not compared",
+    async (not_compared, words, named) => {
+      rows = [
+        issuedTaf({
+          differences: [],
+          not_compared,
+          observed_at: "2026-12-17T13:00:00Z",
+          report: "METAR TGPY 171300Z 09012KT //// // FEW018 28/24 Q1013=",
+        }),
+      ];
+      renderDesk();
+      expect(await screen.findByText(RE_NOT_FULLY)).toBeTruthy();
+      await openRow(RE_ROW);
+      expect(await screen.findByText(words)).toBeTruthy();
+      expect(screen.queryByText(RE_AGREES)).toBeNull();
+      expect(screen.queryByText(RE_LEFT_TWO) !== null).toBe(named);
+    }
+  );
+
+  it("says when the TAF agrees, when no report exists, and nothing for other TAFs", async () => {
+    const report = "METAR TGPY 171300Z 09012KT 9999 FEW018 28/24 Q1013=";
+    rows = [
+      issuedTaf({
+        differences: [],
+        not_compared: [],
+        observed_at: "2026-12-17T13:00:00Z",
+        report,
+      }),
+    ];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_AGREES)).toBeTruthy();
+    expect(screen.queryByText(RE_DIFFERS)).toBeNull();
+    expect(screen.queryByText(RE_NOT_FULLY)).toBeNull();
+    cleanup();
+    rows = [
+      issuedTaf({
+        differences: [],
+        not_compared: [],
+        observed_at: null,
+        report: null,
+      }),
+    ];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_NO_REPORT)).toBeTruthy();
+    cleanup();
+    rows = [issuedTaf(null)];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText("Timeline")).toBeTruthy();
+    expect(screen.queryByText("Against the latest report")).toBeNull();
+    cleanup();
+    // It was in force when it was read, and the lists say since that it is not.
+    const check = {
+      differences: [],
+      not_compared: [],
+      observed_at: null,
+      report: null,
+    };
+    rows = [{ ...issuedTaf(check), place: "replaced" }];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText("Timeline")).toBeTruthy();
+    expect(screen.queryByText("Against the latest report")).toBeNull();
   });
 
   it("another forecaster checks, sending the revision they read", async () => {
@@ -810,8 +956,16 @@ describe("TafDesk while a TAF is open and nobody touches the page", () => {
       await openRow(RE_ROW);
       await type("Amendment reason", "Wind changed");
       const sorted = () => reads.map((read) => read.path).sort();
-      const every = ["tafs", "tafs", "tafs", "tafs", "tafs/next-window"];
-      expect(sorted()).toEqual([...every, "tafs/t1"].sort());
+      // The open TAF as well: a new report changes its check, and no list says so.
+      const every = [
+        "tafs",
+        "tafs",
+        "tafs",
+        "tafs",
+        "tafs/next-window",
+        "tafs/t1",
+      ];
+      expect(sorted()).toEqual(every);
       expect(reads.some((read) => read.background)).toBe(false);
 
       reads = [];
@@ -819,11 +973,13 @@ describe("TafDesk while a TAF is open and nobody touches the page", () => {
       await waitFor(() => expect(sorted()).toEqual(every));
       expect(reads.every((read) => read.background)).toBe(true);
 
-      // What follows from such a read is one as well.
+      // Nor of what follows from such a read.
       reads = [];
       rows = [running({ place: "replaced" })];
       await wait(30);
-      await waitFor(() => expect(sorted()).toContain("tafs/t1"));
+      await waitFor(() =>
+        expect(sorted()).toEqual(expect.arrayContaining(every))
+      );
       expect(reads.every((read) => read.background)).toBe(true);
 
       // Nobody sees a hidden page, so it reads nothing.
@@ -968,6 +1124,43 @@ describe("TafDesk while a TAF is open and nobody touches the page", () => {
     });
   });
 
+  it("says that an amendment is too late while it is edited, and keeps the text", async () => {
+    me = "bob";
+    await onClock(async (wait) => {
+      const w = routineWindow();
+      const draft = {
+        drafted_by: "bob",
+        message_type: "AMD",
+        supersedes_id: "t0",
+        valid_from: w.from,
+        valid_to: w.to,
+      };
+      const old = taf({ id: "t0", place: "in_force", status: "issued" });
+      rows = [taf({ ...draft, overtaken: false }), old];
+      renderDesk();
+      await openRow(RE_AMENDMENT);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Edit draft" })
+      );
+      const field = { selector: "#base-vis" };
+      const visibility = () => screen.getByLabelText("Visibility (m)", field);
+      await screen.findByLabelText("Visibility (m)", field);
+      fireEvent.change(visibility(), { target: { value: "4000" } });
+      rows = [
+        taf({ ...draft, overtaken: true }),
+        { ...old, place: "replaced" },
+      ];
+      await wait(30);
+      expect(await screen.findByText(RE_OVERTAKEN)).toBeInTheDocument();
+      expect(visibility()).toHaveValue("4000");
+      // It would take the text in the editor away.
+      const discard = { name: "Discard amendment" };
+      expect(screen.queryByRole("button", discard)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      expect(screen.getByRole("button", discard)).toBeEnabled();
+    });
+  });
+
   it("keeps a half written TAF when any later read is refused or fails", async () => {
     await onClock(async (wait) => {
       renderDesk();
@@ -1062,6 +1255,46 @@ describe("TafDesk amend and cancel", () => {
       expect(screen.queryByText(RE_TAKEN_IN)).toBeNull();
       cleanup();
     }
+  });
+
+  it("lets the drafter set aside a checked amendment that cannot be issued", async () => {
+    const stranded = {
+      checked_at: "2026-12-17T09:00:00Z",
+      checked_by: "carol",
+      message_type: "AMD",
+      status: "checked",
+      supersedes_id: "gone",
+    };
+    const button = (name: string) => screen.queryByRole("button", { name });
+    server.use(
+      record("t1/discard", () =>
+        HttpResponse.json(taf({ ...stranded, status: "discarded" }))
+      )
+    );
+    // It can still be issued: nothing to discard.
+    rows = [taf({ ...stranded, drafted_by: "bob", overtaken: false })];
+    renderDesk();
+    await openRow(RE_AMENDMENT);
+    expect(await screen.findByRole("button", { name: "Issue" })).toBeEnabled();
+    expect(button("Discard amendment")).toBeNull();
+    expect(screen.queryByText(RE_OVERTAKEN)).toBeNull();
+    cleanup();
+    // Not of this forecaster.
+    rows = [taf({ ...stranded, overtaken: true })];
+    renderDesk();
+    await openRow(RE_AMENDMENT);
+    expect(await screen.findByText(RE_OVERTAKEN)).toBeInTheDocument();
+    expect(button("Issue")).toBeNull();
+    expect(button("Discard amendment")).toBeNull();
+    cleanup();
+    rows = [taf({ ...stranded, drafted_by: "bob", overtaken: true })];
+    renderDesk();
+    await openRow(RE_AMENDMENT);
+    expect(await screen.findByText(RE_OVERTAKEN)).toBeInTheDocument();
+    expect(button("Issue")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Discard amendment" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]?.url).toContain("/tafs/t1/discard");
   });
 
   it("cancels only after the confirm dialog", async () => {

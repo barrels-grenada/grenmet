@@ -146,7 +146,15 @@ def compose_legacy_text(
         (values.get(f"tide{n}Type", ""), values.get(f"tide{n}Time", ""), n)
         for n in units.TIDE_SLOTS
     ]
-    if any(kind or time for kind, time, _ in tides):
+    # A period that holds tide fields, also empty ones, owns its two texts: when
+    # no tide is given they are empty, so no old text outlives the fields. Values
+    # without any tide field (an old revision) keep the text they were typed with.
+    has_fields = any(
+        f"tide{n}{part}" in values
+        for n in units.TIDE_SLOTS
+        for part in ("Type", "Time", "Height")
+    )
+    if has_fields or any(kind or time for kind, time, _ in tides):
         for tide_kind, key in (("High", "highTides"), ("Low", "lowTides")):
             entries = []
             for kind, time, n in sorted(tides, key=lambda tide: tide[1]):

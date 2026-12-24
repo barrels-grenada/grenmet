@@ -37,5 +37,9 @@ def preview_filename(entity_type: str, day: date | None = None) -> str:
     )
 
 
+def blank_filename(entity_type: str) -> str:
+    return pdf_filename(f"{FORM_TITLES[entity_type]} Blank")
+
+
 def timesheet_week_filename(period_start: date) -> str:
     return pdf_filename("Timesheet", f"week of {period_start.isoformat()}")

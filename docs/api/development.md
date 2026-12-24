@@ -202,9 +202,9 @@ be additive to ship:
   server default, an index built `CONCURRENTLY`, or a constraint added
   `NOT VALID` and validated in a later step.
 - **Contract** (its own later migration): a drop of a table, column, constraint,
-  index, view, trigger, function, sequence or type; a rename; a type change; a
-  `TRUNCATE`; `NOT NULL` on an existing column. Raw SQL that does any of these is
-  read the same way.
+  index, view, trigger, function, sequence or type; a rename (not that of a
+  constraint, see below); a type change; a `TRUNCATE`; `NOT NULL` on an existing
+  column. Raw SQL that does any of these is read the same way.
 
 A contract migration carries a module-level marker:
 
@@ -223,6 +223,11 @@ CONTRACT = {"expand_revision": "abc123", "contract_after": "2026-12-01"}
 `tests/test_migration_safety.py` fails a destructive operation with no marker, a
 marker naming a revision off the chain, and a date that is too early for either
 side. A `# migration-safety:` waiver never covers a destructive operation.
+
+**Another name for a constraint** touches no data, so it needs no contract step but a
+waiver, like a lock: `ALTER TABLE … RENAME CONSTRAINT … TO …`, alone in its statement,
+with a reason that says that no code of the running release uses either name. Anything
+beside it in the same statement is read as destructive again.
 
 **Limit: a marker allows destructive operations on any table in the file.** The
 check cannot tell whether a `drop_column` belongs to the expanded table. The

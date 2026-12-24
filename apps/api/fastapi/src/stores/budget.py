@@ -137,8 +137,9 @@ def _readable(
         return False
     if req.requester_user_id == ctx.user.id:
         return True
-    # Drafts are private to the person who asks.
-    if req.status == S.DRAFT:
+    # What was not sent is private to the person who asks: a draft, and a draft that
+    # was cancelled (``submitted_at`` is empty until sent, and again after a return).
+    if req.status == S.DRAFT or req.submitted_at is None:
         return False
     return (
         req.department_id in reach.readable_departments
@@ -878,6 +879,8 @@ async def return_request(
     transitions.move_budget_request(req, "return_for_changes")
     returned_round = req.round
     req.round += 1
+    # The new round has not been sent: cancelled now, its text stays private.
+    req.submitted_at = None
     req.general_by_deputy = False
     req.deputy_user_id = None
     await notifications.budget_told(
@@ -961,7 +964,10 @@ def _visible(ctx: Context, reach: Reach) -> ColumnElement[bool]:
     )
     if not others:
         return own
-    return or_(own, (BudgetRequest.status != S.DRAFT) & or_(*others))
+    sent = and_(
+        BudgetRequest.status != S.DRAFT, BudgetRequest.submitted_at.is_not(None)
+    )
+    return or_(own, and_(sent, or_(*others)))
 
 
 def _waiting_for_me(ctx: Context, reach: Reach) -> ColumnElement[bool]:

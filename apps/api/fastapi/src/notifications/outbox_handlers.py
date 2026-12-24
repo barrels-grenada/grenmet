@@ -170,7 +170,8 @@ def _scrub_if_logged_as(row: OutboundEmail, payload: dict[str, Any]) -> None:
     row.subject = DELETED_SUBJECT
     row.props = {}
     row.html = None
-    row.last_error = None
+    if row.last_error != dispatch.TOO_LATE_ERROR:  # ``lost_mail`` counts by it
+        row.last_error = None
 
 
 async def _email_send_dead(

@@ -9,6 +9,9 @@ Three places hold them. A dead outbox message; an ``outbound_email`` given up as
 late, whose outbox message is ``done``; and a ``notification_delivery``, which has no
 outbox message. Old rows that a drain only settles are not new losses: they count at the
 time they were lost, not at the time they were settled.
+
+Not counted, only logged as an error each: a mail the older drain gives up
+(``dispatch.process_outbound_emails``, rows from before the outbox).
 """
 
 from datetime import datetime

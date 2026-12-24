@@ -21,7 +21,13 @@ from src.auth import email_cards, service
 from src.auth.models import User
 from src.database import async_session_factory
 from src.email_config import email_settings
-from src.notifications import address_log, dispatch, outbox_handlers
+from src.notifications import (
+    address_log,
+    dispatch,
+    lost_mail,
+    outbox_handlers,
+    usefulness,
+)
 from src.notifications import service as notification_service
 from src.notifications.models import (
     EmailSuppression,
@@ -559,6 +565,7 @@ def test_erase_payload_moves_only_a_pending_row_to_done(
         payload={"to_email": "someone@example.com"},
         dedupe_key=uuid.uuid4().hex,
         status=status,
+        updated_at=utc_now(),
     )
     outbox.erase_payload(row, utc_now())
     assert row.status == expected
@@ -683,8 +690,39 @@ async def test_a_key_that_ends_in_the_address_is_erased_after_the_mail_went_out(
     assert left == keys | {"own": f"erased:{ids['own']}"}
 
 
+async def test_a_deletion_does_not_make_an_old_lost_mail_look_new(
+    db_async: AsyncSession,
+) -> None:
+    local, _ = _names()
+    address = f"{local}@example.com"
+    user = await make_user(db_async, email=address)
+    long_ago = utc_now() - timedelta(days=5)
+    rows = [
+        Outbox(
+            topic=outbox_handlers.EMAIL_SEND,
+            payload=payload,
+            dedupe_key=key,
+            status=OutboxStatus.DEAD.value,
+            updated_at=long_ago,
+        )
+        for payload, key in (
+            ({"to_email": address}, uuid.uuid4().hex),
+            ({}, f"webhook-disabled:{uuid.uuid4().hex}:{address}"),
+        )
+    ]
+    db_async.add_all(rows)
+    await db_async.commit()
+
+    await service.delete_user(session=db_async, user=user)
+
+    for row in rows:
+        await db_async.refresh(row)
+        assert row.dedupe_key == f"erased:{row.id}"
+        assert row.updated_at == long_ago
+
+
 @pytest.mark.usefixtures("mail_configured")
-@pytest.mark.parametrize("outcome", ["sent", "dead"])
+@pytest.mark.parametrize("outcome", ["sent", "dead", "late"])
 async def test_the_deletion_notice_leaves_no_address_once_handled(
     db_async: AsyncSession,
     outbound_email_calls: list[dict[str, str]],
@@ -715,6 +753,11 @@ async def test_the_deletion_notice_leaves_no_address_once_handled(
             raise outbox.TerminalFailure("provider down")
 
         monkeypatch.setattr(dispatch, "send_outbound_row", refuse)
+    lost = await lost_mail.count(db_async, since=utc_now() - timedelta(hours=1))
+    if outcome == "late":
+        past = usefulness.entry(utc_now() - timedelta(minutes=1))
+        notice.payload = {**notice.payload, **past}
+        await db_async.commit()
 
     await outbox.drain(
         db_async,
@@ -738,6 +781,9 @@ async def test_the_deletion_notice_leaves_no_address_once_handled(
     )
     assert rows[0].status == expected.value
     assert rows[0].subject == address_log.DELETED_SUBJECT
+    # A person who got no notice still counts as a lost mail.
+    after = await lost_mail.count(db_async, since=utc_now() - timedelta(hours=1))
+    assert after == lost + (outcome == "late" or outcome == "dead")
     assert rows[0].props == {}
     assert rows[0].html is None
     # Nothing anywhere, the notice included, still names the person.

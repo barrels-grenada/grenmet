@@ -41,6 +41,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm.attributes import flag_modified
 
 from src import email as email_module
 from src import operational_metrics
@@ -293,13 +294,16 @@ def erase_payload(row: Outbox, now: datetime) -> None:
     longer wanted (issue #1629). The dedupe key becomes ``erased:<row id>``: still
     unique (the row id is), and it no longer carries the address. A pending row also
     moves to done, so its handler never runs on the erased payload. The move is the
-    pending-to-done entry of ``STATUS_MOVES``."""
+    pending-to-done entry of ``STATUS_MOVES``. A final row keeps its time: the monitor
+    reads from it when a mail was lost."""
     if row.status == OutboxStatus.PENDING.value:
         STATUS_MOVES.require(row.status, OutboxStatus.DONE)
         row.status = OutboxStatus.DONE.value
+        row.updated_at = now
+    else:
+        flag_modified(row, "updated_at")  # written as it is, not by ``onupdate``
     row.payload = {}
     row.dedupe_key = f"erased:{row.id}"
-    row.updated_at = now
 
 
 def pending_for_order(topic: str, order_id: str) -> sa.ColumnElement[bool]:

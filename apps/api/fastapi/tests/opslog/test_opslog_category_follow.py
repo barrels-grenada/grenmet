@@ -208,10 +208,11 @@ async def test_the_author_is_not_told(
     assert await _notes(db_async, world) == []
 
 
-async def test_the_author_is_not_told_through_a_role_of_the_settings(
+async def test_a_role_of_the_settings_tells_nobody_who_does_not_follow(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world, log_id, category = await _setup(async_client, db_async)
+    await _follow(async_client, world, category, user=world.owner)
     db_async.add(Organisation(id=world.org_id, code=world.org_id, name="Airport"))
     await db_async.flush()
     role, _ = await make_role_with_permission(db_async)
@@ -233,8 +234,9 @@ async def test_the_author_is_not_told_through_a_role_of_the_settings(
     await db_async.commit()
     await _write(async_client, world, log_id, category, author=world.owner)
     await _drain(db_async)
+    # The plain member holds the role but neither follows nor holds the read key.
     told = {note.recipient_user_id for note in await _notes(db_async, world)}
-    assert told == {world.writer.id, world.plain.id}
+    assert told == {world.writer.id}
 
 
 async def test_a_follower_without_the_read_key_is_not_told(

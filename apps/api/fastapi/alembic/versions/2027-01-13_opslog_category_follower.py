@@ -1,7 +1,7 @@
 """Members who follow a category in an operations log (#1875).
 
 Revision ID: opslogfollow20270113
-Revises: rostersharedkeys20270113
+Revises: fleet20270114
 """
 
 import sqlalchemy as sa

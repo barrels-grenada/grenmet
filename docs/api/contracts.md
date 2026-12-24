@@ -4383,8 +4383,12 @@ close it. Nothing of this product was released before these rules.
   `opslog.entries.read`. Missing categories and those in another organisation
   return 404. Repeating a choice changes nothing. Following a category covers
   its subcategories. After a new entry commits, `opslog.category_entry` checks
-  the read key again and uses each follower's bell and email choices. Repeats
-  share one unread notification per person and entry category. Private entries
+  the read key again and uses each follower's bell and email choices. Only
+  followers are told, not the roles added in the notification settings. Repeats
+  share one unread notification per person and entry category; with the bell
+  off and mail on, a follower gets one mail for each entry. A follow stays when
+  somebody leaves the organisation or loses the read key, and counts again when
+  they return with the key; account deletion removes it. Private entries
   tell nobody. Authors get no notice of their own entries. Moving an entry or
   making a private entry visible sends nothing.
   `GET /opslog/org/logs/{log_id}/categories` also returns `following`: the ids of

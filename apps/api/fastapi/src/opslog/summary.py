@@ -219,8 +219,19 @@ async def _send_for_log(
             )
         )
     ).all()
+    # Roles chosen in the settings are added by the notification service, and they
+    # may hold no read key; the text quotes entries. Name them here and apply the
+    # same check as for the subscribers.
+    setting = await notification_service.effective_setting(
+        session, log.organisation_id, DAILY_SUMMARY
+    )
+    by_role = await notification_service.users_with_roles(
+        session, setting.roles, organisation_id=log.organisation_id
+    )
     recipients = await members_who_can_read(
-        session, organisation_id=log.organisation_id, user_ids=list(subscribers)
+        session,
+        organisation_id=log.organisation_id,
+        user_ids=list(set(subscribers) | by_role),
     )
     if not recipients:
         return 0
@@ -234,4 +245,5 @@ async def _send_for_log(
         entity_type="opslog_log",
         entity_id=log.id,
         dedupe_key=f"opslog.summary:{log.id}:{now:%Y-%m-%d}",
+        recipients_only=True,
     )

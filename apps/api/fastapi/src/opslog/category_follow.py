@@ -196,6 +196,8 @@ async def notify_followers(
         entity_id=category_id,
         group_key=category_id,
         dedupe_key=f"opslog.category_entry:{entry_id}",
-        # Roles chosen in the settings are added inside: leave the author out there too.
         exclude=[author_id] if author_id else [],
+        # Only followers are told: a role of the settings would reach people who
+        # follow nothing, and perhaps without the read key.
+        recipients_only=True,
     )

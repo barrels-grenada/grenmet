@@ -182,12 +182,11 @@ look at the row after you have checked the page.
   image. A link typed into the caption text is not checked against the lists. The CMS
   approval step is the control: the editor who approves a post for social answers for
   its caption.
-- **Publishing shares the outbox job.** Social posts go through the platform outbox,
-  which the worker drains in one job, twice a minute, up to 50 rows in turn, with a
-  300-second job timeout. A slow answer from Meta delays the other outbox work in the
-  same job, including email. If the job is cancelled while a publish is in flight, the
-  post keeps its in-flight marker and its retry ends as "Outcome unknown". It is not
-  sent again.
+- **Publishing shares the outbox job.** The publish runs in the shared `drain_outbox`
+  job (twice a minute, 50 rows plus warning mail, 240 s). A slow Meta answer delays
+  other outbox work in that job, email included. If the job is cancelled while a
+  publish is in flight, the post keeps its in-flight marker and its retry ends as
+  "Outcome unknown". It is not sent again.
 
 ## Engineering reference
 

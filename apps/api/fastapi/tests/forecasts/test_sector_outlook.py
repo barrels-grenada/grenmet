@@ -131,6 +131,19 @@ async def test_window_covers_today_through_the_requested_days(monkeypatch):
     assert len((await _outlook(days=14)).items) == 4
 
 
+async def test_the_outlook_asks_only_for_what_begins_within_its_days(monkeypatch):
+    asked = []
+
+    async def active(_session, until=None):
+        asked.append(until)
+        return []
+
+    _sources(monkeypatch, [], [])
+    monkeypatch.setattr(advisory_sources, "active_warnings", active)
+    outlook = await _outlook(days=7)
+    assert asked == [outlook.window_end]
+
+
 async def test_a_source_that_cannot_be_read_marks_the_result_incomplete(monkeypatch):
     _sources(monkeypatch, [_alert("GMS-1")], [])
     partial = await advisories.sector_outlook(SESSION_DB, None, now=NOW, days=7)

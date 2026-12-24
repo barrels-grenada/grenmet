@@ -21,7 +21,7 @@ const BASE = "http://localhost";
 const EMPLOYEE_SHIFT = /2026-09-26 · N · Test Employee/u;
 const WEEK_LABEL = /Sunday 2026-09-20 to Saturday 2026-09-26/u;
 const SCHEDULE_LABEL = /Scheduled 2026-09-26 22:00 to 2026-09-27 06:00/u;
-const PDF_LABEL = /weekly Python PDF/iu;
+const PDF_LABEL = /^View weekly time sheet \(PDF\)$/u;
 const GRENADA_OFFSET = /-04:00$/u;
 const SHIFT_LABEL = /2026-09-26 · N/u;
 const ACTUAL_HOURS_LABEL =
@@ -448,7 +448,9 @@ describe("AttendanceTimesheet", () => {
           screen.queryByRole("list", { name: "Rule warnings" })
         ).not.toBeInTheDocument()
       );
-      expect(await screen.findByRole("alert")).toHaveTextContent("Down");
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The server did not answer. Check whether it was saved before you try again."
+      );
 
       await userEvent.click(
         screen.getByRole("button", { name: "Submit shift for review" })

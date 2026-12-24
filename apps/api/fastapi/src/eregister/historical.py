@@ -9,6 +9,7 @@ application database after the register commit.
 """
 
 import re
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -22,13 +23,14 @@ from src.audit import service as audit_service
 from src.auth.models import User
 from src.exceptions import AppException
 
-from . import entries
+from . import entries, public
 from .cl1_import import (
     IMPORT_NOTE_PREFIX,
     STATION_ID,
     UTC_OFFSET_HOURS,
     carry_over,
     may_update,
+    notes_of,
 )
 from .models import STATUS_QUEUED, STATUS_SENT, ERegisterSend
 from .qc import AUDIT_ENTITY
@@ -165,11 +167,45 @@ async def convert_month(
 
 HTTP_CONFLICT = 409
 
-_LIVE_ROW = text(
-    "SELECT state::text AS state, body->>'notes' AS notes, review_outcome, body"
-    " FROM register_observations WHERE station_id = :station AND kind = 'SYNOP'"
-    " AND observed_at = :at AND state NOT IN ('rejected', 'superseded')"
+#: The state shown for an imported hour whose correction is not approved yet.
+WAITS_FOR_CORRECTION = "replaced, but public until its correction is approved"
+
+# A live row, or one that a waiting correction replaced: the public rule decides that.
+_STILL_IMPORTED = public.public_query(
+    """
+    SELECT o.observed_at, o.state::text AS state
+    FROM register_observations o
+    WHERE o.station_id = :station AND o.kind = 'SYNOP'
+      AND o.observed_at = ANY(CAST(:hours AS timestamptz[]))
+      AND o.supersedes_id IS NULL
+      AND starts_with(%OWN_NOTES%, :import_mark)
+      AND (o.state NOT IN ('rejected', 'superseded') OR %PUBLIC_ROW%)
+    ORDER BY o.observed_at, o.created_at
+    """
 )
+
+
+async def still_imported(
+    register: AsyncSession, hours: Sequence[datetime]
+) -> dict[datetime, str]:
+    """The hours among these that still hold a row this importer made, with its state.
+
+    An hour that a new run does not save keeps the values of the earlier run.
+    """
+    rows = await register.execute(
+        _STILL_IMPORTED,
+        {
+            "station": STATION_ID,
+            "hours": list(hours),
+            "import_mark": IMPORT_NOTE_PREFIX,
+        },
+    )
+    return {
+        row.observed_at.astimezone(UTC): (
+            WAITS_FOR_CORRECTION if row.state == "superseded" else str(row.state)
+        )
+        for row in rows
+    }
 
 
 @dataclass
@@ -178,6 +214,8 @@ class SaveOutcome:
     updated: int = 0
     skipped: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
+    #: Refreshed hours that lost a value, because the sheet has none there now.
+    cleared: list[str] = field(default_factory=list)
 
 
 async def save_hours(
@@ -187,60 +225,73 @@ async def save_hours(
     actor: User,
     ready: list[tuple[datetime, SynopWorkbook, int]],
     state: Literal["draft", "historical"],
+    removed: Callable[[str], None] | None = None,
 ) -> SaveOutcome:
     """Save the sheet's passing hours, oldest first, through ``entries.create``.
 
+    ``removed`` hears of each hour that lost a value right after it is saved, so a run
+    that stops half way has named them.
+
     ``state`` is ``draft`` or ``historical``. An hour already in the register is
     refreshed in place only when this importer made it and nobody reviewed it
-    (``cl1_import.may_update``); anything else is left alone and listed.
+    (``cl1_import.may_update``); anything else is left alone and listed. Each hour is
+    held from the reading of its row to its save, so a daily value that another script
+    adds meanwhile is carried over too.
     """
     outcome = SaveOutcome()
     for observed_at, workbook, row in sorted(ready, key=lambda item: item[0]):
         when = f"{observed_at:%Y-%m-%d %H:%M} UTC (sheet row {row})"
-        live = (
-            (
-                await register.execute(
-                    _LIVE_ROW, {"station": STATION_ID, "at": observed_at}
-                )
-            )
-            .mappings()
-            .first()
-        )
+        live = await entries.lock_live_row(register, STATION_ID, observed_at, "SYNOP")
         if live is not None and not may_update(
             live["state"],
-            live["notes"],
+            notes_of(live["body"]),
             live["review_outcome"],
+            supersedes_id=live["supersedes_id"],
             historical=state == "historical",
         ):
-            outcome.skipped.append(f"{when}: already there as {live['state']}")
+            await register.rollback()
+            found = "a correction" if live["supersedes_id"] else live["state"]
+            outcome.skipped.append(f"{when}: already there as {found}")
             continue
+        before = (live["body"] or {}) if live is not None else {}
         data = RegisterObservationCreate(
             station_id=STATION_ID,
             kind="SYNOP",
             observed_at=observed_at,
-            body=carry_over(
-                workbook.model_dump(exclude_none=True),
-                (live["body"] or {}) if live is not None else {},
-            ),
+            body=carry_over(workbook.model_dump(exclude_none=True), before),
         )
         try:
-            _row, was_created = await entries.create(
+            saved, was_created = await entries.create(
                 register=register,
                 app_session=app_session,
                 data=data,
                 user=actor,
                 state=state,
+                # A correction that was being saved when this run asked for the hour.
+                expect_empty=live is None,
+                seen_updated_at=live["updated_at"] if live is not None else None,
             )
         except AppException as exc:
+            await register.rollback()
             if exc.status_code == HTTP_CONFLICT:
                 outcome.skipped.append(f"{when}: already there (another entry)")
             else:
                 outcome.failed.append(f"{when}: {exc.message}")
         except HTTPException as exc:  # the 422 of require_valid_synop
+            await register.rollback()
             outcome.failed.append(f"{when}: {exc.detail}")
         else:
             if was_created:
                 outcome.created += 1
             else:
                 outcome.updated += 1
+            empty = (None, "")
+            if gone := sorted(
+                name
+                for name, value in before.items()
+                if value not in empty and saved["body"].get(name) in empty
+            ):
+                outcome.cleared.append(f"{when}: {', '.join(gone)}")
+                if removed is not None:
+                    removed(outcome.cleared[-1])
     return outcome

@@ -17,6 +17,14 @@ export const eregisterCorrectRegisterObservationPathObservationIdSchema =
   z.uuid();
 
 /**
+ * Updated At
+ * `updated_at` of the observation you chose to replace, exactly as you received it. When it changed since, the correction is refused with 409.
+ */
+export const eregisterCorrectRegisterObservationQueryUpdatedAtSchema = z
+  .union([z.iso.datetime(), z.null().nullable()])
+  .optional();
+
+/**
  * RegisterObservationRead
  */
 export const eregisterCorrectRegisterObservationStatus201Schema =
@@ -78,4 +86,8 @@ export const eregisterCorrectRegisterObservationBodySchema =
 
 export const eregisterCorrectRegisterObservationPathSchema = z.object({
   observation_id: eregisterCorrectRegisterObservationPathObservationIdSchema,
+});
+
+export const eregisterCorrectRegisterObservationQuerySchema = z.object({
+  updated_at: eregisterCorrectRegisterObservationQueryUpdatedAtSchema,
 });

@@ -387,6 +387,14 @@ class CapAlertPublic(BaseModel):
     reviewed_at: UtcDateTime | None = None
     created_at: UtcDateTime
     updated_at: UtcDateTime
+    content_version: str | None = Field(
+        default=None,
+        description=(
+            "Which text this is: it changes when the warning is edited, not when it "
+            "is submitted, approved or reviewed. Send it back as "
+            "`expected_content_version`. Null in lists."
+        ),
+    )
     references: list[CapReferencePublic] = Field(default_factory=list)
     incidents: list[str] = Field(default_factory=list)
     info: list[CapInfoPublic] = Field(default_factory=list)
@@ -460,8 +468,29 @@ class CapAlertListPublicView(BaseModel):
     size: int = 100
 
 
-class CapAlertAction(CapTextInput):
+class CapWithdrawAction(CapTextInput):
+    """Cancel or expire. A published text cannot be edited, so no version is compared."""
+
     note: str | None = Field(default=None, max_length=2000)
+
+
+ExpectedContentVersion = Annotated[
+    str | None,
+    Field(
+        max_length=64,
+        description=(
+            "The `content_version` that was read with the warning. When the saved "
+            "warning says something else, the answer is 409 with the code "
+            "`CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared."
+        ),
+    ),
+]
+
+
+class CapAlertAction(CapWithdrawAction):
+    """Submit or approve."""
+
+    expected_content_version: ExpectedContentVersion = None
 
 
 class CapPublishAction(CapAlertAction):
@@ -480,6 +509,9 @@ class CapReviewRecord(BaseModel):
 class CapEmergencyPublish(CapTextInput):
     reason: str = Field(min_length=1, max_length=2000)
     confirm_imported: bool = False
+    # Never required here, also if the other steps ask for it one day: a client that
+    # could not read the version must still get a warning out.
+    expected_content_version: ExpectedContentVersion = None
 
 
 class CapValidationResult(BaseModel):
@@ -826,10 +858,23 @@ class PublicWarningGroup(BaseModel):
     alerts: list[PublicWarning]
 
 
+class PublicWarningLater(PublicWarning):
+    group: str = Field(description="Name of its hazard group")
+    starts: UtcDateTime
+
+
 class PublicWarnings(BaseModel):
     as_of: UtcDateTime
     groups: list[PublicWarningGroup]
     activeCount: int = Field(ge=0)
+    later: list[PublicWarningLater] = Field(
+        default=[],
+        description=(
+            "Warnings with a part that starts later, the next one to start first; that "
+            "of a warning in effect too. They are not in `activeCount`: show them only "
+            "with their start."
+        ),
+    )
 
 
 class CapEscalationCreate(BaseModel):
@@ -976,13 +1021,24 @@ CapDeliveryStatus = Literal[
 ]
 
 
+class CapDeliveryRecipientsPublic(BaseModel):
+    """Email counts. Accepted means the mail service accepted the email."""
+
+    waiting: int
+    accepted: int
+    failed: int
+    skipped: int
+
+
 class CapDeliveryChannelPublic(BaseModel):
-    """One delivery channel of one warning. Never carries a provider message,
-    a URL or a recipient: the last error is its class name only."""
+    """One delivery channel of one warning. Only a successful email job has
+    counts. If it queued mail and retention removed all rows, recipients is
+    null and the status stays succeeded. Errors show only the class name."""
 
     key: str
     label: str
     status: CapDeliveryStatus
+    recipients: CapDeliveryRecipientsPublic | None = None
     attempts: int = 0
     last_error_class: str | None = None
     queued_at: UtcDateTime | None = None

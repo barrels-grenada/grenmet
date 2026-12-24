@@ -12,7 +12,7 @@ import { CHECKING_ALERTS, WithStatus } from "@/components/with-alerts";
 import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
 import { alertsDisplayLevel, alertsSummary } from "@/lib/cap-alerts";
 import type { NavFeature, NavSection } from "@/lib/nav-sections";
-import { isComing, PUBLIC_NAV_SECTIONS } from "@/lib/nav-sections";
+import { PUBLIC_NAV_SECTIONS } from "@/lib/nav-sections";
 import { cn } from "@/lib/utils";
 import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 
@@ -27,10 +27,10 @@ interface DesktopNavProps {
 // current section. nowrap plus tighter padding below xl keeps all seven on
 // one line at 1024px.
 const TRIGGER =
-  "flex h-16 items-center gap-1 whitespace-nowrap border-transparent border-y-3 px-2 font-semibold text-body-base text-gm-text-inverse leading-body-base outline-none hover:border-b-gm-lime focus-visible:ring-2 focus-visible:ring-gm-lime focus-visible:ring-inset data-popup-open:border-b-gm-lime xl:px-3";
+  "flex h-16 items-center gap-1 whitespace-nowrap border-transparent border-y-3 px-2 font-semibold text-body-base text-gm-text-inverse leading-body-base outline-none hover:border-b-gm-accent focus-visible:ring-2 focus-visible:ring-gm-accent focus-visible:ring-inset data-popup-open:border-b-gm-accent xl:px-3";
 
 const MENU_LINK =
-  "block py-1 text-body text-gm-text-inverse/90 leading-body outline-none hover:text-gm-text-inverse hover:underline focus-visible:underline";
+  "block py-1 text-body text-gm-heading leading-body outline-none hover:text-gm-blue-ink hover:underline focus-visible:underline";
 
 /** Says why the status is grey. It is never an all-clear. */
 function statusDetail(
@@ -65,7 +65,7 @@ function AlertsStatusNow({
     <>
       <span
         className={cn(
-          "text-body leading-body w-fit rounded-md px-2.5 py-1 font-bold",
+          "text-body leading-body w-fit rounded-md px-3 py-1 font-bold",
           WARNING_LEVEL_SURFACE[level]
         )}
       >
@@ -87,12 +87,10 @@ function Featured({
   green: GreenSource;
   feature: NavFeature;
 }) {
-  const card =
-    "flex flex-col gap-2 self-start rounded-gm-card bg-gm-navy-panel p-4";
-  const eyebrow =
-    "font-bold text-gm-text-inverse/75 text-label uppercase leading-label tracking-wider";
+  const card = "flex flex-col gap-2 self-start rounded-gm-card bg-gm-navy p-4";
+  const eyebrow = "ui-kicker text-gm-text-inverse/75";
   const cta =
-    "mt-1 flex items-center gap-1 font-semibold text-body text-gm-lime leading-body hover:underline";
+    "mt-1 flex items-center gap-1 font-semibold text-body text-gm-accent leading-body hover:underline";
 
   if (feature.kind === "alerts") {
     return (
@@ -101,7 +99,7 @@ function Featured({
         <WithStatus
           alerts={alerts}
           fallback={
-            <span className="bg-gm-text-inverse/10 text-body text-gm-text-inverse leading-body w-fit rounded-md px-2.5 py-1 font-bold">
+            <span className="bg-gm-text-inverse/10 text-body text-gm-text-inverse leading-body w-fit rounded-md px-3 py-1 font-bold">
               {CHECKING_ALERTS}
             </span>
           }
@@ -162,16 +160,16 @@ function Panel({
     section.groups.filter((_, i) => i % 4 === c)
   );
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-[repeat(4,minmax(0,1fr))_16rem] gap-x-7 gap-y-5 px-6 pt-6 pb-7 xl:px-8">
-      <div className="border-gm-text-inverse/15 col-span-full flex items-baseline gap-4 border-b pb-3">
-        <h2 className="font-gm-display text-gm-display text-gm-text-inverse font-bold tracking-wide uppercase">
+    <div className="ui-column grid grid-cols-[repeat(4,minmax(0,1fr))_16rem] gap-x-7 gap-y-5 pt-6 pb-7">
+      <div className="border-gm-border col-span-full flex items-baseline gap-4 border-b pb-3">
+        <h2 className="font-gm-heading text-gm-display text-gm-heading font-bold tracking-wide uppercase">
           {section.label}
         </h2>
-        <p className="text-body text-gm-text-inverse/80 leading-body">
+        <p className="text-body text-gm-text-secondary leading-body">
           {section.blurb}
         </p>
         <NavigationMenuPrimitive.Link
-          className="text-body text-gm-lime leading-body ml-auto flex items-center gap-1 font-semibold whitespace-nowrap hover:underline"
+          className="text-body text-gm-blue-ink leading-body ml-auto flex items-center gap-1 font-semibold whitespace-nowrap hover:underline"
           render={<Link href={section.href as Route} />}
         >
           All {section.label.toLowerCase()}
@@ -183,7 +181,7 @@ function Panel({
         <div className="flex flex-col gap-4" key={c}>
           {groups.map((group) => (
             <div key={group.heading}>
-              <h3 className="text-gm-text-inverse/70 text-label leading-label mb-1.5 font-bold tracking-wider uppercase">
+              <h3 className="text-gm-text-secondary text-body-sm leading-body-sm mb-1.5 font-sans font-semibold">
                 {group.heading}
               </h3>
               <ul>
@@ -194,12 +192,6 @@ function Panel({
                       render={<Link href={link.href as Route} />}
                     >
                       {link.name}
-                      {isComing(link) ? (
-                        <span className="text-gm-text-inverse/70 text-label leading-label ml-2 font-bold tracking-wider uppercase">
-                          <span aria-hidden="true">Coming</span>
-                          <span className="sr-only">, coming soon</span>
-                        </span>
-                      ) : null}
                     </NavigationMenuPrimitive.Link>
                   </li>
                 ))}
@@ -244,10 +236,12 @@ export function DesktopNav({ alerts, anchor, green }: DesktopNavProps) {
         <NavigationMenuPrimitive.Positioner
           anchor={anchor}
           className="isolate z-50 h-(--positioner-height) w-(--anchor-width) data-instant:transition-none"
+          // The panel spans the page: the default keeps it 5px off the edge.
+          collisionPadding={0}
           side="bottom"
           sideOffset={0}
         >
-          <NavigationMenuPrimitive.Popup className="bg-gm-navy-raised shadow-card h-(--popup-height) w-(--popup-width) transition-[opacity,height] duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0">
+          <NavigationMenuPrimitive.Popup className="bg-background shadow-card border-gm-border h-(--popup-height) w-(--popup-width) border-b transition-[opacity,height] duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0">
             <NavigationMenuPrimitive.Viewport className="relative size-full overflow-hidden" />
           </NavigationMenuPrimitive.Popup>
         </NavigationMenuPrimitive.Positioner>

@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from src import weather_units as units
@@ -131,3 +133,39 @@ def test_every_range_check_names_its_form_field():
     assert set(validation.RANGE_LABELS) == set(validation.RANGES)
     for key, label in validation.RANGE_LABELS.items():
         assert label != key
+
+
+def _tides_then_emptied(kind, prefix):
+    def key(name):
+        return f"{prefix}{name}" if prefix else name[0].lower() + name[1:]
+
+    texts = (key("HighTides"), key("LowTides"))
+    first = validation.normalize(
+        kind,
+        complete(kind)
+        | {
+            key("Tide1Type"): "High",
+            key("Tide1Time"): "05:50",
+            key("Tide2Type"): "Low",
+            key("Tide2Time"): "12:30",
+        },
+    )
+    assert [first[texts[0]], first[texts[1]]] == ["05:50", "12:30"]
+    emptied = {name: "" for name in first if re.search(r"[tT]ide\d", name)}
+    return texts, validation.normalize(kind, first | emptied)
+
+
+@pytest.mark.parametrize(("kind", "prefix"), [("morning", ""), ("evening", "day1")])
+def test_emptied_tide_fields_empty_the_derived_texts(kind, prefix):
+    texts, again = _tides_then_emptied(kind, prefix)
+    assert again[texts[0]] == ""
+    assert again[texts[1]] == ""
+
+
+def test_old_values_with_only_the_typed_tide_text_keep_it():
+    values = validation.normalize(
+        "morning",
+        complete("morning") | {"highTides": "05:50", "lowTides": "12:30"},
+    )
+    assert values["highTides"] == "05:50"
+    assert values["lowTides"] == "12:30"

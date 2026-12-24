@@ -1,8 +1,10 @@
 import logging
 import re
 import smtplib
+import threading
 import time
 import unicodedata
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from email.mime.multipart import MIMEMultipart
@@ -61,6 +63,9 @@ IDEMPOTENCY_KEY_KINDS = frozenset({"notification-delivery", "outbound-email", "o
 # does. Expiry fails the send as ``HttpClientError``, which the outbox retries.
 RESEND_TOTAL_DEADLINE_SECONDS = 20.0
 _RESEND_CHUNK_BYTES = 8192
+_send_clock = time.monotonic
+_send_sleep = time.sleep
+_RATE_LIMIT_WINDOW_SECONDS = 1.0
 
 
 class _DeadlineRequestsClient(HTTPClient):
@@ -73,6 +78,20 @@ class _DeadlineRequestsClient(HTTPClient):
     def __init__(self, timeout: int, deadline_seconds: float) -> None:
         self._timeout = timeout
         self._deadline_seconds = deadline_seconds
+        self._pace_lock = threading.Lock()
+        self._next_send = 0.0
+
+    def _wait_to_send(self) -> None:
+        # All sends in this process use this client on worker threads. Recheck
+        # after waking in case another send won the slot or received a 429.
+        while True:
+            with self._pace_lock:
+                now = _send_clock()
+                delay = self._next_send - now
+                if delay <= 0:
+                    self._next_send = now + 1 / email_settings.RESEND_SENDS_PER_SECOND
+                    return
+            _send_sleep(delay)
 
     def request(
         self,
@@ -83,6 +102,7 @@ class _DeadlineRequestsClient(HTTPClient):
         files: dict[str, Any] | None = None,
         data: dict[str, str] | None = None,
     ) -> tuple[bytes, int, Mapping[str, str]]:
+        self._wait_to_send()
         deadline = time.monotonic() + self._deadline_seconds
         try:
             response = requests.request(
@@ -96,6 +116,11 @@ class _DeadlineRequestsClient(HTTPClient):
                 stream=True,
             )
             try:
+                if response.status_code == 429:
+                    with self._pace_lock:
+                        self._next_send = max(
+                            self._next_send, _send_clock() + _RATE_LIMIT_WINDOW_SECONDS
+                        )
                 body = bytearray()
                 for chunk in response.iter_content(chunk_size=_RESEND_CHUNK_BYTES):
                     body.extend(chunk)
@@ -496,7 +521,14 @@ def send_email(
         if reply:
             params["reply_to"] = reply
         try:
-            email_id = _resend_send(params, idempotency_key)
+            try:
+                email_id = _resend_send(params, idempotency_key)
+            except ResendError as exc:
+                # Direct mail (no key) has no queue behind it: try once more after
+                # the pace's pause. Queued mail is retried by the outbox.
+                if idempotency_key or not is_short_rate_limit(exc):
+                    raise
+                email_id = _resend_send(params, idempotency_key)
         except (ResendError, httpx.HTTPError, OSError) as exc:
             if classify_send_failure(exc) is SendFailure.PERMANENT:
                 # Resend refusing one message is the provider working, not
@@ -649,6 +681,22 @@ def _resend_status(error: ResendError) -> int | None:
         return None
 
 
+def is_rate_limited(error: BaseException) -> bool:
+    """The provider asked us to stop sending mail, including other recipients."""
+    return isinstance(error, RateLimitError) or (
+        isinstance(error, ResendError) and _resend_status(error) == 429
+    )
+
+
+def is_short_rate_limit(error: BaseException) -> bool:
+    """Too many requests a second: it clears by itself. A used-up daily or monthly
+    quota does not, so it is not one of these."""
+    return (
+        isinstance(error, ResendError)
+        and getattr(error, "error_type", None) == "rate_limit_exceeded"
+    )
+
+
 def classify_send_failure(error: BaseException) -> SendFailure:
     """Whether a failed :func:`send_email` can succeed on a retry. The one place
     that decides: the outbox handlers, the legacy drains and the request-time
@@ -708,6 +756,10 @@ def _slots() -> anyio.CapacityLimiter:
         return limiter
 
 
+# Sends the provider accepted in this process; the outbox drain reads it.
+send_counts: Counter[str] = Counter()
+
+
 async def run_send(send: Callable[..., None], /, **kwargs: Any) -> None:
     """Run the blocking ``send`` (normally :func:`send_email`) on a worker thread.
 
@@ -726,6 +778,7 @@ async def run_send(send: Callable[..., None], /, **kwargs: Any) -> None:
         raise EmailBusyError("Every email send slot is busy") from exc
     try:
         await anyio.to_thread.run_sync(partial(send, **kwargs))
+        send_counts["accepted"] += 1
     finally:
         slots.release_on_behalf_of(borrower)
 

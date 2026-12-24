@@ -59,6 +59,8 @@ const NOT_ON_PATH = /codex CLI is not on PATH/u;
 const NO_BWRAP = /bubblewrap \(bwrap\) is missing.*--unconfined/su;
 const UNCONFINED_WARNING = /WARNING: --unconfined/u;
 const NOT_MERGED = /is not merged/u;
+const NO_CHATGPT_LOGIN = /not signed in with ChatGPT/u;
+const LOGIN_OUTPUT = /Logged in using an API key/u;
 const NO_LOGIN = /no Codex login found/u;
 const PR_NUMBER_REQUIRED = /pull request number is required/u;
 const LUNA_HEADER = /model gpt-6-luna, reasoning effort high/u;
@@ -124,16 +126,16 @@ test("parseArgs allows --help without a number", () => {
   assert.equal(parseArgs(["--help"], { env: {} }).help, true);
 });
 
-test("the model defaults to gpt-6-luna, then the env, then --model", () => {
-  assert.equal(DEFAULT_MODEL, "gpt-6-luna");
-  assert.equal(parseArgs(["7"], { env: {} }).model, "gpt-6-luna");
+test("the model defaults to gpt-6.3-astra, then the env, then --model", () => {
+  assert.equal(DEFAULT_MODEL, "gpt-6.3-astra");
+  assert.equal(parseArgs(["7"], { env: {} }).model, "gpt-6.3-astra");
   assert.equal(
     parseArgs(["7"], { env: { CODEX_REVIEW_MODEL: "gpt-6-sol" } }).model,
     "gpt-6-sol"
   );
   assert.equal(
     parseArgs(["7"], { env: { CODEX_REVIEW_MODEL: "  " } }).model,
-    "gpt-6-luna",
+    "gpt-6.3-astra",
     "a blank env value keeps the default"
   );
   assert.equal(
@@ -209,13 +211,13 @@ test("the codex command names the model, skips the git check, is read-only at hi
   const args = buildCodexArgs({
     dir: "/private/tree",
     lastMessageFile: "/private/last.md",
-    model: "gpt-6-luna",
+    model: "gpt-6.3-astra",
     prompt: "PROMPT",
   });
   assert.deepEqual(args, [
     "exec",
     "-m",
-    "gpt-6-luna",
+    "gpt-6.3-astra",
     "--skip-git-repo-check",
     "--sandbox",
     "read-only",
@@ -245,6 +247,8 @@ test("the prompt treats inputs as untrusted and asks for the exact verdict line"
     "every changed source file in full",
     "callers",
     "tests",
+    "Start from the assumption that it is wrong",
+    "when an attempt to break the change fails, say in one line what you tried",
     "file:line",
     "scenario",
     "no quoting, formatting or text after it",
@@ -457,6 +461,7 @@ function fakeSpawn({
   diff = "diff --git a/x b/x\n+change\n",
   writeLastMessage = true,
   codexStatus = 0,
+  loginStatus = { status: 0, stderr: "Logged in using ChatGPT\n", stdout: "" },
 } = {}) {
   const calls = [];
   const codexExec = (args) => {
@@ -483,6 +488,9 @@ function fakeSpawn({
             stderr: "bwrap: setting up uid map: Permission denied",
             stdout: "",
           };
+    }
+    if (command === CODEX_BIN && args[0] === "login") {
+      return loginStatus;
     }
     if (command === "bwrap" || command === CODEX_BIN) {
       return codexExec(args.slice(args.indexOf("exec")));
@@ -601,6 +609,21 @@ test("refuses without a Codex login", (t) => {
   assert.match(err.join("\n"), NO_LOGIN);
 });
 
+test("refuses an API-key login or an unreadable one before codex runs", (t) => {
+  for (const loginStatus of [
+    { status: 0, stderr: "Logged in using an API key - test\n", stdout: "" },
+    { status: 1, stderr: "Not logged in\n", stdout: "" },
+    { error: new Error("timed out"), status: null },
+  ]) {
+    const { calls, deps, err, leftovers } = harness(t, { loginStatus });
+    assert.equal(run(["7"], deps), EXIT_ERROR);
+    assert.match(err.join("\n"), NO_CHATGPT_LOGIN);
+    assert.doesNotMatch(err.join("\n"), LOGIN_OUTPUT);
+    assert.equal(reviewCall(calls), undefined, "codex never runs");
+    assert.deepEqual(leftovers(), []);
+  }
+});
+
 // --------------------------------------------------------------- happy path
 
 test("reviews the PR head inside bwrap from a copy written from git objects, and posts nothing", (t) => {
@@ -671,6 +694,16 @@ test("reviews the PR head inside bwrap from a copy written from git objects, and
 
   const call = reviewCall(calls);
   assert.equal(call.command, "bwrap");
+  const logins = calls.filter((c) => c.command === CODEX_BIN);
+  assert.equal(logins.length, 1);
+  assert.deepEqual(logins[0].args, ["login", "status"]);
+  const copiedHome = join(seen.outDir, "codex-home");
+  assert.equal(logins[0].options.env.CODEX_HOME, copiedHome);
+  assert.equal(call.options.env.CODEX_HOME, copiedHome);
+  assert.ok(
+    call.args.join(" ").includes(`--setenv CODEX_HOME ${copiedHome}`),
+    "the sandboxed review uses the login that was checked"
+  );
   const bwrapArgs = call.args.slice(0, call.args.indexOf("--") + 1);
   assert.ok(bwrapArgs.includes("--unshare-all"));
   assert.ok(
@@ -694,11 +727,11 @@ test("reviews the PR head inside bwrap from a copy written from git objects, and
   const codexArgs = codexArgsOf(call);
   assert.ok(codexArgs.includes("--skip-git-repo-check"));
   assert.ok(codexArgs.includes("model_reasoning_effort=high"));
-  assert.equal(codexArgs[codexArgs.indexOf("-m") + 1], "gpt-6-luna");
+  assert.equal(codexArgs[codexArgs.indexOf("-m") + 1], "gpt-6.3-astra");
 
   assert.equal(
     out[0],
-    `Codex review of #7 at ${HEAD_SHA}: model gpt-6-luna, reasoning effort high`
+    `Codex review of #7 at ${HEAD_SHA}: model gpt-6.3-astra, reasoning effort high`
   );
   assert.ok(out[2].startsWith("Findings"));
   assert.equal(out.at(-1), clean());

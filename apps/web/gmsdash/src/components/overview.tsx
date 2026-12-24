@@ -1,4 +1,3 @@
-import { StatTile } from "@barrelsgd/admin-kit/components/stat-tile";
 import type {
   GmsProLatestMetar,
   GmsProTaf,
@@ -10,6 +9,7 @@ import { ModelGuidance } from "@/components/model-guidance";
 import { OfficialProduct } from "@/components/official-product";
 import { TAF_ISSUER } from "@/components/taf-list";
 import { WarningsPanel } from "@/components/warnings-panel";
+import { WeatherTile, WeatherTiles } from "@/components/weather-tiles";
 import { compass, formatLocal } from "@/lib/chart";
 import type { HourRow, OverviewSummary } from "@/lib/overview";
 
@@ -29,7 +29,7 @@ export interface OverviewProps {
   now: number;
   run: OverviewRun | null;
   summary: OverviewSummary | null;
-  /** Latest issued TAF per aerodrome; null when the call failed. */
+  /** TAF in force per aerodrome; null when the call failed. */
   tafs: readonly GmsProTaf[] | null;
   /** GMS warnings in effect; null when the call failed. */
   warnings: readonly GmsProWarning[] | null;
@@ -37,8 +37,14 @@ export interface OverviewProps {
 
 function windText(kt: number | null, deg: number | null): string {
   if (kt === null) return "No value";
+  if (kt === 0) return "Calm";
   if (deg === null) return `${kt} kt`;
   return `${compass(deg)} ${kt} kt`;
+}
+
+/** No wind, with or without a gust: the column would read as calm. */
+function isMissing(row: HourRow): boolean {
+  return row.windKt === null;
 }
 
 /** Wind bars with the gust margin on top, one column per stored step. */
@@ -58,7 +64,15 @@ export function WindBars({ hours }: Readonly<{ hours: readonly HourRow[] }>) {
           const wind = h.windKt ?? 0;
           const extra = Math.max((h.gustKt ?? wind) - wind, 0);
           return (
-            <div className="flex flex-1 flex-col justify-end" key={h.time}>
+            <div
+              className="relative flex flex-1 flex-col justify-end"
+              key={h.time}
+            >
+              {isMissing(h) ? (
+                <span className="text-muted-foreground absolute inset-x-0 bottom-0 text-center text-xs">
+                  –
+                </span>
+              ) : null}
               <div
                 className="bg-chart-2/30 w-full rounded-t-sm"
                 style={{ height: `${(extra / max) * 100}%` }}
@@ -83,6 +97,9 @@ export function WindBars({ hours }: Readonly<{ hours: readonly HourRow[] }>) {
       </div>
       <figcaption className="text-muted-foreground mt-2 text-xs">
         Wind, knots (solid) with gusts (light), by Grenada local hour.
+        {hours.some(isMissing)
+          ? " A dash marks an hour with no model wind."
+          : ""}
       </figcaption>
       <table className="sr-only">
         <caption>Model wind and gusts in knots by Grenada local hour</caption>
@@ -110,8 +127,8 @@ export function WindBars({ hours }: Readonly<{ hours: readonly HourRow[] }>) {
 function ModelTiles({ summary }: Readonly<{ summary: OverviewSummary }>) {
   const { start, peak, rainMm } = summary;
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-      <StatTile
+    <WeatherTiles>
+      <WeatherTile
         icon={<Wind />}
         label="Model wind"
         status={
@@ -121,7 +138,7 @@ function ModelTiles({ summary }: Readonly<{ summary: OverviewSummary }>) {
         }
         value={windText(start?.windKt ?? null, start?.directionDeg ?? null)}
       />
-      <StatTile
+      <WeatherTile
         icon={<Gauge />}
         label="Model gust, next 12 h"
         status={
@@ -129,12 +146,12 @@ function ModelTiles({ summary }: Readonly<{ summary: OverviewSummary }>) {
         }
         value={peak ? `${peak.kt} kt` : "No value"}
       />
-      <StatTile
+      <WeatherTile
         icon={<CloudRain />}
         label="Model rain, next 12 h"
         value={rainMm === null ? "No value" : `${rainMm} mm`}
       />
-      <StatTile
+      <WeatherTile
         icon={<Thermometer />}
         label="Model temperature"
         value={
@@ -143,7 +160,7 @@ function ModelTiles({ summary }: Readonly<{ summary: OverviewSummary }>) {
             : `${Math.round(start.temperatureC)} °C`
         }
       />
-    </div>
+    </WeatherTiles>
   );
 }
 
@@ -164,7 +181,7 @@ function TafPanel({ tafs }: Readonly<{ tafs: readonly GmsProTaf[] | null }>) {
   if (!taf) {
     return (
       <p className="text-muted-foreground text-sm" role="status">
-        No TAF has been issued yet. Only issued TAFs appear here.
+        No TAF is in force. One that was issued ahead appears when it begins.
       </p>
     );
   }
@@ -230,7 +247,7 @@ export function Overview({
           <TafPanel tafs={tafs} />
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
             <Plane aria-hidden="true" className="size-3.5" />
-            The latest issued TAF, shown as GMS issued it.
+            The TAF in force, shown as GMS issued it.
           </p>
         </div>
       </div>

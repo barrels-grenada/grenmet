@@ -140,6 +140,11 @@ export const capAlertPublicSchema = z.object({
    */
   updated_at: z.iso.datetime(),
   /**
+   * Content Version
+   * Which text this is: it changes when the warning is edited, not when it is submitted, approved or reviewed. Send it back as `expected_content_version`. Null in lists.
+   */
+  content_version: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * References
    */
   references: z.array(capReferencePublicSchema).optional(),

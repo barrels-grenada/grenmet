@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gmsCatalogueFixture as catalogue } from "@/test/cap-gms-catalogue.fixture";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import {
+  answerReconsidered,
   blockingError,
   buildCreatePayload,
   buildUpdatePayload,
@@ -14,6 +15,7 @@ const PATTERN_1 = /Headline/u;
 const PATTERN_2 = /category/u;
 const PATTERN_3 = /product/u;
 const PATTERN_4 = /colour/u;
+const ALL_CLEAR_FIRST = /still an All Clear/u;
 
 describe("formFromAlert", () => {
   it("reads the product, colour and sectors back from the saved parameters", () => {
@@ -92,6 +94,161 @@ describe("formFromAlert", () => {
         { value: "GMS-BUL", value_name: "GMS:source-bulletin-kind" },
       ])
     );
+  });
+
+  describe("a text with the All Clear mark", () => {
+    const clear = deskInfo({ response_types: ["AllClear", "Prepare"] });
+    const opened = (importSource: string | null = null) =>
+      formFromAlert(
+        deskAlert({
+          import_source: importSource,
+          info: [clear, { ...clear, id: "i2" }],
+        }),
+        catalogue
+      );
+    const saved = (allClear: boolean, importSource: string | null) => {
+      const { carryOver, form } = opened(importSource);
+      const { info } = buildUpdatePayload(
+        { ...form, allClear },
+        catalogue,
+        carryOver
+      );
+      return info?.map((block) => block.response_types);
+    };
+
+    it.each([null, "partner-feed"])(
+      "is not saved before the forecaster says what it is (import source: %s)",
+      (importSource) => {
+        const { form } = opened(importSource);
+        expect(form.allClear).toBeNull();
+        expect(blockingError(form, catalogue)).toMatch(ALL_CLEAR_FIRST);
+        for (const allClear of [true, false]) {
+          expect(blockingError({ ...form, allClear }, catalogue)).toBeNull();
+        }
+      }
+    );
+
+    it.each([null, "partner-feed"])(
+      "keeps the mark or loses it as the forecaster says (import source: %s)",
+      (importSource) => {
+        // The desk writes the first block only: the second still is an All Clear.
+        const rest = ["AllClear", "Prepare"];
+        expect(saved(true, importSource)).toEqual([rest, rest]);
+        expect(saved(false, importSource)).toEqual([["Prepare"], rest]);
+      }
+    );
+
+    it("is never asked about when the text has no such mark", () => {
+      const { form } = formFromAlert(
+        deskAlert({
+          info: [deskInfo({ response_types: ["Prepare"] }), clear],
+        }),
+        catalogue
+      );
+      expect(form.allClear).toBeUndefined();
+      expect(emptyForm().allClear).toBeUndefined();
+      expect(blockingError(form, catalogue)).toBeNull();
+    });
+  });
+});
+
+// December is winter in London and summer in Auckland; July is the reverse.
+describe.each([
+  { minutesToUtc: [0, -60], zone: "Europe/London" },
+  { minutesToUtc: [-780, -720], zone: "Pacific/Auckland" },
+  { minutesToUtc: [240, 240], zone: "America/Grenada" },
+])("the times on a computer that is set to $zone", ({ minutesToUtc, zone }) => {
+  beforeEach(() => {
+    vi.stubEnv("TZ", zone);
+    // Without this the tests would pass on any computer, and prove nothing.
+    expect(
+      ["2026-12-23T12:00:00Z", "2026-07-01T12:00:00Z"].map((instant) =>
+        new Date(instant).getTimezoneOffset()
+      )
+    ).toEqual(minutesToUtc);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    [
+      "an afternoon",
+      ["2026-12-23T14:00", "2026-12-23T15:30", "2026-12-23T18:00"],
+      ["2026-12-23T18:00:00Z", "2026-12-23T19:30:00Z", "2026-12-23T22:00:00Z"],
+    ],
+    [
+      "a night over New Year",
+      ["2026-12-31T23:30", "2027-01-01T00:00", "2027-01-01T06:00"],
+      ["2027-01-01T03:30:00Z", "2027-01-01T04:00:00Z", "2027-01-01T10:00:00Z"],
+    ],
+    [
+      "a day in July",
+      ["2026-07-01T00:15", "2026-07-01T09:00", "2026-07-01T20:45"],
+      ["2026-07-01T04:15:00Z", "2026-07-01T13:00:00Z", "2026-07-02T00:45:00Z"],
+    ],
+  ])(
+    "a new warning is saved with the Grenada times typed for %s",
+    (_name, typed, instants) => {
+      const form = emptyForm();
+      const [effective = "", onset = "", expires = ""] = typed;
+      form.fields = { ...form.fields, effective, expires, onset };
+      const [info] = buildCreatePayload(form, catalogue).info ?? [];
+      expect([info?.effective, info?.onset, info?.expires]).toEqual(
+        instants.map((instant) => new Date(instant).toISOString())
+      );
+    }
+  );
+
+  it.each([
+    ["a saved draft", {}, {}],
+    ["an Update", { msg_type: "Update" as const }, {}],
+    ["a copy", {}, { headline: "Copy of Heavy Rainfall Warning" }],
+  ])(
+    "%s shows its saved times in Grenada time and keeps them when it is saved",
+    (_name, message, text) => {
+      const alert = deskAlert({
+        ...message,
+        info: [
+          deskInfo({
+            ...text,
+            effective: "2026-12-23T18:00:00Z",
+            expires: "2027-01-01T03:30:00Z",
+            onset: "2026-12-24T02:15:00Z",
+          }),
+        ],
+      });
+      const { carryOver, form } = formFromAlert(alert, catalogue);
+      expect(form.fields).toMatchObject({
+        effective: "2026-12-23T14:00",
+        expires: "2026-12-31T23:30",
+        onset: "2026-12-23T22:15",
+      });
+      const [saved] = buildUpdatePayload(form, catalogue, carryOver).info ?? [];
+      expect(saved).toMatchObject({
+        effective: "2026-12-23T18:00:00.000Z",
+        expires: "2027-01-01T03:30:00.000Z",
+        onset: "2026-12-24T02:15:00.000Z",
+      });
+    }
+  );
+
+  it("a time that is not set stays empty", () => {
+    const alert = deskAlert({
+      info: [deskInfo({ effective: null, expires: null, onset: null })],
+    });
+    const { carryOver, form } = formFromAlert(alert, catalogue);
+    expect(form.fields).toMatchObject({
+      effective: "",
+      expires: "",
+      onset: "",
+    });
+    const [saved] = buildUpdatePayload(form, catalogue, carryOver).info ?? [];
+    expect(saved).toMatchObject({
+      effective: null,
+      expires: null,
+      onset: null,
+    });
   });
 });
 
@@ -199,5 +356,46 @@ describe("default status per environment", () => {
     form.fields.status = "Actual";
     form.product = "Outlook";
     expect(buildCreatePayload(form, catalogue).status).toBe("Actual");
+  });
+});
+
+describe("a yes to the All Clear question", () => {
+  const { form } = formFromAlert(
+    deskAlert({ info: [deskInfo({ response_types: ["AllClear"] })] }),
+    catalogue
+  );
+  const yes = { ...form, allClear: true };
+
+  it.each(["headline", "event", "description", "instruction"] as const)(
+    "is taken back by a change of the %s",
+    (key) => {
+      const next = {
+        ...yes,
+        fields: { ...yes.fields, [key]: "Flood over the south" },
+      };
+      expect(answerReconsidered(yes, next).allClear).toBeNull();
+      // A no stays: the text warns already.
+      const no = { ...yes, allClear: false };
+      expect(
+        answerReconsidered(no, { ...next, allClear: false }).allClear
+      ).toBe(false);
+    }
+  );
+
+  it("is taken back by a change of the level", () => {
+    for (const next of [
+      { ...yes, colour: "red" as const },
+      { ...yes, product: "Watch" as const },
+      { ...yes, fields: { ...yes.fields, severity: "Extreme" as const } },
+    ]) {
+      expect(answerReconsidered(yes, next).allClear).toBeNull();
+    }
+  });
+
+  it("stays through a change that says nothing about the danger", () => {
+    const next = { ...yes, fields: { ...yes.fields, note: "Thank you" } };
+    expect(answerReconsidered(yes, next)).toBe(next);
+    // Giving the answer is such a change.
+    expect(answerReconsidered(form, yes).allClear).toBe(true);
   });
 });

@@ -423,9 +423,11 @@ async def test_static_map_is_drawn_after_everything_that_sends(
     async with _client(lambda _request: httpx.Response(200)) as client:
         await process_due_jobs(session=db_async, http_client=client)
 
-    assert ran[-2:] == ["publish.static_map"] * 2
-    assert "publish.static_map" not in ran[:-2]
-    assert ran.count("publish.email") == ran.count("publish.push") == 2
+    messages = ["publish.email", "publish.push", "publish.webhooks"]
+    files = ["publish.pdf", "publish.last_known_good"]
+    assert sorted(ran[:6]) == sorted(messages * 2)
+    assert sorted(ran[6:10]) == sorted(files * 2)
+    assert ran[10:] == ["publish.social_image"] * 2 + ["publish.static_map"] * 2
 
 
 async def test_new_email_is_claimed_before_an_older_card(
@@ -1045,23 +1047,18 @@ async def test_cancel_message_is_always_sent(
     assert job.status == CapJobStatus.SUCCEEDED
 
 
-async def test_job_of_an_expired_update_row_is_sent(db_async: AsyncSession) -> None:
+@pytest.mark.parametrize(
+    "state", [CapLifecycleState.PUBLISHED, CapLifecycleState.EXPIRED]
+)
+async def test_an_ended_update_that_ends_nothing_else_is_skipped(
+    db_async: AsyncSession, state: CapLifecycleState
+) -> None:
+    """It names no earlier message that would still run (#4783)."""
     job, received = await _skip_case(
-        db_async,
-        state=CapLifecycleState.EXPIRED,
-        expires=[_PAST],
-        msg_type=CapMessageType.UPDATE,
+        db_async, state=state, expires=[_PAST], msg_type=CapMessageType.UPDATE
     )
-    assert len(received) == 1
-    assert job.status == CapJobStatus.SUCCEEDED
-
-
-async def test_update_with_a_past_expires_is_sent(db_async: AsyncSession) -> None:
-    job, received = await _skip_case(
-        db_async, expires=[_PAST], msg_type=CapMessageType.UPDATE
-    )
-    assert len(received) == 1
-    assert job.status == CapJobStatus.SUCCEEDED
+    assert received == []
+    assert job.status == CapJobStatus.SKIPPED
 
 
 async def test_last_known_good_job_is_not_skipped_for_a_cancelled_alert(

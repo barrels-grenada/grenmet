@@ -196,11 +196,52 @@ async def test_send_other_failures_are_not_gone(
     assert outcome.error == "HTTP 503"
 
 
+def _answer(status: int) -> WebPushException:
+    return WebPushException("no", response=SimpleNamespace(status_code=status))
+
+
+@pytest.mark.parametrize(
+    ("failure", "counts"),
+    [
+        (requests.ReadTimeout(), False),
+        (requests.ConnectTimeout(), False),
+        (_answer(408), False),
+        (_answer(429), False),
+        (_answer(500), False),
+        (_answer(503), False),
+        (_answer(400), True),
+        (_answer(401), False),
+        (_answer(403), False),
+        (WebPushException("Invalid p256dh key specified"), True),
+        (ValueError("not a point on the curve"), True),
+        (requests.ConnectionError(), True),
+        (requests.exceptions.ChunkedEncodingError(), True),
+    ],
+    ids=repr,
+)
+@pytest.mark.usefixtures("push_on")
+async def test_only_a_failure_of_its_own_counts_against_a_browser(
+    monkeypatch: pytest.MonkeyPatch, failure: Exception, counts: bool
+) -> None:
+    """A slow or broken push service says nothing about the browser."""
+
+    def fail(**_kw: Any) -> None:
+        raise failure
+
+    monkeypatch.setattr(service, "webpush", fail)
+    outcome = await service.send(_subscription(), {})
+    assert (outcome.ok, outcome.gone, outcome.counts) == (False, False, counts)
+    # No answer: record_outcome counts it only for a browser that never had one.
+    broken_off = (requests.ConnectionError, requests.exceptions.ChunkedEncodingError)
+    assert outcome.unreached == (type(failure) in broken_off)
+
+
 @pytest.mark.usefixtures("push_off")
 async def test_send_does_nothing_when_disabled() -> None:
     outcome = await service.send(_subscription(), {})
     assert not outcome.ok
     assert outcome.error == "web push not configured"
+    assert not outcome.counts
 
 
 @pytest.mark.parametrize(
@@ -285,6 +326,7 @@ _PARSER_TRICKS = [
     "https://fcm.googleapis.com\x00.evil.com/x",
     "https://fcm.googleapis.com./x",
     "https://a.fcm.googleapis.com./x",
+    "https://fcm.googleapis.com:/x",
     "https://fcm.googleapis.com:8443/x",
     "https://fcm.googleapis.com:80/x",
     "https://fcm.googleapis.com:99999/x",

@@ -1,3 +1,5 @@
+import { notSentMessage } from "@barrelsgd/ui/lib/not-sent";
+
 /** The two ways a notification reaches a person. */
 export type PreferenceChannel = "bell_enabled" | "email_enabled";
 
@@ -28,7 +30,7 @@ export function preferenceErrorMessage(error: unknown): string {
   if (status === 429) {
     return "Too many changes. Wait a minute and try again.";
   }
-  return FALLBACK;
+  return notSentMessage(error) ?? FALLBACK;
 }
 
 /** Refusals the person can act on are not reported; anything else is. */

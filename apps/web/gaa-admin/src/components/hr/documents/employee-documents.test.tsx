@@ -336,10 +336,10 @@ describe("employee documents", () => {
         expect(alert.textContent).toBe(
           "This type of file is not accepted. Upload a PDF or an image (PNG, JPEG, WebP or TIFF). Save a Word or Excel document as PDF first."
         );
-        expect(alert).toHaveFocus();
+        await waitFor(() => expect(alert).toHaveFocus());
         input.focus();
         fireEvent.submit(form);
-        expect(screen.getByRole("alert")).toHaveFocus();
+        await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
         expect(uploadDocument).not.toHaveBeenCalled();
       }
     );
@@ -382,7 +382,7 @@ describe("employee documents", () => {
       fireEvent.submit(screen.getByRole("form", { name: "Upload document" }));
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toBe(refusal);
-      expect(alert).toHaveFocus();
+      await waitFor(() => expect(alert).toHaveFocus());
       expect(uploadDocument).toHaveBeenCalledTimes(1);
       // The form stays open with what was typed, so the person can try again.
       expect(screen.getByLabelText("Title")).toHaveValue("Contract");
@@ -510,7 +510,7 @@ it("requires organisation selection and clears the selected employee on change",
   expect(requests).toEqual(["gaa", "other"]);
 });
 
-it("filters the current page without hiding the pagination count", async () => {
+it("filters the current page without hiding how many there are", async () => {
   show();
   await screen.findByRole("heading", { name: "Observer certificate" });
   fireEvent.change(screen.getByLabelText("Expiry filter (current page)"), {
@@ -520,7 +520,7 @@ it("filters the current page without hiding the pagination count", async () => {
     screen.queryByRole("heading", { name: "Observer certificate" })
   ).not.toBeInTheDocument();
   expect(screen.getByText("No documents match these filters.")).toBeVisible();
-  expect(screen.getByText("Page 1 of 1 · 1 documents")).toBeVisible();
+  expect(screen.getByText("1 document")).toBeVisible();
   fireEvent.change(screen.getByLabelText("Expiry filter (current page)"), {
     target: { value: "expired" },
   });

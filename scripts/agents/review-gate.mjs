@@ -8,7 +8,8 @@
 // This is the only rule for whether an agent may merge: no prose exception
 // overrides it. --json prints {exitCode, head, number, results, verdict} on
 // one line (verdict: merge-ok | owner-merge | wait | blocked); land.mjs reads
-// that, never the text. A cross-family review is reported but never gates.
+// that, never the text. The cross-family review is listed but not checked here:
+// the lead checks it by hand.
 //
 // Exit 0: every check passed, merge with --match-head-commit <head>.
 // Exit 1: at least one FAIL or WAIT (or the gate could not read GitHub).
@@ -479,7 +480,10 @@ export function checkFreshReview(data) {
   );
 }
 
-/** Codex app reviews on the head, as records (APPROVED counts as clean). */
+/**
+ * The Codex app's newest review on the head, as a record. Only an objection
+ * counts: its approval alone is not the opposing review.
+ */
 function appRecords(data) {
   return data.reviews
     .filter(
@@ -497,7 +501,8 @@ function appRecords(data) {
       url: review.html_url,
       verdict: appVerdict(review),
     }))
-    .slice(-1);
+    .slice(-1)
+    .filter((record) => !cleanVerdict(record.verdict, record.head));
 }
 
 /** A requested change always blocks, whatever the review body says. */
@@ -546,8 +551,8 @@ export function securityReviewerMissing(body, head) {
 }
 
 // 5. risk:high: the Security review line names the head and the security
-// reviewer. A cross-family review is advisory (owner decision, 3 Dec 2026):
-// it is listed as INFO and never fails the gate.
+// reviewer. The cross-family review is listed as INFO and not checked here:
+// the lead checks it by hand (docs/agents/workflow.md, Review layers).
 export function checkHighRisk(data) {
   if (riskLabel(data.pull.labels ?? []) !== "high")
     return result("high-risk", "SKIP", "not risk:high");
@@ -562,16 +567,15 @@ export function checkHighRisk(data) {
     const family = reviewerFamily(record.reviewer);
     return author !== null && family !== null && family !== author;
   });
-  let advisoryNote =
-    "INFO cross-family review is advisory and has findings: read them, they do not gate the merge";
+  const byHand = "not checked here; the lead checks it by hand";
+  let crossNote = `INFO cross-family review has findings; ${byHand}`;
   if (crossFamily.length === 0)
-    advisoryNote =
-      "INFO no cross-family review; it is advisory and never gates the merge";
+    crossNote = `INFO no cross-family review; ${byHand}`;
   else if (
     crossFamily.every((record) => cleanVerdict(record.verdict, record.head))
   )
-    advisoryNote = "INFO cross-family review is advisory and came back clean";
-  const details = [advisoryNote];
+    crossNote = `INFO cross-family review came back clean; ${byHand}`;
+  const details = [crossNote];
   if (security)
     return result(
       "high-risk",

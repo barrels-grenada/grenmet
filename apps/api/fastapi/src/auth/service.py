@@ -227,9 +227,7 @@ async def create_user(
             "An account already uses that username or email.", 409
         ) from error
     await session.refresh(db_obj)
-    logger.info(
-        "User created", extra={"user_id": str(db_obj.id), "email": db_obj.email}
-    )
+    logger.info("User created", extra={"user_id": str(db_obj.id)})
     return db_obj
 
 

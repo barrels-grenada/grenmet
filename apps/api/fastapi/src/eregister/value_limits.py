@@ -11,6 +11,7 @@ TEMPERATURE_MIN_C: Final = -10
 TEMPERATURE_MAX_C: Final = 50
 # The strongest gust on record is 220 kt (WMO, Barrow Island 1996).
 WIND_MAX_KT: Final = 250
+WIND_DIRECTION_MAX: Final = 360
 # Group 5appp: ppp is three digits in tenths of a hectopascal.
 PRESSURE_CHANGE_MAX_TENTHS: Final = 999
 RAIN_MAX_MM: Final = 1000
@@ -39,6 +40,13 @@ def temperature_problem(label: str, degrees: float) -> str | None:
 def wind_knots(speed: int, indicator: str) -> int:
     """A keyed wind speed in whole knots; an empty indicator means knots."""
     return round(speed * KNOTS_PER_MS) if indicator in METRES_PER_SECOND else speed
+
+
+def direction_problem(label: str, degrees: int) -> str | None:
+    """The sentence for a direction that no wind has; None for one that can be."""
+    if degrees <= WIND_DIRECTION_MAX:
+        return None
+    return f"{label} {degrees}° is not possible: the limit is {WIND_DIRECTION_MAX}°."
 
 
 def wind_problem(label: str, speed: int, indicator: str) -> str | None:

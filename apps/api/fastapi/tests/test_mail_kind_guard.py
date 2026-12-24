@@ -48,6 +48,63 @@ PROVIDERS = {
     "notifications/dispatch.py": {"resend"},  # the error classes
     "push/service.py": {"pywebpush"},
 }
+# A new sender can also be a plain web call (chat, SMS, a partner's address). So every
+# module that imports a web library is listed. These write to people or partners and
+# ask ``recipients.held``, here or in the one module that calls them.
+ASKS_THE_RULE = {
+    "content_distribution/meta_graph.py",  # asked in content_distribution/service.py
+    "email.py",
+    "push/service.py",
+    "webhooks_out/delivery.py",
+    "webhooks_out/pinned_post.py",  # asked by both callers
+}
+# These write to nobody: they read a source, check a proof or hand work to a service.
+WRITES_TO_NOBODY = {
+    "auth/app_service.py",
+    "auth/breached_passwords.py",
+    "auth/modern_service.py",
+    "bookings/external_calendar.py",
+    "cap/publish/dispatch.py",
+    "cap/publish/email_channel.py",
+    "cap/publish/last_known_good.py",
+    "cap/publish/publishers.py",  # its webhooks ask the rule
+    "cap/publish/push_channel.py",
+    "cap/publish/wis2_channel.py",
+    "cap/safe_fetch.py",
+    "cap/service.py",
+    "environmental/eonet_events.py",
+    "environmental/nasa_power.py",
+    "environmental/service.py",
+    "environmental/swpc_space_weather.py",
+    "environmental/usgs_quakes.py",
+    "eregister/awc.py",
+    "eregister/crosscheck.py",
+    "eregister/network_seen.py",
+    "eregister/wis2_replay.py",
+    "flights/providers.py",
+    "forecast_verification/open_meteo.py",
+    "forecast_verification/service.py",
+    "models_guidance/providers.py",
+    "monitoring/uptime.py",
+    "operational_metrics.py",
+    "payments/providers/stripe.py",
+    "payments/providers/wipay.py",
+    "push/schemas.py",
+    "subscriptions/newsletter.py",
+    "turnstile.py",
+    "webhooks_out/pinned_fetch.py",
+}
+WEB_LIBRARIES = {
+    "aiohttp",
+    "aiosmtplib",
+    "http.client",
+    "httpx",
+    "requests",
+    "telegram",
+    "twilio",
+    "urllib.request",
+    "urllib3",
+}
 
 
 def _modules() -> Iterator[tuple[str, ast.Module]]:
@@ -147,3 +204,26 @@ def test_only_the_guarded_modules_reach_a_provider() -> None:
             if used:
                 found.setdefault(name, set()).update(used)
     assert found == PROVIDERS
+
+
+def test_a_new_module_that_calls_the_web_is_looked_at() -> None:
+    found = set()
+    for name, tree in _modules():
+        for node in ast.walk(tree):
+            names = (
+                [alias.name for alias in node.names]
+                if isinstance(node, ast.Import)
+                else [f"{node.module}.{alias.name}" for alias in node.names]
+                if isinstance(node, ast.ImportFrom)
+                else []
+            )
+            if any(
+                used == library or used.startswith(f"{library}.")
+                for used in names
+                for library in WEB_LIBRARIES
+            ):
+                found.add(name)
+    assert found == ASKS_THE_RULE | WRITES_TO_NOBODY, (
+        "Does it send to people or partners? Then ask recipients.held first. "
+        "List it above either way."
+    )

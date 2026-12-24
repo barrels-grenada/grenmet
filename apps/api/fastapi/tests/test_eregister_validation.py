@@ -64,12 +64,12 @@ def test_non_ascii_digit_in_any_field_never_raises(field: str, char: str) -> Non
 def test_paper_register_row_is_valid_and_decodes_to_si() -> None:
     issues, decoded = check()
     assert [key for key in issues if key.startswith("error")] == []
-    # The 12 UTC main hour expects 24 h rainfall, Tx/Tn, 5appp and the rainfall
+    # The 12 UTC main hour expects 24 h rainfall, Tx/Tn, 58/59 and the rainfall
     # group (advice only; this 2023 paper row predates those practices).
     assert issues == {
         "warning:s3_rainfall_24h": "missing_24h_rainfall",
         "warning:s3_max_temp": "missing_txtn",
-        "warning:pressure_tendency": "missing_pressure_change",
+        "warning:s3_baro_change_24h": "missing_pressure_change_24h",
         "warning:precip_indicator": "rainfall_omitted_at_main_hour",
     }
     assert decoded.international_data_subcategory == 2
@@ -708,12 +708,28 @@ def test_max_and_min_temperature_are_expected_every_six_hours() -> None:
     ]
 
 
-def test_pressure_change_is_expected_every_three_hours() -> None:
-    assert _hours_with("warning:pressure_tendency") == [
-        f"{h:02d}" for h in range(0, 24, 3)
-    ]
-    keyed = {"pressure_tendency": "2", "pressure_change": "012"}
-    assert _hours_with("warning:pressure_tendency", **keyed) == []
+def test_the_24h_pressure_change_is_expected_every_three_hours() -> None:
+    field = "warning:s3_baro_change_24h"
+    assert _hours_with(field) == [f"{h:02d}" for h in range(0, 24, 3)]
+    for answer in ("8012", "9012", "8000", "////"):
+        assert _hours_with(field, s3_baro_change_24h=answer) == []
+
+
+def test_the_3_hour_tendency_is_never_asked_for_and_still_checked() -> None:
+    assert _hours_with("warning:pressure_tendency") == []
+    issues, _ = check(pressure_tendency="4", pressure_change="012")
+    assert "tendency_mismatch" in issues.values()
+
+
+def test_the_24h_pressure_change_is_a_rule_of_78958_only() -> None:
+    assert _hours_with("warning:s3_baro_change_24h", station_id="78962") == []
+    assert _hours_with("warning:pressure_tendency", station_id="78962") == []
+
+
+def test_no_change_in_24_hours_is_reported_as_group_58() -> None:
+    assert tac(s3_baro_change_24h="8000").endswith(" 58000=")
+    # Keyed as a fall of zero: a note says so, and the report still has the right group.
+    assert tac(s3_baro_change_24h="9000").endswith(" 58000=")
 
 
 MISSING_VALUES = {

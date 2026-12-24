@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_PAGES, PAGE_SIZE, readAllPages, readPages } from "./read-pages";
 
 const rows = (from: number, to: number) =>
@@ -21,7 +21,22 @@ function server(count: number, fail: number[] = []) {
   return { read, seen };
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("readPages", () => {
+  it("waits half a second before it tries a page again", async () => {
+    vi.useFakeTimers();
+    const { read, seen } = server(1, [1]);
+    const result = readPages(read).catch((error: Error) => error.message);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(seen.pages).toEqual([1]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(seen.pages).toEqual([1, 1]);
+    await expect(result).resolves.toBe("x");
+  });
+
   it("reads every page, a few at a time, in order", async () => {
     const { read, seen } = server(1001);
     const result = await readPages(read);
@@ -30,8 +45,52 @@ describe("readPages", () => {
     expect(seen.most).toBe(4);
   });
 
+  it("retries only the failed page and never retries a refusal", async () => {
+    const { read } = server(101);
+    const pages: number[] = [];
+    function failOnce(status: number) {
+      pages.length = 0;
+      return readPages((page, size) => {
+        pages.push(page);
+        if (page === 2 && pages.length === 2) {
+          throw Object.assign(new Error("failed"), { status });
+        }
+        return read(page, size);
+      });
+    }
+    await expect(failOnce(503)).resolves.toEqual({
+      gap: null,
+      items: rows(1, 101),
+      total: 101,
+    });
+    expect(pages).toEqual([1, 2, 2]);
+    for (const status of [401, 403]) {
+      await expect(failOnce(status)).rejects.toMatchObject({ status });
+      expect(pages).toEqual([1, 2]);
+    }
+  });
+
+  it("does not try a page again when another one was refused meanwhile", async () => {
+    vi.useFakeTimers();
+    const seen: number[] = [];
+    const result = readPages((page) => {
+      seen.push(page);
+      if (page === 1) {
+        return Promise.resolve({ count: 301, data: rows(1, 100) });
+      }
+      // Page 4 fails after the refusal of page 3: that does not undo it.
+      const status = page === 3 ? 403 : 503;
+      return Promise.reject(Object.assign(new Error("x"), { status }));
+    });
+    await expect(result).rejects.toMatchObject({ status: 403 });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(seen).toEqual([1, 2, 3, 4]);
+  });
+
   it("keeps what it has and says a later page failed", async () => {
-    const result = await readPages(server(101, [2]).read);
+    const { read, seen } = server(101, [2]);
+    const result = await readPages(read);
+    expect(seen.pages).toEqual([1, 2, 2]);
     expect(result).toEqual({ gap: "failed", items: rows(1, 100), total: 101 });
     await expect(readAllPages(server(101, [2]).read)).rejects.toThrow("failed");
   });

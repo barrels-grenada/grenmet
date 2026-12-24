@@ -15,10 +15,10 @@ Practise only on the staging desk (`cap.staging.barrels.gd/desk`; check for `sta
 ## Check and request review
 The desk checks a saved warning by itself when you open it and after every change of state. Fix any problem it lists. **Check again** appears when the check failed or is more than ten minutes old.
 
-The buttons you see depend on your permissions. A button that is off says why. To hand the warning to a colleague, choose **Request review**, tick **I have checked this warning**, then choose **Send for review**.
+The buttons you see depend on your permissions. A button that is off says why. To hand the warning to a colleague, choose **Request review**, tick **I have checked this warning**, then choose **Send for review**. The page says who acts next. Colleagues are asked by the desk only for an Actual warning; for practice, tell a colleague yourself.
 
 ## Approve and publish
-Choose **Approve and publish**. The desk shows one summary: where the warning goes, its status, level, areas and expiry, and who will get it. Check that **Status** is what you intend, tick **I have checked this warning**, then choose **Approve and publish now**.
+Choose **Approve and publish**. The desk shows one summary: where the warning goes, its status, level, areas and expiry, and who will get it. Check that **Status** is what you intend. For practice, choose **Publish practice warning**. For a real warning, tick the sentence that starts with **This is real** and names the level, areas and end, then choose **Publish real warning**.
 
 **This goes to the public now** appears only for an Actual warning with scope Public. An Exercise or a Test says **Practice: nobody is notified**.
 
@@ -31,9 +31,13 @@ If a step fails, the desk stops, names the step and says what state the warning 
 After publication, verify the message identifier, status, area, validity and text in the intended feed. Public website display and external dissemination are separate checks.
 
 ## Updates and cancellations
-To change a published warning, open it, choose **Issue update**, then approve and publish the new draft. An Update keeps the **Status** of the original. To withdraw it, enter a **Cancellation reason**, choose **Cancel alert** and confirm. Cancelling is public at once: the desk issues a public CAP Cancel message, and it cannot be undone. Agree the correct action with the responsible reviewer before you confirm.
+To change a published warning, open it, choose **Issue update**, then approve and publish the new draft. An Update keeps the **Status** of the original. Let an Update start at once: leave **Effective** empty or set it to now. Publishing it ends the warning it replaces, and until its own start neither of them counts as in effect. The desk tells you so before you publish. To withdraw it, enter a **Cancellation reason**, choose **Cancel alert** and confirm. Cancelling is public at once: the desk issues a public CAP Cancel message, and it cannot be undone. Agree the correct action with the responsible reviewer before you confirm.
 
 An expired warning cannot be cancelled.
+
+A copy is a new warning that names no earlier one. It has the headline of the original, and its times that were over are empty: set **Expires** before you publish. A copy of an Update or a Cancel that was made before this rule (December 2026) keeps its old type and still names the earlier warning. Before you approve or publish an older draft that begins with **Copy of**, read the line **Message** in the summary: if it says that the draft replaces or withdraws a warning and you do not want that, do not publish it. Start a new warning instead.
+
+When the text that you edit is marked as an **All Clear**, the form asks whether it still is one. Answer **No** when your text warns of something: an All Clear is not in the list of warnings on the weather site.
 
 ## National scope and weather presentation
 GMS's CAP focal-point role covers a national all-hazards platform. It does not automatically authorise every user to originate every hazard. The public weather website is one presentation channel and may select a subset of national alerts.

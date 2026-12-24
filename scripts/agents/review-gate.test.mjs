@@ -58,9 +58,10 @@ const FULL_SHA_HINT = /40-character/u;
 const FORK = /fork PR/u;
 const MERGED = /already merged/u;
 const INCOMPLETE = /incomplete/u;
-const ADVISORY = /advisory/u;
+const BY_HAND = /not checked here; the lead checks it by hand/u;
 const HAS_FINDINGS = /has findings/u;
 const NO_CROSS = /no cross-family review/u;
+const CAME_BACK_CLEAN = /came back clean/u;
 const NO_ARGV = /no script path/u;
 
 const HEAD = "a".repeat(40);
@@ -445,6 +446,23 @@ test("high risk passes with the security line and a clean cross-family record", 
   assert.equal(checkHighRisk(app).status, "PASS");
 });
 
+test("high risk: the connector's own approval is no clean cross-family review", () => {
+  for (const body of ["", `Verdict: no blocking findings (${HEAD})`]) {
+    const alone = high({ reviews: [appReview("APPROVED", body)] });
+    assert.match(checkHighRisk(alone).details.join(" "), NO_CROSS);
+  }
+  const besideRecord = high({
+    issueComments: [cross()],
+    reviews: [appReview("APPROVED")],
+  });
+  assert.match(checkHighRisk(besideRecord).details.join(" "), CAME_BACK_CLEAN);
+  const objection = high({
+    issueComments: [cross()],
+    reviews: [appReview("CHANGES_REQUESTED")],
+  });
+  assert.match(checkHighRisk(objection).details.join(" "), HAS_FINDINGS);
+});
+
 test("high risk fails on a stale security sha", () => {
   const stale = high({
     issueComments: [cross()],
@@ -457,10 +475,10 @@ test("high risk fails on a stale security sha", () => {
   assert.match(outcome.details[0], SECURITY_LINE);
 });
 
-test("high risk: a missing or old cross-family record is advisory and never fails", () => {
+test("high risk: a missing or old cross-family record is left to the lead and never fails", () => {
   const noCross = checkHighRisk(high({ issueComments: [cross("Codex", OLD)] }));
   assert.equal(noCross.status, "PASS");
-  assert.match(noCross.details.join(" "), ADVISORY);
+  assert.match(noCross.details.join(" "), BY_HAND);
   const none = checkHighRisk(high({}));
   assert.equal(none.status, "PASS");
 });
@@ -853,13 +871,12 @@ test("only the pinned Codex app login counts as a Codex app review", () => {
     { login: "chatgpt-codex-connector[bot]", type: "User" },
   ]) {
     const impostor = high({
-      reviews: [{ ...appReview("APPROVED"), user }],
+      issueComments: [cross()],
+      reviews: [{ ...appReview("CHANGES_REQUESTED"), user }],
     });
-    assert.match(
-      checkHighRisk(impostor).details.join(" "),
-      NO_CROSS,
-      user.login
-    );
+    const details = checkHighRisk(impostor).details.join(" ");
+    assert.match(details, CAME_BACK_CLEAN, user.login);
+    assert.doesNotMatch(details, HAS_FINDINGS, user.login);
   }
 });
 

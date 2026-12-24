@@ -1,10 +1,8 @@
 import uuid
-from typing import Any, cast
 
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from src.auth import access as auth_access
 from src.auth import policy as auth_policy
@@ -15,7 +13,6 @@ from src.auth.assignments import (
     legacy_link_role_ids_ended_by_employment_end,
 )
 from src.auth.models import (
-    Role,
     RoleAssignmentScope,
     User,
     UserImage,
@@ -880,22 +877,15 @@ async def update_employment_for_user(
     target_user_id: uuid.UUID,
     employment_update: EmploymentUpdate | None,
     console_guard: ConsoleCheck,
-) -> UserProfilePublic:
+) -> EmploymentRecord:
+    """Change a person's employment and return that record, as the read does: the
+    right to manage employment is not a right to the person's own profile."""
     # Lock order: user row, then employment row (below). save_staff and offboard take
     # them the same way, so two writers on one person cannot deadlock (#3344).
-    stmt = (
-        select(User)
-        .where(User.id == target_user_id)
-        .with_for_update(of=User)
-        .options(
-            selectinload(cast(Any, User.roles)).selectinload(
-                cast(Any, Role.permissions)
-            ),
-        )
+    target_id = await session.scalar(
+        select(User.id).where(User.id == target_user_id).with_for_update(of=User)
     )
-    result = await session.execute(stmt)
-    target_user = result.scalars().unique().first()
-    if not target_user:
+    if target_id is None:
         raise HRProfileNotFoundError()
 
     if not await _can_manage_employment(
@@ -1141,7 +1131,25 @@ async def update_employment_for_user(
                 # Checked above together with transfer and end date.
                 console_guard=TRUSTED,
             )
+        old_grade = (
+            await session.get(Grade, employment.grade_id)
+            if transfer and employment.grade_id
+            else None
+        )
+        old_position = employment.position
         _apply_employment_update(employment, employment_update)
+        if transfer:
+            # A grade belongs to one department: the old one does not follow the
+            # person. HR Setup writes the grade label into ``position`` and the
+            # profile shows it as the grade, so that label goes too, unless this
+            # request names a position (#2274).
+            employment.grade_id = None
+            if (
+                "position" not in employment_update.model_fields_set
+                and old_grade is not None
+                and old_position == old_grade.label
+            ):
+                employment.position = None
         session.add(employment)
         if transfer:
             await end_assignments_for_employment(
@@ -1151,7 +1159,9 @@ async def update_employment_for_user(
                 organisation_wide=organisation_wide,
             )
 
+    # Read back while the row is still locked: after the commit someone else may have
+    # moved the person to a department this caller does not read.
+    await session.flush()
+    await session.refresh(employment)
     await session.commit()
-    await session.refresh(target_user)
-    await auth_access.load_effective_roles(session, target_user)
-    return await read_profile_for_user(session=session, current_user=target_user)
+    return employment

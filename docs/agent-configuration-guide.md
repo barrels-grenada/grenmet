@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-22
 
 > This is a tutorial, not just a reference list. Read it in order, inspect the linked files in this repository, and complete the exercises before changing the configuration.
 
@@ -74,7 +74,7 @@ At the end, use the 30-day plan and frontier study path. Ask follow-up questions
 | --- | --- | --- |
 | `AGENTS.md` | Persistent repository instructions for coding agents | [`AGENTS.md`](../AGENTS.md) |
 | Claude Code AGENTS.md support | Reads the shared project instruction files natively in supported versions | [Claude Code memory docs](https://code.claude.com/docs/en/memory#agentsmd) |
-| Skill | Reusable knowledge or workflow | [`.claude/skills/implement/SKILL.md`](../.claude/skills/implement/SKILL.md) |
+| Skill | Reusable knowledge or workflow | [`.claude/skills/tdd/SKILL.md`](../.claude/skills/tdd/SKILL.md) |
 | Hook | Automatic lifecycle action | [`.claude/settings.json`](../.claude/settings.json) and [`.codex/config.toml`](../.codex/config.toml) |
 | Settings | Tool permissions and configuration | [`.claude/settings.json`](../.claude/settings.json) |
 | MCP | Connection to external tools and data | No MCP servers are permitted in `settings.json` |
@@ -308,15 +308,15 @@ Document the decision in `AGENTS.md`.
 
 ### 2. Resolve contradictory instructions
 
-**Resolved (2026-09):** `/implement` no longer instructs a commit; the Never
-tier is now also enforced by a `PreToolUse` hook, not prose alone. Kept below
-as an example of the failure mode.
+**Resolved (2026-09):** the `implement` skill stopped instructing a commit (and
+was later removed); the Never tier is now also enforced by a `PreToolUse` hook,
+not prose alone. Kept below as an example of the failure mode.
 
 Known example:
 
 ```text
 Root AGENTS.md:                    do not commit, push, or merge
-.claude/skills/implement/SKILL.md: commit your work
+an `implement` skill:              commit your work
 ```
 
 The intended policy should be explicit and consistent across the instruction surfaces.
@@ -388,7 +388,6 @@ Inspect:
 
 - [`tdd/SKILL.md`](../.claude/skills/tdd/SKILL.md)
 - [`diagnosing-bugs/SKILL.md`](../.claude/skills/diagnosing-bugs/SKILL.md)
-- [`implement/SKILL.md`](../.claude/skills/implement/SKILL.md)
 
 ### Stage 3: configuration
 

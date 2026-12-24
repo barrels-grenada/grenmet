@@ -12,11 +12,11 @@ export const keySeenSchema = z.strictObject({
   /**
    * Opens
    */
-  opens: z.union([z.string(), z.null().nullable()]).optional(),
+  opens: z.union([z.string().max(2000), z.null().nullable()]).optional(),
   /**
    * Note
    */
-  note: z.union([z.string(), z.null().nullable()]).optional(),
+  note: z.union([z.string().max(2000), z.null().nullable()]).optional(),
   /**
    * Vehicle Id
    */

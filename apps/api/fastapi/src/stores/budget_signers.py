@@ -415,6 +415,7 @@ async def sweep(session: AsyncSession) -> int:
     return how many changed. A failure stops nothing else: it is counted, and the run
     ends as failed so that monitoring sees it."""
     organisations, waiting = await due(session)
+    # commit: ends the read, so that each check has a transaction of its own
     await session.commit()
     looks: list[Callable[[], Awaitable[bool]]] = [
         *(partial(note_deputy, session, one) for one in organisations),
@@ -424,6 +425,7 @@ async def sweep(session: AsyncSession) -> int:
     for look in looks:
         try:
             changed += await look()
+            # commit: one check of the job is saved, whatever the next one does
             await session.commit()
         except Exception as error:
             # Broad on purpose: whatever stops one check, the others go on.

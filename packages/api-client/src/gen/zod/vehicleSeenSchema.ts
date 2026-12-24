@@ -24,17 +24,17 @@ export const vehicleSeenSchema = z.strictObject({
   /**
    * Name
    */
-  name: z.union([z.string(), z.null().nullable()]).optional(),
+  name: z.union([z.string().max(160), z.null().nullable()]).optional(),
   /**
    * Home Place
    */
-  home_place: z.union([z.string(), z.null().nullable()]).optional(),
+  home_place: z.union([z.string().max(160), z.null().nullable()]).optional(),
   /**
    * Registration
    */
-  registration: z.union([z.string(), z.null().nullable()]).optional(),
+  registration: z.union([z.string().max(80), z.null().nullable()]).optional(),
   /**
    * Asset Code
    */
-  asset_code: z.union([z.string(), z.null().nullable()]).optional(),
+  asset_code: z.union([z.string().max(100), z.null().nullable()]).optional(),
 });

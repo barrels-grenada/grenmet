@@ -397,6 +397,9 @@ async def test_a_finding_shows_who_has_its_order(org: Org, pair: Pair) -> None:
     await pair.press("", assigned_to=str(org.inspector.id))
     name = name_of(org.inspector)
     assert await holder() == (True, str(org.inspector.id), name, None)
+    # The answer to a change says only that somebody has it.
+    changed = await org.call("PATCH", path, {"title": "Lamp"})
+    assert _holder(changed) == (True, None, None, None)
     # Given to another before it is done: the status stays, the finding hears of it.
     await pair.press("", team="Electrical")
     assert await holder() == (True, None, None, "Electrical")

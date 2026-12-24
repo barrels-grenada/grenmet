@@ -109,7 +109,8 @@ opening, at each change of status and whenever somebody else gets the work.
 A finding shows who has its order in `work_order_assigned_to`,
 `work_order_assigned_to_name` or `work_order_team`. These are null for a caller without
 `workorders.orders.read`; `work_order_taken` says to everybody whether a member or a team
-has it. A cancelled order, a new request and `not-solved` clear them.
+has it. The answer to a change (`POST`, `PATCH`) leaves them null too: read the finding
+again. A cancelled order, a new request and `not-solved` clear them.
 
 - Another `request_id` than the latest, another `order_id` than the one heard
   of, or a `version` not higher than the stored one, is ignored.

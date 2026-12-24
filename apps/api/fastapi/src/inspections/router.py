@@ -135,7 +135,9 @@ async def _persons_visible(session: SessionDep, context: OrgContext) -> bool:
     )
 
 
-async def _orders_visible(session: SessionDep, context: OrgContext) -> bool:
+async def _may_read_orders(session: SessionDep, context: OrgContext) -> bool:
+    """Asked only where a finding is read: the answer to a change does not name who has
+    the work."""
     return await grants.has_org_permission(
         session,
         membership=context.membership,
@@ -157,7 +159,11 @@ async def _readable(
 
 
 async def _detail(
-    session: SessionDep, context: OrgContext, inspection_id: str
+    session: SessionDep,
+    context: OrgContext,
+    inspection_id: str,
+    *,
+    sees_orders: bool = False,
 ) -> InspectionDetail:
     found = await execution.detail(
         session,
@@ -165,7 +171,7 @@ async def _detail(
         inspection_id,
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
-        sees_orders=await _orders_visible(session, context),
+        sees_orders=sees_orders,
     )
     await fill_names(
         session,
@@ -181,14 +187,18 @@ async def _detail(
 
 
 async def _finding(
-    session: SessionDep, context: OrgContext, finding: Finding
+    session: SessionDep,
+    context: OrgContext,
+    finding: Finding,
+    *,
+    sees_orders: bool = False,
 ) -> FindingPublic:
     (found,) = await findings.shown(
         session,
         [finding],
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
-        sees_orders=await _orders_visible(session, context),
+        sees_orders=sees_orders,
     )
     await fill_names(session, (found,))
     return found
@@ -511,7 +521,12 @@ async def start_inspection(
 async def read_inspection(
     *, session: SessionDep, context: Reader, inspection_id: RecordId
 ) -> InspectionDetail:
-    return await _detail(session, context, inspection_id)
+    return await _detail(
+        session,
+        context,
+        inspection_id,
+        sees_orders=await _may_read_orders(session, context),
+    )
 
 
 @router.post(
@@ -653,7 +668,7 @@ async def list_findings(
         no_location=no_location,
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
-        sees_orders=await _orders_visible(session, context),
+        sees_orders=await _may_read_orders(session, context),
         skip=page.skip,
         limit=page.size,
     )
@@ -691,7 +706,10 @@ async def read_finding(
     *, session: SessionDep, context: FindingReader, finding_id: RecordId
 ) -> FindingPublic:
     return await _finding(
-        session, context, await _readable(session, context, finding_id)
+        session,
+        context,
+        await _readable(session, context, finding_id),
+        sees_orders=await _may_read_orders(session, context),
     )
 
 

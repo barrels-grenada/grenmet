@@ -82,6 +82,11 @@ const ATTESTATION = {
 } as unknown as PasskeyAttestation;
 const OPTIONS = { options: { challenge: "c" }, ceremony_token: "token-1" };
 
+/** A page that keeps its form while someone is signed in (/code, a second sign-in). */
+function page(returnTo: string | null) {
+  return { askWhenSignedIn: false, returnTo };
+}
+
 async function outcome(promise: Promise<unknown>) {
   try {
     return await promise;
@@ -102,7 +107,7 @@ beforeEach(() => {
 describe("beginPasskeySignIn", () => {
   it("keeps the ceremony token in the cookie and returns only the options", async () => {
     api.passkeySignInOptions.mockResolvedValue(OPTIONS);
-    const result = await beginPasskeySignIn();
+    const result = await beginPasskeySignIn(page(null));
     expect(result).toEqual({ ok: true, options: OPTIONS.options });
     expect(JSON.stringify(result)).not.toContain("token-1");
     expect(jar.get("__Host-passkey_sign_in")).toBe("token-1");
@@ -110,7 +115,7 @@ describe("beginPasskeySignIn", () => {
 
   it("reports unavailable when the flag is off (404), without reporting it", async () => {
     api.passkeySignInOptions.mockRejectedValue(new AuthApiError(404, "Nope"));
-    expect(await beginPasskeySignIn()).toEqual({
+    expect(await beginPasskeySignIn(page(null))).toEqual({
       ok: false,
       reason: "unavailable",
     });
@@ -119,7 +124,7 @@ describe("beginPasskeySignIn", () => {
 
   it("reports a server fault as failed, and reports it", async () => {
     api.passkeySignInOptions.mockRejectedValue(new AuthApiError(500, "Boom"));
-    expect(await beginPasskeySignIn()).toEqual({
+    expect(await beginPasskeySignIn(page(null))).toEqual({
       ok: false,
       reason: "failed",
     });
@@ -129,7 +134,7 @@ describe("beginPasskeySignIn", () => {
 
 describe("finishPasskeySignIn", () => {
   it("refuses without a ceremony cookie, and never calls the API", async () => {
-    expect(await finishPasskeySignIn(CREDENTIAL, "/")).toEqual({
+    expect(await finishPasskeySignIn(CREDENTIAL, page("/"))).toEqual({
       ok: false,
       error: PASSKEY_SIGN_IN_FAILED,
     });
@@ -143,7 +148,7 @@ describe("finishPasskeySignIn", () => {
       session_expires_at: "2030-01-01T00:00:00Z",
     });
     const result = await outcome(
-      finishPasskeySignIn(CREDENTIAL, "/continue?app=events")
+      finishPasskeySignIn(CREDENTIAL, page("/continue?app=events"))
     );
     expect(api.passkeySignInVerify).toHaveBeenCalledWith(
       "token-1",
@@ -161,7 +166,7 @@ describe("finishPasskeySignIn", () => {
   it("uses the same plain message for a refused passkey, and does not report it", async () => {
     jar.set("__Host-passkey_sign_in", "token-1");
     api.passkeySignInVerify.mockRejectedValue(new AuthApiError(400, "Refused"));
-    expect(await finishPasskeySignIn(CREDENTIAL, null)).toEqual({
+    expect(await finishPasskeySignIn(CREDENTIAL, page(null))).toEqual({
       ok: false,
       error: PASSKEY_SIGN_IN_FAILED,
     });
@@ -175,7 +180,7 @@ describe("finishPasskeySignIn", () => {
     api.passkeySignInVerify.mockRejectedValue(
       new AuthApiError(400, "Code required", [], "totp_code_required")
     );
-    expect(await finishPasskeySignIn(CREDENTIAL, null)).toEqual({
+    expect(await finishPasskeySignIn(CREDENTIAL, page(null))).toEqual({
       ok: false,
       error: PASSKEY_CODE_NEEDED,
       needsCode: true,
@@ -189,7 +194,12 @@ describe("finishPasskeySignIn", () => {
       session_token: "account-session",
       session_expires_at: "2030-01-01T00:00:00Z",
     });
-    await outcome(finishPasskeySignIn(CREDENTIAL, "/", " 123456 "));
+    await outcome(
+      finishPasskeySignIn(CREDENTIAL, {
+        ...page("/"),
+        totpCode: " 123456 ",
+      })
+    );
     expect(api.passkeySignInVerify).toHaveBeenLastCalledWith(
       "token-2",
       CREDENTIAL,
@@ -200,7 +210,7 @@ describe("finishPasskeySignIn", () => {
   it("reports a server fault and still falls back to the email code", async () => {
     jar.set("__Host-passkey_sign_in", "token-1");
     api.passkeySignInVerify.mockRejectedValue(new AuthApiError(503, "Down"));
-    expect(await finishPasskeySignIn(CREDENTIAL, null)).toEqual({
+    expect(await finishPasskeySignIn(CREDENTIAL, page(null))).toEqual({
       ok: false,
       error: PASSKEY_SIGN_IN_FAILED,
     });
@@ -211,7 +221,7 @@ describe("finishPasskeySignIn", () => {
     jar.set("__Host-passkey_sign_in", "token-1");
     const result = await finishPasskeySignIn(
       "nope" as unknown as typeof CREDENTIAL,
-      "/"
+      page("/")
     );
     expect(result.ok).toBe(false);
     expect(api.passkeySignInVerify).not.toHaveBeenCalled();

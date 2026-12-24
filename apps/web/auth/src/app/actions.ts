@@ -2,6 +2,7 @@
 
 import type { Route } from "next";
 import { redirect } from "next/navigation";
+import { ASK_WHEN_SIGNED_IN } from "@/components/ask-when-signed-in";
 import { reportError } from "@/lib/report-error";
 import { rememberResetReturn, takeResetReturn } from "@/lib/reset-return";
 import { getRequestedAppName, getSafeReturnTo } from "@/lib/return-to";
@@ -20,6 +21,7 @@ import {
   resetPasswordAndSignIn,
   writeSessionCookie,
 } from "@/lib/session";
+import { askWhenSomeoneIsSignedIn } from "@/lib/signed-in-person";
 import type {
   ForgotPasswordState,
   ResetPasswordState,
@@ -70,6 +72,13 @@ export async function signInAction(
     readString(formData, "appName"),
     returnTo
   );
+
+  if (
+    readString(formData, ASK_WHEN_SIGNED_IN) &&
+    !(await askWhenSomeoneIsSignedIn({ email, returnTo }))
+  ) {
+    return { error: "Unable to reach the auth service.", email, next: null };
+  }
 
   if (!(email && password)) {
     return {

@@ -932,11 +932,17 @@ async def _would_lose(
         for role, keys in role_bundles.ROLE_BUNDLES.items()
         if keys.issuperset(missing)
     )
-    other = f", or who also has one of these roles: {', '.join(roles)}" if roles else ""
+    named = f"one of these roles: {', '.join(roles)}" if roles else ""
+    if grants.GRANT_ONLY.isdisjoint(missing):
+        who = "is an owner or administrator"
+        if named:
+            who += f", or who also has {named}"
+    else:
+        # Owners and administrators do not hold these keys without a grant either.
+        who = f"also has {named}" if named else "was given the right to read these too"
     return (
         f"Version {number} holds what your role does not include: {', '.join(titles)}. "
-        "A version from you would lose it. Ask somebody who sends the report and is "
-        f"an owner or administrator{other}."
+        f"A version from you would lose it. Ask somebody who sends the report and {who}."
     )
 
 

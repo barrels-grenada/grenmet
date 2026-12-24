@@ -946,3 +946,61 @@ async def test_a_day_lists_the_projects_of_its_own_time(
     today = await async_client.get(REPORTS, headers=owner)
     live = await _start(async_client, world, day=today.json()["today"])
     assert _texts(live, "projects") == ["Began later", "Runway lights"]
+
+
+async def test_an_entry_about_an_access_pass_needs_its_own_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The key is grant-only: the owner of the organisation does not hold it."""
+    world = await _world(db_async, apps=("opslog", "passes"))
+    log_id = (await _log(async_client, world))["id"]
+    db_async.add(
+        OpsLogEntry(
+            log_id=log_id,
+            organisation_id=world.org_id,
+            occurred_at=START + HOUR,
+            text="Access pass P-0007 was reported lost",
+            source=OpsLogEntrySource.AUTOMATIC.value,
+            source_kind="passes.access_pass",
+            source_id="pass_1",
+        )
+    )
+    await db_async.commit()
+    for role in ("opslog-report-writer", "passes-security-desk"):
+        await _grant(db_async, world.org_id, world.writer, role)
+    await _grant(db_async, world.org_id, world.plain, "opslog-report-reader")
+
+    seen_by_owner = await _start(async_client, world)
+    assert "P-0007" not in str(seen_by_owner)
+    assert "about access passes left out" in str(_part(seen_by_owner, "log")["gaps"])
+
+    draft = await _draft(async_client, world, seen_by_owner["id"], world.writer)
+    assert _texts(draft, "log") == ["Access pass P-0007 was reported lost"]
+    sent = await async_client.post(
+        f"{REPORTS}/{draft['id']}/submit",
+        headers=world.h(world.writer),
+        json={"revision": draft["revision"], "seen_key": draft["seen_key"]},
+    )
+    assert sent.status_code == 200, sent.text
+    assert "P-0007" in sent.text
+
+    url = f"{REPORTS}/{draft['id']}"
+    for user in (world.plain, world.owner):
+        for path in (url, f"{url}?version=1"):
+            read = await async_client.get(path, headers=world.h(user))
+            assert read.status_code == 200, read.text
+            assert "P-0007" not in read.text
+            assert _part(read.json(), "log")["total"] == 0
+        page = daily_report_pdf.render_report_html(
+            OpsLogReportPublic.model_validate(read.json()), "Example Airport"
+        )
+        assert "P-0007" not in page
+        assert "1 line is not shown" in page
+    read = await async_client.get(url, headers=world.h(world.writer))
+    assert "P-0007" in read.text
+
+    # The way out names who can send it, and an owner cannot.
+    fresh = await _draft(async_client, world, draft["id"])
+    assert "Access passes" in fresh["cannot_send"]
+    assert "Security desk" in fresh["cannot_send"]
+    assert "owner or administrator" not in fresh["cannot_send"]

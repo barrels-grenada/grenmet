@@ -46940,24 +46940,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "description": "Rate limit exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ApiError"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ErrorMessage"
-                    }
-                  ],
-                  "title": "Response 429 Organisationsacceptinvitation"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -50497,7 +50479,7 @@
           "organisations"
         ],
         "summary": "Accept an organisation invitation",
-        "description": "Redeems the emailed token (sent in the body, never the path) for the signed-in person. 400 when the token is unknown, expired, used or revoked; 403 when it was sent to a different email address. At most 5 requests in 10 seconds per account.",
+        "description": "Redeems the emailed token (sent in the body, never the path) for the signed-in person. 400 when the token is unknown, expired, used or revoked; 403 when it was sent to a different email address.",
         "operationId": "organisationsAcceptInvitation",
         "requestBody": {
           "content": {

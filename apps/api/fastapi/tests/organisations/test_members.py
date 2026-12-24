@@ -1,18 +1,14 @@
 """Membership management (F4): invitations, roles, removal, last-owner, audit."""
 
-import asyncio
 from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 import httpx
-import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.database import async_session_factory
 from src.notifications.models import OutboundEmail
-from src.organisations import grants
 from src.organisations.members import hash_token
 from src.organisations.models import (
     Invitation,
@@ -21,7 +17,6 @@ from src.organisations.models import (
     MembershipStatus,
     PlatformOrganisation,
 )
-from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
@@ -170,34 +165,6 @@ async def test_unknown_token_and_missing_sign_in(
         f"{API}/invitations/accept", json={"token": "x" * 43}
     )
     assert anonymous.status_code == 401
-
-
-async def test_an_account_accepts_five_times_in_ten_seconds(
-    async_client: httpx.AsyncClient,
-    db_async: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
-):
-    owner = await make_user(db_async)
-    guest = await make_user(db_async)
-    other = await make_user(db_async)
-    org = await make_org(db_async, "Limit Co", members=((owner, MembershipRole.OWNER),))
-    await _invite(async_client, owner, org, other.email)
-    token = await _token_for(db_async, other.email)
-    monkeypatch.setattr(limiter, "enabled", True)
-    limiter.reset()
-
-    answers = [await _accept(async_client, guest, "x" * 43) for _ in range(5)]
-    assert [answer.status_code for answer in answers] == [400] * 5
-    async with async_session_factory() as holder:
-        # One too many is refused at once.
-        await grants.lock_user(holder, guest.id)
-        async with asyncio.timeout(10):
-            refused = await _accept(async_client, guest, "x" * 43)
-        await holder.rollback()
-    assert refused.status_code == 429
-    # Counted for the account, not for the address.
-    assert (await _accept(async_client, other, token)).status_code == 200
-    limiter.reset()
 
 
 async def test_revoked_invitation_cannot_be_accepted(

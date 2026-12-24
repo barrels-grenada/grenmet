@@ -10,20 +10,13 @@ from src.auth import step_up
 from src.auth.models import User
 from src.dependencies import (
     OwnAccountAnyUser,
-    RateLimitedOwnAccountAnyUser,
     SessionDep,
     TokenDep,
     require_global_permission,
     require_global_permission_step_up,
 )
 from src.models import ApiError
-from src.openapi_responses import (
-    AUTHENTICATED,
-    BAD_REQUEST,
-    CONFLICT,
-    NOT_FOUND,
-    RateLimitedBody,
-)
+from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import (
     EventsOrgAdmin,
     EventsOrgMember,
@@ -32,7 +25,7 @@ from src.organisations.dependencies import (
     OrgMember,
 )
 from src.pagination import PaginationDep
-from src.rate_limit import account_address, limiter
+from src.rate_limit import limiter
 
 from . import (
     admin_members,
@@ -1245,24 +1238,13 @@ async def revoke_invitation(
     description=(
         "Redeems the emailed token (sent in the body, never the path) for the "
         "signed-in person. 400 when the token is unknown, expired, used or "
-        "revoked; 403 when it was sent to a different email address. At most 5 "
-        "requests in 10 seconds per account."
+        "revoked; 403 when it was sent to a different email address."
     ),
-    responses={
-        **AUTHENTICATED,
-        **BAD_REQUEST,
-        429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
-    },
+    responses={**AUTHENTICATED, **BAD_REQUEST},
 )
-@limiter.limit("5/10 seconds", key_func=account_address)
 async def accept_invitation(
-    *,
-    request: Request,
-    session: SessionDep,
-    current_user: RateLimitedOwnAccountAnyUser,
-    payload: InvitationAccept,
+    *, session: SessionDep, current_user: OwnAccountAnyUser, payload: InvitationAccept
 ) -> Any:
-    _ = request  # the rate limiter reads it
     membership, organisation = await members.accept_invitation(
         session, current_user, payload.token
     )

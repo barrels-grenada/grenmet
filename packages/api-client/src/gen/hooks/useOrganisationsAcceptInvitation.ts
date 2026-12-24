@@ -12,12 +12,9 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsAcceptInvitation } from "../clients/organisationsAcceptInvitation.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { InvitationAccept } from "../models/InvitationAccept.js";
 import type { MyMembershipPublic } from "../models/MyMembershipPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
-
-type OrganisationsAcceptInvitationStatus429 = ApiError | ErrorMessage;
 
 type OrganisationsAcceptInvitationOptions = {
   body: InvitationAccept;
@@ -43,11 +40,7 @@ export function organisationsAcceptInvitationMutationOptions<
   return mutationOptions<
     MyMembershipPublic,
     ResponseErrorConfig<
-      | ApiError
-      | ApiError
-      | ApiError
-      | ValidationErrorResponse
-      | OrganisationsAcceptInvitationStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsAcceptInvitationOptions,
     TContext
@@ -65,7 +58,7 @@ export function organisationsAcceptInvitationMutationOptions<
 
 /**
  * `POST /api/v1/organisations/invitations/accept`
- * @description Redeems the emailed token (sent in the body, never the path) for the signed-in person. 400 when the token is unknown, expired, used or revoked; 403 when it was sent to a different email address. At most 5 requests in 10 seconds per account.
+ * @description Redeems the emailed token (sent in the body, never the path) for the signed-in person. 400 when the token is unknown, expired, used or revoked; 403 when it was sent to a different email address.
  * @summary Accept an organisation invitation
  */
 export function useOrganisationsAcceptInvitation<TContext>(
@@ -73,11 +66,7 @@ export function useOrganisationsAcceptInvitation<TContext>(
     mutation?: UseMutationOptions<
       MyMembershipPublic,
       ResponseErrorConfig<
-        | ApiError
-        | ApiError
-        | ApiError
-        | ValidationErrorResponse
-        | OrganisationsAcceptInvitationStatus429
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsAcceptInvitationOptions,
       TContext
@@ -106,11 +95,7 @@ export function useOrganisationsAcceptInvitation<TContext>(
   ) as UseMutationOptions<
     MyMembershipPublic,
     ResponseErrorConfig<
-      | ApiError
-      | ApiError
-      | ApiError
-      | ValidationErrorResponse
-      | OrganisationsAcceptInvitationStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsAcceptInvitationOptions,
     TContext
@@ -119,11 +104,7 @@ export function useOrganisationsAcceptInvitation<TContext>(
   return useMutation<
     MyMembershipPublic,
     ResponseErrorConfig<
-      | ApiError
-      | ApiError
-      | ApiError
-      | ValidationErrorResponse
-      | OrganisationsAcceptInvitationStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsAcceptInvitationOptions,
     TContext
@@ -137,11 +118,7 @@ export function useOrganisationsAcceptInvitation<TContext>(
   ) as UseMutationResult<
     MyMembershipPublic,
     ResponseErrorConfig<
-      | ApiError
-      | ApiError
-      | ApiError
-      | ValidationErrorResponse
-      | OrganisationsAcceptInvitationStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsAcceptInvitationOptions,
     TContext

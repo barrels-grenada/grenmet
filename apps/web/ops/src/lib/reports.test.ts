@@ -38,7 +38,7 @@ vi.mock("@/lib/actions", async () => {
 import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
-import { SAVED_ALREADY } from "@/lib/once";
+import { SAVED_ALREADY, STALE_FORM } from "@/lib/once";
 import { dayToReport } from "@/lib/report-format";
 import {
   changeActionSchema,
@@ -60,7 +60,14 @@ import {
 
 const REPORT = "/opslog/org/daily-reports/olr_1";
 const form = (extra: Record<string, unknown>) =>
-  saveReportSchema.parse({ intent: "send", revision: "3", ...extra });
+  saveReportSchema.parse({
+    intent: "send",
+    revision: "3",
+    seen_key: "read",
+    ...extra,
+  });
+const KEY = "00000000-0000-4000-8000-0000000000aa";
+const VERSION = "2026-12-23T10:00:00.123456Z";
 const calls = () => request.mock.calls.map(([call]) => call);
 
 beforeEach(() => {
@@ -99,7 +106,7 @@ describe("saving the daily report", () => {
       {
         method: "POST",
         path: `${REPORT}/submit`,
-        body: { revision: 4, reason: null },
+        body: { revision: 4, reason: null, seen_key: "read" },
       },
     ]);
   });
@@ -108,12 +115,7 @@ describe("saving the daily report", () => {
     request
       .mockResolvedValueOnce({ revision: 4, seen_key: "later" })
       .mockRejectedValueOnce(new OpsApiError(409, "Read it again first."));
-    const result = await saveReport(
-      "tok",
-      "gaa",
-      "olr_1",
-      form({ seen_key: "read" })
-    );
+    const result = await saveReport("tok", "gaa", "olr_1", form({}));
     expect(calls().at(0)?.body).not.toHaveProperty("seen_key");
     expect(calls().at(1)?.body).toMatchObject({ seen_key: "read" });
     expect(result).toEqual({
@@ -188,19 +190,27 @@ describe("changing an action", () => {
   it.each([
     [{ change: "start" }, "POST", "/start", undefined],
     [
-      { change: "drop", reason: "Not needed" },
+      { change: "drop", reason: "Not needed", version: VERSION },
       "POST",
       "/drop",
       {
+        expected_updated_at: VERSION,
         reason: "Not needed",
       },
     ],
     [
-      { change: "assign", owner_id: "", team: "Roads", due_on: "" },
+      {
+        change: "assign",
+        due_on: "",
+        owner_id: "",
+        team: "Roads",
+        version: VERSION,
+      },
       "PATCH",
       "",
       {
         owner_id: null,
+        expected_updated_at: VERSION,
         team: "Roads",
         due_on: null,
       },
@@ -218,13 +228,21 @@ describe("changing an action", () => {
     was_owner_id: "",
     was_team: "Roads",
   };
-  const old = { change: "assign", due_on: "2026-12-20", owner_id: "" };
+  const old = {
+    change: "assign",
+    due_on: "2026-12-20",
+    owner_id: "",
+    version: VERSION,
+  };
 
   it("sends only the field that differs from what the form showed", async () => {
     request.mockResolvedValueOnce({});
     const input = { ...old, ...shown, due_on: "2027-01-08", team: "Roads" };
     await changeAction("tok", "gaa", "ole_1", changeActionSchema.parse(input));
-    expect(calls().at(0)?.body).toEqual({ due_on: "2027-01-08" });
+    expect(calls().at(0)?.body).toEqual({
+      due_on: "2027-01-08",
+      expected_updated_at: VERSION,
+    });
   });
 
   it("clears a field the person emptied, and writes nothing without a change", async () => {
@@ -232,7 +250,10 @@ describe("changing an action", () => {
     const cleared = changeActionSchema.parse({ ...old, ...shown, team: "" });
     await changeAction("tok", "gaa", "ole_1", cleared);
     expect(calls()).toHaveLength(1);
-    expect(calls().at(0)?.body).toEqual({ team: null });
+    expect(calls().at(0)?.body).toEqual({
+      expected_updated_at: VERSION,
+      team: null,
+    });
     const same = changeActionSchema.parse({ ...old, ...shown, team: "Roads" });
     expect((await changeAction("tok", "gaa", "ole_1", same)).kind).toBe("ok");
     expect(calls()).toHaveLength(1);
@@ -242,13 +263,13 @@ describe("changing an action", () => {
     ["done", false],
     ["reopen", true],
   ] as const)("%s uses the log's follow-up", async (change, open) => {
-    await changeAction("tok", "gaa", "ole_1", { change });
+    await changeAction("tok", "gaa", "ole_1", { change, version: VERSION });
     expect(setLogEntryFollowUp).toHaveBeenCalledWith(
       "tok",
       "org_1",
       "ole_1",
       open,
-      undefined
+      VERSION
     );
   });
 
@@ -266,6 +287,7 @@ describe("changing an action", () => {
       owner_id: null,
       team: null,
       due_on: null,
+      request: KEY,
       source_kind: "opslog.handover",
       source_id: "olh_1",
     });
@@ -280,23 +302,21 @@ describe("changing an action", () => {
 });
 
 describe("the same form sent twice, or an old one", () => {
-  const key = "00000000-0000-4000-8000-0000000000aa";
-
   it("carries its id, so the API makes one record", async () => {
     request.mockResolvedValue({ id: "ole_7" });
-    const task = { log_id: "olg_1", text: "Order", request: key };
+    const task = { log_id: "olg_1", text: "Order", request: KEY };
     await addAction("tok", "gaa", newActionSchema.parse(task));
-    const project = { name: "Fence", request: key };
+    const project = { name: "Fence", request: KEY };
     await addProject("tok", "gaa", newProjectSchema.parse(project));
     const note = {
       change: "note",
       next_step: "Lay it",
       percent: "4",
-      request: key,
+      request: KEY,
       state: "on_track",
     };
     await changeProject("tok", "gaa", "olp_1", changeProjectSchema.parse(note));
-    expect(calls().map((c) => c.key)).toEqual([key, key, key]);
+    expect(calls().map((c) => c.key)).toEqual([KEY, KEY, KEY]);
     for (const { body } of calls()) expect(body).not.toHaveProperty("request");
   });
 
@@ -307,14 +327,14 @@ describe("the same form sent twice, or an old one", () => {
     const result = await addProject("tok", "gaa", {
       airport: null,
       name: "Fence",
-      request: key,
+      request: KEY,
     });
     expect(result).toMatchObject({ kind: "conflict", message: SAVED_ALREADY });
   });
 
   it("says which version of the action it is about", async () => {
     request.mockResolvedValue({});
-    const version = "2026-12-23T10:00:00.123456Z";
+    const version = VERSION;
     for (const input of [
       { change: "drop", reason: "Not needed", version },
       { change: "assign", team: "Roads", version },
@@ -343,6 +363,7 @@ describe("a save without a clear answer", () => {
         owner_id: null,
         team: null,
         due_on: null,
+        request: KEY,
       });
       expect(result).toMatchObject({
         kind: "unsure",
@@ -383,7 +404,11 @@ describe("the day offered for a report", () => {
 describe("the forms", () => {
   it("need a reason, a real day and a percentage", () => {
     expect(
-      changeActionSchema.safeParse({ change: "drop", reason: " " }).success
+      changeActionSchema.safeParse({
+        change: "drop",
+        reason: " ",
+        version: VERSION,
+      }).success
     ).toBe(false);
     expect(startReportSchema.safeParse({ day: "2026-02-31" }).success).toBe(
       false
@@ -394,8 +419,27 @@ describe("the forms", () => {
         state: "on_track",
         percent: "101",
         next_step: "Go on",
+        request: KEY,
       }).success
     ).toBe(false);
+  });
+
+  it("are refused without what the page put in them", () => {
+    const note = { next_step: "Go", percent: "1", state: "on_track" };
+    for (const parsed of [
+      saveReportSchema.safeParse({ intent: "send", revision: "3" }),
+      changeActionSchema.safeParse({ change: "done" }),
+      changeActionSchema.safeParse({ change: "reopen" }),
+      changeActionSchema.safeParse({ change: "drop", reason: "No" }),
+      changeActionSchema.safeParse({ change: "assign", team: "Roads" }),
+      newActionSchema.safeParse({ log_id: "olg_1", text: "Order" }),
+      newProjectSchema.safeParse({ name: "Fence" }),
+      changeProjectSchema.safeParse({ ...note, change: "note" }),
+    ]) {
+      expect(parsed.error?.issues.map((issue) => issue.message)).toEqual([
+        STALE_FORM,
+      ]);
+    }
   });
 
   it("know the page they are on, for a notice and for sign-in", () => {

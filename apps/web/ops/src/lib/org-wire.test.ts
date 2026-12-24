@@ -127,7 +127,12 @@ describe("what the report pages send", () => {
     ],
     [
       "new project",
-      () => reports.addProject(T, "gaa", { name: "n", airport: null }),
+      () =>
+        reports.addProject(T, "gaa", {
+          name: "n",
+          airport: null,
+          request: "00000000-0000-4000-8000-0000000000aa",
+        }),
       ['POST /opslog/org/projects {"name":"n","airport":null}'],
     ],
     [

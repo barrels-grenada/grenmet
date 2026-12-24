@@ -47,12 +47,46 @@ function refused(status: number, answer: Answer | null): Said {
   return LOOK_FIRST.has(answer?.kind) ? { next: "look", text } : { text };
 }
 
-function Way({ next }: Readonly<{ next: Said["next"] }>) {
+/** Holds one typed field over a reload: the API stores the rest, not this one. */
+const keptKey = (action: string) => `kept:${action}`;
+
+function holdField(form: HTMLFormElement, action: string, name: string) {
+  const data = new FormData(form);
+  const kept = { text: data.get(name), writer: data.get("writer") };
+  try {
+    sessionStorage.setItem(keptKey(action), JSON.stringify(kept));
+  } catch {
+    // Storage can be off or full: the page still has to be read again.
+  }
+}
+
+function putBack(form: HTMLFormElement, action: string, name: string) {
+  const field = form.elements.namedItem(name);
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(keptKey(action)) ?? "null");
+    sessionStorage.removeItem(keptKey(action));
+    // On a shared computer it may be another person's.
+    const same = kept?.writer === new FormData(form).get("writer");
+    if (field instanceof HTMLInputElement && same && kept.text) {
+      field.value = kept.text;
+    }
+  } catch {
+    // Nothing to put back.
+  }
+}
+
+function Way({
+  next,
+  onReload,
+}: Readonly<{ next: Said["next"]; onReload: () => void }>) {
   if (next === "reload") {
     return (
       <button
         className="min-h-11 underline underline-offset-2"
-        onClick={() => window.location.reload()}
+        onClick={() => {
+          onReload();
+          window.location.reload();
+        }}
         type="button"
       >
         Read the page again
@@ -81,11 +115,14 @@ export function KeptForm({
   action,
   children,
   className,
+  keep,
   once,
 }: Readonly<{
   action: string;
   children: React.ReactNode;
   className?: string;
+  /** An input that a part save does not store, so a reload must bring it back. */
+  keep?: string;
   /** For a form that makes a record: its own id, so a second send makes no second one. */
   once?: string;
 }>) {
@@ -120,6 +157,10 @@ export function KeptForm({
     setBusy(false);
     setSaid(OTHER_FORM);
   }
+
+  useEffect(() => {
+    if (keep && own.current) putBack(own.current, action, keep);
+  }, [action, keep]);
 
   async function send(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -176,7 +217,13 @@ export function KeptForm({
           className={`rounded-md border px-4 py-3 ${done ? "border-primary" : "border-destructive"}`}
           role={done ? "status" : "alert"}
         >
-          {said.text} <Way next={said.next} />
+          {said.text}{" "}
+          <Way
+            next={said.next}
+            onReload={() => {
+              if (keep && own.current) holdField(own.current, action, keep);
+            }}
+          />
         </p>
       ) : null}
     </form>

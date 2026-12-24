@@ -16,6 +16,7 @@ vi.mock("@/lib/next-page", async () => ({
 }));
 
 import { KeptForm } from "./kept-form";
+import { WriterProvider } from "./writer";
 
 afterEach(() => {
   cleanup();
@@ -123,6 +124,38 @@ describe("KeptForm", () => {
     expect(
       await screen.findByRole("button", { name: "Read the page again" })
     ).toBeInTheDocument();
+  });
+
+  it("brings back, after a reload, the field that was not saved", async () => {
+    answer(207, { kind: "partial", message: "Not sent." });
+    const reload = vi.fn();
+    vi.stubGlobal("location", { href: "http://localhost/", reload });
+    const page = (writer: string) => (
+      <WriterProvider id={writer}>
+        <KeptForm action="/save" keep="reason">
+          <input aria-label="Reason" name="reason" />
+          <button type="submit">Send</button>
+        </KeptForm>
+      </WriterProvider>
+    );
+    const refusedThenRead = async (next: string) => {
+      render(page("u-1"));
+      fireEvent.change(screen.getByLabelText("Reason"), {
+        target: { value: "A late entry" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Read the page again" })
+      );
+      cleanup();
+      render(page(next));
+      return screen.getByLabelText<HTMLInputElement>("Reason");
+    };
+    expect(await refusedThenRead("u-1")).toHaveValue("A late entry");
+    cleanup();
+    // Somebody else signed in meanwhile.
+    expect(await refusedThenRead("u-2")).toHaveValue("");
+    expect(reload).toHaveBeenCalledTimes(2);
   });
 
   it("points to a new tab when the page changed, and keeps the text", async () => {

@@ -56,6 +56,7 @@ export default async function EditDailyReportPage({
           <KeptForm
             action={`/api/org${page}/save`}
             className="bg-card space-y-5 rounded-md border p-4"
+            keep="reason"
           >
             <h2 className="text-lg font-semibold">What only you can tell</h2>
             <p className="text-muted-foreground">

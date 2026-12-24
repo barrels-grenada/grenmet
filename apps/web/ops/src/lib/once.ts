@@ -21,7 +21,10 @@ export const ONCE_REASONS: Record<string, string> = {
     STILL_SAVING,
 };
 
-export const requestId = z.uuid("Reload the page and try again.").optional();
+/** Said when a form comes without what the page put in it. */
+export const STALE_FORM = "Reload the page and try again.";
+
+export const requestId = z.uuid(STALE_FORM).optional();
 
 /** The header for a generated operation; none for a form without an id. */
 export function onceHeaders(id: string | undefined) {

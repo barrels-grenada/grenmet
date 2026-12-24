@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requestId } from "@/lib/once";
+import { requestId, STALE_FORM } from "@/lib/once";
 
 /** The forms of the daily report, the actions and the projects (#1873). */
 
@@ -35,7 +35,9 @@ const shown = z
   .transform((v) => v || null)
   .optional();
 /** The action's `updated_at` as it was shown, sent back unchanged. */
-const version = z.string().min(1).max(40).optional();
+const version = z.string(STALE_FORM).min(1, STALE_FORM).max(40);
+/** Every form here is made with an id; without one a repeat would go in twice. */
+const request = requestId.unwrap();
 const OWN_MAX = 2000;
 
 export const startReportSchema = z.object({ day, airport });
@@ -45,7 +47,7 @@ export const saveReportSchema = z.object({
   intent: z.enum(["save", "send"]),
   revision: z.coerce.number().int().min(1),
   // The gathered part as the sender read it, from the page and not from a later read.
-  seen_key: z.string().max(200).optional(),
+  seen_key: z.string(STALE_FORM).min(1, STALE_FORM).max(200),
   staffing: optionalWords(OWN_MAX),
   equipment: optionalWords(OWN_MAX),
   works: optionalWords(OWN_MAX),
@@ -62,7 +64,7 @@ export const newActionSchema = z.object({
   due_on: optionalDay,
   source_kind: z.string().max(60).optional(),
   source_id: z.string().max(100).optional(),
-  request: requestId,
+  request,
 });
 export type NewAction = z.output<typeof newActionSchema>;
 
@@ -92,7 +94,7 @@ export type ChangeAction = z.output<typeof changeActionSchema>;
 export const newProjectSchema = z.object({
   name: requiredWords(120, "Give the project a name"),
   airport,
-  request: requestId,
+  request,
 });
 
 export type NewProject = z.output<typeof newProjectSchema>;
@@ -109,7 +111,7 @@ export const changeProjectSchema = z.discriminatedUnion("change", [
       .max(100, "Give a number from 0 to 100"),
     next_step: requiredWords(500, "Write the next step"),
     risk: optionalWords(500),
-    request: requestId,
+    request,
   }),
 ]);
 export type ChangeProject = z.output<typeof changeProjectSchema>;

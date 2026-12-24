@@ -2040,6 +2040,18 @@ export {
   aviationmetGetSettingsStatus422Schema,
 } from "./aviationmetGetSettingsSchema.js";
 export {
+  aviationmetGetShiftRecordsErrorSchema,
+  aviationmetGetShiftRecordsHeadersSchema,
+  aviationmetGetShiftRecordsHeaderXBarrelsOrganisationSchema,
+  aviationmetGetShiftRecordsResponseSchema,
+  aviationmetGetShiftRecordsStatus200Schema,
+  aviationmetGetShiftRecordsStatus400Schema,
+  aviationmetGetShiftRecordsStatus401Schema,
+  aviationmetGetShiftRecordsStatus403Schema,
+  aviationmetGetShiftRecordsStatus404Schema,
+  aviationmetGetShiftRecordsStatus422Schema,
+} from "./aviationmetGetShiftRecordsSchema.js";
+export {
   aviationmetGetSigmetCoordinationErrorSchema,
   aviationmetGetSigmetCoordinationHeadersSchema,
   aviationmetGetSigmetCoordinationHeaderXBarrelsOrganisationSchema,
@@ -16778,18 +16790,26 @@ export { shiftCatalogPublicSchema } from "./shiftCatalogPublicSchema.js";
 export { shiftCatalogsPublicSchema } from "./shiftCatalogsPublicSchema.js";
 export { shiftCatalogUpdateSchema } from "./shiftCatalogUpdateSchema.js";
 export { shiftCategorySchema } from "./shiftCategorySchema.js";
+export { shiftHourSchema } from "./shiftHourSchema.js";
 export { shiftHoursSummarySchema } from "./shiftHoursSummarySchema.js";
+export { shiftMetarReadingSchema } from "./shiftMetarReadingSchema.js";
+export { shiftMetarSchema } from "./shiftMetarSchema.js";
 export { shiftPatternCreateSchema } from "./shiftPatternCreateSchema.js";
 export { shiftPatternSchema } from "./shiftPatternSchema.js";
 export { shiftPatternUpdateSchema } from "./shiftPatternUpdateSchema.js";
 export { shiftPeriodSchema } from "./shiftPeriodSchema.js";
+export { shiftProductSchema } from "./shiftProductSchema.js";
+export { shiftRecordsSchema } from "./shiftRecordsSchema.js";
 export { shiftSwapActionSchema } from "./shiftSwapActionSchema.js";
 export { shiftSwapRequestCreateSchema } from "./shiftSwapRequestCreateSchema.js";
 export { shiftSwapRequestPublicSchema } from "./shiftSwapRequestPublicSchema.js";
 export { shiftSwapRequestsPublicSchema } from "./shiftSwapRequestsPublicSchema.js";
 export { shiftSwapRuleCheckPublicSchema } from "./shiftSwapRuleCheckPublicSchema.js";
 export { shiftSwapSubmitSchema } from "./shiftSwapSubmitSchema.js";
+export { shiftTafSchema } from "./shiftTafSchema.js";
+export { shiftTimesSchema } from "./shiftTimesSchema.js";
 export { shiftViewSchema } from "./shiftViewSchema.js";
+export { shiftWarningSchema } from "./shiftWarningSchema.js";
 export { signatureInputSchema } from "./signatureInputSchema.js";
 export { signaturePublicSchema } from "./signaturePublicSchema.js";
 export { signedDocumentListSchema } from "./signedDocumentListSchema.js";

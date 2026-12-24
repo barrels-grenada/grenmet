@@ -95,6 +95,8 @@ DOMAIN = Domain(
         "src.eregister.monitoring_feed",
         # Approved MBIA days for forecast verification (#4102).
         "src.eregister.verification_source",
+        # Hours done and the newest METAR for the Met Office shift handover.
+        "src.eregister.shift_source",
     ),
     # Imported at worker startup so a broken publisher stops the worker early.
     worker_modules=("src.eregister.publisher",),

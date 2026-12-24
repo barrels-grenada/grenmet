@@ -9,7 +9,7 @@ out, by an administrator and on record.
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from src.dependencies import SessionDep
 from src.feature_flags.dependencies import require_flag
@@ -20,6 +20,7 @@ from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import MAX_PAGE, PaginationParams
 
 from . import service_handover as service
+from . import service_shift_records
 from .schemas_handover import (
     HandoverAccept,
     HandoverCreate,
@@ -27,6 +28,7 @@ from .schemas_handover import (
     HandoverPublic,
     HandoverRemoval,
     HandoverRemovalResult,
+    ShiftRecords,
 )
 
 router = APIRouter(prefix="/aviationmet", tags=["aviationmet"])
@@ -186,3 +188,25 @@ async def remove_from_handover(
     )
     await session.commit()
     return changed
+
+
+@router.get(
+    "/org/shift-records",
+    response_model=ShiftRecords,
+    summary="Where the shift's records stand",
+    description=(
+        "What a shift handover fills in, from two days ago until tomorrow: which "
+        "forecasts and TAFs are saved and issued, which hourly observations are done, the "
+        "newest METAR, the issued aviation warnings still to end and the shift hours. "
+        "States only, for shift staff who may not open the records themselves."
+    ),
+    operation_id="aviationmetGetShiftRecords",
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def get_shift_records(
+    *, session: SessionDep, org: Reader, response: Response, _on: ShiftPageOn
+) -> Any:
+    response.headers["Cache-Control"] = "private, no-store"
+    return await service_shift_records.shift_records(
+        session, organisation_id=org.organisation_id
+    )

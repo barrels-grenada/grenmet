@@ -87,8 +87,13 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   a fixed reason, in how many places; never the words). A correction says how many removals its
   writer saw (`previous_removals`, else 409), so that removed words do not come back. The answer names the other handovers that
   hold the same words.
-- **Release switch** `MET_SHIFT_PAGE` (`src/feature_flags/releases.py`): the handover's routes
-  are 404 while it is off, but not `…/removals` and not the daily `remove_handover_names`: what
+- **What a handover fills in** (`GET …/shift-records`, `service_shift_records.py`, key
+  `aviationmet.handovers.read`): shift staff hold no key to the products, the register or the
+  roster, so this gives them states only, never a draft's text or a name. Those sources meet in
+  the kernel hook `src/shift_records.py`; they are the Met Service's, so only its organisation
+  (`NOTIFICATIONS_GMS_ORGANISATION_ID`) gets them. Null is "could not be read", never "nothing".
+- **Release switch** `MET_SHIFT_PAGE` (`src/feature_flags/releases.py`): the routes of the
+  handover and `shift-records` are 404 while it is off, but not `…/removals` and not the daily `remove_handover_names`: what
   was written while it was on can still name somebody.
 
 ## TAF lifecycle (#4101)

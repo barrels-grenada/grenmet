@@ -1,12 +1,15 @@
 """Bodies of the Met Office shift handover."""
 
 import unicodedata
+from datetime import date
 from enum import Enum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from src.models import BaseModel, TextInput, UtcDateTime
+
+from .models import TafMessageType, TafStatus
 
 Text = StringConstraints(strip_whitespace=True, min_length=1)
 #: More open faults and actions than one shift can hand over in a talk.
@@ -216,3 +219,65 @@ class HandoverRemovalResult(BaseModel):
     handover: HandoverPublic
     #: The newest other handovers where the same words still stand, at most 50.
     also_in: list[HandoverPlace]
+
+
+class ShiftProduct(BaseModel):
+    kind: str
+    #: Grenada time as stored, ``YYYY-MM-DDTHH:MM``; empty on an undated draft.
+    issued_at: str
+    revision: int
+    published_revision: int | None
+
+
+class ShiftHour(BaseModel):
+    hour: UtcDateTime
+    #: As in the missing-hours view of the register.
+    status: Literal["sent", "late", "recorded", "missing", "pending"]
+    observation_state: str | None
+
+
+class ShiftMetar(BaseModel):
+    observed_at: UtcDateTime
+    text: str
+
+
+class ShiftMetarReading(BaseModel):
+    #: Null when the register holds no accepted one.
+    newest: ShiftMetar | None
+
+
+class ShiftTimes(BaseModel):
+    code: str
+    #: Local wall-clock times, ``HH:MM``.
+    start_time: str | None
+    end_time: str | None
+
+
+class ShiftTaf(BaseModel):
+    aerodrome: str
+    message_type: TafMessageType
+    status: TafStatus
+    valid_from: UtcDateTime
+
+
+class ShiftWarning(BaseModel):
+    """An issued warning, as it was sent."""
+
+    text: str
+    valid_from: UtcDateTime
+    valid_to: UtcDateTime
+
+
+class ShiftRecords(BaseModel):
+    """What the handover fills in: where each record stands, never a draft's text or a
+    name. Null: that source could not be read, or belongs to another organisation."""
+
+    #: The days covered, inclusive: of issue in Grenada, and of observation in UTC.
+    first_day: date
+    last_day: date
+    products: list[ShiftProduct] | None
+    hours: list[ShiftHour] | None
+    metar: ShiftMetarReading | None
+    shifts: list[ShiftTimes] | None
+    tafs: list[ShiftTaf]
+    warnings: list[ShiftWarning]

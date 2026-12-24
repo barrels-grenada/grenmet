@@ -68,6 +68,9 @@ scoped: the airport authority is one organisation like any other.
   for a day on or after the log's first entry; then 409: archive the log and start a new
   one. `daily_report._moved_away` covers a report sent while the log had no airport.
 - **Projects** (`projects.py`, #1873): a name and an insert-only weekly note.
+  The report of a past day lists the projects that were in the list at its end
+  (`project_archived_period` keeps an archiving that was undone). A note written late
+  for an earlier week counts for that week.
 - Routes of these three: `report_router.py`; bodies: `report_schemas.py`; migration
   `2027-01-14_opslog_daily_report.py`.
 - **Not built yet** (issue #1875): category notifications and structured logs.

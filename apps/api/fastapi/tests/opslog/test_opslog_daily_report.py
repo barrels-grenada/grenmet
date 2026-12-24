@@ -14,7 +14,7 @@ from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.aviationmet.models import AviationWarning
 from src.opslog import daily_report_pdf
-from src.opslog.models import OpsLogDailyReport, OpsLogEntry
+from src.opslog.models import OpsLogDailyReport, OpsLogEntry, OpsLogProject
 from src.opslog.report_schemas import OpsLogReportPublic
 from src.organisations import day_sections
 from src.organisations.day_sections import DayLine, DayPart, DaySection
@@ -346,6 +346,12 @@ async def test_actions_handovers_and_projects_stand_in_the_report(
         f"{API}/projects", headers=owner, json={"name": "Roof repair"}
     )
     assert silent.status_code == 201
+    await db_async.execute(
+        update(OpsLogProject)
+        .where(OpsLogProject.organisation_id == world.org_id)
+        .values(created_at=local_to_utc(date(2026, 11, 20), time(8), GRENADA))
+    )
+    await db_async.commit()
     note = await async_client.post(
         f"{API}/projects/{project.json()['id']}/notes",
         headers=owner,

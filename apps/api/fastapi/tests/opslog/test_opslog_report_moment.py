@@ -24,6 +24,7 @@ from src.opslog.models import (
     OpsLogFollowUpPeriod,
     OpsLogHandover,
     OpsLogProject,
+    OpsLogProjectArchivedPeriod,
 )
 from src.opslog.report_schemas import OpsLogReportPublic
 from src.organisations import day_sections
@@ -590,7 +591,7 @@ async def test_a_restored_project_needs_a_free_place(
     await db_async.execute(
         update(OpsLogProject)
         .where(OpsLogProject.id == first.json()["id"])
-        .values(archived_at=STOP + HOUR)
+        .values(created_at=START - HOUR, archived_at=STOP + HOUR)
     )
     await db_async.commit()
     await _log(async_client, world)
@@ -903,3 +904,45 @@ async def test_the_days_of_an_archived_log_can_still_be_reported(
     assert _texts(await _start(async_client, world, airport="TGPZ"), "log") == [
         "Closed"
     ]
+
+
+async def test_a_day_lists_the_projects_of_its_own_time(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    owner = world.h(world.owner)
+    await _log(async_client, world)
+    ids = {}
+    for name in ("Runway lights", "Began later"):
+        made = await async_client.post(
+            f"{API}/projects", headers=owner, json={"name": name}
+        )
+        ids[name] = made.json()["id"]
+    url = f"{API}/projects/{ids['Runway lights']}"
+    for archived in (True, False):
+        changed = await async_client.patch(
+            url, headers=owner, json={"archived": archived}
+        )
+        assert changed.status_code == 200, changed.text
+    # In the list from the 20th, archived on the 23rd and back on the 25th.
+    await db_async.execute(
+        update(OpsLogProject)
+        .where(OpsLogProject.id == ids["Runway lights"])
+        .values(created_at=START - timedelta(days=4))
+    )
+    await db_async.execute(
+        update(OpsLogProjectArchivedPeriod).values(
+            archived_at=START - HOUR, restored_at=STOP + HOUR
+        )
+    )
+    await db_async.commit()
+    for day, names in {
+        "2026-11-19": [],
+        "2026-11-22": ["Runway lights"],
+        "2026-11-24": [],
+        "2026-11-25": ["Runway lights"],
+    }.items():
+        assert _texts(await _start(async_client, world, day=day), "projects") == names
+    today = await async_client.get(REPORTS, headers=owner)
+    live = await _start(async_client, world, day=today.json()["today"])
+    assert _texts(live, "projects") == ["Began later", "Runway lights"]

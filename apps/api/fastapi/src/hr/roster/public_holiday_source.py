@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from sqlalchemy import exists, select
+from sqlalchemy import and_, exists, extract, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import public_holidays
@@ -13,8 +13,16 @@ async def _is_holiday(session: AsyncSession, day: date) -> bool:
     found: bool | None = await session.scalar(
         select(
             exists().where(
-                PublicHoliday.holiday_date == day,
                 PublicHoliday.country_code == "GD",
+                or_(
+                    PublicHoliday.holiday_date == day,
+                    # Entered once, kept every year, as HR's overtime reads it.
+                    and_(
+                        PublicHoliday.is_recurring.is_(True),
+                        extract("month", PublicHoliday.holiday_date) == day.month,
+                        extract("day", PublicHoliday.holiday_date) == day.day,
+                    ),
+                ),
             )
         )
     )

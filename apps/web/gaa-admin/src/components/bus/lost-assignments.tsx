@@ -16,10 +16,12 @@ export function LostAssignmentList({
     <ul className="list-disc space-y-1 pl-5 text-sm break-words">
       {items.map((item) => (
         <li
-          key={`${item.serviceDate}-${item.departsAt}-${item.routeNumber}-${item.driverUserId}`}
+          key={`${item.serviceDate}-${item.departsAt}-${item.routeNumber}-${item.cancelled}-${item.driverUserId}`}
         >
           <strong className="font-semibold">
-            {item.driverName ?? "Driver without a name"}
+            {item.cancelled
+              ? "Cancelled run, cancel the right bus again"
+              : (item.driverName ?? "Driver without a name")}
           </strong>
           : {withDay ? `${dayLabel(item.serviceDate)}, ` : ""}
           {clock(item.departsAt)}, Route {item.routeNumber}, {item.routeName},{" "}

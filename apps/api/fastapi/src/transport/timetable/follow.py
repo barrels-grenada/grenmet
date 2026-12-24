@@ -4,9 +4,14 @@ A run points at one version's trip. When a version is published, the runs of the
 days it is in force for that have not started, and the cancelled ones, go to the
 same bus in the new version: riders, the driver and the office then read one set of
 stop times. A run that is due, under way or ended keeps the trip it was driven on.
+
+Buses that leave together are told apart by their stops. When that leaves a doubt,
+nothing moves and the office is told. A run that one timetable dropped stays dropped:
+a later timetable with such a bus does not bring its old driver back.
 """
 
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from uuid import UUID
@@ -19,6 +24,7 @@ from src.transport.models import (
     Route,
     Run,
     RunStatus,
+    TimetableStopTime,
     TimetableTrip,
     TimetableVersion,
     TimetableVersionStatus,
@@ -31,10 +37,12 @@ from . import schemas
 
 @dataclass(frozen=True)
 class LostRun:
-    """A driver had this run, and the new timetable has no such bus."""
+    """A driver had this run, or the office cancelled it, and it could not go to one
+    bus of the new timetable."""
 
     run_id: int
-    driver_user_id: UUID
+    cancelled: bool
+    driver_user_id: UUID | None
     service_date: date
     route_id: int
     direction: TransportDirection
@@ -47,9 +55,9 @@ def departs_at(trip: TimetableTrip, day: date) -> datetime:
 
 
 def lost_run(run: Run, trip: TimetableTrip) -> LostRun:
-    assert run.driver_user_id is not None
     return LostRun(
         run_id=run.id,
+        cancelled=run.status == RunStatus.CANCELLED,
         driver_user_id=run.driver_user_id,
         service_date=run.service_date,
         route_id=trip.route_id,
@@ -63,7 +71,9 @@ async def lost_views(
 ) -> list[schemas.LostAssignment]:
     if not lost:
         return []
-    names = await shown_names.names_of(main, {run.driver_user_id for run in lost})
+    names = await shown_names.names_of(
+        main, {run.driver_user_id for run in lost if run.driver_user_id}
+    )
     routes = {route.id: route for route in await session.scalars(select(Route))}
     return [
         schemas.LostAssignment(
@@ -72,8 +82,9 @@ async def lost_views(
             routeName=routes[run.route_id].name,
             direction=run.direction,
             departsAt=run.departs_at,
+            cancelled=run.cancelled,
             driverUserId=run.driver_user_id,
-            driverName=names.get(run.driver_user_id),
+            driverName=names.get(run.driver_user_id) if run.driver_user_id else None,
         )
         for run in sorted(lost, key=lambda run: (run.departs_at, run.run_id))
     ]
@@ -97,8 +108,11 @@ async def was_due_when_dropped(
     return dropped_at is not None and departs_at(trip, run.service_date) <= dropped_at
 
 
-def slot(trip: TimetableTrip) -> tuple[object, ...]:
-    """What makes two versions' trips the same bus."""
+Slot = tuple[object, ...]
+
+
+def slot(trip: TimetableTrip) -> Slot:
+    """Buses of one slot leave together, for the same people. Usually there is one."""
     return (
         trip.route_id,
         trip.shift_id,
@@ -108,27 +122,114 @@ def slot(trip: TimetableTrip) -> tuple[object, ...]:
     )
 
 
+@dataclass(frozen=True)
+class SameBuses:
+    """The buses of one version found again in another."""
+
+    pairs: dict[int, int]
+    #: The slots the other version still has, for a bus that is not in ``pairs``.
+    slots: frozenset[Slot]
+
+
+async def same_buses(session: AsyncSession, old_id: int, new_id: int) -> SameBuses:
+    """Which trip of ``new_id`` is the same bus as a trip of ``old_id``. In a slot,
+    trips with the same stops belong together; after that, one left on each side is one
+    bus with corrected stops. Everything else is in doubt and not in the answer."""
+    calls: dict[int, list[int]] = defaultdict(list)
+    for trip_id, stop_id in (
+        await session.execute(
+            select(TimetableStopTime.trip_id, TimetableStopTime.stop_id)
+            .join(TimetableTrip, TimetableTrip.id == TimetableStopTime.trip_id)
+            .where(TimetableTrip.version_id.in_([old_id, new_id]))
+            .order_by(TimetableStopTime.trip_id, TimetableStopTime.stop_sequence)
+        )
+    ).tuples():
+        calls[trip_id].append(stop_id)
+    # slot -> the stops -> the trips, for each version
+    old: dict[Slot, dict[tuple[int, ...], list[int]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    new: dict[Slot, dict[tuple[int, ...], list[int]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    for trip in await session.scalars(
+        select(TimetableTrip)
+        .where(TimetableTrip.version_id.in_([old_id, new_id]))
+        .order_by(TimetableTrip.id)
+    ):
+        side = old if trip.version_id == old_id else new
+        side[slot(trip)][tuple(calls[trip.id])].append(trip.id)
+    pairs: dict[int, int] = {}
+    for place, before in old.items():
+        after = new.get(place, {})
+        left_old: list[int] = []
+        left_new = [
+            trip_id
+            for stops, trip_ids in after.items()
+            if stops not in before
+            for trip_id in trip_ids
+        ]
+        for stops, trip_ids in before.items():
+            same = after.get(stops, [])
+            # Buses with one stop list are alike, so their order may decide, as long
+            # as none of them went.
+            if len(same) >= len(trip_ids):
+                pairs.update(zip(trip_ids, same, strict=False))
+            else:
+                left_old += trip_ids
+                left_new += same
+        if len(left_old) == len(left_new) == 1:
+            pairs[left_old[0]] = left_new[0]
+    return SameBuses(pairs=pairs, slots=frozenset(new))
+
+
+async def _version_before(
+    session: AsyncSession, version_id: int
+) -> Callable[[date], int | None]:
+    """The version that was in force on a day until ``version_id`` was published."""
+    others = (
+        (
+            await session.execute(
+                select(TimetableVersion.id, TimetableVersion.effective_date)
+                .where(
+                    TimetableVersion.status == TimetableVersionStatus.PUBLISHED,
+                    TimetableVersion.id != version_id,
+                )
+                .order_by(
+                    TimetableVersion.effective_date.desc(),
+                    TimetableVersion.published_at.desc(),
+                )
+            )
+        )
+        .tuples()
+        .all()
+    )
+
+    def on(day: date) -> int | None:
+        return next(
+            (other for other, since in others if since is not None and since <= day),
+            None,
+        )
+
+    return on
+
+
 async def take_runs_along(
     session: AsyncSession, version_id: int, effective: date, moment: datetime
 ) -> list[LostRun]:
-    """Move the runs, and answer the driver's runs that have no bus any more. Runs
-    in the transaction that publishes ``version_id``; the caller commits."""
+    """Move the runs, and answer what the office must know: the driver's runs that
+    have no bus any more, and the cancelled ones whose bus is in doubt. Runs in the
+    transaction that publishes ``version_id``; the caller commits."""
     until = await session.scalar(
         select(func.min(TimetableVersion.effective_date)).where(
             TimetableVersion.status == TimetableVersionStatus.PUBLISHED,
             TimetableVersion.effective_date > effective,
         )
     )
-    trips: dict[tuple[object, ...], list[int]] = defaultdict(list)
-    for trip in await session.scalars(
-        select(TimetableTrip)
-        .where(TimetableTrip.version_id == version_id)
-        .order_by(TimetableTrip.id)
-    ):
-        trips[slot(trip)].append(trip.id)
     in_force = [Run.service_date >= effective]
     if until is not None:
         in_force.append(Run.service_date < until)
+    before = await _version_before(session, version_id)
     rows = await session.execute(
         select(Run, TimetableTrip)
         .join(TimetableTrip, TimetableTrip.id == Run.trip_id)
@@ -140,20 +241,28 @@ async def take_runs_along(
         .order_by(Run.service_date, Run.trip_id)
         .with_for_update(of=Run)
     )
-    # Two buses may share a slot; each run gets its own.
-    used: dict[tuple[date, tuple[object, ...]], int] = defaultdict(int)
+    found: dict[int, SameBuses] = {}
     lost: list[LostRun] = []
     for run, trip in rows.tuples():
         due = departs_at(trip, run.service_date) <= moment
         if run.status == RunStatus.SCHEDULED and due:
             # It may be on the road with a phone without signal.
             continue
-        same = trips.get(slot(trip), [])
-        place = (run.service_date, slot(trip))
-        if used[place] < len(same):
-            run.trip_id = same[used[place]]
-            used[place] += 1
-        elif run.status == RunStatus.SCHEDULED and run.driver_user_id is not None:
+        if trip.version_id != before(run.service_date):
+            # An earlier timetable left it behind already.
+            continue
+        if trip.version_id not in found:
+            found[trip.version_id] = await same_buses(
+                session, trip.version_id, version_id
+            )
+        same = found[trip.version_id]
+        if trip.id in same.pairs:
+            run.trip_id = same.pairs[trip.id]
+        elif run.status == RunStatus.CANCELLED:
+            # Without such a bus there is nothing left to cancel.
+            if slot(trip) in same.slots:
+                lost.append(lost_run(run, trip))
+        elif run.driver_user_id is not None:
             lost.append(lost_run(run, trip))
     await session.flush()
     return lost

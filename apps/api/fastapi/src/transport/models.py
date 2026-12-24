@@ -251,6 +251,20 @@ class CheckIn(TransportModel):
     rider_user_id: Mapped[UUID] = mapped_column(primary_key=True)
     stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
     checked_in_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    #: The phone's time of the newest press. It names the check-in for an undo.
+    pressed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CheckInUndo(TransportModel):
+    """Personal data, kept a day: a check-in its rider took back, so that it is not
+    made again when the phone's message arrives a second time."""
+
+    __tablename__ = "check_in_undos"
+    rider_user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    pressed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), primary_key=True
+    )
+    undone_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class RiderStop(TransportModel):

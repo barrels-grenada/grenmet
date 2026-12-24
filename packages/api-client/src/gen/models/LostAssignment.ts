@@ -6,7 +6,8 @@
 import type { TransportDirection } from "./TransportDirection.js";
 
 /**
- * @description A driver was given this run, and the timetable has no such bus any more.
+ * @description A driver was given this run, or the office cancelled it, and it did not go
+ * to a bus of the new timetable: there is none, or several fit.
  */
 export type LostAssignment = {
   /**
@@ -21,8 +22,9 @@ export type LostAssignment = {
    */
   departsAt: string;
   /**
-   * Format: `uuid`
+   * @description The office cancelled it. Cancel the right bus again.
    */
-  driverUserId: string;
+  cancelled: boolean;
+  driverUserId: string | null;
   driverName: string | null;
 };

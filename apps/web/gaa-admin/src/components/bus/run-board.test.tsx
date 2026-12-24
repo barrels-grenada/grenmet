@@ -299,9 +299,26 @@ describe("the board of today", () => {
     withClient(<BusRunBoard day={null} first={answer} />);
     await vi.waitFor(() => expect(askedDays).toHaveLength(1));
     expect(
-      screen.getByRole("region", { name: "Drivers whose run is gone, 1" })
+      screen.getByRole("region", {
+        name: "Runs without a bus in the new timetable, 1",
+      })
     ).toHaveTextContent(
       "Dario Penn: 4:10 am, Route 2, North coast, to the airport"
+    );
+  });
+
+  it("asks to cancel again what fits several buses", async () => {
+    const cancelled = {
+      ...LOST,
+      cancelled: true,
+      driverName: null,
+      driverUserId: null,
+    };
+    answer = { ...board([]), lostAssignments: [cancelled] };
+    withClient(<BusRunBoard day={null} first={answer} />);
+    await vi.waitFor(() => expect(askedDays).toHaveLength(1));
+    expect(screen.getByRole("listitem")).toHaveTextContent(
+      "Cancelled run, cancel the right bus again: 4:10 am, Route 2, North coast, to the airport"
     );
   });
 

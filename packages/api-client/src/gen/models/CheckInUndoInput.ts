@@ -13,4 +13,8 @@ export type CheckInUndoInput = {
    * Format: `date`
    */
   serviceDate: string;
+  /**
+   * @description pressedAt of the check-in to take back. A newer one stays. Without it, whatever check-in is there.
+   */
+  pressedAt?: string | null;
 };

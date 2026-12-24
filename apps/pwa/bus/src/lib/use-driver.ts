@@ -199,7 +199,7 @@ export function useDriver(options: {
     officePhone: base?.value.officePhone ?? null,
     problem,
     reload: () => void reload(),
-    runs: isToday ? all : stillToday(all, today),
+    runs: isToday ? all : stillToday(all, timeNow()),
     savedAt: base?.savedAt ?? null,
   };
 }

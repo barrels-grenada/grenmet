@@ -8,7 +8,8 @@ import { transportDirectionSchema } from "./transportDirectionSchema.js";
 
 /**
  * LostAssignment
- * A driver was given this run, and the timetable has no such bus any more.
+ * A driver was given this run, or the office cancelled it, and it did not go
+ * to a bus of the new timetable: there is none, or several fit.
  */
 export const lostAssignmentSchema = z.object({
   /**
@@ -32,9 +33,14 @@ export const lostAssignmentSchema = z.object({
    */
   departsAt: z.iso.datetime(),
   /**
+   * Cancelled
+   * The office cancelled it. Cancel the right bus again.
+   */
+  cancelled: z.boolean(),
+  /**
    * Driveruserid
    */
-  driverUserId: z.uuid(),
+  driverUserId: z.union([z.uuid(), z.null().nullable()]),
   /**
    * Drivername
    */

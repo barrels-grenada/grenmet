@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Barrels Grenada",
+    "title": "x",
     "description": "The Barrels Grenada API for authenticated administration, human resources, weather products, CAP alerts, and observation registration.",
     "contact": {
       "name": "Barrels Grenada maintainers"
@@ -132050,6 +132050,19 @@
             "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Stopid"
+          },
+          "pressedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pressedat",
+            "description": "The phone's time of the press. It only names this check-in, so that one taken back is not made again when it arrives twice."
           }
         },
         "type": "object",
@@ -132110,6 +132123,19 @@
             "type": "string",
             "format": "date",
             "title": "Servicedate"
+          },
+          "pressedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pressedat",
+            "description": "pressedAt of the check-in to take back. A newer one stays. Without it, whatever check-in is there."
           }
         },
         "type": "object",
@@ -147943,9 +147969,21 @@
             "format": "date-time",
             "title": "Departsat"
           },
+          "cancelled": {
+            "type": "boolean",
+            "title": "Cancelled",
+            "description": "The office cancelled it. Cancel the right bus again."
+          },
           "driverUserId": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Driveruserid"
           },
           "driverName": {
@@ -147967,11 +148005,12 @@
           "routeName",
           "direction",
           "departsAt",
+          "cancelled",
           "driverUserId",
           "driverName"
         ],
         "title": "LostAssignment",
-        "description": "A driver was given this run, and the timetable has no such bus any more."
+        "description": "A driver was given this run, or the office cancelled it, and it did not go\nto a bus of the new timetable: there is none, or several fit."
       },
       "ManagedListing": {
         "properties": {
@@ -187230,7 +187269,7 @@
             },
             "type": "array",
             "title": "Lostassignments",
-            "description": "Drivers whose run is not in this timetable. Tell them."
+            "description": "Drivers whose run is not in this timetable, to be told, and cancellations that fit several of its buses, to be made again."
           }
         },
         "type": "object",

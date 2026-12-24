@@ -195,20 +195,27 @@ class TimetableVersionDetail(BaseModel):
 
 
 class LostAssignment(BaseModel):
-    """A driver was given this run, and the timetable has no such bus any more."""
+    """A driver was given this run, or the office cancelled it, and it did not go
+    to a bus of the new timetable: there is none, or several fit."""
 
     serviceDate: date
     routeNumber: int
     routeName: str
     direction: TransportDirection
     departsAt: UtcDateTime
-    driverUserId: UUID
+    cancelled: bool = Field(
+        description="The office cancelled it. Cancel the right bus again."
+    )
+    driverUserId: UUID | None
     driverName: str | None
 
 
 class TimetablePublished(TimetableVersionDetail):
     lostAssignments: list[LostAssignment] = Field(
-        description="Drivers whose run is not in this timetable. Tell them."
+        description=(
+            "Drivers whose run is not in this timetable, to be told, and "
+            "cancellations that fit several of its buses, to be made again."
+        )
     )
 
 

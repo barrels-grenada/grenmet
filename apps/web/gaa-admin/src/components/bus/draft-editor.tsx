@@ -311,11 +311,12 @@ export function DraftEditor({
       <AlertDialog open={lost.length > 0}>
         <AlertDialogContent>
           <AlertDialogTitle>
-            Published. Tell these drivers, {lost.length}
+            Published. Runs without a bus, {lost.length}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            They were given a run that is not in the new timetable. Their app
-            does not show it any more. The board of that day names them too.
+            Tell these drivers: their app does not show the run any more. Where
+            several buses leave at that time, choose the right one. The board of
+            that day lists them too.
           </AlertDialogDescription>
           <div className="max-h-[50vh] overflow-y-auto">
             <LostAssignmentList items={lost} withDay />

@@ -227,6 +227,24 @@ describe("BusSession sign-out", () => {
     expect(session.needsFreshCredential()).toBe(true);
   });
 
+  it("belongs to nobody while the server is still being told", async () => {
+    const session = sessionWith(fakeStorage());
+    session.adopt(parseLogin(loginBody({ sessionToken: "bye" })));
+    let answer: (response: Response) => void = () => undefined;
+    const slow = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    const spy = routeFetch({ [LOGOUT]: () => slow });
+
+    const leaving = session.signOut(session.person()?.id ?? null);
+    await vi.waitFor(() => expect(countCalls(spy, LOGOUT)).toBe(1));
+
+    expect(session.ownerId()).toBeNull();
+    expect(session.person()).toBeNull();
+    answer(json(200, {}));
+    expect(await leaving).toBe("signed-out");
+  });
+
   it("clears the fresh-credential flag once a sign-in is adopted", async () => {
     const storage = fakeStorage();
     const session = sessionWith(storage);

@@ -18,4 +18,8 @@ export type CheckInInput = {
    * @maximum 2147483647
    */
   stopId: number;
+  /**
+   * @description The phone's time of the press. It only names this check-in, so that one taken back is not made again when it arrives twice.
+   */
+  pressedAt?: string | null;
 };

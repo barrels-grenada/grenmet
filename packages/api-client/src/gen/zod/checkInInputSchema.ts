@@ -21,4 +21,9 @@ export const checkInInputSchema = z.object({
    * Stopid
    */
   stopId: z.int().min(1).max(2147483647),
+  /**
+   * Pressedat
+   * The phone's time of the press. It only names this check-in, so that one taken back is not made again when it arrives twice.
+   */
+  pressedAt: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

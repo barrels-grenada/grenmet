@@ -27,7 +27,7 @@ export const timetablePublishedSchema = z.object({
   issues: z.array(timetableIssueSchema),
   /**
    * Lostassignments
-   * Drivers whose run is not in this timetable. Tell them.
+   * Drivers whose run is not in this timetable, to be told, and cancellations that fit several of its buses, to be made again.
    */
   lostAssignments: z.array(lostAssignmentSchema),
 });

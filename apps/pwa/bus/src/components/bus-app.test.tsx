@@ -753,7 +753,12 @@ describe("a rider", () => {
       await screen.findByText("Checked in at 4:27 am")
     ).toBeInTheDocument();
     expect(server.checkIns).toEqual([
-      { serviceDate: TUESDAY, stopId: 4, tripId: 101 },
+      {
+        pressedAt: at("04:27"),
+        serviceDate: TUESDAY,
+        stopId: 4,
+        tripId: 101,
+      },
     ]);
     press("I am not on this bus");
     expect(
@@ -761,7 +766,7 @@ describe("a rider", () => {
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(server.checkInUndos).toEqual([
-        { serviceDate: TUESDAY, tripId: 101 },
+        { pressedAt: at("04:27"), serviceDate: TUESDAY, tripId: 101 },
       ])
     );
   });
@@ -800,7 +805,12 @@ describe("a rider", () => {
       await screen.findByText("Checked in at 4:41 am")
     ).toBeInTheDocument();
     expect(server.checkIns).toEqual([
-      { serviceDate: TUESDAY, stopId: 4, tripId: 101 },
+      {
+        pressedAt: at("04:41"),
+        serviceDate: TUESDAY,
+        stopId: 4,
+        tripId: 101,
+      },
     ]);
   });
 
@@ -1072,6 +1082,19 @@ describe("a rider", () => {
     await waitFor(() =>
       expect(window.localStorage.getItem(STOP_KEY)).toContain('"saved":true')
     );
+  });
+
+  it("asks for a stop again when the account refuses the one chosen without signal", async () => {
+    chooseStop();
+    busServer({
+      board: () => board(),
+      onSaveStop: () => json(404, { detail: "No bus calls at that stop" }),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    expect(
+      await screen.findByRole("heading", { name: "Where do you get on?" })
+    ).toBeInTheDocument();
   });
 
   it("warns about a bus that has not started", async () => {

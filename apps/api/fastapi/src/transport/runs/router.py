@@ -183,9 +183,13 @@ async def get_saved_stop(*, user: BusUser, session: TransportSession) -> Any:
     responses=WRITE,
 )
 async def set_saved_stop(
-    *, user: BusUser, session: TransportSession, payload: schemas.SavedStopInput
+    *,
+    user: BusUser,
+    session: TransportSession,
+    main: SessionDep,
+    payload: schemas.SavedStopInput,
 ) -> Any:
-    view = await stops.set_saved_stop(session, user, payload)
+    view = await stops.set_saved_stop(session, main, user, payload)
     await session.commit()
     return view
 
@@ -247,9 +251,10 @@ async def set_check_in_off(
     *,
     user: BusUser,
     session: TransportSession,
+    main: SessionDep,
     payload: schemas.CheckInUndoInput,
 ) -> Any:
-    view = await service.set_check_in_off(session, user, payload)
+    view = await service.set_check_in_off(session, main, user, payload)
     await session.commit()
     return view
 

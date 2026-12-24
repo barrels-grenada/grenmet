@@ -431,6 +431,9 @@ export class BusSession {
       // only adopts a token that is still stored).
       this.removeStoredToken();
       this.askFresh(true);
+      // Over here before the server is asked: that may take long, and an answer still on
+      // its way must find nobody to keep it for.
+      this.clear(null);
       try {
         if (token !== null) {
           await requestLogout(token);
@@ -438,7 +441,6 @@ export class BusSession {
       } catch (error) {
         reportError(error, "bus-sign-out");
       }
-      this.clear(null);
       return result;
     });
   }

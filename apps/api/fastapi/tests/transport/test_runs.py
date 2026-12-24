@@ -25,6 +25,7 @@ from src.main import app
 from src.transport import database, jobs
 from src.transport.config import transport_settings
 from src.transport.dependencies import get_session
+from src.transport.models import CheckInUndo
 from src.transport.runs import service, transitions
 from src.transport.timetable import service as timetable
 from tests.factories import drop_name, make_department, make_employee, make_user
@@ -761,6 +762,144 @@ INSERT INTO timetable_stop_times
 """
 
 
+async def _run_sql(world: World, script: str) -> None:
+    async with world.transport() as session:
+        connection = await session.connection()
+        for statement in script.split(";"):
+            if statement.strip():
+                await connection.execute(text(statement))
+        await session.commit()
+
+
+async def _publish_draft(
+    world: World, db: AsyncSession, script: str, version: int, effective: str
+) -> list[dict[str, Any]]:
+    """Fill a draft with ``script``, publish it, and answer whom to tell."""
+    await _run_sql(world, script)
+    response = await world.client.post(
+        f"/api/v1/transport/timetable/versions/{version}/publish",
+        json={"effectiveDate": effective},
+        headers=headers_for(await _person(db, "transport-officer")),
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["lostAssignments"]
+
+
+async def _lost_on(world: World, day: str) -> list[dict[str, Any]]:
+    response = await world.client.get(
+        f"{ADMIN}/runs", params={"day": day}, headers=headers_for(world.viewer)
+    )
+    return response.json()["lostAssignments"]
+
+
+NEXT_DRAFT = """
+DELETE FROM timetable_stop_times WHERE trip_id = 9;
+DELETE FROM timetable_trips WHERE id = 9;
+"""
+#: The two buses of 11:00 (trip 1 with three stops, trip 5 with one), the other way round.
+TWINS_SWAPPED = (
+    NEXT_DRAFT
+    + """
+INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+  service_calendar_id, direction, depart_seconds) VALUES
+  (41, 51, 1, 1, 1, 'inbound', 39600), (42, 51, 1, 1, 1, 'inbound', 39600);
+INSERT INTO timetable_stop_times
+  (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
+  (41, 1, 1, 39600), (42, 1, 1, 39600), (42, 2, 2, 41000), (42, 3, 3, NULL);
+"""
+)
+#: The same two buses, and both have other stops than before.
+TWINS_CHANGED = (
+    NEXT_DRAFT
+    + """
+INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+  service_calendar_id, direction, depart_seconds) VALUES
+  (41, 51, 1, 1, 1, 'inbound', 39600), (42, 51, 1, 1, 1, 'inbound', 39600);
+INSERT INTO timetable_stop_times
+  (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
+  (41, 1, 1, 39600), (41, 3, 2, 40000), (42, 1, 1, 39600), (42, 2, 2, 41000);
+"""
+)
+#: Only one of the two is left, with the stops of neither.
+ONE_TWIN_LEFT = (
+    NEXT_DRAFT
+    + """
+INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+  service_calendar_id, direction, depart_seconds) VALUES
+  (41, 51, 1, 1, 1, 'inbound', 39600);
+INSERT INTO timetable_stop_times
+  (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
+  (41, 1, 1, 39600), (41, 3, 2, 40000);
+"""
+)
+TOMORROW = "2026-03-11"
+
+
+async def test_two_buses_at_one_time_keep_their_own_driver_and_cancellation(
+    world: World, db_async: AsyncSession
+) -> None:
+    await _run_sql(world, TWIN)
+    driven = await world.run(1, TOMORROW)
+    assert (await _cancel(world, 5, serviceDate=TOMORROW)).status_code == 200
+
+    lost = await _publish_draft(world, db_async, TWINS_SWAPPED, 51, TOMORROW)
+
+    assert lost == []
+    board = await world.board(TOMORROW)
+    assert (board[42]["runId"], board[42]["status"]) == (driven, "scheduled")
+    assert board[42]["driverUserId"] == str(world.driver.id)
+    assert (board[41]["status"], board[41]["driverUserId"]) == ("cancelled", None)
+
+
+@pytest.mark.parametrize("script", [TWINS_CHANGED, ONE_TWIN_LEFT])
+async def test_what_fits_no_bus_for_certain_moves_nowhere_and_the_office_is_told(
+    world: World, db_async: AsyncSession, script: str
+) -> None:
+    await _run_sql(world, TWIN)
+    await world.run(1, TOMORROW)
+    assert (await _cancel(world, 5, serviceDate=TOMORROW)).status_code == 200
+
+    lost = await _publish_draft(world, db_async, script, 51, TOMORROW)
+
+    told = [(item["cancelled"], item["driverUserId"]) for item in lost]
+    assert told == [(False, str(world.driver.id)), (True, None)]
+    assert await _lost_on(world, TOMORROW) == lost
+    board = await world.board(TOMORROW)
+    assert (board[41]["runId"], board[41]["status"]) == (None, "scheduled")
+    # The cancellation stays in sight until one of the buses is cancelled again.
+    assert board[5]["status"] == "cancelled"
+    assert (await _cancel(world, 41, serviceDate=TOMORROW)).status_code == 200
+    assert [item["cancelled"] for item in await _lost_on(world, TOMORROW)] == [False]
+
+
+async def test_a_run_one_timetable_dropped_does_not_return_with_a_later_one(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    dropped = await world.run(2, TOMORROW)
+    assert len(await _publish_draft(world, db_async, CORRECTED, 51, TOMORROW)) == 1
+
+    clock["now"] = at(f"{TUESDAY}T12:00")
+    again = """
+INSERT INTO timetable_versions (id, label, status) VALUES (53, 'Back', 'draft');
+INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+  service_calendar_id, direction, depart_seconds) VALUES
+  (62, 53, 1, 1, 2, 'outbound', 57600);
+INSERT INTO timetable_stop_times
+  (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
+  (62, 1, 1, 57600), (62, 2, 2, 58800);
+"""
+    assert await _publish_draft(world, db_async, again, 53, TOMORROW) == []
+
+    board = await world.board(TOMORROW)
+    assert (board[62]["runId"], board[62]["driverUserId"]) == (None, None)
+    assert [item["driverUserId"] for item in await _lost_on(world, TOMORROW)] == [
+        str(world.driver.id)
+    ]
+    clock["now"] = at(f"{TOMORROW}T15:55")
+    assert await world.mine() == []
+    assert (await world.step(dropped, "start")).status_code == 404
+
+
 @pytest.mark.parametrize(("mine", "other"), [(1, 5), (5, 1)])
 async def test_two_buses_at_one_time_only_the_named_check_in_is_taken_back(
     world: World, clock: dict[str, datetime], mine: int, other: int
@@ -1136,6 +1275,122 @@ async def test_a_rider_takes_a_check_in_back_for_a_short_time(
     clock["now"] = at(f"{TUESDAY}T10:51")
     assert (await take_back(world.rider)).status_code == 409
     assert (await world.board())[1]["checkIns"] == 1
+
+
+async def test_an_undo_takes_back_only_the_check_in_it_names(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    first, second = f"{TUESDAY}T10:45:00-04:00", f"{TUESDAY}T10:46:00-04:00"
+
+    async def check_in(pressed: str) -> httpx.Response:
+        return await world.client.post(
+            f"{ME}/check-ins",
+            json={
+                "tripId": 1,
+                "serviceDate": TUESDAY,
+                "stopId": 1,
+                "pressedAt": pressed,
+            },
+            headers=headers_for(world.rider),
+        )
+
+    async def take_back(pressed: str) -> bool:
+        response = await world.client.post(
+            f"{ME}/check-in-undos",
+            json={"tripId": 1, "serviceDate": TUESDAY, "pressedAt": pressed},
+            headers=headers_for(world.rider),
+        )
+        assert response.status_code == 200, response.text
+        return bool(response.json()["removed"])
+
+    clock["now"] = at(f"{TUESDAY}T10:46")
+    assert (await check_in(first)).status_code == 200
+    assert await take_back(first) is True
+    # The first message arrives a second time: it stays taken back.
+    assert (await check_in(first)).status_code == 409
+    assert (await world.board())[1]["checkIns"] == 0
+    # Another phone checks in; the undo repeated by the first one leaves it.
+    assert (await check_in(second)).status_code == 200
+    assert await take_back(first) is False
+    assert (await world.board())[1]["checkIns"] == 1
+    assert await take_back(second) is True
+    # What was taken back is known for a day.
+    clock["now"] = at(f"{TOMORROW}T10:47")
+    await take_back(f"{TOMORROW}T10:46:00-04:00")
+    async with world.transport() as session:
+        assert len((await session.scalars(select(CheckInUndo))).all()) == 1
+
+
+async def test_the_newest_press_names_a_check_in_made_on_two_phones(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    clock["now"] = at(f"{TUESDAY}T10:46")
+    one, two = f"{TUESDAY}T10:45:00-04:00", f"{TUESDAY}T10:46:00-04:00"
+    body = {"tripId": 1, "serviceDate": TUESDAY}
+    rider = headers_for(world.rider)
+    for pressed in (one, two, one):
+        sent = await world.client.post(
+            f"{ME}/check-ins",
+            json=body | {"stopId": 1, "pressedAt": pressed},
+            headers=rider,
+        )
+        assert sent.status_code == 200, sent.text
+    removed = []
+    for pressed in (one, two):
+        undone = await world.client.post(
+            f"{ME}/check-in-undos", json=body | {"pressedAt": pressed}, headers=rider
+        )
+        removed.append(undone.json()["removed"])
+    assert removed == [False, True]
+
+
+async def test_a_holiday_kept_every_year_counts_in_later_years(
+    world: World, db_async: AsyncSession
+) -> None:
+    for name, day, recurring in (
+        ("Every year", "2025-03-10", True),
+        ("Once", "2025-03-11", False),
+    ):
+        db_async.add(
+            PublicHoliday(
+                name=name,
+                holiday_date=date.fromisoformat(day),
+                is_recurring=recurring,
+                created_by_user_id=world.office.id,
+            )
+        )
+    await db_async.commit()
+    assert set(await world.board(TUESDAY)) == {1, 3, 4}
+    assert set(await world.board(TOMORROW)) == {1, 2, 4}
+
+
+async def test_buses_home_come_in_the_order_they_leave_the_airport(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    # Trip 6 leaves before trip 2 and reaches the market after it.
+    await _run_sql(
+        world,
+        """
+INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+  service_calendar_id, direction, depart_seconds)
+  VALUES (6, 50, 1, 1, 2, 'outbound', 57000);
+INSERT INTO timetable_stop_times
+  (trip_id, stop_id, stop_sequence, departure_seconds)
+  VALUES (6, 1, 1, 57000), (6, 2, 2, 61200)
+""",
+    )
+
+    async def home() -> dict[str, Any]:
+        response = await world.client.get(
+            f"{ME}/stops/2/next-bus",
+            params={"direction": "outbound"},
+            headers=headers_for(world.rider),
+        )
+        return response.json()
+
+    assert [bus["tripId"] for bus in (await home())["buses"]] == [6, 2, 4]
+    clock["now"] = at(f"{TUESDAY}T23:59")
+    assert (await home())["firstBusTomorrow"]["tripId"] == 6
 
 
 async def test_a_rider_saves_one_stop_with_its_direction(

@@ -153,7 +153,32 @@ describe("the day's runs", () => {
 
   it("keeps last night's open run after midnight and drops the rest", () => {
     const open = driving({ 1: "04:11" });
-    const kept = stillToday([open, SECOND_RUN], "2027-01-13");
+    const kept = stillToday(
+      [open, SECOND_RUN],
+      momentOn("2027-01-13", "00:10")
+    );
     expect(kept).toEqual([open]);
+  });
+
+  it("keeps last night's late run, and Reopen, as long as the server does", () => {
+    const night = {
+      arrivesAt: at("00:30", "2027-01-13"),
+      departsAt: at("23:20"),
+      stops: [],
+    };
+    const due = run(night);
+    const ended = run({
+      ...night,
+      endedAt: at("00:20", "2027-01-13"),
+      reopenUntil: at("00:25", "2027-01-13"),
+      status: "ended",
+    });
+    const shown = (time: string, day = "2027-01-13") =>
+      stillToday([due, ended], momentOn(day, time));
+    expect(shown("00:24")).toEqual([due, ended]);
+    expect(shown("00:26")).toEqual([due]);
+    expect(shown("02:29")).toEqual([due]);
+    expect(shown("02:31")).toEqual([]);
+    expect(shown("00:24", "2027-01-14")).toEqual([]);
   });
 });

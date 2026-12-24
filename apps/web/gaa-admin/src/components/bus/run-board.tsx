@@ -92,11 +92,12 @@ export function BusRunBoard({
           className="bg-card border-destructive space-y-2 rounded-xl border p-4"
         >
           <h2 className="text-base font-semibold" id={lostId}>
-            Drivers whose run is gone, {board.lostAssignments.length}
+            Runs without a bus in the new timetable,{" "}
+            {board.lostAssignments.length}
           </h2>
           <p className="text-sm">
-            They were given a run that is not in the new timetable. Tell them,
-            and give them another run if they should drive.
+            Tell these drivers, and give them another run if they should drive.
+            Where several buses leave at that time, choose the right one.
           </p>
           <LostAssignmentList items={board.lostAssignments} />
         </section>

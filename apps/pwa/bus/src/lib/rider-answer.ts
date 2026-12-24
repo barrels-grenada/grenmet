@@ -12,7 +12,6 @@ import type { KeptCheckIn } from "@/lib/phone-store";
 import type { PlannedBus, Timetable, Way } from "@/lib/timetable";
 import {
   boardingTime,
-  callTime,
   directionOf,
   plannedBuses,
   planOf,
@@ -143,12 +142,16 @@ function comingLive(
   }
   // An earlier planned bus that is not in the answer has ended: leave it out.
   const cutAt = Math.max(
-    ...live.buses.map((bus) => Date.parse(bus.scheduledAt ?? bus.departsAt))
+    ...live.buses.map((bus) =>
+      Date.parse(
+        way === "work" ? (bus.scheduledAt ?? bus.departsAt) : bus.departsAt
+      )
+    )
   );
   const answered = new Set(live.buses.map((bus) => planOf(bus, plans)));
   const later = plans.filter(
     (bus) =>
-      callTime(bus).getTime() >= cutAt &&
+      timeOf(bus, way) >= cutAt &&
       timeOf(bus, way) >= now.getTime() &&
       !answered.has(bus)
   );

@@ -17,4 +17,9 @@ export const checkInUndoInputSchema = z.object({
    * Servicedate
    */
   serviceDate: z.iso.date(),
+  /**
+   * Pressedat
+   * pressedAt of the check-in to take back. A newer one stays. Without it, whatever check-in is there.
+   */
+  pressedAt: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

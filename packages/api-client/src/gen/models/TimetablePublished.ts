@@ -13,7 +13,7 @@ export type TimetablePublished = {
   trips: TimetableTripView[];
   issues: TimetableIssue[];
   /**
-   * @description Drivers whose run is not in this timetable. Tell them.
+   * @description Drivers whose run is not in this timetable, to be told, and cancellations that fit several of its buses, to be made again.
    */
   lostAssignments: LostAssignment[];
 };

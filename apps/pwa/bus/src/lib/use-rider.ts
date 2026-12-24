@@ -310,6 +310,7 @@ export function useRider(options: {
     }
     void work.outbox.enqueue("check-in-undo", {
       type: "check-in-undo",
+      checkInMadeAt: checkIn.madeAt,
       day: checkIn.day,
       label: `Undo of the check-in on Route ${checkIn.routeNumber},`,
       madeAt: timeNow().toISOString(),

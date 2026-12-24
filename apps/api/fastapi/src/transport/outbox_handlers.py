@@ -15,7 +15,7 @@ from src import outbox
 
 from . import database
 from .account_deletion import CLEAR_RIDER
-from .models import CheckIn, RiderStop
+from .models import CheckIn, CheckInUndo, RiderStop
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +29,9 @@ async def clear_rider(_session: AsyncSession, message: outbox.OutboxMessage) -> 
     try:
         async with bus, bus.begin():
             await bus.execute(delete(CheckIn).where(CheckIn.rider_user_id == user_id))
+            await bus.execute(
+                delete(CheckInUndo).where(CheckInUndo.rider_user_id == user_id)
+            )
             await bus.execute(
                 delete(RiderStop).where(RiderStop.rider_user_id == user_id)
             )

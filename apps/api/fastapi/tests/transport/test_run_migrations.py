@@ -6,7 +6,14 @@ from sqlalchemy import Connection, Engine, inspect
 from alembic import command
 from tests.transport.test_timetable import _config
 
-RUN_TABLES = {"runs", "run_steps", "run_stop_arrivals", "check_ins", "rider_stops"}
+RUN_TABLES = {
+    "runs",
+    "run_steps",
+    "run_stop_arrivals",
+    "check_ins",
+    "check_in_undos",
+    "rider_stops",
+}
 
 
 def _columns(connection: Connection) -> dict[str, set[str]]:

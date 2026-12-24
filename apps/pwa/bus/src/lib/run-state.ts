@@ -2,7 +2,7 @@
 // answer and the driver's own marks. Pure: no clock, no storage, no network.
 
 import type { RunStepKind, RunStopView, RunView } from "@barrelsgd/api-client";
-import { MINUTE_MS, minutesBetween } from "@/lib/clock";
+import { addDays, dayOf, MINUTE_MS, minutesBetween } from "@/lib/clock";
 
 const STEPS: readonly unknown[] = ["start", "stop", "end", "undo", "reopen"];
 
@@ -216,10 +216,42 @@ export function nextRun(runs: readonly RunView[]): RunView | null {
   );
 }
 
-/** Runs a saved list may still show on `today`: today's, and one still being driven. */
-export function stillToday(runs: readonly RunView[], today: string): RunView[] {
+/** A run may start this long after the timetable expects it to be over. */
+const OPEN_AFTER_MS = 2 * 60 * MINUTE_MS;
+
+/** When the timetable expects the run to be over. */
+function lastTime(run: RunView): Date {
+  const end = run.arrivesAt
+    ? Date.parse(run.arrivesAt)
+    : Date.parse(run.departsAt) + 60 * MINUTE_MS;
+  const stops = run.stops.flatMap(({ scheduledAt }) =>
+    scheduledAt ? [Date.parse(scheduledAt)] : []
+  );
+  return new Date(Math.max(end, ...stops));
+}
+
+/** The server's rule for a run of the day before that belongs to today's screens. */
+function openPastMidnight(run: RunView, now: Date): boolean {
+  if (run.status === "ended") {
+    return canReopen(run, now);
+  }
+  if (run.status === "under_way") {
+    return true;
+  }
+  const last = lastTime(run);
+  return (
+    dayOf(last) > run.serviceDate &&
+    now.getTime() <= last.getTime() + OPEN_AFTER_MS
+  );
+}
+
+/** Runs a saved list may still show: today's, and last night's that are still open. */
+export function stillToday(runs: readonly RunView[], now: Date): RunView[] {
+  const today = dayOf(now);
   return runs.filter(
-    (run) => run.serviceDate === today || run.status === "under_way"
+    (run) =>
+      run.serviceDate === today ||
+      (run.serviceDate === addDays(today, -1) && openPastMidnight(run, now))
   );
 }
 

@@ -173,6 +173,7 @@ export function workSender(session: OwnedSession, listener: SentListener) {
       const { payload } = job;
       if (payload.type === "check-in") {
         const outcome = await sendCheckIn(caller, {
+          pressedAt: payload.madeAt,
           serviceDate: payload.day,
           stopId: payload.stopId,
           tripId: payload.tripId,
@@ -188,6 +189,8 @@ export function workSender(session: OwnedSession, listener: SentListener) {
       }
       if (payload.type === "check-in-undo") {
         const outcome = await undoCheckIn(caller, {
+          // The server leaves a newer check-in of another phone alone.
+          pressedAt: payload.checkInMadeAt,
           serviceDate: payload.day,
           tripId: payload.tripId,
         });

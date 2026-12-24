@@ -68,6 +68,55 @@ describe("with signal", () => {
     expect(answer.bus?.live).toBeNull();
   });
 
+  it("reads on after the last bus to leave the airport, not the last to arrive", () => {
+    const home = (departsAt: string, scheduledAt: string, tripId: number) =>
+      liveBus({
+        departsAt: at(departsAt),
+        direction: "outbound",
+        scheduledAt: at(scheduledAt),
+        tripId,
+      });
+    const answer = ask("06:00", {
+      board: board({
+        buses: [
+          home("06:20", "07:02", 102),
+          home("06:30", "07:10", 201),
+          // The long way round: it arrives after the bus of 10:20 pm.
+          home("14:20", "23:10", 107),
+        ],
+        checkedAt: at("06:00"),
+      }),
+      way: "home",
+    });
+    expect(answer.after.map((bus) => time(bus.departsAt))).toEqual([
+      at("06:30"),
+      at("14:20"),
+    ]);
+    const later = ask("06:35", {
+      board: board({
+        buses: [
+          {
+            ...home("06:20", "07:02", 102),
+            lastStopReachedAt: at("06:21"),
+            underWay: true,
+          },
+          {
+            ...home("06:30", "07:10", 201),
+            lastStopReachedAt: at("06:31"),
+            underWay: true,
+          },
+          home("14:20", "23:10", 107),
+        ],
+        checkedAt: at("06:35"),
+      }),
+      way: "home",
+    });
+    expect(time(later.bus?.departsAt)).toBe(at("14:20"));
+    expect(later.after.map((bus) => time(bus.departsAt))).toEqual([
+      at("22:20"),
+    ]);
+  });
+
   it("trusts a complete answer over the timetable: a bus that ended is gone", () => {
     const answer = ask("04:30", {
       board: board({ buses: [], checkedAt: at("04:30") }),

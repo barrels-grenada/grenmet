@@ -87,7 +87,10 @@ async def _served(
 
 
 async def set_saved_stop(
-    session: AsyncSession, user: User, payload: schemas.SavedStopInput
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    payload: schemas.SavedStopInput,
 ) -> schemas.SavedStop:
     require_permission(current_user=user, permission_key="transport.ride")
     if payload.stopId is None or payload.direction is None:
@@ -99,6 +102,7 @@ async def set_saved_stop(
     stop = await session.get(Stop, payload.stopId)
     if stop is None or not await _served(session, stop.id, payload.direction):
         raise NotFoundError("No bus calls at that stop in that direction")
+    await service.lock_rider(main, user)
     values = {
         "stop_id": stop.id,
         "direction": payload.direction,

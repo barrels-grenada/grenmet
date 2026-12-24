@@ -172,6 +172,13 @@ class RunCancellationInput(BaseModel):
 class CheckInUndoInput(BaseModel):
     tripId: int = Field(ge=1, le=2_147_483_647)
     serviceDate: ServiceDay
+    pressedAt: AwareDatetime | None = Field(
+        default=None,
+        description=(
+            "pressedAt of the check-in to take back. A newer one stays. Without it, "
+            "whatever check-in is there."
+        ),
+    )
 
 
 class CheckInUndoView(BaseModel):
@@ -184,6 +191,13 @@ class CheckInInput(BaseModel):
     tripId: int = Field(ge=1, le=2_147_483_647)
     serviceDate: ServiceDay
     stopId: int = Field(ge=1, le=2_147_483_647)
+    pressedAt: AwareDatetime | None = Field(
+        default=None,
+        description=(
+            "The phone's time of the press. It only names this check-in, so that one "
+            "taken back is not made again when it arrives twice."
+        ),
+    )
 
 
 class CheckInView(BaseModel):

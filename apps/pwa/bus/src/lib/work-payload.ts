@@ -22,6 +22,8 @@ export type WorkPayload =
   | {
       /** Takes back the check-in on this bus. */
       readonly type: "check-in-undo";
+      /** When that check-in was pressed; work kept by an older app does not say. */
+      readonly checkInMadeAt?: string;
       readonly day: string;
       readonly label: string;
       readonly madeAt: string;
@@ -49,7 +51,8 @@ export function isWorkPayload(value: unknown): value is WorkPayload {
     );
   }
   return (
-    (v.type === "check-in-undo" ||
+    ((v.type === "check-in-undo" &&
+      ["string", "undefined"].includes(typeof v.checkInMadeAt)) ||
       (v.type === "check-in" && typeof v.stopId === "number")) &&
     typeof v.tripId === "number" &&
     typeof v.day === "string" &&

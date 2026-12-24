@@ -36,6 +36,8 @@ interface World {
   onMark: (mark: SentMark) => Response | Promise<Response> | null;
   /** Answers one refresh, or null to renew the session. */
   onRefresh: () => Response | Promise<Response> | null;
+  /** Answers one saved stop, or null to keep it. */
+  onSaveStop: () => Response | null;
   /** Answers one sign-out before the server has done it. */
   onSignOut: () => void;
   /** Answers the return from auth.barrels.gd with a session. */
@@ -68,6 +70,7 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
     onCheckIn: () => null,
     onMark: () => null,
     onRefresh: () => null,
+    onSaveStop: () => null,
     onSignOut: () => undefined,
     redeem: () => json(400, { detail: "Not asked for in this test" }),
     runs: "forbidden",
@@ -171,6 +174,10 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
       });
     },
     [`PUT ${API}/me/saved-stop`]: async (request) => {
+      const refusal = world.onSaveStop();
+      if (refusal) {
+        return refusal;
+      }
       const body: { direction: TransportDirection; stopId: number } =
         await request.json();
       world.savedStop = { ...body, stopName: PALM_ROW.name };

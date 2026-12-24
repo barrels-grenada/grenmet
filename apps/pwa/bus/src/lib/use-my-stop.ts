@@ -48,6 +48,8 @@ export function useMyStop(
     if (ownerId !== null) {
       forget("stop", ownerId);
     }
+    // The account has answered: there is nothing left to wait for.
+    setAsking(false);
     setStop(null);
   }, [ownerId]);
 

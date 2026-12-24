@@ -262,6 +262,36 @@ async def test_a_run_that_broke_off_is_completed(
     assert (await load(db_async)).created == []
 
 
+async def test_a_form_somebody_else_decided_in_part_is_reported(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = workflow_service.apply_workflow_action
+    approvals = 0
+
+    async def stop_after_the_first(**kwargs: Any) -> object:
+        nonlocal approvals
+        approvals += kwargs["action_in"].action == WorkflowAction.APPROVE
+        if approvals == 2:
+            raise RuntimeError("stopped")
+        return await real(**kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(workflow_service, "apply_workflow_action", stop_after_the_first)
+        with pytest.raises(RuntimeError, match="stopped"):
+            await load(db_async)
+    tester = await make_user(db_async)
+    await db_async.execute(
+        update(ApprovalActionLog)
+        .where(ApprovalActionLog.action == WorkflowAction.APPROVE)
+        .values(actor_user_id=tester.id)
+    )
+    await db_async.commit()
+
+    result = await load(db_async)
+    [line] = result.skipped
+    assert "still waits for a decision" in line
+
+
 async def test_conflicting_approval_steps_are_reported_and_nothing_is_kept(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

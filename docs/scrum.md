@@ -209,8 +209,8 @@ broken, data is at risk, or the owner says so.
 ## Definition of Done
 
 An item is done when it is **merged into `dev`, CI is green and it is on
-staging** (owner decision, 14 December 2026; staging promotes hourly on
-weekdays), and:
+staging** (owner decision, 14 December 2026; staging promotes every
+three hours, day and night), and:
 
 1. the acceptance check is met; a test failed before the change and passes
    after it (a docs-only or configuration change says what was checked);

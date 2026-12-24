@@ -5,6 +5,7 @@ import {
   transportGetCatalogueResponseSchema,
   transportGetCurrentTimetableResponseSchema,
   transportGetTimetableVersionResponseSchema,
+  transportListRunBoardResponseSchema,
   transportListTimetableVersionsResponseSchema,
 } from "@barrelsgd/api-client";
 import type { z } from "zod";
@@ -89,4 +90,12 @@ export async function getTimetableVersion(versionId: number) {
     if (error instanceof TransportNotFound) return null;
     throw error;
   }
+}
+
+/** The runs of a day; without a day, today's board. */
+export function getRunBoard(day: string | null) {
+  return transportGet(
+    day === null ? "/admin/runs" : `/admin/runs?day=${day}`,
+    transportListRunBoardResponseSchema
+  );
 }

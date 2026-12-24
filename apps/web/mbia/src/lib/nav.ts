@@ -90,6 +90,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       { label: "Terminal Map", href: "/at-the-airport/terminal-map" },
       { label: "Lost & Found", href: "/travel/lost-and-found" },
+      { label: "Requests", href: "/requests" },
     ],
   },
   {

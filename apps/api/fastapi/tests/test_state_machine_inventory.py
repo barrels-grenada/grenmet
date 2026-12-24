@@ -155,7 +155,29 @@ INVENTORY: dict[str, Decision] = {
     "src/ticketing/models.py:TicketingScanExport.status": _table(
         "src/ticketing/transitions.py"
     ),
+    "src/workorders/models.py:WorkOrder.status": _table(
+        "src/workorders/transitions.py"
+    ),
+    "src/opslog/models.py:OpsLogProjectNote.state": _attribute(
+        "how a project stood in one week; notes are only added, never changed"
+    ),
+    "src/passes/models.py:AccessPass.status": _table("src/passes/transitions.py"),
+    "src/fleet/models.py:Key.status": _table("src/fleet/transitions.py"),
+    "src/fleet/models.py:Vehicle.status": _table("src/fleet/transitions.py"),
+    "src/fleet/models.py:Defect.status": _table("src/fleet/transitions.py"),
     "src/incidents/models.py:Incident.status": _table("src/incidents/transitions.py"),
+    "src/inspections/models.py:TemplateVersion.status": _table(
+        "src/inspections/transitions.py"
+    ),
+    "src/inspections/models.py:Inspection.status": _table(
+        "src/inspections/transitions.py"
+    ),
+    "src/inspections/models.py:Finding.status": _table(
+        "src/inspections/transitions.py"
+    ),
+    "src/tenancies/models.py:Tenancy.status": _table("src/tenancies/transitions.py"),
+    "src/requests/models.py:SenderRequest.state": _table("src/requests/transitions.py"),
+    "src/requests/models.py:FoundItem.state": _table("src/requests/transitions.py"),
     "src/cases/models.py:Case.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseAction.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseInvestigation.status": _table("src/cases/transitions.py"),
@@ -239,10 +261,12 @@ INVENTORY: dict[str, Decision] = {
         "a challenge is active or paused by the organisation, either way round"
     ),
     "src/storage/models.py:OrgUpload.status": _table("src/storage/transitions.py"),
+    "src/stores/models.py:BudgetRequest.status": _table("src/stores/transitions.py"),
     "src/stores/models.py:Requisition.status": _table("src/stores/transitions.py"),
     "src/subscriptions/models.py:ListSubscription.status": _table(
         "src/subscriptions/transitions.py"
     ),
+    "src/transport/models.py:Run.status": _table("src/transport/runs/transitions.py"),
     "src/transport/models.py:TimetableVersion.status": _table(
         "src/transport/timetable/transitions.py"
     ),

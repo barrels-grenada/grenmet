@@ -13,6 +13,7 @@ import {
   createTrainingRecord,
   loadTrainingEmployees,
   loadTrainingRecords,
+  loadTrainingRequirements,
 } from "@/lib/hr-training";
 import { reportError } from "@/lib/report-error";
 
@@ -104,6 +105,60 @@ describe("loadTrainingRecords", () => {
     const url = new URL(seen?.url ?? "");
     expect(url.searchParams.get("user_id")).toBe(USER_ID);
     expect(url.searchParams.get("include_archived")).toBe("true");
+  });
+});
+
+describe("loadTrainingRequirements", () => {
+  function row(index: number) {
+    return {
+      can_remove: false,
+      course_name: `Course ${index}`,
+      department_id: `d${index}`,
+      department_name: `Department ${index}`,
+      id: `33333333-3333-4333-8333-${String(index).padStart(12, "0")}`,
+      organisation_id: ORG_ID,
+      position: null,
+      valid_months: null,
+    };
+  }
+
+  function serve(count: number, failing = 0) {
+    server.use(
+      http.get(`${BASE}/training-requirements`, ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        const page = Number(query.get("page"));
+        const size = Number(query.get("size"));
+        if (page === failing) {
+          return problem(503);
+        }
+        const start = (page - 1) * size;
+        return HttpResponse.json({
+          count,
+          data: Array.from(
+            { length: Math.max(0, Math.min(size, count - start)) },
+            (_, index) => row(start + index)
+          ),
+          departments: [],
+          page,
+          size,
+        });
+      })
+    );
+  }
+
+  it("reads every page", async () => {
+    serve(1203);
+    const load = await loadTrainingRequirements("t", ORG_ID);
+    expect(load.ok && load.value.data.length).toBe(1203);
+    expect(load.ok && load.value.data.at(-1)?.department_id).toBe("d1202");
+  });
+
+  it("fails as a whole when one page fails", async () => {
+    serve(1203, 3);
+    expect(await loadTrainingRequirements("t", ORG_ID)).toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
   });
 });
 

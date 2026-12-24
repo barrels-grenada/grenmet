@@ -446,6 +446,7 @@ async def confirm(
             raise BookingConflictError(ALREADY_ACCEPTED)
         raise BookingConflictError("This booking is waiting for its deposit")
     moment = now or utc_now()
+    proven = public.address_proven(booking)  # read before a deposit is waived below
     waived = False
     if status is BookingStatus.PENDING and await _payment_due_on_acceptance(
         session, booking
@@ -481,7 +482,7 @@ async def confirm(
         managed,
         emails.customer_confirmed(public.build_mail(managed)),
         f"booking-confirmed:{booking.id}",
-        kind="requested",
+        kind="requested" if proven else "broadcast",
     )
     await session.flush()
     return await _detail(session, managed, accepted_without_payment=waived)
@@ -563,7 +564,7 @@ async def _accept_for_payment(
             pay_url=(mail.manage_url or checkout_url) if checkout_url else None,
         ),
         f"booking-accepted:{booking.id}",
-        kind="requested",
+        kind="requested",  # it has a deposit, so the address was proven
     )
     await session.flush()
     return await _detail(session, managed)

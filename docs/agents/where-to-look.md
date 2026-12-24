@@ -22,6 +22,9 @@ the few rows every task needs. Paths are drift-tested by `pnpm test:docs`.
 | Frontend development and testing | `docs/web/development.md` |
 | FastAPI dev workflow and testing | `docs/api/development.md` |
 | API contracts and public endpoints | `docs/api/contracts.md` |
+| Airport access passes and visitor returns | `docs/api/passes-reference.md` |
+| Airport tenancies, insurance and handovers | `docs/api/tenancies-reference.md` |
+| Key custody, vehicle checks and repairs | `docs/api/fleet-reference.md` |
 | Auth package API | `packages/auth/README.md` |
 | Environment variables | `docs/env.md` |
 | Port allocation | `docs/ports.md` |

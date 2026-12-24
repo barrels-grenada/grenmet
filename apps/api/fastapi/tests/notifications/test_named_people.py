@@ -26,7 +26,7 @@ from src.notifications.named_people import (
     SENT_BY_DELETED,
 )
 from src.stores import notifications as stores
-from src.stores.models import Requisition
+from src.stores.models import BudgetRequest, Requisition
 from src.utils.datetime import utc_now
 from tests.factories import make_department, make_employee, make_user
 from tests.notifications.test_notices import URL, _headers, _inbox, _sender
@@ -41,13 +41,17 @@ NOT_A_PERSON = {
     "category",
     "count",
     "course_name",
+    "day",
     "days_left",
     "days_waiting",
     "decal_number",
     "department",
     "detail",
     "document_title",
+    "documents",
     "due",
+    "due_date",
+    "end",
     "end_date",
     "expires",
     "expiry_date",
@@ -58,6 +62,7 @@ NOT_A_PERSON = {
     "log",
     "message",
     "more",
+    "number",
     "organiser",
     "period",
     "place",
@@ -74,6 +79,8 @@ NOT_A_PERSON = {
     "subject",
     "summary",
     "title",
+    "unit",
+    "waiting_count",
     "what",
 }
 #: Each is cleared by the module that sends it, when the person deletes the account.
@@ -83,6 +90,7 @@ CLEARED = {
     "training.expiring",
     "parking.insurance_expiring",
     *stores.NAME_THE_REQUESTER,
+    *stores.BUDGET_NAME_THE_REQUESTER,
     notices.NOTICE,
 }
 
@@ -158,8 +166,23 @@ async def _about(
         department_id=department_id,
         requester_user_id=user.id,
     )
+    budget_request = BudgetRequest(
+        organisation_id="gaa",
+        department_id=department_id,
+        requester_user_id=user.id,
+        budget_year=2027,
+        item="Tables",
+        details="For the training room",
+        budget_line="Furniture",
+        basis="budgeted",
+        currency="XCD",
+        budgeted_amount_minor=500_00,
+        requested_amount_minor=450_00,
+    )
     sent = str(uuid.uuid4())
-    db.add_all([leave, exchange, document, training, permit, requisition])
+    db.add_all(
+        [leave, exchange, document, training, permit, requisition, budget_request]
+    )
     db.add(
         AuditEntry(
             entity_type=notices.AUDIT_ENTITY,
@@ -171,9 +194,14 @@ async def _about(
         )
     )
     await db.flush()
-    requests = dict.fromkeys(
-        hr.NAME_THE_REQUESTER, ("leave_request", str(leave.entity_id))
-    ) | dict.fromkeys(stores.NAME_THE_REQUESTER, (stores.ENTITY, str(requisition.id)))
+    requests = (
+        dict.fromkeys(hr.NAME_THE_REQUESTER, ("leave_request", str(leave.entity_id)))
+        | dict.fromkeys(stores.NAME_THE_REQUESTER, (stores.ENTITY, str(requisition.id)))
+        | dict.fromkeys(
+            stores.BUDGET_NAME_THE_REQUESTER,
+            (stores.BUDGET_ENTITY, str(budget_request.id)),
+        )
+    )
     return requests | {
         "exchange.requested": ("shift_swap", str(exchange.entity_id)),
         "document.expiring": ("employee_document", str(document.id)),

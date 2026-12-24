@@ -54,7 +54,7 @@ export function transportGetCatalogueQueryOptions(
 
 /**
  * `GET /api/v1/transport/catalogue`
- * @description Returns routes, shifts, stops (with the routes serving them today) and service calendars. Any signed-in user may read it.
+ * @description Returns routes, shifts, stops (with the routes serving them today) and service calendars. Any signed-in user may read it, with the account sign-in or the Bus app's.
  * @summary Get the transport reference registry
  */
 export function useTransportGetCatalogue<

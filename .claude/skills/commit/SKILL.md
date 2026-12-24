@@ -77,10 +77,10 @@ Reviews, the merge gate, landing and the alert belong to the lead.
       is in the body; the hook only checks for the line you write yourself, so
       earning it is a rule you keep, not a mechanism that keeps you.
       Enforcement files (hooks, `.claude/settings.json`,
-      `.codex`, Codex rules, `.github`, rulesets, `.husky`, root `package.json`,
-      guardrail scripts that are not tests): stop there. Agent-rules files
-      (skills, role briefs, `docs/agents`, guardrail tests, the root
-      `AGENTS.md`): also run the `security-reviewer` on the head and, once it is
+      `.codex`, Codex rules, `.mcp.json`, `.husky`, rulesets, CODEOWNERS): stop
+      there. Agent-rules and sensitive files (skills, role briefs, `docs/agents`,
+      the root `AGENTS.md`, `.github`, `infra`, root `package.json`, the lockfile,
+      factory, delivery and guardrail scripts): also run the `security-reviewer` on the head and, once it is
       clean, add this line to the PR body (`gh pr edit <num> --body-file <file>`)
       alone on its line with the full 40-character head sha:
       `Security review: no open findings (<reviewer>, <sha>)`. A new push means
@@ -116,8 +116,8 @@ Reviews, the merge gate, landing and the alert belong to the lead.
 
 5. Use PRs for `dev → staging → main` promotion, reusing an existing promotion PR.
    Once the PR is merged into `dev`, stop: say what is now waiting on `dev`. The
-   staging PR is opened and merged by `promote-staging.yml` at the daily cuts
-   (hourly on weekdays; `docs/scrum.md`). Agents never open or merge it by hand
+   staging PR is opened and merged by `promote-staging.yml` at the cuts
+   (every three hours; `docs/scrum.md`). Agents never open or merge it by hand
    and do not arm auto-merge; a manual cut happens only when the owner asks
    (`/release`).
    Main merges and production publication or deployment still require separate

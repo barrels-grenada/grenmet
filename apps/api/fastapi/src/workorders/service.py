@@ -785,6 +785,12 @@ async def tick(
         raise NotFoundError()
     if (check.done_by is not None) == body.done:
         return order
+    if body.opening is not None and body.opening != history.opening(
+        await history.of(session, order)
+    ):
+        raise WorkOrderConflictError(
+            "The work order was opened again meanwhile. Read it before you tick"
+        )
     if order.status == WorkOrderStatus.DONE.value:
         raise WorkOrderConflictError("Checklist is locked after completion")
     at = await history.moment(session, order, body.occurred_at)

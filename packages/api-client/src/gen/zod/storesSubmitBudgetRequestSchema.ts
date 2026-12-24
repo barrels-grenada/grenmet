@@ -71,8 +71,7 @@ export const storesSubmitBudgetRequestErrorSchema = z.union([
 
 /**
  * BudgetSubmit
- * The draft the caller was looking at. A draft that changed since, or a submit
- * sent again after the request came back for changes, answers 409.
+ * Sends the draft the caller was looking at for decision.
  */
 export const storesSubmitBudgetRequestBodySchema = budgetSubmitSchema;
 

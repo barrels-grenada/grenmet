@@ -27,6 +27,7 @@ from src.eregister.exceptions import (
 )
 from src.exceptions import AppException, AppValidationError
 from src.notifications import service as notification_service
+from src.notifications import transitions as mail_transitions
 from src.notifications.config import notification_settings
 from src.notifications.models import OutboundEmail, OutboundEmailStatus
 from src.utils.datetime import utc_now
@@ -328,8 +329,7 @@ async def _received(
                 or_(
                     OutboundEmail.status == OutboundEmailStatus.SKIPPED.value,
                     and_(
-                        OutboundEmail.status == OutboundEmailStatus.FAILED.value,
-                        OutboundEmail.next_retry_at.is_(None),
+                        mail_transitions.gave_up(OutboundEmail),
                         OutboundEmail.attempts <= 1,
                     ),
                 ),
@@ -848,15 +848,8 @@ async def _skip_undelivered_mail(session: AsyncSession, row: ERegisterSend) -> N
         .execution_options(populate_existing=True)
     )
     for mail in mails:
-        waiting = mail.status == OutboundEmailStatus.PENDING.value or (
-            mail.status == OutboundEmailStatus.FAILED.value
-            and mail.next_retry_at is not None
-        )
-        if waiting:
-            mail.status = OutboundEmailStatus.SKIPPED.value
-            mail.last_error = SWITCHED_OFF_ERROR
-            mail.next_retry_at = None
-            mail.html = None
+        if mail_transitions.is_waiting(mail):
+            mail_transitions.mark_skipped(mail, SWITCHED_OFF_ERROR)
 
 
 async def retire_for_switch_off(
@@ -1015,13 +1008,11 @@ async def _settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
     waiting = [
         mail
         for mail in mails
-        if mail.status == OutboundEmailStatus.PENDING.value
-        or (
-            # Failed with no retry time is final whatever the attempts: the
-            # provider refused the address for good (#2727).
-            mail.status == OutboundEmailStatus.FAILED.value
-            and mail.next_retry_at is not None
-            and mail.attempts < max_attempts
+        if mail_transitions.is_waiting(mail)
+        # A retry with no attempt left is given up at the next drain run.
+        and (
+            mail.status == OutboundEmailStatus.PENDING.value
+            or mail.attempts < max_attempts
         )
     ]
     if waiting:

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.outbox import Outbox, OutboxStatus
 
-from . import service
+from . import service, transitions
 from .models import OutboundEmail, OutboundEmailStatus
 
 
@@ -48,11 +48,8 @@ async def count_mail(
     """
     status = OutboundEmail.status
     sent = status == OutboundEmailStatus.SENT.value
-    failed = status == OutboundEmailStatus.FAILED.value
-    final = failed & OutboundEmail.next_retry_at.is_(None)
-    waiting = (status == OutboundEmailStatus.PENDING.value) | (
-        failed & OutboundEmail.next_retry_at.is_not(None)
-    )
+    final = transitions.gave_up(OutboundEmail)
+    waiting = transitions.waiting(OutboundEmail)
     errors = sa.type_coerce(
         sa.func.array_agg(
             aggregate_order_by(

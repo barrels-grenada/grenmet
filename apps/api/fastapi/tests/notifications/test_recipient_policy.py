@@ -420,7 +420,7 @@ async def test_legacy_retry_stops_on_a_hold(
     )
     db_async.add(row)
     await db_async.flush()
-    await dispatch._deliver_outbound(db_async, row, _send)
+    await dispatch._deliver_outbound(db_async, row, _send, max_attempts=5)
     assert (row.status, row.last_error) == ("skipped", HELD)
     assert row.sent_at is row.next_retry_at is row.html is None
     assert provider == []

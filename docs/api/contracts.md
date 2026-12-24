@@ -1573,7 +1573,8 @@ check is proposed in a GitHub issue.
   refresh the time, so a job that keeps failing still goes stale.
 - `email_outbox`: `pending`, `stale_pending` (due more than `OUTBOX_STALE_MINUTES` ago),
   and `dead_last_window` (dead in `OUTBOX_DEAD_WINDOW_HOURS`) for `email.send` and
-  `email.deliver` rows.
+  `email.deliver` rows. `dead_last_window` also counts notification emails given up after
+  their last attempt in that window.
 - `healthy` is true only when every enabled feed is `fresh`, no alerting job is `stale`,
   and the email backlog is at or under `OUTBOX_ALERT_THRESHOLD`. `telemetry_available:
   false` means the success times could not be read, so `healthy` is false.

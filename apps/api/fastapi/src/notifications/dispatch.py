@@ -8,14 +8,14 @@ when the render service is unavailable. Delivery itself goes through
 
 import logging
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from resend.exceptions import ResendError
-from sqlalchemy import ColumnElement, String, and_, cast, exists, or_, select
+from sqlalchemy import ColumnElement, String, and_, cast, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
@@ -26,17 +26,11 @@ from src.email_config import email_settings
 from src.outbox import Outbox
 from src.subscriptions.constants import NEWSLETTER_TEMPLATE
 from src.utils.datetime import utc_now
-from src.utils.retry_state import backoff_seconds
+from src.utils.retry_state import backoff_seconds, is_exhausted
 
-from . import events, service
+from . import events, service, transitions
 from .config import notification_settings
-from .models import (
-    DeliveryStatus,
-    Notification,
-    NotificationDelivery,
-    OutboundEmail,
-    OutboundEmailStatus,
-)
+from .models import Notification, NotificationDelivery, OutboundEmail
 
 logger = logging.getLogger(__name__)
 
@@ -98,6 +92,64 @@ def _log_failed(message: str, exc: BaseException, **ids: str) -> None:
         message,
         extra={"error_type": type(exc).__name__, **ids},
     )
+
+
+GAVE_UP_MESSAGE = "Email given up after its last attempt"
+SETTLED_MESSAGE = "Emails with no attempt left settled as given up"
+
+
+def _log_gave_up(exc: BaseException, *, source: str, attempts: int, **ids: str) -> None:
+    """One error for a mail that will never arrive. Class only, never the address."""
+    logger.error(
+        GAVE_UP_MESSAGE,
+        extra={
+            "area": "email.gave_up",
+            "source": source,
+            "error_type": type(exc).__name__,
+            "attempts": attempts,
+            **ids,
+        },
+    )
+
+
+async def _settle_used_up[MailT: (OutboundEmail, NotificationDelivery)](
+    session: AsyncSession,
+    table: type[MailT],
+    *,
+    source: str,
+    max_attempts: int,
+) -> None:
+    """Give up the mails that wait for a retry but have no attempt left.
+
+    No drain claims such a row, so nothing is sent or stopped here: the row only becomes
+    final, which lets the clean-up remove it. Each row is counted in one error, once,
+    without its address. ``notification_delivery.updated_at`` keeps the time of the
+    last attempt, so old rows do not look like new failures to the monitor."""
+    rows = (
+        await session.scalars(
+            select(table)
+            .where(transitions.used_up(table, max_attempts=max_attempts))
+            .with_for_update(skip_locked=True)
+            .execution_options(populate_existing=True)
+        )
+    ).all()
+    if not rows:
+        return
+    for row in rows:
+        transitions.mark_failed(row, row.last_error or "Delivery failed", retry_at=None)
+    # commit: settled rows stay settled whatever happens to the sends that follow
+    await session.commit()
+    logger.error(
+        SETTLED_MESSAGE,
+        extra={"area": "email.gave_up", "source": source, "count": len(rows)},
+    )
+
+
+def _next_try(attempts: int, max_attempts: int) -> datetime | None:
+    """When to try again after the ``attempts``-th failure; None when none is left."""
+    if is_exhausted(attempts, max_attempts):
+        return None
+    return utc_now() + timedelta(seconds=_retry_delay_seconds(attempts))
 
 
 def outbound_idempotency_key(row: OutboundEmail) -> str:
@@ -163,8 +215,13 @@ async def render_email(notification: Notification) -> tuple[str, str]:
 
 
 async def _deliver(
-    session: AsyncSession, delivery: NotificationDelivery, sender: Sender
+    session: AsyncSession,
+    delivery: NotificationDelivery,
+    sender: Sender,
+    *,
+    max_attempts: int,
 ) -> None:
+    transitions.require_waiting(delivery)
     delivery.attempts += 1
     delivery.updated_at = utc_now()
     notification = await session.get(Notification, delivery.notification_id)
@@ -193,10 +250,7 @@ async def _deliver(
     elif not email_settings.emails_enabled:
         skip_reason = "Email is not configured"
     if skip_reason:
-        delivery.status = DeliveryStatus.SKIPPED.value
-        delivery.last_error = skip_reason
-        if skip_reason == recipients.HELD:
-            delivery.next_retry_at = None
+        transitions.mark_skipped(delivery, skip_reason)
         return
     assert notification is not None
     assert user is not None
@@ -211,24 +265,25 @@ async def _deliver(
             idempotency_key=f"notification-delivery/{delivery.id}",
         )
     except Exception as exc:
-        delivery.status = DeliveryStatus.FAILED.value
-        delivery.last_error = failure_reason(exc)
         if is_refused(exc):
-            # Failed with no retry time is final: the claim query never takes it.
-            delivery.next_retry_at = None
+            transitions.mark_failed(delivery, failure_reason(exc), retry_at=None)
             await _report_refused(
                 exc, source=NOTIFICATION_DELIVERY, delivery_id=str(delivery.id)
             )
             return
-        delivery.next_retry_at = utc_now() + timedelta(
-            seconds=_retry_delay_seconds(delivery.attempts)
-        )
-        _log_failed("Notification email failed", exc, delivery_id=str(delivery.id))
+        retry_at = _next_try(delivery.attempts, max_attempts)
+        transitions.mark_failed(delivery, failure_reason(exc), retry_at=retry_at)
+        if retry_at is None:
+            _log_gave_up(
+                exc,
+                source=NOTIFICATION_DELIVERY,
+                attempts=delivery.attempts,
+                delivery_id=str(delivery.id),
+            )
+        else:
+            _log_failed("Notification email failed", exc, delivery_id=str(delivery.id))
         return
-    delivery.status = DeliveryStatus.SENT.value
-    delivery.sent_at = utc_now()
-    delivery.last_error = None
-    delivery.next_retry_at = None
+    transitions.mark_sent(delivery)
 
 
 async def process_due_deliveries(
@@ -242,17 +297,17 @@ async def process_due_deliveries(
     limit = limit or notification_settings.NOTIFICATIONS_BATCH_SIZE
     max_attempts = max_attempts or notification_settings.NOTIFICATIONS_MAX_ATTEMPTS
     send = sender or email_module.send_email
+    await _settle_used_up(
+        session,
+        NotificationDelivery,
+        source=NOTIFICATION_DELIVERY,
+        max_attempts=max_attempts,
+    )
     now = utc_now()
     due = (
         select(NotificationDelivery)
         .where(
-            or_(
-                NotificationDelivery.status == DeliveryStatus.PENDING.value,
-                (NotificationDelivery.status == DeliveryStatus.FAILED.value)
-                & (NotificationDelivery.attempts < max_attempts)
-                # A failed row with no retry time is final (a refused address).
-                & (NotificationDelivery.next_retry_at <= now),
-            )
+            transitions.due(NotificationDelivery, now=now, max_attempts=max_attempts)
         )
         .order_by(NotificationDelivery.created_at)
         .limit(1)
@@ -265,7 +320,7 @@ async def process_due_deliveries(
         delivery = await session.scalar(due)
         if delivery is None:
             break
-        await _deliver(session, delivery, send)
+        await _deliver(session, delivery, send, max_attempts=max_attempts)
         await session.commit()
         handled += 1
     if handled:
@@ -343,12 +398,8 @@ def drop_unsent(mail: OutboundEmail, *, reason: str, placeholder: str) -> bool:
     is left as it is and False is returned. The caller commits."""
     if not is_unsent(mail):
         return False
-    mail.status = OutboundEmailStatus.SKIPPED.value
-    mail.last_error = reason
+    transitions.mark_skipped(mail, reason)
     mail.to_email = placeholder
-    mail.props = {}
-    mail.html = None
-    mail.next_retry_at = None
     return True
 
 
@@ -437,11 +488,11 @@ async def send_outbound_row(
     the same across retries of one mail; it defaults to the row's id.
     """
     send = sender or email_module.send_email
+    transitions.require_waiting(row)
     row.attempts = attempts
     skip_reason = await _outbound_skip_reason(session, row, kind)
     if skip_reason:
-        row.status = OutboundEmailStatus.SKIPPED.value
-        row.last_error = skip_reason
+        transitions.mark_skipped(row, skip_reason)
     else:
         await _bring_up_to_date(session, row)
         subject, html, text = await _render_outbound(row)
@@ -468,32 +519,21 @@ async def send_outbound_row(
         except ResendError as exc:
             if not is_refused(exc):
                 raise
-            row.status = OutboundEmailStatus.FAILED.value
-            row.last_error = failure_reason(exc)
+            transitions.mark_failed(row, failure_reason(exc), retry_at=None)
             await _report_refused(exc, source=source, email_id=str(row.id))
         else:
-            row.status = OutboundEmailStatus.SENT.value
-            row.sent_at = utc_now()
-            row.last_error = None
-    row.next_retry_at = None
-    # Links in props carry tokens; nothing needs them once the mail is final.
-    row.props = {}
-    row.html = None
+            transitions.mark_sent(row)
 
 
 async def _deliver_outbound(
-    session: AsyncSession, row: OutboundEmail, sender: Sender
+    session: AsyncSession, row: OutboundEmail, sender: Sender, *, max_attempts: int
 ) -> None:
+    transitions.require_waiting(row)
     # A row from before the outbox does not say its kind: outside production it is held.
     row.attempts += 1
     skip_reason = await _outbound_skip_reason(session, row, None)
     if skip_reason:
-        row.status = OutboundEmailStatus.SKIPPED.value
-        row.last_error = skip_reason
-        row.props = {}
-        if skip_reason == recipients.HELD:
-            row.html = None
-            row.next_retry_at = None
+        transitions.mark_skipped(row, skip_reason)
         return
     try:
         await _bring_up_to_date(session, row)
@@ -507,26 +547,23 @@ async def _deliver_outbound(
             idempotency_key=outbound_idempotency_key(row),
         )
     except Exception as exc:
-        row.status = OutboundEmailStatus.FAILED.value
-        row.last_error = failure_reason(exc)
         if is_refused(exc):
-            row.next_retry_at = None
-            row.props = {}
-            row.html = None
+            transitions.mark_failed(row, failure_reason(exc), retry_at=None)
             await _report_refused(exc, source=LEGACY_OUTBOUND, email_id=str(row.id))
             return
-        row.next_retry_at = utc_now() + timedelta(
-            seconds=_retry_delay_seconds(row.attempts)
-        )
-        _log_failed("Outbound email failed", exc, email_id=str(row.id))
+        retry_at = _next_try(row.attempts, max_attempts)
+        transitions.mark_failed(row, failure_reason(exc), retry_at=retry_at)
+        if retry_at is None:
+            _log_gave_up(
+                exc,
+                source=LEGACY_OUTBOUND,
+                attempts=row.attempts,
+                email_id=str(row.id),
+            )
+        else:
+            _log_failed("Outbound email failed", exc, email_id=str(row.id))
         return
-    row.status = OutboundEmailStatus.SENT.value
-    row.sent_at = utc_now()
-    row.last_error = None
-    row.next_retry_at = None
-    # Links in props carry tokens; nothing needs them once the mail is out.
-    row.props = {}
-    row.html = None
+    transitions.mark_sent(row)
 
 
 async def drop_unsent_by_key(
@@ -561,14 +598,7 @@ async def _drop_unsent_where(
     mails = (
         await session.scalars(
             select(OutboundEmail)
-            .where(
-                chosen,
-                or_(
-                    OutboundEmail.status == OutboundEmailStatus.PENDING.value,
-                    (OutboundEmail.status == OutboundEmailStatus.FAILED.value)
-                    & OutboundEmail.next_retry_at.is_not(None),
-                ),
-            )
+            .where(chosen, transitions.waiting(OutboundEmail))
             .with_for_update()
         )
     ).all()
@@ -586,10 +616,8 @@ async def _drop_unsent_where(
 
 def is_unsent(row: OutboundEmail) -> bool:
     """True while a mail has not been sent and may still be: pending, or failed with a
-    retry scheduled. These are the moves the delivery lifecycle allows to skipped."""
-    return row.status == OutboundEmailStatus.PENDING.value or (
-        row.status == OutboundEmailStatus.FAILED.value and row.next_retry_at is not None
-    )
+    retry scheduled (``transitions.WAITING``)."""
+    return transitions.is_waiting(row)
 
 
 def skip_unsent(row: OutboundEmail, reason: str) -> None:
@@ -598,8 +626,7 @@ def skip_unsent(row: OutboundEmail, reason: str) -> None:
     no retry left)."""
     if not is_unsent(row):
         return
-    row.status = OutboundEmailStatus.SKIPPED.value
-    row.last_error = reason
+    transitions.mark_skipped(row, reason)
 
 
 async def process_outbound_emails(
@@ -616,6 +643,9 @@ async def process_outbound_emails(
     limit = limit or notification_settings.NOTIFICATIONS_BATCH_SIZE
     max_attempts = max_attempts or notification_settings.NOTIFICATIONS_MAX_ATTEMPTS
     send = sender or email_module.send_email
+    await _settle_used_up(
+        session, OutboundEmail, source=LEGACY_OUTBOUND, max_attempts=max_attempts
+    )
     now = utc_now()
     due = (
         select(OutboundEmail)
@@ -626,14 +656,7 @@ async def process_outbound_emails(
                 Outbox.topic == service.EMAIL_DELIVER,
                 Outbox.dedupe_key == cast(OutboundEmail.id, String),
             ),
-            or_(
-                OutboundEmail.status == OutboundEmailStatus.PENDING.value,
-                (OutboundEmail.status == OutboundEmailStatus.FAILED.value)
-                & (OutboundEmail.attempts < max_attempts)
-                # A failed row with no retry time is final (``is_unsent``): a
-                # refused address, or the log row of a dead ``email.send``.
-                & (OutboundEmail.next_retry_at <= now),
-            ),
+            transitions.due(OutboundEmail, now=now, max_attempts=max_attempts),
         )
         .order_by(OutboundEmail.created_at)
         .limit(1)
@@ -644,7 +667,7 @@ async def process_outbound_emails(
         row = await session.scalar(due)
         if row is None:
             break
-        await _deliver_outbound(session, row, send)
+        await _deliver_outbound(session, row, send, max_attempts=max_attempts)
         await session.commit()
         handled += 1
     if handled:

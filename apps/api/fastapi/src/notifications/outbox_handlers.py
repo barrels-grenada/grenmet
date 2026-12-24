@@ -33,7 +33,7 @@ from src.auth import account_notices, email_cards, email_change
 from src.subscriptions.constants import CONFIRMATION_TEMPLATE
 from src.utils.datetime import utc_now
 
-from . import dispatch, service
+from . import dispatch, service, transitions
 from .models import OutboundEmail, OutboundEmailStatus
 
 EMAIL_SEND = "email.send"
@@ -134,8 +134,7 @@ async def enqueue_email(
     )
     if held and added:
         row = _log_row(payload, organisation_id)
-        row.status, row.last_error = OutboundEmailStatus.SKIPPED.value, recipients.HELD
-        row.props, row.html = {}, None
+        transitions.mark_skipped(row, recipients.HELD)
         _scrub_if_logged_as(row, payload)
         session.add(row)
     return added
@@ -174,11 +173,8 @@ async def _email_send_dead(
     session: AsyncSession, message: outbox.OutboxMessage, error: Exception
 ) -> None:
     row = _log_row(message.payload, message.organisation_id)
-    row.status = OutboundEmailStatus.FAILED.value
     row.attempts = message.attempts + 1
-    row.last_error = f"Delivery failed: {type(error).__name__}"
-    row.props = {}
-    row.html = None
+    transitions.mark_failed(row, dispatch.failure_reason(error), retry_at=None)
     _scrub_if_logged_as(row, message.payload)
     session.add(row)
     if message.payload.get("log_as"):
@@ -238,12 +234,8 @@ async def _email_deliver_dead(
     row = await _locked_row(session, message)
     if row is None or row.status != OutboundEmailStatus.PENDING.value:
         return
-    row.status = OutboundEmailStatus.FAILED.value
     row.attempts = message.attempts + 1
-    row.last_error = f"Delivery failed: {type(error).__name__}"
-    row.next_retry_at = None
-    row.props = {}
-    row.html = None
+    transitions.mark_failed(row, dispatch.failure_reason(error), retry_at=None)
 
 
 @outbox.handler(

@@ -352,7 +352,7 @@ def _row() -> Any:
         html=None,
         template=layout.CARD_TEMPLATE,
         props=layout.to_props(card),
-        status="queued",
+        status="pending",
         sent_at=None,
         last_error=None,
         next_retry_at=None,

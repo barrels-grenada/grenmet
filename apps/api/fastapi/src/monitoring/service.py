@@ -21,6 +21,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import operational_metrics
 from src.environmental.config import environmental_settings
 from src.flights.config import flights_settings
+from src.notifications import transitions as mail_transitions
+from src.notifications.config import notification_settings
+from src.notifications.models import NotificationDelivery
 from src.outbox import Outbox, OutboxStatus, is_stale
 from src.utils.datetime import utc_now
 from src.worker.config import worker_settings
@@ -185,7 +188,11 @@ def _naive_utc(value: datetime) -> datetime:
 
 
 async def email_backlog(session: AsyncSession, *, now: datetime) -> EmailOutboxBacklog:
-    """Pending, overdue and recently dead email rows on the platform outbox."""
+    """Pending, overdue and recently dead email rows on the platform outbox.
+
+    The dead count also holds the in-app notification emails given up after their last
+    attempt: their own drain sends them, so they never have an outbox row. One the
+    provider refused is not a fault of ours and is not counted, as on the outbox."""
     stale_after = now - timedelta(minutes=worker_settings.OUTBOX_STALE_MINUTES)
     dead_since = now - timedelta(hours=worker_settings.OUTBOX_DEAD_WINDOW_HOURS)
     pending = await session.scalar(
@@ -214,10 +221,20 @@ async def email_backlog(session: AsyncSession, *, now: datetime) -> EmailOutboxB
             Outbox.updated_at >= dead_since,
         )
     )
+    given_up = await session.scalar(
+        select(func.count())
+        .select_from(NotificationDelivery)
+        .where(
+            mail_transitions.gave_up(NotificationDelivery),
+            NotificationDelivery.attempts
+            >= notification_settings.NOTIFICATIONS_MAX_ATTEMPTS,
+            NotificationDelivery.updated_at >= dead_since,
+        )
+    )
     return EmailOutboxBacklog(
         pending=int(pending or 0),
         stale_pending=int(stale or 0),
-        dead_last_window=int(dead or 0),
+        dead_last_window=int(dead or 0) + int(given_up or 0),
         dead_window_hours=worker_settings.OUTBOX_DEAD_WINDOW_HOURS,
         stale_after_minutes=worker_settings.OUTBOX_STALE_MINUTES,
     )

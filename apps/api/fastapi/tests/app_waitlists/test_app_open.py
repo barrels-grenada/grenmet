@@ -35,6 +35,7 @@ from src.subscriptions.config import subscriptions_settings
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
+from src.utils.retry_state import RetryTransitionError
 
 _ADMIN = "/api/v1/subscriptions/admin/app-open"
 APP = "hr"
@@ -460,8 +461,12 @@ async def test_erasure_after_claim_sends_nothing_and_leaves_no_address(
         select(func.count(OutboundEmail.id)).where(OutboundEmail.to_email == address)
     )
     assert leftover == 0
-    await dispatch.send_outbound_row(db_async, mail, attempts=1)
-    assert mail.last_error is not None  # skipped, never handed to a sender
+    sent: list[object] = []
+    with pytest.raises(RetryTransitionError):
+        await dispatch.send_outbound_row(
+            db_async, mail, attempts=1, sender=lambda **kw: sent.append(kw)
+        )
+    assert sent == []
 
 
 async def test_pacing_claims_one_batch_per_step(

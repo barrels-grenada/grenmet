@@ -1,0 +1,409 @@
+"""The states of an outgoing email and the steps between them.
+
+``notifications/transitions.py`` is the only writer of a mail's status. These tests
+hold its three promises: a final mail never moves again, a mail that used its last
+attempt is final, and whether a mail may be sent is decided before the provider is
+called. The random walk tries steps in any order.
+"""
+
+import logging
+import uuid
+from collections.abc import Callable
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import email as email_module
+from src import outbox
+from src.email_config import email_settings
+from src.monitoring import service as monitoring
+from src.notifications import dispatch, outbox_handlers, service, transitions
+from src.notifications.config import notification_settings
+from src.notifications.models import (
+    Notification,
+    NotificationDelivery,
+    OutboundEmail,
+)
+from src.notifications.transitions import MailState
+from src.outbox import Outbox
+from src.utils.datetime import utc_now
+from src.utils.retry_state import RetryTransitionError
+from src.worker import retention
+from tests.factories import make_user
+
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
+WAITING = {MailState.QUEUED, MailState.RETRYING}
+FINAL = {MailState.SENT, MailState.SKIPPED, MailState.GAVE_UP}
+
+STEPS: dict[MailState, Callable[[Any], None]] = {
+    MailState.SENT: transitions.mark_sent,
+    MailState.SKIPPED: lambda row: transitions.mark_skipped(row, "not wanted"),
+    MailState.RETRYING: lambda row: transitions.mark_failed(
+        row, "TimeoutError", retry_at=utc_now() + timedelta(minutes=1)
+    ),
+    MailState.GAVE_UP: lambda row: transitions.mark_failed(
+        row, "TimeoutError", retry_at=None
+    ),
+}
+
+
+def _mail(**values: Any) -> OutboundEmail:
+    return OutboundEmail(
+        **{
+            "id": uuid.uuid4(),
+            "to_email": f"{uuid.uuid4().hex[:12]}@example.test",
+            "subject": "Hello",
+            "html": "<p>Hello</p>",
+            "props": {"link": "secret"},
+            "transactional": True,
+            "status": "pending",
+            "attempts": 0,
+            **values,
+        }
+    )
+
+
+def _delivery(**values: Any) -> NotificationDelivery:
+    return NotificationDelivery(**{"status": "pending", "attempts": 0, **values})
+
+
+# ── The table ─────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("make", [_mail, _delivery])
+@given(steps=st.lists(st.sampled_from(sorted(STEPS)), max_size=8))
+@settings(max_examples=300, deadline=None, derandomize=True)
+def test_no_order_of_steps_moves_a_final_mail(
+    make: Callable[..., Any], steps: list[MailState]
+) -> None:
+    row = make()
+    for step in steps:
+        before = transitions.state_of(row)
+        stored = (row.status, row.next_retry_at, row.sent_at, row.last_error)
+        if before in FINAL:
+            assert not transitions.is_waiting(row)
+            with pytest.raises(RetryTransitionError):
+                transitions.require_waiting(row)
+            with pytest.raises(RetryTransitionError):
+                STEPS[step](row)
+            assert stored == (
+                row.status,
+                row.next_retry_at,
+                row.sent_at,
+                row.last_error,
+            )
+            continue
+        transitions.require_waiting(row)
+        STEPS[step](row)
+        assert transitions.state_of(row) is step
+        assert (row.next_retry_at is not None) is (step is MailState.RETRYING)
+        assert (row.sent_at is not None) is (step is MailState.SENT)
+        if isinstance(row, OutboundEmail):
+            kept = step in WAITING
+            assert (row.html is not None, bool(row.props)) == (kept, kept)
+
+
+def test_a_row_that_was_never_saved_counts_as_queued() -> None:
+    row = OutboundEmail(to_email="a@example.test", subject="Hello")
+    assert transitions.state_of(row) is MailState.QUEUED
+
+
+def test_an_unknown_word_is_neither_waiting_nor_sendable() -> None:
+    row = _mail(status="paused")
+    assert not transitions.is_waiting(row)
+    with pytest.raises(ValueError, match="paused"):
+        transitions.require_waiting(row)
+
+
+async def test_the_sql_rules_agree_with_the_table(db_async: AsyncSession) -> None:
+    later = utc_now() + timedelta(hours=1)
+    rows = [
+        _mail(status=status, next_retry_at=retry)
+        for status in ("pending", "sent", "failed", "skipped")
+        for retry in (None, later)
+    ]
+    db_async.add_all(rows)
+    await db_async.flush()
+    ours = OutboundEmail.id.in_([row.id for row in rows])
+
+    async def matching(clause: Any) -> set[uuid.UUID]:
+        return set(await db_async.scalars(select(OutboundEmail.id).where(ours, clause)))
+
+    assert await matching(transitions.waiting(OutboundEmail)) == {
+        row.id for row in rows if transitions.is_waiting(row)
+    }
+    assert await matching(transitions.final(OutboundEmail)) == {
+        row.id for row in rows if transitions.state_of(row) in FINAL
+    }
+    assert await matching(transitions.gave_up(OutboundEmail)) == {
+        row.id for row in rows if transitions.state_of(row) is MailState.GAVE_UP
+    }
+
+
+# ── Checked before the provider is called ─────────────────────────────────────
+
+
+@pytest.fixture
+def email_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.test")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+
+
+@pytest.mark.usefixtures("email_on")
+@pytest.mark.parametrize("status", ["sent", "skipped", "failed"])
+async def test_a_final_mail_never_reaches_the_provider(
+    db_async: AsyncSession, status: str
+) -> None:
+    calls: list[object] = []
+    row = _mail(status=status)
+    with pytest.raises(RetryTransitionError):
+        await dispatch.send_outbound_row(
+            db_async, row, attempts=1, sender=lambda **kw: calls.append(kw)
+        )
+    assert calls == []
+    assert row.status == status
+
+
+# ── The last attempt ──────────────────────────────────────────────────────────
+
+
+def _down(**_kwargs: object) -> None:
+    raise RuntimeError("provider down")
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_an_older_mail_is_given_up_after_its_last_attempt(
+    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    row = _mail(
+        status="failed", attempts=2, next_retry_at=utc_now() - timedelta(minutes=1)
+    )
+    db_async.add(row)
+    await db_async.commit()
+
+    await dispatch.process_outbound_emails(
+        session=db_async, sender=_down, max_attempts=3, limit=500
+    )
+    await db_async.refresh(row)
+    assert transitions.state_of(row) is MailState.GAVE_UP
+    assert (row.attempts, row.last_error) == (3, "Delivery failed: RuntimeError")
+    assert (row.html, row.props) == (None, {})
+    # Nobody gets this mail any more, so it is an error, without the address.
+    [given_up] = [r for r in caplog.records if r.message == dispatch.GAVE_UP_MESSAGE]
+    assert given_up.levelno == logging.ERROR
+    assert given_up.__dict__["email_id"] == str(row.id)
+    assert row.to_email not in caplog.text
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_a_mail_that_used_all_attempts_is_settled_and_not_sent(
+    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Rows a server without this table wrote: no attempt left, retry time kept."""
+    limit = notification_settings.NOTIFICATIONS_MAX_ATTEMPTS
+    past = utc_now() - timedelta(minutes=1)
+    old = utc_now() - timedelta(days=200)
+    used_up = _mail(
+        status="failed",
+        attempts=limit,
+        next_retry_at=past,
+        created_at=old,
+        last_error="Delivery failed: TimeoutError",
+    )
+    one_left = _mail(
+        status="failed",
+        attempts=limit - 1,
+        next_retry_at=utc_now() + timedelta(hours=1),
+        created_at=old,
+    )
+    db_async.add_all([used_up, one_left])
+    await db_async.commit()
+    used_up_id = used_up.id
+    sent_to: list[str] = []
+
+    def record(**kwargs: Any) -> None:
+        sent_to.append(kwargs["email_to"])
+
+    for _run in range(2):
+        await dispatch.process_outbound_emails(
+            session=db_async, sender=record, limit=500
+        )
+
+    # Counted once, in one line, whatever the number of runs. No address in it.
+    [settled] = [r for r in caplog.records if r.message == dispatch.SETTLED_MESSAGE]
+    assert settled.levelno == logging.ERROR
+    assert settled.__dict__["count"] >= 1
+    assert settled.__dict__["source"] == dispatch.LEGACY_OUTBOUND
+    assert used_up.to_email not in caplog.text
+
+    await db_async.refresh(used_up)
+    await db_async.refresh(one_left)
+    assert used_up.to_email not in sent_to
+    assert one_left.to_email not in sent_to
+    assert transitions.state_of(used_up) is MailState.GAVE_UP
+    assert used_up.last_error == "Delivery failed: TimeoutError"
+    assert (used_up.html, used_up.props) == (None, {})
+    assert transitions.state_of(one_left) is MailState.RETRYING
+    assert one_left.html is not None
+
+    # Final now, so the clean-up may remove it; the waiting one stays.
+    await retention.purge_expired(session=db_async)
+    left = set(
+        await db_async.scalars(
+            select(OutboundEmail.id).where(
+                OutboundEmail.id.in_([used_up_id, one_left.id])
+            )
+        )
+    )
+    assert left == {one_left.id}
+
+
+async def _notification_mail(db: AsyncSession, **values: Any) -> NotificationDelivery:
+    user = await make_user(db)
+    notice = Notification(
+        recipient_user_id=user.id, event_key="hr.test", title="T", body="B"
+    )
+    db.add(notice)
+    await db.flush()
+    delivery = _delivery(notification_id=notice.id, **values)
+    db.add(delivery)
+    await db.commit()
+    return delivery
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_a_notification_email_given_up_shows_in_the_monitor(
+    db_async: AsyncSession,
+) -> None:
+    limit = notification_settings.NOTIFICATIONS_MAX_ATTEMPTS
+    before = await monitoring.email_backlog(db_async, now=utc_now())
+    delivery = await _notification_mail(
+        db_async,
+        status="failed",
+        attempts=limit - 1,
+        next_retry_at=utc_now() - timedelta(minutes=1),
+    )
+    # Refused at the first try: a wrong address, not a fault of ours.
+    await _notification_mail(db_async, status="failed", attempts=1)
+
+    await dispatch.process_due_deliveries(session=db_async, sender=_down, limit=500)
+
+    await db_async.refresh(delivery)
+    assert transitions.state_of(delivery) is MailState.GAVE_UP
+    after = await monitoring.email_backlog(db_async, now=utc_now())
+    assert after.dead_last_window == before.dead_last_window + 1
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_an_old_used_up_notification_email_is_settled_without_an_alarm(
+    db_async: AsyncSession,
+) -> None:
+    before = await monitoring.email_backlog(db_async, now=utc_now())
+    long_ago = utc_now() - timedelta(days=60)
+    delivery = await _notification_mail(
+        db_async,
+        status="failed",
+        attempts=notification_settings.NOTIFICATIONS_MAX_ATTEMPTS,
+        next_retry_at=long_ago,
+        updated_at=long_ago,
+    )
+    calls: list[object] = []
+
+    await dispatch.process_due_deliveries(
+        session=db_async, sender=lambda **kw: calls.append(kw), limit=500
+    )
+
+    await db_async.refresh(delivery)
+    assert transitions.state_of(delivery) is MailState.GAVE_UP
+    assert (delivery.updated_at, calls) == (long_ago, [])
+    after = await monitoring.email_backlog(db_async, now=utc_now())
+    assert after.dead_last_window == before.dead_last_window
+
+
+# ── A crash between "the provider accepted it" and "saved as sent" ─────────────
+
+
+class _Provider:
+    """Keeps the key of each accepted mail and drops a repeat, as Resend does."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.inbox: list[str] = []
+
+    def __call__(self, **kwargs: Any) -> None:
+        key = kwargs["idempotency_key"]
+        if key not in self.calls:
+            self.inbox.append(kwargs["email_to"])
+        self.calls.append(key)
+
+
+@pytest.mark.usefixtures("email_on")
+@pytest.mark.parametrize("path", ["outbox", "older drain"])
+async def test_a_crash_after_the_send_asks_again_with_the_same_key(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    """What happens today, not what we want: the provider is called TWICE.
+
+    The row still says pending after the crash, so the next run sends the mail again.
+    Only the key, the same both times, stops a second copy. Resend keeps a key for a
+    limited time and a plain SMTP server knows none: there the person gets two."""
+    provider = _Provider()
+    if path == "outbox":
+        row = service.enqueue_email(
+            session=db_async,
+            to_email=f"{uuid.uuid4().hex[:12]}@example.test",
+            subject="Hello",
+            transactional=True,
+            html="<p>Hello</p>",
+        )
+        await db_async.commit()
+        topic = f"test.{uuid.uuid4().hex[:12]}"
+        monkeypatch.setitem(outbox._HANDLERS, topic, outbox_handlers.deliver_email)
+        await db_async.execute(
+            update(Outbox)
+            .where(Outbox.dedupe_key == str(row.id))
+            .values(topic=topic, next_attempt_at=utc_now())
+        )
+        await db_async.commit()
+        monkeypatch.setattr(email_module, "send_email", provider)
+    else:
+        row = _mail()
+        db_async.add(row)
+        await db_async.commit()
+    row_id, address = row.id, row.to_email
+
+    async def run() -> None:
+        if path == "outbox":
+            await outbox.drain(db_async, only_topics=[topic])
+        else:
+            await dispatch.process_outbound_emails(
+                session=db_async, sender=provider, limit=1
+            )
+
+    commit = db_async.commit
+
+    async def die() -> None:
+        # A lost process: nothing after the send is written, not even the failure.
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(db_async, "commit", die)
+    with pytest.raises(KeyboardInterrupt):
+        await run()
+    monkeypatch.setattr(db_async, "commit", commit)
+    await db_async.rollback()
+
+    saved = await db_async.get_one(OutboundEmail, row_id, populate_existing=True)
+    assert transitions.state_of(saved) is MailState.QUEUED
+    assert provider.inbox == [address]
+
+    await run()
+    saved = await db_async.get_one(OutboundEmail, row_id, populate_existing=True)
+    assert transitions.state_of(saved) is MailState.SENT
+    assert provider.calls == [f"outbound-email/{row_id}"] * 2
+    assert provider.inbox == [address]

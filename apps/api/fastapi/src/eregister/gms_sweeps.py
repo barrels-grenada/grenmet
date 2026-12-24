@@ -14,14 +14,18 @@ from typing import Final
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.eregister import sends
 from src.eregister.gate import SOURCE_MANUAL, official_source
-from src.eregister.models import ERegisterSend
+from src.eregister.models import STATUS_QUEUED, TARGET_EMAIL, ERegisterSend
 from src.feature_flags import service as flag_service
 from src.notifications import gms, gms_sweeps
+from src.utils.datetime import utc_now
 from src.worker import cron_monitor
 
 OBSERVATION_GRACE = timedelta(minutes=15)
 LOOKBACK = timedelta(hours=24)
+#: How long an observation email is tried before duty staff hear of it.
+EMAIL_GRACE = timedelta(minutes=15)
 QUERY_LOOKBACK = timedelta(hours=48)
 
 #: The hourly "Observation missing" alert stays off until GMS records 78958 in
@@ -177,6 +181,85 @@ async def record_query(
     return told
 
 
+def _hour(send: ERegisterSend) -> str:
+    return gms_sweeps.hour_text(send.observed_at.replace(tzinfo=UTC))
+
+
+async def observation_email_waiting(session: AsyncSession) -> int:
+    """Bring the state of queued observation emails up to date, and tell duty staff of
+    one that is not sent after ``EMAIL_GRACE``, while the tries go on.
+
+    One that ended as failed is told by ``send_failed``, which runs next. A row whose
+    history somebody is reading at this moment waits for the next run."""
+    now = utc_now()
+    waiting = (
+        await session.scalars(
+            select(ERegisterSend)
+            .where(
+                ERegisterSend.target == TARGET_EMAIL,
+                ERegisterSend.status == STATUS_QUEUED,
+                ERegisterSend.created_at >= now - LOOKBACK,
+            )
+            .order_by(ERegisterSend.created_at)
+            .limit(gms_sweeps.MAX_ROWS)
+            .with_for_update(skip_locked=True)
+            .execution_options(populate_existing=True)
+        )
+    ).all()
+    late = [
+        send
+        for send in waiting
+        if not await sends.settle_email(session, send)
+        and send.created_at <= now - EMAIL_GRACE
+        and not (send.detail or {}).get("replaced_email_ids")
+    ]
+    if not late:
+        return 0
+    recipients = await gms.duty_or_holders(session, gms.SENDER_PERMISSIONS)
+    told = 0
+    for send in late:
+        until = sends.useful_until(send)
+        ends = f" until {until:%H:%M} UTC" if until else ""
+        key = f"{gms.SEND_FAILED}:eregister_send:{send.id}:waiting"
+        told += await gms.tell(
+            session,
+            gms.SEND_FAILED,
+            recipients,
+            {
+                "what": "observation email, still trying",
+                "detail": (
+                    f"The observation email for station {send.station_id} ({_hour(send)}) "
+                    f"has not reached every address yet. The system keeps trying{ends}, "
+                    "and you will hear again if it is not sent by then."
+                ),
+                "can_retry": False,
+            },
+            link_path="/wxproducts/hourly",
+            entity_type="eregister_send",
+            entity_id=str(send.id),
+            dedupe_key=key,
+            # A notice of its own, so that the last one is not folded into it.
+            group_key=key,
+        )
+    return told
+
+
+def _email_not_sent(send: ERegisterSend) -> str:
+    """What a person has to know to decide about a report nobody received in time."""
+    detail = send.detail or {}
+    missing, total = detail.get("not_sent"), send.recipients
+    some = f" to {missing} of {total} addresses" if missing and missing != total else ""
+    # A hand-off that never became a mail has a reason of our own, safe to show.
+    why = f" Reason: {send.last_error}." if detail.get("refused") else ""
+    return (
+        f"The observation email for station {send.station_id} ({_hour(send)}) was NOT "
+        f"sent{some}, and the system has stopped trying.{why} A late report still has "
+        "value for the climate record, so please decide whether to send it. To send it, "
+        "open that hour in the register and choose Email observation."
+        + (" It then goes to every address again." if some else "")
+    )
+
+
 async def send_failed(session: AsyncSession, now: datetime | None = None) -> int:
     """WIS2 publications and observation emails that gave up.
 
@@ -191,7 +274,7 @@ async def send_failed(session: AsyncSession, now: datetime | None = None) -> int
     """
     moment = gms_sweeps.utc_moment(now)
     since = gms_sweeps.naive_utc(moment - LOOKBACK)
-    sends = (
+    failed = (
         await session.scalars(
             select(ERegisterSend)
             .where(
@@ -203,24 +286,30 @@ async def send_failed(session: AsyncSession, now: datetime | None = None) -> int
             .limit(gms_sweeps.MAX_ROWS)
         )
     ).all()
-    if not sends:
+    if not failed:
         return 0
     recipients = await gms.duty_or_holders(session, gms.SENDER_PERMISSIONS, now=moment)
     told = 0
-    for send in sends:
-        what = "WIS2 publication" if send.target == "wis2" else "observation email"
+    for send in failed:
+        email = send.target == TARGET_EMAIL
+        what = "observation email" if email else "WIS2 publication"
+        key = f"{gms.SEND_FAILED}:eregister_send:{send.id}"
         told += await gms.tell(
             session,
             gms.SEND_FAILED,
             recipients,
             {
                 "what": what,
-                "detail": f"The {what} for station {send.station_id} ({gms_sweeps.hour_text(send.observed_at.replace(tzinfo=UTC))}) failed after {send.attempts} attempts.",
+                "detail": _email_not_sent(send)
+                if email
+                else f"The {what} for station {send.station_id} ({_hour(send)}) failed after {send.attempts} attempts.",
+                "can_retry": not email,
             },
             link_path="/wxproducts/hourly",
             entity_type="eregister_send",
             entity_id=str(send.id),
-            dedupe_key=f"{gms.SEND_FAILED}:eregister_send:{send.id}",
+            dedupe_key=key,
+            group_key=key if email else None,
         )
     return told
 
@@ -232,7 +321,11 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
     from src.eregister import database as register_database
 
     total = await gms_sweeps.run_steps(
-        session, {"send_failed": lambda: send_failed(session, now)}
+        session,
+        {
+            "observation_email_waiting": lambda: observation_email_waiting(session),
+            "send_failed": lambda: send_failed(session, now),
+        },
     )
     register = register_database.create_session()
     if register is None:

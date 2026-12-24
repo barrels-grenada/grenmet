@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-404 variables.
+405 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -156,6 +156,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `EONET_STALE_AFTER_HOURS` | api: environmental | no | no | `8` |
 | `EREGISTER_DATABASE_URL` | api: eregister | yes | no | hidden (secret) |
 | `EREGISTER_DB_NAME` | api: eregister/migrations/env | no | no | `"eregister"` |
+| `EREGISTER_OBS_EMAIL_USEFUL_MINUTES` | api: eregister | no | no | `60` |
 | `EREGISTER_OBS_RECIPIENTS` | api: eregister | no | no | `""` |
 | `EREGISTER_SEND_REQUIRE_ACCEPTED` | api: eregister | no | no | `true` |
 | `EVENTS_APP_URL` | api: auth; web: account, auth | no | no | api auth: `"http://localhost:3009"`; web account, web auth: unset |

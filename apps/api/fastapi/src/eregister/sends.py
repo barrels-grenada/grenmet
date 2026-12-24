@@ -8,9 +8,9 @@ Requests only queue work: email rows go to the notifications outbox
 import html
 import logging
 from collections.abc import Collection, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import and_, bindparam, func, or_, select, text
@@ -18,6 +18,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients as mail_recipients
 from src.audit import service as audit_service
 from src.auth.models import User
 from src.config import settings
@@ -419,6 +420,73 @@ async def _require_unchanged(
         )
 
 
+_MAIL_KEY = "eregister-mail:"
+REPLACED_MAIL = "Replaced by another report of the same hour before it was sent"
+
+
+def mail_key(send_id: UUID, mail_id: UUID) -> str:
+    return f"{_MAIL_KEY}{send_id}:{mail_id}"
+
+
+async def replaced_reason(session: AsyncSession, key: str) -> str | None:
+    """Why the mail with this key must not go out any more, or None. Asked right before
+    every try (``mail_check.py``)."""
+    if not key.startswith(_MAIL_KEY):
+        return None
+    send_id, _, mail_id = key.removeprefix(_MAIL_KEY).partition(":")
+    detail = await session.scalar(
+        select(ERegisterSend.detail).where(ERegisterSend.id == UUID(send_id))
+    )
+    replaced = (detail or {}).get("replaced_email_ids", [])
+    return REPLACED_MAIL if mail_id in replaced else None
+
+
+async def _replace_waiting_emails(
+    session: AsyncSession, log: ERegisterSend, mails: Sequence[OutboundEmail]
+) -> None:
+    """Stop the emails of other reports of this hour that still wait, because the
+    accepted report in ``log`` takes their place.
+
+    The note is written in the transaction that queues ``log``, so the old report only
+    stops when the new one is on its way. It stops only for an address that the new one
+    goes to. A mail being sent at this moment goes out; when that try fails, the note
+    stops the next one. The caller holds the lock of the hour.
+    """
+    going_to = {mail.to_email for mail in mails if mail_transitions.is_waiting(mail)}
+    if not going_to:
+        return
+    older = await session.scalars(
+        select(ERegisterSend)
+        .where(
+            ERegisterSend.station_id == log.station_id,
+            ERegisterSend.observed_at == log.observed_at,
+            ERegisterSend.target == TARGET_EMAIL,
+            ERegisterSend.status == STATUS_QUEUED,
+            ERegisterSend.id != log.id,
+        )
+        .order_by(ERegisterSend.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    report = log.detail["report"]
+    for row in older.all():
+        detail = row.detail or {}
+        same = row.observation_id == log.observation_id
+        if same and detail.get("report", report) == report:
+            continue  # a repeat of this report
+        waiting = await session.scalars(
+            select(OutboundEmail.id).where(
+                OutboundEmail.id.in_([UUID(i) for i in detail.get("email_ids", [])]),
+                OutboundEmail.to_email.in_(going_to),
+                mail_transitions.waiting(OutboundEmail),
+            )
+        )
+        stopped = {str(mail_id) for mail_id in waiting}
+        stopped.update(detail.get("replaced_email_ids", []))
+        if stopped:
+            row.detail = {**detail, "replaced_email_ids": sorted(stopped)}
+
+
 async def queue_email(
     *,
     session: AsyncSession,
@@ -447,6 +515,10 @@ async def queue_email(
     report = encode.synop_tac(item.workbook)
     indicator = await email_indicator(session, item, observation_id, report)
     subject, body = email_content(item, report, indicator)
+    log_id = uuid4()
+    useful_until = utc_now() + timedelta(
+        minutes=eregister_settings.OBS_EMAIL_USEFUL_MINUTES
+    )
     outbox: list[OutboundEmail] = [
         notification_service.enqueue_email(
             session=session,
@@ -455,11 +527,15 @@ async def queue_email(
             subject=subject,
             transactional=True,
             html=body,
+            useless_after=useful_until,
         )
         for address in recipients
     ]
+    for mail in outbox:
+        mail.dedupe_key = mail_key(log_id, mail.id)
     await session.flush()
     log = ERegisterSend(
+        id=log_id,
         observation_id=observation_id,
         station_id=item.station_id,
         observed_at=item.observed_at.astimezone(UTC).replace(tzinfo=None),
@@ -471,10 +547,13 @@ async def queue_email(
             "correction": indicator is not None,
             "correction_indicator": indicator,
             "report": report,
+            "useful_until": useful_until.isoformat(),
         },
         created_by=user.id,
     )
     session.add(log)
+    if item.row["state"] in SENDABLE_ACCEPTED_STATES:
+        await _replace_waiting_emails(session, log, outbox)
     await session.commit()
     await session.refresh(log)
     return _to_read(log)
@@ -875,7 +954,7 @@ async def retire_for_switch_off(
     for row in rows:
         if row.target == TARGET_EMAIL:
             # Mail that already left is sent, not refused: settle first.
-            await _settle_email(session, row)
+            await settle_email(session, row)
             if row.status != STATUS_QUEUED:
                 continue
             await _skip_undelivered_mail(session, row)
@@ -987,7 +1066,7 @@ async def list_sends(
     changed = False
     for log in logs:
         if log.target == TARGET_EMAIL and log.status == STATUS_QUEUED:
-            changed |= await _settle_email(session, log)
+            changed |= await settle_email(session, log)
     if changed:
         await session.commit()
     return [_to_read(log) for log in logs]
@@ -996,8 +1075,24 @@ async def list_sends(
 EXPIRED_RECORD = "Delivery record expired before this send was checked"
 
 
-async def _settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
-    """Mirror the outbox: sent when every mail left, failed when one gave up."""
+OUT_OF_TIME = "Not sent within the time it was useful"
+#: A try that began in time may end a little later.
+_LAST_TRY = timedelta(minutes=5)
+
+
+def useful_until(log: ERegisterSend) -> datetime | None:
+    """When the outbox stops trying this email; None on rows from before this time."""
+    value = (log.detail or {}).get("useful_until")
+    return datetime.fromisoformat(value) if value else None
+
+
+async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
+    """Mirror the outbox: sent when every mail left, failed when one gave up.
+
+    A mail that is still in the queue after its useful time counts as given up: the
+    outbox will not send it, and staff must not wait for its next turn to hear so. When
+    every missing mail was stopped by design (its report was replaced, or this is a test
+    environment) the row is marked as such, and duty staff are not told."""
     ids = [UUID(value) for value in log.detail.get("email_ids", [])]
     if not ids:
         return False
@@ -1015,7 +1110,9 @@ async def _settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
             or mail.attempts < max_attempts
         )
     ]
-    if waiting:
+    until = useful_until(log)
+    out_of_time = until is not None and utc_now() > until + _LAST_TRY
+    if waiting and not out_of_time:
         return False
     if len(mails) < len(set(ids)):
         # The retention purge deletes final delivery-log rows after 90 days (#1629),
@@ -1027,7 +1124,21 @@ async def _settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
     gave_up = [mail for mail in mails if mail.status != OutboundEmailStatus.SENT.value]
     if gave_up:
         log.status = STATUS_FAILED
-        log.last_error = (gave_up[0].last_error or "Email delivery failed")[:1000]
+        replaced = (log.detail or {}).get("replaced_email_ids", [])
+        missing = [
+            mail
+            for mail in gave_up
+            if str(mail.id) not in replaced and mail.last_error != mail_recipients.HELD
+        ]
+        if missing:
+            reason = OUT_OF_TIME if missing[0] in waiting else missing[0].last_error
+            log.last_error = (reason or "Email delivery failed")[:1000]
+            log.detail = {**log.detail, "not_sent": len(missing)}
+        else:
+            stopped = str(gave_up[0].id) in replaced
+            log.last_error = REPLACED_MAIL if stopped else mail_recipients.HELD
+            log.refused_by_policy = True
+            log.detail = {**log.detail, "refused": True, "policy": True}
         return True
     log.status = STATUS_SENT
     log.sent_at = max(mail.sent_at or utc_now() for mail in mails)

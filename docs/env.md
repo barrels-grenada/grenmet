@@ -1240,7 +1240,7 @@ Configure `WXWATCH_DATABASE_URL` in the FastAPI environment with access to the s
 
 ### eRegister send actions
 
-`EREGISTER_OBS_RECIPIENTS` is a comma-separated list of addresses that receive "Email observation" (one outbox email each, sent by the worker). Unset: the action answers 409 "No recipients configured". `EREGISTER_SEND_REQUIRE_ACCEPTED` (default `true`) requires QC state `accepted` for email too; set `false` to let email go out for any validated, non-rejected observation (internal use, marked provisional). WIS2 publication always requires `accepted`, whatever this says.
+`EREGISTER_OBS_RECIPIENTS` is a comma-separated list of addresses that receive "Email observation" (one outbox email each, sent by the worker). Unset: the action answers 409 "No recipients configured". `EREGISTER_SEND_REQUIRE_ACCEPTED` (default `true`) requires QC state `accepted` for email too; set `false` to let email go out for any validated, non-rejected observation (internal use, marked provisional). WIS2 publication always requires `accepted`, whatever this says. `EREGISTER_OBS_EMAIL_USEFUL_MINUTES` (default `60`, 15 to 1440) is how long an observation email is tried, counted from the moment it is queued; the API reads it when it queues the email.
 
 `AWC_CROSSCHECK_ENABLED` (default `true`) turns on the advisory METAR cross-check of the observer's METAR against the Aviation Weather Center data API (`AWC_BASE_URL`, default `https://aviationweather.gov/api/data`, free and keyless; `AWC_TIMEOUT_SECONDS`, `AWC_CACHE_SECONDS`, `AWC_HOURS` tune it). The worker asks once every 30 minutes at :07 and :37 and never retries within a run. A failed fetch is recorded, not alerted. Results are shown only to register staff and never change an observation.
 

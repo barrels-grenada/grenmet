@@ -3369,12 +3369,12 @@ async def test_send_whose_mail_record_expired_settles_as_unknown(db_async) -> No
         )
 
     for row in (log(_uuid.uuid4()), log(sent.id, _uuid.uuid4())):
-        assert await _sends._settle_email(db_async, row) is True
+        assert await _sends.settle_email(db_async, row) is True
         assert row.status == _sends.STATUS_FAILED
         assert row.last_error == _sends.EXPIRED_RECORD
 
     whole = log(sent.id)
-    assert await _sends._settle_email(db_async, whole) is True
+    assert await _sends.settle_email(db_async, whole) is True
     assert whole.status == _sends.STATUS_SENT
     await db_async.rollback()
 

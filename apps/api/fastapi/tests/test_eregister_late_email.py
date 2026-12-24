@@ -1,0 +1,381 @@
+"""An observation email that does not get through, and one whose report was replaced.
+
+The email is useful for one hour. Duty staff hear after about 15 minutes of failed tries,
+and again when it was not sent. A correction stops the waiting email of the report it
+replaces, and never so that an address gets neither.
+"""
+
+from datetime import datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+import httpx
+import pytest
+from resend.exceptions import ResendError
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import email as email_module
+from src import outbox
+from src import recipients as mail_recipients
+from src.auth.models import RoleAssignmentScope, User
+from src.database import async_session_factory
+from src.email_config import email_settings
+from src.eregister import gms_sweeps, sends
+from src.eregister.models import TARGET_EMAIL, ERegisterSend
+from src.notifications import gms, usefulness
+from src.notifications import service as notification_service
+from src.notifications.models import Notification, OutboundEmail
+from src.outbox import Outbox
+from src.utils.datetime import utc_now
+from tests import test_eregister_send as send_tests
+from tests.factories import assign_role, make_role_with_permission, make_user
+from tests.test_eregister_correction_sent import _accept, _replace
+
+send_client = send_tests.send_client
+recipients = send_tests.recipients
+
+Client = tuple[httpx.AsyncClient, User]
+pytestmark = pytest.mark.usefixtures("production_delivery", "recipients")
+TOPICS = [notification_service.EMAIL_DELIVER]
+
+
+class Provider:
+    """Takes mail, or is down."""
+
+    def __init__(self) -> None:
+        self.down = True
+        self.got: list[tuple[str, str]] = []
+
+    def __call__(self, **mail: Any) -> None:
+        if self.down:
+            raise ResendError(500, "HttpClientError", "timed out", "")
+        self.got.append((mail["email_to"], mail["subject"].split()[0]))
+
+
+@pytest.fixture
+def provider(monkeypatch: pytest.MonkeyPatch) -> Provider:
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.com")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    taker = Provider()
+    monkeypatch.setattr(email_module, "send_email", taker)
+    return taker
+
+
+@pytest.fixture
+async def duty(db_async: AsyncSession) -> User:
+    role, _ = await make_role_with_permission(db_async, "eregister.send")
+    user = await make_user(db_async)
+    await assign_role(db_async, user=user, role=role, scope=RoleAssignmentScope.ALL)
+    await db_async.commit()
+    return user
+
+
+async def _emailed(client: httpx.AsyncClient, db: AsyncSession) -> ERegisterSend:
+    observation = await send_tests.save(client, accepted=True)
+    answer = await client.post(send_tests.qc_url(observation, "email"))
+    assert answer.status_code == 202, answer.text
+    return await _log(db, observation)
+
+
+async def _log(db: AsyncSession, observation: str) -> ERegisterSend:
+    row = await db.scalar(
+        select(ERegisterSend)
+        .where(
+            ERegisterSend.observation_id == UUID(observation),
+            ERegisterSend.target == TARGET_EMAIL,
+        )
+        .execution_options(populate_existing=True)
+    )
+    assert row is not None
+    return row
+
+
+async def _mails(db: AsyncSession, log: ERegisterSend) -> list[OutboundEmail]:
+    ids = [UUID(value) for value in log.detail["email_ids"]]
+    rows = await db.scalars(
+        select(OutboundEmail)
+        .where(OutboundEmail.id.in_(ids))
+        .order_by(OutboundEmail.to_email)
+        .execution_options(populate_existing=True)
+    )
+    return list(rows)
+
+
+async def _age(db: AsyncSession, log: ERegisterSend, minutes: int) -> None:
+    """The email was queued so many minutes ago."""
+    await db.refresh(log)
+    queued = utc_now() - timedelta(minutes=minutes)
+    until = queued + timedelta(hours=1)
+    log.created_at = queued
+    log.detail = {**log.detail, "useful_until": until.isoformat()}
+    for message in await db.scalars(
+        select(Outbox)
+        .where(Outbox.dedupe_key.in_(log.detail["email_ids"]))
+        .execution_options(populate_existing=True)
+    ):
+        message.payload = {**message.payload, **usefulness.entry(until)}
+    await db.commit()
+
+
+async def _sweep() -> None:
+    """As the worker does it, in a session of its own."""
+    async with async_session_factory() as session:
+        await gms_sweeps.observation_email_waiting(session)
+        await session.commit()
+        await gms_sweeps.send_failed(session)
+        await session.commit()
+
+
+async def _told(db: AsyncSession, user: User) -> list[tuple[str, str]]:
+    rows = await db.scalars(
+        select(Notification)
+        .where(
+            Notification.recipient_user_id == user.id,
+            Notification.event_key == gms.SEND_FAILED,
+        )
+        .order_by(Notification.created_at)
+    )
+    return [(row.title, row.body) for row in rows]
+
+
+async def _drain(now: datetime | None = None) -> None:
+    moment = now or utc_now() + timedelta(seconds=1)
+    async with async_session_factory() as session:
+        await outbox.drain(session, now=moment, only_topics=TOPICS)
+
+
+async def test_an_observation_email_is_useful_for_the_time_of_the_setting(
+    send_client: Client, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sends.eregister_settings, "OBS_EMAIL_USEFUL_MINUTES", 90)
+    log = await _emailed(send_client[0], db_async)
+
+    messages = await db_async.scalars(
+        select(Outbox).where(Outbox.dedupe_key.in_(log.detail["email_ids"]))
+    )
+    limits = {usefulness.from_payload(message.payload) for message in messages}
+    assert limits == {sends.useful_until(log)}
+    [limit] = limits
+    assert limit is not None
+    assert timedelta(minutes=89) < limit - utc_now() <= timedelta(minutes=90)
+
+
+async def test_duty_hears_while_the_tries_go_on_and_again_when_not_sent(
+    send_client: Client, db_async: AsyncSession, provider: Provider, duty: User
+) -> None:
+    log = await _emailed(send_client[0], db_async)
+    await _drain()
+    await _age(db_async, log, 14)
+    await _sweep()
+    assert await _told(db_async, duty) == []
+
+    await _age(db_async, log, 16)
+    for _ in range(2):  # the second run says nothing new
+        await _sweep()
+        [(title, body)] = await _told(db_async, duty)
+    assert title == "Send failed: observation email, still trying"
+    until = sends.useful_until(log)
+    assert until is not None
+    assert f"keeps trying until {until:%H:%M} UTC" in body
+    assert "retry" not in body
+    assert (await _log(db_async, str(log.observation_id))).status == "queued"
+
+    # The hour is over, and the outbox has not come round to these mails since.
+    await _age(db_async, log, 66)
+    for _ in range(2):
+        await _sweep()
+        [_, (title, body)] = await _told(db_async, duty)
+    assert title == "Send failed: observation email"
+    assert "was NOT sent, and the system has stopped trying." in body
+    assert "climate record" in body
+    assert "choose Email observation" in body
+
+    # And it stays so: a provider that is back gets nothing.
+    provider.down = False
+    await _drain(utc_now() + timedelta(hours=5))
+    assert provider.got == []
+
+
+async def test_an_email_that_got_through_is_not_reported(
+    send_client: Client, db_async: AsyncSession, provider: Provider, duty: User
+) -> None:
+    provider.down = False
+    log = await _emailed(send_client[0], db_async)
+    await _drain()
+    await _age(db_async, log, 66)
+
+    await _sweep()
+
+    assert (await _log(db_async, str(log.observation_id))).status == "sent"
+    assert await _told(db_async, duty) == []
+
+
+async def test_the_notice_counts_the_addresses_that_got_nothing(
+    send_client: Client, db_async: AsyncSession, duty: User
+) -> None:
+    log = await _emailed(send_client[0], db_async)
+    first, second = await _mails(db_async, log)
+    first.status, first.sent_at = "sent", utc_now()
+    second.status, second.last_error = "failed", "Delivery failed: ValidationError"
+    await db_async.commit()
+
+    await _sweep()
+
+    [(_, body)] = await _told(db_async, duty)
+    assert "was NOT sent to 1 of 2 addresses" in body
+    assert "It then goes to every address again." in body
+    assert "@" not in body
+
+
+async def test_an_email_a_test_environment_holds_is_no_fault(
+    send_client: Client, db_async: AsyncSession, duty: User
+) -> None:
+    log = await _emailed(send_client[0], db_async)
+    for mail in await _mails(db_async, log):
+        mail.status, mail.last_error = "skipped", mail_recipients.HELD
+    await db_async.commit()
+
+    await _sweep()
+
+    row = await _log(db_async, str(log.observation_id))
+    assert (row.status, row.refused_by_policy) == ("failed", True)
+    assert row.last_error == mail_recipients.HELD
+    assert await _told(db_async, duty) == []
+
+
+# ── A correction and the waiting email of the report it replaces ──────────────
+
+
+async def _original_and_correction(client: httpx.AsyncClient) -> tuple[str, str]:
+    """Both approved, the original's email still waiting after a failed try."""
+    original = await send_tests.save(client)
+    await _accept(client, original)
+    await _drain()
+    correction = await _replace(client, original, "0290")
+    return original, correction
+
+
+async def test_a_correction_stops_the_waiting_original(
+    send_client: Client, db_async: AsyncSession, provider: Provider, duty: User
+) -> None:
+    client, _ = send_client
+    original, correction = await _original_and_correction(client)
+    # Not approved yet: the original is still the report of this hour.
+    assert "replaced_email_ids" not in (await _log(db_async, original)).detail
+
+    await _accept(client, correction)
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+
+    assert sorted(provider.got) == [("a@gms.test", "COR"), ("b@gms.test", "COR")]
+    old = await _log(db_async, original)
+    assert {mail.status for mail in await _mails(db_async, old)} == {"skipped"}
+    await _age(db_async, old, 66)
+    await _sweep()
+    old = await _log(db_async, original)
+    assert (old.status, old.last_error) == ("failed", sends.REPLACED_MAIL)
+    assert old.refused_by_policy
+    # WIS2 is not configured in this test, and that is told as always.
+    assert {title for title, _ in await _told(db_async, duty)} == {
+        "Send failed: WIS2 publication"
+    }
+
+
+async def test_a_correction_that_is_not_queued_leaves_the_original_waiting(
+    send_client: Client,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    _, correction = await _original_and_correction(client)
+    replace_waiting = sends._replace_waiting_emails
+
+    async def breaks(*args: Any) -> None:
+        await replace_waiting(*args)
+        raise sends.AppException("stopped before the commit", 409)
+
+    monkeypatch.setattr(sends, "_replace_waiting_emails", breaks)
+    await _accept(client, correction)
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+
+    assert sorted(provider.got) == [("a@gms.test", "SYNOP"), ("b@gms.test", "SYNOP")]
+
+
+async def test_an_address_the_correction_does_not_go_to_keeps_the_original(
+    send_client: Client,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    _, correction = await _original_and_correction(client)
+    monkeypatch.setattr(sends.eregister_settings, "OBS_RECIPIENTS", "a@gms.test")
+    await _accept(client, correction)
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+
+    assert sorted(provider.got) == [("a@gms.test", "COR"), ("b@gms.test", "SYNOP")]
+
+
+@pytest.mark.parametrize(
+    ("arrives", "expected"), [(True, ["SYNOP", "COR"]), (False, ["COR"])]
+)
+async def test_an_original_being_sent_goes_out_and_a_failed_try_is_its_last(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+    arrives: bool,
+    expected: list[str],
+) -> None:
+    """The correction is approved during the call to the provider. That email may arrive;
+    when it does not, it is not tried again."""
+    client, _ = send_client
+    original = await send_tests.save(client)
+    await _accept(client, original)
+    old = await _log(db_async, original)
+    correction = await _replace(client, original, "0290")
+    monkeypatch.setattr(sends.eregister_settings, "OBS_RECIPIENTS", "a@gms.test")
+    await db_async.execute(  # the second mail is of the same report, still waiting
+        update(OutboundEmail)
+        .where(OutboundEmail.id.in_([UUID(i) for i in old.detail["email_ids"]]))
+        .values(to_email="a@gms.test")
+    )
+    await db_async.commit()
+    run_send = email_module.run_send
+    tries: list[str] = []
+
+    async def during_the_send(sender: Any, **mail: Any) -> None:
+        tries.append(mail["subject"].split()[0])
+        if len(tries) == 1:
+            await _accept(client, correction)
+        provider.down = not arrives
+        await run_send(sender, **mail)
+
+    monkeypatch.setattr(email_module, "run_send", during_the_send)
+    await _drain()  # the correction is queued after this run chose its mail
+    # The first was on its way and got its try. The other was stopped before its own.
+    assert tries == ["SYNOP"]
+
+    arrives = True
+    await _drain(utc_now() + timedelta(minutes=30))
+    assert provider.got == [("a@gms.test", label) for label in expected]
+
+
+async def test_a_check_that_fails_sends_the_email(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _emailed(send_client[0], db_async)
+
+    async def broken(*_args: Any) -> str | None:
+        raise RuntimeError
+
+    monkeypatch.setattr(sends, "replaced_reason", broken)
+    provider.down = False
+    await _drain()
+    assert len(provider.got) == 2

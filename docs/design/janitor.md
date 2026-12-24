@@ -72,5 +72,6 @@ with the reason, and an offline banner ("No connection") above the screen.
 The session token and the not-secret fresh-sign-in flag in `localStorage`
 (ADR-0086), the install hint's record (`pwa-kit.install.janitor`), the waiting
 work queue and the queued clock-in punches (per person, no token). A
-press deletes only the work it has counted on the screen. `sessionStorage` holds the sign-in attempt for the round trip only.
+press deletes only the work it has counted on the screen. Work that waited 12 hours is
+deleted when the app is opened, and its owner reads what was not sent until they press OK. `sessionStorage` holds the sign-in attempt for the round trip only.
 Waiting photos are blobs in IndexedDB. `apps/pwa/janitor/AGENTS.md` lists every key.

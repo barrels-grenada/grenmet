@@ -60,7 +60,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
     scan's key to learn its id. A waiting scan shows on the shift its own time picks (`areaOfLabel`, the
     server's rule; none when no shift was on). A new scan queues behind waiting work of its area (`visitWaitsAt`). An answer about one visit goes into the day before the list is asked again (`withVisit`). Only work sent from the queue carries `scannedAt`; sent at once, the server's clock counts. Calls run only as the
     person who made the work (the kit's `callerFor` and `ownedSender`). A refusal stays until "Dismiss". Expiry 12 h pending, 24 h
-    refused, for anyone's work, when the app is opened (`purgeExpiredWork`); Me warns before sign-out deletes waiting work. **Coupling (#3590):** the API sweeps
+    refused, for anyone's work, when the app is opened (`purgeExpiredWork`; its owner is told, `DroppedWork`); Me warns before sign-out deletes waiting work. **Coupling (#3590):** the API sweeps
     unattached photos older than 24 h; never raise the 12 h without the sweep age. One tab per person.
   - **Another person signed in** in a second window (`replaced-screen.tsx`, `onReplaced`): the first person's screens close at
     the next renewal. "Go on" deletes the work of everybody else; signing the new one out deletes theirs. Each says how much.

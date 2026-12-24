@@ -46,6 +46,8 @@ const TICKET = {
 const RE_FIRSTS =
   /Test Cleaner|Report \d|Washroom 1|waiting to send|not accepted|Dismiss/u;
 const RE_NOBODY_OUT = /Nobody was signed out/u;
+const RE_SAVED = /is saved as done/u;
+const RE_WAITS = /waiting to send/u;
 const RE_OPEN = /Washroom 1/u;
 const RE_REPORT = /Report a problem/u;
 const RE_SPILL = /Spill/u;
@@ -101,6 +103,100 @@ afterEach(() => {
   window.sessionStorage.clear();
   window.localStorage.clear();
   window.history.replaceState(null, "", "/");
+});
+
+describe("work that waited too long", () => {
+  const KEPT = `janitor.work.${FIRST.user.id}`;
+  const HOUR = 3_600_000;
+  const visit = {
+    areaCode: "a7",
+    areaId: 7,
+    areaName: "Washroom 1",
+    completedAt: null,
+    id: "66666666-2222-4333-8444-555555555555",
+    shiftAssignmentId: "44444444-2222-4333-8444-555555555555",
+    startedAt: new Date().toISOString(),
+  };
+  const job = (ownerId: string, areaName: string, hoursAgo: number) => ({
+    key: areaName,
+    kind: "complete",
+    ownerId,
+    payload: { areaName, type: "complete", visitId: visit.id },
+    status: "pending",
+    storedAt: new Date(Date.now() - hoursAgo * HOUR).toISOString(),
+  });
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** Marks the area done without signal; the app is then on screen. */
+  async function saveWithoutSignal() {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    routes({ "GET /api/v1/janitorial/me/visits": () => json(200, [visit]) });
+    render(<JanitorApp />);
+    fireEvent.click(await screen.findByRole("button", { name: RE_OPEN }));
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "Done here" }));
+    await screen.findByText(RE_SAVED);
+    expect(screen.getByText(RE_WAITS)).toBeInTheDocument();
+  }
+
+  function expectTold() {
+    expect(screen.getByText("Not sent")).toBeInTheDocument();
+    expect(screen.getByText("Washroom 1 marked done")).toBeInTheDocument();
+    expect(screen.queryByText(RE_SAVED)).toBeNull();
+    expect(screen.queryByText(RE_WAITS)).toBeNull();
+    expect(window.localStorage.getItem(KEPT) ?? "[]").toBe("[]");
+  }
+
+  it("says what was dropped and not sent when the app is shown again", async () => {
+    await saveWithoutSignal();
+    vi.setSystemTime(Date.now() + 13 * HOUR);
+    fireEvent(document, new Event("visibilitychange"));
+    expectTold();
+    // It stays on every tab until the person has read it.
+    fireEvent.click(screen.getByRole("button", { name: "Reports" }));
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    expect(screen.queryByText("Not sent")).toBeNull();
+  });
+
+  it("says so too when the signal returns to an app that stayed open", async () => {
+    await saveWithoutSignal();
+    vi.setSystemTime(Date.now() + 13 * HOUR);
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    fireEvent(window, new Event("online"));
+    await screen.findByText("Not sent");
+    expectTold();
+  });
+
+  it("keeps the line of work that still waits", async () => {
+    await saveWithoutSignal();
+    vi.setSystemTime(Date.now() + 11 * HOUR);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.queryByText("Not sent")).toBeNull();
+    expect(screen.getByText(RE_SAVED)).toBeInTheDocument();
+    expect(screen.getByText(RE_WAITS)).toBeInTheDocument();
+  });
+
+  it("tells a new start only of the work of the person who opens it", async () => {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    window.localStorage.setItem(
+      KEPT,
+      JSON.stringify([job(FIRST.user.id, "Washroom 1", 13)])
+    );
+    window.localStorage.setItem(
+      `janitor.work.${SECOND_ID}`,
+      JSON.stringify([job(SECOND_ID, "Lobby", 13)])
+    );
+    routes();
+    render(<JanitorApp />);
+    await screen.findByText("Not sent");
+    expectTold();
+    expect(document.body).not.toHaveTextContent("Lobby");
+  });
 });
 
 describe("a second sign-in on a shared phone", () => {

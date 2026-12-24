@@ -318,21 +318,44 @@ export class VanSession {
       if (!isUnauthorised(error)) {
         throw error;
       }
-      await this.refresh(used);
-      if (epoch !== this.epoch) {
-        throw sessionEnded();
-      }
-      this.prepare();
       try {
-        return await run();
+        return await this.again(run, epoch, used);
       } catch (retryError) {
-        if (isUnauthorised(retryError)) {
+        if (!isUnauthorised(retryError)) {
+          throw retryError;
+        }
+        const stored = this.readStoredToken();
+        if (stored === null || stored === this.known) {
           this.end(epoch, this.known);
           throw sessionEnded();
         }
-        throw retryError;
+      }
+      // Another sign-in on this phone ended that access token. Renewing says whose it
+      // is: the same person goes on, and for somebody else the screen names them.
+      try {
+        return await this.again(run, epoch, this.access?.token ?? null);
+      } catch (lastError) {
+        if (isUnauthorised(lastError)) {
+          this.end(epoch, this.known);
+          throw sessionEnded();
+        }
+        throw lastError;
       }
     }
+  }
+
+  /** Runs a refused call once more after a renewal, for the same person only. */
+  private async again<T>(
+    run: () => Promise<T>,
+    epoch: number,
+    used: string | null
+  ): Promise<T> {
+    await this.refresh(used);
+    if (epoch !== this.epoch) {
+      throw sessionEnded();
+    }
+    this.prepare();
+    return await run();
   }
 
   /**

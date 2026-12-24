@@ -61,6 +61,8 @@ export interface WorkOutboxOptions<P> {
   isOnline?: () => boolean;
   newKey?: () => string;
   now?: () => Date;
+  /** Told of jobs dropped for their age, as they go, so the host can say so. */
+  onExpired?: (jobs: readonly WorkJob<P>[]) => void;
   /** The signed-in person's opaque server user id. Make a new outbox for each sign-in. */
   ownerId: string;
   /** Sends one job. A throw counts as `retry`. */
@@ -89,6 +91,8 @@ export interface WorkOutbox<P> {
   isClosed: () => boolean;
   /** The jobs as of the last change this outbox made, for a screen. */
   list: () => WorkJob<P>[];
+  /** Drops what has expired and reads the store again, without sending. */
+  refresh: () => void;
   /** Replays on the `online` event. Returns the stop function. */
   start: (
     target?: Pick<Window, "addEventListener" | "removeEventListener">
@@ -240,9 +244,18 @@ export function createWorkOutbox<P>(
 
   let jobs = fresh();
 
+  const tooOld = () =>
+    options.store
+      .load()
+      .filter((job) => job.ownerId === ownerId && expired(job));
+
   function commit(change: (current: WorkJob<P>[]) => WorkJob<P>[]): void {
+    const dropped = tooOld();
     jobs = change(fresh());
     options.store.save(jobs);
+    if (dropped.length > 0) {
+      options.onExpired?.(dropped);
+    }
     for (const listener of listeners) {
       listener();
     }
@@ -288,7 +301,7 @@ export function createWorkOutbox<P>(
   async function run(): Promise<boolean> {
     let progressed = false;
     const current = fresh();
-    if (current.length !== jobs.length) {
+    if (current.length !== jobs.length || tooOld().length > 0) {
       // Expired jobs are gone from the screen as well as from the queue.
       commit((cur) => cur);
     }
@@ -356,6 +369,11 @@ export function createWorkOutbox<P>(
       );
     },
     isClosed: () => closed,
+    refresh() {
+      if (!closed && (tooOld().length > 0 || fresh().length !== jobs.length)) {
+        commit((cur) => cur);
+      }
+    },
     clear() {
       close();
       commit(() => []);

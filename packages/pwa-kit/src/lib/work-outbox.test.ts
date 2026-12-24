@@ -416,6 +416,36 @@ describe("web storage store", () => {
   });
 });
 
+describe("work outbox with jobs past their life", () => {
+  it("names each dropped job once, on a refresh", async () => {
+    let now = new Date("2026-12-10T06:00:00Z");
+    const dropped = vi.fn();
+    const store = memoryStore();
+    const outbox = createWorkOutbox<Payload>({
+      isOnline: () => false,
+      now: () => now,
+      onExpired: dropped,
+      ownerId: "user-1",
+      send: async () => ({ outcome: "sent" }),
+      store,
+    });
+    const listener = vi.fn();
+    outbox.subscribe(listener);
+    await outbox.enqueue("visit", { step: 0 }, "old");
+    listener.mockClear();
+    outbox.refresh();
+    expect(listener).not.toHaveBeenCalled();
+    now = new Date("2026-12-10T19:00:00Z");
+    outbox.refresh();
+    outbox.refresh();
+    expect(dropped).toHaveBeenCalledTimes(1);
+    expect(dropped.mock.calls[0]?.[0]).toMatchObject([{ key: "old" }]);
+    expect(outbox.list()).toEqual([]);
+    expect(store.saved()).toEqual([]);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("isWorkJobExpired", () => {
   it("expires pending jobs after 12 hours and refused ones after 24", () => {
     const stored = "2026-12-11T00:00:00Z";

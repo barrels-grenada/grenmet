@@ -601,4 +601,36 @@ describe("ShopSession after another person signed in", () => {
     expect(sure).not.toHaveBeenCalled();
     expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
   });
+
+  it("names the new person when they take over while two calls are under way", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(
+      parseLogin(loginBody({ accessToken: "access-1", sessionToken: "s-1" }))
+    );
+    const told: unknown[] = [];
+    session.onEnded((...what) => told.push(what));
+    const answers = [
+      loginBody({ accessToken: "access-2", sessionToken: "s-2" }),
+      theirs("s-other-2"),
+    ];
+    routeFetch({ [REFRESH]: () => json(200, answers.shift()) });
+    const run = vi.fn(async () => {
+      // Two calls at once: the other one renews first. Then somebody takes over,
+      // which ends both access tokens.
+      if (run.mock.calls.length === 1) {
+        await session.refresh("access-1");
+        storage.setItem(SESSION_STORAGE_KEY, "s-other");
+      }
+      throw Object.assign(new Error("401"), {
+        data: {},
+        name: "ResponseError",
+        response: new Response(null, { status: 401 }),
+        status: 401,
+      });
+    });
+    await expect(session.call(run)).rejects.toThrow();
+    expect(told).toEqual([["replaced", "second@example.test"]]);
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-other-2");
+  });
 });

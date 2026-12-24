@@ -352,6 +352,8 @@ function ProblemScreen(props: {
  * failed load says so with "Try again" and never shows sample data.
  */
 export function CleanerWork(props: {
+  /** This person's waiting work that got too old and was deleted unsent. */
+  readonly dropped?: readonly WorkJobOf[];
   readonly now?: () => Date;
   /** Told when a screen takes the whole phone, so the tabs can step aside. */
   readonly onWholeScreen?: (whole: boolean) => void;
@@ -443,6 +445,17 @@ export function CleanerWork(props: {
   useEffect(() => {
     onWholeScreen?.(wholeScreen);
   }, [onWholeScreen, wholeScreen]);
+
+  // What a line or an open area says of dropped work ("it sends by itself", "photo
+  // sent") is no longer true.
+  const { dropped } = props;
+  useEffect(() => {
+    if (dropped && dropped.length > 0) {
+      setNotice(null);
+      setOpenArea((open) => open && { ...open, photos: 0 });
+      setPanel((open) => (open.name === "area" ? NO_PANEL : open));
+    }
+  }, [dropped]);
 
   const { areas, data, day, next } = knownDay(load, jobs, now);
 

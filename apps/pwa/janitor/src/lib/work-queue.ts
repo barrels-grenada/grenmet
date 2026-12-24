@@ -606,7 +606,8 @@ const blobOf = (job: WorkJobOf): string | undefined =>
  * Drops the expired jobs of every person from this phone, with their photos, when the
  * app is opened: 12 hours for waiting work, 24 for refused. Nobody else can open or
  * send it, and it must not sit on a shared phone for good. A queue that cannot be read
- * goes at once. Unexpired jobs stay for their owner. `starting` also drops photos
+ * goes at once. Unexpired jobs stay for their owner. Returns the dropped jobs that
+ * still waited, so their owner, and nobody else, can be told. `starting` also drops photos
  * that no job names; not on a return to the app, when one may just be on its way in.
  */
 export function purgeExpiredWork(
@@ -614,9 +615,10 @@ export function purgeExpiredWork(
   storage = localStorageOrNull(),
   photos: PhotoStore = indexedDbPhotos,
   starting = true
-): void {
+): WorkJobOf[] {
+  const dropped: WorkJobOf[] = [];
   if (!storage) {
-    return;
+    return dropped;
   }
   try {
     const keys: string[] = [];
@@ -629,6 +631,13 @@ export function purgeExpiredWork(
     const referenced = new Set<string>();
     for (const key of keys) {
       const text = storage.getItem(key);
+      dropped.push(
+        ...workStore(key.slice(STORAGE_PREFIX.length), storage)
+          .load()
+          .filter(
+            (job) => job.status === "pending" && isWorkJobExpired(job, now)
+          )
+      );
       const kept = unexpired(text, now) ?? [];
       const blobs = kept.flatMap((job) => blobOf(job) ?? []);
       for (const id of blobs) {
@@ -650,6 +659,17 @@ export function purgeExpiredWork(
     }
   } catch {
     // A phone that refuses storage has nothing stored to drop.
+  }
+  return dropped;
+}
+
+/** Deletes the photos of jobs that are gone. */
+export function forgetPhotos(
+  jobs: readonly WorkJobOf[],
+  photos: PhotoStore = indexedDbPhotos
+): void {
+  for (const id of jobs.flatMap((job) => blobOf(job) ?? [])) {
+    void photos.remove(id).catch(() => undefined);
   }
 }
 

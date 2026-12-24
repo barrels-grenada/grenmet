@@ -33,9 +33,9 @@ const BODY = {
   },
 };
 
-function failing(status: number) {
+function failing(status: number, data: unknown = {}) {
   const error = new ResponseError({
-    data: {},
+    data,
     status,
     statusText: "",
     contentType: undefined,
@@ -108,6 +108,15 @@ describe("requests API", () => {
       expect(reportError).not.toHaveBeenCalled();
     }
   );
+
+  it("says that the form is busy, which is no fault", async () => {
+    const message = "The form is busy. Please try again in a minute.";
+    client.requestsSendRequest.mockReturnValue(
+      failing(503, { detail: message })
+    );
+    expect(await sendRequest(API, BODY)).toEqual({ ok: false, message });
+    expect(reportError).not.toHaveBeenCalled();
+  });
 
   it("reports a fault and says so", async () => {
     client.requestsSendRequest.mockReturnValue(failing(503));

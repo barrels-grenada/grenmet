@@ -305,8 +305,8 @@ code of a pull request.
    Then run it at least 50 times in a row, on its own and then with its file, and
    read in each result that this test ran and passed. If one run fails, the repair
    is not done: put back that test, its code and its quarantine line or tag as
-   they are on dev, and report it. If no repair is left, stop: push nothing and
-   open nothing.
+   they are on dev, and report it. If another repair shares that code, count its
+   runs again afterwards. If no repair is left, stop: push nothing and open nothing.
 5. Run `pnpm verify:changed`, push the branch and open one draft PR into dev with
    the REST call in docs/agents/tool-usage.md plus `-F draft=true` (`gh pr create`
    is blocked in the cloud sandbox); do not use /commit, which marks it ready. For

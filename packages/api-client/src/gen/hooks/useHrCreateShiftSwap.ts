@@ -20,7 +20,9 @@ type HrCreateShiftSwapOptions = {
   body: ShiftSwapRequestCreate;
   path?: never;
   query?: never;
-  headers?: never;
+  headers?: {
+    "Idempotency-Key"?: string | null;
+  };
 };
 
 export const hrCreateShiftSwapMutationKey = () =>
@@ -38,16 +40,17 @@ export function hrCreateShiftSwapMutationOptions<TContext = unknown>(
   return mutationOptions<
     ShiftSwapRequestPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateShiftSwapOptions,
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ body }) => {
+    mutationFn: async ({ body, headers }) => {
       return hrCreateShiftSwap({
         ...config,
         body,
+        headers,
         throwOnError: true,
       }).unwrap();
     },
@@ -56,7 +59,7 @@ export function hrCreateShiftSwapMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/shift-swaps`
- * @description Create a shift swap request. Requires shift_swap.request.create.self permission.
+ * @description Create a shift swap request. Requires shift_swap.request.create.self permission. An Idempotency-Key header makes sending again return the first form.
  * @summary Create shift swap request
  */
 export function useHrCreateShiftSwap<TContext>(
@@ -64,7 +67,7 @@ export function useHrCreateShiftSwap<TContext>(
     mutation?: UseMutationOptions<
       ShiftSwapRequestPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateShiftSwapOptions,
       TContext
@@ -93,7 +96,7 @@ export function useHrCreateShiftSwap<TContext>(
   ) as UseMutationOptions<
     ShiftSwapRequestPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateShiftSwapOptions,
     TContext
@@ -102,7 +105,7 @@ export function useHrCreateShiftSwap<TContext>(
   return useMutation<
     ShiftSwapRequestPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateShiftSwapOptions,
     TContext
@@ -116,7 +119,7 @@ export function useHrCreateShiftSwap<TContext>(
   ) as UseMutationResult<
     ShiftSwapRequestPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateShiftSwapOptions,
     TContext

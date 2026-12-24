@@ -20,12 +20,13 @@ type HrCreateAbsenteeReportResponses = {
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
+  "409": ApiError;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `POST /api/v1/hr/absentee-reports`
- * @description Create an absentee report. Requires absentee.report.create permission.
+ * @description Create an absentee report. Requires absentee.report.create permission. An Idempotency-Key header makes sending again return the first form.
  * @summary Create absentee report
  */
 export function hrCreateAbsenteeReport<ThrowOnError extends boolean = true>(
@@ -34,7 +35,9 @@ export function hrCreateAbsenteeReport<ThrowOnError extends boolean = true>(
       body: AbsenteeReportCreate;
       path?: never;
       query?: never;
-      headers?: never;
+      headers?: {
+        "Idempotency-Key"?: string | null;
+      };
     },
     ThrowOnError
   >

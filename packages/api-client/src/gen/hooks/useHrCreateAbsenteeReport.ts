@@ -20,7 +20,9 @@ type HrCreateAbsenteeReportOptions = {
   body: AbsenteeReportCreate;
   path?: never;
   query?: never;
-  headers?: never;
+  headers?: {
+    "Idempotency-Key"?: string | null;
+  };
 };
 
 export const hrCreateAbsenteeReportMutationKey = () =>
@@ -38,16 +40,17 @@ export function hrCreateAbsenteeReportMutationOptions<TContext = unknown>(
   return mutationOptions<
     AbsenteeReportPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateAbsenteeReportOptions,
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ body }) => {
+    mutationFn: async ({ body, headers }) => {
       return hrCreateAbsenteeReport({
         ...config,
         body,
+        headers,
         throwOnError: true,
       }).unwrap();
     },
@@ -56,7 +59,7 @@ export function hrCreateAbsenteeReportMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/absentee-reports`
- * @description Create an absentee report. Requires absentee.report.create permission.
+ * @description Create an absentee report. Requires absentee.report.create permission. An Idempotency-Key header makes sending again return the first form.
  * @summary Create absentee report
  */
 export function useHrCreateAbsenteeReport<TContext>(
@@ -64,7 +67,7 @@ export function useHrCreateAbsenteeReport<TContext>(
     mutation?: UseMutationOptions<
       AbsenteeReportPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateAbsenteeReportOptions,
       TContext
@@ -93,7 +96,7 @@ export function useHrCreateAbsenteeReport<TContext>(
   ) as UseMutationOptions<
     AbsenteeReportPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateAbsenteeReportOptions,
     TContext
@@ -102,7 +105,7 @@ export function useHrCreateAbsenteeReport<TContext>(
   return useMutation<
     AbsenteeReportPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateAbsenteeReportOptions,
     TContext
@@ -116,7 +119,7 @@ export function useHrCreateAbsenteeReport<TContext>(
   ) as UseMutationResult<
     AbsenteeReportPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateAbsenteeReportOptions,
     TContext

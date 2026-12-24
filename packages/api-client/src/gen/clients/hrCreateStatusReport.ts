@@ -20,12 +20,13 @@ type HrCreateStatusReportResponses = {
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
+  "409": ApiError;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `POST /api/v1/hr/status-reports`
- * @description Create a scoped shift status report with persisted personnel entries. M/E/N submission requires confirmed operational answers and personnel status. Requires status.report.create permission.
+ * @description Create a scoped shift status report with persisted personnel entries. M/E/N submission requires confirmed operational answers and personnel status. Requires status.report.create permission. An Idempotency-Key header makes sending again return the first form.
  * @summary Create status report
  */
 export function hrCreateStatusReport<ThrowOnError extends boolean = true>(
@@ -34,7 +35,9 @@ export function hrCreateStatusReport<ThrowOnError extends boolean = true>(
       body: StatusReportCreate;
       path?: never;
       query?: never;
-      headers?: never;
+      headers?: {
+        "Idempotency-Key"?: string | null;
+      };
     },
     ThrowOnError
   >

@@ -115,7 +115,11 @@ async def list_my_shift_swap_requests(
 
 
 async def create_shift_swap_request(
-    *, session: AsyncSession, current_user: User, payload: ShiftSwapRequestCreate
+    *,
+    session: AsyncSession,
+    current_user: User,
+    payload: ShiftSwapRequestCreate,
+    commit: bool = True,
 ) -> ShiftSwapRequest:
     require_permission(
         current_user=current_user, permission_key="shift_swap.request.create.self"
@@ -164,8 +168,11 @@ async def create_shift_swap_request(
             entity_type="shift_swap",
             signature_version=payload.signature_version,
         )
-    await session.commit()
-    await session.refresh(request)
+    if commit:
+        await session.commit()
+        await session.refresh(request)
+    else:
+        await session.flush()
     return request
 
 

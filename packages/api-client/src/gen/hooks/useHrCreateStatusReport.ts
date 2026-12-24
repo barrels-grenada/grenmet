@@ -20,7 +20,9 @@ type HrCreateStatusReportOptions = {
   body: StatusReportCreate;
   path?: never;
   query?: never;
-  headers?: never;
+  headers?: {
+    "Idempotency-Key"?: string | null;
+  };
 };
 
 export const hrCreateStatusReportMutationKey = () =>
@@ -38,16 +40,17 @@ export function hrCreateStatusReportMutationOptions<TContext = unknown>(
   return mutationOptions<
     StatusReportDetails,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateStatusReportOptions,
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ body }) => {
+    mutationFn: async ({ body, headers }) => {
       return hrCreateStatusReport({
         ...config,
         body,
+        headers,
         throwOnError: true,
       }).unwrap();
     },
@@ -56,7 +59,7 @@ export function hrCreateStatusReportMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/status-reports`
- * @description Create a scoped shift status report with persisted personnel entries. M/E/N submission requires confirmed operational answers and personnel status. Requires status.report.create permission.
+ * @description Create a scoped shift status report with persisted personnel entries. M/E/N submission requires confirmed operational answers and personnel status. Requires status.report.create permission. An Idempotency-Key header makes sending again return the first form.
  * @summary Create status report
  */
 export function useHrCreateStatusReport<TContext>(
@@ -64,7 +67,7 @@ export function useHrCreateStatusReport<TContext>(
     mutation?: UseMutationOptions<
       StatusReportDetails,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateStatusReportOptions,
       TContext
@@ -93,7 +96,7 @@ export function useHrCreateStatusReport<TContext>(
   ) as UseMutationOptions<
     StatusReportDetails,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateStatusReportOptions,
     TContext
@@ -102,7 +105,7 @@ export function useHrCreateStatusReport<TContext>(
   return useMutation<
     StatusReportDetails,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateStatusReportOptions,
     TContext
@@ -116,7 +119,7 @@ export function useHrCreateStatusReport<TContext>(
   ) as UseMutationResult<
     StatusReportDetails,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateStatusReportOptions,
     TContext

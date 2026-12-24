@@ -38647,11 +38647,32 @@
           "hr-absentee"
         ],
         "summary": "Create absentee report",
-        "description": "Create an absentee report. Requires absentee.report.create permission.",
+        "description": "Create an absentee report. Requires absentee.report.create permission. An Idempotency-Key header makes sending again return the first form.",
         "operationId": "hrCreateAbsenteeReport",
         "security": [
           {
             "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -38697,6 +38718,16 @@
           },
           "403": {
             "description": "Insufficient permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Idempotency-Key already sent other answers, or its first request is still running",
             "content": {
               "application/json": {
                 "schema": {
@@ -39283,17 +39314,43 @@
           "hr-exchange"
         ],
         "summary": "Create shift swap request",
-        "description": "Create a shift swap request. Requires shift_swap.request.create.self permission.",
+        "description": "Create a shift swap request. Requires shift_swap.request.create.self permission. An Idempotency-Key header makes sending again return the first form.",
         "operationId": "hrCreateShiftSwap",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ShiftSwapRequestCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -39307,14 +39364,14 @@
             }
           },
           "422": {
-            "description": "Unprocessable Content",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Content"
           },
           "403": {
             "description": "Insufficient permission",
@@ -39336,6 +39393,16 @@
               }
             }
           },
+          "409": {
+            "description": "The Idempotency-Key already sent other answers, or its first request is still running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -39346,12 +39413,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/hr/shift-swaps/{shift_swap_id}/submit": {
@@ -40036,11 +40098,32 @@
           "hr-dailystatus"
         ],
         "summary": "Create status report",
-        "description": "Create a scoped shift status report with persisted personnel entries. M/E/N submission requires confirmed operational answers and personnel status. Requires status.report.create permission.",
+        "description": "Create a scoped shift status report with persisted personnel entries. M/E/N submission requires confirmed operational answers and personnel status. Requires status.report.create permission. An Idempotency-Key header makes sending again return the first form.",
         "operationId": "hrCreateStatusReport",
         "security": [
           {
             "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -40086,6 +40169,16 @@
           },
           "403": {
             "description": "Insufficient permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Idempotency-Key already sent other answers, or its first request is still running",
             "content": {
               "application/json": {
                 "schema": {

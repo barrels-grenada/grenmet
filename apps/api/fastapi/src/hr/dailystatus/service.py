@@ -48,7 +48,11 @@ logger = logging.getLogger(__name__)
 
 
 async def create_status_report(
-    *, session: AsyncSession, current_user: User, payload: StatusReportCreate
+    *,
+    session: AsyncSession,
+    current_user: User,
+    payload: StatusReportCreate,
+    commit: bool = True,
 ) -> tuple[StatusReport, list[StatusReportEntry]]:
     require_permission(current_user=current_user, permission_key="status.report.create")
     await grants.refuse_deleted_account(session, current_user.id)
@@ -116,8 +120,11 @@ async def create_status_report(
             entity_type="status_report",
             signature_version=payload.signature_version,
         )
-    await session.commit()
-    await session.refresh(report)
+    if commit:
+        await session.commit()
+        await session.refresh(report)
+    else:
+        await session.flush()
     # No per-row refresh: entry id/created_at/updated_at are Python-side
     # default_factory values and expire_on_commit=False keeps them after commit.
     logger.info(
@@ -304,6 +311,15 @@ async def delete_status_report(
     await session.commit()
 
 
+async def report_entries(
+    session: AsyncSession, report_id: uuid.UUID
+) -> list[StatusReportEntry]:
+    rows = await session.scalars(
+        select(StatusReportEntry).where(StatusReportEntry.status_report_id == report_id)
+    )
+    return list(rows)
+
+
 async def read_status_report_details(
     *, session: AsyncSession, current_user: User, report_id: uuid.UUID
 ) -> tuple[StatusReport, list[StatusReportEntry]]:
@@ -317,10 +333,7 @@ async def read_status_report_details(
         await require_report_scope(
             session, current_user, report.department_id, "status.report.read"
         )
-    result = await session.execute(
-        select(StatusReportEntry).where(StatusReportEntry.status_report_id == report_id)
-    )
-    entries = list(result.scalars().all())
+    entries = await report_entries(session, report_id)
     name_rows = (
         await session.execute(
             select(

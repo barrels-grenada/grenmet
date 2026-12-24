@@ -10,6 +10,14 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const hrCreateAbsenteeReportHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * AbsenteeReportPublic
  */
 export const hrCreateAbsenteeReportStatus201Schema = absenteeReportPublicSchema;
@@ -33,6 +41,12 @@ export const hrCreateAbsenteeReportStatus401Schema = apiErrorSchema;
 export const hrCreateAbsenteeReportStatus403Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateAbsenteeReportStatus409Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -46,6 +60,7 @@ export const hrCreateAbsenteeReportErrorSchema = z.union([
   hrCreateAbsenteeReportStatus400Schema,
   hrCreateAbsenteeReportStatus401Schema,
   hrCreateAbsenteeReportStatus403Schema,
+  hrCreateAbsenteeReportStatus409Schema,
   hrCreateAbsenteeReportStatus422Schema,
 ]);
 
@@ -53,3 +68,7 @@ export const hrCreateAbsenteeReportErrorSchema = z.union([
  * AbsenteeReportCreate
  */
 export const hrCreateAbsenteeReportBodySchema = absenteeReportCreateSchema;
+
+export const hrCreateAbsenteeReportHeadersSchema = z.object({
+  "Idempotency-Key": hrCreateAbsenteeReportHeaderIdempotencyKeySchema,
+});

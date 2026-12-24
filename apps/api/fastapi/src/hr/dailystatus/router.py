@@ -6,12 +6,15 @@ from fastapi import APIRouter, Response, status
 from src.dependencies import CurrentUser, SessionDep
 from src.hr.dependencies import StatusReportDep
 from src.hr.filenames import preview_filename
+from src.hr.filing import file_once
 from src.hr.submission import submission_list, submission_public
+from src.idempotency import OptionalIdempotencyKey
 from src.models import ApiError
 from src.pagination import PaginationDep
 from src.utils.pdf_response import PDF_HEADERS_DOC, pdf_response
 
 from . import service
+from .models import StatusReport
 from .schemas import (
     StatusReportCreate,
     StatusReportDetails,
@@ -83,7 +86,7 @@ async def preview_status_report_pdf(
     response_model=StatusReportDetails,
     status_code=status.HTTP_201_CREATED,
     summary="Create status report",
-    description="Create a scoped shift status report with persisted personnel entries. M/E/N submission requires confirmed operational answers and personnel status. Requires status.report.create permission.",
+    description="Create a scoped shift status report with persisted personnel entries. M/E/N submission requires confirmed operational answers and personnel status. Requires status.report.create permission. An Idempotency-Key header makes sending again return the first form.",
     responses={
         status.HTTP_201_CREATED: {"description": "Status report created"},
         status.HTTP_400_BAD_REQUEST: {
@@ -94,14 +97,38 @@ async def preview_status_report_pdf(
             "model": ApiError,
             "description": "Insufficient permission",
         },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The Idempotency-Key already sent other answers, or its first request is still running",
+        },
     },
 )
 async def create_status_report(
-    *, session: SessionDep, current_user: CurrentUser, payload: StatusReportCreate
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    idempotency_key: OptionalIdempotencyKey,
+    payload: StatusReportCreate,
 ) -> Any:
-    report, entries = await service.create_status_report(
-        session=session, current_user=current_user, payload=payload
+    async def create(commit: bool) -> StatusReport:
+        report, _entries = await service.create_status_report(
+            session=session,
+            current_user=current_user,
+            payload=payload,
+            commit=commit,
+        )
+        return report
+
+    report = await file_once(
+        session,
+        model=StatusReport,
+        actor=current_user,
+        department_id=payload.department_id,
+        key=idempotency_key,
+        payload=payload,
+        create=create,
     )
+    entries = await service.report_entries(session, report.id)
     return StatusReportDetails(
         report=await submission_public(session, report, StatusReportPublic),
         entries=[

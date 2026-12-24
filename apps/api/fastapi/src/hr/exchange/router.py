@@ -5,18 +5,21 @@ from fastapi import APIRouter, Response, status
 from src.dependencies import CurrentUser, SessionDep
 from src.hr.dependencies import ShiftSwapDep
 from src.hr.filenames import preview_filename
+from src.hr.filing import file_once
 from src.hr.roster.schemas import (
     RosterRulesPublic,
     violation_public,
     with_rule_warnings,
 )
 from src.hr.submission import submission_list, submission_public
+from src.idempotency import OptionalIdempotencyKey
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED
 from src.pagination import PaginationDep
 from src.utils.pdf_response import PDF_HEADERS_DOC, pdf_response
 
 from . import service, swap_rules
+from .models import ShiftSwapRequest
 from .schemas import (
     ShiftSwapAction,
     ShiftSwapRequestCreate,
@@ -91,7 +94,7 @@ async def list_my_shift_swaps(
     response_model=ShiftSwapRequestPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create shift swap request",
-    description="Create a shift swap request. Requires shift_swap.request.create.self permission.",
+    description="Create a shift swap request. Requires shift_swap.request.create.self permission. An Idempotency-Key header makes sending again return the first form.",
     responses={
         status.HTTP_201_CREATED: {"description": "Shift swap request created"},
         status.HTTP_403_FORBIDDEN: {
@@ -102,13 +105,32 @@ async def list_my_shift_swaps(
             "model": ApiError,
             "description": "Invalid participants or roster conflict",
         },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The Idempotency-Key already sent other answers, or its first request is still running",
+        },
     },
 )
 async def create_shift_swap(
-    *, session: SessionDep, current_user: CurrentUser, payload: ShiftSwapRequestCreate
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    idempotency_key: OptionalIdempotencyKey,
+    payload: ShiftSwapRequestCreate,
 ) -> Any:
-    result = await service.create_shift_swap_request(
-        session=session, current_user=current_user, payload=payload
+    result = await file_once(
+        session,
+        model=ShiftSwapRequest,
+        actor=current_user,
+        department_id=payload.department_id,
+        key=idempotency_key,
+        payload=payload,
+        create=lambda commit: service.create_shift_swap_request(
+            session=session,
+            current_user=current_user,
+            payload=payload,
+            commit=commit,
+        ),
     )
     return await submission_public(session, result, ShiftSwapRequestPublic)
 

@@ -20,12 +20,13 @@ type HrCreateShiftSwapResponses = {
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
+  "409": ApiError;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `POST /api/v1/hr/shift-swaps`
- * @description Create a shift swap request. Requires shift_swap.request.create.self permission.
+ * @description Create a shift swap request. Requires shift_swap.request.create.self permission. An Idempotency-Key header makes sending again return the first form.
  * @summary Create shift swap request
  */
 export function hrCreateShiftSwap<ThrowOnError extends boolean = true>(
@@ -34,7 +35,9 @@ export function hrCreateShiftSwap<ThrowOnError extends boolean = true>(
       body: ShiftSwapRequestCreate;
       path?: never;
       query?: never;
-      headers?: never;
+      headers?: {
+        "Idempotency-Key"?: string | null;
+      };
     },
     ThrowOnError
   >

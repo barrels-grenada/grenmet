@@ -10,6 +10,14 @@ import { shiftSwapRequestPublicSchema } from "./shiftSwapRequestPublicSchema.js"
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const hrCreateShiftSwapHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * ShiftSwapRequestPublic
  */
 export const hrCreateShiftSwapStatus201Schema = shiftSwapRequestPublicSchema;
@@ -33,6 +41,12 @@ export const hrCreateShiftSwapStatus401Schema = apiErrorSchema;
 export const hrCreateShiftSwapStatus403Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateShiftSwapStatus409Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -44,6 +58,7 @@ export const hrCreateShiftSwapErrorSchema = z.union([
   hrCreateShiftSwapStatus400Schema,
   hrCreateShiftSwapStatus401Schema,
   hrCreateShiftSwapStatus403Schema,
+  hrCreateShiftSwapStatus409Schema,
   hrCreateShiftSwapStatus422Schema,
 ]);
 
@@ -51,3 +66,7 @@ export const hrCreateShiftSwapErrorSchema = z.union([
  * ShiftSwapRequestCreate
  */
 export const hrCreateShiftSwapBodySchema = shiftSwapRequestCreateSchema;
+
+export const hrCreateShiftSwapHeadersSchema = z.object({
+  "Idempotency-Key": hrCreateShiftSwapHeaderIdempotencyKeySchema,
+});

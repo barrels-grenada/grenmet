@@ -10,6 +10,14 @@ import { statusReportDetailsSchema } from "./statusReportDetailsSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const hrCreateStatusReportHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * StatusReportDetails
  */
 export const hrCreateStatusReportStatus201Schema = statusReportDetailsSchema;
@@ -33,6 +41,12 @@ export const hrCreateStatusReportStatus401Schema = apiErrorSchema;
 export const hrCreateStatusReportStatus403Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateStatusReportStatus409Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -46,6 +60,7 @@ export const hrCreateStatusReportErrorSchema = z.union([
   hrCreateStatusReportStatus400Schema,
   hrCreateStatusReportStatus401Schema,
   hrCreateStatusReportStatus403Schema,
+  hrCreateStatusReportStatus409Schema,
   hrCreateStatusReportStatus422Schema,
 ]);
 
@@ -53,3 +68,7 @@ export const hrCreateStatusReportErrorSchema = z.union([
  * StatusReportCreate
  */
 export const hrCreateStatusReportBodySchema = statusReportCreateSchema;
+
+export const hrCreateStatusReportHeadersSchema = z.object({
+  "Idempotency-Key": hrCreateStatusReportHeaderIdempotencyKeySchema,
+});

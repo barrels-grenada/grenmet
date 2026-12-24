@@ -180,7 +180,11 @@ async def preview_absentee_report_pdf(
 
 
 async def create_absentee_report(
-    *, session: AsyncSession, current_user: User, payload: AbsenteeReportCreate
+    *,
+    session: AsyncSession,
+    current_user: User,
+    payload: AbsenteeReportCreate,
+    commit: bool = True,
 ) -> AbsenteeReport:
     require_permission(
         current_user=current_user, permission_key="absentee.report.create"
@@ -235,8 +239,11 @@ async def create_absentee_report(
             entity_type="absentee_report",
             signature_version=payload.signature_version,
         )
-    await session.commit()
-    await session.refresh(report)
+    if commit:
+        await session.commit()
+        await session.refresh(report)
+    else:
+        await session.flush()
     logger.info(
         "Absentee report created",
         extra={"report_id": str(report.id), "user_id": str(current_user.id)},

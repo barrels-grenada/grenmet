@@ -19655,11 +19655,14 @@ export {
 export {
   hrCreateAbsenteeReportBodySchema,
   hrCreateAbsenteeReportErrorSchema,
+  hrCreateAbsenteeReportHeaderIdempotencyKeySchema,
+  hrCreateAbsenteeReportHeadersSchema,
   hrCreateAbsenteeReportResponseSchema,
   hrCreateAbsenteeReportStatus201Schema,
   hrCreateAbsenteeReportStatus400Schema,
   hrCreateAbsenteeReportStatus401Schema,
   hrCreateAbsenteeReportStatus403Schema,
+  hrCreateAbsenteeReportStatus409Schema,
   hrCreateAbsenteeReportStatus422Schema,
 } from "./zod/hrCreateAbsenteeReportSchema.js";
 export {
@@ -19906,11 +19909,14 @@ export {
 export {
   hrCreateShiftSwapBodySchema,
   hrCreateShiftSwapErrorSchema,
+  hrCreateShiftSwapHeaderIdempotencyKeySchema,
+  hrCreateShiftSwapHeadersSchema,
   hrCreateShiftSwapResponseSchema,
   hrCreateShiftSwapStatus201Schema,
   hrCreateShiftSwapStatus400Schema,
   hrCreateShiftSwapStatus401Schema,
   hrCreateShiftSwapStatus403Schema,
+  hrCreateShiftSwapStatus409Schema,
   hrCreateShiftSwapStatus422Schema,
 } from "./zod/hrCreateShiftSwapSchema.js";
 export {
@@ -19928,11 +19934,14 @@ export {
 export {
   hrCreateStatusReportBodySchema,
   hrCreateStatusReportErrorSchema,
+  hrCreateStatusReportHeaderIdempotencyKeySchema,
+  hrCreateStatusReportHeadersSchema,
   hrCreateStatusReportResponseSchema,
   hrCreateStatusReportStatus201Schema,
   hrCreateStatusReportStatus400Schema,
   hrCreateStatusReportStatus401Schema,
   hrCreateStatusReportStatus403Schema,
+  hrCreateStatusReportStatus409Schema,
   hrCreateStatusReportStatus422Schema,
 } from "./zod/hrCreateStatusReportSchema.js";
 export {

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import outbox
 from src.integration_events import IntegrationEvent
 
+from . import findings
 from .messages import (
     CANCELLED_STATUS,
     DONE_STATUSES,
@@ -62,7 +63,7 @@ async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> 
     if payload.status == REFUSED_STATUS:
         _refused(finding, payload.reason)
     else:
-        _changed(finding, payload)
+        await _changed(session, finding, payload)
 
 
 def _refused(finding: Finding, reason: str | None) -> None:
@@ -75,10 +76,12 @@ def _refused(finding: Finding, reason: str | None) -> None:
         move_finding(finding, FindingStatus.OPEN)
 
 
-def _changed(finding: Finding, payload: WorkOrderChanged) -> None:
+async def _changed(
+    session: AsyncSession, finding: Finding, payload: WorkOrderChanged
+) -> None:
     if finding.work_order_id not in (None, payload.order_id):
         return
-    stored = finding.work_order_version
+    stored, before = finding.work_order_version, finding.work_order_status
     if stored is not None and (payload.version or 0) <= stored:
         return
     finding.work_order_id = payload.order_id
@@ -90,10 +93,30 @@ def _changed(finding: Finding, payload: WorkOrderChanged) -> None:
     finding.work_order_reason = payload.reason
     if payload.repaired_by is not None:
         finding.work_order_repaired_by = payload.repaired_by
+    finding.work_order_assigned_to = payload.assigned_to
+    finding.work_order_team = payload.team
     if payload.status == CANCELLED_STATUS:
+        findings.nobody_has_the_order(finding)
         finding.work_order_id = None
         finding.work_order_number = None
         if finding.status == FindingStatus.WORK_ORDERED.value:
             move_finding(finding, FindingStatus.OPEN)
-    elif finding.status == FindingStatus.OPEN.value:
+        return
+    if finding.status == FindingStatus.OPEN.value:
         move_finding(finding, FindingStatus.WORK_ORDERED)
+    # News can arrive out of order. After a gap the order may have been closed, and
+    # deaf, without a word here; it leaves out what it knows already.
+    working = payload.status not in DONE_STATUSES
+    gap = stored is not None and (payload.version or 0) > stored + 1
+    if stored is not None and not gap and not (before in DONE_STATUSES and working):
+        return
+    # What happened to the finding while no order heard of it.
+    again = f"{finding.work_order_request_id}:{payload.version}"
+    if finding.status == FindingStatus.ACCEPTED.value:
+        await findings.tell_accepted(session, finding, again=again)
+    elif (
+        finding.status == FindingStatus.SOLVED.value and stored is not None and working
+    ):
+        await findings.tell_solved(session, finding, again=again)
+    elif finding.work_order_changes and finding.status in findings.UNSOLVED:
+        await findings.tell_the_order(session, finding, again=again)

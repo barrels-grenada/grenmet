@@ -217,6 +217,11 @@ EXCEPTIONS: dict[str, tuple[str, str]] = {
         "Runs only in the `workorders.copy_photo` outbox handler: the lock on the outbox row is the claim and no other row is locked while storage works, each storage call ends within `COPY_CALL_SECONDS`, and a repeat writes the same object. "
         "Ending the transaction needs the outbox to allow a handler to commit part-way (not built).",
     ),
+    "storage/uploads.py::discard_copy": (
+        "storage",
+        "Runs only in the `workorders.discard_photo_copy` outbox handler: the only other row it locks is the ended outbox row of the copy, so that nobody starts the copy again while its object is deleted, "
+        "each storage call ends within `COPY_CALL_SECONDS`, and a repeat deletes nothing more.",
+    ),
     "payments/service.py::create_intent": (
         "payments",
         "Payments are parked: the callers own the transaction (savepoints, the outbox "
@@ -296,6 +301,7 @@ def _users_of(function: str) -> set[str]:
 def test_the_photo_copy_is_used_by_its_outbox_handler_only() -> None:
     """Its exception holds for that handler, not for a request that would call it."""
     assert _users_of("copy_to_purpose") == {"workorders/photos.py::copy_photo"}
+    assert _users_of("discard_copy") >= {"workorders/photos.py::discard_copy"}
 
 
 #: A domain whose reasons live in a reference document, not its ``AGENTS.md`` (size).

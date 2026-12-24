@@ -4,6 +4,7 @@ import asyncio
 import importlib.util
 import json
 import uuid
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ from src import outbox
 from src.audit.models import AuditEntry
 from src.idempotency import IdempotencyKey
 from src.organisations import service as organisations
+from src.utils.datetime import utc_now
 from src.workorders.models import WorkOrder
 from tests.workorders.conftest import SECOND_TOPIC, TOPIC
 from tests.workorders.test_routes import (
@@ -264,6 +266,52 @@ async def test_somebody_else_confirms_and_reopening_clears_the_ticks(
     # Setting what is set already changes nothing, whichever opening it names.
     again = await _ok(await tick(async_client, path, headers=officer, opening=1))
     assert again["checks"] == now["checks"]
+
+
+async def test_a_phone_with_a_slow_clock_ticks_an_order_that_was_opened_again(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await world(db_async, async_client)
+    template = await create(async_client, w, "templates", **TEMPLATE)
+    url, row = await _done(async_client, w, template_id=template["id"])
+    before = row["opening"]
+    for step in ("close", "reopen"):
+        row = await _ok(
+            await post(
+                async_client,
+                f"{url}/{step}",
+                headers=w.headers(),
+                json={"version": row["version"]},
+            )
+        )
+    slow = utc_now().replace(microsecond=0) - timedelta(hours=1)
+
+    async def sent(done: bool, opening: int | None, minutes: int) -> bool | None:
+        """Whether the item is done now; ``None`` when the change was refused."""
+        body: dict[str, Any] = {} if opening is None else {"opening": opening}
+        answer = await tick(
+            async_client,
+            f"{url}/checks/{row['checks'][0]['id']}",
+            headers=w.headers(w.officer),
+            done=done,
+            occurred_at=(slow + timedelta(minutes=minutes)).isoformat() + "Z",
+            **body,
+        )
+        if answer.status_code == 409:
+            return None
+        [check] = (await _ok(answer))["checks"]
+        return check["done_by"] is not None
+
+    # Set before the order was opened again, and delivered after it.
+    assert await sent(True, before, 1) is None
+    # Without the opening only the clock can tell, and this one is an hour slow.
+    assert await sent(True, None, 2) is False
+    assert await sent(True, row["opening"], 3) is True
+    # From before, and set already: nothing changes, its later time does not count.
+    assert await sent(True, before, 9) is True
+    # Among the changes made since then the newest counts.
+    assert await sent(False, row["opening"], 2) is True
+    assert await sent(False, row["opening"], 4) is False
 
 
 async def test_done_work_goes_back_with_the_close_key_and_a_reason(
@@ -542,6 +590,8 @@ async def test_the_source_hears_a_refusal_when_the_product_is_off(
         "source_id": source_id,
         "request_id": None,
         "repaired_by": None,
+        "assigned_to": None,
+        "team": None,
     }
     assert await heard() == [
         {

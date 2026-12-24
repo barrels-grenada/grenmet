@@ -13,6 +13,13 @@ from src.config import settings
 from src.database import engine
 from tests.database_target import require_owned_database
 
+#: The migrations of this schema, oldest first.
+REVISIONS = (
+    "workorders20270114",
+    "wocheckchanged20270115",
+    "wosourcechange20270115",
+)
+
 SHAPE = text(
     "SELECT table_name::text, column_name::text, data_type::text, is_nullable::text "
     "FROM information_schema.columns WHERE table_schema = 'workorders' "
@@ -33,18 +40,18 @@ async def test_down_removes_the_schema_and_up_restores_it(
 ) -> None:
     await db_async.rollback()
     require_owned_database(settings.POSTGRES_DB, os.environ)
-    script = ScriptDirectory.from_config(Config("alembic.ini")).get_revision(
-        "workorders20270114"
-    )
-    assert script is not None
+    scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+    steps = [scripts.get_revision(revision).module for revision in REVISIONS]
     with engine.connect() as connection:
         try:
             before = _shape(connection)
             assert {row[0] for row in before} >= {"asset", "work_order", "schedule"}
             with Operations.context(MigrationContext.configure(connection)):
-                script.module.downgrade()
+                for step in reversed(steps):
+                    step.downgrade()
                 assert _shape(connection) == []
-                script.module.upgrade()
+                for step in steps:
+                    step.upgrade()
             assert _shape(connection) == before
         finally:
             connection.rollback()

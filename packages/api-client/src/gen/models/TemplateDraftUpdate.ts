@@ -4,9 +4,14 @@
  */
 
 import type { Section } from "./Section.js";
+import type { TemplateEdited } from "./TemplateEdited.js";
 
 export type TemplateDraftUpdate = {
   name?: string | null;
   description?: string | null;
   sections: Section[];
+  /**
+   * @description Refuses the save (409 `draft_changed`) when what is there now is not this version and revision. Without it the save replaces whatever is there.
+   */
+  based_on?: TemplateEdited | null;
 };

@@ -9,11 +9,18 @@ from fastapi import APIRouter, Depends, Path, Query, status
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, NOT_FOUND
 from src.organisations import grants
-from src.organisations.dependencies import OrgContext, require_org_permission
+from src.organisations.dependencies import (
+    OrgContext,
+    require_org_any_permission,
+    require_org_permission,
+)
 from src.pagination import PaginationDep
+from src.utils.query_types import SqlText
 
 from . import execution, findings, service, starter
 from .models import Finding, FindingStatus, InspectionStatus, Severity, SubjectKind
+from .people import fill_names
+from .register import DOMAIN
 from .schemas import (
     MAX_DATE,
     AnswerPublic,
@@ -31,11 +38,14 @@ from .schemas import (
     FinishInspection,
     InspectionConflict,
     InspectionDetail,
+    InspectionMe,
     InspectionPage,
     InspectionStart,
     OccurrenceList,
     OccurrenceState,
     PauseChange,
+    PlaceList,
+    PlanAssigneeList,
     PlanCreate,
     PlanList,
     PlanPublic,
@@ -96,6 +106,12 @@ ResultReader = Annotated[
     OrgContext, Depends(require_org_permission("inspections.results.read"))
 ]
 
+#: Anyone who holds at least one key of this product.
+Holder = Annotated[
+    OrgContext,
+    Depends(require_org_any_permission(tuple(p.key for p in DOMAIN.permissions))),
+]
+
 RecordId = Annotated[str, Path(max_length=40, pattern=r"^[a-z]{3}_[0-9a-f]{16}$")]
 
 ListDate = Annotated[date, Query(ge=date(1900, 1, 1), le=MAX_DATE)]
@@ -119,6 +135,16 @@ async def _persons_visible(session: SessionDep, context: OrgContext) -> bool:
     )
 
 
+async def _may_read_orders(session: SessionDep, context: OrgContext) -> bool:
+    """Asked only where a finding is read: the answer to a change does not name who has
+    the work."""
+    return await grants.has_org_permission(
+        session,
+        membership=context.membership,
+        permission_key="workorders.orders.read",
+    )
+
+
 async def _readable(
     session: SessionDep, context: OrgContext, finding_id: str
 ) -> Finding:
@@ -133,15 +159,77 @@ async def _readable(
 
 
 async def _detail(
-    session: SessionDep, context: OrgContext, inspection_id: str
+    session: SessionDep,
+    context: OrgContext,
+    inspection_id: str,
+    *,
+    sees_orders: bool = False,
 ) -> InspectionDetail:
-    return await execution.detail(
+    found = await execution.detail(
         session,
         context.organisation_id,
         inspection_id,
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
+        sees_orders=sees_orders,
     )
+    await fill_names(
+        session,
+        (
+            found,
+            *found.answers,
+            *found.replaced_answers,
+            *found.findings,
+            *found.corrections,
+        ),
+    )
+    return found
+
+
+async def _finding(
+    session: SessionDep,
+    context: OrgContext,
+    finding: Finding,
+    *,
+    sees_orders: bool = False,
+) -> FindingPublic:
+    (found,) = await findings.shown(
+        session,
+        [finding],
+        viewer_id=context.user.id,
+        sees_persons=await _persons_visible(session, context),
+        sees_orders=sees_orders,
+    )
+    await fill_names(session, (found,))
+    return found
+
+
+@router.get(
+    "/me",
+    response_model=InspectionMe,
+    status_code=status.HTTP_200_OK,
+    summary="What the signed-in person may do here",
+    description="The account id and the inspection keys held now. Needs at least one key.",
+    responses=READ_ERRORS,
+)
+async def read_me(*, session: SessionDep, context: Holder) -> InspectionMe:
+    keys = await grants.effective_keys(session, membership=context.membership)
+    return InspectionMe(
+        user_id=context.user.id,
+        can=sorted(key for key in keys if key.startswith("inspections.")),
+    )
+
+
+@router.get(
+    "/places",
+    response_model=PlaceList,
+    status_code=status.HTTP_200_OK,
+    summary="Places to suggest",
+    description="Places of the plans, then those inspected most often; at most 100.",
+    responses=READ_ERRORS,
+)
+async def list_places(*, session: SessionDep, context: Reader) -> PlaceList:
+    return PlaceList(data=await service.places(session, context.organisation_id))
 
 
 @router.get(
@@ -219,7 +307,10 @@ async def read_template(
     response_model=TemplateDetail,
     status_code=status.HTTP_200_OK,
     summary="Save a template's draft",
-    description="Replaces the draft checklist; running inspections keep their version.",
+    description=(
+        "Replaces the draft checklist; running inspections keep their version. With "
+        "`based_on` a save over somebody else's is refused (409 `draft_changed`)."
+    ),
     responses=WRITE_ERRORS,
 )
 async def save_template_draft(
@@ -273,6 +364,22 @@ async def list_plans(
     return PlanList(data=[service.plan_public(p) for p in plans], count=count)
 
 
+@router.get(
+    "/plans/assignees",
+    response_model=PlanAssigneeList,
+    status_code=status.HTTP_200_OK,
+    summary="Who may be named on a plan",
+    description="The members who may do an inspection, with name and role only.",
+    responses=READ_ERRORS,
+)
+async def list_plan_assignees(
+    *, session: SessionDep, context: PlanWriter
+) -> PlanAssigneeList:
+    return PlanAssigneeList(
+        data=await service.plan_assignees(session, context.organisation_id)
+    )
+
+
 @router.post(
     "/plans",
     response_model=PlanPublic,
@@ -314,7 +421,9 @@ async def update_plan(
     responses=READ_ERRORS,
 )
 async def read_today(*, session: SessionDep, context: Reader) -> Today:
-    return await service.today(session, context.organisation_id)
+    found = await service.today(session, context.organisation_id)
+    await fill_names(session, (*found.occurrences, *found.ad_hoc))
+    return found
 
 
 @router.get(
@@ -337,6 +446,7 @@ async def list_occurrences(
     found = await service.occurrence_list(
         session, context.organisation_id, date_from, date_to, state, unfinished
     )
+    await fill_names(session, found)
     return OccurrenceList(occurrences=list(found))
 
 
@@ -354,7 +464,7 @@ async def list_inspections(
     context: Reader,
     page: PaginationDep,
     template_id: Annotated[str | None, Query(max_length=40)] = None,
-    location: Annotated[str | None, Query(max_length=200)] = None,
+    location: Annotated[SqlText | None, Query(max_length=200)] = None,
     status_filter: Annotated[InspectionStatus | None, Query(alias="status")] = None,
     subject_kind: SubjectKind | None = None,
     subject_reference: Annotated[str | None, Query(max_length=80)] = None,
@@ -378,6 +488,7 @@ async def list_inspections(
         skip=page.skip,
         limit=page.size,
     )
+    await fill_names(session, data)
     return InspectionPage(data=data, count=count)
 
 
@@ -410,7 +521,12 @@ async def start_inspection(
 async def read_inspection(
     *, session: SessionDep, context: Reader, inspection_id: RecordId
 ) -> InspectionDetail:
-    return await _detail(session, context, inspection_id)
+    return await _detail(
+        session,
+        context,
+        inspection_id,
+        sees_orders=await _may_read_orders(session, context),
+    )
 
 
 @router.post(
@@ -419,8 +535,9 @@ async def read_inspection(
     status_code=status.HTTP_200_OK,
     summary="Send one answer",
     description=(
-        "Safe to send again with the same client_key. The newest client_time wins; "
-        "a finished inspection takes nothing new."
+        "Safe to send again with the same client_key. The newest client_time wins; one "
+        "more than 5 minutes in the future counts as its time of arrival. "
+        "A finished inspection takes nothing new."
     ),
     responses=WRITE_ERRORS,
 )
@@ -435,9 +552,11 @@ async def send_answer(
         session, context.organisation_id, inspection_id, context.user.id, body
     )
     await session.commit()
-    return execution.answer_public(
+    sent = execution.answer_public(
         row, replaced=await execution.is_replaced(session, row)
     )
+    await fill_names(session, (sent,))
+    return sent
 
 
 @router.put(
@@ -509,7 +628,9 @@ async def add_correction(
         session, context.organisation_id, inspection_id, context.user.id, body
     )
     await session.commit()
-    return execution.correction_public(row)
+    added = execution.correction_public(row)
+    await fill_names(session, (added,))
+    return added
 
 
 @router.get(
@@ -517,7 +638,11 @@ async def add_correction(
     response_model=FindingPage,
     status_code=status.HTTP_200_OK,
     summary="List findings",
-    description="Worst first, then oldest; with unsolved counts by severity.",
+    description=(
+        "Worst first, then oldest; with unsolved counts by severity and by place. "
+        "`location` keeps one place, `no_location` the findings without one. "
+        "`awaiting_check` keeps those whose repair is reported done."
+    ),
     responses=READ_ERRORS,
 )
 async def list_findings(
@@ -528,19 +653,27 @@ async def list_findings(
     status_filter: Annotated[FindingStatus | None, Query(alias="status")] = None,
     severity: Severity | None = None,
     open_only: bool = False,
+    awaiting_check: bool = False,
+    location: Annotated[SqlText | None, Query(max_length=200)] = None,
+    no_location: bool = False,
 ) -> FindingPage:
-    data, count, by_severity = await findings.page(
+    found = await findings.page(
         session,
         context.organisation_id,
         status=status_filter,
         severity=severity,
         open_only=open_only,
+        awaiting_check=awaiting_check,
+        location=location,
+        no_location=no_location,
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
+        sees_orders=await _may_read_orders(session, context),
         skip=page.skip,
         limit=page.size,
     )
-    return FindingPage(data=data, count=count, by_severity=by_severity)
+    await fill_names(session, found.data)
+    return found
 
 
 @router.post(
@@ -558,7 +691,7 @@ async def create_finding(
         session, context.organisation_id, context.user.id, body
     )
     await session.commit()
-    return findings.public(finding)
+    return await _finding(session, context, finding)
 
 
 @router.get(
@@ -572,7 +705,12 @@ async def create_finding(
 async def read_finding(
     *, session: SessionDep, context: FindingReader, finding_id: RecordId
 ) -> FindingPublic:
-    return findings.public(await _readable(session, context, finding_id))
+    return await _finding(
+        session,
+        context,
+        await _readable(session, context, finding_id),
+        sees_orders=await _may_read_orders(session, context),
+    )
 
 
 @router.patch(
@@ -595,7 +733,7 @@ async def update_finding(
         session, context.organisation_id, finding_id, context.user.id, body
     )
     await session.commit()
-    return findings.public(finding)
+    return await _finding(session, context, finding)
 
 
 @router.post(
@@ -612,7 +750,7 @@ async def order_work(
     await _readable(session, context, finding_id)
     finding = await findings.order_work(session, context.organisation_id, finding_id)
     await session.commit()
-    return findings.public(finding)
+    return await _finding(session, context, finding)
 
 
 @router.post(
@@ -636,7 +774,7 @@ async def solve_finding(
         body.note,
     )
     await session.commit()
-    return findings.public(finding)
+    return await _finding(session, context, finding)
 
 
 @router.post(
@@ -659,7 +797,7 @@ async def reopen_finding(
         session, context.organisation_id, finding_id, body.note
     )
     await session.commit()
-    return findings.public(finding)
+    return await _finding(session, context, finding)
 
 
 @router.post(
@@ -683,7 +821,7 @@ async def accept_finding(
         body.reason,
     )
     await session.commit()
-    return findings.public(finding)
+    return await _finding(session, context, finding)
 
 
 @router.get(

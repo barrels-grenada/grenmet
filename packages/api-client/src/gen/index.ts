@@ -361,6 +361,7 @@ export { casesApproveInvestigation } from "./clients/casesApproveInvestigation.j
 export { casesChangeActionStatus } from "./clients/casesChangeActionStatus.js";
 export { casesChangeCaseStatus } from "./clients/casesChangeCaseStatus.js";
 export { casesCheckHazardControl } from "./clients/casesCheckHazardControl.js";
+export { casesCorrectActionOwner } from "./clients/casesCorrectActionOwner.js";
 export { casesCreateAction } from "./clients/casesCreateAction.js";
 export { casesCreateCase } from "./clients/casesCreateCase.js";
 export { casesCreateContributingFactor } from "./clients/casesCreateContributingFactor.js";
@@ -876,11 +877,14 @@ export { inspectionsCreateTemplate } from "./clients/inspectionsCreateTemplate.j
 export { inspectionsFinishInspection } from "./clients/inspectionsFinishInspection.js";
 export { inspectionsGetFinding } from "./clients/inspectionsGetFinding.js";
 export { inspectionsGetInspection } from "./clients/inspectionsGetInspection.js";
+export { inspectionsGetMe } from "./clients/inspectionsGetMe.js";
 export { inspectionsGetTemplate } from "./clients/inspectionsGetTemplate.js";
 export { inspectionsGetToday } from "./clients/inspectionsGetToday.js";
 export { inspectionsListFindings } from "./clients/inspectionsListFindings.js";
 export { inspectionsListInspections } from "./clients/inspectionsListInspections.js";
 export { inspectionsListOccurrences } from "./clients/inspectionsListOccurrences.js";
+export { inspectionsListPlaces } from "./clients/inspectionsListPlaces.js";
+export { inspectionsListPlanAssignees } from "./clients/inspectionsListPlanAssignees.js";
 export { inspectionsListPlans } from "./clients/inspectionsListPlans.js";
 export { inspectionsListTemplates } from "./clients/inspectionsListTemplates.js";
 export { inspectionsOrderWork } from "./clients/inspectionsOrderWork.js";
@@ -1358,6 +1362,7 @@ export { workordersPauseOrder } from "./clients/workordersPauseOrder.js";
 export { workordersReopenOrder } from "./clients/workordersReopenOrder.js";
 export { workordersSendBackOrder } from "./clients/workordersSendBackOrder.js";
 export { workordersStartOrder } from "./clients/workordersStartOrder.js";
+export { workordersTakeOrder } from "./clients/workordersTakeOrder.js";
 export { workordersUpdateAsset } from "./clients/workordersUpdateAsset.js";
 export { workordersUpdateCheck } from "./clients/workordersUpdateCheck.js";
 export { workordersUpdateSchedule } from "./clients/workordersUpdateSchedule.js";
@@ -3289,6 +3294,11 @@ export {
   casesCheckHazardControlMutationOptions,
   useCasesCheckHazardControl,
 } from "./hooks/useCasesCheckHazardControl.js";
+export {
+  casesCorrectActionOwnerMutationKey,
+  casesCorrectActionOwnerMutationOptions,
+  useCasesCorrectActionOwner,
+} from "./hooks/useCasesCorrectActionOwner.js";
 export {
   casesCreateActionMutationKey,
   casesCreateActionMutationOptions,
@@ -6080,6 +6090,12 @@ export {
   inspectionsGetInspectionQueryOptions,
   useInspectionsGetInspection,
 } from "./hooks/useInspectionsGetInspection.js";
+export type { InspectionsGetMeQueryKey } from "./hooks/useInspectionsGetMe.js";
+export {
+  inspectionsGetMeQueryKey,
+  inspectionsGetMeQueryOptions,
+  useInspectionsGetMe,
+} from "./hooks/useInspectionsGetMe.js";
 export type { InspectionsGetTemplateQueryKey } from "./hooks/useInspectionsGetTemplate.js";
 export {
   inspectionsGetTemplateQueryKey,
@@ -6110,6 +6126,18 @@ export {
   inspectionsListOccurrencesQueryOptions,
   useInspectionsListOccurrences,
 } from "./hooks/useInspectionsListOccurrences.js";
+export type { InspectionsListPlacesQueryKey } from "./hooks/useInspectionsListPlaces.js";
+export {
+  inspectionsListPlacesQueryKey,
+  inspectionsListPlacesQueryOptions,
+  useInspectionsListPlaces,
+} from "./hooks/useInspectionsListPlaces.js";
+export type { InspectionsListPlanAssigneesQueryKey } from "./hooks/useInspectionsListPlanAssignees.js";
+export {
+  inspectionsListPlanAssigneesQueryKey,
+  inspectionsListPlanAssigneesQueryOptions,
+  useInspectionsListPlanAssignees,
+} from "./hooks/useInspectionsListPlanAssignees.js";
 export type { InspectionsListPlansQueryKey } from "./hooks/useInspectionsListPlans.js";
 export {
   inspectionsListPlansQueryKey,
@@ -8689,6 +8717,11 @@ export {
   workordersStartOrderMutationOptions,
 } from "./hooks/useWorkordersStartOrder.js";
 export {
+  useWorkordersTakeOrder,
+  workordersTakeOrderMutationKey,
+  workordersTakeOrderMutationOptions,
+} from "./hooks/useWorkordersTakeOrder.js";
+export {
   useWorkordersUpdateAsset,
   workordersUpdateAssetMutationKey,
   workordersUpdateAssetMutationOptions,
@@ -9514,10 +9547,13 @@ export type { CaseCreate } from "./models/CaseCreate.js";
 export type { CaseCurrentRisk } from "./models/CaseCurrentRisk.js";
 export type { CaseDecisionVersion } from "./models/CaseDecisionVersion.js";
 export type { CaseDetail } from "./models/CaseDetail.js";
+export type { CaseEarlierOwner } from "./models/CaseEarlierOwner.js";
 export type { CaseMemberListPublic } from "./models/CaseMemberListPublic.js";
 export type { CaseMemberPublic } from "./models/CaseMemberPublic.js";
 export type { CaseOrder } from "./models/CaseOrder.js";
 export { caseOrder } from "./models/CaseOrder.js";
+export type { CaseOwnerCorrection } from "./models/CaseOwnerCorrection.js";
+export type { CaseOwnerCorrectionCreate } from "./models/CaseOwnerCorrectionCreate.js";
 export type { CasePage } from "./models/CasePage.js";
 export type { CasePublic } from "./models/CasePublic.js";
 export type { CaseRecordRef } from "./models/CaseRecordRef.js";
@@ -9991,6 +10027,7 @@ export type { IncidentWeather } from "./models/IncidentWeather.js";
 export type { IncidentWeatherSet } from "./models/IncidentWeatherSet.js";
 export type { InspectionConflict } from "./models/InspectionConflict.js";
 export type { InspectionDetail } from "./models/InspectionDetail.js";
+export type { InspectionMe } from "./models/InspectionMe.js";
 export type { InspectionPage } from "./models/InspectionPage.js";
 export type { InspectionPublic } from "./models/InspectionPublic.js";
 export type { InspectionStart } from "./models/InspectionStart.js";
@@ -10537,8 +10574,14 @@ export type { PhotoLink } from "./models/PhotoLink.js";
 export type { PhotoUploadSetup } from "./models/PhotoUploadSetup.js";
 export type { PictureItemPublic } from "./models/PictureItemPublic.js";
 export type { PictureSection } from "./models/PictureSection.js";
+export type { PlaceCount } from "./models/PlaceCount.js";
+export type { PlaceList } from "./models/PlaceList.js";
 export type { PlaceSearch } from "./models/PlaceSearch.js";
 export type { PlainSummary } from "./models/PlainSummary.js";
+export type { PlanAssignee } from "./models/PlanAssignee.js";
+export type { PlanAssigneeList } from "./models/PlanAssigneeList.js";
+export type { PlanAssigneeRole } from "./models/PlanAssigneeRole.js";
+export { planAssigneeRole } from "./models/PlanAssigneeRole.js";
 export type { PlanCreate } from "./models/PlanCreate.js";
 export type { PlanFrequency } from "./models/PlanFrequency.js";
 export { planFrequency } from "./models/PlanFrequency.js";
@@ -11189,6 +11232,7 @@ export type { TeamMemberPublic } from "./models/TeamMemberPublic.js";
 export type { TemplateCreate } from "./models/TemplateCreate.js";
 export type { TemplateDetail } from "./models/TemplateDetail.js";
 export type { TemplateDraftUpdate } from "./models/TemplateDraftUpdate.js";
+export type { TemplateEdited } from "./models/TemplateEdited.js";
 export type { TemplateList } from "./models/TemplateList.js";
 export type { TemplatePublic } from "./models/TemplatePublic.js";
 export type { TemplatePublish } from "./models/TemplatePublish.js";
@@ -16143,9 +16187,12 @@ export { caseCreateSchema } from "./zod/caseCreateSchema.js";
 export { caseCurrentRiskSchema } from "./zod/caseCurrentRiskSchema.js";
 export { caseDecisionVersionSchema } from "./zod/caseDecisionVersionSchema.js";
 export { caseDetailSchema } from "./zod/caseDetailSchema.js";
+export { caseEarlierOwnerSchema } from "./zod/caseEarlierOwnerSchema.js";
 export { caseMemberListPublicSchema } from "./zod/caseMemberListPublicSchema.js";
 export { caseMemberPublicSchema } from "./zod/caseMemberPublicSchema.js";
 export { caseOrderSchema } from "./zod/caseOrderSchema.js";
+export { caseOwnerCorrectionCreateSchema } from "./zod/caseOwnerCorrectionCreateSchema.js";
+export { caseOwnerCorrectionSchema } from "./zod/caseOwnerCorrectionSchema.js";
 export { casePageSchema } from "./zod/casePageSchema.js";
 export { casePublicSchema } from "./zod/casePublicSchema.js";
 export { caseRecordRefSchema } from "./zod/caseRecordRefSchema.js";
@@ -16250,6 +16297,24 @@ export {
   casesCheckHazardControlStatus409Schema,
   casesCheckHazardControlStatus422Schema,
 } from "./zod/casesCheckHazardControlSchema.js";
+export {
+  casesCorrectActionOwnerBodySchema,
+  casesCorrectActionOwnerErrorSchema,
+  casesCorrectActionOwnerHeadersSchema,
+  casesCorrectActionOwnerHeaderXBarrelsOrganisationSchema,
+  casesCorrectActionOwnerPathActionIdSchema,
+  casesCorrectActionOwnerPathCaseIdSchema,
+  casesCorrectActionOwnerPathProgrammeSchema,
+  casesCorrectActionOwnerPathSchema,
+  casesCorrectActionOwnerResponseSchema,
+  casesCorrectActionOwnerStatus200Schema,
+  casesCorrectActionOwnerStatus400Schema,
+  casesCorrectActionOwnerStatus401Schema,
+  casesCorrectActionOwnerStatus403Schema,
+  casesCorrectActionOwnerStatus404Schema,
+  casesCorrectActionOwnerStatus409Schema,
+  casesCorrectActionOwnerStatus422Schema,
+} from "./zod/casesCorrectActionOwnerSchema.js";
 export {
   casesCreateActionBodySchema,
   casesCreateActionErrorSchema,
@@ -23281,6 +23346,7 @@ export { incidentWeatherSchema } from "./zod/incidentWeatherSchema.js";
 export { incidentWeatherSetSchema } from "./zod/incidentWeatherSetSchema.js";
 export { inspectionConflictSchema } from "./zod/inspectionConflictSchema.js";
 export { inspectionDetailSchema } from "./zod/inspectionDetailSchema.js";
+export { inspectionMeSchema } from "./zod/inspectionMeSchema.js";
 export { inspectionPageSchema } from "./zod/inspectionPageSchema.js";
 export { inspectionPublicSchema } from "./zod/inspectionPublicSchema.js";
 export { inspectionStartSchema } from "./zod/inspectionStartSchema.js";
@@ -23412,6 +23478,17 @@ export {
   inspectionsGetInspectionStatus422Schema,
 } from "./zod/inspectionsGetInspectionSchema.js";
 export {
+  inspectionsGetMeErrorSchema,
+  inspectionsGetMeHeadersSchema,
+  inspectionsGetMeHeaderXBarrelsOrganisationSchema,
+  inspectionsGetMeResponseSchema,
+  inspectionsGetMeStatus200Schema,
+  inspectionsGetMeStatus400Schema,
+  inspectionsGetMeStatus401Schema,
+  inspectionsGetMeStatus403Schema,
+  inspectionsGetMeStatus422Schema,
+} from "./zod/inspectionsGetMeSchema.js";
+export {
   inspectionsGetTemplateErrorSchema,
   inspectionsGetTemplateHeadersSchema,
   inspectionsGetTemplateHeaderXBarrelsOrganisationSchema,
@@ -23440,6 +23517,9 @@ export {
   inspectionsListFindingsErrorSchema,
   inspectionsListFindingsHeadersSchema,
   inspectionsListFindingsHeaderXBarrelsOrganisationSchema,
+  inspectionsListFindingsQueryAwaitingCheckSchema,
+  inspectionsListFindingsQueryLocationSchema,
+  inspectionsListFindingsQueryNoLocationSchema,
   inspectionsListFindingsQueryOpenOnlySchema,
   inspectionsListFindingsQueryPageSchema,
   inspectionsListFindingsQuerySchema,
@@ -23491,6 +23571,28 @@ export {
   inspectionsListOccurrencesStatus403Schema,
   inspectionsListOccurrencesStatus422Schema,
 } from "./zod/inspectionsListOccurrencesSchema.js";
+export {
+  inspectionsListPlacesErrorSchema,
+  inspectionsListPlacesHeadersSchema,
+  inspectionsListPlacesHeaderXBarrelsOrganisationSchema,
+  inspectionsListPlacesResponseSchema,
+  inspectionsListPlacesStatus200Schema,
+  inspectionsListPlacesStatus400Schema,
+  inspectionsListPlacesStatus401Schema,
+  inspectionsListPlacesStatus403Schema,
+  inspectionsListPlacesStatus422Schema,
+} from "./zod/inspectionsListPlacesSchema.js";
+export {
+  inspectionsListPlanAssigneesErrorSchema,
+  inspectionsListPlanAssigneesHeadersSchema,
+  inspectionsListPlanAssigneesHeaderXBarrelsOrganisationSchema,
+  inspectionsListPlanAssigneesResponseSchema,
+  inspectionsListPlanAssigneesStatus200Schema,
+  inspectionsListPlanAssigneesStatus400Schema,
+  inspectionsListPlanAssigneesStatus401Schema,
+  inspectionsListPlanAssigneesStatus403Schema,
+  inspectionsListPlanAssigneesStatus422Schema,
+} from "./zod/inspectionsListPlanAssigneesSchema.js";
 export {
   inspectionsListPlansErrorSchema,
   inspectionsListPlansHeadersSchema,
@@ -26766,8 +26868,13 @@ export { photoLinkSchema } from "./zod/photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./zod/photoUploadSetupSchema.js";
 export { pictureItemPublicSchema } from "./zod/pictureItemPublicSchema.js";
 export { pictureSectionSchema } from "./zod/pictureSectionSchema.js";
+export { placeCountSchema } from "./zod/placeCountSchema.js";
+export { placeListSchema } from "./zod/placeListSchema.js";
 export { placeSearchSchema } from "./zod/placeSearchSchema.js";
 export { plainSummarySchema } from "./zod/plainSummarySchema.js";
+export { planAssigneeListSchema } from "./zod/planAssigneeListSchema.js";
+export { planAssigneeRoleSchema } from "./zod/planAssigneeRoleSchema.js";
+export { planAssigneeSchema } from "./zod/planAssigneeSchema.js";
 export { planCreateSchema } from "./zod/planCreateSchema.js";
 export { planFrequencySchema } from "./zod/planFrequencySchema.js";
 export { planListSchema } from "./zod/planListSchema.js";
@@ -28992,6 +29099,7 @@ export { teamMemberPublicSchema } from "./zod/teamMemberPublicSchema.js";
 export { templateCreateSchema } from "./zod/templateCreateSchema.js";
 export { templateDetailSchema } from "./zod/templateDetailSchema.js";
 export { templateDraftUpdateSchema } from "./zod/templateDraftUpdateSchema.js";
+export { templateEditedSchema } from "./zod/templateEditedSchema.js";
 export { templateListSchema } from "./zod/templateListSchema.js";
 export { templatePublicSchema } from "./zod/templatePublicSchema.js";
 export { templatePublishSchema } from "./zod/templatePublishSchema.js";
@@ -31248,6 +31356,23 @@ export {
   workordersStartOrderStatus409Schema,
   workordersStartOrderStatus422Schema,
 } from "./zod/workordersStartOrderSchema.js";
+export {
+  workordersTakeOrderBodySchema,
+  workordersTakeOrderErrorSchema,
+  workordersTakeOrderHeaderIdempotencyKeySchema,
+  workordersTakeOrderHeadersSchema,
+  workordersTakeOrderHeaderXBarrelsOrganisationSchema,
+  workordersTakeOrderPathOrderIdSchema,
+  workordersTakeOrderPathSchema,
+  workordersTakeOrderResponseSchema,
+  workordersTakeOrderStatus200Schema,
+  workordersTakeOrderStatus400Schema,
+  workordersTakeOrderStatus401Schema,
+  workordersTakeOrderStatus403Schema,
+  workordersTakeOrderStatus404Schema,
+  workordersTakeOrderStatus409Schema,
+  workordersTakeOrderStatus422Schema,
+} from "./zod/workordersTakeOrderSchema.js";
 export {
   workordersUpdateAssetBodySchema,
   workordersUpdateAssetErrorSchema,

@@ -148,10 +148,25 @@ class TemplateCreate(TextInput):
     sections: Sections
 
 
+class TemplateEdited(BaseModel):
+    """The content that was on the screen when the editing began: the draft, or the
+    published version where there was no draft."""
+
+    version: int = Field(ge=1)
+    revision: int = Field(ge=1)
+
+
 class TemplateDraftUpdate(TextInput):
     name: Name | None = None
     description: LongText | None = None
     sections: Sections
+    based_on: TemplateEdited | None = Field(
+        default=None,
+        description=(
+            "Refuses the save (409 `draft_changed`) when what is there now is not "
+            "this version and revision. Without it the save replaces whatever is there."
+        ),
+    )
 
 
 class TemplatePublish(BaseModel):
@@ -327,6 +342,7 @@ class AnswerPublic(BaseModel):
     raise_now: bool
     known_finding_id: str | None
     answered_by: uuid.UUID
+    answered_by_name: str | None = None
     client_time: UtcDateTime
     received_at: UtcDateTime
 
@@ -354,6 +370,7 @@ class CorrectionPublic(BaseModel):
     criterion_key: str | None
     text: str
     created_by: uuid.UUID
+    created_by_name: str | None = None
     created_at: UtcDateTime
 
 
@@ -425,6 +442,7 @@ class FindingPublic(BaseModel):
     immediate_action: str | None
     photo_ids: list[str]
     raised_by: uuid.UUID
+    raised_by_name: str | None = None
     raised_at: UtcDateTime
     age_days: int
     solve_before: date
@@ -436,6 +454,13 @@ class FindingPublic(BaseModel):
     work_order_reason: str | None
     #: Who did the repair, when work orders names them; they cannot solve it.
     work_order_repaired_by: uuid.UUID | None
+    work_order_repaired_by_name: str | None = None
+    #: Who has the order now, a member or a team. Null for a caller who may not read
+    #: work orders; ``work_order_taken`` still says that somebody has it.
+    work_order_assigned_to: uuid.UUID | None
+    work_order_assigned_to_name: str | None = None
+    work_order_team: str | None
+    work_order_taken: bool
     #: The work is reported done and a person has not yet checked it.
     awaiting_check: bool
     severity_lowered_from: Severity | None
@@ -445,6 +470,7 @@ class FindingPublic(BaseModel):
     safety_case_id: str | None
     safety_case_reference: str | None
     closed_by: uuid.UUID | None
+    closed_by_name: str | None = None
     closed_at: UtcDateTime | None
     closing_note: str | None
 
@@ -456,11 +482,18 @@ class SeverityCounts(BaseModel):
     low: int = 0
 
 
+class PlaceCount(BaseModel):
+    location: str | None
+    count: int
+
+
 class FindingPage(BaseModel):
     data: list[FindingPublic]
     count: int
     #: Unsolved findings of the organisation by severity, whatever the filters.
     by_severity: SeverityCounts
+    #: The same findings by place, most first; ``location`` null for those without one.
+    by_place: list[PlaceCount]
 
 
 class InspectionPublic(BaseModel):
@@ -476,9 +509,11 @@ class InspectionPublic(BaseModel):
     latitude: float | None
     longitude: float | None
     started_by: uuid.UUID
+    started_by_name: str | None = None
     started_at: UtcDateTime
     client_started_at: UtcDateTime | None
     finished_by: uuid.UUID | None
+    finished_by_name: str | None = None
     finished_at: UtcDateTime | None
     signature_name: str | None
     #: ``pass`` or ``fail``; unset until finished.
@@ -529,8 +564,10 @@ class Occurrence(BaseModel):
     plan_id: str
     name: str
     template_id: str
+    template_name: str
     location: str | None
     assignee_user_id: uuid.UUID | None
+    assignee_name: str | None = None
     due_at: UtcDateTime
     late_after: UtcDateTime
     missed_after: UtcDateTime
@@ -548,7 +585,11 @@ class Occurrence(BaseModel):
 class AdHocInspection(BaseModel):
     inspection_id: str
     template_id: str
+    template_name: str
+    location: str | None
     state: OccurrenceState
+    started_by: uuid.UUID
+    started_by_name: str | None = None
     started_at: UtcDateTime
 
 
@@ -560,6 +601,31 @@ class Today(BaseModel):
 
 class OccurrenceList(BaseModel):
     occurrences: list[Occurrence]
+
+
+class InspectionMe(BaseModel):
+    user_id: uuid.UUID
+    can: list[str] = Field(description="The permission keys of this product you hold")
+
+
+class PlanAssigneeRole(str, Enum):
+    INSPECTOR = "inspector"
+    #: Also sets up checklists and plans; an administrator of the organisation too.
+    SUPERVISOR = "supervisor"
+
+
+class PlanAssignee(BaseModel):
+    user_id: uuid.UUID
+    name: str | None
+    role: PlanAssigneeRole
+
+
+class PlanAssigneeList(BaseModel):
+    data: list[PlanAssignee]
+
+
+class PlaceList(BaseModel):
+    data: list[str]
 
 
 class CriterionResult(BaseModel):
@@ -590,7 +656,9 @@ class InspectionConflict(BaseModel):
     started_by: uuid.UUID | None = None
     #: ``still_needed``
     needed: list[Needed] | None = None
-    #: ``version_changed``
+    #: ``version_changed`` and ``draft_changed``
     version: int | None = None
+    #: ``draft_changed``
+    revision: int | None = None
     points_added: int | None = None
     points_removed: int | None = None

@@ -26,6 +26,8 @@ from .exceptions import (
 )
 from .messages import (
     DONE_STATUSES,
+    FINDING_ACCEPTED_EVENT,
+    FINDING_CHANGED_EVENT,
     FINDING_KIND,
     FINDING_SOLVED_EVENT,
     MAX_PHOTOS,
@@ -33,6 +35,8 @@ from .messages import (
     REFUSED_STATUS,
     WORK_ORDER_OPEN_TOPIC,
     WORK_ORDERS_APP,
+    FindingAccepted,
+    FindingChanged,
     FindingSolved,
     WorkOrderOpen,
 )
@@ -49,8 +53,10 @@ from .models import (
 from .readers import readable
 from .schemas import (
     FindingCreate,
+    FindingPage,
     FindingPublic,
     FindingUpdate,
+    PlaceCount,
     SeverityCounts,
     SolveBefore,
 )
@@ -94,6 +100,11 @@ def _choose_due_date(finding: Finding, body: SolveBefore, raised_on: date) -> No
         finding.solve_before = body.solve_before
 
 
+def nobody_has_the_order(finding: Finding) -> None:
+    finding.work_order_assigned_to = None
+    finding.work_order_team = None
+
+
 async def check_photos(
     organisation_id: str, user_id: uuid.UUID, photo_ids: Sequence[uuid.UUID]
 ) -> None:
@@ -121,7 +132,16 @@ async def keep_photos(
 
 def public(finding: Finding) -> FindingPublic:
     until = finding.closed_at or utc_now()
-    computed = ("age_days", "awaiting_check", "solve_before")
+    computed = (
+        "age_days",
+        "awaiting_check",
+        "solve_before",
+        "raised_by_name",
+        "closed_by_name",
+        "work_order_repaired_by_name",
+        "work_order_assigned_to_name",
+        "work_order_taken",
+    )
     return FindingPublic.model_validate(
         {
             **{
@@ -133,8 +153,48 @@ def public(finding: Finding) -> FindingPublic:
             "solve_before": due_date(finding),
             "awaiting_check": finding.status == FindingStatus.WORK_ORDERED.value
             and finding.work_order_status in DONE_STATUSES,
+            "work_order_taken": finding.work_order_assigned_to is not None
+            or finding.work_order_team is not None,
         }
     )
+
+
+async def shown(
+    session: AsyncSession,
+    rows: Sequence[Finding],
+    *,
+    viewer_id: uuid.UUID,
+    sees_persons: bool,
+    sees_orders: bool,
+) -> list[FindingPublic]:
+    """Findings the viewer may read, each with the photos that open for them
+    (``holds.py``): of a person's work, whoever only raised it sees their own. Who has
+    the order is for whoever may read work orders; others see that somebody has it."""
+    found = [public(row) for row in rows]
+    if not sees_orders:
+        for shown_row in found:
+            shown_row.work_order_assigned_to = None
+            shown_row.work_order_team = None
+    if sees_persons or not found:
+        return found
+    others = set(
+        await session.scalars(
+            select(Finding.id)
+            .join(Inspection, Inspection.id == Finding.inspection_id)
+            .where(
+                Finding.id.in_([row.id for row in rows]),
+                Inspection.subject_kind == SubjectKind.PERSON_WORK.value,
+                Inspection.started_by != viewer_id,
+            )
+        )
+    )
+    held = [row for row in found if row.id in others and row.photo_ids]
+    if held:
+        photos = {uuid.UUID(photo) for row in held for photo in row.photo_ids}
+        own = await uploads.uploaded_by(session, viewer_id, photos)
+        for row in held:
+            row.photo_ids = [p for p in row.photo_ids if uuid.UUID(p) in own]
+    return found
 
 
 async def get_readable(
@@ -257,6 +317,7 @@ async def update(
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if finding.status not in UNSOLVED:
         raise InspectionConflictError(f"A {finding.status} finding cannot change")
+    before = _ordered(finding)
     if body.photo_ids:
         added = await keep_photos(session, organisation_id, body.photo_ids)
         merged = list(dict.fromkeys([*finding.photo_ids, *added]))
@@ -274,8 +335,90 @@ async def update(
     for field, value in changes.items():
         if value is not None:
             setattr(finding, field, value)
+    changed = finding.work_order_requests > 0 and _ordered(finding) != before
+    if changed:
+        finding.work_order_changes += 1
     await session.flush()
+    if changed:
+        await tell_the_order(session, finding, changed_by=user_id)
     return finding
+
+
+def _ordered(finding: Finding) -> tuple[str, date, list[str]]:
+    """What the order of a finding follows."""
+    return finding.severity, due_date(finding), finding.photo_ids
+
+
+async def tell_the_order(
+    session: AsyncSession,
+    finding: Finding,
+    *,
+    changed_by: uuid.UUID | None = None,
+    again: str | None = None,
+) -> None:
+    """Say how the finding stands. ``again`` names the news of the order that asks for
+    it once more: it was not there, or closed, when the finding changed."""
+    of_a_person = await _person_work_label(session, finding) is not None
+    key = f"{finding.id}:{finding.work_order_changes}"
+    await integration_events.publish(
+        session,
+        publisher="inspections",
+        event=FINDING_CHANGED_EVENT,
+        organisation_id=finding.organisation_id,
+        key=f"{key}:{again}" if again else key,
+        data=FindingChanged(
+            organisation_id=finding.organisation_id,
+            finding_id=finding.id,
+            number=finding.work_order_changes,
+            priority=PRIORITIES[finding.severity],
+            solve_before=due_date(finding).isoformat(),
+            photo_ids=[] if of_a_person else finding.photo_ids,
+            changed_by=changed_by,
+        ),
+    )
+
+
+async def tell_accepted(
+    session: AsyncSession, finding: Finding, *, again: str | None = None
+) -> None:
+    """Tell whoever has the order that the fault was accepted. ``again`` is as in
+    ``tell_the_order``."""
+    assert finding.closed_by is not None  # an accepted finding
+    await integration_events.publish(
+        session,
+        publisher="inspections",
+        event=FINDING_ACCEPTED_EVENT,
+        organisation_id=finding.organisation_id,
+        key=f"{finding.id}:{again}" if again else finding.id,
+        data=FindingAccepted(
+            organisation_id=finding.organisation_id,
+            finding_id=finding.id,
+            accepted_by=finding.closed_by,
+        ),
+    )
+
+
+async def tell_solved(
+    session: AsyncSession, finding: Finding, *, again: str | None = None
+) -> None:
+    """Tell the order that the fault was checked and is solved. ``again`` is as in
+    ``tell_the_order``."""
+    assert finding.closed_by is not None  # a solved finding
+    await integration_events.publish(
+        session,
+        publisher="inspections",
+        event=FINDING_SOLVED_EVENT,
+        organisation_id=finding.organisation_id,
+        key=f"{finding.id}:{again}" if again else finding.id,
+        data=FindingSolved(
+            organisation_id=finding.organisation_id,
+            finding_id=finding.id,
+            order_id=finding.work_order_id,
+            request_id=finding.work_order_request_id,
+            order_version=finding.work_order_version,
+            solved_by=finding.closed_by,
+        ),
+    )
 
 
 async def _person_work_label(session: AsyncSession, finding: Finding) -> str | None:
@@ -326,6 +469,7 @@ async def order_work(
     finding.work_order_status = None
     finding.work_order_reason = None
     finding.work_order_version = None
+    nobody_has_the_order(finding)
     title, description, photo_ids = (
         finding.title,
         finding.description,
@@ -341,7 +485,8 @@ async def order_work(
         finding.longitude,
     )
     if (label := await _person_work_label(session, finding)) is not None:
-        # Everybody who reads work orders reads these.
+        # Everybody who reads work orders reads these. No place, not even that of the
+        # round: where somebody works can say who it is.
         title, description, photo_ids = label, SEE_FINDING, []
         place = latitude = longitude = None
         not_solved_note = not_solved_note and SEE_FINDING
@@ -356,6 +501,7 @@ async def order_work(
             source_id=finding.id,
             request_id=request_id,
             request_number=finding.work_order_requests,
+            change_number=finding.work_order_changes,
             title=title,
             description=description,
             place=place,
@@ -371,6 +517,30 @@ async def order_work(
     return finding
 
 
+async def _wait_for_the_work(session: AsyncSession, finding: Finding) -> None:
+    """Before the work is reported done nobody knows who did it, so the person who
+    repairs could check their own repair in that gap. While work orders is off no news
+    can come, so nothing waits for it."""
+    not_done = (
+        finding.status == FindingStatus.WORK_ORDERED.value
+        and finding.work_order_status not in DONE_STATUSES
+    )
+    if not (not_done or finding.work_order_unheard_id is not None):
+        return
+    if not await organisations.is_app_enabled(
+        session, organisation_id=finding.organisation_id, app_key=WORK_ORDERS_APP
+    ):
+        return
+    if not_done:
+        raise InspectionConflictError(
+            "The work order is not reported done yet. Check it after that"
+        )
+    raise InspectionConflictError(
+        "Work orders has not said yet what became of the request. Wait for that, or "
+        "ask for a work order again"
+    )
+
+
 async def close(
     session: AsyncSession,
     organisation_id: str,
@@ -381,20 +551,7 @@ async def close(
 ) -> Finding:
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if target is FindingStatus.SOLVED:
-        # Before the work is reported done nobody knows who did it, so the person who
-        # repairs could check their own repair in that gap.
-        if (
-            finding.status == FindingStatus.WORK_ORDERED.value
-            and finding.work_order_status not in DONE_STATUSES
-        ):
-            raise InspectionConflictError(
-                "The work order is not reported done yet. Check it after that"
-            )
-        if finding.work_order_unheard_id is not None:
-            raise InspectionConflictError(
-                "Work orders has not said yet what became of the request. Wait for "
-                "that, or ask for a work order again"
-            )
+        await _wait_for_the_work(session, finding)
         if user_id == finding.work_order_repaired_by:
             raise InspectionRepairerError()
     if target is FindingStatus.ACCEPTED and user_id == finding.raised_by:
@@ -404,22 +561,10 @@ async def close(
     finding.closed_at = utc_now()
     finding.closing_note = note
     await session.flush()
+    if target is FindingStatus.ACCEPTED and finding.work_order_requests > 0:
+        await tell_accepted(session, finding)
     if target is FindingStatus.SOLVED:
-        await integration_events.publish(
-            session,
-            publisher="inspections",
-            event=FINDING_SOLVED_EVENT,
-            organisation_id=organisation_id,
-            key=finding.id,
-            data=FindingSolved(
-                organisation_id=organisation_id,
-                finding_id=finding.id,
-                order_id=finding.work_order_id,
-                request_id=finding.work_order_request_id,
-                order_version=finding.work_order_version,
-                solved_by=user_id,
-            ),
-        )
+        await tell_solved(session, finding)
     return finding
 
 
@@ -446,8 +591,13 @@ async def not_solved(
     finding.work_order_version = None
     finding.work_order_status = NOT_SOLVED_STATUS
     finding.work_order_reason = note
+    nobody_has_the_order(finding)
     await session.flush()
     return finding
+
+
+#: An empty text is no place either.
+_place = func.nullif(Finding.location, "")
 
 
 async def page(
@@ -457,11 +607,15 @@ async def page(
     status: FindingStatus | None,
     severity: Severity | None,
     open_only: bool,
+    awaiting_check: bool,
+    location: str | None,
+    no_location: bool,
     viewer_id: uuid.UUID,
     sees_persons: bool,
+    sees_orders: bool,
     skip: int,
     limit: int,
-) -> tuple[list[FindingPublic], int, SeverityCounts]:
+) -> FindingPage:
     """Worst first, then oldest first."""
     mine = (
         Finding.organisation_id == organisation_id,
@@ -474,23 +628,50 @@ async def page(
         where.append(Finding.severity == severity.value)
     if open_only:
         where.append(Finding.status.in_(UNSOLVED))
+    if awaiting_check:
+        where += [
+            Finding.status == FindingStatus.WORK_ORDERED.value,
+            Finding.work_order_status.in_(DONE_STATUSES),
+        ]
+    if location is not None:
+        where.append(_place == location)
+    if no_location:
+        where.append(_place.is_(None))
     count = await session.scalar(
         select(func.count()).select_from(Finding).where(*where)
     )
-    rows = await session.scalars(
-        select(Finding)
-        .where(*where)
-        .order_by(_RANK, Finding.raised_at, Finding.id)
-        .offset(skip)
-        .limit(limit)
-    )
+    rows = (
+        await session.scalars(
+            select(Finding)
+            .where(*where)
+            .order_by(_RANK, Finding.raised_at, Finding.id)
+            .offset(skip)
+            .limit(limit)
+        )
+    ).all()
     counts = await session.execute(
         select(Finding.severity, func.count())
         .where(*mine, Finding.status.in_(UNSOLVED))
         .group_by(Finding.severity)
     )
-    return (
-        [public(f) for f in rows],
-        count or 0,
-        SeverityCounts(**dict(counts.tuples().all())),
+    places = await session.execute(
+        select(_place, func.count())
+        .where(*mine, Finding.status.in_(UNSOLVED))
+        .group_by(_place)
+        .order_by(func.count().desc(), _place)
+    )
+    return FindingPage(
+        data=await shown(
+            session,
+            rows,
+            viewer_id=viewer_id,
+            sees_persons=sees_persons,
+            sees_orders=sees_orders,
+        ),
+        count=count or 0,
+        by_severity=SeverityCounts(**dict(counts.tuples().all())),
+        by_place=[
+            PlaceCount(location=place, count=number)
+            for place, number in places.tuples()
+        ],
     )

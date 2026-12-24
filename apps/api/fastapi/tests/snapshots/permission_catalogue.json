@@ -4470,7 +4470,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Start or resume work"
+      "description": "Take an open order, start or resume work"
     },
     "workorders.photos.attach": {
       "binding": "organisation",

@@ -140,6 +140,8 @@ POST_VERBS: dict[str, str] = {
     "wipay-refunds": "refund",
     "payouts": "refund",
     "sign-out": "write",
+    "owner-corrections": "write",  # corrects who an action was given to
+    "take": "write",  # an open work order, by the person who will do it; like start
     "checks": "write",
     "defects": "write",
     "work-order": "write",
@@ -1296,6 +1298,7 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/dependencies.py", "get_current_user_manager", "user.manage"): GUARD,
     ("src/dependencies.py", "is_user_manager", "user.manage"): GUARD,
     ("src/eregister/router.py", "_require_register_access", "eregister.observe"): GUARD,
+    ("src/inspections/holds.py", "is_held", "inspections.persons.read"): READ_ONLY,
     (
         "src/eregister/router.py",
         "correct_register_observation",

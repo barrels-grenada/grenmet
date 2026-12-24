@@ -31,10 +31,22 @@ DOMAIN = Domain(
             "inspections.finding_solved",
             "src.workorders.event_handlers:finding_solved",
         ),
+        EventConsumer(
+            "inspections.finding_changed",
+            "src.workorders.event_handlers:finding_changed",
+        ),
+        EventConsumer(
+            "inspections.finding_accepted",
+            "src.workorders.event_handlers:finding_accepted",
+        ),
     ),
     schemas=("workorders",),
     model_modules=("src.workorders.models",),
-    registrations=("src.workorders.audit", "src.workorders.holds"),
+    registrations=(
+        "src.workorders.audit",
+        "src.workorders.holds",
+        "src.workorders.notifications",
+    ),
     account_deletion=("src.workorders.account_deletion:on_account_deleted",),
     upload_references=(
         "src.workorders.models:WorkOrderLine.file_id",
@@ -54,7 +66,7 @@ DOMAIN = Domain(
         _key("orders.read", "Read work orders"),
         _key("orders.assign", "Assign a work order"),
         _key("orders.edit", "Correct a work order and add checks"),
-        _key("orders.start", "Start or resume work"),
+        _key("orders.start", "Take an open order, start or resume work"),
         _key("orders.pause", "Put work on hold"),
         _key("orders.complete", "Mark work done"),
         _key("orders.close", "Close completed work or send it back"),

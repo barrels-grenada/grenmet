@@ -4,11 +4,14 @@ import uuid
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
+from typing import Any
 
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import shown_names
 from src.exceptions import AppValidationError
+from src.organisations import grants
 from src.organisations.models import Membership, MembershipStatus
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc, utc_to_local
@@ -20,6 +23,7 @@ from .models import (
     Plan,
     PlanFrequency,
     PlanPeriod,
+    SubjectKind,
     Template,
     TemplateVersion,
     VersionStatus,
@@ -29,6 +33,8 @@ from .schemas import (
     AdHocInspection,
     Occurrence,
     OccurrenceState,
+    PlanAssignee,
+    PlanAssigneeRole,
     PlanCreate,
     PlanPublic,
     PlanUpdate,
@@ -46,6 +52,9 @@ from .transitions import move_version
 MAX_PLANS = 200
 MAX_RANGE_DAYS = 62
 MAX_STARTED = 500
+MAX_PLACES = 100
+_INSPECT_KEY = "inspections.inspections.write"
+_PLAN_KEY = "inspections.plans.write"
 
 
 # Templates
@@ -171,6 +180,19 @@ async def create_template(
     return template.id
 
 
+def _is_saved(
+    template: Template,
+    draft: TemplateVersion,
+    body: TemplateDraftUpdate,
+    sections: list[dict[str, Any]],
+) -> bool:
+    return (
+        draft.sections == sections
+        and body.name in (None, template.name)
+        and body.description in (None, template.description)
+    )
+
+
 async def save_draft(
     session: AsyncSession,
     organisation_id: str,
@@ -178,12 +200,27 @@ async def save_draft(
     body: TemplateDraftUpdate,
 ) -> None:
     template = await get_template(session, organisation_id, template_id, lock=True)
+    sections = [s.model_dump(mode="json") for s in body.sections]
+    draft = await version_of(session, template.id, VersionStatus.DRAFT)
+    if body.based_on is not None:
+        there = draft or await version_of(session, template.id, VersionStatus.PUBLISHED)
+        assert there is not None  # a template has a draft or a published version
+        if (there.number, there.revision) != (
+            body.based_on.version,
+            body.based_on.revision,
+        ):
+            if draft is not None and _is_saved(template, draft, body, sections):
+                return  # the same save again, its answer was lost
+            raise InspectionConflictError(
+                "Somebody else saved this checklist since you opened it",
+                "draft_changed",
+                version=there.number,
+                revision=there.revision,
+            )
     if body.name is not None:
         template.name = body.name
     if body.description is not None:
         template.description = body.description
-    sections = [s.model_dump(mode="json") for s in body.sections]
-    draft = await version_of(session, template.id, VersionStatus.DRAFT)
     if draft is None:
         newest = await session.scalar(
             select(func.max(TemplateVersion.number)).where(
@@ -241,6 +278,32 @@ async def publish(
 # Plans
 
 
+async def plan_assignees(
+    session: AsyncSession, organisation_id: str
+) -> list[PlanAssignee]:
+    """The members who may do an inspection, by name."""
+    held = await grants.holders(
+        session,
+        organisation_id=organisation_id,
+        permission_keys=[_INSPECT_KEY, _PLAN_KEY],
+    )
+    people = {user_id: keys for user_id, keys in held.items() if _INSPECT_KEY in keys}
+    names = await shown_names.names_of(session, people)
+    found = [
+        PlanAssignee(
+            user_id=user_id,
+            name=names.get(user_id),
+            role=PlanAssigneeRole.SUPERVISOR
+            if _PLAN_KEY in keys
+            else PlanAssigneeRole.INSPECTOR,
+        )
+        for user_id, keys in people.items()
+    ]
+    return sorted(
+        found, key=lambda p: (p.name is None, (p.name or "").casefold(), str(p.user_id))
+    )
+
+
 def plan_public(plan: Plan) -> PlanPublic:
     return PlanPublic.model_validate(
         {name: getattr(plan, name) for name in PlanPublic.model_fields}
@@ -258,13 +321,16 @@ def _schedule(plan: Plan) -> dict[str, object]:
     }
 
 
-async def _check_plan(session: AsyncSession, plan: Plan) -> None:
+def _check_plan(plan: Plan) -> None:
     if plan.frequency == PlanFrequency.WEEKLY.value and not plan.weekdays:
         raise AppValidationError("A weekly plan needs weekdays")
     if plan.frequency == PlanFrequency.MONTHLY.value and plan.month_day is None:
         raise AppValidationError("A monthly plan needs month_day")
     if plan.close_minutes < plan.grace_minutes:
         raise AppValidationError("close_minutes cannot be less than grace_minutes")
+
+
+async def _check_assignee(session: AsyncSession, plan: Plan) -> None:
     if plan.assignee_user_id is None:
         return
     member = await session.scalar(
@@ -299,7 +365,8 @@ async def create_plan(
         active=True,
         created_at=now,
     )
-    await _check_plan(session, plan)
+    _check_plan(plan)
+    await _check_assignee(session, plan)
     session.add(plan)
     await session.flush()
     session.add(
@@ -325,12 +392,16 @@ async def update_plan(
     if plan is None:
         raise InspectionNotFoundError("Plan")
     before = (_schedule(plan), plan.active)
+    assignee = plan.assignee_user_id
     nullable = {"location", "assignee_user_id", "month_day"}
     for field, value in body.model_dump(exclude_unset=True).items():
         if value is None and field not in nullable:
             continue
         setattr(plan, field, value.value if isinstance(value, PlanFrequency) else value)
-    await _check_plan(session, plan)
+    _check_plan(plan)
+    # Whoever was named may have left since: that stops no other change, a pause least.
+    if plan.assignee_user_id != assignee:
+        await _check_assignee(session, plan)
     if (_schedule(plan), plan.active) != before:
         now = utc_now()
         period = await session.scalar(
@@ -369,6 +440,7 @@ async def list_plans(
 
 def _occurrence(
     plan: Plan,
+    template_name: str,
     due: datetime,
     late_after: datetime,
     missed_after: datetime,
@@ -398,6 +470,7 @@ def _occurrence(
         plan_id=plan.id,
         name=plan.name,
         template_id=plan.template_id,
+        template_name=template_name,
         location=plan.location,
         assignee_user_id=plan.assignee_user_id,
         due_at=due,
@@ -419,21 +492,23 @@ async def _started_occurrences(
 ) -> list[Occurrence]:
     """Occurrences as their inspections keep them, whatever the plan says now."""
     rows = await session.execute(
-        select(Inspection, Plan)
+        select(Inspection, Plan, Template.name)
         .join(Plan, Plan.id == Inspection.plan_id)
+        .join(Template, Template.id == Plan.template_id)
         .where(Inspection.organisation_id == organisation_id, *where)
         .order_by(Inspection.due_at.desc())
         .limit(MAX_STARTED)
     )
     now = utc_now()
     found = []
-    for inspection, plan in rows.tuples():
+    for inspection, plan, template_name in rows.tuples():
         assert inspection.due_at
         assert inspection.late_after
         assert inspection.missed_after
         found.append(
             _occurrence(
                 plan,
+                template_name,
                 inspection.due_at,
                 inspection.late_after,
                 inspection.missed_after,
@@ -457,18 +532,19 @@ async def _occurrences(
 ) -> list[Occurrence]:
     """Every occurrence with its due time in ``[start, end)``, oldest first."""
     periods: defaultdict[str, list[PlanPeriod]] = defaultdict(list)
-    plans: dict[str, Plan] = {}
+    plans: dict[str, tuple[Plan, str]] = {}
     rows = await session.execute(
-        select(Plan, PlanPeriod)
+        select(Plan, Template.name, PlanPeriod)
         .join(PlanPeriod, PlanPeriod.plan_id == Plan.id)
+        .join(Template, Template.id == Plan.template_id)
         .where(
             Plan.organisation_id == organisation_id,
             PlanPeriod.starts_at < end,
             or_(PlanPeriod.ends_at.is_(None), PlanPeriod.ends_at > start),
         )
     )
-    for plan, period in rows.tuples():
-        plans[plan.id] = plan
+    for plan, template_name, period in rows.tuples():
+        plans[plan.id] = (plan, template_name)
         periods[plan.id].append(period)
     started: dict[tuple[str | None, datetime | None], Inspection] = {
         (i.plan_id, i.due_at): i
@@ -482,8 +558,10 @@ async def _occurrences(
     }
     now = utc_now()
     found = [
-        _occurrence(plan, due, late, missed, started.get((plan_id, due)), now)
-        for plan_id, plan in plans.items()
+        _occurrence(
+            plan, template_name, due, late, missed, started.get((plan_id, due)), now
+        )
+        for plan_id, (plan, template_name) in plans.items()
         for due, late, missed in occurrences(periods[plan_id], start, end)
     ]
     # Started ones that no longer match a due time: the plan was paused or moved.
@@ -518,8 +596,9 @@ async def today(session: AsyncSession, organisation_id: str) -> Today:
             Inspection.finished_at >= start,
         ),
     )
-    ad_hoc = await session.scalars(
-        select(Inspection)
+    ad_hoc = await session.execute(
+        select(Inspection, Template.name)
+        .join(Template, Template.id == Inspection.template_id)
         .where(
             Inspection.organisation_id == organisation_id,
             Inspection.plan_id.is_(None),
@@ -547,14 +626,45 @@ async def today(session: AsyncSession, organisation_id: str) -> Today:
             AdHocInspection(
                 inspection_id=i.id,
                 template_id=i.template_id,
+                template_name=template_name,
+                location=i.location,
                 state=OccurrenceState.DONE
                 if i.status == InspectionStatus.FINISHED.value
                 else OccurrenceState.UNDER_WAY,
+                started_by=i.started_by,
                 started_at=i.started_at,
             )
-            for i in ad_hoc
+            for i, template_name in ad_hoc.tuples()
         ],
     )
+
+
+async def places(session: AsyncSession, organisation_id: str) -> list[str]:
+    """Places to suggest: those of the plans, then the ones inspected most often."""
+    planned = await session.scalars(
+        select(Plan.location)
+        .where(Plan.organisation_id == organisation_id, Plan.location.is_not(None))
+        .distinct()
+        .order_by(Plan.location)
+        .limit(MAX_PLACES)
+    )
+    used = await session.scalars(
+        select(Inspection.location)
+        .where(
+            Inspection.organisation_id == organisation_id,
+            Inspection.location.is_not(None),
+            # Where one person works is not a place of the organisation.
+            Inspection.subject_kind.is_distinct_from(SubjectKind.PERSON_WORK.value),
+        )
+        .group_by(Inspection.location)
+        .order_by(func.count().desc(), Inspection.location)
+        .limit(MAX_PLACES)
+    )
+    names: dict[str, str] = {}
+    for name in (*planned, *used):
+        if name:
+            names.setdefault(name.lower(), name)
+    return list(names.values())[:MAX_PLACES]
 
 
 async def occurrence_list(

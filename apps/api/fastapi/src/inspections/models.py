@@ -9,7 +9,7 @@ are naive UTC.
 
 import secrets
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from enum import Enum
 from typing import Any
 
@@ -22,6 +22,8 @@ from src.orm import Base
 from src.utils.datetime import utc_now
 
 SCHEMA = "inspections"
+#: How far a phone's clock may differ from ours before we stop believing it.
+CLOCK_SLACK = timedelta(minutes=5)
 
 
 class VersionStatus(str, Enum):
@@ -262,7 +264,7 @@ class Inspection(Base):
 
 class Answer(Base):
     """One thing a phone said. The current answer of a criterion is the newest by
-    the phone's own time, then by arrival; the others stay readable."""
+    ``ANSWERED``, then by arrival; the others stay readable."""
 
     __tablename__ = "answer"
     __table_args__ = (
@@ -304,6 +306,14 @@ class Answer(Base):
     answered_by: Mapped[uuid.UUID]
     client_time: Mapped[datetime]
     received_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+#: The time that orders the answers of a point: the phone's, or the arrival when the
+#: phone's clock ran ahead. Such a clock would win over every later answer.
+ANSWERED = sa.case(
+    (Answer.client_time > Answer.received_at + CLOCK_SLACK, Answer.received_at),
+    else_=Answer.client_time,
+)
 
 
 class Correction(Base):
@@ -391,9 +401,14 @@ class Finding(Base):
     work_order_request_id: Mapped[str | None] = mapped_column(String(40))
     #: How many were asked for; the newest request carries this number.
     work_order_requests: Mapped[int] = mapped_column(default=0)
+    #: Rises with every change its order has to hear of, once an order was asked for.
+    work_order_changes: Mapped[int] = mapped_column(default=0, server_default="0")
     #: A request given up before its order was heard of: somebody may still do it.
     work_order_unheard_id: Mapped[str | None] = mapped_column(String(40))
     work_order_repaired_by: Mapped[uuid.UUID | None]
+    #: Who has the order now: one member, one team or nobody.
+    work_order_assigned_to: Mapped[uuid.UUID | None]
+    work_order_team: Mapped[str | None] = mapped_column(String(100))
     #: A person's choice; without one the severity decides.
     solve_before: Mapped[date | None]
     #: The place for a later link to a safety case; nothing writes it yet.

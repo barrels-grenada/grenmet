@@ -16,12 +16,13 @@ Keys start with `inspections.`. Roles: I inspector, S supervisor, V viewer.
 
 | Route | Key | Roles |
 | --- | --- | --- |
+| `GET /me` | any key of this product | I S V |
 | `GET /templates`, `GET /templates/{id}` | `templates.read` | I S V |
 | `POST /templates`, `POST /templates/starters/daily-airfield`, `PUT /templates/{id}/draft` | `templates.write` | S |
 | `POST /templates/{id}/publish` | `templates.publish` | S |
 | `GET /plans` | `plans.read` | I S V |
-| `POST /plans`, `PATCH /plans/{id}` | `plans.write` | S |
-| `GET /today`, `GET /occurrences`, `GET /inspections`, `GET /inspections/{id}` | `inspections.read` | I S V |
+| `GET /plans/assignees`, `POST /plans`, `PATCH /plans/{id}` | `plans.write` | S |
+| `GET /today`, `GET /places`, `GET /occurrences`, `GET /inspections`, `GET /inspections/{id}` | `inspections.read` | I S V |
 | `POST /inspections`, `POST /inspections/{id}/answers`, `PUT /inspections/{id}/paused` | `inspections.write` | I S |
 | `POST /inspections/{id}/finish` | `inspections.finish` | I S |
 | `POST /inspections/{id}/corrections` | `inspections.correct` | S |
@@ -49,10 +50,21 @@ times already missed stay missed.
 
 ## For the screens
 
+- **Who and what.** `GET /me` is `{user_id, can}` with the keys held here. Beside
+  every account id stands its name (`started_by_name`, `raised_by_name`, ...), null
+  when the account has none to show. `GET /places` lists places to suggest.
 - **Templates.** A criterion has `kind` `pass_fail`, `number` (`min_value`,
   `max_value`, `unit`), `text` or `choice` (`choices: [{value, fails}]`);
   `required`; `require_photo` and `require_note` (`never`, `on_fail`, `always`);
   `severity` of the finding a failure raises.
+- **Saving a draft.** `PUT /templates/{id}/draft` takes `based_on: {version, revision}`,
+  the content that was opened: the draft, or the published version where there was no
+  draft. When something else is there now, the answer is 409 `draft_changed` with
+  the `version` and `revision` there now, and nothing is saved. The same save sent twice
+  is saved once. Without `based_on` nothing is compared.
+- **Who to name on a plan.** `GET /plans/assignees` is `{data: [{user_id, name, role}]}`
+  by name: the members who may do an inspection. `role` is `supervisor` for whoever may
+  also change plans, else `inspector`.
 - **Start.** `POST /inspections` with `client_key`, `template_id`, and for a
   planned one `plan_id` and `due_at` (from `/today`, at most 12 hours ahead).
   Optional `subject` (`kind`: `place`, `asset`, `vehicle`, `contractor`,
@@ -61,16 +73,21 @@ times already missed stay missed.
 - **Answer.** One request per answer: `client_key`, `criterion_key`,
   `client_time`, and `result` (pass or fail), `number`, `text` or `choice`, or
   `result: "not_applicable"` for any kind; `note`, `photo_ids`. Each request
-  replaces the criterion's answer whole. The newest `client_time` wins.
+  replaces the criterion's answer whole. The newest `client_time` wins; one more
+  than 5 minutes in the future counts as the time of arrival.
 - **Offline.** Queue the start, then the answers, then finish. Resend with the
   same `client_key` until answered. A 409 on finish names what is still needed.
 - **Photos.** Upload with app `inspections`, purpose `inspection-photo`; the
   uploader must be the person who sends the answer or finding. Reading one needs
-  `findings.read`. Location metadata is removed.
+  `findings.read`; one about a person's work follows the rule of that inspection (404).
+  One not sent with anything yet opens for its uploader and `inspections.persons.read`.
+  Location metadata is removed.
 - **Finish.** `{"signature_name": "..."}`. Failed criteria become open findings.
 - **Lists.** `/today` has `occurrences` and `ad_hoc`; `/occurrences?date_from&date_to&state`
-  (up to 62 days); `/findings?status&severity&open_only` (worst then oldest, with
-  `by_severity` of all unsolved); `/inspections?template_id&location&status`;
+  (up to 62 days); `/findings?status&severity&open_only&awaiting_check&location&no_location` (worst then
+  oldest, with `by_severity` and `by_place` of all unsolved the caller may read, whatever
+  the filters). `location` matches exactly; `by_place` is `[{location, count}]`, most
+  first, with `location` null for those without a place; `/inspections?template_id&location&status`;
   `/results/by-criterion?template_id&date_from&date_to` (`month`,
   `criterion_key`, `answered`, `failed`).
 
@@ -79,7 +96,7 @@ times already missed stay missed.
 `POST /findings/{id}/work-order` moves the finding to `work_ordered` and enqueues
 `workorders.open` once: `organisation_id`, `source_kind`
 `inspections.finding`, `source_id`, `request_id` (new for every request),
-`request_number` (one higher for every request of the finding),
+`request_number` (one higher for every request of the finding), `change_number`,
 `title`, `description`, `place`, `priority` (`low`, `normal`, `high`, `urgent`)
 `solve_before` (date) and `reason` (why the last repair did not help, else null). Until an answer comes,
 `work_order_number` is null: asked, not ordered. For a finding about a person's work the
@@ -87,8 +104,14 @@ order gets the words of the checklist and no `place`, position or photos.
 
 The integration event `workorders.order_changed` carries `organisation_id`, `source_kind`, `source_id`,
 `request_id`, `order_id`, `order_number`, `status`, `version` and optional
-`reason` and `repaired_by` (user id), at
-opening and at each change of status.
+`reason`, `repaired_by`, `assigned_to` (user ids) and `team`, at
+opening, at each change of status and whenever somebody else gets the work.
+
+A finding shows who has its order in `work_order_assigned_to`,
+`work_order_assigned_to_name` or `work_order_team`. These are null for a caller without
+`workorders.orders.read`; `work_order_taken` says to everybody whether a member or a team
+has it. The answer to a change (`POST`, `PATCH`) leaves them null too: read the finding
+again. A cancelled order, a new request and `not-solved` clear them.
 
 - Another `request_id` than the latest, another `order_id` than the one heard
   of, or a `version` not higher than the stored one, is ignored.
@@ -112,10 +135,11 @@ opening and at each change of status.
   too, and only where the criterion has `allow_not_applicable`. A finished
   inspection counts `not_answered`, `not_applicable` and `not_checked`; with no
   failure it has no `result` if a point was not checked or nothing was judged.
-- A start names `template_version`, which must have been published at
-  `client_started_at` (else now). Publishing names the draft's `version` and
+- A start names `template_version`: the current one, or the one that was published at
+  `client_started_at` (else now). A planned round counts as started 12 hours before its
+  due time at the earliest, so it needs the version of that time or a later one. Publishing names the draft's `version` and
   `revision`.
-- Answers are ordered by the phone's own time. `replaced` says an answer lost;
+- Answers are ordered by the phone's own time (see Answer). `replaced` says an answer lost;
   `replaced_answers` keeps them. Finishing sends `answer_keys`, the current
   answers the signer saw (409 if they changed).
 - `missed` stays on an occurrence started after `missed_after` by the phone's
@@ -143,17 +167,27 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   plausible, and a planned round may name a due time the plan had when the phone
   started, though the plan was changed or paused since; `received_late` marks a round that arrived after `late_after`.
 - An ordered finding is solved only after its work order is reported done (409
-  before that), and not by the person who repaired it (403).
+  before that), and not by the person who repaired it (403). While the product
+  `workorders` is off no such report can come, so solving does not wait for one.
 - `POST /findings/{id}/not-solved` with a `note` opens an ordered finding again, once
   the work is reported done or while no order was heard of. In the second case it is
   solved only after the news that the request was refused, cancelled or done (409). Asking for a work order
   again sends the note along: an order still waiting to be closed goes back to work.
 - A finding holds at most 50 photos; `solve_before` is before the year 2200.
+- Once an order was asked for, a new severity, date to solve or photo publishes
+  `inspections.finding_changed` with how the finding stands now: `number` (one higher
+  for every change), `priority`, `solve_before` and every photo. It is said once more when
+  the first news of an order arrives, and when an
+  order that was reported done goes back to work or some of its news was missed; an
+  acceptance and a solving are said again then too. The finding of a person's work sends no photos,
+  and its order neither photos nor a place.
+- Accepting a finding an order was asked for publishes `inspections.finding_accepted`,
+  without the reason, and once more when the first news of an order arrives after that.
 - Solving publishes `inspections.finding_solved` with the order and the last version of
   it that was heard of.
 - Every 409 of a change carries `code` where the phone must act:
   `already_started`, `still_needed`, `answers_changed`, `finished`,
-  `version_changed`.
+  `version_changed`, `draft_changed`.
 
 ## The starter checklist
 

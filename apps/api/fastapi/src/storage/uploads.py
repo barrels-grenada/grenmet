@@ -35,7 +35,7 @@ answers 422.
 import functools
 import logging
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -597,7 +597,7 @@ async def private_read_url(
         # 404, not 403: the same answer as a file that is not there, so a member
         # who lost the key learns nothing about whether the file exists.
         raise NotFoundError("File not found")
-    if await holds.is_held(session, row.purpose, row.organisation_id, row.id):
+    if await holds.is_held(session, row.purpose, context.org.membership, row.id):
         raise NotFoundError("File not found")
     return row
 
@@ -815,6 +815,34 @@ async def copy_to_purpose(
     session.add(copy)
     await session.flush()
     return copy_id
+
+
+async def discard_copy(
+    session: AsyncSession, copy_id: uuid.UUID, *, organisation_id: str, purpose: str
+) -> None:
+    """Delete the object that a ``copy_to_purpose`` with this ``copy_id`` may have
+    written without a finished file: the copy ended without one. A copy that has its file
+    stays. Only for an outbox handler that keeps the copy from starting again."""
+    _require_configured()
+    if await session.get(OrgUpload, copy_id) is not None:
+        return
+    app = PURPOSES[purpose].app
+    for ext in IMAGE_TYPES.values():
+        # The original may be gone and its type with it, so every type is tried.
+        _, key = object_key(organisation_id, app, purpose, ext, upload_id=copy_id)
+        await _copy_call(functools.partial(storage.storage_service.delete_object, key))
+
+
+async def uploaded_by(
+    session: AsyncSession, user_id: uuid.UUID, file_ids: Iterable[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Those of ``file_ids`` that this account uploaded."""
+    rows = await session.scalars(
+        select(OrgUpload.id).where(
+            OrgUpload.id.in_(set(file_ids)), OrgUpload.created_by_user_id == user_id
+        )
+    )
+    return set(rows)
 
 
 async def files_are_usable(

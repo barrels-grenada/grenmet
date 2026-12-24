@@ -20,7 +20,7 @@ organisation key. There are no API key scopes or default grants.
 | Bundle | Access |
 | --- | --- |
 | `workorders-reporter` | Report a need and receive the new order |
-| `workorders-officer` | Also read orders, assets, templates and schedules, start, pause and complete work, tick checks and append comments, time, parts and photos |
+| `workorders-officer` | Also read orders, assets, templates and schedules, take an open order, start, pause and complete work, tick checks and append comments, time, parts and photos |
 | `workorders-manager` | Also assign, edit, cancel, close, send back and reopen orders, hide a line, maintain assets, create templates and manage schedules |
 
 ## Orders
@@ -51,7 +51,15 @@ checks and lines carry the name beside each account id.
 `history` is every step with `what`, `by`, `reason` and three times: `at` counts,
 `recorded_at` is the server's and `occurred_at` is what the phone said. Start,
 pause, complete and a tick take `occurred_at` for work done without signal. It
-counts unless it is in the future or before the step before it.
+counts unless it is in the future or before the step before it. Of the changes to
+one check the newest `occurred_at` counts (the server's time without it): an older
+one that arrives later changes nothing and answers 200 with the order as it is.
+Reopening clears every check. Send the `opening` on the screen with a tick: one made
+after the reopening then counts even when the phone's clock is wrong, and one made
+before it answers 409. Without `opening` the clock decides, and a tick from before the
+reopening is not kept. Send `occurred_at` only for
+a tick that waited for signal. The check in the answer says how it stands, so a tick
+that was not kept shows there.
 
 `GET /orders/summary` counts by status, late, unassigned, to check, and by age of
 outstanding work. `GET /me` gives the account id and the keys held (`can`).
@@ -64,6 +72,7 @@ repeated report gets its first answer. The same key with other content is a 409.
 | Operation relative to the order | From | To |
 | --- | --- | --- |
 | PATCH the order with either `assigned_to` (active member user id) or `team` | open | assigned |
+| POST `/take`, by a person with the start key, who then has it | open | assigned |
 | The same PATCH, to change who has it | assigned, in_progress, waiting | unchanged |
 | POST `/start` | assigned, waiting | in_progress |
 | POST `/pause` with `reason` and optional `waiting_until` (a day) | in_progress | waiting |
@@ -128,7 +137,7 @@ The organisation audit retains actor ids and status changes, excluding free text
 Enqueue the outbox message `workorders.open`, which only this module reads, with the organisation id on the envelope and
 `organisation_id`, `source_kind`, `source_id`, `request_id`, `title`,
 `description`, `place`, `priority` and optional `solve_before` (a Grenada day; the
-order is due at its end), `request_number`, `latitude`, `longitude`, `photo_ids` and `reason` in the payload. A new request for an order that is
+order is due at its end), `request_number`, `change_number`, `latitude`, `longitude`, `photo_ids` and `reason` in the payload. A new request for an order that is
 done but not closed sends it back to work; `reason` becomes a returned line of the order, which a manager can hide like any other line. `place` may be empty or null (the order then says
 "Not given"). Unknown fields are ignored. A mismatched organisation or invalid payload is
 dead-lettered. Repeat deliveries use the
@@ -139,10 +148,11 @@ human requester.
 `inspections.finding`) in the same organisation. The worker copies each into the
 order as a line with `from_source`; who may read the order may read the copy. The
 original keeps its own rule. A line without `file_id` is on its way, or could not
-be copied when `photo_missing` is true. The order opens either way.
+be copied when `photo_missing` is true. The order opens either way. A copy that was
+given up leaves no object: ten minutes later the worker deletes what it may have written.
 
-Opening an order that came from another module, and each later status change,
-publishes the [integration event](integration-events.md) `workorders.order_changed`
+Opening an order that came from another module, each later status change and each new
+assignment publishes the [integration event](integration-events.md) `workorders.order_changed`
 in the same transaction. Any number of modules can consume it. Its data:
 
 | Field | Value |
@@ -154,6 +164,7 @@ in the same transaction. Any number of modules can consume it. Its data:
 | `version` | The order version, null when refused |
 | `reason` | Why it was cancelled, `product_off` when refused, otherwise null |
 | `repaired_by` | Account id of who completed the work, else null |
+| `assigned_to`, `team` | Account id of the member, or the name of the team, that has the work; both null when nobody has it |
 
 The asking module makes a new `request_id` for every request:
 
@@ -173,6 +184,20 @@ not higher than the last one. When the organisation has no `workorders` entitlem
 the source hears `refused` and no order exists. A closed order cannot be reopened
 (409) while a newer one for the same source is unfinished. The source module owns the
 consumer.
+
+`event_handlers.finding_changed` reads the event `inspections.finding_changed`
+(`organisation_id`, `finding_id`, `number`, `priority`, `solve_before`, `photo_ids`,
+`changed_by`), which says how the finding stands now. The unfinished order takes a priority
+or date that differs from what the finding said before, and copies photos it was not given
+yet. What a person set on the order stays until the finding itself changes there. News
+with a `number` that is not higher is ignored. A change adds a `finding_changed` step and
+raises the version, except on done work, whose version the check names.
+
+`event_handlers.finding_accepted` reads the event `inspections.finding_accepted`
+(`organisation_id`, `finding_id`, `accepted_by`). The unfinished order gets a
+`finding_accepted` step, once until it goes back to work, and keeps its status. The person who has it is notified
+(`workorders.finding_accepted`); without a person, the members who may cancel orders.
+Nobody is notified about work that is done.
 
 `event_handlers.finding_solved` reads the event `inspections.finding_solved`
 (`organisation_id`, `finding_id`, `order_id`, `order_version`, `solved_by`). It closes the

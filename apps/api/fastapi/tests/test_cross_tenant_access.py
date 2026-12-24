@@ -1813,6 +1813,19 @@ async def cases_assessed(w: World) -> Params:
     }
 
 
+async def cases_handed_on(w: World) -> Params:
+    """The action of ``cases_assessed`` after its first owner passed it on."""
+    params = await cases_assessed(w)
+    next_owner = await _member_with(w, w.a, "safety-officer")
+    given = await w.client.patch(
+        f"{API}{SAFETY}/cases/{params['case_id']}/actions/{params['action_id']}",
+        headers=headers_for(w.a.owner, w.a.org_id),
+        json={"owner_user_id": str(next_owner.id)},
+    )
+    assert given.status_code == 200, given.text
+    return {**params, "earlier_owner_id": params["member_id"]}
+
+
 async def cases_investigating(w: World) -> Params:
     """A case under investigation with nothing written yet."""
     case_id, _ = await _safety_case(w, "assessing", "investigating")
@@ -2547,6 +2560,7 @@ CASES: list[Case] = [
         other_body=lambda p: {"file_id": p["b_file_id"]},
     ),
     Case("POST", f"{WO}/cancel", maintenance, {"version": 1, "reason": "Twice"}),
+    Case("POST", f"{WO}/take", maintenance, {"version": 1}),
     Case("POST", f"{WO}/start", work_at(), {"version": 2}),
     Case("POST", f"{WO}/pause", work_at("start"), {"version": 3, "reason": "Rain"}),
     Case("POST", f"{WO}/complete", work_at("start"), {"version": 3}),
@@ -2845,6 +2859,12 @@ CASES: list[Case] = [
         f"{SC}/actions/{{action_id}}/status",
         cases_assessed,
         {"status": "done"},
+    ),
+    Case(
+        "POST",
+        f"{SC}/actions/{{action_id}}/owner-corrections",
+        cases_handed_on,
+        lambda p: {"user_id": p["earlier_owner_id"], **REASON},
     ),
     Case("GET", f"{SC}/investigation", cases_drafted),
     Case(

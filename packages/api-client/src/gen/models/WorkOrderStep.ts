@@ -17,6 +17,8 @@ export const workOrderStep = {
   cancelled: "cancelled",
   edited: "edited",
   finding_solved: "finding_solved",
+  finding_changed: "finding_changed",
+  finding_accepted: "finding_accepted",
 } as const;
 
 export type WorkOrderStep = (typeof workOrderStep)[keyof typeof workOrderStep];

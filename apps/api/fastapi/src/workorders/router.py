@@ -405,6 +405,35 @@ async def list_assignees(
 
 
 @router.post(
+    "/org/orders/{order_id}/take",
+    response_model=schemas.WorkOrderDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Take an open order yourself",
+    description=(
+        "Change the status from `open` to `assigned`, with the caller as the person who "
+        "has it. Any other status is a 409: giving work over needs the assign key."
+    ),
+    operation_id="workordersTakeOrder",
+    responses=WRITE_ERRORS,
+)
+async def take(
+    *,
+    session: SessionDep,
+    response: Response,
+    org: deps.Starter,
+    key: idempotency.RequiredIdempotencyKey,
+    order_id: str,
+    body: schemas.WorkOrderVersion,
+) -> Any:
+    async def work() -> WorkOrder:
+        return await service.take(
+            session, org.organisation_id, order_id, org.user.id, body
+        )
+
+    return await _once(session, response, org, key, order_id, body, "take", work)
+
+
+@router.post(
     "/org/orders/{order_id}/start",
     response_model=schemas.WorkOrderDetail,
     status_code=status.HTTP_200_OK,
@@ -625,7 +654,8 @@ async def cancel(
     description=(
         "Before the work is done. Needs no version and does not raise it. Setting "
         "what is set already changes nothing. With `opening` a tick made before the "
-        "order was opened again is refused with 409."
+        "order was opened again is refused with 409. A change older than the newest "
+        "one is not kept: the item in the answer says how it stands."
     ),
     operation_id="workordersUpdateCheck",
     responses=WRITE_ERRORS,

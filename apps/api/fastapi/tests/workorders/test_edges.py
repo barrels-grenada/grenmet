@@ -172,7 +172,7 @@ async def test_the_job_running_twice_at_once_opens_one_order(
     assert [o.scheduled_for for o in orders] == [date(2028, 1, 31)]
 
 
-async def test_an_assignment_can_be_corrected_and_the_source_hears_once(
+async def test_an_assignment_can_be_corrected_and_the_source_hears_who_has_it(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     w = await world(db_async, async_client)
@@ -199,7 +199,9 @@ async def test_an_assignment_can_be_corrected_and_the_source_hears_once(
         )
         .order_by(outbox.Outbox.payload["data"]["version"].as_integer())
     )
-    assert [m.payload["data"]["status"] for m in sent] == ["open", "assigned"]
+    assert [
+        (m.payload["data"]["status"], m.payload["data"]["assigned_to"]) for m in sent
+    ] == [("open", None), ("assigned", None), ("assigned", str(w.officer.id))]
 
 
 async def test_a_closed_order_refuses_every_write_but_reopening(

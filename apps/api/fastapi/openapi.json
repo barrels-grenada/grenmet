@@ -112726,6 +112726,151 @@
         }
       }
     },
+    "/api/v1/workorders/org/orders/{order_id}/take": {
+      "post": {
+        "tags": [
+          "workorders"
+        ],
+        "summary": "Take an open order yourself",
+        "description": "Change the status from `open` to `assigned`, with the caller as the person who has it. Any other status is a 409: giving work over needs the assign key.",
+        "operationId": "workordersTakeOrder",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderVersion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workorders/org/orders/{order_id}/start": {
       "post": {
         "tags": [
@@ -113747,7 +113892,7 @@
           "workorders"
         ],
         "summary": "Tick or clear a checklist item",
-        "description": "Before the work is done. Needs no version and does not raise it. Setting what is set already changes nothing. With `opening` a tick made before the order was opened again is refused with 409.",
+        "description": "Before the work is done. Needs no version and does not raise it. Setting what is set already changes nothing. With `opening` a tick made before the order was opened again is refused with 409. A change older than the newest one is not kept: the item in the answer says how it stands.",
         "operationId": "workordersUpdateCheck",
         "security": [
           {
@@ -123562,6 +123707,154 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CaseActionStatusChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseActionPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseConflictPublic"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cases/org/{programme}/cases/{case_id}/actions/{action_id}/owner-corrections": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Record that an earlier owner had the action by mistake",
+        "description": "With a reason, while the action is open. Whoever ever owned the action or marked it done can't say it (403); an administrator without a part in it can. The person may then verify it. Refused for the present owner and for whoever marked the action done or owned it when it was (409).",
+        "operationId": "casesCorrectActionOwner",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Action Id"
+            }
+          },
+          {
+            "name": "programme",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[a-z]+(-[a-z]+)*$",
+              "description": "The programme: safety.",
+              "title": "Programme"
+            },
+            "description": "The programme: safety."
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseOwnerCorrectionCreate"
               }
             }
           }
@@ -136225,6 +136518,180 @@
         }
       }
     },
+    "/api/v1/inspections/org/me": {
+      "get": {
+        "tags": [
+          "inspections"
+        ],
+        "summary": "What the signed-in person may do here",
+        "description": "The account id and the inspection keys held now. Needs at least one key.",
+        "operationId": "inspectionsGetMe",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionMe"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inspections/org/places": {
+      "get": {
+        "tags": [
+          "inspections"
+        ],
+        "summary": "Places to suggest",
+        "description": "Places of the plans, then those inspected most often; at most 100.",
+        "operationId": "inspectionsListPlaces",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inspections/org/templates": {
       "get": {
         "tags": [
@@ -136636,7 +137103,7 @@
           "inspections"
         ],
         "summary": "Save a template's draft",
-        "description": "Replaces the draft checklist; running inspections keep their version.",
+        "description": "Replaces the draft checklist; running inspections keep their version. With `based_on` a save over somebody else's is refused (409 `draft_changed`).",
         "operationId": "inspectionsSaveTemplateDraft",
         "security": [
           {
@@ -137109,6 +137576,93 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InspectionConflict"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inspections/org/plans/assignees": {
+      "get": {
+        "tags": [
+          "inspections"
+        ],
+        "summary": "Who may be named on a plan",
+        "description": "The members who may do an inspection, with name and role only.",
+        "operationId": "inspectionsListPlanAssignees",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanAssigneeList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -137948,7 +138502,7 @@
           "inspections"
         ],
         "summary": "Send one answer",
-        "description": "Safe to send again with the same client_key. The newest client_time wins; a finished inspection takes nothing new.",
+        "description": "Safe to send again with the same client_key. The newest client_time wins; one more than 5 minutes in the future counts as its time of arrival. A finished inspection takes nothing new.",
         "operationId": "inspectionsSendAnswer",
         "security": [
           {
@@ -138460,7 +139014,7 @@
           "inspections"
         ],
         "summary": "List findings",
-        "description": "Worst first, then oldest; with unsolved counts by severity.",
+        "description": "Worst first, then oldest; with unsolved counts by severity and by place. `location` keeps one place, `no_location` the findings without one. `awaiting_check` keeps those whose repair is reported done.",
         "operationId": "inspectionsListFindings",
         "security": [
           {
@@ -138508,6 +139062,43 @@
               "type": "boolean",
               "default": false,
               "title": "Open Only"
+            }
+          },
+          {
+            "name": "awaiting_check",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Awaiting Check"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location"
+            }
+          },
+          {
+            "name": "no_location",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "No Location"
             }
           },
           {
@@ -144354,8 +144945,39 @@
             "type": "string",
             "title": "Template Id"
           },
+          "template_name": {
+            "type": "string",
+            "title": "Template Name"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
           "state": {
             "$ref": "#/components/schemas/OccurrenceState"
+          },
+          "started_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Started By"
+          },
+          "started_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By Name"
           },
           "started_at": {
             "type": "string",
@@ -144367,7 +144989,10 @@
         "required": [
           "inspection_id",
           "template_id",
+          "template_name",
+          "location",
           "state",
+          "started_by",
           "started_at"
         ],
         "title": "AdHocInspection"
@@ -145872,6 +146497,17 @@
             "type": "string",
             "format": "uuid",
             "title": "Answered By"
+          },
+          "answered_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered By Name"
           },
           "client_time": {
             "type": "string",
@@ -163320,6 +163956,21 @@
             "description": "Whether the caller may verify it now.",
             "default": false
           },
+          "correctable_owners": {
+            "items": {
+              "$ref": "#/components/schemas/CaseEarlierOwner"
+            },
+            "type": "array",
+            "title": "Correctable Owners",
+            "description": "Earlier owners the caller may say of now that it was a mistake."
+          },
+          "owner_corrections": {
+            "items": {
+              "$ref": "#/components/schemas/CaseOwnerCorrection"
+            },
+            "type": "array",
+            "title": "Owner Corrections"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -163871,6 +164522,31 @@
         "title": "CaseDetail",
         "description": "Assessments oldest first; actions by due date. ``investigation`` is null until\nthe investigation is first written."
       },
+      "CaseEarlierOwner": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "title": "CaseEarlierOwner"
+      },
       "CaseMemberListPublic": {
         "properties": {
           "data": {
@@ -163942,6 +164618,107 @@
         ],
         "title": "CaseOrder",
         "description": "``urgent``: late actions first, then the highest risk now (not rated comes\nbefore acceptable), then the oldest."
+      },
+      "CaseOwnerCorrection": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "corrected_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Corrected By"
+          },
+          "corrected_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected By Name"
+          },
+          "corrected_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Corrected At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "reason",
+          "corrected_by",
+          "corrected_at"
+        ],
+        "title": "CaseOwnerCorrection"
+      },
+      "CaseOwnerCorrectionCreate": {
+        "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
+          "expected_case_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Case Updated At",
+            "description": "Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "reason"
+        ],
+        "title": "CaseOwnerCorrectionCreate",
+        "description": "Somebody was made the owner of the action by mistake and did no work on it."
       },
       "CasePage": {
         "properties": {
@@ -168089,6 +168866,17 @@
             "type": "string",
             "format": "uuid",
             "title": "Created By"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
           },
           "created_at": {
             "type": "string",
@@ -173498,13 +174286,21 @@
           },
           "by_severity": {
             "$ref": "#/components/schemas/SeverityCounts"
+          },
+          "by_place": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceCount"
+            },
+            "type": "array",
+            "title": "By Place"
           }
         },
         "type": "object",
         "required": [
           "data",
           "count",
-          "by_severity"
+          "by_severity",
+          "by_place"
         ],
         "title": "FindingPage"
       },
@@ -173606,6 +174402,17 @@
             "format": "uuid",
             "title": "Raised By"
           },
+          "raised_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raised By Name"
+          },
           "raised_at": {
             "type": "string",
             "format": "date-time",
@@ -173675,6 +174482,55 @@
               }
             ],
             "title": "Work Order Repaired By"
+          },
+          "work_order_repaired_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Repaired By Name"
+          },
+          "work_order_assigned_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Assigned To"
+          },
+          "work_order_assigned_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Assigned To Name"
+          },
+          "work_order_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Team"
+          },
+          "work_order_taken": {
+            "type": "boolean",
+            "title": "Work Order Taken"
           },
           "awaiting_check": {
             "type": "boolean",
@@ -173759,6 +174615,17 @@
             ],
             "title": "Closed By"
           },
+          "closed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By Name"
+          },
           "closed_at": {
             "anyOf": [
               {
@@ -173806,6 +174673,9 @@
           "work_order_status",
           "work_order_reason",
           "work_order_repaired_by",
+          "work_order_assigned_to",
+          "work_order_team",
+          "work_order_taken",
           "awaiting_check",
           "severity_lowered_from",
           "severity_lowered_by",
@@ -180928,6 +181798,17 @@
             ],
             "title": "Version"
           },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
           "points_added": {
             "anyOf": [
               {
@@ -181050,6 +181931,17 @@
             "format": "uuid",
             "title": "Started By"
           },
+          "started_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By Name"
+          },
           "started_at": {
             "type": "string",
             "format": "date-time",
@@ -181078,6 +181970,17 @@
               }
             ],
             "title": "Finished By"
+          },
+          "finished_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished By Name"
           },
           "finished_at": {
             "anyOf": [
@@ -181250,6 +182153,29 @@
         ],
         "title": "InspectionDetail"
       },
+      "InspectionMe": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "can": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Can",
+            "description": "The permission keys of this product you hold"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "can"
+        ],
+        "title": "InspectionMe"
+      },
       "InspectionPage": {
         "properties": {
           "data": {
@@ -181363,6 +182289,17 @@
             "format": "uuid",
             "title": "Started By"
           },
+          "started_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By Name"
+          },
           "started_at": {
             "type": "string",
             "format": "date-time",
@@ -181391,6 +182328,17 @@
               }
             ],
             "title": "Finished By"
+          },
+          "finished_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished By Name"
           },
           "finished_at": {
             "anyOf": [
@@ -190868,6 +191816,10 @@
             "type": "string",
             "title": "Template Id"
           },
+          "template_name": {
+            "type": "string",
+            "title": "Template Name"
+          },
           "location": {
             "anyOf": [
               {
@@ -190890,6 +191842,17 @@
               }
             ],
             "title": "Assignee User Id"
+          },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
           },
           "due_at": {
             "type": "string",
@@ -190942,6 +191905,7 @@
           "plan_id",
           "name",
           "template_id",
+          "template_name",
           "location",
           "assignee_user_id",
           "due_at",
@@ -202656,6 +203620,47 @@
         "title": "PictureSection",
         "description": "One section of the picture. ``enabled`` is false when the organisation\ndoes not hold the entitlement that feeds it; ``items`` is then empty."
       },
+      "PlaceCount": {
+        "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "count"
+        ],
+        "title": "PlaceCount"
+      },
+      "PlaceList": {
+        "properties": {
+          "data": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "PlaceList"
+      },
       "PlaceSearch": {
         "properties": {
           "opens": {
@@ -202722,6 +203727,60 @@
           "generated_at"
         ],
         "title": "PlainSummary"
+      },
+      "PlanAssignee": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/PlanAssigneeRole"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "role"
+        ],
+        "title": "PlanAssignee"
+      },
+      "PlanAssigneeList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PlanAssignee"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "PlanAssigneeList"
+      },
+      "PlanAssigneeRole": {
+        "type": "string",
+        "enum": [
+          "inspector",
+          "supervisor"
+        ],
+        "title": "PlanAssigneeRole"
       },
       "PlanCreate": {
         "properties": {
@@ -228391,6 +229450,17 @@
             "maxItems": 30,
             "minItems": 1,
             "title": "Sections"
+          },
+          "based_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateEdited"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Refuses the save (409 `draft_changed`) when what is there now is not this version and revision. Without it the save replaces whatever is there."
           }
         },
         "type": "object",
@@ -228398,6 +229468,27 @@
           "sections"
         ],
         "title": "TemplateDraftUpdate"
+      },
+      "TemplateEdited": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "revision"
+        ],
+        "title": "TemplateEdited",
+        "description": "The content that was on the screen when the editing began: the draft, or the\npublished version where there was no draft."
       },
       "TemplateList": {
         "properties": {
@@ -240968,7 +242059,7 @@
               }
             ],
             "title": "Opening",
-            "description": "`opening` of the order as the page showed it. A tick made before the order was opened again is refused with 409"
+            "description": "`opening` of the order as the page showed it. A tick made before the order was opened again is refused with 409, whatever the clock of the phone says"
           }
         },
         "additionalProperties": false,
@@ -242770,7 +243861,9 @@
           "reopened",
           "cancelled",
           "edited",
-          "finding_solved"
+          "finding_solved",
+          "finding_changed",
+          "finding_accepted"
         ],
         "title": "WorkOrderStep",
         "description": "What happened to an order, in its history."

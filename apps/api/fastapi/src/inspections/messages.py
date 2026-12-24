@@ -19,6 +19,10 @@ WORK_ORDER_OPEN_TOPIC = "workorders.open"
 WORK_ORDER_CHANGED_EVENT = "workorders.order_changed"
 #: Published here when a person finds a finding solved.
 FINDING_SOLVED_EVENT = "inspections.finding_solved"
+#: Published here when what an order was asked for changes.
+FINDING_CHANGED_EVENT = "inspections.finding_changed"
+#: Published here when a finding an order was asked for is accepted as it is.
+FINDING_ACCEPTED_EVENT = "inspections.finding_accepted"
 #: The product that has to be on for a request to be sent.
 WORK_ORDERS_APP = "workorders"
 FINDING_KIND = "inspections.finding"
@@ -44,6 +48,8 @@ class WorkOrderOpen(BaseModel):
     request_id: str
     #: Rises with every request for this finding, so one that arrives late is known.
     request_number: int
+    #: The changes of the finding this request knows of (``FindingChanged.number``).
+    change_number: int
     title: str
     description: str
     place: str | None = None
@@ -71,6 +77,9 @@ class WorkOrderChanged(BaseModel):
     reason: str | None = Field(default=None, max_length=2000)
     #: Who did the repair; that person cannot mark the finding solved.
     repaired_by: uuid.UUID | None = None
+    #: Who has the order at this version: a member or a team, or nobody.
+    assigned_to: uuid.UUID | None = None
+    team: str | None = Field(default=None, max_length=100)
 
     @model_validator(mode="after")
     def names_the_order(self) -> Self:
@@ -79,6 +88,29 @@ class WorkOrderChanged(BaseModel):
         ):
             raise ValueError("a work order needs order_id and version")
         return self
+
+
+class FindingChanged(BaseModel):
+    """How a finding stands now, not what changed: news can arrive late or be lost."""
+
+    organisation_id: str
+    finding_id: str
+    #: Rises with every change of this finding, so older news is known.
+    number: int
+    priority: str
+    #: ISO date, Grenada.
+    solve_before: str
+    #: Every photo it has. None for the finding of a person's work.
+    photo_ids: list[str]
+    changed_by: uuid.UUID | None = None
+
+
+class FindingAccepted(BaseModel):
+    """The reason stays in the finding, which not everybody may read."""
+
+    organisation_id: str
+    finding_id: str
+    accepted_by: uuid.UUID
 
 
 class FindingSolved(BaseModel):

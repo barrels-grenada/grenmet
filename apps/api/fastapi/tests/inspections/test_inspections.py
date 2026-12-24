@@ -1087,7 +1087,7 @@ async def test_a_plan_paused_after_an_early_start_loses_nothing(
 
 async def test_a_phone_that_runs_ahead_keeps_its_own_order(org: Org) -> None:
     inspection = await org.start(await org.template())
-    ahead = utc_now() + timedelta(minutes=10)
+    ahead = utc_now() + timedelta(minutes=4)
     await org.answer(inspection, "depth", key="second", at=ahead, number=2)
     earlier = ahead - timedelta(minutes=1)
     await org.answer(inspection, "depth", key="first", at=earlier, number=9)

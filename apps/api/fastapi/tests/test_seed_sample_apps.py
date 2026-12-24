@@ -185,7 +185,7 @@ async def test_a_code_or_business_of_somebody_else_is_refused(
     db_async.add(
         StoreItem(
             organisation_id=people.ORGANISATION_ID,
-            sku="SAMPLE-PENS",
+            sku="Sample-Pens",
             name="Pens for the desk",
             category="Office",
             unit="box",

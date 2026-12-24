@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from scripts.sample_data.common import (
     SampleSeedRefusedError,
@@ -85,25 +85,28 @@ def databases() -> list[Database | None]:
 
 
 async def check(session: AsyncSession) -> None:
-    """Refuse the run when somebody else uses one of the ``SAMPLE`` codes."""
+    """Refuse the run when somebody else uses one of the ``SAMPLE`` codes.
+
+    In capitals or not: the service allows only one of the two."""
     await check_department(session)
-    names = dict([LOCATION, *((sku, name) for sku, name, *_ in ITEMS)])
+    own = {LOCATION, *((sku, name) for sku, name, *_ in ITEMS)}
+    codes = [code.lower() for code, _name in own]
     held = [
         *await session.execute(
             select(StoreLocation.code, StoreLocation.name).where(
                 StoreLocation.organisation_id == ORGANISATION_ID,
-                StoreLocation.code == LOCATION[0],
+                func.lower(StoreLocation.code).in_(codes),
             )
         ),
         *await session.execute(
             select(StoreItem.sku, StoreItem.name).where(
                 StoreItem.organisation_id == ORGANISATION_ID,
-                StoreItem.sku.in_([item[0] for item in ITEMS]),
+                func.lower(StoreItem.sku).in_(codes),
             )
         ),
     ]
     for code, name in held:
-        if names[code] != name:
+        if (code, name) not in own:
             raise SampleSeedRefusedError(
                 f"The stores code {code} is called '{name}': this tool did not make "
                 "it, or somebody has changed it since"

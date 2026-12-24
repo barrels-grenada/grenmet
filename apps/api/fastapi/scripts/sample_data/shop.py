@@ -28,7 +28,7 @@ from src.commerce.schemas import (
     SaleLineCreate,
 )
 from src.organisations import service as organisations
-from src.organisations.models import OrganisationApp, PlatformOrganisation
+from src.organisations.models import PlatformOrganisation
 from src.salesbus import service as salesbus
 from src.salesbus.constants import VisitOutcome
 from src.salesbus.models import SalesbusRoute

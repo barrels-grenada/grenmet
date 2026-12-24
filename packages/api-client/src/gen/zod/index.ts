@@ -4635,6 +4635,7 @@ export {
 export {
   casesCreateActionBodySchema,
   casesCreateActionErrorSchema,
+  casesCreateActionHeaderIdempotencyKeySchema,
   casesCreateActionHeadersSchema,
   casesCreateActionHeaderXBarrelsOrganisationSchema,
   casesCreateActionPathCaseIdSchema,
@@ -4652,6 +4653,7 @@ export {
 export {
   casesCreateCaseBodySchema,
   casesCreateCaseErrorSchema,
+  casesCreateCaseHeaderIdempotencyKeySchema,
   casesCreateCaseHeadersSchema,
   casesCreateCaseHeaderXBarrelsOrganisationSchema,
   casesCreateCasePathProgrammeSchema,
@@ -4684,6 +4686,7 @@ export {
 export {
   casesCreateRiskAssessmentBodySchema,
   casesCreateRiskAssessmentErrorSchema,
+  casesCreateRiskAssessmentHeaderIdempotencyKeySchema,
   casesCreateRiskAssessmentHeadersSchema,
   casesCreateRiskAssessmentHeaderXBarrelsOrganisationSchema,
   casesCreateRiskAssessmentPathCaseIdSchema,

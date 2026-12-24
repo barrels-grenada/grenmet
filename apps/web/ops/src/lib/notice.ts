@@ -36,10 +36,14 @@ const WORDS: Record<string, string> = {
   invalid: "Check the form and try again.",
   "too-large": "That was too long to send. Shorten it and try again.",
   forbidden: "Your role does not allow this. Ask an administrator for access.",
+  "other-person":
+    "Somebody else signed in on this browser after the page was opened, so nothing was saved.",
   "no-log": "There is no ops log to write to yet. Ask an administrator.",
   "not-found": "Organisation not found.",
   conflict:
     "The incident cannot do that now: it may be closed already, or a required checklist item is not done.",
+  unsure:
+    "We could not confirm whether this was saved. Look for it on this page before you send it again.",
   failed: "That did not go through. Try again.",
 };
 
@@ -52,6 +56,7 @@ const SUBJECT = {
   reopen: "Incident reopened.",
   close: "Incident closed.",
   comment: "Update added.",
+  "log-airport": "The airport of the log is saved.",
   ...REPORT_SUBJECT,
   // Safety (one code for each change of an issue).
   "issue-new": "The issue is reported.",
@@ -94,6 +99,12 @@ const TYPED: ReadonlySet<FormKind> = new Set([
   "comment",
   ...REPORT_TYPED,
 ]);
+const REFUSED: ReadonlySet<string> = new Set([
+  "conflict",
+  "failed",
+  "other-person",
+  "unsure",
+]);
 const NOT_KEPT = " The text you typed was not kept.";
 
 export function noticeFrom(
@@ -106,8 +117,7 @@ export function noticeFrom(
   const text =
     own[form]?.[result] ??
     (result === "ok" ? SUBJECT[form] : (WORDS[result] ?? ""));
-  const lost =
-    TYPED.has(form) && (result === "failed" || result === "conflict");
+  const lost = TYPED.has(form) && REFUSED.has(result);
   return { good: result === "ok", text: lost ? `${text}${NOT_KEPT}` : text };
 }
 

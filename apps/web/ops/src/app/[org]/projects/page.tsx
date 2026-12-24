@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { OpsLogProjectPublic } from "@barrelsgd/api-client";
 import type { LucideIcon } from "lucide-react";
 import { CircleCheck, CircleDot, Clock, TriangleAlert } from "lucide-react";
@@ -5,6 +6,7 @@ import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { NotReported } from "@/components/report-content";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
+import { WriterField } from "@/components/writer";
 import { airportName, shortDay } from "@/lib/report-format";
 import { loadProjects, REPORT_CONFLICTS } from "@/lib/reports";
 
@@ -56,7 +58,7 @@ function NoteForm({
       <summary className="hover:bg-muted inline-flex min-h-12 cursor-pointer items-center rounded-md border px-4">
         Note of this week<span className="sr-only">: {project.name}</span>
       </summary>
-      <KeptForm action={api} className="mt-3 space-y-4">
+      <KeptForm action={api} className="mt-3 space-y-4" once={randomUUID()}>
         <input name="change" type="hidden" value="note" />
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
@@ -89,11 +91,22 @@ function NoteForm({
         </div>
         <label className="block">
           Next step
-          <input className={FIELD} maxLength={500} name="next_step" required />
+          <input
+            className={FIELD}
+            defaultValue={latest?.next_step ?? ""}
+            maxLength={500}
+            name="next_step"
+            required
+          />
         </label>
         <label className="block">
           Risk, if there is one
-          <input className={FIELD} maxLength={500} name="risk" />
+          <input
+            className={FIELD}
+            defaultValue={latest?.risk ?? ""}
+            maxLength={500}
+            name="risk"
+          />
         </label>
         <button className={BUTTON} type="submit">
           Save the note
@@ -114,6 +127,7 @@ function NewProject({
     <KeptForm
       action={`/api/org/${encodeURIComponent(org)}/projects`}
       className="bg-card space-y-4 rounded-md border p-4"
+      once={randomUUID()}
     >
       <h2 className="text-lg font-semibold">Add a project</h2>
       <label className="block">
@@ -191,6 +205,7 @@ export default async function ProjectsPage({
                     <div className="flex flex-wrap items-start gap-2">
                       <NoteForm api={api} project={project} />
                       <form action={api} method="post">
+                        <WriterField />
                         <input name="change" type="hidden" value="archive" />
                         <button className={LINK} type="submit">
                           Take out of the report

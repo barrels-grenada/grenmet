@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { FlashNotice } from "@/components/flash-notice";
 import { Shell } from "@/components/shell";
+import { WriterProvider } from "@/components/writer";
 import type { NoticeWords } from "@/lib/notice";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { hasSafety } from "@/lib/safety/load";
@@ -63,7 +64,9 @@ export async function ReportFrame<T>({
     >
       <FlashNotice notice={noticeFromFlash(flash, words)} />
       {result.kind === "ok" ? (
-        children(result.data, result.organisationName)
+        <WriterProvider id={session.userId}>
+          {children(result.data, result.organisationName)}
+        </WriterProvider>
       ) : (
         <p role="alert">
           {result.kind === "no-access"

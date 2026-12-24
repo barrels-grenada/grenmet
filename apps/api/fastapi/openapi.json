@@ -120451,7 +120451,7 @@
           "cases"
         ],
         "summary": "Report a case",
-        "description": "A concern, or a case raised from another record (`source`, for example an incident the caller may see). References run per programme and year, such as `SAF-2026-0001`.",
+        "description": "A concern, or a case raised from another record (`source`, for example an incident the caller may see). References run per programme and year, such as `SAF-2026-0001`. A repeat with the same `Idempotency-Key` answers with the case of the first request.",
         "operationId": "casesCreateCase",
         "security": [
           {
@@ -120489,6 +120489,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -120976,7 +120995,7 @@
           "cases"
         ],
         "summary": "Assess the risk of a case",
-        "description": "`initial` before controls, `residual` after them. The band comes from the programme's grid; `expected_band` refuses (409) when the grid changed since the page showed it. Assessments are never changed; assess again instead.",
+        "description": "`initial` before controls, `residual` after them. The band comes from the programme's grid; `expected_band` refuses (409) when the grid changed since the page showed it, and so does `expected_grid_updated_at` when only its words changed. `expected_latest_id` refuses (409) when somebody assessed the risk since. A repeat with the same `Idempotency-Key` answers with the assessment of the first request. Assessments are never changed; assess again instead.",
         "operationId": "casesCreateRiskAssessment",
         "security": [
           {
@@ -121023,6 +121042,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -121263,7 +121301,7 @@
           "cases"
         ],
         "summary": "Add a corrective action",
-        "description": "Every action has an owner (an active member) and a due date. The owner is told by bell and email.",
+        "description": "Every action has an owner (an active member) and a due date. The owner is told by bell and email. A repeat with the same `Idempotency-Key` answers with the action of the first request and tells nobody again.",
         "operationId": "casesCreateAction",
         "security": [
           {
@@ -121310,6 +121348,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -154921,6 +154978,32 @@
               }
             ],
             "description": "The band the page showed for this square. 409 when the grid gives another by now."
+          },
+          "expected_grid_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Grid Updated At",
+            "description": "Echo the updated_at of the grid the page showed; null is the example grid. 409 when the grid changed since. Omit to skip the check."
+          },
+          "expected_latest_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Latest Id",
+            "description": "The newest assessment of either kind the page showed; null expects none. 409 when there is another by now. Omit to skip the check."
           }
         },
         "type": "object",

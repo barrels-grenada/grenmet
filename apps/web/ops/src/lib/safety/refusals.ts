@@ -1,6 +1,7 @@
 import { ResponseError } from "@barrelsgd/api-client";
 import type { ActionResult } from "@/lib/actions";
 import { OpsApiError } from "@/lib/api";
+import { ONCE_REASONS } from "@/lib/once";
 
 const FORBIDDEN =
   "Your role does not allow this. Nothing was changed. Ask the safety manager or an administrator.";
@@ -21,16 +22,21 @@ export const API_CHANGED =
   "This record has changed. Read it again before saving.";
 export const API_GRID_CHANGED =
   "The risk grid has changed: this square has another level now";
+export const API_GRID_WORDS =
+  "The risk grid has changed. Read it again before assessing.";
 export const ACTION_LOCKED =
   "This action is marked as done, so it cannot be changed. Open it again to change it.";
 export const GRID_CHANGED =
   "The risk grid was changed while you had it open, so this square has another level now and nothing was saved. Look at the grid as it is now and choose once more.";
+export const GRID_WORDS_CHANGED =
+  "The words or levels of the risk grid were changed while you had it open, so nothing was saved. Look at the grid as it is now and choose once more.";
 export const UNSURE =
   "We could not confirm whether this was saved. Open the issue again and check before you retry.";
 export const GONE = "This issue was not found. It may have been removed.";
 
 /** FastAPI's reasons in the words of these screens. An unknown one gets the general sentence. */
 const REASONS: Record<string, string> = {
+  ...ONCE_REASONS,
   [API_CHANGED]: CHANGED,
   "This case is closed; reopen it to change it": CLOSED,
   "The case was reopened: assess the residual risk again before closing":
@@ -116,5 +122,5 @@ export function refusal(error: unknown): ActionResult {
       default:
     }
   }
-  return { kind: "failed", message: UNSURE };
+  return { kind: "unsure", message: UNSURE };
 }

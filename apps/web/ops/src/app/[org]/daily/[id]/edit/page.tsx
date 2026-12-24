@@ -56,6 +56,7 @@ export default async function EditDailyReportPage({
           <KeptForm
             action={`/api/org${page}/save`}
             className="bg-card space-y-5 rounded-md border p-4"
+            keep="reason"
           >
             <h2 className="text-lg font-semibold">What only you can tell</h2>
             <p className="text-muted-foreground">
@@ -63,6 +64,7 @@ export default async function EditDailyReportPage({
               reported&rdquo;. If there is nothing to tell, write so.
             </p>
             <input name="revision" type="hidden" value={draft.revision} />
+            <input name="seen_key" type="hidden" value={draft.seen_key} />
             {OWN_FIELDS.map(({ hint, name, title }) => (
               <div key={name}>
                 <label className="font-medium" htmlFor={name}>
@@ -126,8 +128,8 @@ export default async function EditDailyReportPage({
           </KeptForm>
           <p className="text-muted-foreground">
             Below is what the system puts in the report. Is something wrong or
-            missing? Correct it in the log or the list, then read this page
-            again. Private entries are never in the report.
+            missing? Save what you typed, correct it in the log or the list,
+            then read this page again. Private entries are never in the report.
           </p>
           <ReportParts base={base} content={draft.content} />
         </div>

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   OpsLogActionPublic,
   OpsLogPerson,
@@ -9,6 +10,7 @@ import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { Late, recordPage } from "@/components/report-content";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
+import { WriterField } from "@/components/writer";
 import { airportName, shortDay, when } from "@/lib/report-format";
 import { ACTIONS_ON_PAGE, loadActions, REPORT_CONFLICTS } from "@/lib/reports";
 
@@ -125,6 +127,7 @@ function NewAction({
       <KeptForm
         action={`/api/org/${encodeURIComponent(org)}/actions`}
         className="bg-card mt-3 space-y-4 rounded-md border p-4"
+        once={randomUUID()}
       >
         {from ? (
           <>
@@ -172,6 +175,7 @@ function StepButton({
   children,
   main = false,
   text,
+  version,
 }: {
   api: string;
   change: string;
@@ -179,10 +183,13 @@ function StepButton({
   main?: boolean;
   /** The action, so each button says what it is for. */
   text: string;
+  version: string;
 }) {
   return (
     <form action={api} method="post">
+      <WriterField />
       <input name="change" type="hidden" value={change} />
+      <input name="version" type="hidden" value={version} />
       <button className={main ? BUTTON : LINK} type="submit">
         {children}
         <span className="sr-only">: {text}</span>
@@ -271,16 +278,32 @@ function ActionRow({
       </div>
       <div className="flex flex-wrap items-start gap-2">
         {finished ? (
-          <StepButton api={api} change="reopen" text={action.text}>
+          <StepButton
+            api={api}
+            change="reopen"
+            text={action.text}
+            version={action.updated_at}
+          >
             Open again
           </StepButton>
         ) : (
           <>
-            <StepButton api={api} change="done" main text={action.text}>
+            <StepButton
+              api={api}
+              change="done"
+              main
+              text={action.text}
+              version={action.updated_at}
+            >
               Done
             </StepButton>
             {action.state === "open" ? (
-              <StepButton api={api} change="start" text={action.text}>
+              <StepButton
+                api={api}
+                change="start"
+                text={action.text}
+                version={action.updated_at}
+              >
                 Start
               </StepButton>
             ) : null}
@@ -294,6 +317,22 @@ function ActionRow({
               </summary>
               <KeptForm action={api} className="mt-3 space-y-4">
                 <input name="change" type="hidden" value="assign" />
+                <input name="version" type="hidden" value={action.updated_at} />
+                <input
+                  name="was_owner_id"
+                  type="hidden"
+                  value={action.owner_id ?? ""}
+                />
+                <input
+                  name="was_team"
+                  type="hidden"
+                  value={action.team ?? ""}
+                />
+                <input
+                  name="was_due_on"
+                  type="hidden"
+                  value={action.due_on ?? ""}
+                />
                 <WhoAndWhen action={action} leftOut={leftOut} people={people} />
                 <button className={BUTTON} type="submit">
                   Save
@@ -306,6 +345,7 @@ function ActionRow({
               </summary>
               <KeptForm action={api} className="mt-3 space-y-4">
                 <input name="change" type="hidden" value="drop" />
+                <input name="version" type="hidden" value={action.updated_at} />
                 <label className="block">
                   Why will it not be done?
                   <input

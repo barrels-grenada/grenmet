@@ -46,12 +46,14 @@ import {
   ACTION_LOCKED,
   API_CHANGED,
   API_GRID_CHANGED,
+  API_GRID_WORDS,
   CHANGED,
   CHANGED_RISK,
   CHANGED_TEXT,
   CLOSED,
   GONE,
   GRID_CHANGED,
+  GRID_WORDS_CHANGED,
   NOT_DRAFT,
   refusal,
   refused,
@@ -175,15 +177,22 @@ export const CHANGES = {
     form: "issue-risk",
     part: "risk",
     retry: CHANGED_RISK,
-    run: (s, issue, { kind, rationale, risk }) =>
-      assessRisk(s, issue.id, {
-        ...reportVersion(issue),
-        expected_band: risk.band,
-        kind,
-        likelihood: risk.likelihood,
-        rationale,
-        severity: risk.severity,
-      }),
+    run: (s, issue, { grid, kind, rationale, request, risk }) =>
+      assessRisk(
+        s,
+        issue.id,
+        {
+          ...reportVersion(issue),
+          expected_band: risk.band,
+          ...(grid === undefined ? {} : { expected_grid_updated_at: grid }),
+          expected_latest_id: issue.risk_assessments.at(-1)?.id ?? null,
+          kind,
+          likelihood: risk.likelihood,
+          rationale,
+          severity: risk.severity,
+        },
+        request
+      ),
     schema: riskSchema,
   }),
   accept: change({
@@ -282,13 +291,13 @@ export const CHANGES = {
   }),
   "action-new": change({
     form: "issue-action",
-    run: (s, issue, { description, due, owner, title }) =>
-      createAction(s, issue.id, {
-        description,
-        due_date: due,
-        owner_user_id: owner,
-        title,
-      }),
+    run: (s, issue, { description, due, owner, request, title }) =>
+      createAction(
+        s,
+        issue.id,
+        { description, due_date: due, owner_user_id: owner, title },
+        request
+      ),
     schema: newActionSchema,
   }),
   "action-edit": change({
@@ -334,7 +343,7 @@ export const CHANGES = {
   }),
   "action-status": change({
     form: "issue-action",
-    part: "action",
+    part: "action-check",
     run: (s, issue, { action, status }) =>
       changeActionStatus(s, issue.id, action, {
         ...actionVersion(issue, action),
@@ -379,6 +388,11 @@ function whyNot(
   return check?.(issue, input);
 }
 
+const GRID_ANSWERS: Record<string, string> = {
+  [API_GRID_CHANGED]: GRID_CHANGED,
+  [API_GRID_WORDS]: GRID_WORDS_CHANGED,
+};
+
 /** FastAPI refused because something moved between our read and the write. */
 async function overtaken(
   error: unknown,
@@ -388,9 +402,10 @@ async function overtaken(
   input: Input
 ): Promise<ActionResult | undefined> {
   if (!(error instanceof OpsApiError && error.status === 409)) return undefined;
-  if (error.detail === API_GRID_CHANGED) {
+  const regrid = error.detail && GRID_ANSWERS[error.detail];
+  if (regrid) {
     const grid = await getRiskGrid(scope);
-    return { again: { grid }, kind: "conflict", message: GRID_CHANGED };
+    return { again: { grid }, kind: "conflict", message: regrid };
   }
   if (error.detail === API_CHANGED) {
     return moved(wanted, await getCase(scope, id), input);
@@ -473,7 +488,8 @@ export async function reportIssue(
           ? { id: input.incident, kind: "incidents.incident" }
           : null,
         title: input.title,
-      }
+      },
+      input.request
     );
     return {
       kind: "ok",

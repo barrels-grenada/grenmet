@@ -31,6 +31,7 @@ const ENTRY_POST =
 const HANDOVER_POST =
   /^handovers\/([A-Za-z0-9_-]{1,100})\/(?:acknowledge|take-back)$/u;
 const NEW_HANDOVER_POST = /^log\/[A-Za-z0-9_-]{1,100}\/handovers$/u;
+const LOG_AIRPORT_POST = /^log\/[A-Za-z0-9_-]{1,100}\/airport$/u;
 
 const SAFETY_POST =
   /^safety\/([a-z-]{1,40}\/[A-Za-z0-9_-]{1,100})\/[a-z-]{1,40}$/u;
@@ -50,6 +51,7 @@ function formPage(pathname: string): string {
   const issue = SAFETY_POST.exec(route);
   if (issue) return `/${org}/safety/${issue[1]}`;
   if (NEW_HANDOVER_POST.test(route)) return `/${org}/log/handovers`;
+  if (LOG_AIRPORT_POST.test(route)) return `/${org}/log/airports`;
   return reportFormPage(org, route) ?? "/";
 }
 

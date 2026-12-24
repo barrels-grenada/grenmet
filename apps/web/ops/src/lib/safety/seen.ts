@@ -9,6 +9,7 @@ import { latestRisk } from "@/lib/safety/words";
 /** The parts of an issue two people can change at once, each on its own form. */
 export type Part =
   | "action"
+  | "action-check"
   | "details"
   | "factors"
   | "happened"
@@ -57,24 +58,30 @@ const completed = (action: CaseActionPublic) => [
   action.done_by,
 ];
 
+const oneAction = (issue: CaseDetail, id?: string) => {
+  const a = issue.actions.find((x) => x.id === id);
+  return a
+    ? [
+        a.title,
+        a.description,
+        a.owner_user_id,
+        a.due_date,
+        ...completed(a),
+        a.progress_note,
+      ]
+    : null;
+};
+
 function contents(issue: CaseDetail, part: Part, actionId?: string): unknown {
   // The first save creates the investigation. An empty draft must print the same,
   // or that save would look like a colleague's change to the other forms.
   const inv = issue.investigation ?? NO_INVESTIGATION;
   switch (part) {
-    case "action": {
-      const a = issue.actions.find((x) => x.id === actionId);
-      return a
-        ? [
-            a.title,
-            a.description,
-            a.owner_user_id,
-            a.due_date,
-            ...completed(a),
-            a.progress_note,
-          ]
-        : null;
-    }
+    case "action":
+      return oneAction(issue, actionId);
+    // Checked against what was reported.
+    case "action-check":
+      return [reported(issue), oneAction(issue, actionId)];
     case "details":
       return [...reported(issue), issue.status];
     case "factors":

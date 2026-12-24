@@ -10,10 +10,12 @@ bypass. Only ``safety`` exists today. Routers commit; service functions flush.
 """
 
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Path, Query, status
+from fastapi import APIRouter, Body, Depends, Path, Query, Response, status
 
+from src import idempotency
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, NOT_FOUND
 from src.organisations import grants, record_links
@@ -22,6 +24,7 @@ from src.utils.timezones import local_today
 
 from . import register, service, work
 from .dependencies import CaseContext, has_key, require_case_permission
+from .exceptions import CaseNotFoundError
 from .models import (
     Case,
     CaseAction,
@@ -107,6 +110,52 @@ WRITE_ERRORS = {
         ),
     },
 }
+
+
+async def _create_once[Row: (Case, CaseAction, CaseRiskAssessment)](
+    session: SessionDep,
+    context: CaseContext,
+    response: Response,
+    *,
+    key: str | None,
+    kind: type[Row],
+    payload: CaseCreate | CaseActionCreate | CaseRiskAssessmentCreate,
+    case_id: str | None = None,
+    create: Callable[[], Awaitable[Row]],
+) -> Row:
+    """One record for one ``Idempotency-Key`` (ADR-0026), however often it is sent.
+
+    Only the record's id is kept with the key, never what the person wrote. The
+    caller is part of the request, so a key never answers for somebody else.
+    """
+    if key is None:
+        row = await create()
+        await session.commit()
+        return row
+
+    async def handler() -> idempotency.HandlerResult:
+        return status.HTTP_201_CREATED, {"id": (await create()).id}
+
+    result = await idempotency.run_idempotent(
+        session,
+        scope=f"cases.{kind.__tablename__}-create",
+        organisation_id=context.organisation_id,
+        key=key,
+        request_body={
+            "actor_id": str(context.org.user.id),
+            "programme": context.programme.value,
+            "case_id": case_id,
+            "payload": payload.model_dump(mode="json"),
+        },
+        handler=handler,
+    )
+    await session.commit()
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    found: Row | None = await session.get(kind, result.body["id"])
+    if found is None:
+        raise CaseNotFoundError()
+    return found
 
 
 def _grid(grid: Grid) -> CaseRiskGridPublic:
@@ -555,23 +604,36 @@ async def list_cases(
     description=(
         "A concern, or a case raised from another record (`source`, for example "
         "an incident the caller may see). References run per programme and year, "
-        "such as `SAF-2026-0001`."
+        "such as `SAF-2026-0001`. A repeat with the same `Idempotency-Key` answers "
+        "with the case of the first request."
     ),
     operation_id="casesCreateCase",
     responses=WRITE_ERRORS,
 )
 async def create_case(
-    *, session: SessionDep, context: CaseWriter, payload: CaseCreate
+    *,
+    session: SessionDep,
+    response: Response,
+    context: CaseWriter,
+    idempotency_key: idempotency.OptionalIdempotencyKey,
+    payload: CaseCreate,
 ) -> Any:
-    case = await service.create_case(
+    case = await _create_once(
         session,
-        organisation_id=context.organisation_id,
-        programme=context.programme,
-        membership=context.org.membership,
-        reporter=context.org.user,
+        context,
+        response,
+        key=idempotency_key,
+        kind=Case,
         payload=payload,
+        create=lambda: service.create_case(
+            session,
+            organisation_id=context.organisation_id,
+            programme=context.programme,
+            membership=context.org.membership,
+            reporter=context.org.user,
+            payload=payload,
+        ),
     )
-    await session.commit()
     return await _detail(session, context, case)
 
 
@@ -663,7 +725,10 @@ async def change_case_status(
     description=(
         "`initial` before controls, `residual` after them. The band comes from the "
         "programme's grid; `expected_band` refuses (409) when the grid changed since "
-        "the page showed it. Assessments are never changed; assess again instead."
+        "the page showed it, and so does `expected_grid_updated_at` when only its "
+        "words changed. `expected_latest_id` refuses (409) when somebody assessed the "
+        "risk since. A repeat with the same `Idempotency-Key` answers with the "
+        "assessment of the first request. Assessments are never changed; assess again instead."
     ),
     operation_id="casesCreateRiskAssessment",
     responses=WRITE_ERRORS,
@@ -671,19 +736,29 @@ async def change_case_status(
 async def create_risk_assessment(
     *,
     session: SessionDep,
+    response: Response,
     context: CaseWriter,
+    idempotency_key: idempotency.OptionalIdempotencyKey,
     case_id: str,
     payload: CaseRiskAssessmentCreate,
 ) -> Any:
-    assessment = await service.add_assessment(
+    assessment = await _create_once(
         session,
-        organisation_id=context.organisation_id,
-        programme=context.programme,
-        case_id=case_id,
-        actor=context.org.user,
+        context,
+        response,
+        key=idempotency_key,
+        kind=CaseRiskAssessment,
         payload=payload,
+        case_id=case_id,
+        create=lambda: service.add_assessment(
+            session,
+            organisation_id=context.organisation_id,
+            programme=context.programme,
+            case_id=case_id,
+            actor=context.org.user,
+            payload=payload,
+        ),
     )
-    await session.commit()
     return _assessment(
         assessment, await service.actor_names(session, assessments=[assessment])
     )
@@ -735,7 +810,8 @@ async def accept_risk(
     summary="Add a corrective action",
     description=(
         "Every action has an owner (an active member) and a due date. The owner "
-        "is told by bell and email."
+        "is told by bell and email. A repeat with the same `Idempotency-Key` answers "
+        "with the action of the first request and tells nobody again."
     ),
     operation_id="casesCreateAction",
     responses=WRITE_ERRORS,
@@ -743,19 +819,29 @@ async def accept_risk(
 async def create_action(
     *,
     session: SessionDep,
+    response: Response,
     context: CaseWriter,
+    idempotency_key: idempotency.OptionalIdempotencyKey,
     case_id: str,
     payload: CaseActionCreate,
 ) -> Any:
-    action = await service.add_action(
+    action = await _create_once(
         session,
-        organisation_id=context.organisation_id,
-        programme=context.programme,
-        case_id=case_id,
-        actor=context.org.user,
+        context,
+        response,
+        key=idempotency_key,
+        kind=CaseAction,
         payload=payload,
+        case_id=case_id,
+        create=lambda: service.add_action(
+            session,
+            organisation_id=context.organisation_id,
+            programme=context.programme,
+            case_id=case_id,
+            actor=context.org.user,
+            payload=payload,
+        ),
     )
-    await session.commit()
     return await _action_answer(session, context, action)
 
 

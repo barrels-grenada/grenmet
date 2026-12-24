@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { OpsLogReportDraft } from "@barrelsgd/api-client";
 import {
   opsLogActionPageSchema,
   opsLogActionPublicSchema,
@@ -38,10 +39,12 @@ import {
   send,
   setLogEntryFollowUp,
 } from "@/lib/api";
+import { ONCE_REASONS, onceHeaders } from "@/lib/once";
 import type {
   ChangeAction,
   ChangeProject,
   NewAction,
+  NewProject,
   SaveReport,
 } from "@/lib/report-inputs";
 
@@ -51,9 +54,14 @@ export const REPORTS_ON_PAGE = 31;
 /** What a 409 means for each write when the API gave no words; also for scripts-off notices. */
 export const REPORT_CONFLICTS = {
   report: "Someone else changed this report. Read it again before you save.",
-  action: "That action is closed, or its log is archived. Check the list.",
+  action:
+    "That action was changed or closed after you opened the list, or its log is archived. Check the list.",
   project: "That project is archived. Check the list.",
 };
+
+/** Said while the typed text is still on the screen. It can be their own save too. */
+const REPORT_CHANGED =
+  "This report was saved again after you opened it, so nothing was saved now. Your text is still here. Copy it, then open the report in a new tab and add it there.";
 
 type Failed = ReturnType<typeof loadFailure>;
 type Load<T> = Promise<
@@ -79,7 +87,8 @@ async function load<T>(
 /** Writes keep the API's own sentence: it says what to do next. */
 function refusal(error: unknown, conflict: string): ActionResult {
   const result = failure(error);
-  const said = error instanceof OpsApiError ? error.detail : undefined;
+  const detail = error instanceof OpsApiError ? error.detail : undefined;
+  const said = detail && (ONCE_REASONS[detail] ?? detail);
   if (result.kind === "conflict") {
     return { kind: "conflict", message: said ?? conflict };
   }
@@ -98,18 +107,29 @@ function wasRefused(error: unknown): boolean {
   );
 }
 
+const UNSURE =
+  "We could not confirm whether this was saved. Your text is still here. Look at the page in a new tab before you send it again.";
+
+/** A failed write never says "not saved" when that is not known. */
 async function write(
   token: string,
   slug: string,
   conflict: string,
   run: (orgId: string) => Promise<ActionResult>
 ): Promise<ActionResult> {
+  let membership: Awaited<ReturnType<typeof membershipFor>>;
   try {
-    const membership = await membershipFor(token, slug);
-    if (!membership) return { kind: "not-found" };
-    return await run(membership.organisation.id);
+    membership = await membershipFor(token, slug);
   } catch (error) {
     return refusal(error, conflict);
+  }
+  if (!membership) return { kind: "not-found" };
+  try {
+    return await run(membership.organisation.id);
+  } catch (error) {
+    return wasRefused(error)
+      ? refusal(error, conflict)
+      : { kind: "unsure", message: UNSURE };
   }
 }
 
@@ -172,22 +192,31 @@ export function saveReport(
   token: string,
   slug: string,
   id: string,
-  { intent, reason, ...fields }: SaveReport
+  { intent, reason, seen_key, ...fields }: SaveReport
 ) {
   return write(token, slug, REPORT_CONFLICTS.report, async (orgId) => {
     const path = { report_id: safeId(id) };
-    const saved = await orgRequest(
-      token,
-      orgId,
-      opsLogReportDraftSchema,
-      (client) =>
-        opslogUpdateDailyReport({ client, path, body: fields }).unwrap()
-    );
+    let saved: OpsLogReportDraft;
+    try {
+      saved = await orgRequest(
+        token,
+        orgId,
+        opsLogReportDraftSchema,
+        (client) =>
+          opslogUpdateDailyReport({ client, path, body: fields }).unwrap()
+      );
+    } catch (error) {
+      // The API's "read it again" would drop the text if it were done here.
+      if (error instanceof OpsApiError && error.status === 409) {
+        return { kind: "conflict", message: REPORT_CHANGED };
+      }
+      throw error;
+    }
     if (intent === "save") {
       return { kind: "ok", message: "The report is saved." };
     }
     try {
-      const body = { revision: saved.revision, reason };
+      const body = { revision: saved.revision, reason, seen_key };
       await orgRequest(token, orgId, opsLogReportPublicSchema, (client) =>
         opslogSubmitDailyReport({ client, path, body }).unwrap()
       );
@@ -275,7 +304,7 @@ export function loadActions(
 }
 
 export function addAction(token: string, slug: string, input: NewAction) {
-  const { log_id, source_kind, source_id, ...body } = input;
+  const { log_id, request, source_kind, source_id, ...body } = input;
   return write(token, slug, REPORT_CONFLICTS.action, async (orgId) => {
     const path = { log_id: safeId(log_id) };
     const source =
@@ -287,13 +316,34 @@ export function addAction(token: string, slug: string, input: NewAction) {
       orgId,
       opsLogActionPublicSchema,
       (client) =>
-        opslogCreateAction({ client, path, body: { ...body, source } }).unwrap()
+        opslogCreateAction({
+          client,
+          path,
+          body: { ...body, source },
+          headers: onceHeaders(request),
+        }).unwrap()
     );
     const at = encodeURIComponent(made.id);
     // The whole list with the new action marked, not the form it came from.
     const to = `/${encodeURIComponent(slug)}/actions?made=${at}#${at}`;
     return { kind: "ok", message: "The action is in the list.", to };
   });
+}
+
+type Assignment = Extract<ChangeAction, { change: "assign" }>;
+
+/**
+ * Only what the person changed, so an old form cannot put back an owner or a
+ * date that a colleague changed after it was opened.
+ */
+function reassigned(input: Assignment) {
+  return {
+    ...(input.owner_id === input.was_owner_id
+      ? {}
+      : { owner_id: input.owner_id }),
+    ...(input.team === input.was_team ? {} : { team: input.team }),
+    ...(input.due_on === input.was_due_on ? {} : { due_on: input.due_on }),
+  };
 }
 
 export function changeAction(
@@ -307,16 +357,24 @@ export function changeAction(
     const change = (operation: Parameters<typeof orgRequest>[3]) =>
       orgRequest(token, orgId, opsLogActionPublicSchema, operation);
     if (input.change === "done" || input.change === "reopen") {
-      await setLogEntryFollowUp(token, orgId, id, input.change === "reopen");
+      const open = input.change === "reopen";
+      await setLogEntryFollowUp(token, orgId, id, open, input.version);
     } else if (input.change === "start") {
       await change((client) => opslogStartAction({ client, path }).unwrap());
     } else if (input.change === "drop") {
-      const body = { reason: input.reason };
+      const body = {
+        reason: input.reason,
+        expected_updated_at: input.version,
+      };
       await change((client) =>
         opslogDropAction({ client, path, body }).unwrap()
       );
     } else {
-      const { change: _change, ...body } = input;
+      const changed = reassigned(input);
+      const body = { ...changed, expected_updated_at: input.version };
+      if (Object.keys(changed).length === 0) {
+        return { kind: "ok", message: "Nothing was changed." };
+      }
       await change((client) =>
         opslogUpdateAction({ client, path, body }).unwrap()
       );
@@ -344,11 +402,15 @@ export function loadProjects(token: string, slug: string) {
 export function addProject(
   token: string,
   slug: string,
-  input: { name: string; airport: string | null }
+  { request, ...body }: NewProject
 ) {
   return write(token, slug, REPORT_CONFLICTS.project, async (orgId) => {
     await orgRequest(token, orgId, opsLogProjectPublicSchema, (client) =>
-      opslogCreateProject({ client, body: input }).unwrap()
+      opslogCreateProject({
+        client,
+        body,
+        headers: onceHeaders(request),
+      }).unwrap()
     );
     return { kind: "ok", message: "The project is in the list." };
   });
@@ -368,9 +430,14 @@ export function changeProject(
       );
       return { kind: "ok", message: "The project left the report." };
     }
-    const { change: _change, ...note } = input;
+    const { change: _change, request, ...note } = input;
     await orgRequest(token, orgId, opsLogProjectPublicSchema, (client) =>
-      opslogCreateProjectNote({ client, path, body: note }).unwrap()
+      opslogCreateProjectNote({
+        client,
+        path,
+        body: note,
+        headers: onceHeaders(request),
+      }).unwrap()
     );
     return { kind: "ok", message: "The note of this week is saved." };
   });

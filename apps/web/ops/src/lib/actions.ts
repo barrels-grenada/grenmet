@@ -46,9 +46,13 @@ export type ActionResult =
   | { kind: "signed-out" }
   | { kind: "not-found" }
   | { kind: "forbidden"; message: string }
+  /** Another person signed in since the form was opened. */
+  | { kind: "other-person"; message: string }
   /** `again` helps the person decide: what the record says now, and how to save over it. */
   | { again?: Again; kind: "conflict"; message: string }
   | { kind: "no-log"; message: string }
+  /** No clear answer came back: it may be saved. */
+  | { kind: "unsure"; message: string }
   | { kind: "failed"; message: string };
 
 export interface EntryInput {

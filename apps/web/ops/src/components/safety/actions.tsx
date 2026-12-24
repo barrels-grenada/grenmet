@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { CaseActionPublic, CaseDetail } from "@barrelsgd/api-client";
 import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
@@ -182,10 +183,11 @@ function Work({
       </>
     );
   }
+  const checked = seenPrint(issue, "action-check", action.id);
   return (
     <div className="flex flex-wrap items-start gap-3">
       {action.can_verify ? (
-        <SafetyForm action={`${api}/action-status`} seen={seen}>
+        <SafetyForm action={`${api}/action-status`} seen={checked}>
           {id}
           <input name="status" type="hidden" value="verified" />
           <SafetySubmit>
@@ -194,7 +196,7 @@ function Work({
           </SafetySubmit>
         </SafetyForm>
       ) : null}
-      <SafetyForm action={`${api}/action-status`} seen={seen}>
+      <SafetyForm action={`${api}/action-status`} seen={checked}>
         {id}
         <input name="status" type="hidden" value="open" />
         <SafetySubmit outline>
@@ -287,7 +289,7 @@ export function Actions(props: Props) {
           open={issue.status === "actions" && issue.actions.length === 0}
           title="Add a corrective action"
         >
-          <SafetyForm action={`${api}/action-new`}>
+          <SafetyForm action={`${api}/action-new`} once={randomUUID()}>
             <ActionFields people={people} prefix="new" />
             <SafetySubmit>Add the action</SafetySubmit>
           </SafetyForm>

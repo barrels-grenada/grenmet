@@ -11,12 +11,16 @@ import {
   useRef,
   useState,
 } from "react";
+import { WriterField } from "@/components/writer";
+
+import { SEND_AGAIN } from "@/lib/once";
 
 type Now = { label: string; text: string }[];
 
 /** What the answer to a refused save brings to help the person decide. */
 interface Answer {
   again?: { grid?: CaseRiskGridPublic; now?: Now; seen?: string };
+  kind?: string;
   message?: string;
   to?: string;
 }
@@ -39,6 +43,9 @@ const unsaved = new Set<HTMLFormElement>();
 const UNSURE =
   "We could not confirm whether this was saved. Your text is still here. Open the issue in a new tab and check before you send it again.";
 
+const OTHERS_FIRST =
+  "Nothing was sent yet. Another part of this page has text that is not saved, and it could not be saved after this step. Save that text first, or reload the page to drop it.";
+
 /**
  * A real HTML form: with scripts off it posts to its route, which answers by
  * itself. With scripts it posts in place, so a refusal shows here and every
@@ -46,15 +53,21 @@ const UNSURE =
  */
 export function SafetyForm({
   action,
+  afterOthers = false,
   children,
   className = "space-y-4",
   label,
+  once,
   seen,
 }: {
   action: string;
+  /** For a step that locks the page's other forms: they must be saved first. */
+  afterOthers?: boolean;
   children: ReactNode;
   className?: string;
   label?: string;
+  /** For a form that makes a record: its own id, so a second send makes no second one. */
+  once?: string;
   /** The print of what this person saw (`seenPrint`). */
   seen?: string;
 }) {
@@ -66,6 +79,9 @@ export function SafetyForm({
   const [grid, setGrid] = useState<CaseRiskGridPublic>();
   // After a refusal that showed what the issue says now, that is what was seen.
   const [shown, setShown] = useState(seen);
+  const [request, setRequest] = useState(once);
+  // With `seen` a second send is compared with the issue first, so look instead.
+  const unsure = once && !seen ? SEND_AGAIN : UNSURE;
 
   useEffect(() => {
     const own = form.current;
@@ -90,14 +106,14 @@ export function SafetyForm({
     else if (state.kind !== "idle") progress.current?.focus();
   }, [state]);
 
-  function refused({ again, message }: Answer, status: number) {
+  function refused({ again, kind, message }: Answer, status: number) {
     if (again?.grid) setGrid(again.grid);
     if (again?.seen) setShown(again.seen);
     setState({
       kind: "kept",
       next: seen && status === 409 ? "look" : undefined,
       now: again?.now,
-      text: message ?? UNSURE,
+      text: message && kind !== "unsure" ? message : unsure,
     });
   }
 
@@ -105,6 +121,10 @@ export function SafetyForm({
     event.preventDefault();
     if (state.kind === "busy" || state.kind === "saved") return;
     const own = event.currentTarget;
+    if (afterOthers && [...unsaved].some((other) => other !== own)) {
+      setState({ kind: "kept", text: OTHERS_FIRST });
+      return;
+    }
     const { submitter } = event.nativeEvent as SubmitEvent;
     const body = Object.fromEntries(new FormData(own, submitter));
     setState({ kind: "busy" });
@@ -129,10 +149,12 @@ export function SafetyForm({
         return;
       }
       unsaved.delete(own);
+      // Back in the browser shows this form again: what it sends then is new.
+      if (once) setRequest(crypto.randomUUID());
       if (unsaved.size > 0) setState({ kind: "saved" });
       else window.location.assign(answer.to);
     } catch {
-      keep(UNSURE);
+      keep(unsure);
     }
   }
 
@@ -150,6 +172,8 @@ export function SafetyForm({
       onSubmit={submit}
       ref={form}
     >
+      <WriterField />
+      {request ? <input name="request" type="hidden" value={request} /> : null}
       {shown ? <input name="seen" type="hidden" value={shown} /> : null}
       <div
         className={className}

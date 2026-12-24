@@ -23,6 +23,7 @@ import { POST as change } from "./[programme]/[id]/[change]/route";
 import { POST as report } from "./new/route";
 
 const ORIGIN = "https://ops.barrels.gd";
+const REQUEST = "00000000-0000-4000-8000-0000000000aa";
 const PAGE = "/gaa/safety/safety/cas_1";
 const at = "2026-12-20T12:00:00Z";
 const incident = {
@@ -50,7 +51,7 @@ const incident = {
 let grid: ReturnType<typeof aGrid>;
 let issue: CaseDetail;
 /** The writes that reached FastAPI: method, path and body. */
-let writes: { body: unknown; call: string }[];
+let writes: { body: unknown; call: string; key: string | null }[];
 let answer: (call: string) => Response;
 
 beforeEach(() => {
@@ -85,6 +86,7 @@ beforeEach(() => {
     writes.push({
       body: init.body ? JSON.parse(String(init.body)) : undefined,
       call,
+      key: new Headers(init.headers).get("idempotency-key"),
     });
     return answer(call);
   });
@@ -151,6 +153,19 @@ describe("the guards", () => {
     expect(to.searchParams.get("returnTo")).toBe(PAGE);
   });
 
+  it("saves nothing in the name of somebody who signed in since", async () => {
+    const seen = seenPrint(issue, "stage");
+    const mine = { seen, to: "assessing", writer: ME };
+    getSession.mockResolvedValue({ accessToken: "theirs", userId: OTHER });
+    const refused = await send("stage", mine, true);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ kind: "other-person" });
+    expect(writes).toEqual([]);
+    getSession.mockResolvedValue({ accessToken: "tok", userId: ME });
+    expect((await send("stage", mine, true)).status).toBe(201);
+    expect(writes).toHaveLength(1);
+  });
+
   it("knows no other change and no other programme", async () => {
     expect((await send("delete", {})).status).toBe(404);
     const seen = seenPrint(issue, "stage");
@@ -177,7 +192,7 @@ describe("a change", () => {
       path: PAGE,
       value: "ok.issue-stage",
     });
-    expect(writes).toEqual([
+    expect(writes).toMatchObject([
       {
         body: { expected_updated_at: AT, status: "assessing" },
         call: "POST /cases/org/safety/cases/cas_1/status",
@@ -207,6 +222,7 @@ describe("a change", () => {
     expect(writes[0]?.body).toEqual({
       expected_band: "intolerable",
       expected_case_updated_at: AT,
+      expected_latest_id: null,
       kind: "initial",
       likelihood: 4,
       rationale: null,
@@ -345,7 +361,7 @@ describe("the version of each change", () => {
         "action-status",
         {
           action: "caa_1",
-          seen: seenPrint(issue, "action", "caa_1"),
+          seen: seenPrint(issue, "action-check", "caa_1"),
           status: "verified",
         },
       ],
@@ -400,6 +416,36 @@ describe("two people at once", () => {
     expect(body.message).toContain("The risk grid was changed");
     expect(body.again.grid.cells["4B"]).toBe("acceptable");
     expect(writes[0]?.body).toMatchObject({ expected_band: "intolerable" });
+  });
+
+  it("sends which rating and which grid the person saw", async () => {
+    issue = anIssue({
+      risk_assessments: [aRisk({ id: "car_1" }), aRisk({ id: "car_2" })],
+    });
+    answer = () =>
+      Response.json(
+        {
+          detail: "The risk grid has changed. Read it again before assessing.",
+        },
+        { status: 409 }
+      );
+    const body = {
+      grid: LATER,
+      kind: "residual",
+      request: REQUEST,
+      risk: "3C.tolerable",
+      seen: seenPrint(issue, "risk"),
+    };
+    const response = await send("risk", body, true);
+    expect((await response.json()).again.grid).toMatchObject({ custom: false });
+    await send("risk", { ...body, grid: "" }, true);
+    expect(writes).toMatchObject([
+      {
+        body: { expected_grid_updated_at: LATER, expected_latest_id: "car_2" },
+        key: REQUEST,
+      },
+      { body: { expected_grid_updated_at: null }, key: REQUEST },
+    ]);
   });
 
   const typed = "My <b>long</b> account of the event";
@@ -586,6 +632,30 @@ describe("a new issue", () => {
     });
   });
 
+  it("carries the id of the form, so a second send makes no second issue", async () => {
+    const mine = { request: REQUEST, title: "Debris" };
+    await post(mine);
+    await post(mine);
+    await send("action-new", {
+      due: "2027-01-10",
+      owner: OTHER,
+      request: REQUEST,
+      title: "Sweep",
+    });
+    expect(writes.map((w) => w.key)).toEqual([REQUEST, REQUEST, REQUEST]);
+    expect(writes[0]?.body).not.toHaveProperty("request");
+    answer = () =>
+      Response.json(
+        {
+          detail:
+            "This Idempotency-Key was already used with a different request",
+        },
+        { status: 409 }
+      );
+    const other = await post({ ...mine, title: "Other" }, true);
+    expect((await other.json()).message).toContain("saved already");
+  });
+
   it("asks for a title and keeps the description", async () => {
     const response = await post({
       description: "Long text",
@@ -614,7 +684,7 @@ describe("a decision about a report that changed", () => {
     const risk = { seen: seenPrint(issue, "risk") };
     const action = {
       action: "caa_1",
-      seen: seenPrint(issue, "action", "caa_1"),
+      seen: seenPrint(issue, "action-check", "caa_1"),
     };
     await send("submit", review);
     await send("approve", review);
@@ -647,6 +717,24 @@ describe("a decision about a report that changed", () => {
     expect(response.status).toBe(409);
     expect(writes).toEqual([]);
   });
+
+  it.each([
+    [{ description: "The sign fell on a person" }, {}],
+    // Opened again and done again, in the same words.
+    [{}, { done_at: LATER }],
+  ])(
+    "checks no action that was done against other facts (%o)",
+    async (facts, redone) => {
+      const done = anAction({ done_at: AT, status: "done" });
+      issue = anIssue({ actions: [done], status: "actions" });
+      const seen = seenPrint(issue, "action-check", "caa_1");
+      const body = { action: "caa_1", seen, status: "verified" };
+      issue = { ...issue, ...facts, actions: [{ ...done, ...redone }] };
+      const response = await send("action-status", body, true);
+      expect(response.status).toBe(409);
+      expect(writes).toEqual([]);
+    }
+  );
 
   it("does not take a corrected title for a change of the time", async () => {
     issue = { ...issue, occurred_at: "2026-12-19T14:05:37Z" };

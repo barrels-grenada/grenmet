@@ -9,10 +9,13 @@ vi.mock("@/lib/api", async () => {
   // The operation runs on a client that hands its call to `request`.
   const client = createFetch({
     baseURL: "https://api.test",
-    transport: async ({ method, url, body }) =>
+    transport: async ({ headers, method, url, body }) =>
       Response.json(
         await request({
           method,
+          ...(headers["Idempotency-Key"]
+            ? { key: headers["Idempotency-Key"] }
+            : {}),
           path: new URL(url).pathname.replace("/api/v1", ""),
           body: body === undefined ? undefined : JSON.parse(String(body)),
         })
@@ -35,24 +38,36 @@ vi.mock("@/lib/actions", async () => {
 import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
+import { SAVED_ALREADY, STALE_FORM } from "@/lib/once";
 import { dayToReport } from "@/lib/report-format";
 import {
   changeActionSchema,
   changeProjectSchema,
+  newActionSchema,
+  newProjectSchema,
   saveReportSchema,
   startReportSchema,
 } from "@/lib/report-inputs";
 import { REPORT_PAGE, reportFormPage } from "@/lib/report-pages";
 import {
   addAction,
+  addProject,
   changeAction,
+  changeProject,
   saveReport,
   startReport,
 } from "@/lib/reports";
 
 const REPORT = "/opslog/org/daily-reports/olr_1";
 const form = (extra: Record<string, unknown>) =>
-  saveReportSchema.parse({ intent: "send", revision: "3", ...extra });
+  saveReportSchema.parse({
+    intent: "send",
+    revision: "3",
+    seen_key: "read",
+    ...extra,
+  });
+const KEY = "00000000-0000-4000-8000-0000000000aa";
+const VERSION = "2026-12-23T10:00:00.123456Z";
 const calls = () => request.mock.calls.map(([call]) => call);
 
 beforeEach(() => {
@@ -91,9 +106,23 @@ describe("saving the daily report", () => {
       {
         method: "POST",
         path: `${REPORT}/submit`,
-        body: { revision: 4, reason: null },
+        body: { revision: 4, reason: null, seen_key: "read" },
       },
     ]);
+  });
+
+  it("sends the key of what the person read, not of a later read", async () => {
+    request
+      .mockResolvedValueOnce({ revision: 4, seen_key: "later" })
+      .mockRejectedValueOnce(new OpsApiError(409, "Read it again first."));
+    const result = await saveReport("tok", "gaa", "olr_1", form({}));
+    expect(calls().at(0)?.body).not.toHaveProperty("seen_key");
+    expect(calls().at(1)?.body).toMatchObject({ seen_key: "read" });
+    expect(result).toEqual({
+      kind: "partial",
+      message:
+        "Your text is saved, but the report was not sent. Read it again first.",
+    });
   });
 
   it("does not send when only saving", async () => {
@@ -137,12 +166,14 @@ describe("saving the daily report", () => {
     }
   );
 
-  it("passes on that a colleague saved in between", async () => {
+  it("says how to keep the text when the report was saved in between", async () => {
     request.mockRejectedValueOnce(new OpsApiError(409, "Someone else changed"));
-    expect(await saveReport("tok", "gaa", "olr_1", form({}))).toEqual({
-      kind: "conflict",
-      message: "Someone else changed",
-    });
+    const result = await saveReport("tok", "gaa", "olr_1", form({}));
+    expect(result.kind).toBe("conflict");
+    expect("message" in result && result.message).toContain(
+      "Copy it, then open the report in a new tab"
+    );
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it("opens the report it started", async () => {
@@ -159,19 +190,27 @@ describe("changing an action", () => {
   it.each([
     [{ change: "start" }, "POST", "/start", undefined],
     [
-      { change: "drop", reason: "Not needed" },
+      { change: "drop", reason: "Not needed", version: VERSION },
       "POST",
       "/drop",
       {
+        expected_updated_at: VERSION,
         reason: "Not needed",
       },
     ],
     [
-      { change: "assign", owner_id: "", team: "Roads", due_on: "" },
+      {
+        change: "assign",
+        due_on: "",
+        owner_id: "",
+        team: "Roads",
+        version: VERSION,
+      },
       "PATCH",
       "",
       {
         owner_id: null,
+        expected_updated_at: VERSION,
         team: "Roads",
         due_on: null,
       },
@@ -184,16 +223,53 @@ describe("changing an action", () => {
     ]);
   });
 
+  const shown = {
+    was_due_on: "2026-12-20",
+    was_owner_id: "",
+    was_team: "Roads",
+  };
+  const old = {
+    change: "assign",
+    due_on: "2026-12-20",
+    owner_id: "",
+    version: VERSION,
+  };
+
+  it("sends only the field that differs from what the form showed", async () => {
+    request.mockResolvedValueOnce({});
+    const input = { ...old, ...shown, due_on: "2027-01-08", team: "Roads" };
+    await changeAction("tok", "gaa", "ole_1", changeActionSchema.parse(input));
+    expect(calls().at(0)?.body).toEqual({
+      due_on: "2027-01-08",
+      expected_updated_at: VERSION,
+    });
+  });
+
+  it("clears a field the person emptied, and writes nothing without a change", async () => {
+    request.mockResolvedValueOnce({});
+    const cleared = changeActionSchema.parse({ ...old, ...shown, team: "" });
+    await changeAction("tok", "gaa", "ole_1", cleared);
+    expect(calls()).toHaveLength(1);
+    expect(calls().at(0)?.body).toEqual({
+      expected_updated_at: VERSION,
+      team: null,
+    });
+    const same = changeActionSchema.parse({ ...old, ...shown, team: "Roads" });
+    expect((await changeAction("tok", "gaa", "ole_1", same)).kind).toBe("ok");
+    expect(calls()).toHaveLength(1);
+  });
+
   it.each([
     ["done", false],
     ["reopen", true],
   ] as const)("%s uses the log's follow-up", async (change, open) => {
-    await changeAction("tok", "gaa", "ole_1", { change });
+    await changeAction("tok", "gaa", "ole_1", { change, version: VERSION });
     expect(setLogEntryFollowUp).toHaveBeenCalledWith(
       "tok",
       "org_1",
       "ole_1",
-      open
+      open,
+      VERSION
     );
   });
 
@@ -211,6 +287,7 @@ describe("changing an action", () => {
       owner_id: null,
       team: null,
       due_on: null,
+      request: KEY,
       source_kind: "opslog.handover",
       source_id: "olh_1",
     });
@@ -221,6 +298,85 @@ describe("changing an action", () => {
     expect(calls().at(0)?.body).toMatchObject({
       source: { kind: "opslog.handover", id: "olh_1" },
     });
+  });
+});
+
+describe("the same form sent twice, or an old one", () => {
+  it("carries its id, so the API makes one record", async () => {
+    request.mockResolvedValue({ id: "ole_7" });
+    const task = { log_id: "olg_1", text: "Order", request: KEY };
+    await addAction("tok", "gaa", newActionSchema.parse(task));
+    const project = { name: "Fence", request: KEY };
+    await addProject("tok", "gaa", newProjectSchema.parse(project));
+    const note = {
+      change: "note",
+      next_step: "Lay it",
+      percent: "4",
+      request: KEY,
+      state: "on_track",
+    };
+    await changeProject("tok", "gaa", "olp_1", changeProjectSchema.parse(note));
+    expect(calls().map((c) => c.key)).toEqual([KEY, KEY, KEY]);
+    for (const { body } of calls()) expect(body).not.toHaveProperty("request");
+  });
+
+  it("says that it was saved when it comes again with other words", async () => {
+    const reused =
+      "This Idempotency-Key was already used with a different request";
+    request.mockRejectedValueOnce(new OpsApiError(409, reused));
+    const result = await addProject("tok", "gaa", {
+      airport: null,
+      name: "Fence",
+      request: KEY,
+    });
+    expect(result).toMatchObject({ kind: "conflict", message: SAVED_ALREADY });
+  });
+
+  it("says which version of the action it is about", async () => {
+    request.mockResolvedValue({});
+    const version = VERSION;
+    for (const input of [
+      { change: "drop", reason: "Not needed", version },
+      { change: "assign", team: "Roads", version },
+    ]) {
+      const parsed = changeActionSchema.parse(input);
+      await changeAction("tok", "gaa", "ole_1", parsed);
+    }
+    for (const { body } of calls()) {
+      expect(body).toMatchObject({ expected_updated_at: version });
+    }
+    await changeAction("tok", "gaa", "ole_1", { change: "done", version });
+    expect(setLogEntryFollowUp.mock.calls.at(0)?.at(4)).toBe(version);
+  });
+});
+
+describe("a save without a clear answer", () => {
+  const lost = new DOMException("The operation timed out", "TimeoutError");
+
+  it.each([lost, new OpsApiError(502), new Error("not the expected answer")])(
+    "does not say that it failed (%s)",
+    async (error) => {
+      request.mockRejectedValueOnce(error);
+      const result = await addAction("tok", "gaa", {
+        log_id: "olg_1",
+        text: "Order a lamp",
+        owner_id: null,
+        team: null,
+        due_on: null,
+        request: KEY,
+      });
+      expect(result).toMatchObject({
+        kind: "unsure",
+        message: expect.stringContaining("could not confirm"),
+      });
+    }
+  );
+
+  it("says that it failed when nothing was sent yet", async () => {
+    membershipFor.mockRejectedValueOnce(lost);
+    const result = await saveReport("tok", "gaa", "olr_1", form({}));
+    expect(result.kind).toBe("failed");
+    expect(request).not.toHaveBeenCalled();
   });
 });
 
@@ -248,7 +404,11 @@ describe("the day offered for a report", () => {
 describe("the forms", () => {
   it("need a reason, a real day and a percentage", () => {
     expect(
-      changeActionSchema.safeParse({ change: "drop", reason: " " }).success
+      changeActionSchema.safeParse({
+        change: "drop",
+        reason: " ",
+        version: VERSION,
+      }).success
     ).toBe(false);
     expect(startReportSchema.safeParse({ day: "2026-02-31" }).success).toBe(
       false
@@ -259,8 +419,27 @@ describe("the forms", () => {
         state: "on_track",
         percent: "101",
         next_step: "Go on",
+        request: KEY,
       }).success
     ).toBe(false);
+  });
+
+  it("are refused without what the page put in them", () => {
+    const note = { next_step: "Go", percent: "1", state: "on_track" };
+    for (const parsed of [
+      saveReportSchema.safeParse({ intent: "send", revision: "3" }),
+      changeActionSchema.safeParse({ change: "done" }),
+      changeActionSchema.safeParse({ change: "reopen" }),
+      changeActionSchema.safeParse({ change: "drop", reason: "No" }),
+      changeActionSchema.safeParse({ change: "assign", team: "Roads" }),
+      newActionSchema.safeParse({ log_id: "olg_1", text: "Order" }),
+      newProjectSchema.safeParse({ name: "Fence" }),
+      changeProjectSchema.safeParse({ ...note, change: "note" }),
+    ]) {
+      expect(parsed.error?.issues.map((issue) => issue.message)).toEqual([
+        STALE_FORM,
+      ]);
+    }
   });
 
   it("know the page they are on, for a notice and for sign-in", () => {
@@ -276,6 +455,14 @@ describe("the forms", () => {
     }
     expect(reportFormPage("gaa", "daily/../save")).toBeNull();
     expect(REPORT_PAGE.test("/gaa/incidents")).toBe(false);
+  });
+
+  it("say so when somebody else signed in since", () => {
+    expect(
+      noticeFromFlash(flashValue("other-person", "report-save"))?.text
+    ).toBe(
+      "Somebody else signed in on this browser after the page was opened, so nothing was saved. The text you typed was not kept."
+    );
   });
 
   it("say what became of a plain post", () => {

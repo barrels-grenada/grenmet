@@ -258,6 +258,15 @@ class CaseRiskAssessmentCreate(CaseSeen):
         default=None,
         description="The band the page showed for this square. 409 when the grid gives another by now.",
     )
+    expected_grid_updated_at: CaseTimestamp | None = Field(
+        default=None,
+        description="Echo the updated_at of the grid the page showed; null is the example grid. 409 when the grid changed since. Omit to skip the check.",
+    )
+    expected_latest_id: str | None = Field(
+        default=None,
+        max_length=100,
+        description="The newest assessment of either kind the page showed; null expects none. 409 when there is another by now. Omit to skip the check.",
+    )
 
 
 class CaseRiskAcceptance(CaseDecisionVersion):

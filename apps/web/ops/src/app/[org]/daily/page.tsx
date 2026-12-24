@@ -2,6 +2,7 @@ import type { OpsLogReportList } from "@barrelsgd/api-client";
 import { CircleCheck, CirclePlay } from "lucide-react";
 import type { Metadata } from "next";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
+import { WriterField } from "@/components/writer";
 import { airportName, dayToReport, longDay, when } from "@/lib/report-format";
 import { loadReports, REPORTS_ON_PAGE } from "@/lib/reports";
 
@@ -13,19 +14,24 @@ const DIGITS = /^\d{1,4}$/u;
 
 function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
   const sentFor = (day: string) =>
-    list.data.filter((r) => r.day === day && r.latest).length;
+    list.data.filter(
+      (r) => r.day === day && r.latest && list.airports.includes(r.airport)
+    ).length;
   const offered = dayToReport(
     list.today,
     new Date().toISOString(),
-    // With two airports a day is only done when both reports are sent.
+    // With two airports a day is only done when both reports are sent. No day
+    // waits for a past airport, and its report does not stand in for another.
     (day) => sentFor(day) >= list.airports.length
   );
+  const airports = [...list.airports, ...list.past_airports];
   return (
     <form
       action={`/api/org/${encodeURIComponent(org)}/daily`}
       className="bg-card space-y-4 rounded-md border p-4"
       method="post"
     >
+      <WriterField />
       <h2 className="text-lg font-semibold">Prepare a report</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
@@ -40,23 +46,20 @@ function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
             type="date"
           />
         </label>
-        {list.airports.length > 1 ? (
+        {airports.length > 1 ? (
           <label className="block">
             Airport
             <select className={FIELD} name="airport">
-              {list.airports.map((code) => (
+              {airports.map((code) => (
                 <option key={code ?? ""} value={code ?? ""}>
                   {airportName(code)}
+                  {list.past_airports.includes(code) ? ", earlier days" : ""}
                 </option>
               ))}
             </select>
           </label>
         ) : (
-          <input
-            name="airport"
-            type="hidden"
-            value={list.airports.at(0) ?? ""}
-          />
+          <input name="airport" type="hidden" value={airports.at(0) ?? ""} />
         )}
       </div>
       {offered === list.today ? null : (
@@ -66,7 +69,8 @@ function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
         Open the report
       </button>
       <p className="text-muted-foreground text-sm">
-        If a colleague already started it, you both work on the same one.
+        If a colleague already started it, you open the same one. When one of
+        you saves, the other reads it again before saving.
       </p>
     </form>
   );

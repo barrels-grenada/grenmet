@@ -18,6 +18,7 @@ import { Risk } from "@/components/safety/risk";
 import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
 import { Closing, NextStep, Steps } from "@/components/safety/stage";
 import { Shell } from "@/components/shell";
+import { WriterProvider } from "@/components/writer";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import type { IssuePage } from "@/lib/safety/load";
 import { loadIssue } from "@/lib/safety/load";
@@ -203,33 +204,35 @@ export default async function SafetyIssuePage({
         ) : null}
       </header>
       <Steps issue={issue} />
-      <NextStep api={api} issue={issue} rights={rights} />
-      <Report api={api} issue={issue} org={org} rights={rights} />
-      <Risk
-        api={api}
-        grid={grid}
-        issue={issue}
-        me={me}
-        rights={rights}
-        who={who}
-      />
-      <Investigation
-        api={api}
-        factors={factors}
-        issue={issue}
-        me={me}
-        rights={rights}
-        who={who}
-      />
-      <Actions
-        api={api}
-        issue={issue}
-        me={me}
-        people={people}
-        rights={rights}
-        who={who}
-      />
-      <Closing api={api} issue={issue} rights={rights} />
+      <WriterProvider id={me}>
+        <NextStep api={api} issue={issue} rights={rights} />
+        <Report api={api} issue={issue} org={org} rights={rights} />
+        <Risk
+          api={api}
+          grid={grid}
+          issue={issue}
+          me={me}
+          rights={rights}
+          who={who}
+        />
+        <Investigation
+          api={api}
+          factors={factors}
+          issue={issue}
+          me={me}
+          rights={rights}
+          who={who}
+        />
+        <Actions
+          api={api}
+          issue={issue}
+          me={me}
+          people={people}
+          rights={rights}
+          who={who}
+        />
+        <Closing api={api} issue={issue} rights={rights} />
+      </WriterProvider>
     </Shell>
   );
 }

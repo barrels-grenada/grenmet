@@ -115,7 +115,29 @@ def _rate(grid: risk.Grid, payload: CaseRiskAssessmentCreate) -> tuple[str, str,
         )
         error.extra["current_band"] = band.value
         raise error
+    if "expected_grid_updated_at" in payload.model_fields_set:
+        expected = payload.expected_grid_updated_at
+        if (naive_utc(expected) if expected else None) != grid.updated_at:
+            raise CaseConflictError(
+                "The risk grid has changed. Read it again before assessing."
+            )
     return likelihood, severity, band.value
+
+
+async def _check_latest(
+    session: AsyncSession, case: Case, payload: CaseRiskAssessmentCreate
+) -> None:
+    """Call after locking the case: the person rated against what the page showed."""
+    if "expected_latest_id" not in payload.model_fields_set:
+        return
+    latest = await session.scalar(
+        select(CaseRiskAssessment.id)
+        .where(CaseRiskAssessment.case_id == case.id)
+        .order_by(CaseRiskAssessment.created_at.desc(), CaseRiskAssessment.id.desc())
+        .limit(1)
+    )
+    if latest != payload.expected_latest_id:
+        raise CaseConflictError("This record has changed. Read it again before saving.")
 
 
 def _next_version(current: datetime) -> datetime:
@@ -757,6 +779,7 @@ async def add_assessment(
     )
     _check_case(case, payload)
     _require_unlocked(case)
+    await _check_latest(session, case, payload)
     grid = await get_grid(session, organisation_id=organisation_id, programme=programme)
     likelihood_label, severity_label, band = _rate(grid, payload)
     assessment = CaseRiskAssessment(

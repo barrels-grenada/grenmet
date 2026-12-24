@@ -51,6 +51,7 @@ import {
 } from "@barrelsgd/api-client";
 import { z } from "zod";
 import { orgRequest, safeId } from "@/lib/api";
+import { onceHeaders } from "@/lib/once";
 
 /** Everything a call needs to know: whose token, which organisation and programme. */
 export interface SafetyScope {
@@ -139,9 +140,18 @@ export function getCase(scope: SafetyScope, caseId: string) {
   );
 }
 
-export function createCase(scope: SafetyScope, body: CaseCreate) {
+export function createCase(
+  scope: SafetyScope,
+  body: CaseCreate,
+  request?: string
+) {
   return call(scope, caseDetailSchema, (client, path) =>
-    casesCreateCase({ client, path, body }).unwrap()
+    casesCreateCase({
+      client,
+      path,
+      body,
+      headers: onceHeaders(request),
+    }).unwrap()
   );
 }
 
@@ -170,7 +180,8 @@ export function changeCaseStatus(
 export function assessRisk(
   scope: SafetyScope,
   caseId: string,
-  body: CaseRiskAssessmentCreate
+  body: CaseRiskAssessmentCreate,
+  request?: string
 ) {
   const ids = { case_id: safeId(caseId) };
   return call(scope, caseRiskAssessmentPublicSchema, (client, path) =>
@@ -178,6 +189,7 @@ export function assessRisk(
       client,
       path: { ...path, ...ids },
       body,
+      headers: onceHeaders(request),
     }).unwrap()
   );
 }
@@ -197,11 +209,17 @@ export function acceptRisk(
 export function createAction(
   scope: SafetyScope,
   caseId: string,
-  body: CaseActionCreate
+  body: CaseActionCreate,
+  request?: string
 ) {
   const ids = { case_id: safeId(caseId) };
   return call(scope, caseActionPublicSchema, (client, path) =>
-    casesCreateAction({ client, path: { ...path, ...ids }, body }).unwrap()
+    casesCreateAction({
+      client,
+      path: { ...path, ...ids },
+      body,
+      headers: onceHeaders(request),
+    }).unwrap()
   );
 }
 

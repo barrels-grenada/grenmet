@@ -551,6 +551,32 @@ describe("one issue", () => {
     expect(button("Send for approval")).toBeVisible();
   });
 
+  it("sends nothing for approval while a part has text that is not saved", async () => {
+    await showIssue(
+      anIssue({ investigation: anInvestigation(), status: "investigating" })
+    );
+    const post = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(Response.json({ message: "Not now" }, { status: 409 }))
+      );
+    vi.stubGlobal("fetch", post);
+    const send = screen.getByRole("button", { name: "Send for approval" });
+    fireEvent.click(send);
+    expect(await screen.findByText("Not now")).toBeVisible();
+    expect(post).toHaveBeenCalledOnce();
+    const field = document.querySelector("#root-cause") as HTMLElement;
+    fireEvent.input(field, { target: { value: "A corrected cause" } });
+    fireEvent.click(send);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "text that is not saved"
+      )
+    );
+    expect(post).toHaveBeenCalledOnce();
+    expect(field).toHaveValue("A corrected cause");
+  });
+
   it("locks a closed issue: only opening it again is left", async () => {
     await showIssue(
       anIssue({
@@ -590,6 +616,7 @@ describe("one issue", () => {
     expect(JSON.parse(String(calls[0]?.body))).toMatchObject({
       seen: expect.any(String),
       what_happened: "My account",
+      writer: ME,
     });
   });
 
@@ -737,6 +764,34 @@ describe("a new issue", () => {
       })
     ).toBeVisible();
     expect(screen.queryByLabelText("Short title")).toBeNull();
+  });
+
+  it("can be sent again after a lost answer, as the same issue", async () => {
+    render(
+      await NewPage({
+        params: Promise.resolve({ org: "gaa" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    const sent: { request: string }[] = [];
+    vi.stubGlobal("fetch", (_: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return Promise.resolve(
+        Response.json({ kind: "unsure", message: "x" }, { status: 502 })
+      );
+    });
+    const press = screen.getByRole("button", { name: "Report the issue" });
+    fireEvent.input(document.querySelector("#new-title") as HTMLElement, {
+      target: { value: "Debris" },
+    });
+    fireEvent.click(press);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "it will not be saved twice"
+    );
+    fireEvent.click(press);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[0]?.request).toHaveLength(36);
+    expect(sent[1]?.request).toBe(sent[0]?.request);
   });
 
   it("warns that it is not private", async () => {

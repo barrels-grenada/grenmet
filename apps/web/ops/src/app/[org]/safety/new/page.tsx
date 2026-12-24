@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { IncidentDetail } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -13,6 +14,7 @@ import {
 import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
 import { UseValue } from "@/components/safety/use-value";
 import { Shell } from "@/components/shell";
+import { WriterProvider } from "@/components/writer";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import type { SourceIncident } from "@/lib/safety/load";
 import { loadNewIssue } from "@/lib/safety/load";
@@ -126,7 +128,10 @@ function NewIssue({
           it. Name the incident in the description.
         </p>
       ) : null}
-      <SafetyForm action={`/api/org/${encodeURIComponent(org)}/safety/new`}>
+      <SafetyForm
+        action={`/api/org/${encodeURIComponent(org)}/safety/new`}
+        once={randomUUID()}
+      >
         {incident ? (
           <input name="incident" type="hidden" value={incident.id} />
         ) : null}
@@ -222,11 +227,13 @@ export default async function NewSafetyIssuePage({
       </a>
       <FlashNotice notice={notice} />
       {result.kind === "ok" ? (
-        <NewIssue
-          org={org}
-          programmes={result.programmes}
-          source={result.source}
-        />
+        <WriterProvider id={session.userId}>
+          <NewIssue
+            org={org}
+            programmes={result.programmes}
+            source={result.source}
+          />
+        </WriterProvider>
       ) : (
         <RefusedNotice kind={result.kind} />
       )}

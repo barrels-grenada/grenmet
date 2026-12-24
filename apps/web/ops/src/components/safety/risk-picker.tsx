@@ -46,6 +46,7 @@ export function RiskPicker({ grid: first }: { grid: CaseRiskGridPublic }) {
 
   return (
     <fieldset aria-describedby={hint} className="min-w-0">
+      <input name="grid" type="hidden" value={grid.updated_at ?? ""} />
       <legend className="text-sm font-medium">
         How likely is it, and how bad could it be?
       </legend>

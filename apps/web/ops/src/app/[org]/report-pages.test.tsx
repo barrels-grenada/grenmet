@@ -27,7 +27,11 @@ const hasSafety = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/safety/load", () => ({ hasSafety }));
 vi.mock("@/lib/session", () => ({
   requireSession: () =>
-    Promise.resolve({ accessToken: "tok", email: "a@example.com" }),
+    Promise.resolve({
+      accessToken: "tok",
+      email: "a@example.com",
+      userId: "u-me",
+    }),
 }));
 vi.mock("@/lib/reports", () => ({
   ...loads,
@@ -44,6 +48,9 @@ import DailyReportsPage from "./daily/page";
 import ProjectsPage from "./projects/page";
 
 const DROP = /^Drop:/u;
+const PAST_AIRPORT = /TGPZ.*earlier days/u;
+const CHANGE_ROUTE = /\/change$/u;
+const UUID = /^[\da-f-]{36}$/u;
 const DONE = /^Done:/u;
 const CHANGED_SINCE = /1 log entry of this day was written or changed/u;
 const SEND = /^Send/u;
@@ -153,6 +160,7 @@ const action = {
   closed_at: null,
   closed_by_name: null,
   dropped_reason: null,
+  updated_at: "2026-12-23T10:00:00.123456Z",
 };
 const actionData = (people: unknown, row: object = action) =>
   ok({
@@ -246,6 +254,7 @@ describe("completing a daily report", () => {
   const draft = {
     ...report,
     revision: 7,
+    seen_key: "read-1",
     cannot_send: null as string | null,
     updated_at: "2026-12-23T10:00:00Z",
     updated_by_name: "Alex Sample",
@@ -257,6 +266,7 @@ describe("completing a daily report", () => {
     expect(screen.getByLabelText("Why does the report change?")).toBeRequired();
     expect(screen.getByLabelText("Staffing")).toHaveValue("One short");
     expect(document.querySelector('[name="revision"]')).toHaveValue("7");
+    expect(document.querySelector('[name="seen_key"]')).toHaveValue("read-1");
   });
 
   it("does not offer to send what would lose a part", async () => {
@@ -292,6 +302,7 @@ describe("the list of daily reports", () => {
       ok({
         data: [{ id: "olr_1", day: "2026-12-22", airport: null, latest: null }],
         airports: ["TGPY", "TGPZ"],
+        past_airports: [],
         today: "2026-12-23",
         has_more: false,
       })
@@ -311,6 +322,50 @@ describe("the list of daily reports", () => {
       within(screen.getByLabelText("Airport")).getAllByRole("option")
     ).toHaveLength(2);
     expect(screen.getByText("Started, not sent")).toBeInTheDocument();
+  });
+});
+
+describe("an airport that only archived logs name", () => {
+  const justAfterMidnight = async (sent: string[]) => {
+    loads.loadReports.mockResolvedValue(
+      ok({
+        data: sent.map((airport) => ({
+          airport,
+          day: "2026-12-22",
+          id: `olr_${airport}`,
+          latest: { number: 1, submitted_at: "2026-12-23T04:05:00Z" },
+        })),
+        airports: ["TGPY"],
+        past_airports: ["TGPZ"],
+        today: "2026-12-23",
+        has_more: false,
+      })
+    );
+    vi.useFakeTimers({
+      now: new Date("2026-12-23T04:20:00Z"),
+      toFake: ["Date"],
+    });
+    await show(DailyReportsPage({ params, searchParams: none }));
+    vi.useRealTimers();
+  };
+
+  it("can be chosen, after the ones in use", async () => {
+    await justAfterMidnight([]);
+    const options = within(screen.getByLabelText("Airport"))
+      .getAllByRole<HTMLOptionElement>("option")
+      .map((option) => option.value);
+    expect(options).toEqual(["TGPY", "TGPZ"]);
+    expect(
+      screen.getByRole("option", { name: PAST_AIRPORT })
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["is not waited for", ["TGPY"], "2026-12-23"],
+    ["does not stand in for one in use", ["TGPZ"], "2026-12-22"],
+  ])("%s when a day is done", async (_, sent, day) => {
+    await justAfterMidnight(sent);
+    expect(screen.getByLabelText("Day")).toHaveValue(day);
   });
 });
 
@@ -358,12 +413,31 @@ describe("the actions", () => {
     );
   });
 
+  it("say in the form what it showed, so an old form changes only its own field", async () => {
+    loads.loadActions.mockResolvedValue(actionData([]));
+    await show(ActionsPage({ params, searchParams: none }));
+    const value = (name: string) => document.querySelector(`[name="${name}"]`);
+    expect(value("was_owner_id")).toHaveValue("u-1");
+    expect(value("was_team")).toHaveValue("Electrical");
+    expect(value("was_due_on")).toHaveValue("2026-12-20");
+  });
+
   it("keep giving and dropping away from a person who may not", async () => {
     loads.loadActions.mockResolvedValue(actionData(null));
     await show(ActionsPage({ params, searchParams: none }));
     expect(screen.queryByText("Write an action")).toBeNull();
     expect(screen.queryByText(DROP)).toBeNull();
     expect(screen.getByRole("button", { name: DONE })).toBeInTheDocument();
+  });
+
+  it("say in every form who opened the page", async () => {
+    loads.loadActions.mockResolvedValue(actionData([]));
+    await show(ActionsPage({ params, searchParams: none }));
+    const forms = [...document.querySelectorAll('form[method="post"]')];
+    expect(forms.length).toBeGreaterThan(3);
+    for (const form of forms) {
+      expect(form.querySelector('[name="writer"]')).toHaveValue("u-me");
+    }
   });
 
   it("start from a known record only", async () => {
@@ -386,6 +460,32 @@ describe("the actions", () => {
   });
 });
 
+describe("what a form carries from the page", () => {
+  const value = (form: HTMLFormElement, name: string) =>
+    new FormData(form).get(name);
+
+  it("is the version of the action, and one id for a new record", async () => {
+    loads.loadActions.mockResolvedValue(
+      actionData([{ id: "u-1", name: "Alex Sample", sees_private: false }])
+    );
+    await show(ActionsPage({ params, searchParams: none }));
+    const forms = [...document.querySelectorAll("form")];
+    const changes = forms.filter((form) =>
+      CHANGE_ROUTE.test(form.getAttribute("action") ?? "")
+    );
+    expect(changes.map((form) => value(form, "change"))).toEqual(
+      expect.arrayContaining(["done", "assign", "drop"])
+    );
+    for (const form of changes) {
+      expect(value(form, "version")).toBe(action.updated_at);
+    }
+    const making = forms.filter((form) => !changes.includes(form));
+    expect(making.map((form) => value(form, "request"))).toEqual([
+      expect.stringMatching(UUID),
+    ]);
+  });
+});
+
 describe("the projects", () => {
   it("say not reported until a note is written", async () => {
     loads.loadProjects.mockResolvedValue(
@@ -399,6 +499,27 @@ describe("the projects", () => {
     await show(ProjectsPage({ params }));
     expect(screen.getByText("Not reported.")).toBeInTheDocument();
     expect(screen.queryByLabelText("In the report of")).toBeNull();
+  });
+
+  it("start the next note from the last one, so a risk stays until it is cleared", async () => {
+    const latest = {
+      next_step: "Lay the cable",
+      percent: 40,
+      risk: "The cable is late",
+      state: "at_risk",
+      week_of: "2026-12-21",
+    };
+    loads.loadProjects.mockResolvedValue(
+      ok({
+        airports: [null],
+        projects: [{ id: "olp_1", name: "Fence", airport: null, latest }],
+      })
+    );
+    await show(ProjectsPage({ params }));
+    expect(screen.getByLabelText("Next step")).toHaveValue("Lay the cable");
+    expect(screen.getByLabelText("Risk, if there is one")).toHaveValue(
+      "The cable is late"
+    );
   });
 
   it("say so when they are not part of the role", async () => {

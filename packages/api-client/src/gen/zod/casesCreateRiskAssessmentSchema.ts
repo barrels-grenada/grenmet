@@ -33,6 +33,14 @@ export const casesCreateRiskAssessmentHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const casesCreateRiskAssessmentHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * CaseRiskAssessmentPublic
  * ``index`` is the grid index, such as ``4B``. The labels and band are as
  * they were when the assessment was made.
@@ -105,4 +113,5 @@ export const casesCreateRiskAssessmentPathSchema = z.object({
 export const casesCreateRiskAssessmentHeadersSchema = z.object({
   "X-Barrels-Organisation":
     casesCreateRiskAssessmentHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": casesCreateRiskAssessmentHeaderIdempotencyKeySchema,
 });

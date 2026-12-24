@@ -361,11 +361,14 @@ export async function setLogEntryFollowUp(
   accessToken: string,
   organisationId: string,
   entryId: string,
-  open: boolean
+  open: boolean,
+  /** The entry's `updated_at` that the person saw: an older one is refused. */
+  version?: string
 ) {
   const path = { entry_id: safeId(entryId) };
+  const body = { open, expected_updated_at: version };
   const answer = await send(accessToken, organisationId, (client) =>
-    opslogSetEntryFollowUp({ client, path, body: { open } }).unwrap()
+    opslogSetEntryFollowUp({ client, path, body }).unwrap()
   );
   return opsLogEntryPublicSchema.parse(answer);
 }

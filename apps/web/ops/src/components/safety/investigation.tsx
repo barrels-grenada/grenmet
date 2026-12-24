@@ -265,10 +265,15 @@ function Draft({ api, factors, issue }: Omit<Props, "me" | "rights" | "who">) {
           {missing.join(", ")}.
         </p>
       ) : (
-        <SafetyForm action={`${api}/submit`} seen={seenPrint(issue, "review")}>
+        <SafetyForm
+          action={`${api}/submit`}
+          afterOthers
+          seen={seenPrint(issue, "review")}
+        >
           <p className="max-w-prose text-sm">
-            The investigation is complete. After you send it nobody can change
-            it, and somebody who did not write it decides.
+            The investigation is complete. Only what is saved is sent. After you
+            send it nobody can change it, and somebody who did not write it
+            decides.
           </p>
           <SafetySubmit>Send for approval</SafetySubmit>
         </SafetyForm>
@@ -451,7 +456,11 @@ function Waive({ api, issue }: Pick<Props, "api" | "issue">) {
   return (
     <Fold title="No investigation needed? Record why">
       <div className="space-y-3">
-        <SafetyForm action={`${api}/waive`} seen={seenPrint(issue, "review")}>
+        <SafetyForm
+          action={`${api}/waive`}
+          afterOthers
+          seen={seenPrint(issue, "review")}
+        >
           <TextField
             id="waive-reason"
             label="Why is no investigation needed?"

@@ -28,7 +28,7 @@ type CasesCreateCaseResponses = {
 
 /**
  * `POST /api/v1/cases/org/{programme}/cases`
- * @description A concern, or a case raised from another record (`source`, for example an incident the caller may see). References run per programme and year, such as `SAF-2026-0001`.
+ * @description A concern, or a case raised from another record (`source`, for example an incident the caller may see). References run per programme and year, such as `SAF-2026-0001`. A repeat with the same `Idempotency-Key` answers with the case of the first request.
  * @summary Report a case
  */
 export function casesCreateCase<ThrowOnError extends boolean = true>(
@@ -41,6 +41,7 @@ export function casesCreateCase<ThrowOnError extends boolean = true>(
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

@@ -29,4 +29,12 @@ export type CaseRiskAssessmentCreate = {
    * @description The band the page showed for this square. 409 when the grid gives another by now.
    */
   expected_band?: CaseRiskBand | null;
+  /**
+   * @description Echo the updated_at of the grid the page showed; null is the example grid. 409 when the grid changed since. Omit to skip the check.
+   */
+  expected_grid_updated_at?: string | null;
+  /**
+   * @description The newest assessment of either kind the page showed; null expects none. 409 when there is another by now. Omit to skip the check.
+   */
+  expected_latest_id?: string | null;
 };

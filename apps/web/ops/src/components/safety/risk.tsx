@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   CaseDetail,
   CaseRiskAssessmentPublic,
@@ -249,7 +250,11 @@ export function Risk({
           open={issue.status === "assessing" && !before}
           title={before ? "Assess the risk again" : "Assess the risk"}
         >
-          <SafetyForm action={`${api}/risk`} seen={seenPrint(issue, "risk")}>
+          <SafetyForm
+            action={`${api}/risk`}
+            once={randomUUID()}
+            seen={seenPrint(issue, "risk")}
+          >
             <fieldset>
               <legend className="text-sm font-medium">
                 Which risk do you rate?

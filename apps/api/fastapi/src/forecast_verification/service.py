@@ -76,8 +76,8 @@ def _row(
 ) -> dict[str, object]:
     """The stored row of a day: both sides, their score and persistence.
 
-    Persistence is what was last known in the evening before the day: the extremes of
-    that date, and the newest whole 24 hours of rain and wind."""
+    Persistence is the newest that was complete in the evening before the day: the
+    extremes of that date, as the register has them in the end, and the newest whole 24 hours of rain and wind."""
     none = ObservedDay(day=day.day, max_c=None, min_c=None, rain_mm=None)
     one = timedelta(days=1)
     seen = observed.get(day.day, none)
@@ -374,6 +374,7 @@ def _value_scores(
         within=within,
         share_within=_rounded(scoring.share_within(errors, within)),
         compared_days=len(both),
+        compared_small_sample=len(both) < scoring.SMALL_SAMPLE_DAYS,
         compared_mae=_rounded(compared),
         persistence_mae=_rounded(persisted),
         skill=_rounded(scoring.skill(compared, persisted)),
@@ -505,7 +506,12 @@ async def verification(
 ) -> ForecastVerification:
     """The scored days ending ``end`` and their summary (aggregated in SQL)."""
     start = end - timedelta(days=days - 1)
-    window = (DailyScore.station_id == MBIA_STATION, DailyScore.day.between(start, end))
+    # A row of older rules is about another night: left out until it is scored again.
+    window = (
+        DailyScore.station_id == MBIA_STATION,
+        DailyScore.day.between(start, end),
+        DailyScore.method == scoring.METHOD,
+    )
     rows = list(
         (
             await session.execute(

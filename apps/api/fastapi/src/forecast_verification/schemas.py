@@ -111,6 +111,8 @@ class ValueScores(BaseModel):
     within: float
     share_within: float | None
     compared_days: int
+    #: Whether the skill rests on few days, however many the other measures have.
+    compared_small_sample: bool
     compared_mae: float | None
     persistence_mae: float | None
     skill: float | None

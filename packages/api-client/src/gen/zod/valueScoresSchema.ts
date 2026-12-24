@@ -46,6 +46,10 @@ export const valueScoresSchema = z.object({
    */
   compared_days: z.int(),
   /**
+   * Compared Small Sample
+   */
+  compared_small_sample: z.boolean(),
+  /**
    * Compared Mae
    */
   compared_mae: z.union([z.number(), z.null().nullable()]),

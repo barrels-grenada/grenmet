@@ -87,6 +87,10 @@ function Summary({ report }: { report: ForecastVerification }) {
   );
 }
 
+function dayCount(days: number, few: boolean): string {
+  return few ? `${days} (few)` : String(days);
+}
+
 const TH = "px-3 py-2";
 const TD = "px-3 py-2 text-right whitespace-nowrap tabular-nums";
 
@@ -104,10 +108,7 @@ function ValueRow({
       <th className="px-3 py-2 text-left font-medium" scope="row">
         {name}
       </th>
-      <td className={TD}>
-        {scores.days}
-        {scores.small_sample ? " (few)" : ""}
-      </td>
+      <td className={TD}>{dayCount(scores.days, scores.small_sample)}</td>
       <td className={TD}>{num(scores.bias, unit)}</td>
       <td className={TD}>{num(scores.mae, unit)}</td>
       <td className={TD}>{num(scores.rmse, unit)}</td>
@@ -116,6 +117,9 @@ function ValueRow({
         {unit}
       </td>
       <td className={TD}>{num(scores.skill, "", 2)}</td>
+      <td className={TD}>
+        {dayCount(scores.compared_days, scores.compared_small_sample)}
+      </td>
     </tr>
   );
 }
@@ -126,10 +130,7 @@ function RainRow({ name, scores }: { name: string; scores: RainScores }) {
       <th className="px-3 py-2 text-left font-medium" scope="row">
         {name}
       </th>
-      <td className={TD}>
-        {scores.days}
-        {scores.small_sample ? " (few)" : ""}
-      </td>
+      <td className={TD}>{dayCount(scores.days, scores.small_sample)}</td>
       <td className={TD}>{rate(scores.hit_rate)}</td>
       <td className={TD}>{rate(scores.false_alarm_rate)}</td>
       <td className={TD}>{num(scores.frequency_bias, "", 2)}</td>
@@ -166,6 +167,7 @@ function Measures({ report }: { report: ForecastVerification }) {
                 "RMSE",
                 "Right",
                 "Skill over persistence",
+                "Days compared",
               ].map((label) => (
                 <th className={`${TH} text-right`} key={label} scope="col">
                   {label}
@@ -192,7 +194,7 @@ function Measures({ report }: { report: ForecastVerification }) {
       <p className="text-sm">
         Wind direction right (in the forecast sector or within{" "}
         {m.wind_direction.within}°): {rate(m.wind_direction.share_right)} of{" "}
-        {m.wind_direction.days} days.
+        {dayCount(m.wind_direction.days, m.wind_direction.small_sample)} days.
       </p>
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full text-sm">

@@ -375,8 +375,12 @@ async def test_older_days_are_scored_again_once_when_the_rules_change(
     await db_async.execute(update(DailyScore).values(method=1, rain_outcome="hit"))
     await db_async.commit()
     db_async.expire_all()
+    before = await service.verification(db_async, end=old, days=1)
+    assert (before.days, before.summary.days_with_forecast) == ([], 0)
     assert await service.score_recent(db_async, today=TODAY) == 1
     assert (await _stored(db_async))[old].rain_outcome == "false_alarm"
+    after = await service.verification(db_async, end=old, days=1)
+    assert after.summary.days_with_forecast == 1
     # After that only the days of the look-back are read.
     sources.asked.clear()
     assert await service.score_recent(db_async, today=TODAY) == 0
@@ -420,6 +424,7 @@ async def test_the_measures_name_their_days(
     assert maximum["small_sample"] is True
     # Persistence has no value for the first day; its errors are 4, 3 and 1.
     assert maximum["compared_days"] == 3
+    assert maximum["compared_small_sample"] is True
     assert maximum["compared_mae"] == pytest.approx(1.333)
     assert maximum["persistence_mae"] == pytest.approx(2.667)
     assert maximum["skill"] == 0.5

@@ -129,15 +129,15 @@ be that of the night after day N.
 | False alarm rate, Peirce score (Hanssen and Kuipers) | False alarms of dry days; hit rate minus that | WMO joint working group |
 | Skill against persistence | 1 minus our mean absolute error over that of persistence | ECMWF, Nurmi 2003 |
 
-Persistence is what was last known in the evening of the issue: the extremes of that
-date, and the 24 hours of rain and wind that ended that morning. Both are compared
+Persistence is the newest that was complete in the evening of the issue: the extremes
+of that date, as the register has them in the end, and the 24 hours of rain and wind that ended that morning. Both are compared
 over the days that have both. Climatology needs the official normals. Each measure
 carries its number of days and is marked below 30.
 
 The job scores the last 62 days again every night, so a late approval counts. Each
 row keeps the number of the rules it was scored with (`scoring.METHOD`); when that
 number is raised, the next run scores every older day again from the stored forecasts
-and readings.
+and readings, and until then the page leaves those days out.
 
 Not confirmed: the 0.2 mm limit against the text of WMO-No. 100.
 Results are station results for a national forecast, not national accuracy. A single

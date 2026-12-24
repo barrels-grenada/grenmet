@@ -15,6 +15,7 @@ import { VerificationDesk } from "./verification-desk";
 const RE_DAILY = /^Daily forecast/u;
 const RE_MAXIMUM = /^Maximum/u;
 const RE_TONIGHT = /^Minimum, Tonight/u;
+const ONLY_40 = /^40$/u;
 const RE_NIGHT = /^Minimum, night after/u;
 const RE_SHARED = /share 23 of 24/u;
 const RE_WINDOW = /Window/u;
@@ -37,6 +38,7 @@ const value = {
   bias: 1,
   compared_days: 1,
   compared_mae: 1,
+  compared_small_sample: true,
   days: 1,
   mae: 1,
   persistence_mae: 2,
@@ -127,7 +129,13 @@ const report = {
       rain_compared: { persistence: rain, published: rain },
       rain_not_given_days: 4,
       rain_shared_hours: 23,
-      tonight_minimum_c: { ...value, bias: -0.04 },
+      // Many days, but one with persistence: the skill rests on that one.
+      tonight_minimum_c: {
+        ...value,
+        bias: -0.04,
+        days: 40,
+        small_sample: false,
+      },
       wind_direction: {
         days: 1,
         share_right: 1,
@@ -209,6 +217,9 @@ describe("VerificationDesk", () => {
     );
     const tonight = screen.getByRole("row", { name: RE_TONIGHT });
     expect(tonight).toHaveTextContent("0.0 °C");
+    const cells = within(tonight).getAllByRole("cell");
+    expect(cells[0]).toHaveTextContent(ONLY_40);
+    expect(cells.at(-1)).toHaveTextContent("1 (few)");
     expect(tonight).not.toHaveTextContent("-0.0");
     // A single forecast speed stands for the upper end of the range.
     expect(screen.getByText("10 / 13")).toBeInTheDocument();

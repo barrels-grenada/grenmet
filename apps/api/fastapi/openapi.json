@@ -237528,6 +237528,10 @@
             "type": "integer",
             "title": "Compared Days"
           },
+          "compared_small_sample": {
+            "type": "boolean",
+            "title": "Compared Small Sample"
+          },
           "compared_mae": {
             "anyOf": [
               {
@@ -237572,6 +237576,7 @@
           "within",
           "share_within",
           "compared_days",
+          "compared_small_sample",
           "compared_mae",
           "persistence_mae",
           "skill"

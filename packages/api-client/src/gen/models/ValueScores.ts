@@ -18,6 +18,7 @@ export type ValueScores = {
   within: number;
   share_within: number | null;
   compared_days: number;
+  compared_small_sample: boolean;
   compared_mae: number | null;
   persistence_mae: number | null;
   skill: number | null;

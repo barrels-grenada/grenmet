@@ -19,6 +19,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/server-session", () => ({
   isAuthApiError: (error: unknown) => error instanceof AuthApiError,
   authApiFetch: staffCheck,
+  readMyAccess: async () => ({ is_superuser: false, permission_keys: [] }),
   readSessionCookie: readCookie,
   exchangeSessionForAccessToken: exchange,
 }));

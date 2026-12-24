@@ -1,85 +1,59 @@
 {% extends "base.html.j2" %}
+{% from "_macros.html.j2" import figure_row, kv, matrix_grid %}
+{# Stacked sheets have no room under the alerts: the same sentence goes in the footer. #}
+{% block note %}{% if density == "compact" and advisories | length > 2 %}Summary only. CAP alerts and GMS hazard bulletins are the authoritative warnings; see weather.gd for current details. {% endif %}{% if tide_list %}Tides are predicted for Prickly Bay and are not for navigation.{% endif %}{% endblock %}
 {% block content %}
-    <section class="card headline">
-      {{ icon(condition_icon, "headline-icon", "sky-ink") }}
+    <section class="lead">
+      {{ icon(condition_icon, "lead-icon", "sky-ink") }}
       <div>
-        <p class="eyebrow sky">{{ period }}</p>
+        <p class="kicker">{{ period }}</p>
         <p class="summary">{{ summary or "—" }}</p>
+        {% if weather_note %}<p class="weather-note">{{ weather_note }}</p>{% endif %}
       </div>
     </section>
+    {# Three alerts or more at the smallest size: they take the width, the matrix moves down. #}
+    {% set stacked = density == "compact" and advisories | length > 2 %}
+    <div{% if stacked %} class="stacked"{% endif %}>{{ figure_row(figures) }}</div>
 
-    <div class="row">
-      <section class="card conditions">
-        <h2 class="eyebrow">Conditions</h2>
-        <ul class="tiles">
-          {% for tile in tiles %}
-          <li>
-            {{ icon(tile.icon, "tile-icon") }}
-            <div><strong>{{ tile.value }}</strong><span>{{ tile.label }}</span></div>
-          </li>
-          {% else %}
-          <li class="empty">No conditions supplied.</li>
-          {% endfor %}
-        </ul>
-      </section>
+    {% set impact_heading = "Impact-based forecast" %}
+    {% include "_hazards.html.j2" %}
 
-      <section class="card ibf">
-        <h2 class="eyebrow">Impact-based forecast</h2>
-        <div class="matrix-wrap">
-          <span class="axis-y">Likelihood</span>
-          <div class="matrix">
-            {% for row in matrix %}{% for cell in row %}
-            <div class="cell risk-{{ cell.colour }}">
-              {% for mark in cell.marks %}<span class="mark">{{ mark }}</span>{% endfor %}
-            </div>
-            {% endfor %}{% endfor %}
-          </div>
-          <span class="axis-x">Impact</span>
-        </div>
-        <ol class="caption">
-          {% for item in advisories %}
-          <li><b>{{ loop.index }}</b> {{ item.title }} ({{ item.product | lower }}): {{ (item.likelihood or "unassessed") | lower }} likelihood, {{ (item.impact or "unassessed") | lower }} impacts</li>
-          {% else %}
-          <li class="none">{% if captured %}No CAP alerts or GMS bulletins were in force at issue.{% else %}Alerts were not captured for this revision.{% endif %}</li>
-          {% endfor %}
-          {% for item in all_clear %}
-          <li class="info">All clear (information): {{ item.title }} bulletin, {{ item.valid }}</li>
-          {% endfor %}
-          {% if not complete %}<li class="none">Some warning sources were unavailable at issue; check weather.gd.</li>{% endif %}
-        </ol>
-      </section>
-    </div>
-
-    {% include "_advisories.html.j2" %}
-
-    {% if outlook %}
-    <section class="outlook">
-      <h2 class="eyebrow">Next four days</h2>
-      <div class="days">
-        {% for day in outlook %}
-        <article class="card day-card">
-          <h3>{{ day.label }}</h3>
-          <p class="day-weather">{{ day.weather }}</p>
-          {% if day.tiles %}
-          <ul class="tiles compact">
-            {% for tile in day.tiles %}
-            <li>
-              {{ icon(tile.icon, "tile-icon") }}
-              <div><strong>{{ tile.value }}</strong><span>{{ tile.label }}</span></div>
-            </li>
+    {% if days.columns %}
+    <section class="days">
+      <h2>Next four days</h2>
+      <table>
+        <thead><tr><th></th>{% for day in days.columns %}<th>{{ day.label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for name in days.rows %}
+          <tr>
+            <th>{{ name }}</th>
+            {% for day in days.columns %}
+            <td class="{{ 'temps' if name == 'High / low' else '' }}">{% if name == "Weather" and day.icon %}{{ icon(day.icon, "day-icon", "sky-ink") }}{% endif %}{{ day.cells[name] }}</td>
             {% endfor %}
-          </ul>
-          {% endif %}
-        </article>
-        {% endfor %}
-      </div>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </section>
     {% endif %}
 
-    {% if word %}
-    <section class="card word">
-      <p class="eyebrow">Word of the day · {{ word }}</p>
-      <p>{{ definition }}</p>
+    {% set word_line %}{% if word %}<p class="word"><b>Word of the day: {{ word }}.</b> {{ definition }}</p>{% endif %}{% endset %}
+    {% if stacked %}
+    <section class="bottom">
+      <div class="matrix-below">{{ matrix_grid(matrix) }}</div>
+      <div>
+        <div class="cols">{{ kv("Sea", sea_list) }}{{ kv("Tides", tide_list) }}{{ kv("Sun", sun_list) }}</div>
+        {{ word_line }}
+      </div>
     </section>
+    {% else %}
+    {% if sea_list or tide_list or sun_list %}
+    <section class="cols">
+      {{ kv("Sea", sea_list) }}
+      {{ kv("Tides", tide_list) }}
+      {{ kv("Sun", sun_list) }}
+    </section>
+    {% endif %}
+    {{ word_line }}
     {% endif %}
 {% endblock %}

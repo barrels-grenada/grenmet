@@ -1,104 +1,38 @@
 {% extends "base.html.j2" %}
-{# Order: owner decision 3 (#1197). Wind in knots, heights in metres (feet). #}
-{% macro tile_list(tiles, empty) %}
-        <ul class="tiles">
-          {% for tile in tiles %}
-          <li>
-            {{ icon(tile.icon, "tile-icon") }}
-            <div><strong>{{ tile.value }}</strong><span>{{ tile.label }}</span></div>
-          </li>
-          {% else %}
-          <li class="empty">{{ empty }}</li>
-          {% endfor %}
-        </ul>
-{% endmacro %}
+{# The land forecasts' order with marine figures. Wind in knots, heights in metres (feet). #}
+{% from "_macros.html.j2" import figure_row, kv, matrix_grid %}
+{% block note %}{% if density == "compact" and advisories | length > 2 %}Summary only. CAP alerts and GMS hazard bulletins are the authoritative warnings; see weather.gd for current details. {% endif %}{% if tide_list %}Tides are predicted for Prickly Bay and are not for navigation.{% endif %}{% endblock %}
 {% block content %}
 <div class="typed">
-    {% if advisories %}
-    {% include "_advisories.html.j2" %}
-    {% else %}
-    <section class="advisories">
-      <h2 class="eyebrow">Alerts and advisories in force</h2>
-      {% if not captured %}
-      <p class="muted">Alerts were not captured for this revision.</p>
-      {% elif complete %}
-      <p class="muted">No CAP alerts or GMS bulletins were in force at issue.</p>
-      {% endif %}
-    </section>
-    {% endif %}
-    {% if all_clear or (captured and not complete) %}
-    <ul class="note-list">
-      {% for item in all_clear %}
-      <li class="note">All clear (information): {{ item.title }} bulletin, {{ item.valid }}</li>
-      {% endfor %}
-      {% if captured and not complete %}<li class="note">Some warning sources were unavailable at issue; check weather.gd.</li>{% endif %}
-    </ul>
-    {% endif %}
-
-    <section class="card headline">
-      {{ icon("waves", "headline-icon", "sky-ink") }}
+    <section class="lead">
+      {{ icon("waves", "lead-icon", "sky-ink") }}
       <div>
-        <p class="eyebrow sky">Synopsis · {{ area }}</p>
+        <p class="kicker">Overview</p>
         <p class="summary">{{ synopsis or "—" }}</p>
       </div>
     </section>
+    {% set stacked = density == "compact" and advisories | length > 2 %}
+    <div{% if stacked %} class="stacked"{% endif %}>{{ figure_row(figures) }}</div>
 
-    <div class="row">
-      <section class="card conditions">
-        <h2 class="eyebrow">Wind (knots)</h2>
-        {{ tile_list(wind_tiles, "No wind supplied.") }}
-      </section>
+    {% set impact_heading = "Impact-based forecast for the sea" %}
+    {% include "_hazards.html.j2" %}
 
-      <section class="card conditions">
-        <h2 class="eyebrow">Sea state and waves</h2>
-        {{ tile_list(sea_tiles, "No sea conditions supplied.") }}
-      </section>
-    </div>
-
-    <div class="row">
-      <section class="card conditions">
-        <h2 class="eyebrow">Swell</h2>
-        {{ tile_list(swell_tiles, "No swell supplied.") }}
-      </section>
-
-      <section class="card">
-        <h2 class="eyebrow">Weather and visibility</h2>
-        <p>{{ weather or "—" }}</p>
-        {% if visibility %}<p>Visibility {{ visibility }}</p>{% endif %}
-      </section>
-    </div>
-
-    <section class="card">
-      <h2 class="eyebrow">Small craft</h2>
-      <p>{{ small_craft }}</p>
+    <section class="small-craft">
+      <p><b>{{ small_craft }}</b></p>
       {% if small_craft_recorded %}<p class="muted">Small craft (as recorded)</p>{% endif %}
       {% for text in small_craft_recorded %}<p>{{ text }}</p>{% endfor %}
     </section>
 
-    <section class="card">
-      <h2 class="eyebrow">Outlook · next 24 hours</h2>
-      <p>{{ outlook or "—" }}</p>
+    <section class="cols">
+      {% if weather %}<div><h2>Weather</h2><p>{{ weather }}</p></div>{% endif %}
+      {% if outlook %}<div><h2>Next 24 hours</h2><p>{{ outlook }}</p></div>{% endif %}
     </section>
 
-    {% if tide_tiles or astronomy %}
-    <div class="row">
-      {% if tide_tiles %}
-      <section class="card conditions">
-        <h2 class="eyebrow">Tides (predicted, not for navigation)</h2>
-        {{ tile_list(tide_tiles, "") }}
-      </section>
-      {% endif %}
-      {% if astronomy %}
-      <section class="card">
-        <h2 class="eyebrow">Sun and moon</h2>
-        <dl class="details">
-          {% for label, value in astronomy %}
-          <dt>{{ label }}</dt><dd>{{ value }}</dd>
-          {% endfor %}
-        </dl>
-      </section>
-      {% endif %}
-    </div>
-    {% endif %}
+    <section class="cols">
+      {% if stacked %}<div class="matrix-below">{{ matrix_grid(matrix) }}</div>{% endif %}
+      {{ kv("Swell", swell_list) }}
+      {{ kv("Tides", tide_list) }}
+      {{ kv("Sun and moon", astronomy) }}
+    </section>
 </div>
 {% endblock %}

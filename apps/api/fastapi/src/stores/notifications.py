@@ -11,7 +11,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import User
+from src.auth import shown_names
 from src.notifications import events
 from src.notifications import service as notification_service
 from src.notifications.events import EventDef
@@ -50,6 +50,21 @@ BUDGET_RETURNED = "stores.budget_request_returned"
 BUDGET_RECEIVED = "stores.budget_request_received"
 BUDGET_DEPUTY_NAMED = "stores.budget_deputy_named"
 BUDGET_NEEDS_DEPUTY = "stores.budget_request_needs_deputy"
+
+# Each can name who asked, in our words or in an organisation's own (``VARIABLES``).
+BUDGET_NAME_THE_REQUESTER = (
+    BUDGET_WAITING_MANAGER,
+    BUDGET_WAITING_DIRECTOR,
+    BUDGET_WAITING_GENERAL,
+    BUDGET_WAITING_ACCOUNTS,
+    BUDGET_APPROVED,
+    BUDGET_REJECTED,
+    BUDGET_RETURNED,
+    BUDGET_RECEIVED,
+    BUDGET_NEEDS_DEPUTY,
+)
+# What a budget notice points to, with the request's id.
+BUDGET_ENTITY = "stores_budget_request"
 
 # The event that tells the holders of each step that a request waits, and the role
 # the organisation tunes it with (``default_roles``, notification settings).
@@ -262,7 +277,9 @@ async def _notify(
     actor_id: uuid.UUID,
     dedupe_suffix: str = "",
 ) -> int:
-    requester = await session.get(User, req.requester_user_id)
+    # Read now, not from a loaded ``User``: the caller has waited for a deletion of the
+    # requester's account (``service._load``). Never an address or a part of one.
+    names = await shown_names.names_of(session, [req.requester_user_id])
     department = await session.get(Department, req.department_id)
     return await notification_service.notify(
         session,
@@ -271,7 +288,7 @@ async def _notify(
         recipients=recipients,
         context={
             "reference": reference,
-            "requester_name": requester.full_name if requester else "",
+            "requester_name": names.get(req.requester_user_id) or "A staff member",
             "department": department.name if department else req.department_id,
         },
         link_path=link_path,
@@ -351,7 +368,8 @@ async def _notify_budget(
     tell_requester: bool = False,
 ) -> int:
     """Number, department and who asked: never an amount or a note."""
-    requester = await session.get(User, req.requester_user_id)
+    # Read now, as in ``_notify``: ``budget._read_request`` has waited for a deletion.
+    names = await shown_names.names_of(session, [req.requester_user_id])
     department = await session.get(Department, req.department_id)
     return await notification_service.notify(
         session,
@@ -360,11 +378,11 @@ async def _notify_budget(
         recipients=recipients,
         context={
             "reference": reference,
-            "requester_name": requester.full_name if requester else "",
+            "requester_name": names.get(req.requester_user_id) or "A staff member",
             "department": department.name if department else req.department_id,
         },
         link_path=BUDGET_LINK,
-        entity_type="stores_budget_request",
+        entity_type=BUDGET_ENTITY,
         entity_id=str(req.id),
         department_id=req.department_id,
         # One notice per request, round and event; the step is in the event key.

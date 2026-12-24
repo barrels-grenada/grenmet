@@ -18,6 +18,7 @@ from sqlalchemy.orm import selectinload
 from src.audit import service as audit_service
 from src.auth.models import Role, User
 from src.auth.organisation_scope import active_assignments
+from src.organisations import grants
 from src.staff.models import Department, EmploymentRecord, EmploymentStatus
 from src.utils.datetime import utc_now
 
@@ -300,6 +301,7 @@ async def set_deputy(
         raise StoresValidationError(
             "Nobody names themselves as deputy. Ask another administrator to do it."
         )
+    await grants.refuse_deleted_account(session, ctx.user.id, user_id)
     employed = await session.scalar(
         select(EmploymentRecord.id).where(
             EmploymentRecord.user_id == user_id,
@@ -377,6 +379,16 @@ async def _read_request(
         BudgetRequest.organisation_id == ctx.organisation_id,
     )
     if lock:
+        # The accounts before the row, as in ``service._load``: the notices of a change
+        # name whoever asked. A deleted person changes and decides nothing.
+        requester_id = await session.scalar(
+            select(BudgetRequest.requester_user_id).where(
+                BudgetRequest.id == request_id,
+                BudgetRequest.organisation_id == ctx.organisation_id,
+            )
+        )
+        await grants.hold_accounts(session, ctx.user.id, requester_id or ctx.user.id)
+        await grants.refuse_deleted_account(session, ctx.user.id)
         statement = statement.with_for_update(of=BudgetRequest).execution_options(
             populate_existing=True
         )
@@ -623,6 +635,7 @@ async def create_request(
     session: AsyncSession, ctx: Context, payload: BudgetRequestCreate
 ) -> BudgetRequest:
     await access.require_at_own_desk(session, ctx, access.BUDGET_WRITE)
+    await grants.refuse_deleted_account(session, ctx.user.id)
     audit_service.set_actor(session, ctx.user.id)
     req = BudgetRequest(
         organisation_id=ctx.organisation_id,

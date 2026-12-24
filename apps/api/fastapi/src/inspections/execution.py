@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import AppValidationError
 from src.idempotency import hash_request
+from src.organisations import grants
 from src.utils.datetime import utc_now
 from src.utils.timezones import DEFAULT_TIMEZONE, GRENADA, local_to_utc
 
@@ -650,6 +651,8 @@ async def finish(
     """Sign and lock; each failed criterion becomes a finding. Again is a no-op.
 
     With no failure but a point not checked, the inspection has no result."""
+    # The signature is a name: the account comes before the row, as in its deletion.
+    await grants.refuse_deleted_account(session, user_id)
     inspection = await get_inspection(
         session, organisation_id, inspection_id, lock=True
     )

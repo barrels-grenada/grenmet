@@ -168,10 +168,12 @@ POST_VERBS: dict[str, str] = {
 #: key -> (kinds it covers today, why). May only shrink; never add a key to pass.
 KNOWN_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
     # A reading right. The changes of a finding answer with the finding, so each asks
-    # what its answer may show; what may change is asked with a key of its own.
+    # what the caller may read; what may change is asked with a key of its own.
     "inspections.persons.read": (
         ("approve", "write"),
-        "decides what the answer of a change shows, never whether it may be made",
+        "decides what may be read; without it a finding about a person's work answers 404, "
+        "unless the caller raised it or started that inspection, so it cannot be "
+        "changed either",
     ),
     "app.barrels-admin.access": (
         ("close", "write"),

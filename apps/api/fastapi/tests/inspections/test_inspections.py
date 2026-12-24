@@ -1,5 +1,6 @@
 """Inspections through the routes: templates, plans, offline answers, findings (#1881)."""
 
+import asyncio
 import json
 import uuid
 from datetime import datetime, time, timedelta
@@ -12,10 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
 from src.audit.models import AuditEntry
+from src.auth import service as auth_service
 from src.auth.models import User
+from src.database import async_session_factory
 from src.domain_manifest import Domain, EventConsumer, EventDef
 from src.inspections import execution, handlers, service
-from src.inspections.models import Finding
+from src.inspections.models import Finding, Inspection
+from src.organisations import grants
 from src.organisations.models import Membership, MembershipRole, OrganisationApp
 from src.storage import uploads
 from src.utils.datetime import utc_now
@@ -26,6 +30,7 @@ from src.workorders.models import WorkOrder, WorkOrderStatus
 from tests.factories import make_user
 from tests.inspections.support import OrderChanged, grant, upload
 from tests.organisations.support import headers_for, make_org
+from tests.utils.lock_waits import wait_until_blocked
 
 API = "/api/v1/inspections/org"
 
@@ -1833,3 +1838,64 @@ async def test_the_change_history_names_the_account_that_signed(org: Org) -> Non
     assert "finished_by" in text
     assert "signature_name" not in text
     assert "A. Inspector" not in text
+
+
+async def test_a_finish_that_waited_for_the_deletion_signs_nothing(
+    org: Org, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The inspector was let in, and the account is deleted before the signature is saved."""
+    inspection = await org.start(await org.template())
+    await org.answer(inspection, "surface", result="pass")
+    await org.answer(inspection, "depth", number=1)
+    seen = await org.seen(inspection)
+    inspector_id = org.inspector.id
+    hold = grants.hold_accounts
+
+    async def deleted_meanwhile(session: AsyncSession, *user_ids: uuid.UUID) -> None:
+        monkeypatch.setattr(grants, "hold_accounts", hold)
+        async with async_session_factory() as other:
+            gone = await other.get_one(User, inspector_id)
+            await auth_service.delete_user(session=other, user=gone)
+        await hold(session, *user_ids)
+
+    monkeypatch.setattr(grants, "hold_accounts", deleted_meanwhile)
+    late = await org.finish(inspection, 409, seen=seen)
+    assert late["detail"] == "This account has been deleted"
+    row = await org.db.get_one(Inspection, inspection, populate_existing=True)
+    assert (row.status, row.finished_by, row.signature_name) == (
+        "in_progress",
+        None,
+        None,
+    )
+
+
+async def test_a_finish_and_the_deletion_of_the_inspector_take_turns(
+    org: Org, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The deletion starts while the finish is being saved: it waits, and then takes the
+    typed name away."""
+    inspection = await org.start(await org.template())
+    await org.answer(inspection, "surface", result="pass")
+    await org.answer(inspection, "depth", number=1)
+    seen = await org.seen(inspection)
+    inspector_id = org.inspector.id
+    deletions: list[asyncio.Task[None]] = []
+    load = execution.get_inspection
+
+    async def delete() -> None:
+        async with async_session_factory() as other:
+            gone = await other.get_one(User, inspector_id)
+            await auth_service.delete_user(session=other, user=gone)
+
+    async def the_deletion_starts(*args: Any, **options: Any) -> Inspection:
+        if options.get("lock"):
+            deletions.append(asyncio.create_task(delete()))
+            await wait_until_blocked()
+        return await load(*args, **options)
+
+    monkeypatch.setattr(execution, "get_inspection", the_deletion_starts)
+    await org.finish(inspection, seen=seen)
+    await asyncio.wait_for(deletions[0], 20)
+    row = await org.db.get_one(Inspection, inspection, populate_existing=True)
+    assert (row.status, row.signature_name) == ("finished", None)
+    assert row.finished_by == inspector_id

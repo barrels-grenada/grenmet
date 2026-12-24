@@ -21,6 +21,7 @@ from src.hr.signatures import service as signature_service
 from src.hr.workflow import transitions as workflow_transitions
 from src.hr.workflow.models import WorkflowInstance, WorkflowStatus, WorkflowType
 from src.hr.workflow.service import start_workflow_for_entity, submit_draft_workflow
+from src.organisations import grants
 from src.utils.datetime import utc_now
 
 from .models import ParkingAction, ParkingPermit
@@ -71,6 +72,7 @@ async def create_parking_permit(
     *, session: AsyncSession, current_user: User, payload: ParkingPermitCreate
 ) -> ParkingPermit:
     await validate_subject(session, current_user, payload)
+    await grants.refuse_deleted_account(session, current_user.id, payload.user_id)
     permit = ParkingPermit(
         user_id=payload.user_id,
         department_id=payload.department_id,
@@ -117,6 +119,16 @@ async def create_parking_permit(
     return permit
 
 
+async def _refuse_deleted_people(
+    session: AsyncSession, actor: User, permit_id: uuid.UUID
+) -> None:
+    """Nobody sends or issues a permit for a deleted account. Before ``lock_form``."""
+    holder = await session.scalar(
+        select(ParkingPermit.user_id).where(ParkingPermit.id == permit_id)
+    )
+    await grants.refuse_deleted_account(session, actor.id, holder or actor.id)
+
+
 async def editable_permit(
     session: AsyncSession, actor: User, permit_id: uuid.UUID
 ) -> ParkingPermit:
@@ -137,8 +149,9 @@ async def update_permit(
     permit_id: uuid.UUID,
     payload: ParkingPermitCreate,
 ) -> ParkingPermit:
-    permit = await editable_permit(session, current_user, permit_id)
     await validate_subject(session, current_user, payload)
+    await grants.refuse_deleted_account(session, current_user.id, payload.user_id)
+    permit = await editable_permit(session, current_user, permit_id)
     if payload.department_id != permit.department_id:
         raise HRValidationError("A draft cannot change its workflow department")
     for key, value in payload.model_dump(
@@ -158,6 +171,7 @@ async def submit_permit(
     permit_id: uuid.UUID,
     payload: ParkingPermitSubmit,
 ) -> ParkingPermit:
+    await _refuse_deleted_people(session, current_user, permit_id)
     permit = await editable_permit(session, current_user, permit_id)
     try:
         fields = ParkingPermitCreate.model_validate(permit, from_attributes=True)
@@ -252,6 +266,7 @@ async def issue_decal(
     payload: ParkingPermitIssue,
 ) -> ParkingPermit:
     require_permission(current_user=current_user, permission_key="parking.permit.issue")
+    await _refuse_deleted_people(session, current_user, permit_id)
     permit = await lock_form(
         session, ParkingPermit, permit_id, ParkingPermitNotFoundError
     )

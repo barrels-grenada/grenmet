@@ -282,7 +282,6 @@ ORGANISATION = frozenset(
         "tenancies.document",
         "tenancies.template",
         "tenancies.tenancy",
-        "tenancies.tenant",
         "tenancies.unit",
         "webhooks.endpoint",
         "workorders.asset",
@@ -299,8 +298,14 @@ OTHER_PEOPLE = frozenset(
         "fleet.key",
         "fleet.key_event",
         "incidents.party",
+        # The visitor, the host and the escort, typed at the desk.
+        "passes.visitor_pass",
+        # The names of the officer and of the company's representative who were there.
+        "tenancies.handover",
         # The person of a tenant company who got a key or a card.
         "tenancies.issued_item",
+        # The contact persons of a tenant company.
+        "tenancies.tenant",
     }
 )
 
@@ -361,10 +366,12 @@ FIXED_CHOICE: dict[str, str] = {
     "org.contact.email_variant_hash": "keyed hash of the contact's address; the contact "
     "is the organisation's record",
     "inspections.inspection.subject_kind": "a kind of subject from a list",
-    "inspections.inspection.subject_reference": "what was inspected, not who signed: "
-    "the organisation's record",
-    "inspections.inspection.subject_name": "what was inspected, not who signed: the "
-    "organisation's record",
+    "inspections.inspection.subject_reference": "what was inspected, which may be a "
+    "person's work (a staff number): the organisation's record of that work, not of who "
+    "signed, and read with inspections.persons.read",
+    "inspections.inspection.subject_name": "what was inspected, which may be a person's "
+    "work (their name): the organisation's record of that work, not of who signed, and "
+    "read with inspections.persons.read",
     "requests.request.sender_hash": "keyed hash of the sender's address, cleared with it "
     "(tests/requests/test_privacy.py)",
     "email_suppression.email_hash": "keyed hash of a suppressed address (UNDECIDED with "

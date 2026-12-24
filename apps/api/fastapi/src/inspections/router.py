@@ -109,7 +109,9 @@ WRITE_ERRORS: dict[int | str, dict[str, Any]] = {
 
 
 async def _persons_visible(session: SessionDep, context: OrgContext) -> bool:
-    """A reading right only: it decides what an answer shows, never what may change."""
+    """A reading right: it decides what an answer shows. What may change has keys of its
+    own. Without this one a finding about a person's work answers 404, unless the caller
+    raised it or started that inspection, so it cannot be changed either."""
     return await grants.has_org_permission(
         session,
         membership=context.membership,

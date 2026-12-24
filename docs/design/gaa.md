@@ -37,6 +37,45 @@ phone. They want a fact, a date, a document or a phone number. Passengers land
 here by mistake, so every page offers the airport website: in the header, the
 phone menu, the footer and a band on the home page.
 
+## What belongs on which site
+
+| Subject | Lives in | Not in |
+| --- | --- | --- |
+| Who the Authority is, its board and management, projects, careers, tenders and corporate news | this site | the airport website, once the redirects are on |
+| Flights, travel, parking, shops, lost property, request forms, accessibility at the airport, drone and filming rules, airport histories | `apps/web/mbia` | this site, which links there |
+| Fees, cargo, advertising and other services for businesses | `apps/web/mbia` (`/business`) | this site |
+| Weather, warnings and marine forecasts | `apps/web/gms`, `apps/web/cap` | this site |
+| Staff tools | GMS Admin and Ops | any public site |
+| Articles and photos that editors write | `apps/web/cms` (`cms.barrels.gd`), the one CMS for every site | a second editor or database here |
+
+The first release has no CMS: its text is MDX in this app, and only news needs
+an editor. When news comes from the CMS, the build reads it and the site stays
+static. The CMS then has to say which site an article is for, or a weather story
+could appear here. It does not do that yet.
+
+### Old pages of the airport website
+
+These become permanent redirects in one change to `apps/web/mbia`, after the
+Authority has approved the text here and this site is live. Until then both
+copies exist, and only the mbia copy is public.
+
+| mbia.barrels.gd | This site |
+| --- | --- |
+| `/corporate`, `/corporate/about-gaa`, `/corporate/company-profile` | `/about` |
+| `/corporate/community-engagement` | `/about#community` |
+| `/corporate/sustainability-community` | `/about#environment` |
+| `/corporate/our-partners` | `/about#partners` |
+| `/corporate/leadership-governance`, `/corporate/board-of-directors` | `/leadership` |
+| `/corporate/careers-opportunities` | `/careers`, only with `GAA_SHOW_CAREERS` |
+| `/development` | `/projects` |
+| `/development/recently-completed-projects` | `/projects/runway-and-road-upgrade` |
+| `/development/ongoing-upcoming-projects`, `/development/lauriston-airport-development` | `/projects/herbert-a-blaize-airport-development` |
+| `/development/future-plans` | `/projects/30-year-master-plan` |
+| `/news` | `/news`, only with `GAA_SHOW_NEWS` |
+
+The two articles on mbia have no copy here: one is older than its date says and
+the other makes undated claims.
+
 ## Colours
 
 The `--gaa-*` names and light values are those of mbia. Light is the default;

@@ -21,6 +21,7 @@ export function sitemapEntries(
       url: url(`/news/${article.slug}`),
       ...(article.publishedAt ? { lastModified: article.publishedAt } : {}),
     })),
+    { url: url("/accessibility") },
     { url: url("/privacy") },
   ];
 }

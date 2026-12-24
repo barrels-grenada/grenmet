@@ -13,7 +13,7 @@ services stay there, and this site links to it.
 
 - MDX through Content Collections; the fields are in `src/lib/content-schema.ts`
   and a wrong date or a tender without a closing date stops the build.
-- `pages/` (about, leadership, careers, privacy), `airports/`, `projects/`,
+- `pages/` (about, accessibility, leadership, careers, privacy), `airports/`, `projects/`,
   `news/`, `notices/`. The file name is the address: never rename a published one.
 - The Authority answers for every word: publish only what a source or GAA
   confirms, say when a plan was made, and write no promise and no "coming soon".
@@ -26,7 +26,8 @@ services stay there, and this site links to it.
 - A project's `status` is `completed`, `planned` (both with a `year`) or
   `long-term`.
 - The first text was taken from `apps/web/mbia/content/`. Both copies exist until
-  GAA names who approves the content; then the mbia pages become redirects.
+  GAA names who approves the content; then the mbia pages become redirects. What
+  belongs on which site, and the redirects: `docs/design/gaa.md`.
 - A position in `pages/careers.mdx` needs `closes`; it goes away after that day.
 - A tender or notice: `content/notices/<slug>.mdx` with `title`, `summary`,
   `kind` (`tender` or `notice`), `opens`, `closes`, optional `closesTime`
@@ -58,6 +59,8 @@ settings in server components only: in the browser they are empty.
 - `src/env.ts` is the only place that reads the settings. Sections:
   `src/lib/sections.ts`. Contact details and the airport website's address:
   `src/lib/site.ts`.
+- `content/pages/accessibility.mdx` says what the site does and what nobody has
+  checked. A change to the menu, colours or moving parts can make it untrue.
 - Images in `public/images/` are sized and carry no camera data; strip it from
   new photos.
 - Light by default, dark by the reader's choice; check both at 375 and 1280 px.

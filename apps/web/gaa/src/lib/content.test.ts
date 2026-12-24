@@ -22,6 +22,21 @@ describe("content", () => {
     expect(getProjects().length).toBeGreaterThan(0);
   });
 
+  // The airport website forwards its old pages here (docs/design/gaa.md).
+  it("keeps the addresses that old pages will forward to", () => {
+    const ids = sectionHeadings(getPage("about").content).map((h) => h.id);
+    expect(ids).toEqual(
+      expect.arrayContaining(["community", "environment", "partners"])
+    );
+    expect(getProjects().map((project) => project.slug)).toEqual(
+      expect.arrayContaining([
+        "30-year-master-plan",
+        "herbert-a-blaize-airport-development",
+        "runway-and-road-upgrade",
+      ])
+    );
+  });
+
   it("points only at files that exist", () => {
     const files = [
       ...getAirports().map((airport) => airport.image),
@@ -34,9 +49,9 @@ describe("content", () => {
     const texts = [
       ...getAirports().map((a) => [a.imageAlt, a.content]),
       ...getProjects().map((p) => [p.title, p.summary, p.content]),
-      ...(["about", "careers", "leadership", "privacy"] as const).map(
-        (slug) => [getPage(slug).lead, getPage(slug).content]
-      ),
+      ...(
+        ["about", "accessibility", "careers", "leadership", "privacy"] as const
+      ).map((slug) => [getPage(slug).lead, getPage(slug).content]),
     ].flat();
     expect(
       getAirports().find((airport) => airport.icao === "TGPZ")

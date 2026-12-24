@@ -44,6 +44,11 @@ export function SiteFooter() {
               </li>
             ))}
             <li>
+              <Link className={LINK} href="/accessibility">
+                Accessibility
+              </Link>
+            </li>
+            <li>
               <Link className={LINK} href="/privacy">
                 Privacy
               </Link>

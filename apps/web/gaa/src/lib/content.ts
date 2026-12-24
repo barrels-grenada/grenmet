@@ -20,7 +20,12 @@ export type Notice = (typeof allNotices)[number];
 const byOrder = (a: { order: number }, b: { order: number }) =>
   a.order - b.order;
 
-export type PageSlug = "about" | "careers" | "leadership" | "privacy";
+export type PageSlug =
+  | "about"
+  | "accessibility"
+  | "careers"
+  | "leadership"
+  | "privacy";
 
 /** A page the site cannot do without: a missing file stops the build. */
 export function getPage(slug: PageSlug): Page {

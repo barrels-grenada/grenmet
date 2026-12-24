@@ -212,3 +212,17 @@ it("shows which group and rule failed, and clears findings when the text changes
   typeMessage("METAR TGPY 181200Z 36008KT");
   expect(screen.queryByText(NORTH)).toBeNull();
 });
+
+it("opens on the message type its link asks for, METAR otherwise", () => {
+  const view = render(<AviationDraft initialKind="TAF" />);
+  expect(screen.getByRole("tab", { name: "TAF" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  view.unmount();
+  render(<AviationDraft />);
+  expect(screen.getByRole("tab", { name: "METAR" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+});

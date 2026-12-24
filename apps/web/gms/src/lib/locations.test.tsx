@@ -25,6 +25,8 @@ const GRENADA = defaultLocation(LOCATIONS);
 const CARRIACOU = LOCATIONS.find((l) => l.slug === "carriacou") as SiteLocation;
 const STATION_NAME = /Lauriston/u;
 const MBIA_NAME = /MBIA/u;
+const DAY_TAB = /maximum|No forecast/u;
+const NOW_TAB = /Now/u;
 const NATIONAL_LABEL = /^National forecast for Grenada, Carriacou/u;
 const GRENADA_STATION_LINE = /^Now · MBIA$|^Midday reading · MBIA$/u;
 
@@ -155,7 +157,11 @@ describe("Carriacou hero", () => {
     expect(
       screen.getByRole("heading", { level: 1, hidden: true })
     ).toHaveTextContent("Carriacou & Petite Martinique weather");
-    expect(screen.getByText("No observing station here")).toBeInTheDocument();
+    // Nothing is measured there, so there is no Now tab to open on a gap: the
+    // page opens on today's forecast.
+    const tabs = screen.getAllByRole("link", { name: DAY_TAB });
+    expect(screen.queryByRole("link", { name: NOW_TAB })).toBeNull();
+    expect(tabs[0]).toHaveAttribute("aria-current", "page");
     expect(screen.queryByText(STATION_NAME)).not.toBeInTheDocument();
     expect(screen.queryByText(MBIA_NAME)).not.toBeInTheDocument();
     // One label per day panel: the forecast is national, and says so.

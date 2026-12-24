@@ -19,13 +19,16 @@ beforeEach(() => mocks.load.mockReset());
 
 it("loads the chosen day and fills the form from the answer", async () => {
   mocks.load.mockResolvedValue({
-    counts: { late: 0, missing: 1, pending: 0, recorded: 0, sent: 0 },
-    end: "2026-12-10",
-    expected_hours_utc: [3],
-    generated_at: "2026-12-10T12:10:00Z",
-    hours: [{ hour: "2026-12-10T03:00:00Z", status: "missing" }],
-    start: "2026-12-10",
-    station_id: "78958",
+    data: {
+      counts: { late: 0, missing: 1, pending: 0, recorded: 0, sent: 0 },
+      end: "2026-12-10",
+      expected_hours_utc: [3],
+      generated_at: "2026-12-10T12:10:00Z",
+      hours: [{ hour: "2026-12-10T03:00:00Z", status: "missing" }],
+      start: "2026-12-10",
+      station_id: "78958",
+    },
+    ok: true,
   });
   render(
     await MissingHoursPage({
@@ -43,13 +46,16 @@ it("loads the chosen day and fills the form from the answer", async () => {
 
 it("falls back to today for a bad day", async () => {
   mocks.load.mockResolvedValue({
-    counts: { late: 0, missing: 0, pending: 0, recorded: 0, sent: 0 },
-    end: "2026-12-10",
-    expected_hours_utc: [],
-    generated_at: "2026-12-10T12:10:00Z",
-    hours: [],
-    start: "2026-12-10",
-    station_id: "78958",
+    data: {
+      counts: { late: 0, missing: 0, pending: 0, recorded: 0, sent: 0 },
+      end: "2026-12-10",
+      expected_hours_utc: [],
+      generated_at: "2026-12-10T12:10:00Z",
+      hours: [],
+      start: "2026-12-10",
+      station_id: "78958",
+    },
+    ok: true,
   });
   render(
     await MissingHoursPage({
@@ -59,4 +65,17 @@ it("falls back to today for a bad day", async () => {
   expect(mocks.load).toHaveBeenCalledWith(
     new Date().toISOString().slice(0, 10)
   );
+});
+
+it("says why there is nothing to see, and keeps the choice of the day", async () => {
+  const message = "This station has no observer hours to check.";
+  mocks.load.mockResolvedValue({ message, ok: false });
+  render(
+    await MissingHoursPage({
+      searchParams: Promise.resolve({ day: "2026-12-10" }),
+    })
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(message);
+  expect(screen.queryByTestId("missing-counts")).toBeNull();
+  expect(screen.getByLabelText("Day (UTC)")).toHaveValue("2026-12-10");
 });

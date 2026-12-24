@@ -1,3 +1,4 @@
+import type { TideEvent } from "@/lib/almanac";
 import type { CurrentConditions } from "@/lib/current-conditions";
 import type { Measure } from "@/lib/units";
 import type { ForecastCondition } from "@/lib/weather-icons";
@@ -25,6 +26,8 @@ export interface ForecastDayData extends DayForecast {
   date: string;
   source: string;
   summary: string;
+  /** The day's turns in the tide table, known before a forecast is issued. */
+  tides?: TideEvent[];
   title?: string;
   /**
    * When the forecast stops being in effect (the API's `valid_to`, Grenada

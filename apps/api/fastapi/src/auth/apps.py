@@ -275,6 +275,10 @@ def _janitor_redirect_uris() -> tuple[str, ...]:
     return _public_redirect_uris(auth_settings.JANITOR_APP_URL, 3061)
 
 
+def _bus_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.BUS_APP_URL, 3062)
+
+
 def _apps() -> dict[str, AppDefinition]:
     methods: set[SignInMethod] = {"email_code", "password"}
     if auth_settings.GOOGLE_CLIENT_ID and auth_settings.EVENTS_GOOGLE_REDIRECT_URI:
@@ -452,6 +456,21 @@ def _apps() -> dict[str, AppDefinition]:
         public_client=True,
         redirect_uris=_janitor_redirect_uris(),
     )
+    # Bus (ADR-0079 decision 2, #2894): the drivers' and riders' phone app, the same
+    # kind of app as Janitor. A Barrels admin gives the bus-member role.
+    bus = AppDefinition(
+        key="bus",
+        label="Bus",
+        url=auth_settings.BUS_APP_URL.rstrip("/"),
+        self_signup=False,
+        default_role="bus-member",
+        google_redirect_uri="",
+        methods=frozenset({"email_code"}),
+        client_secret="",
+        scope="app",
+        public_client=True,
+        redirect_uris=_bus_redirect_uris(),
+    )
     sites = [
         AppDefinition(
             key=key,
@@ -523,6 +542,7 @@ def _apps() -> dict[str, AppDefinition]:
             shopkeeper,
             salesbus,
             janitor,
+            bus,
             *sites,
         )
     }

@@ -13,7 +13,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportPublishTimetableDraft } from "../clients/transportPublishTimetableDraft.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { TimetablePublish } from "../models/TimetablePublish.js";
-import type { TimetableVersionDetail } from "../models/TimetableVersionDetail.js";
+import type { TimetablePublished } from "../models/TimetablePublished.js";
 
 type TransportPublishTimetableDraftOptions = {
   body: TimetablePublish;
@@ -41,7 +41,7 @@ export function transportPublishTimetableDraftMutationOptions<
 ) {
   const mutationKey = transportPublishTimetableDraftMutationKey();
   return mutationOptions<
-    TimetableVersionDetail,
+    TimetablePublished,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
@@ -62,13 +62,13 @@ export function transportPublishTimetableDraftMutationOptions<
 
 /**
  * `POST /api/v1/transport/timetable/versions/{version_id}/publish`
- * @description Validates the draft and publishes it from the effective date (today or later). Blocking issues return 422.
+ * @description Validates the draft and publishes it from the effective date (today or later). Blocking issues return 422. Runs that have not started and cancelled runs go to the same bus in the new timetable; lostAssignments lists the drivers whose bus is not in it.
  * @summary Publish a timetable draft
  */
 export function useTransportPublishTimetableDraft<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TimetableVersionDetail,
+      TimetablePublished,
       ResponseErrorConfig<
         ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
@@ -97,7 +97,7 @@ export function useTransportPublishTimetableDraft<TContext>(
   const baseOptions = transportPublishTimetableDraftMutationOptions(
     config
   ) as UseMutationOptions<
-    TimetableVersionDetail,
+    TimetablePublished,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
@@ -106,7 +106,7 @@ export function useTransportPublishTimetableDraft<TContext>(
   >;
 
   return useMutation<
-    TimetableVersionDetail,
+    TimetablePublished,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
@@ -120,7 +120,7 @@ export function useTransportPublishTimetableDraft<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TimetableVersionDetail,
+    TimetablePublished,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,

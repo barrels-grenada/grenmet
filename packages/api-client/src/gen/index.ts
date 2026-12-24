@@ -24902,6 +24902,7 @@ export {
   transportSetSavedStopStatus404Schema,
   transportSetSavedStopStatus409Schema,
   transportSetSavedStopStatus422Schema,
+  transportSetSavedStopStatus429Schema,
   transportSetSavedStopStatus503Schema,
 } from "./zod/transportSetSavedStopSchema.js";
 export { transportShiftSchema } from "./zod/transportShiftSchema.js";

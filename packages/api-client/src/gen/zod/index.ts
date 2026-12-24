@@ -15283,6 +15283,7 @@ export {
   transportSetSavedStopStatus404Schema,
   transportSetSavedStopStatus409Schema,
   transportSetSavedStopStatus422Schema,
+  transportSetSavedStopStatus429Schema,
   transportSetSavedStopStatus503Schema,
 } from "./transportSetSavedStopSchema.js";
 export { transportShiftSchema } from "./transportShiftSchema.js";

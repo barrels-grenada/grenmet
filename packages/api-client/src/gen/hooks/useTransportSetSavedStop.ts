@@ -12,9 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportSetSavedStop } from "../clients/transportSetSavedStop.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { SavedStop } from "../models/SavedStop.js";
 import type { SavedStopInput } from "../models/SavedStopInput.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportSetSavedStopStatus429 = ApiError | ErrorMessage;
 
 type TransportSetSavedStopOptions = {
   body: SavedStopInput;
@@ -43,6 +46,7 @@ export function transportSetSavedStopMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | TransportSetSavedStopStatus429
       | ApiError
     >,
     TransportSetSavedStopOptions,
@@ -61,7 +65,7 @@ export function transportSetSavedStopMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/transport/me/saved-stop`
- * @description Both values save the stop; both null forget it.
+ * @description Both values save the stop; both null forget it. Counts with the check-ins towards 5 in 10 seconds per person.
  * @summary Save or forget my stop
  */
 export function useTransportSetSavedStop<TContext>(
@@ -74,6 +78,7 @@ export function useTransportSetSavedStop<TContext>(
         | ApiError
         | ApiError
         | ValidationErrorResponse
+        | TransportSetSavedStopStatus429
         | ApiError
       >,
       TransportSetSavedStopOptions,
@@ -108,6 +113,7 @@ export function useTransportSetSavedStop<TContext>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | TransportSetSavedStopStatus429
       | ApiError
     >,
     TransportSetSavedStopOptions,
@@ -122,6 +128,7 @@ export function useTransportSetSavedStop<TContext>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | TransportSetSavedStopStatus429
       | ApiError
     >,
     TransportSetSavedStopOptions,
@@ -141,6 +148,7 @@ export function useTransportSetSavedStop<TContext>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | TransportSetSavedStopStatus429
       | ApiError
     >,
     TransportSetSavedStopOptions,

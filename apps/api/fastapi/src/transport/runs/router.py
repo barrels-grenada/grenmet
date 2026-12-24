@@ -41,13 +41,13 @@ READ: dict[int | str, dict[str, Any]] = {**AUTHENTICATED, **UNAVAILABLE}
 WRITE: dict[int | str, dict[str, Any]] = {**READ, **NOT_FOUND, **CONFLICT}
 RIDER_WRITE: dict[int | str, dict[str, Any]] = {
     **WRITE,
-    429: {"model": RateLimitedBody, "description": "Too many check-ins; try later"},
+    429: {"model": RateLimitedBody, "description": "Too many changes; try later"},
 }
 
-#: A rider's check-ins and undos, counted together: each waits for the rider's account
-#: with a connection in hand, so one person must not fill the pool.
+#: A rider's check-ins, undos and saved stops, counted together: each waits for the
+#: rider's account with a connection in hand, so one person sends only a few at once.
 limit_rider_writes = limiter.limit(
-    "10/minute", key_func=account_address, scope="transport.check-ins"
+    "5/10 seconds", key_func=account_address, scope="transport.rider-writes"
 )
 
 
@@ -197,16 +197,22 @@ async def get_saved_stop(*, user: BusUser, session: TransportSession) -> Any:
     "/me/saved-stop",
     response_model=schemas.SavedStop,
     summary="Save or forget my stop",
-    description="Both values save the stop; both null forget it.",
-    responses=WRITE,
+    description=(
+        "Both values save the stop; both null forget it. Counts with the check-ins "
+        "towards 5 in 10 seconds per person."
+    ),
+    responses=RIDER_WRITE,
 )
+@limit_rider_writes
 async def set_saved_stop(
     *,
-    user: BusUser,
+    request: Request,
+    user: RateLimitedBusUser,
     session: TransportSession,
     main: SessionDep,
     payload: schemas.SavedStopInput,
 ) -> Any:
+    _ = request  # the rate limiter reads it
     view = await stops.set_saved_stop(session, main, user, payload)
     await session.commit()
     return view
@@ -242,8 +248,8 @@ async def list_next_buses(
     description=(
         "Records that the signed-in rider boarded. It reserves no seat. Sending "
         "it again returns the first check-in."
-        " Takes the account sign-in or the Bus app's. At most 10 check-ins and "
-        "undos a minute per person."
+        " Takes the account sign-in or the Bus app's. At most 5 check-ins, "
+        "undos and saved stops in 10 seconds per person."
     ),
     responses=RIDER_WRITE,
 )
@@ -268,7 +274,7 @@ async def add_check_in(
     summary="Take back a check-in",
     description=(
         "The rider's own check-in, for a short time after making it. Counts with "
-        "the check-ins towards 10 a minute per person."
+        "the check-ins towards 5 in 10 seconds per person."
     ),
     responses=RIDER_WRITE,
 )

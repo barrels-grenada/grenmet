@@ -65,7 +65,7 @@ export function transportSetCheckInOffMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/transport/me/check-in-undos`
- * @description The rider's own check-in, for a short time after making it. Counts with the check-ins towards 10 a minute per person.
+ * @description The rider's own check-in, for a short time after making it. Counts with the check-ins towards 5 in 10 seconds per person.
  * @summary Take back a check-in
  */
 export function useTransportSetCheckInOff<TContext>(

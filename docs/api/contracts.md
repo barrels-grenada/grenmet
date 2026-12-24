@@ -3467,8 +3467,8 @@ A run is one published trip on one service date. Service dates are from
   `/check-in-undos` names one check-in. An undo that names an older one leaves a newer
   check-in alone (`removed: false`); a check-in that was taken back answers 409 when it is
   sent again.
-- Check-ins and undos share a limit of 10 a minute per person (429). The Bus app keeps
-  the check-in and sends it again later.
+- Check-ins, undos and saved stops share a limit of 5 in 10 seconds per person (429).
+  The Bus app keeps them and sends them again later.
 - `runId` in the answer to a check-in and in `cancelled` of the next-bus answer is the
   run. It stays the same when a new timetable gives the run another `tripId`.
 - `PUT /transport/me/saved-stop`, check-ins and undos answer 409 when the account was

@@ -1128,10 +1128,8 @@ async def test_a_bus_home_stays_open_shortly_after_it_left_the_first_stop(
     assert (await world.next_bus(3))["justCalled"] == []
 
 
-async def test_a_rider_has_ten_check_ins_and_undos_a_minute(
-    world: World,
-    clock: dict[str, datetime],
-    monkeypatch: pytest.MonkeyPatch,
+async def test_a_rider_makes_five_changes_in_ten_seconds(
+    world: World, clock: dict[str, datetime], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     clock["now"] = at(f"{TUESDAY}T10:45")
     monkeypatch.setattr(limiter, "enabled", True)
@@ -1144,15 +1142,33 @@ async def test_a_rider_has_ten_check_ins_and_undos_a_minute(
             headers=headers_for(world.rider),
         )
 
-    # Both kinds, and also one that is refused, count together.
-    statuses = [(await world.check_in(1, 4)).status_code]
-    for _ in range(4):
-        statuses.append((await world.check_in(1)).status_code)
-        statuses.append((await take_back()).status_code)
-    statuses.append((await world.check_in(1)).status_code)
-    assert statuses == [404, *[200] * 9]
-    assert (await world.check_in(1)).status_code == 429
-    assert (await take_back()).status_code == 429
+    async def save_stop() -> httpx.Response:
+        return await world.client.put(
+            f"{ME}/saved-stop",
+            json={"stopId": 1, "direction": "inbound"},
+            headers=headers_for(world.rider),
+        )
+
+    # Every kind counts together, and so does one that is refused.
+    made = [
+        await world.check_in(1, 4),
+        await world.check_in(1),
+        await take_back(),
+        await save_stop(),
+        await world.check_in(1),
+    ]
+    assert [response.status_code for response in made] == [404, 200, 200, 200, 200]
+    async with async_session_factory() as other:
+        # While the account is held, a request too many is refused and does not wait.
+        await service.lock_rider(other, world.rider)
+        async with asyncio.timeout(10):
+            for refused in (
+                await world.check_in(1),
+                await take_back(),
+                await save_stop(),
+            ):
+                assert refused.status_code == 429
+        await other.rollback()
     # Counted for the person, not for the address; the board stays open.
     assert (await world.check_in(1, user=world.other_rider)).status_code == 200
     assert (await world.next_bus(1))["buses"]

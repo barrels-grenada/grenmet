@@ -14,6 +14,7 @@ function Check({
   may,
   once,
   onSaved,
+  version,
 }: Readonly<{
   action: string;
   check: WorkOrderCheckPublic;
@@ -21,6 +22,7 @@ function Check({
   may: boolean;
   once: string;
   onSaved: (done: boolean) => void;
+  version: number;
 }>) {
   const send = useSameSend();
   const Icon = done ? CircleCheck : CircleDashed;
@@ -49,6 +51,7 @@ function Check({
       {may ? (
         <KeptForm action={`${action}/check`} once={once} stay={stay}>
           <input name="check" type="hidden" value={check.id} />
+          <input name="version" type="hidden" value={version} />
           <button
             className={LINK}
             name="done"
@@ -106,6 +109,7 @@ export function WorkSheet({
                 onSaved={(now) =>
                   setDone((all) => ({ ...all, [check.id]: now }))
                 }
+                version={version}
               />
             ))}
           </ul>

@@ -9,7 +9,7 @@ import { StepForm, workAt } from "@/components/work/step-form";
 import { WorkSheet } from "@/components/work/work-sheet";
 import { shortDay, when } from "@/lib/report-format";
 import type { WorkMe, WorkOrder } from "@/lib/work/data";
-import { loadOrder, WORK_CONFLICT } from "@/lib/work/data";
+import { loadOrder, TICK_NOT_KEPT, WORK_CONFLICT } from "@/lib/work/data";
 import { holder, isLocked, isOver, stepWords } from "@/lib/work/words";
 
 export const dynamic = "force-dynamic";
@@ -285,7 +285,7 @@ export default async function WorkOrderPage({
       title="work order"
       what="The work order"
       words={{
-        "work-check": conflict,
+        "work-check": { conflict: TICK_NOT_KEPT },
         "work-close": conflict,
         "work-complete": conflict,
         "work-pause": conflict,

@@ -182,6 +182,24 @@ describe("one work order", () => {
     fireEvent.click(screen.getByRole("button", { name: DONE }));
     await screen.findByRole("button", { name: FINISH });
     expect(screen.queryByText(NEEDED)).toBeNull();
+    const [, sent] = post.mock.calls[0] as unknown as [
+      string,
+      { body: string },
+    ];
+    expect(JSON.parse(sent.body)).toMatchObject({ done: "yes", version: "4" });
+  });
+
+  it("stays not done when the tick was not kept", async () => {
+    await open({ ...mine, checks: [check()] });
+    const answer = { kind: "conflict", message: "Not kept." };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json(answer, { status: 409 })))
+    );
+    fireEvent.click(screen.getByRole("button", { name: DONE }));
+    expect(await screen.findByText("Not kept.")).toBeVisible();
+    expect(screen.getByText(NEEDED)).toBeVisible();
+    expect(screen.queryByRole("button", { name: FINISH })).toBeNull();
   });
 
   it("does not wait for an optional check", async () => {

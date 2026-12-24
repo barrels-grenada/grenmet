@@ -23,6 +23,7 @@ export const WORK_STEPS = {
     check: recordId,
     done: z.enum(["no", "yes"], STALE_FORM).transform((said) => said === "yes"),
     request,
+    version,
   }),
   close: move,
   complete: move,

@@ -202,7 +202,9 @@ it waits for text that is not saved yet.
    most one filled button, the next step this person may take. One order: what it is,
    the next step, the checklist, then notes and photos, and the history closed. Each
    check saves by itself; the button to finish comes once the needed ones are done, and
-   until then the page names them. A photo goes on the order as soon as it is taken.
+   until then the page names them. A tick goes with the version of the order on the
+   screen; when the answer shows that it was not kept, because somebody changed the
+   item or opened the order again, the page says so. A photo goes on the order as soon as it is taken.
    Whoever may start work may take an order nobody has.
    *Closing:* a person who may close work also gets "Finished, to be checked" on the
    list. The order offers them "close it" or "send it back" with a reason, never to the

@@ -33,7 +33,12 @@ vi.mock("@/lib/actions", async () => {
 
 import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
-import { loadMyWork, WORK_CHANGES, WORK_CONFLICT } from "@/lib/work/data";
+import {
+  loadMyWork,
+  TICK_NOT_KEPT,
+  WORK_CHANGES,
+  WORK_CONFLICT,
+} from "@/lib/work/data";
 import { WORK_STEPS } from "@/lib/work/inputs";
 import { WORK_PAGE, workFormPage } from "@/lib/work/pages";
 import { holder, isLate } from "@/lib/work/words";
@@ -109,14 +114,6 @@ describe("a step on a work order", () => {
       },
     ],
     [
-      "tick",
-      () =>
-        WORK_CHANGES.check(
-          WORK_STEPS.check.parse({ check: "chk_1", done: "yes", request: KEY })
-        ),
-      { body: { done: true }, method: "PATCH", path: `${AT}/checks/chk_1` },
-    ],
-    [
       "photo",
       () =>
         WORK_CHANGES.photo(
@@ -148,6 +145,33 @@ describe("a step on a work order", () => {
       WORK_CHANGES.complete(move)("tok", "gaa", ORDER)
     ).resolves.toEqual({ kind: "conflict", message });
   });
+
+  it.each([
+    ["yes", "2026-12-24T12:00:00Z", "ok"],
+    ["yes", null, "conflict"],
+    ["no", null, "ok"],
+    ["no", "2026-12-24T12:00:00Z", "conflict"],
+  ])(
+    "compares a tick (%s) with the answer (%s)",
+    async (done, done_at, kind) => {
+      request.mockResolvedValue({ checks: [{ done_at, id: "chk_1" }] });
+      const input = { check: "chk_1", done, request: KEY, version: "4" };
+      const said = await WORK_CHANGES.check(WORK_STEPS.check.parse(input))(
+        "tok",
+        "gaa",
+        ORDER
+      );
+      expect(said).toMatchObject(
+        kind === "ok" ? { kind } : { kind, message: TICK_NOT_KEPT }
+      );
+      expect(request).toHaveBeenCalledWith({
+        body: { done: done === "yes", version: 4 },
+        key: KEY,
+        method: "PATCH",
+        path: `${AT}/checks/chk_1`,
+      });
+    }
+  );
 
   it("is not made from an incomplete form", () => {
     expect(WORK_STEPS.start.safeParse({ version: "4" }).success).toBe(false);

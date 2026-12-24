@@ -30,6 +30,10 @@ import { WORK_SUBJECT } from "@/lib/work/pages";
 export const WORK_CONFLICT =
   "Somebody changed this work order since you opened it. Look at it as it is now.";
 
+/** FastAPI answers without a word when a newer change of the item stands. */
+export const TICK_NOT_KEPT =
+  "This was not kept: the item was changed after it, or the work order was opened again since you opened this page. Look at the page as it is now, and set the item there if it is still right.";
+
 const UNDER_WAY: WorkOrderStatus[] = [
   "open",
   "assigned",
@@ -149,15 +153,22 @@ const MOVED_ON = new Set([
 
 function change(
   form: keyof typeof WORK_SUBJECT,
-  run: (client: ClientInstance, path: { order_id: string }) => Promise<unknown>
+  run: (client: ClientInstance, path: { order_id: string }) => Promise<unknown>,
+  /** What the answer shows was not kept, though FastAPI refused nothing. */
+  notKept: (order: WorkOrder) => string | null = () => null
 ) {
   return (token: string, slug: string, id: string): Promise<ActionResult> =>
     write(token, slug, WORK_CONFLICT, async (orgId) => {
       const path = { order_id: safeId(id) };
       try {
-        await orgRequest(token, orgId, workOrderDetailSchema, (client) =>
-          run(client, path)
+        const order = await orgRequest(
+          token,
+          orgId,
+          workOrderDetailSchema,
+          (client) => run(client, path)
         );
+        const message = notKept(order);
+        if (message) return { kind: "conflict", message };
       } catch (error) {
         if (error instanceof OpsApiError && MOVED_ON.has(error.detail ?? "")) {
           return { kind: "conflict", message: WORK_CONFLICT };
@@ -172,14 +183,21 @@ function change(
 export const WORK_CHANGES: {
   [S in WorkStep]: (input: WorkInput<S>) => ReturnType<typeof change>;
 } = {
-  check: ({ check, done, request }) =>
-    change("work-check", (client, path) =>
-      workordersUpdateCheck({
-        body: { done },
-        client,
-        headers: onceHeaders(request),
-        path: { ...path, check_id: safeId(check) },
-      }).unwrap()
+  // No `occurred_at`: Ops never holds a tick back, so the server's time counts.
+  check: ({ check, done, request, version }) =>
+    change(
+      "work-check",
+      (client, path) =>
+        workordersUpdateCheck({
+          body: { done, version },
+          client,
+          headers: onceHeaders(request),
+          path: { ...path, check_id: safeId(check) },
+        }).unwrap(),
+      ({ checks }) => {
+        const now = checks.find(({ id }) => id === check);
+        return now && (now.done_at !== null) === done ? null : TICK_NOT_KEPT;
+      }
     ),
   close: ({ request, version }) =>
     change("work-close", (client, path) =>

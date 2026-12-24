@@ -46,6 +46,7 @@ from src.hr.workflow import service as workflow_service
 from src.hr.workflow import transitions as workflow_transitions
 from src.hr.workflow.models import WorkflowInstance, WorkflowStatus, WorkflowType
 from src.hr.workflow.service import start_workflow_for_entity, submit_draft_workflow
+from src.organisations import grants
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
@@ -272,6 +273,7 @@ async def create_leave_request(
     from src.staff.models import StaffCredential
     from src.staff.service import require_ready
 
+    await grants.refuse_deleted_account(session, current_user.id)
     await validate_acting_officer(
         session, payload.department_id, payload.acting_officer_id
     )
@@ -365,6 +367,7 @@ async def create_leave_request(
 async def _own_request_to_change(
     session: AsyncSession, current_user: User, leave_request_id: uuid.UUID
 ) -> LeaveRequest:
+    await grants.refuse_deleted_account(session, current_user.id)
     # Every write of a person's leave waits on the person: their other requests and
     # their balance count too. A decision takes the same lock (``ledger``).
     await lock_person(session, current_user.id)

@@ -9,8 +9,8 @@ Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight cr
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
-(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the hourly
-weekday cuts (08:17 to 17:17 Grenada) (while `PROMOTE_STAGING_ENABLED` is `true`,
+(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it every
+three hours at :17, day and night (while `PROMOTE_STAGING_ENABLED` is `true`,
 read with `gh variable get PROMOTE_STAGING_ENABLED`; `docs/scrum.md` → Daily release train).
 Agents never open, edit or merge it by hand while that is on, and do
 not arm auto-merge; a manual cut (section 2) happens only when the owner asks
@@ -51,12 +51,10 @@ So setting the secrets is not enough: the rehearsal entry needs a new date too.
    most 120 days after the day of the check; a later date is refused as well.
    The owner merges it (`docs/testing.md`, "Skips and the release").
 3. Get it onto staging. The check reads the list at the staging commit it judges,
-   so a merge into `dev` alone changes nothing. 31 January is a Sunday and the
-   automatic cuts run on weekdays only: the last one before the date is
-   **Friday 29 January 2027, 17:17 Grenada**. If it misses that cut and nobody
-   starts one by hand (`docs/scrum.md`, Release), the Monday 07:30 summary says
-   NOT READY and the first chance is the 13:30 summary, after a Monday cut and
-   its green Staging Smoke run.
+   so a merge into `dev` alone changes nothing. Do it before 31 January. The
+   automatic cuts run every three hours, day and night. If the new date is not on
+   staging in time, the summary says NOT READY until a cut brings it there and
+   its Staging Smoke run is green.
 
 The dates in `scripts/ops/parked-journeys.json` are also 2027-01-31, but no
 script enforces them: when they pass, parked products still only warn. Review
@@ -119,7 +117,7 @@ current staging commit is recorded and frozen as the review tree, named
 review pack and in a comment on the sprint tracking issue, not a pushed git
 tag (agents never push tags). The review pack shows exactly that commit on
 staging, so the owner reviews a tree that does not move while staging keeps
-receiving hourly cuts on weekdays; stories merged afterwards belong to the next
+receiving cuts every three hours; stories merged afterwards belong to the next
 review. If staging has moved when the owner reviews, the pack still names the
 snapshot sha, and any finding is checked against that sha.
 
@@ -268,8 +266,8 @@ is how to recover from a bad one.
 ## 2. Promote dev → staging
 
 - **Automated (when `PROMOTE_STAGING_ENABLED` is `true`):** `promote-staging.yml`
-  creates or updates the `dev` to `staging` PR every weekday hour at :17 from 08:17 to 17:17
-  Grenada time and arms auto-merge on it (staging only). Agents then do not open, edit or
+  creates or updates the `dev` to `staging` PR every three hours at :17, day and night,
+  and arms auto-merge on it (staging only). Agents then do not open, edit or
   merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
   result; review that and do the signed-in checks. Setup, hold and recovery:
   `docs/operations/staging-promotion-automation.md`. The steps below apply

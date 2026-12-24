@@ -1,6 +1,6 @@
 import logging
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -496,28 +496,20 @@ async def _redact_fields(
     return count
 
 
-async def redact_address_audit(
-    session: AsyncSession, *, user_id: uuid.UUID, email: str
-) -> int:
-    """Replace the copies of a deleted account's address and photo text in the audit trail.
+async def redact_address_audit(session: AsyncSession, *, user_id: uuid.UUID) -> int:
+    """Replace the copies of a deleted account's address and photo text in its own audit
+    rows.
 
     Same rule as ``redact_account_edit_audit`` (rows, fields, actors and times stay;
-    only the values become ``[redacted]``), for the three records that hold a copy of
-    one of these values:
+    only the values become ``[redacted]``):
 
     * ``account_activation`` rows under the account that hold its address;
-    * ``profile_image`` rows (the photo description, ``alt_text``);
-    * ``organisation_invitation`` rows of every organisation whose ``email`` change is
-      the account's address (an open invitation is deleted, but its creation row names
-      the address). Found by the address inside ``changes``, narrowed by entity and
-      record type first and checked change by change in Python, so a row about another
-      address, even one that contains this one, is never touched.
+    * ``profile_image`` rows (the photo description, ``alt_text``).
 
-    Idempotent, in the deletion's transaction."""
+    The rows of invitations: ``redact_invitation_audit``. Idempotent, in the deletion's
+    transaction."""
     from src.audit.models import AuditEntry
-    from src.notifications.service import normalise_email
 
-    clean = normalise_email(email)
     count = 0
     for entity, record_type, fields in (
         ("account", "account_activation", {"email"}),
@@ -535,17 +527,26 @@ async def redact_address_audit(
             [(i, list(c)) for i, c in rows.all()],
             _named(fields),
         )
-    from src.organisations import members as organisation_members
+    return count
+
+
+async def redact_invitation_audit(
+    session: AsyncSession, *, invitation_ids: Collection[str], email: str
+) -> int:
+    """Replace a deleted account's address in the ``organisation_invitation`` audit rows of
+    every organisation. Same rule as ``redact_address_audit``.
+
+    Runs after ``members.erase_invitations_to``, which names the invitations it deleted
+    or rewrote (``invitation_ids``), so one that was sent while the deletion ran is among
+    them. For an invitation whose row was gone before, the rows whose decoded ``email``
+    value is the address. A row of an invitation that still exists and is not the
+    account's (another account accepted it) is never touched. The address is compared as
+    decoded JSON, so an address written with escapes in the stored text is still found."""
+    from src.audit.models import AuditEntry
+    from src.notifications.service import normalise_email
     from src.organisations.models import Invitation
 
-    # The account's invitations by id; and, for an invitation whose row is gone (an open
-    # one that was deleted before), the rows whose decoded ``email`` value is the
-    # address. A row of an invitation that still exists and is not the account's (another
-    # account accepted it) is never touched. The address is compared as decoded JSON, so
-    # an address written with escapes in the stored text is still found.
-    ids = await organisation_members.invitation_ids_of(
-        session, user_id=user_id, email=clean
-    )
+    clean = normalise_email(email)
     change = func.json_array_elements(AuditEntry.changes).table_valued(
         sql_column("value", JSON)
     )
@@ -568,7 +569,7 @@ async def redact_address_audit(
             AuditEntry.entity_type == "platform_organisation",
             AuditEntry.record_type == "organisation_invitation",
             or_(
-                AuditEntry.record_id.in_(ids),
+                AuditEntry.record_id.in_(invitation_ids),
                 and_(
                     AuditEntry.record_id.not_in(select(Invitation.id)),
                     named,
@@ -576,12 +577,11 @@ async def redact_address_audit(
             ),
         )
     )
-    count += await _redact_fields(
+    return await _redact_fields(
         session,
         [(i, list(c)) for i, c in invited.all()],
         _named({"email"}),
     )
-    return count
 
 
 #: The account phone history the HR audit keeps under the employee entity (#3532):
@@ -1157,7 +1157,10 @@ async def delete_user(
     from src.rewards import service as rewards_service
     from src.staff.models import StaffCredential
 
-    # The account lock is first (#1523): every path that creates or reactivates a
+    # A sweep that is writing reminders finishes first, so they are cleared below; one
+    # that comes later reads the names as this deletion leaves them.
+    await named_people.wait_for_sweeps(session)
+    # The account lock is next (#1523): every path that creates or reactivates a
     # membership for this person takes it before its roster lock, so after it is held
     # the read of the person's organisations below is stable. The user is refreshed so
     # a deletion that ran while this one waited is seen and not repeated.
@@ -1220,7 +1223,7 @@ async def delete_user(
     # Earlier phone numbers in the HR audit trail go the same way (#3532).
     await redact_phone_audit(session, user_id=user_id)
     # Copies of its address and photo text in the audit trail go the same way.
-    await redact_address_audit(session, user_id=user_id, email=user.email)
+    await redact_address_audit(session, user_id=user_id)
     # A migration's log of this account's earlier name (#2680, #2693) names it too.
     await session.execute(
         delete(UsernameRename).where(UsernameRename.user_id == user_id)
@@ -1274,11 +1277,14 @@ async def delete_user(
     from src.subscriptions import service as subscription_service
 
     await subscription_service.erase_for_deleted_account(session, email=user.email)
-    await organisation_members.erase_invitations_to(
+    erased_invitations = await organisation_members.erase_invitations_to(
         session,
         user_id=user_id,
         email=user.email,
         placeholder=placeholders.placeholder_email(token),
+    )
+    await redact_invitation_audit(
+        session, invitation_ids=erased_invitations, email=user.email
     )
     await superuser_invitation.erase_open_to(session, email=user.email)
     # One last notice to the address (#1629). Queued after the log was cleared so the

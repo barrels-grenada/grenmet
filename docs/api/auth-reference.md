@@ -35,7 +35,7 @@ again, a sign-in link, a deletion) does not. A held verification link is told to
 - **A new personal column:** a column holding a name, address or free text about a person must be declared in `tests/personal_data/map.py` (the guard `tests/auth/test_personal_data_guard.py` fails otherwise) and seeded in `tests/personal_data/people.py`. In a table declared `PERSON` every column that can carry words, a date or a file is placed, whatever its name; in any other table the look of the name decides.
 - **What stays is on the delete page:** `tests/auth/test_deletion_page_words.py` holds the list of what a deletion keeps against `apps/web/account/src/lib/delete-account.ts`.
 - **Notices to other people** that name the person lose their words (`notifications/named_people.py`); `tests/notifications/test_named_people.py` fails for a new notice that names somebody. `tests/auth/test_deletion_leaves_nothing.py` deletes a fully marked person and fails on any table that still holds the mark and is in none of its lists.
-- **Audit copies** are redacted in `redact_address_audit` and `redact_phone_audit`.
+- **Audit copies** are redacted in `redact_address_audit`, `redact_invitation_audit` and `redact_phone_audit`.
 
 ### Routes, Google, app consent, joining, sign-in setup, terms agreement
 

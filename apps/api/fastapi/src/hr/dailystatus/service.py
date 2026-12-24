@@ -33,6 +33,7 @@ from src.hr.signatures import service as signature_service
 from src.hr.workflow import transitions as workflow_transitions
 from src.hr.workflow.models import WorkflowInstance, WorkflowStatus, WorkflowType
 from src.hr.workflow.service import start_workflow_for_entity, submit_draft_workflow
+from src.organisations import grants
 from src.utils.datetime import utc_now
 
 from .models import PersonnelStatus, StatusReport, StatusReportEntry
@@ -50,6 +51,7 @@ async def create_status_report(
     *, session: AsyncSession, current_user: User, payload: StatusReportCreate
 ) -> tuple[StatusReport, list[StatusReportEntry]]:
     require_permission(current_user=current_user, permission_key="status.report.create")
+    await grants.refuse_deleted_account(session, current_user.id)
     await validate_payload(
         session, current_user, payload, submitting=not payload.as_draft
     )
@@ -128,6 +130,7 @@ async def create_status_report(
 async def _own_report_to_change(
     session: AsyncSession, current_user: User, report_id: uuid.UUID
 ) -> StatusReport:
+    await grants.refuse_deleted_account(session, current_user.id)
     report = await lock_form(
         session, StatusReport, report_id, StatusReportNotFoundError
     )

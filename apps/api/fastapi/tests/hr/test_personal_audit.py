@@ -31,7 +31,7 @@ def _after(trail: Trail, person: uuid.UUID, holder: uuid.UUID | None) -> list[An
             rows,
             person=person,
             holder=holder,
-            goes=lambda field, _value: field == "phone",
+            goes=lambda field, _value, held: held and field == "phone",
         )
     )
     return [

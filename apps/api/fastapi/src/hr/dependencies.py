@@ -128,8 +128,9 @@ async def lock_form[FormT: Base](
     before they look at its status: each waits for the one before it and decides on
     what that one saved, or answers 404 when it is gone.
 
-    One order of locks everywhere: the person (leave only, ``leave.ledger``), the
-    form, then its approval."""
+    One order of locks everywhere: the account of whoever files or decides it and of
+    the person it is for (``grants.refuse_deleted_account``, as in a deletion), the
+    person (leave only, ``leave.ledger``), the form, then its approval."""
     form = await session.scalar(
         select(model)
         .filter_by(id=form_id)

@@ -11,6 +11,7 @@ import hashlib
 import uuid
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -296,3 +297,39 @@ async def test_an_address_with_escaped_characters_is_found_in_the_audit_trail(
         for change in changes
         if change["field"] == "email"
     )
+
+
+async def test_an_invitation_sent_during_the_deletion_leaves_no_address(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An organisation invites the address after the deletion has gone through the account's
+    own audit rows. The invitation goes, and its audit row loses the address."""
+    from src.database import async_session_factory
+    from src.subscriptions import service as subscriptions
+
+    address = _address()
+    user = await make_user(db_async, email=address)
+    org = await make_org(db_async, f"Late {uuid.uuid4().hex[:6]}")
+    org_id = org.id
+    sent: list[str] = []
+    unsubscribe = subscriptions.erase_for_deleted_account
+
+    async def invited_meanwhile(session: AsyncSession, *, email: str) -> object:
+        async with async_session_factory() as other:
+            invitation = _invitation(org_id, address)
+            other.add(invitation)
+            await other.commit()
+            sent.append(invitation.id)
+        return await unsubscribe(session, email=email)
+
+    monkeypatch.setattr(subscriptions, "erase_for_deleted_account", invited_meanwhile)
+
+    await service.delete_user(session=db_async, user=user)
+
+    assert await db_async.get(Invitation, sent[0]) is None
+    trail = await db_async.scalars(
+        select(AuditEntry.changes).where(AuditEntry.record_id == sent[0])
+    )
+    [created] = trail.all()
+    assert address not in str(created)
+    assert "[redacted]" in str(created)

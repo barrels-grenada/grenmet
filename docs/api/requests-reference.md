@@ -103,4 +103,5 @@ so a setting raised while somebody fills in the form does not lengthen it.
 The export holds everything stored under the address, internal notes and requests other
 people sent with it included. Without `requests.assistance.read` it leaves assistance
 requests out and gives their number in `assistance_left_out`. Erasing covers every kind and
-the request mail to the address; the organisation's other mail stays.
+the mail to the sender of the erased requests; the organisation's other mail stays, and so
+does a request that arrives at the same moment, with its confirmation.

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { RequestFieldInput } from "@/components/request-field";
 import {
-  ContactLink,
+  OtherWay,
   RequestsFailed,
   RequestsLoading,
 } from "@/components/request-notices";
@@ -185,15 +185,16 @@ export function RequestForm({ slug }: { slug: string }) {
   const [state, retry] = useRequestForms();
   const definition = requestFormBySlug(slug);
   if (state.status === "loading") {
-    return <RequestsLoading />;
+    return <RequestsLoading kind={definition?.kind} />;
   }
   if (state.status === "failed") {
-    return <RequestsFailed onRetry={retry} />;
+    return <RequestsFailed kind={definition?.kind} onRetry={retry} />;
   }
   if (!(definition && state.forms.kinds.includes(definition.kind))) {
     return (
       <p>
-        This form is not available right now. Please <ContactLink />.
+        This form is not available right now. Please{" "}
+        <OtherWay kind={definition?.kind} />.
       </p>
     );
   }

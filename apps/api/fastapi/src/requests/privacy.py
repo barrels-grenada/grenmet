@@ -168,16 +168,16 @@ async def _requests_of(
 
 
 async def erase_person(session: AsyncSession, organisation_id: str, email: str) -> int:
-    """Remove one person's details and the request mail this organisation sent them."""
-    removed = await _remove(
-        session, await _requests_of(session, email, organisation_id), utc_now()
-    )
+    """Remove one person's details and the mail this organisation sent them about those
+    requests. A request that arrives meanwhile stays, and so does its confirmation."""
+    requests = await _requests_of(session, email, organisation_id)
+    removed = await _remove(session, requests, utc_now())
     if removed:
         await address_log.clear_contact_mail(
             session,
             organisation_id=organisation_id,
             email=email,
-            key_prefix=mail.KEY_PREFIX,
+            key_prefixes=[mail.sender_prefix(request) for request in requests],
         )
     return removed
 

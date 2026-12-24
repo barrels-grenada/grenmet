@@ -105,6 +105,8 @@ ON_THE_PAGE: dict[str, tuple[str, ...]] = {
 #: not the person's own, or a copy outside the tables.
 ALSO_ON_THE_PAGE = (
     "Your name on what you wrote for the weather service",
+    "A request you sent through a form on an organisation's website",
+    "a found item that was handed over without a request, or not yet",
     "an uploaded list such as a roster, a log entry, a report",
     "the name of whoever collected the decal, unless it is your name",
     "an address you used earlier and the subject of a mail to somebody else that names",

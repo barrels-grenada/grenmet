@@ -36,10 +36,11 @@ touched. Other tables that hold the address are listed in the notifications AGEN
 file, not handled here.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Final
 
-from sqlalchemy import String, cast, func, select, update
+from sqlalchemy import String, cast, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.sql.elements import ColumnElement
@@ -139,7 +140,7 @@ async def clear_contact_mail(
     *,
     organisation_id: str,
     email: str,
-    key_prefix: str | None = None,
+    key_prefixes: Sequence[str] | None = None,
 ) -> int:
     """Erase one business's mail to a contact who asked it to forget them (#1963), in
     the caller's transaction. Returns the number of rows changed.
@@ -158,8 +159,9 @@ async def clear_contact_mail(
     the delivery log), so a send in flight finishes first and its log row is then
     redacted. A second run finds nothing.
 
-    ``key_prefix`` limits it to the mail whose ``dedupe_key`` starts so: one module's
-    erasure then leaves the organisation's other mail to the address alone."""
+    ``key_prefixes`` limits it to the mail whose ``dedupe_key`` starts with one of
+    them: the mail about some records of one module, for example. The organisation's
+    other mail to the address then stays."""
     clean = service.normalise_email(email)
     now = utc_now()
     placeholder = placeholders.placeholder_email(placeholders.new_placeholder_token())
@@ -169,8 +171,12 @@ async def clear_contact_mail(
         _address_is(OutboundEmail.to_email, clean),
         OutboundEmail.organisation_id == organisation_id,
     ]
-    if key_prefix is not None:
-        logged.append(OutboundEmail.dedupe_key.startswith(key_prefix, autoescape=True))
+    if key_prefixes is not None:
+        starts = [
+            OutboundEmail.dedupe_key.startswith(prefix, autoescape=True)
+            for prefix in key_prefixes
+        ]
+        logged.append(or_(false(), *starts))
     logged_ids = select(cast(OutboundEmail.id, String)).where(*logged)
     # The outbox first, the order the drain takes its locks in.
     deliver_rows = (
@@ -202,7 +208,7 @@ async def clear_contact_mail(
                 .with_for_update()
             )
         ).all()
-        if key_prefix is None
+        if key_prefixes is None
         else ()
     )
     for message in send_rows:

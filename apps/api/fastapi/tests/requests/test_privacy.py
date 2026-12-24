@@ -1,7 +1,8 @@
 """Export, erasure, account deletion and removal after the retention period (#1892)."""
 
 import json
-from datetime import timedelta
+from collections.abc import Sequence
+from datetime import datetime, timedelta
 
 import httpx
 import pytest
@@ -428,6 +429,34 @@ async def test_erasing_the_inboxs_own_address_keeps_the_notices_about_others(
         select(OutboundEmail.dedupe_key).where(OutboundEmail.to_email == inbox)
     )
     assert set(left.all()) == {f"request-notice:{other}", f"request-notice:{own}"}
+
+
+async def test_a_request_sent_while_erasing_keeps_its_confirmation(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    address = f"again-{desk.site_key}@example.com"
+    old = [await desk.request_id("feedback", email=address) for _ in range(2)]
+    remove = privacy._remove
+    sent: list[str] = []
+
+    async def remove_then_send(
+        session: AsyncSession, requests: Sequence[SenderRequest], now: datetime
+    ) -> int:
+        removed = await remove(session, requests, now)
+        sent.append(await desk.request_id("filming", email=address))
+        return removed
+
+    monkeypatch.setattr(privacy, "_remove", remove_then_send)
+    erased = await desk.post("/people/erase", await desk.keeper(), {"email": address})
+    assert erased.json() == {"requests": len(old)}, erased.text
+    left = await db_async.scalars(
+        select(OutboundEmail.dedupe_key).where(OutboundEmail.to_email == address)
+    )
+    assert left.all() == [f"request:{sent[0]}:received"]
+    assert (await _stored(db_async, sent[0])).email == address
 
 
 async def test_an_export_says_how_many_assistance_requests_it_leaves_out(

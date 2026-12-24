@@ -14,7 +14,8 @@ import type { RequestField, RequestForm } from "@/lib/request-kinds";
 export type Problems = Record<string, string>;
 
 const TIME_ZONE = "America/Grenada";
-const DAYS_AHEAD = 365;
+/** How far a date may be from today, either way: MAX_DAYS in the API. */
+const MAX_DAYS = 365;
 const DAY_MS = 86_400_000;
 
 // Lengths and allowed values come from the generated API schemas, so they cannot
@@ -80,10 +81,10 @@ export function dayLimits(
   now: Date
 ): { max?: string; min?: string } {
   if (field.type === "past-date") {
-    return { min: grenadaDay(now, -DAYS_AHEAD), max: grenadaDay(now) };
+    return { min: grenadaDay(now, -MAX_DAYS), max: grenadaDay(now) };
   }
   if (field.type === "coming-date") {
-    return { min: grenadaDay(now), max: grenadaDay(now, DAYS_AHEAD) };
+    return { min: grenadaDay(now), max: grenadaDay(now, MAX_DAYS) };
   }
   return {};
 }

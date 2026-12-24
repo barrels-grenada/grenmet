@@ -17,4 +17,9 @@ export const opsLogReportSubmitSchema = z.object({
    * Reason
    */
   reason: z.union([z.string().min(1).max(500), z.null().nullable()]).optional(),
+  /**
+   * Seen Key
+   * The `seen_key` of the draft you read. 409 when what the system gathers changed since; a form always sends it.
+   */
+  seen_key: z.union([z.string().max(64), z.null().nullable()]).optional(),
 });

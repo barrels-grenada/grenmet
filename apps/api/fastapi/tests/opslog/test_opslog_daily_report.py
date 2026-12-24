@@ -423,7 +423,7 @@ async def test_the_sender_cannot_vouch_for_a_part_they_may_not_read(
 ) -> None:
     world = await _world(db_async, apps=("opslog", "incidents"))
     await _log(async_client, world)
-    await _grant(db_async, world.org_id, world.plain, "opslog-supervisor")
+    await _grant(db_async, world.org_id, world.plain, "opslog-report-writer")
     await async_client.post(
         INCIDENTS,
         headers=world.h(world.owner),

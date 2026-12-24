@@ -10,4 +10,8 @@ export type OpsLogReportSubmit = {
    */
   revision: number;
   reason?: string | null;
+  /**
+   * @description The `seen_key` of the draft you read. 409 when what the system gathers changed since; a form always sends it.
+   */
+  seen_key?: string | null;
 };

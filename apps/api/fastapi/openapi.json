@@ -100401,7 +100401,7 @@
           "opslog"
         ],
         "summary": "Send a daily report",
-        "description": "Keeps the report as it stands now. The first time is version 1; after that every send is a new version and needs a `reason`. No version is ever changed or removed.",
+        "description": "Keeps the report as it stands now. The first time is version 1; after that every send is a new version and needs a `reason`. No version is ever changed or removed. With `seen_key` it is 409 when the gathered parts changed since you read the draft.",
         "operationId": "opslogSubmitDailyReport",
         "security": [
           {
@@ -178471,6 +178471,10 @@
             ],
             "title": "Cannot Send"
           },
+          "seen_key": {
+            "type": "string",
+            "title": "Seen Key"
+          },
           "content": {
             "$ref": "#/components/schemas/OpsLogReportContent"
           }
@@ -178485,6 +178489,7 @@
           "updated_at",
           "updated_by_name",
           "cannot_send",
+          "seen_key",
           "content"
         ],
         "title": "OpsLogReportDraft",
@@ -178837,6 +178842,19 @@
               }
             ],
             "title": "Reason"
+          },
+          "seen_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen Key",
+            "description": "The `seen_key` of the draft you read. 409 when what the system gathers changed since; a form always sends it."
           }
         },
         "type": "object",

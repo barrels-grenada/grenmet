@@ -151,8 +151,7 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         ),
         "ticketing-gate-lead": frozenset({"ticketing.gates.manage"}),
         # Operations log (ADR-0067). Writers keep the log; supervisors also see
-        # private entries, set up logs and categories, assign actions and send the
-        # daily report (#1873).
+        # private entries and set up logs and categories.
         "opslog-writer": frozenset(
             {"opslog.entries.read", "opslog.entries.write", "opslog.entries.edit"}
         ),
@@ -163,14 +162,6 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "opslog.entries.edit",
                 "opslog.entries.private",
                 "opslog.settings.manage",
-                "opslog.people.read",
-                "opslog.actions.assign",
-                "opslog.actions.drop",
-                "opslog.reports.read",
-                "opslog.reports.write",
-                "opslog.reports.submit",
-                "opslog.projects.manage",
-                "opslog.projects.write",
             }
         ),
         "workorders-reporter": frozenset({"workorders.orders.report"}),
@@ -189,6 +180,21 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "workorders.templates.create",
                 "workorders.schedules.create",
                 "workorders.schedules.update",
+            }
+        ),
+        # The daily report, its projects and the action list (#1873). Its own role, given
+        # by hand: people who were supervisors before did not get these keys unasked.
+        "opslog-report-writer": frozenset(
+            {
+                "opslog.entries.read",
+                "opslog.people.read",
+                "opslog.actions.assign",
+                "opslog.actions.drop",
+                "opslog.reports.read",
+                "opslog.reports.write",
+                "opslog.reports.submit",
+                "opslog.projects.manage",
+                "opslog.projects.write",
             }
         ),
         # Management reads the daily report and the actions behind it, no more.
@@ -755,7 +761,11 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "opslog-supervisor": (
             "Log supervisor",
-            "Keep and set up the logs, see private entries, assign actions, send the daily report and keep its projects.",
+            "Keep the logs, see private entries and set up logs and categories.",
+        ),
+        "opslog-report-writer": (
+            "Daily report and actions",
+            "Read the logs (not private entries), give and drop actions, write and send the daily report and keep its projects.",
         ),
         "opslog-report-reader": (
             "Daily report reader",

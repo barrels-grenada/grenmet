@@ -310,7 +310,7 @@ async def test_each_step_needs_its_own_key(
     ]
     assert [a.status_code for a in answers] == [403] * 5
 
-    await _grant(db_async, world.org_id, world.plain, "opslog-supervisor")
+    await _grant(db_async, world.org_id, world.plain, "opslog-report-writer")
     given = await async_client.patch(
         url, headers=world.h(world.plain), json={"team": "Markings"}
     )
@@ -464,7 +464,7 @@ async def test_a_repeated_request_makes_one_record(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
-    await _grant(db_async, world.org_id, world.plain, "opslog-supervisor")
+    await _grant(db_async, world.org_id, world.plain, "opslog-report-writer")
     log_id = (await _log(async_client, world))["id"]
 
     async def post(

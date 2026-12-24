@@ -27,7 +27,7 @@ type OpslogSubmitDailyReportResponses = {
 
 /**
  * `POST /api/v1/opslog/org/daily-reports/{report_id}/submit`
- * @description Keeps the report as it stands now. The first time is version 1; after that every send is a new version and needs a `reason`. No version is ever changed or removed.
+ * @description Keeps the report as it stands now. The first time is version 1; after that every send is a new version and needs a `reason`. No version is ever changed or removed. With `seen_key` it is 409 when the gathered parts changed since you read the draft.
  * @summary Send a daily report
  */
 export function opslogSubmitDailyReport<ThrowOnError extends boolean = true>(

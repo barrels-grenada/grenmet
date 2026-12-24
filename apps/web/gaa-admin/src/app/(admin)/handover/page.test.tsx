@@ -113,7 +113,12 @@ const pageOf = (
 });
 
 const open = async (
-  search: { correct?: string; page?: string; shift?: string } = {}
+  search: {
+    correct?: string;
+    open?: string;
+    page?: string;
+    shift?: string;
+  } = {}
 ) => render(await Page({ searchParams: Promise.resolve(search) }));
 
 beforeEach(() => {

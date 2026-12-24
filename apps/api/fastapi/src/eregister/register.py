@@ -1,7 +1,5 @@
 """What the eregister module adds to the app (ADR-0031 manifest).
 
-Routers and permission keys so far (#2873): its models and registrations
-are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
@@ -93,6 +91,7 @@ DOMAIN = Domain(
     ),
     # Its feed in the staff freshness report (monitoring imports no eRegister code).
     registrations=(
+        "src.eregister.audit",
         "src.eregister.monitoring_feed",
         # Approved MBIA days for forecast verification (#4102).
         "src.eregister.verification_source",

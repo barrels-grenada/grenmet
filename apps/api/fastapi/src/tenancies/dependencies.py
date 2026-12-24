@@ -4,8 +4,27 @@ from fastapi import Depends
 
 from src.auth import privileged_mfa
 from src.dependencies import SessionDep, TokenDep
-from src.organisations.dependencies import OrgContext, require_org_permission
+from src.organisations.dependencies import (
+    OrgContext,
+    require_org_any_permission,
+    require_org_permission,
+)
 
+#: Everybody with a tenancy role: each role holds at least one of these.
+Holder = Annotated[
+    OrgContext,
+    Depends(
+        require_org_any_permission(
+            (
+                "tenancies.leases.read",
+                "tenancies.people.export",
+                "tenancies.templates.read",
+                "tenancies.tenants.read",
+                "tenancies.units.read",
+            )
+        )
+    ),
+]
 UnitReader = Annotated[
     OrgContext, Depends(require_org_permission("tenancies.units.read"))
 ]

@@ -12,7 +12,7 @@ from src.pagination import PaginatedResponse, PaginationDep
 from src.utils.text import refuse_nul
 
 from . import dependencies as deps
-from . import handovers, models, privacy, schemas, service
+from . import handovers, models, people, privacy, schemas, service
 
 router = APIRouter(prefix="/tenancies/org", tags=["tenancies"])
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
@@ -39,6 +39,19 @@ def _listing(row: service.LeaseRow) -> schemas.TenancyListing:
         unit_name=unit_name,
         company_name=company_name,
     )
+
+
+@router.get(
+    "/me",
+    response_model=schemas.TenancyMe,
+    status_code=status.HTTP_200_OK,
+    summary="What the signed-in person may do here",
+    description="The tenancy keys held now, and the name on the account to fill in a confirmation.",
+    operation_id="tenanciesGetMe",
+    responses=READ_ERRORS,
+)
+async def read_me(*, session: SessionDep, org: deps.Holder) -> Any:
+    return await people.me(session, org)
 
 
 @router.get(
@@ -519,7 +532,7 @@ async def start_handover(
     response_model=schemas.TenancyHandoverPublic,
     status_code=status.HTTP_200_OK,
     summary="Record handover conditions",
-    description="Supply observations in template order. Each save raises the revision.",
+    description="Supply observations in template order, with the revision you read; 409 when it changed. Each save raises the revision.",
     operation_id="tenanciesUpdateHandover",
     responses=WRITE_ERRORS,
 )

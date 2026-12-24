@@ -169,7 +169,9 @@ async def test_a_confirmed_check_is_final_and_move_out_compares_the_same_lines(
     path = "/handovers/" + check["id"]
     await post(async_client, other, path + "/confirm", {**NAMES, "revision": 1})
     lines[0]["condition"] = "Broken"
-    locked = await async_client.put(API + path, headers=h, json={"lines": lines})
+    locked = await async_client.put(
+        API + path, headers=h, json={"revision": 1, "lines": lines}
+    )
     assert locked.status_code == 409
     move_out = await post(
         async_client, h, "/handovers", {"tenancy_id": lease_id, "kind": "move-out"}
@@ -180,7 +182,7 @@ async def test_a_confirmed_check_is_final_and_move_out_compares_the_same_lines(
     )
     assert empty.status_code == 409
     assert "condition of every item" in empty.text
-    await put(async_client, h, path, {"lines": lines})
+    await put(async_client, h, path, {"revision": 0, "lines": lines})
     result = await post(
         async_client, other, path + "/confirm", {**NAMES, "revision": 1}
     )
@@ -212,8 +214,11 @@ async def test_somebody_else_confirms_exactly_what_was_read(
     assert own.status_code == 409
     assert "Ask a colleague" in own.text
     # Changed after the colleague opened it, by the colleague's own hand.
-    changed = {"lines": [{**line, "condition": "Broken"}]}
+    changed = {"revision": 1, "lines": [{**line, "condition": "Broken"}]}
     saved = await put(async_client, first, path, changed)
+    late = await async_client.put(API + path, headers=second, json=changed)
+    assert late.status_code == 409
+    assert "Load it again" in late.text
     assert (saved["revision"], saved["recorded_by"] == check["recorded_by"]) == (
         2,
         False,

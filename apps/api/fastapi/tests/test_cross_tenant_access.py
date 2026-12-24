@@ -1424,7 +1424,10 @@ def work_at(*actions: str) -> Factory:
 PROPERTY = "/tenancies/org"
 LEASE = PROPERTY + "/leases/{tenancy_id}"
 CHECK = PROPERTY + "/handovers/{check_id}"
-READINGS = {"lines": [{"area": "Hall", "item": "Door", "condition": "Good"}]}
+READINGS = {
+    "revision": 1,
+    "lines": [{"area": "Hall", "item": "Door", "condition": "Good"}],
+}
 
 
 async def property_unit(w: World) -> Params:
@@ -1514,7 +1517,7 @@ async def property_check(w: World) -> Params:
     recorder = await _member_with(w, w.a, "tenancies-handovers")
     saved = await w.client.put(
         API + CHECK.format(check_id=check["id"]),
-        json=READINGS,
+        json={**READINGS, "revision": 0},
         headers=headers_for(recorder, w.a.org_id),
     )
     assert saved.status_code == 200, saved.text

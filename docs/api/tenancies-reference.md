@@ -1,8 +1,8 @@
 # Airport tenancies
 
-**Status:** API only, issue #1898, [ADR-0067](../adr/0067-airport-operations-modules.md)  
+**Status:** API and Ops screens (`/<org>/tenancies`), issue #1898, [ADR-0067](../adr/0067-airport-operations-modules.md)  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-24
 
 Use an account session and `X-Barrels-Organisation` under
 `/api/v1/tenancies/org`. The organisation must have the `tenancies` entitlement.
@@ -42,6 +42,9 @@ the roles an owner gave end when that owner leaves or is demoted.
 sign-in or API key scope.
 
 ## Records and lists
+
+`GET /me` answers what the signed-in person may do (`can`) and the name on their
+account. Any tenancy role opens it.
 
 Use `page` and `size` on lists. The response includes `data`, the filtered
 `count`, `page`, `size` and `total_pages`. Handovers return at most two checks
@@ -115,7 +118,8 @@ kind and the date.
    and `item`. Select it from `GET /templates`.
 2. `POST /handovers` takes `tenancy_id`, `kind` of `move-in` and `template_id`.
    `PUT /handovers/{check_id}` takes the full list of lines in order with a
-   condition and optional note for each. Every save raises `revision` and stores the
+   condition and optional note for each, with the `revision` that was read (0 before the
+   first save); 409 when somebody saved since. Every save raises `revision` and stores the
    account in `recorded_by`; history shows who saved and when, without the text.
 3. `POST /handovers/{check_id}/confirm` takes the `revision` that was read and two
    distinct names, `officer` and `representative`. These are the names recorded for

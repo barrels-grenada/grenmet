@@ -2192,6 +2192,7 @@ export type { TenancyItemKind } from "./TenancyItemKind.js";
 export { tenancyItemKind } from "./TenancyItemKind.js";
 export type { TenancyItemPublic } from "./TenancyItemPublic.js";
 export type { TenancyListing } from "./TenancyListing.js";
+export type { TenancyMe } from "./TenancyMe.js";
 export type { TenancyObservation } from "./TenancyObservation.js";
 export type { TenancyPersonExport } from "./TenancyPersonExport.js";
 export type { TenancyPersonLookup } from "./TenancyPersonLookup.js";

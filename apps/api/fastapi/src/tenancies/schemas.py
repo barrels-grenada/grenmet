@@ -47,6 +47,14 @@ class TenancyInput(BaseModel):
         return refuse_nul(value) if isinstance(value, str) else value
 
 
+class TenancyMe(BaseModel):
+    """What the signed-in person may do here, and the name their account shows."""
+
+    user_id: uuid.UUID
+    can: list[str]
+    name: str | None
+
+
 class TenancyUnitInput(TenancyInput):
     code: str = Field(min_length=1, max_length=40, pattern=r"^[a-zA-Z0-9._/-]+$")
     name: str = Field(min_length=1, max_length=160)
@@ -183,6 +191,7 @@ class TenancyObservation(TenancyTemplateLine):
 
 
 class TenancyHandoverUpdate(TenancyInput):
+    revision: int = Field(ge=0, description="The revision of the check you read.")
     lines: list[TenancyObservation] = Field(min_length=1, max_length=200)
 
 

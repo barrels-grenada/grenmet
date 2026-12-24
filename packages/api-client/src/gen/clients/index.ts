@@ -1196,6 +1196,7 @@ export { tenanciesEndLease } from "./tenanciesEndLease.js";
 export { tenanciesExportPerson } from "./tenanciesExportPerson.js";
 export { tenanciesGetContacts } from "./tenanciesGetContacts.js";
 export { tenanciesGetLease } from "./tenanciesGetLease.js";
+export { tenanciesGetMe } from "./tenanciesGetMe.js";
 export { tenanciesGiveNoticeLease } from "./tenanciesGiveNoticeLease.js";
 export { tenanciesIssueItem } from "./tenanciesIssueItem.js";
 export { tenanciesListDocuments } from "./tenanciesListDocuments.js";

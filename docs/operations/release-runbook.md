@@ -754,7 +754,22 @@ eRegister, janitorial and transport). Their record is one table in the main data
 `public.schema_history_release`. A database counts as ahead only when it is exactly at
 the revision that the newer release recorded, when the older image does not ship that
 revision, and when no contract migration removed something that the older image needs.
-So a database that was restored to an older state is migrated again by the next release.
+So a database that was restored to an older state is migrated again by the next release
+whose prestart runs. A deploy of the same release can skip prestart, so after any restore
+use `FORCE_MIGRATIONS=1`, as after every manual change to a database (above).
+
+Never reuse or rewrite a revision ID that reached staging or production, also not after a
+rollback: the next release would take the database for finished and skip the new content.
+Fix forward with a new revision.
+
+After a rollback to a release without `ahead-others`, the runtime role can write
+`public.schema_history_release` again, because that release's grant script does not know
+the table. Before the next deploy, take the right away as the migration role:
+
+```sql
+REVOKE INSERT, UPDATE, DELETE ON public.schema_history_release FROM <runtime role>;
+```
+
 Two limits:
 
 - **Main database only, for the skip, in older images.** An image whose

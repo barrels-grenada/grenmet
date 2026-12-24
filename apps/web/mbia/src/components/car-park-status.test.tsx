@@ -82,4 +82,23 @@ describe("CarParkStatus", () => {
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_MS));
     expect(screen.getByText("Full")).toBeInTheDocument();
   });
+
+  it("does not let a slow answer replace a newer one", async () => {
+    vi.useFakeTimers();
+    let answerOld: ((response: Response) => void) | undefined;
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          answerOld = resolve;
+        })
+    );
+    render(<CarParkStatus />);
+    answer(200, { car_parks: [{ ...PUBLIC_LOT, level: "full" }] });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("Full")).toBeInTheDocument();
+    answerOld?.(Response.json({ car_parks: [PUBLIC_LOT] }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("Full")).toBeInTheDocument();
+  });
 });

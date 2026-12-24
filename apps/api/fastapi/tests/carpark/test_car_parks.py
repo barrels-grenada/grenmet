@@ -2,6 +2,7 @@
 
 import asyncio
 import uuid
+from collections.abc import Iterator
 from datetime import timedelta
 
 import httpx
@@ -10,11 +11,13 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.carpark import service
+from src.carpark import router, service
 from src.carpark.models import FullnessRecord
 from src.organisations import service as organisations_service
 from src.organisations.models import OrganisationStatus, PlatformOrganisation
 from src.organisations.role_bundles import ROLE_BUNDLES
+from src.rate_limit import limiter
+from src.utils.datetime import utc_now
 from tests.organisations.support import make_org
 
 from .support import CAR_PARKS, MAIN, add, make_lot, record
@@ -140,7 +143,7 @@ async def test_roles_open_only_their_own_actions(
 
     assert await tries("member") == (403, 403, 403, 403)
     assert await tries("attendant") == (200, 201, 403, 403)
-    assert await tries("manager") == (200, 403, 201, 200)
+    assert await tries("manager") == (200, 201, 201, 200)
     flags = (await async_client.get(CAR_PARKS, headers=lot.headers("attendant"))).json()
     assert (flags["can_record"], flags["can_create"], flags["can_update"]) == (
         True,
@@ -167,7 +170,7 @@ async def test_a_change_made_on_an_old_copy_is_refused(
 
     assert (first.status_code, first.json()["revision"]) == (200, 2)
     assert second.status_code == 409
-    assert "Reload" in second.json()["detail"]
+    assert "open it again" in second.json()["detail"]
     # A change that does not say whether the public sees it is refused.
     silent = {k: v for k, v in body.items() if k != "is_public"} | {"revision": 2}
     answer = await async_client.put(url, headers=lot.headers(), json=silent)
@@ -224,6 +227,89 @@ async def test_the_list_has_a_limit(
         CAR_PARKS, headers=lot.headers(), json=MAIN | {"name": "Second"}
     )
     assert answer.status_code == 409
+
+
+async def test_people_adding_at_once_cannot_pass_the_limit(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service, "MAX_CAR_PARKS", 2)
+    lot = await make_lot(db_async, "park-limit-race")
+    answers = await asyncio.gather(
+        *(
+            async_client.post(
+                CAR_PARKS, headers=lot.headers(), json=MAIN | {"name": f"Lot {n}"}
+            )
+            for n in range(8)
+        )
+    )
+    assert sorted(answer.status_code for answer in answers) == [201] * 2 + [409] * 6
+
+
+async def test_old_records_forget_who_made_them(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    lot = await make_lot(db_async, "park-forget")
+    main = await add(async_client, lot)
+    await record(async_client, lot, main["id"], "full")
+    await _age(db_async, main["id"], service.RECORDER_KEPT_FOR)
+    await record(async_client, lot, main["id"], "spaces")
+
+    await service.forget_recorders(db_async, utc_now())
+    await db_async.commit()
+
+    rows = await db_async.execute(
+        select(FullnessRecord.level, FullnessRecord.recorded_by_user_id)
+        .where(FullnessRecord.organisation_id == lot.org_id)
+        .order_by(FullnessRecord.id)
+    )
+    assert [tuple(row) for row in rows] == [("full", None), ("spaces", lot.owner.id)]
+
+
+@pytest.fixture
+def limits() -> Iterator[None]:
+    limiter.reset()
+    limiter.enabled = True
+    yield
+    limiter.enabled = False
+    limiter.reset()
+
+
+@pytest.mark.usefixtures("limits")
+async def test_one_person_can_only_record_so_often(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    lot = await make_lot(db_async, "park-often")
+    parks = [await add(async_client, lot, name=f"Lot {n}") for n in range(2)]
+    most = int(router.RECORD_LIMIT.split("/")[0])
+    # Counted over both car parks, and for each person apart.
+    codes = [
+        (
+            await record(async_client, lot, parks[n % 2]["id"], "full", "attendant")
+        ).status_code
+        for n in range(most + 1)
+    ]
+    assert codes == [201] * most + [429]
+    assert (await record(async_client, lot, parks[0]["id"], "full")).status_code == 201
+
+
+@pytest.mark.usefixtures("db_async", "limits")
+async def test_guessing_site_keys_is_counted(async_client: httpx.AsyncClient) -> None:
+    most = int(router.PUBLIC_LIMIT.split("/")[0])
+    codes = [
+        (await async_client.get(f"/api/v1/carpark/public/k{n}/car-parks")).status_code
+        for n in range(most + 1)
+    ]
+    assert codes == [404] * most + [429]
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_an_impossible_site_key_is_refused(
+    async_client: httpx.AsyncClient,
+) -> None:
+    answer = await async_client.get("/api/v1/carpark/public/a%00b/car-parks")
+    assert answer.status_code == 422
 
 
 async def test_two_records_at_once_are_both_kept(

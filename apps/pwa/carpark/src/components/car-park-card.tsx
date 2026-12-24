@@ -3,12 +3,18 @@
 import type { CarparkFullness, CarparkStaffView } from "@barrelsgd/api-client";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
-import { LEVELS, lastRecord } from "@/lib/words";
+import { currentLevel, LEVELS, lastRecord, levelLabel } from "@/lib/words";
 
 /** What a car park is waiting for, or what went wrong with it. */
 export type CardState =
   | { readonly kind: "saving"; readonly level: CarparkFullness }
   | { readonly kind: "failed"; readonly problem: Problem };
+
+/** The answer got lost, so the server may have saved it all the same. */
+const MAYBE_SAVED: ReadonlySet<Problem["kind"]> = new Set([
+  "no-signal",
+  "failed",
+]);
 
 /** One car park: the current answer is the pressed button, and a tap changes it. */
 export function CarParkCard({
@@ -29,7 +35,7 @@ export function CarParkCard({
 }) {
   const titleId = `car-park-${park.id}`;
   const saving = state?.kind === "saving" ? state.level : null;
-  const current = park.is_current ? park.level : null;
+  const current = currentLevel(park, now);
   return (
     <section
       aria-labelledby={titleId}
@@ -64,30 +70,36 @@ export function CarParkCard({
 
       {park.in_use ? (
         <>
-          <fieldset
-            aria-label={`How full is ${park.name}?`}
-            className="grid grid-cols-2 gap-2"
-            disabled={!canRecord || saving !== null}
-          >
-            {LEVELS.map(({ label, level }) => {
-              const pressed = (saving ?? current) === level;
-              return (
-                <button
-                  aria-pressed={pressed}
-                  className={`min-h-14 rounded-xl border-2 px-3 text-lg font-semibold ${
-                    pressed
-                      ? "border-pwa-accent bg-pwa-accent text-pwa-on-accent"
-                      : "border-pwa-rule"
-                  }`}
-                  key={level}
-                  onClick={() => onRecord(level)}
-                  type="button"
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </fieldset>
+          {canRecord ? (
+            <fieldset
+              aria-label={`How full is ${park.name}?`}
+              className="grid grid-cols-2 gap-2"
+              disabled={saving !== null}
+            >
+              {LEVELS.map(({ label, level }) => {
+                const pressed = (saving ?? current) === level;
+                return (
+                  <button
+                    aria-pressed={pressed}
+                    className={`min-h-14 rounded-xl border-2 px-3 text-lg font-semibold ${
+                      pressed
+                        ? "border-pwa-accent bg-pwa-accent text-pwa-on-accent"
+                        : "border-pwa-rule"
+                    }`}
+                    key={level}
+                    onClick={() => onRecord(level)}
+                    type="button"
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </fieldset>
+          ) : (
+            <p className="text-lg font-semibold">
+              {current === null ? "Not known" : levelLabel(current)}
+            </p>
+          )}
           <p aria-live="polite">
             {saving === null ? lastRecord(park, now) : "Saving…"}
           </p>
@@ -98,7 +110,10 @@ export function CarParkCard({
 
       {state?.kind === "failed" ? (
         <p className="text-pwa-bad font-semibold" role="alert">
-          Not saved. {problemMessage(state.problem)}
+          {MAYBE_SAVED.has(state.problem.kind)
+            ? "This may not be saved."
+            : "Not saved."}{" "}
+          {problemMessage(state.problem)}
         </p>
       ) : null}
     </section>

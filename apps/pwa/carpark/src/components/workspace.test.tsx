@@ -186,6 +186,51 @@ describe("the car parks", () => {
   });
 });
 
+describe("when a tap or a signal is lost", () => {
+  it("asks the server again after a lost answer, and shows what it holds", async () => {
+    let saved = park();
+    open({
+      [LIST]: () => json(200, list([saved])),
+      [RECORD]: () => {
+        saved = park({ level: "full" });
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    fireEvent.click(await level("Full"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This may not be saved."
+    );
+    await waitFor(async () =>
+      expect(await level("Full")).toHaveAttribute("aria-pressed", "true")
+    );
+  });
+
+  it("lets go of a level after two hours, whatever the last answer said", async () => {
+    open({
+      [LIST]: () =>
+        json(
+          200,
+          list([
+            park({
+              recorded_at: new Date(Date.now() - 2 * HOUR_MS).toISOString(),
+            }),
+          ])
+        ),
+    });
+    expect(await level("Spaces")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("shows the level without buttons to a person who may only look", async () => {
+    open({
+      [LIST]: () => json(200, { ...list([park()]), can_record: false }),
+    });
+    expect(await screen.findByText("Spaces")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Full" })
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("managing car parks", () => {
   it("offers an attendant no way to add or change one", async () => {
     open({ [LIST]: () => json(200, list([])) });
@@ -244,17 +289,41 @@ describe("managing car parks", () => {
     ]);
   });
 
+  it("shows a new car park even when the next list does not come", async () => {
+    let asked = 0;
+    open({
+      [CREATE]: () => json(201, park({ name: "Staff" })),
+      [LIST]: () => {
+        asked += 1;
+        return asked === 1 ? json(200, list([], true)) : json(503, {});
+      },
+    });
+    fireEvent.click(await level("Add a car park"));
+    const sheet = within(await screen.findByRole("dialog"));
+    for (const label of ["Name", "Where it is"]) {
+      fireEvent.change(sheet.getByLabelText(label), {
+        target: { value: "Staff" },
+      });
+    }
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByRole("heading", { hidden: true, name: "Staff" })
+    ).toBeInTheDocument();
+  });
+
   it("sends the version it read, and keeps the form open on a clash", async () => {
     const sent: { revision?: number; is_public?: boolean }[] = [];
+    let revision = 3;
     open({
       [CHANGE]: async (request) => {
         sent.push(await request.json());
+        revision = 4;
         return json(409, {
           code: "conflict",
-          detail: "Somebody else changed this car park. Reload to see it",
+          detail: "Somebody else changed this car park. Close this and open it",
         });
       },
-      [LIST]: () => json(200, list([park()], true)),
+      [LIST]: () => json(200, list([park({ revision })], true)),
     });
     fireEvent.click(await level("Change Public car park"));
     const sheet = within(await screen.findByRole("dialog"));
@@ -263,6 +332,21 @@ describe("managing car parks", () => {
     expect(await sheet.findByRole("alert")).toHaveTextContent(
       "Somebody else changed this car park"
     );
-    expect(sent[0]).toMatchObject({ is_public: true, revision: 3 });
+    // The sheet hides the page behind it, and jsdom never finishes sliding it away.
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: "Escape",
+    });
+    fireEvent.click(
+      screen.getByRole("button", {
+        hidden: true,
+        name: "Change Public car park",
+      })
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Save" })
+    );
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent.map((body) => body.revision)).toEqual([3, 4]);
+    expect(sent[0]?.is_public).toBe(true);
   });
 });

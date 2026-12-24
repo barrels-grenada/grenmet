@@ -7,6 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { carparkFullnessInputSchema } from "./carparkFullnessInputSchema.js";
 import { carparkStaffViewSchema } from "./carparkStaffViewSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -64,6 +65,14 @@ export const carparkRecordFullnessStatus409Schema = apiErrorSchema;
 export const carparkRecordFullnessStatus422Schema =
   validationErrorResponseSchema;
 
+/**
+ * Response 429 Carparkrecordfullness
+ */
+export const carparkRecordFullnessStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const carparkRecordFullnessResponseSchema =
   carparkRecordFullnessStatus201Schema;
 
@@ -74,6 +83,7 @@ export const carparkRecordFullnessErrorSchema = z.union([
   carparkRecordFullnessStatus404Schema,
   carparkRecordFullnessStatus409Schema,
   carparkRecordFullnessStatus422Schema,
+  carparkRecordFullnessStatus429Schema,
 ]);
 
 /**

@@ -4600,6 +4600,7 @@ export {
   carparkRecordFullnessStatus404Schema,
   carparkRecordFullnessStatus409Schema,
   carparkRecordFullnessStatus422Schema,
+  carparkRecordFullnessStatus429Schema,
 } from "./carparkRecordFullnessSchema.js";
 export { carparkStaffListSchema } from "./carparkStaffListSchema.js";
 export { carparkStaffViewSchema } from "./carparkStaffViewSchema.js";

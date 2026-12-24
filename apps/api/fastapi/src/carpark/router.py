@@ -26,7 +26,8 @@ from src.organisations.dependencies import (
     resolve_org_caller,
 )
 from src.organisations.models import MembershipRole
-from src.rate_limit import limiter
+from src.organisations.schemas import SITE_KEY_PATTERN
+from src.rate_limit import account_address, limiter, remember_account
 
 from . import schemas, service
 
@@ -38,6 +39,13 @@ public_router = APIRouter(prefix="/carpark/public", tags=["carpark"])
 
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**READ_ERRORS, **CONFLICT}
+LIMITED: dict[int | str, dict[str, Any]] = {
+    429: {"model": RateLimitedBody, "description": "Too many tries"}
+}
+#: Per account, over all car parks: more than one person can walk past in a minute.
+RECORD_LIMIT = "30/minute"
+#: Per address, over all site keys, so guessing keys is counted too.
+PUBLIC_LIMIT = "60/minute"
 
 
 async def _caller_id(session: SessionDep, token: TokenDep) -> uuid.UUID:
@@ -63,6 +71,15 @@ Recorder = Annotated[
     OrgContext,
     Depends(require_org_permission("carpark.fullness.record", session_app=APP_KEY)),
 ]
+
+
+async def _limited_recorder(request: Request, org: Recorder) -> OrgContext:
+    """``Recorder`` that also keys the route's rate limit on the account."""
+    remember_account(request, org.user.id)
+    return org
+
+
+LimitedRecorder = Annotated[OrgContext, Depends(_limited_recorder)]
 
 
 @me_router.get(
@@ -162,15 +179,18 @@ async def update_car_park(
         "park is not in use."
     ),
     operation_id="carparkRecordFullness",
-    responses=WRITE_ERRORS,
+    responses={**WRITE_ERRORS, **LIMITED},
 )
+@limiter.limit(RECORD_LIMIT, scope="carpark-record", key_func=account_address)
 async def record_fullness(
     *,
+    request: Request,
     session: SessionDep,
-    org: Recorder,
+    org: LimitedRecorder,
     car_park_id: uuid.UUID,
     payload: schemas.CarparkFullnessInput,
 ) -> Any:
+    del request  # slowapi reads it from the signature to key the limit
     view = await service.record_fullness(
         session, org.organisation_id, car_park_id, payload.level, org.user.id
     )
@@ -189,17 +209,14 @@ async def record_fullness(
         "its organisation does not have Barrels Parking."
     ),
     operation_id="carparkListPublicCarParks",
-    responses={
-        **NOT_FOUND,
-        429: {"model": RateLimitedBody, "description": "Too many tries"},
-    },
+    responses={**NOT_FOUND, **LIMITED},
 )
-@limiter.limit("60/minute")
+@limiter.limit(PUBLIC_LIMIT, scope="carpark-public")
 async def list_public_car_parks(
     *,
     request: Request,
     session: SessionDep,
-    site_key: Annotated[str, Path(max_length=40)],
+    site_key: Annotated[str, Path(max_length=40, pattern=SITE_KEY_PATTERN)],
 ) -> Any:
     del request  # slowapi reads it from the signature to key the limit
     return schemas.CarparkVisitorList(

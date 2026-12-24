@@ -38,13 +38,31 @@ export function ago(recordedAt: string, now: number): string {
   return count(Math.floor(minutes / DAY_MINUTES), "day");
 }
 
+/** As long as the server tells a record to visitors. */
+const CURRENT_FOR_MS = 2 * HOUR_MINUTES * MINUTE_MS;
+
+/**
+ * The level to show as true now, or null. The time is checked here too: without a
+ * signal the server's own `is_current` stays as it was.
+ */
+export function currentLevel(
+  park: CarparkStaffView,
+  now: number
+): CarparkFullness | null {
+  return park.is_current &&
+    park.recorded_at !== null &&
+    now - Date.parse(park.recorded_at) < CURRENT_FOR_MS
+    ? park.level
+    : null;
+}
+
 /** What was recorded last, and whether it still says anything about now. */
 export function lastRecord(park: CarparkStaffView, now: number): string {
   if (park.level === null || park.recorded_at === null) {
     return "Nothing recorded yet.";
   }
   const when = ago(park.recorded_at, now);
-  return park.is_current
-    ? `Recorded ${when}.`
-    : `Last recorded: ${levelLabel(park.level).toLowerCase()}, ${when}. Too old to show, so record it again.`;
+  return currentLevel(park, now) === null
+    ? `Last recorded: ${levelLabel(park.level).toLowerCase()}, ${when}. Too old to show, so record it again.`
+    : `Recorded ${when}.`;
 }

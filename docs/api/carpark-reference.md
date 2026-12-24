@@ -29,10 +29,12 @@ with `is_current: false`.
 | `GET /org/car-parks` | `carpark.car_parks.read` | `car_parks`, and `can_record`, `can_create`, `can_update` for the caller |
 | `POST /org/car-parks` | `carpark.car_parks.create` | 201; 409 when the name is taken or 50 car parks exist |
 | `PUT /org/car-parks/{car_park_id}` | `carpark.car_parks.update` | replaces the details; 409 when `revision` is not the current one or the name is taken |
-| `POST /org/car-parks/{car_park_id}/fullness` | `carpark.fullness.record` | 201, the car park with the new record; 409 when it is not in use |
-| `GET /public/{site_key}/car-parks` | none, 60 a minute per address | `name`, `place`, `space_count`, `level`, `recorded_at` of each public car park in use |
+| `POST /org/car-parks/{car_park_id}/fullness` | `carpark.fullness.record` | 201, the car park with the new record; 409 when it is not in use; 30 a minute per account, over all car parks |
+| `GET /public/{site_key}/car-parks` | none, 60 a minute per address, over all site keys | `name`, `place`, `space_count`, `level`, `recorded_at` of each public car park in use |
 
 The `org` routes act for `X-Barrels-Organisation` and take an account session or a
 Barrels Parking session. A car park of another organisation is 404.
+
+A record keeps who made it for 90 days; after that only the level and the time stay.
 
 A car park cannot be deleted: set `in_use` to false, so its records stay.

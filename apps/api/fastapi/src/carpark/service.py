@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
+from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,6 +31,8 @@ PRODUCT = "carpark"
 CURRENT_FOR = timedelta(hours=2)
 #: Enough for every airport car park, and a bound on both lists.
 MAX_CAR_PARKS = 50
+#: After this a record no longer says who made it. The record itself stays.
+RECORDER_KEPT_FOR = timedelta(days=90)
 UNIQUE_VIOLATION = "23505"
 
 type Row = tuple[CarPark, FullnessRecord | None]
@@ -140,6 +143,14 @@ async def _flush_named(session: AsyncSession) -> None:
 async def create(
     session: AsyncSession, organisation_id: str, payload: CarparkInput
 ) -> CarparkStaffView:
+    # Held until the commit, so two people cannot both take the last place.
+    await session.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"carpark:{organisation_id}", 0)
+            )
+        )
+    )
     held = await session.scalar(
         select(func.count())
         .select_from(CarPark)
@@ -165,7 +176,7 @@ async def update(
     park = await _locked(session, organisation_id, car_park_id)
     if park.revision != payload.revision:
         raise CarparkConflictError(
-            "Somebody else changed this car park. Reload to see it, then try again"
+            "Somebody else changed this car park. Close this and open it again"
         )
     for field, value in payload.model_dump(exclude={"revision"}).items():
         setattr(park, field, value)
@@ -211,3 +222,17 @@ async def record_fullness(
         extra={"organisation_id": organisation_id, "subject_id": str(park.id)},
     )
     return staff_view(park, record)
+
+
+async def forget_recorders(session: AsyncSession, now: datetime) -> int:
+    """Take the person out of old records. The caller commits."""
+    result = await session.scalars(
+        sql_update(FullnessRecord)
+        .where(
+            FullnessRecord.recorded_by_user_id.is_not(None),
+            FullnessRecord.recorded_at < now - RECORDER_KEPT_FOR,
+        )
+        .values(recorded_by_user_id=None)
+        .returning(FullnessRecord.id)
+    )
+    return len(result.all())

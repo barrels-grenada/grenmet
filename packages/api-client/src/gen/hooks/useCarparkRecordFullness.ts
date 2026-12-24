@@ -14,7 +14,10 @@ import { carparkRecordFullness } from "../clients/carparkRecordFullness.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { CarparkFullnessInput } from "../models/CarparkFullnessInput.js";
 import type { CarparkStaffView } from "../models/CarparkStaffView.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CarparkRecordFullnessStatus429 = ApiError | ErrorMessage;
 
 type CarparkRecordFullnessOptions = {
   body: CarparkFullnessInput;
@@ -48,6 +51,7 @@ export function carparkRecordFullnessMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | CarparkRecordFullnessStatus429
     >,
     CarparkRecordFullnessOptions,
     TContext
@@ -81,6 +85,7 @@ export function useCarparkRecordFullness<TContext>(
         | ApiError
         | ApiError
         | ValidationErrorResponse
+        | CarparkRecordFullnessStatus429
       >,
       CarparkRecordFullnessOptions,
       TContext
@@ -115,6 +120,7 @@ export function useCarparkRecordFullness<TContext>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | CarparkRecordFullnessStatus429
     >,
     CarparkRecordFullnessOptions,
     TContext
@@ -129,6 +135,7 @@ export function useCarparkRecordFullness<TContext>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | CarparkRecordFullnessStatus429
     >,
     CarparkRecordFullnessOptions,
     TContext
@@ -148,6 +155,7 @@ export function useCarparkRecordFullness<TContext>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | CarparkRecordFullnessStatus429
     >,
     CarparkRecordFullnessOptions,
     TContext

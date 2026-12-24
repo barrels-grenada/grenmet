@@ -3,7 +3,7 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 
 def _key(key: str, what: str) -> PermissionDef:
@@ -22,6 +22,12 @@ DOMAIN = Domain(
     schemas=("carpark",),
     model_modules=("src.carpark.models",),
     registrations=("src.carpark.audit",),
+    jobs=(
+        WorkerJob(
+            "src.carpark.jobs:forget_car_park_recorders",
+            cron={"hour": {4}, "minute": {35}},
+        ),
+    ),
     permissions=(
         # Sign-in to apps/pwa/carpark; held through carpark-member.
         PermissionDef("app.carpark.access", "Sign in to the Barrels Parking app"),

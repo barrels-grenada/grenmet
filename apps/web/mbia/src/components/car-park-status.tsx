@@ -37,18 +37,22 @@ export function CarParkStatus() {
   useEffect(() => {
     let cancelled = false;
     let failing = false;
+    let turn = 0;
     const refresh = async () => {
       if (document.visibilityState !== "visible") {
         return;
       }
+      turn += 1;
+      const mine = turn;
       try {
         const answer = await loadCarParks(env.NEXT_PUBLIC_API_URL);
-        failing = false;
-        if (!cancelled) {
+        // A slow answer must not replace a newer one.
+        if (!cancelled && mine === turn) {
+          failing = false;
           setCarParks(answer);
         }
       } catch (error) {
-        if (cancelled) {
+        if (cancelled || mine !== turn) {
           return;
         }
         // One report for one spell of failures, not one every two minutes.

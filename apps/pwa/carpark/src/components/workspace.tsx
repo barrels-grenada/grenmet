@@ -47,14 +47,15 @@ export function Workspace({
   const [cards, setCards] = useState<Readonly<Record<string, CardState>>>({});
   const [editing, setEditing] = useState<Editing>(CLOSED);
   const [now, setNow] = useState(() => Date.now());
-  // Goes up with every change made here, so a list asked for before a change, or
-  // while one is on its way, never puts the old answer back.
-  const changes = useRef(0);
+  // Goes up with every question and every change, so a list asked for before a
+  // newer list, before a change or during one never puts an old answer back.
+  const turn = useRef(0);
 
   const load = useCallback(async () => {
-    const before = changes.current;
+    turn.current += 1;
+    const mine = turn.current;
     const outcome = await listCarParks(session, business.id);
-    if (before !== changes.current) {
+    if (mine !== turn.current) {
       return;
     }
     setNow(Date.now());
@@ -90,36 +91,49 @@ export function Workspace({
   }
 
   async function record(park: CarparkStaffView, level: CarparkFullness) {
-    changes.current += 1;
+    turn.current += 1;
     setCard(park.id, { kind: "saving", level });
     const outcome = await recordFullness(session, business.id, park.id, level);
-    changes.current += 1;
+    turn.current += 1;
     setNow(Date.now());
     if (outcome.ok) {
       setCard(park.id, null);
-      setList((held) => held && replaced(held, outcome.value));
+      setList((held) => held && withPark(held, outcome.value));
     } else if (outcome.problem.kind === "session-ended") {
       onSessionEnded();
     } else {
       setCard(park.id, { kind: "failed", problem: outcome.problem });
+      // The answer may have been lost after it was saved, or the car park changed.
+      void load();
     }
   }
 
-  const closeForm = () => setEditing((held) => ({ ...held, open: false }));
+  // Only the form that asked: a slow save must not close one opened since.
+  const closeForm = (opened: Editing) =>
+    setEditing((held) => (held === opened ? { ...held, open: false } : held));
 
   async function save(
     details: CarParkDetails,
-    existing: CarparkStaffView | null
+    opened: Editing
   ): Promise<Problem | null> {
-    const outcome = await saveCarPark(session, business.id, details, existing);
+    const outcome = await saveCarPark(
+      session,
+      business.id,
+      details,
+      opened.existing
+    );
     if (outcome.ok) {
-      closeForm();
-      changes.current += 1;
+      closeForm(opened);
+      turn.current += 1;
+      setList((held) => held && withPark(held, outcome.value));
       void load();
       return null;
     }
     if (outcome.problem.kind === "session-ended") {
       onSessionEnded();
+    } else {
+      // The next opening of the form then starts from what is saved.
+      void load();
     }
     return outcome.problem;
   }
@@ -176,25 +190,29 @@ export function Workspace({
         </button>
       ) : null}
       <Sheet
-        onClose={closeForm}
+        onClose={() => closeForm(editing)}
         open={editing.open}
         title={editing.existing ? "Change car park" : "Add a car park"}
       >
         <CarParkForm
           existing={editing.existing}
-          onSave={(details) => save(details, editing.existing)}
+          onSave={(details) => save(details, editing)}
         />
       </Sheet>
     </section>
   );
 }
 
-function replaced(
+/** The list with this car park as just saved, at the end when it is new. */
+function withPark(
   list: CarparkStaffList,
   park: CarparkStaffView
 ): CarparkStaffList {
+  const known = list.car_parks.some((one) => one.id === park.id);
   return {
     ...list,
-    car_parks: list.car_parks.map((one) => (one.id === park.id ? park : one)),
+    car_parks: known
+      ? list.car_parks.map((one) => (one.id === park.id ? park : one))
+      : [...list.car_parks, park],
   };
 }

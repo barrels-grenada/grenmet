@@ -16244,6 +16244,7 @@ export {
   carparkRecordFullnessStatus404Schema,
   carparkRecordFullnessStatus409Schema,
   carparkRecordFullnessStatus422Schema,
+  carparkRecordFullnessStatus429Schema,
 } from "./zod/carparkRecordFullnessSchema.js";
 export { carparkStaffListSchema } from "./zod/carparkStaffListSchema.js";
 export { carparkStaffViewSchema } from "./zod/carparkStaffViewSchema.js";

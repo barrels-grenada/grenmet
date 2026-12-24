@@ -12,7 +12,10 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 /**
  * Site Key
  */
-export const carparkListPublicCarParksPathSiteKeySchema = z.string().max(40);
+export const carparkListPublicCarParksPathSiteKeySchema = z
+  .string()
+  .max(40)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
 /**
  * CarparkVisitorList

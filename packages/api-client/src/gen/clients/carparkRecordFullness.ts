@@ -13,6 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { CarparkFullnessInput } from "../models/CarparkFullnessInput.js";
 import type { CarparkStaffView } from "../models/CarparkStaffView.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CarparkRecordFullnessResponses = {
@@ -23,6 +24,7 @@ type CarparkRecordFullnessResponses = {
   "404": ApiError;
   "409": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
 };
 
 /**

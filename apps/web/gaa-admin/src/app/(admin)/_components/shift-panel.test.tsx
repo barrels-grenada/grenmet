@@ -13,6 +13,8 @@ vi.mock("./shift-loaders", () => ({
   loadShiftRecords: mocks.records,
 }));
 
+vi.mock("./sent-actions", () => ({ recordSent: vi.fn() }));
+
 import { ShiftPanel } from "./shift-panel";
 
 const EVENING = /^Evening shift, 14:00 to 22:30$/u;
@@ -56,6 +58,7 @@ const RECORDS: ShiftRecords = {
     ],
     ok: true,
   },
+  reports: { message: "Your account cannot read which were sent.", ok: false },
   tafs: { message: "Your account cannot read the TAFs.", ok: false },
 };
 
@@ -120,4 +123,41 @@ it("says which records it could not read, and calls nothing late", async () => {
   expect(screen.getByText(USUAL_HOURS)).toBeTruthy();
   expect(screen.getAllByText("Cannot tell").length).toBeGreaterThan(0);
   expect(screen.queryByText("Late")).toBeNull();
+});
+
+it("shows which reports were sent, and offers to record one", async () => {
+  mocks.records.mockResolvedValue({
+    ...RECORDS,
+    reports: {
+      data: {
+        can_record: true,
+        found: [
+          {
+            for_at: "2026-12-24T19:00:00Z",
+            found_at: "2026-12-24T19:06:00Z",
+            kind: "METAR",
+            received_at: "2026-12-24T19:04:00Z",
+            text: "METAR TGPY 241900Z",
+            unreadable: null,
+          },
+        ],
+        metar_answered: [
+          { first: "2026-12-24T19:26:00Z", last: "2026-12-24T19:26:00Z" },
+        ],
+        sent: [],
+        taf_answered: [
+          { first: "2026-12-24T00:00:00Z", last: "2026-12-24T19:26:00Z" },
+        ],
+      },
+      ok: true,
+    } satisfies ShiftRecords["reports"],
+  });
+  render(await ShiftPanel({}));
+  expect(rowsOf(EVENING)).toContain("15:00METAR 19ZArrived 15:04Sent");
+  expect(rowsOf(LEFT_OPEN)).toContain("13:00METAR 17ZNot seen outsideLate");
+  expect(rowsOf(LEFT_OPEN)).toContain("12:00TAF from 18ZNot seen outsideLate");
+  const choice = screen.getByLabelText("Report");
+  expect(within(choice).getAllByRole("option")[1]?.textContent).not.toBe(
+    "METAR 19Z"
+  );
 });

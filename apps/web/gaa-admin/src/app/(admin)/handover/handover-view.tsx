@@ -5,8 +5,9 @@ import type {
   RemovalReason,
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
+import { grenadaClock } from "@/lib/shift/clock";
 import { HEADINGS } from "@/lib/shift/handover";
-import { grenadaClock, grenadaDay } from "@/lib/shift/shift-status";
+import { grenadaDay } from "@/lib/shift/shift-status";
 
 /** Why words about a person were removed. */
 export const REASONS: Record<RemovalReason, string> = {

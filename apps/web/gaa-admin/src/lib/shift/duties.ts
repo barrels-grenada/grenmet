@@ -70,6 +70,19 @@ export const TAF_LEAD_HOURS = 2;
  */
 export const TAFS_ARE_ISSUED_HERE = false;
 
+/**
+ * How long after it is due a report may still be on its way before it counts as
+ * late: the time to send it, and the time until aviationweather.gov shows it.
+ */
+export const REPORT_GRACE_MINUTES = {
+  METAR: 20,
+  // It has no fixed time, and we look every ten minutes.
+  SPECI: 30,
+  TAF: 30,
+} as const;
+/** A report recorded as sent has to be seen there within this time. */
+export const REPORT_ARRIVES_MINUTES = 30;
+
 const HURRICANE_SEASON = { from: "06-01", to: "11-30" };
 
 const observations = (

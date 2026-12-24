@@ -44,6 +44,7 @@ vi.mock("../_components/shift-loaders", () => {
     loadShiftRecords: async () => ({
       observations: { data: [], ok: true },
       products: { data: [], ok: true },
+      reports: { message: "Not available.", ok: false },
       tafs: { message: "Not available.", ok: false },
     }),
   };

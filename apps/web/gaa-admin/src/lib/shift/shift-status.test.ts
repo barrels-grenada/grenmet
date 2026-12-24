@@ -1,6 +1,8 @@
+import type { ShiftReportsPage } from "@barrelsgd/api-client";
 import { ISSUE_TIMES } from "@barrelsgd/gms/products";
 import { describe, expect, it } from "vitest";
 import { START_HOURS } from "@/lib/aviationmet/taf";
+import { grenadaClock } from "./clock";
 import { DUTIES, FALLBACK_HOURS, TAF_LEAD_HOURS } from "./duties";
 import type {
   DutyStatus,
@@ -11,7 +13,6 @@ import type {
 import {
   daysToRead,
   dutiesOf,
-  grenadaClock,
   shiftHours,
   shiftStatus,
   shiftsAround,
@@ -24,6 +25,7 @@ const at = (local: string) => new Date(`${local}:00-04:00`);
 const NONE: ShiftRecords = {
   observations: { data: [], ok: true },
   products: { data: [], ok: true },
+  reports: { message: "no", ok: false },
   tafs: { data: [], ok: true },
 };
 
@@ -213,7 +215,12 @@ describe("shiftStatus for products", () => {
     const failed = { message: "down", ok: false as const };
     const rows = shiftStatus(
       morning,
-      { observations: failed, products: failed, tafs: failed },
+      {
+        observations: failed,
+        products: failed,
+        reports: failed,
+        tafs: failed,
+      },
       at("2026-12-24T13:59")
     );
     expect(new Set(rows.map((row) => row.state))).toEqual(
@@ -283,6 +290,36 @@ describe("shiftStatus for TAFs", () => {
 
   it("follows the TAF of the same start once they are issued here", () => {
     expect(state(NONE, true)).toBe("late");
+    // A practice draft hides neither a sending nor a late one.
+    expect(state(taf("draft"), false)).toBe("draft");
+    const outside = (found: ShiftReportsPage["found"]): ShiftRecords => ({
+      ...taf("draft"),
+      reports: {
+        data: {
+          can_record: true,
+          found,
+          metar_answered: [],
+          sent: [],
+          taf_answered: [
+            { first: "2026-12-24T00:00:00Z", last: now.toISOString() },
+          ],
+        },
+        ok: true,
+      },
+    });
+    expect(state(outside([]), false)).toBe("late");
+    // Issued in the desk here is practice too: it never left the office.
+    const practice = { ...outside([]), tafs: taf("issued").tafs };
+    expect(state(practice, false)).toBe("late");
+    const arrived = {
+      for_at: "2026-12-24T18:00:00Z",
+      found_at: "2026-12-24T16:06:00Z",
+      kind: "TAF" as const,
+      received_at: null,
+      text: "TAF TGPY",
+      unreadable: null,
+    };
+    expect(state(outside([arrived]), false)).toBe("issued");
     expect(state(taf("issued"), true)).toBe("issued");
     expect(state(taf("issued", "2026-12-24T12:00:00Z"), true)).toBe("late");
     expect(state(taf("checked"), true)).toBe("late");

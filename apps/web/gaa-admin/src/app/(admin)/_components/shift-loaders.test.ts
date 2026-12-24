@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   mine: vi.fn(),
   products: vi.fn(),
   report: vi.fn(),
+  sent: vi.fn(),
   shifts: vi.fn(),
   summary: vi.fn(),
   tafs: vi.fn(),
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@barrelsgd/api-client", () => ({
   aviationmetGetShiftRecords: mocks.summary,
+  aviationmetListSentReports: mocks.sent,
   aviationmetListWarnings: vi.fn(),
   aviationmetListTafs: mocks.tafs,
   hrListShiftCatalog: mocks.shifts,
@@ -64,6 +66,7 @@ beforeEach(() => {
     ])
   );
   mocks.tafs.mockResolvedValue(ok({ data: [] }));
+  mocks.sent.mockResolvedValue({ error: {}, response: { status: 403 } });
 });
 
 it("reads each day and keeps only what the panel compares", async () => {

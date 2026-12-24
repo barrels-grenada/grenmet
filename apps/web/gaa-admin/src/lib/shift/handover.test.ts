@@ -1,4 +1,4 @@
-import type { HandoverPublic } from "@barrelsgd/api-client";
+import type { HandoverPublic, ShiftReportsPage } from "@barrelsgd/api-client";
 import { expect, it } from "vitest";
 import { FALLBACK_HOURS } from "./duties";
 import type { HandoverSources } from "./handover";
@@ -9,6 +9,34 @@ import { shiftStatus, shiftsAround } from "./shift-status";
 const NOW = new Date("2026-12-24T17:45:00Z");
 const around = shiftsAround(NOW, FALLBACK_HOURS);
 const [morning] = around.current;
+
+const REPORT_LINE =
+  "1 of 8 METARs known to be sent. Not seen outside: 11Z, 12Z, 13Z, 14Z, 16Z. Could not be checked: 17Z. Not due long enough to tell: 18Z";
+const NO_REPORTS: ShiftReportsPage = {
+  can_record: false,
+  found: [],
+  metar_answered: [],
+  sent: [],
+  taf_answered: [],
+};
+const seen = (kind: "METAR" | "SPECI" | "TAF", for_at: string) => ({
+  for_at,
+  found_at: for_at,
+  kind,
+  received_at: null,
+  text: `${kind} TGPY`,
+  unreadable: null,
+});
+const REPORTS: ShiftReportsPage = {
+  ...NO_REPORTS,
+  found: [
+    seen("METAR", "2026-12-24T15:00:00Z"),
+    seen("SPECI", "2026-12-24T15:23:00Z"),
+  ],
+  metar_answered: [
+    { first: "2026-12-24T16:46:00Z", last: "2026-12-24T16:46:00Z" },
+  ],
+};
 
 const SOURCES: HandoverSources = {
   aerodromeWarnings: {
@@ -55,6 +83,7 @@ const SOURCES: HandoverSources = {
       ],
       ok: true,
     },
+    reports: { data: REPORTS, ok: true },
     tafs: { message: "Your account cannot read the TAFs.", ok: false },
   },
 };
@@ -87,6 +116,40 @@ const handover = (changes: Partial<HandoverPublic>): HandoverPublic => ({
   ...changes,
 });
 
+it("names the METARs that came late or that nobody could check", () => {
+  const reports: ShiftReportsPage = {
+    ...NO_REPORTS,
+    found: [
+      {
+        ...seen("METAR", "2026-12-24T11:00:00Z"),
+        received_at: "2026-12-24T12:40:00Z",
+      },
+    ],
+    metar_answered: [
+      { first: "2026-12-24T11:06:00Z", last: "2026-12-24T11:06:00Z" },
+    ],
+    sent: [
+      {
+        channel: "edis",
+        created_at: "2026-12-24T12:03:00Z",
+        created_by_name: null,
+        for_at: "2026-12-24T12:00:00Z",
+        id: "avs_1",
+        kind: "METAR",
+        replaces_id: null,
+        sent_at: "2026-12-24T12:02:00Z",
+      },
+    ],
+  };
+  const lines = linesFor({
+    ...SOURCES,
+    records: { ...SOURCES.records, reports: { data: reports, ok: true } },
+  });
+  expect(lines.find((line) => line.source === "Reports sent")?.text).toContain(
+    "2 of 8 METARs known to be sent. Arrived late: 11Z. Recorded as sent, but could not be checked: 12Z."
+  );
+});
+
 it("fills in what the records say, under the heading where it belongs", () => {
   expect(linesFor(SOURCES).map((line) => [line.heading, line.text])).toEqual([
     ["weather", "METAR TGPY 241700Z"],
@@ -96,6 +159,8 @@ it("fills in what the records say, under the heading where it belongs", () => {
     ["weather", "Morning Forecast, due 07:00: issued"],
     ["weather", "Midday Forecast, due 12:00: late, not issued"],
     ["aviation", "TAF from 18Z, due 12:00: not recorded here"],
+    ["aviation", REPORT_LINE],
+    ["aviation", "SPECI 1523Z: seen outside 11:23"],
     ["actions", "1 of 2 hourly observations done. Open: 12:00"],
   ]);
 });
@@ -119,6 +184,7 @@ it("says what it could not read instead of leaving it out", () => {
     records: {
       observations: unavailable,
       products: unavailable,
+      reports: unavailable,
       tafs: unavailable,
     },
   });
@@ -127,6 +193,7 @@ it("says what it could not read instead of leaving it out", () => {
     ["weather", "Not filled in"],
     ["weather", "Not filled in"],
     ["warnings", "Not filled in"],
+    ["aviation", "Not filled in"],
     ["aviation", "Not filled in"],
     ["actions", "Not filled in"],
   ]);

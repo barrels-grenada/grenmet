@@ -51,6 +51,7 @@ MET_SHIFT_PAGE = ReleaseSwitch(
     key="met-shift-page",
     issue=4977,
     remove_by=date(2027, 3, 19),
+    staging=True,
 )
 
 #: Every switch of this file, one a line. Remove its constant with its line.

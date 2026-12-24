@@ -2,7 +2,8 @@ import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ComponentProps } from "react";
-import { INSTRUMENT_CONTACT } from "@/lib/shift/duties";
+import { grenadaClock } from "@/lib/shift/clock";
+import { INSTRUMENT_CONTACT, TAF_LEAD_HOURS } from "@/lib/shift/duties";
 import type {
   DutyState,
   DutyStatus,
@@ -11,7 +12,6 @@ import type {
 } from "@/lib/shift/shift-status";
 import {
   daysToRead,
-  grenadaClock,
   shiftHours,
   shiftStatus,
   shiftsAround,
@@ -19,6 +19,8 @@ import {
 } from "@/lib/shift/shift-status";
 import { switchedOn } from "@/lib/switched-on";
 import { Panel } from "./panel";
+import type { SendableReport } from "./sent-form";
+import { SentForm } from "./sent-form";
 import { loadShiftCatalogue, loadShiftRecords } from "./shift-loaders";
 
 const BADGES: Record<
@@ -35,6 +37,10 @@ const BADGES: Record<
 };
 
 function labelOf(duty: DutyStatus): string {
+  if (duty.type === "report") {
+    if (duty.state === "issued") return "Sent";
+    if (duty.state === "not-started") return "Too early to tell";
+  }
   // An observation is entered and approved, not issued.
   if (duty.type === "observation" && duty.state === "issued") return "Done";
   if (duty.state === "late" && duty.draftSaved) return "Late, draft saved";
@@ -69,8 +75,11 @@ function ShiftDuties({
   shift: ShiftWindow;
 }) {
   const id = `shift-${shift.key}`;
-  const issues = duties.filter((duty) => duty.type !== "observation");
+  const issues = duties.filter(
+    (duty) => duty.type === "product" || duty.type === "taf"
+  );
   const observations = duties.filter((duty) => duty.type === "observation");
+  const reports = duties.filter((duty) => duty.type === "report");
   return (
     <section aria-labelledby={id}>
       <h3 className="text-sm font-medium" id={id}>
@@ -99,16 +108,51 @@ function ShiftDuties({
             </p>
           )}
         </div>
+        {reports.length > 0 ? (
+          <div>
+            <h4 className="text-muted-foreground text-xs">
+              METARs and SPECIs sent, as seen on aviationweather.gov or recorded
+            </h4>
+            <ul className="divide-y">
+              {reports.map((duty) => (
+                <DutyRow duty={duty} key={duty.id} />
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
     </section>
   );
 }
 
+/** What can be recorded as sent, what is late or not seen outside on top. */
+function sendable(duties: readonly DutyStatus[]): SendableReport[] {
+  const urgent = new Set<DutyState>(["late", "check"]);
+  // Two shifts overlap for a while, and both have what was sent then.
+  const once = new Map(duties.map((duty) => [duty.id, duty]));
+  return [...once.values()]
+    .filter((duty) => duty.type === "report" || duty.type === "taf")
+    .sort(
+      (a, b) =>
+        Number(urgent.has(b.state)) - Number(urgent.has(a.state)) ||
+        b.at.getTime() - a.at.getTime()
+    )
+    .map((duty) => {
+      const lead = duty.type === "taf" ? TAF_LEAD_HOURS * 3_600_000 : 0;
+      const metar = duty.title.startsWith("METAR") ? "METAR" : "SPECI";
+      return {
+        forAt: new Date(duty.at.getTime() + lead).toISOString(),
+        kind: duty.type === "taf" ? "TAF" : metar,
+        label: duty.title,
+      };
+    });
+}
+
 /** The sentences of the sources that could not be read. */
 function problems(records: ShiftRecords): string[] {
   // Without the TAF desk its refusal is normal, and the rows say so already.
-  return [records.products, records.observations].flatMap((reading) =>
-    reading.ok ? [] : [reading.message]
+  return [records.products, records.observations, records.reports].flatMap(
+    (reading) => (reading.ok ? [] : [reading.message])
   );
 }
 
@@ -169,6 +213,14 @@ export async function ShiftPanel({ className }: { className?: string }) {
             shift={shift}
           />
         ))}
+        {records.reports.ok && records.reports.data.can_record ? (
+          <SentForm
+            reports={sendable(
+              shifts.flatMap((shift) => shiftStatus(shift, records, now))
+            )}
+            sent={records.reports.data.sent}
+          />
+        ) : null}
         {current.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             No shift is at work now, by the shift hours in the roster.

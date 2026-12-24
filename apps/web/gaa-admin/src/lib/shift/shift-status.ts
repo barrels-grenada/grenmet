@@ -1,6 +1,11 @@
-import type { MissingHour, TafPublic } from "@barrelsgd/api-client";
+import type {
+  MissingHour,
+  ShiftReportsPage,
+  TafPublic,
+} from "@barrelsgd/api-client";
 import type { ProductKind } from "@barrelsgd/gms/products";
 import { productTitle } from "@barrelsgd/gms/products";
+import { GRENADA_OFFSET } from "./clock";
 import type { Duty, ProductDuty, ShiftKey } from "./duties";
 import {
   DEFAULT_GRACE_MINUTES,
@@ -10,15 +15,17 @@ import {
   TAF_LEAD_HOURS,
   TAFS_ARE_ISSUED_HERE,
 } from "./duties";
+import type { Sending } from "./sent-reports";
+import { sendingOf, specisBetween, zulu } from "./sent-reports";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-/** Grenada is UTC-4 all year (no daylight saving). */
-const GRENADA_OFFSET = 4 * HOUR;
 const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)/u;
 /** An outlook belongs to the issue time that it is at most this much before. */
 const OUTLOOK_EARLY = 2 * HOUR;
+/** A METAR goes out from a quarter of an hour before its time. */
+const METAR_EARLY = 15 * MINUTE;
 const OUTLOOK_SPACING = 6 * HOUR;
 
 /** What a source answered, or the sentence to show when it could not be read. */
@@ -61,6 +68,8 @@ export interface ShiftRecords {
     Pick<MissingHour, "hour" | "observation_state" | "status">[]
   >;
   products: Reading<ProductRecord[]>;
+  /** Which METARs, SPECIs and TAFs left the office. */
+  reports: Reading<ShiftReportsPage>;
   tafs: Reading<TafRecord[]>;
 }
 
@@ -81,25 +90,25 @@ export type DutyState =
 
 export interface DutyStatus {
   at: Date;
+  /** What a sent report still leaves to say. */
+  doubt?: Sending["doubt"];
   /** True when a draft is saved, also when the duty is late. */
   draftSaved: boolean;
+  /** Known from outside or by the word of staff, not from a desk here. */
+  fromReports: boolean;
   href: string;
   id: string;
   /** More about the state, such as how far an observation got. */
   note?: string;
   state: DutyState;
   title: string;
-  type: Duty["type"];
+  /** `report`: that the METAR or SPECI was sent, not that it was observed. */
+  type: Duty["type"] | "report";
 }
 
 /** The Grenada calendar day of a moment, "YYYY-MM-DD". */
 export function grenadaDay(at: Date): string {
   return new Date(at.getTime() - GRENADA_OFFSET).toISOString().slice(0, 10);
-}
-
-/** "HH:MM" in Grenada. */
-export function grenadaClock(at: Date): string {
-  return new Date(at.getTime() - GRENADA_OFFSET).toISOString().slice(11, 16);
 }
 
 function moment(day: string, clock: string): Date {
@@ -177,7 +186,9 @@ export function dutiesOf(
 }
 
 interface Found {
+  doubt?: Sending["doubt"];
   draftSaved?: boolean;
+  fromReports?: boolean;
   note?: string;
   state: DutyState;
 }
@@ -259,7 +270,8 @@ function find(
   duty: Duty,
   at: Date,
   records: ShiftRecords,
-  tafsIssuedHere: boolean
+  tafsIssuedHere: boolean,
+  now: Date
 ): Found | null {
   if (duty.type === "observation") {
     return records.observations.ok
@@ -272,10 +284,24 @@ function find(
       : { state: "unknown" };
   }
   const found = records.tafs.ok ? findTaf(at, records.tafs.data) : null;
-  if (!tafsIssuedHere && (found === null || found === NOTHING)) {
-    return { state: "elsewhere" };
-  }
-  return found ?? { state: "unknown" };
+  if (tafsIssuedHere) return found ?? { state: "unknown" };
+  return findSentTaf(at, records.reports, found, now);
+}
+
+/** A TAF of the other system. One in the desk here is practice and hides no answer. */
+function findSentTaf(
+  at: Date,
+  reports: ShiftRecords["reports"],
+  desk: Found | null,
+  now: Date
+): Found {
+  const practice = desk && desk.state !== "not-started" ? desk : null;
+  if (!reports.ok) return practice ?? { state: "elsewhere" };
+  const from = new Date(at.getTime() + TAF_LEAD_HOURS * HOUR);
+  const sent = sendingOf("TAF", from, at, reports.data, now);
+  if (sent.state === "unknown") return practice ?? { state: "elsewhere" };
+  if (sent.state === "not-started" && practice) return practice;
+  return { ...sent, fromReports: true };
 }
 
 function describe(duty: Duty, at: Date): { href: string; title: string } {
@@ -308,12 +334,16 @@ export function shiftStatus(
     tafsIssuedHere = TAFS_ARE_ISSUED_HERE,
   }: { duties?: readonly Duty[]; tafsIssuedHere?: boolean } = {}
 ): DutyStatus[] {
-  return dutiesOf(shift, duties).flatMap(({ at, duty }) => {
-    const found = find(duty, at, records, tafsIssuedHere);
+  const owed = dutiesOf(shift, duties);
+  const statuses = owed.flatMap(({ at, duty }): DutyStatus[] => {
+    const found = find(duty, at, records, tafsIssuedHere, now);
     if (!found) return [];
     const lateFrom =
       at.getTime() + (duty.graceMinutes ?? DEFAULT_GRACE_MINUTES) * MINUTE;
-    const open = found.state === "not-started" || found.state === "draft";
+    // Whether a TAF of another system is late was settled with its own time.
+    const settled = duty.type === "taf" && !tafsIssuedHere;
+    const open =
+      !settled && (found.state === "not-started" || found.state === "draft");
     // The API already gives the hours of the register their own grace.
     const late =
       open &&
@@ -323,7 +353,9 @@ export function shiftStatus(
       {
         ...describe(duty, at),
         at,
+        doubt: found.doubt,
         draftSaved: found.draftSaved ?? false,
+        fromReports: found.fromReports ?? false,
         id: `${duty.type}-${duty.type === "product" ? duty.kind : ""}-${at.toISOString()}`,
         note: found.note,
         state: late ? "late" : found.state,
@@ -331,6 +363,39 @@ export function shiftStatus(
       },
     ];
   });
+  return [...statuses, ...reportsOf(shift, owed, records.reports, now)];
+}
+
+/** The METARs of the shift that are due or nearly, and its SPECIs: were they sent? */
+function reportsOf(
+  shift: ShiftWindow,
+  owed: readonly { at: Date; duty: Duty }[],
+  reports: ShiftRecords["reports"],
+  now: Date
+): DutyStatus[] {
+  if (!reports.ok) return [];
+  const row = (kind: "METAR" | "SPECI", at: Date): DutyStatus => ({
+    ...sendingOf(kind, at, at, reports.data, now),
+    at,
+    draftSaved: false,
+    fromReports: true,
+    href: "/wxproducts/hourly",
+    id: `report-${kind}-${at.toISOString()}`,
+    title: `${kind} ${zulu(at)}`,
+    type: "report",
+  });
+  return [
+    ...owed
+      .filter(
+        ({ at, duty }) =>
+          duty.type === "observation" &&
+          at.getTime() - METAR_EARLY <= now.getTime()
+      )
+      .map(({ at }) => row("METAR", at)),
+    ...specisBetween(reports.data, shift.start, shift.end).map((at) =>
+      row("SPECI", at)
+    ),
+  ].sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
 const STILL_OPEN = new Set<DutyState>([

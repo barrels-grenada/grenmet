@@ -4,6 +4,7 @@ import type { HandoverPage, WarningPublic } from "@barrelsgd/api-client";
 import {
   aviationmetGetShiftRecords,
   aviationmetListHandovers,
+  aviationmetListSentReports,
   aviationmetListTafs,
   aviationmetListWarnings,
   hrListShiftCatalog,
@@ -237,6 +238,21 @@ export function loadHandovers(page = 1): Promise<Reading<HandoverPage>> {
   );
 }
 
+/** Which METARs, SPECIs and TAFs of the last two days left the office. */
+export const loadSentReports = cache(
+  (): Promise<ShiftRecords["reports"]> =>
+    readMet(
+      "which reports were sent",
+      async (organisationId) =>
+        aviationmetListSentReports({
+          client: await signedInClient(),
+          headers: { "X-Barrels-Organisation": organisationId },
+          throwOnError: false,
+        }),
+      (found) => found
+    )
+);
+
 async function loadObservations(
   day: string
 ): Promise<ShiftRecords["observations"]> {
@@ -256,7 +272,7 @@ export async function loadShiftRecords(days: {
   // A day outside the answer would read as "nothing done".
   const found =
     summary && covers(days.grenada) && covers(days.utc) ? summary : null;
-  const [products, tafs, observations] = await Promise.all([
+  const [products, tafs, observations, reports] = await Promise.all([
     found?.products
       ? ok(
           found.products.map((product) => ({
@@ -273,6 +289,7 @@ export async function loadShiftRecords(days: {
     found?.hours
       ? ok(found.hours)
       : Promise.all(days.utc.map(loadObservations)).then(together),
+    loadSentReports(),
   ]);
-  return { observations, products, tafs };
+  return { observations, products, reports, tafs };
 }

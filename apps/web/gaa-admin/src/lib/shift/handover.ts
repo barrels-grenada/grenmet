@@ -5,7 +5,9 @@ import type {
   HandoverPublic,
   WarningPublic,
 } from "@barrelsgd/api-client";
+import { grenadaClock } from "./clock";
 import { SHIFTS } from "./duties";
+import { zulu } from "./sent-reports";
 import type {
   DutyState,
   DutyStatus,
@@ -13,7 +15,7 @@ import type {
   ShiftRecords,
   ShiftWindow,
 } from "./shift-status";
-import { grenadaClock, stillOpen } from "./shift-status";
+import { stillOpen } from "./shift-status";
 
 /**
  * What a shift handover says, and what the system fills in. A line states what
@@ -101,6 +103,12 @@ const STATES: Record<DutyState, string> = {
 };
 
 function stateOf(duty: DutyStatus): string {
+  // Known from outside, or by the word of who sent it: the note says which.
+  if (duty.note && (duty.type === "taf" || duty.type === "report")) {
+    return duty.state === "late"
+      ? "late, not seen outside"
+      : duty.note.charAt(0).toLowerCase() + duty.note.slice(1);
+  }
   if (duty.state === "late" && duty.draftSaved) return "late, draft saved";
   return STATES[duty.state];
 }
@@ -110,12 +118,56 @@ function dutyLine(
   duty: DutyStatus,
   at: string
 ): HandoverLine {
+  const desk = duty.type === "taf" ? "TAF desk" : "Forecasts";
   return {
     as_of: at,
     heading,
-    source: duty.type === "taf" ? "TAF desk" : "Forecasts",
+    source: duty.fromReports ? "Reports sent" : desk,
     text: `${duty.title}, due ${grenadaClock(duty.at)}: ${stateOf(duty)}`,
   };
+}
+
+/** One line for the METARs of the shift, and one for each SPECI. */
+function reportLines(
+  duties: readonly DutyStatus[],
+  at: string
+): HandoverLine[] {
+  const line = (text: string): HandoverLine => ({
+    as_of: at,
+    heading: "aviation",
+    source: "Reports sent",
+    text,
+  });
+  const reports = duties.filter((duty) => duty.type === "report");
+  const isSpeci = (duty: DutyStatus) => duty.title.startsWith("SPECI");
+  const metars = reports.filter((duty) => !isSpeci(duty));
+  const list = (state: DutyState) =>
+    metars
+      .filter((duty) => duty.state === state)
+      .map(({ at: hour }) => zulu(hour));
+  const doubtful = (doubt: DutyStatus["doubt"]) =>
+    metars
+      .filter((duty) => duty.doubt === doubt)
+      .map(({ at: hour }) => zulu(hour));
+  const parts = (
+    [
+      ["Arrived late", doubtful("arrived-late")],
+      ["Recorded as sent, but could not be checked", doubtful("unchecked")],
+      ["Not seen outside", list("late")],
+      ["Recorded as sent, but not seen outside", list("check")],
+      ["Could not be checked", list("unknown")],
+      ["Not due long enough to tell", list("not-started")],
+    ] as const
+  ).flatMap(([what, hours]) =>
+    hours.length > 0 ? [`${what}: ${hours.join(", ")}`] : []
+  );
+  const sent = `${list("issued").length} of ${metars.length} METARs known to be sent`;
+  return [
+    ...(metars.length > 0 ? [line([sent, ...parts].join(". "))] : []),
+    ...reports
+      .filter(isSpeci)
+      .map((duty) => line(`${duty.title}: ${stateOf(duty)}`)),
+  ];
 }
 
 /** One line for the hours of the register: a list of eight says less. */
@@ -151,6 +203,7 @@ function unread(sources: HandoverSources): HandoverLine[] {
     ["weather", sources.metar],
     ["warnings", sources.alerts],
     ["aviation", sources.aerodromeWarnings],
+    ["aviation", sources.records.reports],
     ["actions", sources.records.observations],
   ];
   return readings.flatMap(([heading, reading]) =>
@@ -215,7 +268,8 @@ export function handoverLines(
   }
   for (const duty of duties) {
     // An unreadable source has one line of its own below.
-    if (duty.type === "observation" || duty.state === "unknown") continue;
+    if (duty.type === "observation" || duty.type === "report") continue;
+    if (duty.state === "unknown") continue;
     lines.push(dutyLine(headingOf(duty), duty, at));
   }
   // While TAFs are issued elsewhere, a refusal is normal and each TAF says so.
@@ -226,7 +280,11 @@ export function handoverLines(
       text: "The TAFs could not be read.",
     });
   }
-  lines.push(...observationLine(duties, at), ...unread(sources));
+  lines.push(
+    ...reportLines(duties, at),
+    ...observationLine(duties, at),
+    ...unread(sources)
+  );
   return lines.map((line) => ({
     ...line,
     text: line.text.slice(0, MAX_TEXT),

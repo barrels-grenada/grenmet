@@ -3,6 +3,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
+import { grenadaClock } from "@/lib/shift/clock";
 import { INSTRUMENT_CONTACT } from "@/lib/shift/duties";
 import {
   carriedItems,
@@ -10,11 +11,7 @@ import {
   shiftsToHandOver,
 } from "@/lib/shift/handover";
 import type { ShiftWindow } from "@/lib/shift/shift-status";
-import {
-  grenadaClock,
-  shiftHours,
-  shiftsAround,
-} from "@/lib/shift/shift-status";
+import { shiftHours, shiftsAround } from "@/lib/shift/shift-status";
 import { switchedOn } from "@/lib/switched-on";
 import { Panel, PanelEmpty, PanelUnavailable } from "../_components/panel";
 import {

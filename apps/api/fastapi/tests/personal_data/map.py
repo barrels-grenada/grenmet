@@ -94,6 +94,9 @@ PERSON: dict[str, tuple[str, ...]] = {
     "events.reports": ("subject_type", "subject_id", "reason"),
     "events.suggestions": ("title", "parish", "notes"),
     "events.orders": ("buyer_name", "buyer_phone"),
+    "requests.request": ("name", "email", "sender_hash", "phone", "details"),
+    "requests.request_event": ("text",),
+    "requests.found_item": ("description", "handed_over_to", "disposal_note"),
     "rewards.leaderboard_opt_in": ("display_alias",),
     "hr.user_profile": (
         "phone",
@@ -107,6 +110,7 @@ PERSON: dict[str, tuple[str, ...]] = {
     "hr.user_address": ("line_1", "line_2", "city", "parish", "postal_code"),
     "hr.saved_signature": ("image",),
     "hr.signed_document": ("signer_name", "snapshot", "pdf"),
+    "hr.read_sign_receipt": ("signer_name",),
     "hr.leave_request": (
         "reason",
         "contact_phone",
@@ -129,6 +133,13 @@ PERSON: dict[str, tuple[str, ...]] = {
         "original_filename",
         "issuing_authority",
         "reference_number",
+    ),
+    "passes.access_pass": ("applicant_name", "company", "phone", "note", "reason"),
+    "inspections.inspection": (
+        "signature_name",
+        "subject_kind",
+        "subject_reference",
+        "subject_name",
     ),
 }
 
@@ -180,6 +191,10 @@ ORGANISATION = frozenset(
         "events.ticket_tiers",
         "events.till_sessions",
         "flags.feature_flag",
+        "fleet.defect",
+        "fleet.vehicle",
+        "fleet.vehicle_check",
+        "fleet.vehicle_event",
         "hr.absentee_report",
         "hr.approval_action_log",
         "hr.attendance_correction",
@@ -199,6 +214,8 @@ ORGANISATION = frozenset(
         "hr.pay_line",
         "hr.payslip",
         "hr.public_holiday",
+        "hr.read_sign_document",
+        "hr.read_sign_version",
         "hr.roster_assignment",
         "hr.roster_import_job",
         "hr.roster_import_row",
@@ -211,6 +228,7 @@ ORGANISATION = frozenset(
         "hr.tax_table",
         "hr.timesheet_entry",
         "hr.training_record",
+        "hr.training_requirement",
         "hr.workflow_step_instance",
         "hr.workflow_template",
         "incidents.attachment",
@@ -220,15 +238,23 @@ ORGANISATION = frozenset(
         "incidents.note",
         "incidents.resource",
         "incidents.timeline_entry",
+        "inspections.answer",
+        "inspections.correction",
+        "inspections.finding",
+        "inspections.plan",
+        "inspections.template",
         "model_guidance_access_request",
         "notification_setting",
         "notification_snooze",
         "opslog.category",
+        "opslog.daily_report_version",
         "opslog.entry",
         "opslog.entry_attachment",
         "opslog.entry_comment",
+        "opslog.follow_up_period",
         "opslog.handover",
         "opslog.log",
+        "opslog.project",
         "opspicture.item",
         "org.api_key",
         "org.organisation",
@@ -247,15 +273,41 @@ ORGANISATION = frozenset(
         "rewards.review_flag",
         "rewards.trail",
         "rewards.venue",
+        "stores.budget_request",
+        "stores.budget_request_decision",
         "stores.item",
         "stores.requisition",
         "stores.stock_movement",
         "stores.store_location",
+        "tenancies.document",
+        "tenancies.template",
+        "tenancies.tenancy",
+        "tenancies.unit",
         "webhooks.endpoint",
+        "workorders.asset",
+        "workorders.line",
+        "workorders.order_event",
+        "workorders.template",
+        "workorders.work_order",
     }
 )
 
-OTHER_PEOPLE = frozenset({"incidents.party"})
+OTHER_PEOPLE = frozenset(
+    {
+        # The name of a contractor who holds a key; staff hold it by account id.
+        "fleet.key",
+        "fleet.key_event",
+        "incidents.party",
+        # The visitor, the host and the escort, typed at the desk.
+        "passes.visitor_pass",
+        # The names of the officer and of the company's representative who were there.
+        "tenancies.handover",
+        # The person of a tenant company who got a key or a card.
+        "tenancies.issued_item",
+        # The contact persons of a tenant company.
+        "tenancies.tenant",
+    }
+)
 
 ACCOUNT_ID_ONLY = frozenset(
     {
@@ -313,6 +365,15 @@ FIXED_CHOICE: dict[str, str] = {
     "organisation's record",
     "org.contact.email_variant_hash": "keyed hash of the contact's address; the contact "
     "is the organisation's record",
+    "inspections.inspection.subject_kind": "a kind of subject from a list",
+    "inspections.inspection.subject_reference": "what was inspected, which may be a "
+    "person's work (a staff number): the organisation's record of that work, not of who "
+    "signed, and read with inspections.persons.read",
+    "inspections.inspection.subject_name": "what was inspected, which may be a person's "
+    "work (their name): the organisation's record of that work, not of who signed, and "
+    "read with inspections.persons.read",
+    "requests.request.sender_hash": "keyed hash of the sender's address, cleared with it "
+    "(tests/requests/test_privacy.py)",
     "email_suppression.email_hash": "keyed hash of a suppressed address (UNDECIDED with "
     "`email_suppression.email`)",
 }
@@ -460,6 +521,26 @@ NOT_PERSONAL: dict[str, tuple[str, ...]] = {
         "payment_method",
         "idempotency_key",
     ),
+    "requests.request": (
+        "id",
+        "reference",
+        "site_key",
+        "kind",
+        "state",
+        "airport",
+        "team",
+    ),
+    "requests.request_event": ("action",),
+    "requests.found_item": (
+        "id",
+        "reference",
+        "category",
+        "found_on",
+        "place_found",
+        "airport",
+        "storage_place",
+        "state",
+    ),
     "rewards.leaderboard_opt_in": ("scope_kind", "scope_id"),
     "hr.signed_document": ("entity_type", "sha256"),
     "hr.leave_request": (
@@ -487,5 +568,21 @@ NOT_PERSONAL: dict[str, tuple[str, ...]] = {
         "issued_date",
         "expiry_date",
         "entity_type",
+    ),
+    "passes.access_pass": (
+        "action",
+        "level_code",
+        "level",
+        "conditions_version",
+        "status",
+        "number",
+        "valid_from",
+        "valid_to",
+    ),
+    "inspections.inspection": (
+        "id",
+        "client_key",
+        "status",
+        "location",
     ),
 }

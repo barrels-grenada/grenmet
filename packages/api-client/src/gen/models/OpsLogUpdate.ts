@@ -14,5 +14,9 @@ export type OpsLogUpdate = {
   edit_rule?: OpsLogEditRule | null;
   edit_window_minutes?: number | null;
   automatic_entries?: boolean | null;
+  /**
+   * @description ICAO location indicator; null clears it.
+   */
+  airport?: string | null;
   archived?: boolean | null;
 };

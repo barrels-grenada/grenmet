@@ -17,6 +17,7 @@ PHONE_APPS = (
     "salesbus",
     "shopkeeper",
     "janitor",
+    "bus",
     "ticketing",
 )
 CODE = "424242"

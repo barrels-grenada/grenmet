@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CircleCheckBig,
   ClipboardList,
+  FilePenLine,
   FileText,
   GraduationCap,
   House,
@@ -33,6 +34,13 @@ const PAYROLL_KEYS = [
   "hr.payroll.read.department",
   "hr.payroll.rates.manage",
   "hr.payroll.tables.confirm",
+].join(ANY);
+
+const READ_SIGN_KEYS = [
+  "hr.read_sign.read",
+  "hr.read_sign.publish",
+  "hr.read_sign.withdraw",
+  "hr.read_sign.remind",
 ].join(ANY);
 
 export interface HrNavigationInput {
@@ -113,6 +121,18 @@ export function hrNavigation({
           url: `${base}/me/documents`,
           icon: <FileText />,
         },
+        {
+          id: "my-training",
+          title: "My training",
+          url: `${base}/me/training`,
+          icon: <GraduationCap />,
+        },
+        {
+          id: "my-read-and-sign",
+          title: "Read and sign",
+          url: `${base}/me/read-and-sign`,
+          icon: <FilePenLine />,
+        },
       ],
     },
     {
@@ -145,6 +165,13 @@ export function hrNavigation({
           title: "Training",
           url: `${base}/training`,
           icon: <GraduationCap />,
+        },
+        {
+          id: "read-and-sign",
+          title: "Documents to sign",
+          url: `${base}/read-and-sign`,
+          icon: <FilePenLine />,
+          requires: READ_SIGN_KEYS,
         },
         {
           id: "reports",

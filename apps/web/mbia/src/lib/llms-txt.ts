@@ -48,6 +48,12 @@ const FIXED_PAGES = [
     description:
       "Phone, email and office locations at MBIA and Lauriston Airport.",
   },
+  {
+    path: "/requests",
+    title: "Requests",
+    description:
+      "Send the airport a request online, or look up the state of one you sent.",
+  },
 ] as const;
 
 export function buildLlmsText(

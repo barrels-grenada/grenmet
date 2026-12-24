@@ -56,9 +56,15 @@ from src.hr.documents.models import EmployeeDocument
 from src.hr.leave.models import LeaveRequest
 from src.hr.models import Gender, UserAddress, UserProfile
 from src.hr.parking.models import ParkingPermit
+from src.hr.read_sign.models import (
+    ReadSignDocument,
+    ReadSignReceipt,
+    ReadSignVersion,
+)
 from src.hr.signatures.models import SavedSignature, SignedDocument
 from src.hr.workflow.models import WorkflowInstance, WorkflowTemplate
 from src.idempotency import IdempotencyKey
+from src.inspections.models import Inspection, Template, TemplateVersion
 from src.notifications import notices, outbox_handlers
 from src.notifications.models import EmailSuppression, Notification, OutboundEmail
 from src.organisations.models import (
@@ -69,13 +75,15 @@ from src.organisations.models import (
     new_membership_id,
 )
 from src.outbox import Outbox
+from src.passes.models import AccessPass
+from src.requests.models import FoundItem, RequestEvent, SenderRequest
 from src.rewards_social.models import LeaderboardOptIn
 from src.staff.models import EmploymentRecord
 from src.stores import notifications as stores_notifications
 from src.stores.models import Requisition
 from src.subscriptions.models import ListSubscription
 from src.utils.datetime import utc_now
-from src.utils.email_hash import hash_email
+from src.utils.email_hash import hash_email, hash_email_variant
 from tests.factories import make_department, make_user
 
 PICTURE = bytes(range(16)) * 4
@@ -234,6 +242,54 @@ async def _notices_of_others(
                 body=body,
             )
         )
+
+
+async def _airport_records(
+    session: AsyncSession, m: Marker, user_id: uuid.UUID, org_id: str
+) -> None:
+    """A request for an airport pass, and an inspection the person signed."""
+    now = utc_now()
+    template = Template(organisation_id=org_id, name="Apron walk", created_by=user_id)
+    session.add_all(
+        [
+            template,
+            AccessPass(
+                organisation_id=org_id,
+                applicant_id=user_id,
+                applicant_name=m.text("passes.access_pass.applicant_name"),
+                company=m.text("passes.access_pass.company"),
+                phone=m.phone("passes.access_pass.phone"),
+                note=m.text("passes.access_pass.note"),
+                reason=m.text("passes.access_pass.reason"),
+                action="new",
+                level_code="green",
+                level="Green",
+                agreed_at=now,
+            ),
+        ]
+    )
+    await session.flush()
+    version = TemplateVersion(
+        organisation_id=org_id, template_id=template.id, number=1, sections=[]
+    )
+    session.add(version)
+    await session.flush()
+    session.add(
+        Inspection(
+            organisation_id=org_id,
+            client_key=uuid.uuid4().hex,
+            template_id=template.id,
+            template_version_id=version.id,
+            status="finished",
+            started_by=user_id,
+            began_at=now,
+            finished_by=user_id,
+            finished_at=now,
+            ended_at=now,
+            signature_name=m.text("inspections.inspection.signature_name"),
+        )
+    )
+    await session.flush()
 
 
 async def seed_person(session: AsyncSession) -> Person:
@@ -541,6 +597,46 @@ async def seed_person(session: AsyncSession) -> Person:
             message=m.text("contact_message.message"),
         )
     )
+    # A request sent on the public form from the account's address, and the found item
+    # that was handed over for it.
+    request = SenderRequest(
+        organisation_id=org_id,
+        site_key="gms",
+        request_key=uuid.uuid4(),
+        kind="lost_property",
+        name=m.text("requests.request.name", limit=120),
+        email=m.note("requests.request.email", email),
+        sender_hash=hash_email_variant(email),
+        phone=m.phone("requests.request.phone"),
+        details={"description": m.text("requests.request.details")},
+        promised_days=180,
+    )
+    session.add(request)
+    await session.flush()
+    session.add_all(
+        [
+            RequestEvent(
+                request_id=request.id,
+                organisation_id=org_id,
+                action="note",
+                text=m.text("requests.request_event.text"),
+            ),
+            FoundItem(
+                organisation_id=org_id,
+                category="bag",
+                description=m.text("requests.found_item.description", limit=500),
+                found_on=date(2026, 1, 2),
+                place_found="Gate 2",
+                storage_place="Shelf 4",
+                state="handed_over",
+                request_id=request.id,
+                recorded_by=user_id,
+                handed_over_to=m.text("requests.found_item.handed_over_to", limit=120),
+                disposal_note=m.text("requests.found_item.disposal_note", limit=500),
+                released_at=now,
+            ),
+        ]
+    )
     session.add(
         ContactDataRequest(
             site="gms",
@@ -766,6 +862,42 @@ async def seed_person(session: AsyncSession) -> Person:
             pdf=m.note("hr.signed_document.pdf", mark).encode(),
         )
     )
+    # Read and sign: the employer's own file, confirmed by the person by name.
+    file = EmployeeDocument(
+        organisation_id=department.organisation_id,
+        title="Safety rules",
+        object_key=uuid.uuid4().hex,
+        original_filename="rules.pdf",
+        content_type="application/pdf",
+        size_bytes=1,
+    )
+    paper = ReadSignDocument(
+        organisation_id=department.organisation_id,
+        title="Safety rules",
+        created_by=user_id,
+    )
+    session.add_all([file, paper])
+    await session.flush()
+    version = ReadSignVersion(
+        document_id=paper.id,
+        number=1,
+        employee_document_id=file.id,
+        file_sha256="0" * 64,
+        due_on=date(2019, 6, 1),
+        everyone=True,
+        published_by=user_id,
+    )
+    session.add(version)
+    await session.flush()
+    session.add(
+        ReadSignReceipt(
+            version_id=version.id,
+            user_id=user_id,
+            confirmed_at=utc_now(),
+            signer_name=m.text("hr.read_sign_receipt.signer_name", limit=255),
+            department_id=department.id,
+        )
+    )
     session.add(
         AccessReview(
             assignment_id=uuid.uuid4(),
@@ -778,6 +910,7 @@ async def seed_person(session: AsyncSession) -> Person:
     )
     await session.flush()
     await _notices_of_others(session, m, user, department.id)
+    await _airport_records(session, m, user_id, org_id)
 
     # Audit rows that copy a value of the person.
     audit_rows = [

@@ -18,6 +18,7 @@ from alembic import command
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import Permission, Role, User
 from src.main import app
+from src.transport.dependencies import get_bus_user
 from src.transport.router import get_session
 from src.transport.timetable import service
 
@@ -91,6 +92,7 @@ async def api(
     def client(*keys: str) -> httpx.AsyncClient:
         user = _user(*keys)
         app.dependency_overrides[get_browser_or_token_user] = lambda: user
+        app.dependency_overrides[get_bus_user] = lambda: user
         return httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         )
@@ -100,6 +102,7 @@ async def api(
     finally:
         app.dependency_overrides.pop(get_session, None)
         app.dependency_overrides.pop(get_browser_or_token_user, None)
+        app.dependency_overrides.pop(get_bus_user, None)
         await engine.dispose()
 
 

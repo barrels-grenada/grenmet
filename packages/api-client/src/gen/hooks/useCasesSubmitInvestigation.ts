@@ -12,11 +12,13 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesSubmitInvestigation } from "../clients/casesSubmitInvestigation.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
+import type { CaseDecisionVersion } from "../models/CaseDecisionVersion.js";
 import type { InvestigationPublic } from "../models/InvestigationPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CasesSubmitInvestigationOptions = {
-  body?: never;
+  body?: CaseDecisionVersion;
   path: {
     case_id: string;
     programme: string;
@@ -48,17 +50,18 @@ export function casesSubmitInvestigationMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesSubmitInvestigationOptions,
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, headers }) => {
+    mutationFn: async ({ path, body, headers }) => {
       return casesSubmitInvestigation({
         ...config,
         path,
+        body,
         headers,
         throwOnError: true,
       }).unwrap();
@@ -80,7 +83,7 @@ export function useCasesSubmitInvestigation<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesSubmitInvestigationOptions,
@@ -114,7 +117,7 @@ export function useCasesSubmitInvestigation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesSubmitInvestigationOptions,
@@ -128,7 +131,7 @@ export function useCasesSubmitInvestigation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesSubmitInvestigationOptions,
@@ -147,7 +150,7 @@ export function useCasesSubmitInvestigation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesSubmitInvestigationOptions,

@@ -1112,7 +1112,7 @@ test("no tag is written until every image has passed its checks", () => {
 const SCRIPT = fileURLToPath(new URL("./promote-images.mjs", import.meta.url));
 const slug = (reference) => reference.replaceAll(/[/:]/gu, "_");
 const STAND_IN = `#!${process.execPath}
-const { existsSync, readFileSync, writeFileSync } = require("node:fs");
+const { appendFileSync, existsSync, readFileSync, writeFileSync } = require("node:fs");
 const { basename, dirname, join } = require("node:path");
 const args = process.argv.slice(2);
 const has = (text) => args.some((arg) => arg.includes(text));
@@ -1131,6 +1131,7 @@ const tools = {
   },
   docker() {
     if (args[2] === "create") {
+      appendFileSync(tagFile("started-by"), process.ppid + "\\n");
       if (REFUSE && has(REFUSE)) {
         console.error("registry said no");
         process.exit(1);
@@ -1190,7 +1191,12 @@ function command(args, { env = {}, images = repos, tagged } = {}) {
           value
         );
   };
-  return { run, assertTagged };
+  // One process per image: retagged in the command itself, they would go one by one.
+  const assertParallel = () => {
+    const parents = readFileSync(join(dir, "started-by"), "utf8").trim();
+    assert.equal(new Set(parents.split("\n")).size, images.length);
+  };
+  return { run, assertParallel, assertTagged };
 }
 
 for (const { args, tagged, writes, env } of [
@@ -1213,9 +1219,13 @@ for (const { args, tagged, writes, env } of [
   },
 ])
   test(`the ${args.join(" ")} command has written every tag when it ends`, () => {
-    const { run, assertTagged } = command(args, { env, tagged });
+    const { run, assertParallel, assertTagged } = command(args, {
+      env,
+      tagged,
+    });
     run();
     assertTagged(...writes);
+    assertParallel();
   });
 
 const NAMES_IMAGE = /Retagging ghcr\.io\/o\/r3@sha256:4+ failed \(exit 1\)/u;

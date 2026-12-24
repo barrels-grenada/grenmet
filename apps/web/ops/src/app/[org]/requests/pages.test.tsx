@@ -1,3 +1,4 @@
+import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,12 +25,15 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/requests/load", () => ({ ...loads, REQUESTS_ON_PAGE: 25 }));
 
 import { ReportFrame } from "@/components/report-frame";
+import type { Choices } from "@/lib/requests/load";
 import RequestPage from "./[id]/page";
 import RequestsPage from "./page";
 
 const JANE = /REQ-7K4Q-X9MD-3HTP, Jane Reader/u;
 const REMOVED = /contact details and answers were removed/u;
 const NOT_ON = /or public requests is not switched on/u;
+const PHONE = /Say how to answer, for example with a phone number/u;
+const NOTHING_MAILED = /so nothing is mailed and this text is not kept/u;
 const FILTERED = /No request here is "Done" with this filter/u;
 
 /** `ReportFrame` is async, which the test renderer cannot wait for. */
@@ -51,8 +55,13 @@ const list = (asked: Record<string, string> = {}) =>
       searchParams: Promise.resolve(asked),
     })
   );
-const one = () =>
-  show(RequestPage({ params: Promise.resolve({ org, id: summary().id }) }));
+const nobody: Choices = { people: [], teams: [] };
+function one(request: SenderRequestDetail, choices = nobody) {
+  loads.loadRequest.mockResolvedValue(ok({ choices, request }));
+  return show(
+    RequestPage({ params: Promise.resolve({ org, id: request.id }) })
+  );
+}
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
@@ -111,27 +120,24 @@ describe("the inbox", () => {
 
 describe("one request", () => {
   it("shows the answers, the sender and what became of each mail", async () => {
-    loads.loadRequest.mockResolvedValue(
-      ok(
-        detail({
-          assignee_user_id: OFFICER,
-          assignee_name: "Ada Example",
-          team: "Terminal desk",
-          history: [
-            line(),
-            line({
-              action: "waiting",
-              actor_user_id: OFFICER,
-              actor_name: "Ada Example",
-              text: "What colour is the tag?",
-              sent_to_sender: true,
-              mail: "not_sent",
-            }),
-          ],
-        })
-      )
+    await one(
+      detail({
+        assignee_user_id: OFFICER,
+        assignee_name: "Ada Example",
+        team: "Terminal desk",
+        history: [
+          line(),
+          line({
+            action: "waiting",
+            actor_user_id: OFFICER,
+            actor_name: "Ada Example",
+            text: "What colour is the tag?",
+            sent_to_sender: true,
+            mail: "not_sent",
+          }),
+        ],
+      })
     );
-    await one();
     expect(
       screen.getByRole("heading", { level: 1, name: "Lost property" })
     ).toBeVisible();
@@ -147,18 +153,98 @@ describe("one request", () => {
   });
 
   it("says that the contact details were removed instead of showing gaps", async () => {
-    loads.loadRequest.mockResolvedValue(
-      ok(
-        detail({
-          contact_removed_at: "2026-12-24T02:30:00Z",
-          sender_name: null,
-          sender_email: null,
-          details: null,
-        })
-      )
+    await one(
+      detail({
+        contact_removed_at: "2026-12-24T02:30:00Z",
+        sender_name: null,
+        sender_email: null,
+        details: null,
+      })
     );
-    await one();
     expect(screen.getByText(REMOVED)).toBeVisible();
     expect(screen.queryByText("Sender")).toBeNull();
+  });
+});
+
+describe("what to do now", () => {
+  const button = (name: string) => screen.queryByRole("button", { name });
+  const EVERY_OPEN = [
+    "start",
+    "wait",
+    "assign",
+    "note",
+    "complete",
+    "decline",
+  ] as const;
+
+  it("offers only the steps FastAPI names", async () => {
+    await one(detail({ steps: ["note"] }));
+    expect(button("Save the note")).toBeInTheDocument();
+    for (const name of ["Take it", "Mail the question", "Save"]) {
+      expect(button(name)).toBeNull();
+    }
+    cleanup();
+    await one(detail());
+    expect(screen.getByText("You can read this request only.")).toBeVisible();
+  });
+
+  it("offers to take it, and to start only once it is one's own", async () => {
+    await one(detail({ steps: [...EVERY_OPEN] }));
+    expect(button("Take it")).toBeVisible();
+    expect(button("Start work")).toBeNull();
+    cleanup();
+    await one(detail({ assignee_user_id: OFFICER, steps: [...EVERY_OPEN] }));
+    expect(button("Take it")).toBeNull();
+    expect(button("Start work")).toBeVisible();
+  });
+
+  it("sends who opened the page and how far the history was", async () => {
+    await one(detail({ history: [line(), line()], steps: ["complete"] }));
+    const form = button("Mark as done and mail it")?.closest("form");
+    if (!form) throw new Error("no form");
+    expect(Object.fromEntries(new FormData(form))).toEqual({
+      answer: "",
+      seen: "2",
+      writer: OFFICER,
+    });
+    expect(button("Decline and mail it")).toBeNull();
+  });
+
+  it("asks for a way to answer in a question about assistance", async () => {
+    await one(detail({ kind: "assistance", details: null, steps: ["wait"] }));
+    expect(screen.getByText(PHONE)).toBeInTheDocument();
+  });
+
+  it("promises no mail after the contact details were removed", async () => {
+    await one(
+      detail({
+        contact_removed_at: "2026-12-24T02:30:00Z",
+        needs_approval: true,
+        steps: ["reject"],
+      })
+    );
+    expect(button("Refuse")).toBeInTheDocument();
+    expect(screen.getByText(NOTHING_MAILED)).toBeInTheDocument();
+  });
+
+  it("names a holder who left and a team taken out of the settings", async () => {
+    await one(
+      detail({
+        assignee_user_id: "33333333-3333-4333-8333-333333333333",
+        assignee_name: "Bo Example",
+        steps: ["assign"],
+        team: "Old team",
+      }),
+      { people: [{ user_id: OFFICER, name: null }], teams: ["Terminal desk"] }
+    );
+    expect(screen.getByLabelText("Person")).toHaveDisplayValue(
+      "Bo Example (can no longer open it)"
+    );
+    expect(screen.getByLabelText("Team")).toHaveDisplayValue("Old team");
+    cleanup();
+    await one(detail({ steps: ["assign"] }), { people: null, teams: [] });
+    expect(
+      screen.getByText("The list of colleagues could not be read.")
+    ).toBeVisible();
   });
 });

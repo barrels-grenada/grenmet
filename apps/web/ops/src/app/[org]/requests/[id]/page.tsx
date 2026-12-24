@@ -1,14 +1,26 @@
 import type { Metadata } from "next";
 import { LINK, ReportFrame } from "@/components/report-frame";
+import { RequestForms } from "@/components/requests/request-forms";
 import { History, SentIn } from "@/components/requests/request-parts";
 import { when } from "@/lib/report-format";
+import { REQUEST_CONFLICT, TAKEN_NOT_STARTED } from "@/lib/requests/change";
 import { loadRequest } from "@/lib/requests/load";
 import { KINDS, STATES } from "@/lib/requests/words";
+import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 // No kind and no name: a browser title stays in the history of the computer.
 export const metadata: Metadata = { title: "Request" };
+
+/** For a plain post, whose notice carries no sentence of its own. */
+const WORDS = {
+  "request-change": {
+    conflict: REQUEST_CONFLICT,
+    "not-found": "This request was not found.",
+    partial: TAKEN_NOT_STARTED,
+  },
+};
 
 export default async function RequestPage({
   params,
@@ -16,6 +28,7 @@ export default async function RequestPage({
   params: Promise<{ org: string; id: string }>;
 }) {
   const { org, id } = await params;
+  const session = await requireSession(`/${org}/requests/${id}`);
   return (
     <ReportFrame
       load={(token) => loadRequest(token, org, id)}
@@ -24,8 +37,9 @@ export default async function RequestPage({
       path={`/${org}/requests/${id}`}
       title="request"
       what="The requests"
+      words={WORDS}
     >
-      {(request) => (
+      {({ choices, request }) => (
         <>
           <a className={LINK} href={`/${encodeURIComponent(org)}/requests`}>
             All requests
@@ -47,6 +61,12 @@ export default async function RequestPage({
             </p>
           </header>
           <SentIn request={request} />
+          <RequestForms
+            api={`/api/org/${encodeURIComponent(org)}/requests/${encodeURIComponent(id)}/change`}
+            choices={choices}
+            me={session.userId}
+            request={request}
+          />
           <History lines={request.history} />
         </>
       )}

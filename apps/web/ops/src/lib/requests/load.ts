@@ -1,8 +1,16 @@
 import "server-only";
 
-import type { RequestKind, RequestState } from "@barrelsgd/api-client";
+import type {
+  RequestAssignee,
+  RequestKind,
+  RequestState,
+} from "@barrelsgd/api-client";
 import {
+  requestAssigneesSchema,
+  requestSettingsPublicSchema,
   requestsGetRequest,
+  requestsGetRequestSettings,
+  requestsListRequestAssignees,
   requestsListRequests,
   senderRequestDetailSchema,
   senderRequestPageSchema,
@@ -28,11 +36,45 @@ export function loadInbox(token: string, slug: string, filters: InboxFilters) {
   );
 }
 
+export function readRequest(token: string, orgId: string, id: string) {
+  const path = { request_id: safeId(id) };
+  return orgRequest(token, orgId, senderRequestDetailSchema, (client) =>
+    requestsGetRequest({ client, path }).unwrap()
+  );
+}
+
+/** Whom a request can be given to. */
+export interface Choices {
+  /** Null when the list could not be read. */
+  people: RequestAssignee[] | null;
+  /** Empty for a person who may not read the settings. */
+  teams: string[];
+}
+
+/** The page still works without them, so a failure here is not a failure of the page. */
+async function choicesOf(
+  token: string,
+  orgId: string,
+  id: string
+): Promise<Choices> {
+  const path = { request_id: safeId(id) };
+  const [people, settings] = await Promise.all([
+    orgRequest(token, orgId, requestAssigneesSchema, (client) =>
+      requestsListRequestAssignees({ client, path }).unwrap()
+    ).catch(() => null),
+    orgRequest(token, orgId, requestSettingsPublicSchema, (client) =>
+      requestsGetRequestSettings({ client }).unwrap()
+    ).catch(() => null),
+  ]);
+  return { people: people?.data ?? null, teams: settings?.teams ?? [] };
+}
+
 export function loadRequest(token: string, slug: string, id: string) {
-  return load(token, slug, (orgId) => {
-    const path = { request_id: safeId(id) };
-    return orgRequest(token, orgId, senderRequestDetailSchema, (client) =>
-      requestsGetRequest({ client, path }).unwrap()
-    );
+  return load(token, slug, async (orgId) => {
+    const request = await readRequest(token, orgId, id);
+    const choices = request.steps.includes("assign")
+      ? await choicesOf(token, orgId, id)
+      : { people: [], teams: [] };
+    return { choices, request };
   });
 }

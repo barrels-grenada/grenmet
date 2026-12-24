@@ -15,6 +15,7 @@ import { env } from "@/lib/env";
 import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
 import { REPORT_PAGE } from "@/lib/report-pages";
 import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
+import { REQUEST_PAGE } from "@/lib/requests/pages";
 
 const PUBLIC_PATHS = [
   "/signin",
@@ -98,7 +99,7 @@ const FORM_PAGE =
  */
 function spendFlash(request: NextRequest, response: NextResponse) {
   const { pathname } = request.nextUrl;
-  const pages = [HANDOVER_LIST_PATH, FORM_PAGE, REPORT_PAGE];
+  const pages = [HANDOVER_LIST_PATH, FORM_PAGE, REPORT_PAGE, REQUEST_PAGE];
   if (!pages.some((page) => page.test(pathname))) return;
   // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
   const secure = env.NODE_ENV === "production" ? "; Secure" : "";

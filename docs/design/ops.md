@@ -165,6 +165,10 @@ it waits for text that is not saved yet.
    "Only what is assigned to me". A row without a person or team says "Nobody has it
    yet". One request shows what was sent, who sent it and the history. Under each step
    that wrote to the sender stands what became of the mail; "not sent" is bold.
+   "What to do now" holds only the steps this person may take. "Take it" assigns the
+   request to oneself and starts the work in one press. The answer has one box and two
+   buttons (done or decline, approve or refuse), each saying that it mails. Nothing is
+   filled in for the officer: an answer, a reason and a decision are always their own.
 
 ## States
 

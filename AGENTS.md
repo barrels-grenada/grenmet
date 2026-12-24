@@ -90,6 +90,7 @@ Design: read the lane spec `docs/design/<lane>.md` before building UI; style wit
 
 | I need to understand… | Read… |
 | --- | --- |
+| Product principles (read before designing a screen or route) | `docs/PRODUCT.md` |
 | Monorepo structure, auth flow, architecture | `docs/technical-overview.md` |
 | Building a feature end to end | `docs/playbooks/full-stack-feature.md` |
 | Frontend / FastAPI development and testing | `docs/web/development.md`, `docs/api/development.md` |

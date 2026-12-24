@@ -212,7 +212,7 @@ EXCEPTIONS: dict[str, tuple[str, str]] = {
     ),
     "storage/uploads.py::discard_copy": (
         "storage",
-        "Runs only in the `workorders.discard_photo_copy` outbox handler: the only other row it locks is the dead outbox row of the copy, so that nobody starts the copy again while its object is deleted, "
+        "Runs only in the `workorders.discard_photo_copy` outbox handler: the only other row it locks is the ended outbox row of the copy, so that nobody starts the copy again while its object is deleted, "
         "each storage call ends within `COPY_CALL_SECONDS`, and a repeat deletes nothing more.",
     ),
     "payments/service.py::create_intent": (

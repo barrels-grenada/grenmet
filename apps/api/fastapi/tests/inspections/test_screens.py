@@ -11,9 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.auth.shown_names import name_of
 from src.inspections import execution, service
-from src.organisations.models import OrganisationApp
+from src.organisations.models import Membership, MembershipStatus, OrganisationApp
 from src.storage import service as storage
 from src.utils.datetime import utc_now
+from tests.factories import make_user
 from tests.inspections.support import grant
 from tests.inspections.test_inspections import DRAFT, Org, _asked, _hear, _local
 from tests.organisations.support import headers_for
@@ -323,6 +324,37 @@ async def test_who_may_be_named_on_a_plan(org: Org) -> None:
     ]
     for reader in (org.inspector, org.viewer):
         await org.call("GET", "/plans/assignees", by=reader, status=403)
+
+
+async def test_a_plan_can_be_changed_after_its_named_person_has_left(org: Org) -> None:
+    gone, never = org.inspector, await make_user(org.db)
+    plan = await org.call(
+        "POST",
+        "/plans",
+        {
+            "template_id": await org.template(),
+            "name": "Night round",
+            "assignee_user_id": str(gone.id),
+            "frequency": "daily",
+            "times": ["23:59"],
+        },
+        status=201,
+    )
+    path = f"/plans/{plan['id']}"
+    await org.db.execute(
+        update(Membership)
+        .where(Membership.organisation_id == org.id, Membership.user_id == gone.id)
+        .values(status=MembershipStatus.REMOVED.value)
+    )
+    await org.db.commit()
+    # The page may send the name back unchanged with the pause.
+    paused = await org.call(
+        "PATCH", path, {"active": False, "assignee_user_id": str(gone.id)}
+    )
+    assert (paused["active"], paused["assignee_user_id"]) == (False, str(gone.id))
+    await org.call("PATCH", path, {"assignee_user_id": str(never.id)}, status=422)
+    await org.call("PATCH", path, {"assignee_user_id": None})
+    await org.call("PATCH", path, {"assignee_user_id": str(gone.id)}, status=422)
 
 
 async def test_whoever_raised_a_finding_of_a_persons_work_sees_only_their_own_photos(

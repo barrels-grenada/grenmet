@@ -9,9 +9,18 @@ import { SEND_AGAIN } from "@/lib/once";
 const unsaved = new Set<HTMLFormElement>();
 
 interface Said {
+  good?: boolean;
   /** What helps now: this page in a new tab, or read again in this one. */
   next?: "look" | "reload";
   text: string;
+}
+
+/** For a form that is one of many on its page: saving it leaves the page open. */
+export interface Stay {
+  /** Puts in what is only known at the moment of sending. */
+  prepare: (data: FormData) => void;
+  /** Called once it is saved, with what was sent; returns the words to show. */
+  saved: (data: FormData) => string;
 }
 
 interface Answer {
@@ -23,6 +32,9 @@ interface Answer {
 const TYPED_SINCE: Said = {
   next: "reload",
   text: "Saved as it was when you pressed the button. What you typed after that is not saved: copy it, then read the page again.",
+};
+const TYPED_SINCE_HERE: Said = {
+  text: "Saved as it was when you pressed the button. What you changed after that is not saved yet: save again.",
 };
 const OTHER_FORM: Said = {
   text: "Saved. Another form on this page has text that is not saved yet, so the page was not refreshed. Save that text too.",
@@ -117,6 +129,7 @@ export function KeptForm({
   className,
   keep,
   once,
+  stay,
 }: Readonly<{
   action: string;
   children: React.ReactNode;
@@ -125,6 +138,7 @@ export function KeptForm({
   keep?: string;
   /** For a form that makes a record: its own id, so a second send makes no second one. */
   once?: string;
+  stay?: Stay;
 }>) {
   const [said, setSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
@@ -148,6 +162,12 @@ export function KeptForm({
     };
   }, []);
 
+  function savedHere(form: HTMLFormElement, data: FormData, same: boolean) {
+    const text = stay?.saved(data) ?? "";
+    if (same) unsaved.delete(form);
+    setSaid(same ? { good: true, text } : TYPED_SINCE_HERE);
+  }
+
   function wentIn(form: HTMLFormElement, to: string | undefined) {
     unsaved.delete(form);
     if (unsaved.size === 0) {
@@ -166,7 +186,7 @@ export function KeptForm({
   // The answer stands under the button, which can be at the edge of the screen: the
   // focus brings it into view, as in the safety forms.
   useEffect(() => {
-    if (said) words.current?.focus();
+    if (said && !said.good) words.current?.focus();
   }, [said]);
 
   async function send(event: React.SubmitEvent<HTMLFormElement>) {
@@ -180,6 +200,7 @@ export function KeptForm({
     const typed = () => JSON.stringify([...new FormData(form, submitter)]);
     const data = new FormData(form, submitter);
     const sent = typed();
+    stay?.prepare(data);
     try {
       const response = await fetch(action, {
         body: JSON.stringify(Object.fromEntries(data)),
@@ -188,13 +209,14 @@ export function KeptForm({
       });
       const answer = (await response.json().catch(() => null)) as Answer | null;
       const same = typed() === sent;
-      if (answer?.kind === "ok" && same) {
+      if (answer?.kind === "ok" && same && !stay) {
         wentIn(form, answer.to);
         return;
       }
       // Only a part went through, but the text did.
       if (answer?.kind === "partial" && same) unsaved.delete(form);
-      if (answer?.kind === "ok") setSaid(TYPED_SINCE);
+      if (answer?.kind === "ok" && stay) savedHere(form, data, same);
+      else if (answer?.kind === "ok") setSaid(TYPED_SINCE);
       else if (once && answer?.kind === "unsure") setSaid({ text: SEND_AGAIN });
       else setSaid(refused(response.status, answer));
     } catch {
@@ -221,9 +243,9 @@ export function KeptForm({
       </div>
       {said ? (
         <p
-          className={`scroll-my-24 rounded-md border px-4 py-3 outline-none ${done ? "border-primary" : "border-destructive"}`}
+          className={`scroll-my-24 rounded-md border px-4 py-3 outline-none ${done || said.good ? "border-primary" : "border-destructive"}`}
           ref={words}
-          role={done ? "status" : "alert"}
+          role={done || said.good ? "status" : "alert"}
           tabIndex={-1}
         >
           {said.text}{" "}

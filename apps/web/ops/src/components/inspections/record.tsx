@@ -1,23 +1,15 @@
 import type {
-  AnswerPublic,
   Criterion,
   FindingPublic,
   InspectionDetail,
-  Severity,
 } from "@barrelsgd/api-client";
 import { CircleCheck, CircleX, Minus } from "lucide-react";
-import { RESULT_WORDS } from "@/lib/inspections/words";
+import type { Shown } from "@/lib/inspections/answer";
+import { RESULT_WORDS, SEVERITY_WORDS } from "@/lib/inspections/words";
 import { shortDay, when } from "@/lib/report-format";
 
-export const SEVERITY_WORDS: Record<Severity, string> = {
-  critical: "Critical",
-  high: "High",
-  low: "Low",
-  medium: "Medium",
-};
-
 /** What was answered, in words: the value where the point asks for one. */
-export function answerWords(criterion: Criterion, answer: AnswerPublic) {
+export function answerWords(criterion: Criterion, answer: Shown) {
   const judged = RESULT_WORDS[answer.result];
   if (answer.result === "not_applicable" || answer.result === "not_checked") {
     return judged;
@@ -33,7 +25,7 @@ export function answerWords(criterion: Criterion, answer: AnswerPublic) {
 export function Answered({
   answer,
   criterion,
-}: Readonly<{ answer: AnswerPublic; criterion: Criterion }>) {
+}: Readonly<{ answer: Shown; criterion: Criterion }>) {
   const judged = { fail: CircleX, pass: CircleCheck };
   const Icon =
     answer.result === "fail" || answer.result === "pass"

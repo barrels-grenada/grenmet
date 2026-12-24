@@ -23,7 +23,11 @@ vi.mock("@/lib/session", () => ({
       userId: "u-me",
     }),
 }));
-vi.mock("@/lib/inspections/data", () => ({ ...loads, START_CONFLICT: "" }));
+vi.mock("@/lib/inspections/data", () => ({
+  ...loads,
+  ANSWER_CONFLICT: "",
+  START_CONFLICT: "",
+}));
 
 import { ReportFrame } from "@/components/report-frame";
 import InspectionPage from "./[id]/page";
@@ -132,7 +136,7 @@ describe("the inspections of today", () => {
   });
 });
 
-const criterion = { key: "lights", label: "Edge lights", unit: null };
+const criterion = { key: "lights", kind: "pass_fail", label: "Edge lights" };
 const inspection = {
   answers: [],
   due_at: DUE,
@@ -143,6 +147,7 @@ const inspection = {
   not_answered: null,
   not_applicable: null,
   not_checked: null,
+  open_findings: [],
   result: null,
   sections: [{ criteria: [criterion], key: "lighting", title: "Lighting" }],
   signature_name: null,
@@ -152,11 +157,10 @@ const inspection = {
 };
 
 describe("one inspection", () => {
-  it("says what is not answered yet", async () => {
+  it("opens to be filled in while it is under way", async () => {
     loads.loadInspection.mockResolvedValue(ok(inspection));
     await show(InspectionPage({ params }));
-    expect(screen.getByText("Not answered")).toBeVisible();
-    expect(screen.getByText("0 of 1 points answered.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "In order" })).toBeVisible();
   });
 
   it("never calls a finished one in order when points were left out", async () => {

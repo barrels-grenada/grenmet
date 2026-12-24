@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import type { InspectionDetail } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
+import { AnswerSheet } from "@/components/inspections/answer-sheet";
 import { Answered, Findings, Outcome } from "@/components/inspections/record";
 import { LINK, ReportFrame } from "@/components/report-frame";
-import { loadInspection } from "@/lib/inspections/data";
+import { ANSWER_CONFLICT, loadInspection } from "@/lib/inspections/data";
 import { when } from "@/lib/report-format";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +42,29 @@ function Points({ inspection }: { inspection: InspectionDetail }) {
   ));
 }
 
+function Sheet({
+  inspection,
+  org,
+}: {
+  inspection: InspectionDetail;
+  org: string;
+}) {
+  const points = inspection.sections.flatMap((section) => section.criteria);
+  return (
+    <AnswerSheet
+      action={`/api/org/${encodeURIComponent(org)}/inspections/${encodeURIComponent(inspection.id)}/answer`}
+      answers={Object.fromEntries(
+        inspection.answers.map((answer) => [answer.criterion_key, answer])
+      )}
+      known={inspection.open_findings}
+      now={Date.now()}
+      once={Object.fromEntries(points.map((p) => [p.key, randomUUID()]))}
+      place={inspection.location}
+      sections={inspection.sections}
+    />
+  );
+}
+
 export default async function InspectionPage({
   params,
 }: {
@@ -55,10 +80,10 @@ export default async function InspectionPage({
       path={`/${org}/inspections/${id}`}
       title="inspection"
       what="The inspection"
+      words={{ "inspection-answer": { conflict: ANSWER_CONFLICT } }}
     >
       {(inspection) => {
         const finished = inspection.status === "finished";
-        const points = inspection.sections.flatMap((s) => s.criteria).length;
         return (
           <>
             <a className={LINK} href={base}>
@@ -79,11 +104,9 @@ export default async function InspectionPage({
             {finished ? (
               <Outcome inspection={inspection} />
             ) : (
-              <p>
-                {inspection.answers.length} of {points} points answered.
-              </p>
+              <Sheet inspection={inspection} org={org} />
             )}
-            <Points inspection={inspection} />
+            {finished ? <Points inspection={inspection} /> : null}
             <Findings findings={inspection.findings} />
           </>
         );

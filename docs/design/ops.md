@@ -168,6 +168,12 @@ it waits for text that is not saved yet.
    if it is about one place, the place, with the places of today to pick from. One
    inspection shows every point; a point without an answer says "Not answered", and a
    finished one is "in order" only when FastAPI gave it that result.
+   - *Answering:* nothing is chosen beforehand. "In order" saves with one press; a
+     fault, "Not checked" and "Does not apply here" first open what they need. A fault
+     takes its level from the checklist and its place from the inspection, and offers the
+     open faults of earlier rounds. Every point saves by itself, under a key and time
+     that stay the same when the same answer goes again; a wrong device clock is put
+     right with the server's.
 
 ## States
 

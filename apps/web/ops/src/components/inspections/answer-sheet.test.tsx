@@ -1,0 +1,158 @@
+import type { Criterion } from "@barrelsgd/api-client";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AnswerSheet } from "./answer-sheet";
+
+const post = vi.fn();
+const LIGHTS: Criterion = {
+  key: "lights",
+  kind: "pass_fail",
+  label: "Edge lights",
+  severity: "high",
+};
+const FRICTION: Criterion = {
+  key: "friction",
+  kind: "number",
+  label: "Friction",
+  min_value: 0.4,
+};
+const HOUR = 3_600_000;
+const COUNT = /1 of 2 points answered/u;
+const NOTE = /^Note/u;
+
+function reply(status: number, body: object) {
+  post.mockImplementationOnce(() =>
+    Promise.resolve(Response.json(body, { status }))
+  );
+}
+const sent = (call: number) =>
+  JSON.parse(post.mock.calls[call]?.[1].body as string);
+
+function draw(now = Date.now()) {
+  render(
+    <AnswerSheet
+      action="/api/org/gaa/inspections/ins_1/answer"
+      answers={{}}
+      known={[
+        {
+          criterion_key: "lights",
+          finding_id: "fnd_1",
+          raised_at: "2026-12-20T10:00:00Z",
+          title: "Light 14 out",
+          work_order_number: "WO-7",
+        },
+      ]}
+      now={now}
+      once={{}}
+      place="Runway 10/28"
+      sections={[
+        { criteria: [LIGHTS, FRICTION], key: "runway", title: "Runway" },
+      ]}
+    />
+  );
+  const [lights, friction] = screen.getAllByRole("listitem");
+  return {
+    friction: within(friction as HTMLElement),
+    lights: within(lights as HTMLElement),
+  };
+}
+
+beforeEach(() => {
+  post.mockReset();
+  vi.stubGlobal("fetch", post);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("answering a point", () => {
+  it("chooses nothing beforehand, and saves 'In order' with one press", async () => {
+    const { lights } = draw();
+    const button = lights.getByRole("button", { name: "In order" });
+    expect(button).toHaveAttribute("aria-pressed", "false");
+    reply(201, { kind: "ok" });
+    fireEvent.click(button);
+    await screen.findByText(COUNT);
+    expect(sent(0)).toMatchObject({ answer: "pass", criterion: "lights" });
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(lights.getByRole("status")).toHaveTextContent("Saved.");
+  });
+
+  it("asks for a fault what the checklist and the place do not say", async () => {
+    const { lights } = draw();
+    fireEvent.click(lights.getByRole("button", { name: "Fault" }));
+    expect(post).not.toHaveBeenCalled();
+    expect(lights.getByLabelText("How serious")).toHaveValue("high");
+    expect(lights.getByDisplayValue("Runway 10/28")).toBeVisible();
+    // Enter in a field must never save another answer.
+    const submits = lights
+      .getAllByRole<HTMLButtonElement>("button")
+      .filter((button) => button.type === "submit");
+    expect(submits.map((button) => button.value)).toEqual(["fail"]);
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights.getByRole("button", { name: "Save the fault" }));
+    await screen.findByText(COUNT);
+    expect(sent(0)).toMatchObject({
+      answer: "fail",
+      location: "Runway 10/28",
+      severity: "high",
+    });
+  });
+
+  it("sees a number out of range as a fault, and takes it back", () => {
+    const { friction } = draw();
+    const field = friction.getByRole("spinbutton", { name: "Friction" });
+    fireEvent.change(field, { target: { value: "0.2" } });
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    expect(post).not.toHaveBeenCalled();
+    expect(friction.getByLabelText("How serious")).toBeVisible();
+    fireEvent.change(field, { target: { value: "0.6" } });
+    expect(friction.queryByLabelText("How serious")).toBeNull();
+  });
+
+  it("asks why a point was not checked", () => {
+    const { lights } = draw();
+    fireEvent.click(lights.getByRole("button", { name: "Not checked" }));
+    expect(lights.getByLabelText("Why")).toBeRequired();
+  });
+});
+
+describe("an answer that got no reply", () => {
+  it("keeps its key and time when it goes again, and gets new ones when changed", async () => {
+    const { lights } = draw();
+    const press = () =>
+      fireEvent.click(lights.getByRole("button", { name: "In order" }));
+    post.mockRejectedValueOnce(new Error("offline"));
+    press();
+    await lights.findByRole("alert");
+    post.mockRejectedValueOnce(new Error("offline"));
+    press();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    await lights.findByRole("alert");
+    expect(sent(1)).toEqual(sent(0));
+    fireEvent.change(lights.getByLabelText(NOTE), {
+      target: { value: "All lit" },
+    });
+    reply(201, { kind: "ok" });
+    press();
+    await screen.findByText(COUNT);
+    expect(sent(2).request).not.toBe(sent(0).request);
+  });
+
+  it("carries the server's time when the device's clock is wrong", async () => {
+    const { lights } = draw(Date.now() + HOUR);
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights.getByRole("button", { name: "In order" }));
+    await screen.findByText(COUNT);
+    const ahead = Date.parse(sent(0).at) - Date.now();
+    expect(Math.abs(ahead - HOUR)).toBeLessThan(HOUR / 60);
+  });
+});

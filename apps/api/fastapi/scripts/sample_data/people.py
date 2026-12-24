@@ -33,7 +33,7 @@ from scripts.sample_data.common import (
     SampleSeedRefusedError,
     acting_as,
     do_not_mail,
-    notifications_off,
+    nothing_queued,
     sample_user,
 )
 from src.auth.models import User
@@ -177,7 +177,7 @@ async def seed(session: AsyncSession, result: SeedResult) -> None:
         return
     staff = {person.key: await _member(session, person, result) for person in PEOPLE}
     # The services tell staff about rosters and forms. Here nobody is told.
-    with notifications_off():
+    with nothing_queued():
         for first_day, publish in _months(local_today()):
             await _roster(session, staff, first_day, result, publish=publish)
         for leave in LEAVE:
@@ -237,9 +237,16 @@ def _grade_id(code: str) -> str:
     return f"{DEPARTMENT_ID}_{code}"
 
 
-async def _member(session: AsyncSession, person: Person, result: SeedResult) -> User:
-    user = await sample_user(session, *_account(person), result)
+async def staff_account(
+    session: AsyncSession, account: Account, result: SeedResult
+) -> User:
+    user = await sample_user(session, *account, result)
     await do_not_mail(session, user)
+    return user
+
+
+async def _member(session: AsyncSession, person: Person, result: SeedResult) -> User:
+    user = await staff_account(session, _account(person), result)
     employment = await session.scalar(
         select(EmploymentRecord).where(EmploymentRecord.user_id == user.id)
     )

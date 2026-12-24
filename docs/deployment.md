@@ -296,13 +296,25 @@ docker compose version  # Docker Compose v2.x
 
 ### 2.4 Create a dedicated runner user
 
-Using a dedicated `github-runner` user (rather than root) limits what the runner
-can access. It is not in the `sudo` group (production confirmed 1 Dec 2026:
-`sudo -l -U github-runner` says it may not run sudo):
+Using a dedicated user (rather than root) limits what the runner can access. Keep it out
+of the `sudo` group.
+
+The name can differ per server. On staging it is `github`. For production, `github-runner`
+without sudo rights was recorded on 1 December 2026; check with the command. On a server
+that already has a runner, this shows the name:
 
 ```bash
-adduser github-runner
-usermod -aG docker github-runner
+ps -o user:32= -C Runner.Listener | sort -u
+```
+
+In the commands on this page, put that name in place of `<account>`, and its home folder
+(`getent passwd <account> | cut -d: -f6`) in place of `<home>`. For a new server, choose a
+name:
+
+```bash
+adduser <account>
+usermod -aG docker <account>
+sudo -l -U <account>   # must say that it is not allowed to run sudo
 ```
 
 ### 2.5 Open firewall ports
@@ -326,10 +338,10 @@ to Cloudflare.
 On GitHub, go to **Settings → Actions → Runners → New self-hosted runner**.
 Select **Linux / x64**. GitHub will show you the exact download URL and token for your repo.
 
-Switch to the `github-runner` user and follow the on-screen commands:
+Switch to the runner user and follow the on-screen commands:
 
 ```bash
-sudo su - github-runner
+sudo su - <account>
 
 mkdir actions-runner && cd actions-runner
 
@@ -349,9 +361,9 @@ Install as a system service so it restarts on reboot:
 ```bash
 exit   # back to root
 
-cd /home/github-runner/actions-runner
+cd <home>/actions-runner
 
-./svc.sh install github-runner   # run as the 'github-runner' user
+./svc.sh install <account>   # run as the runner user
 ./svc.sh start
 ./svc.sh status           # should show: active (running)
 ```
@@ -532,7 +544,7 @@ clean before you set it for `production`.
 
 ```bash
 # On the server, with sudo:
-cd /home/github-runner/actions-runner
+cd <home>/actions-runner
 ./svc.sh status
 ./svc.sh start
 ```

@@ -793,3 +793,59 @@ async def test_what_names_no_airport_is_said_instead_of_nothing(
     assert all(not part["gaps"] for part in own["content"]["parts"])
     quiet = await _start(async_client, world, airport="TGPY", day="2026-11-20")
     assert _part(quiet, "handovers")["note"] == "No shift was handed over on this day."
+
+
+async def test_an_early_report_leaves_out_what_is_dated_later(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    for text, at in (("Before", START + HOUR), ("This evening", STOP - HOUR)):
+        await _entry(
+            async_client,
+            world,
+            log_id,
+            world.writer,
+            text=text,
+            occurred_at=at.replace(tzinfo=UTC).isoformat(),
+        )
+    monkeypatch.setattr(daily_report, "utc_now", lambda: START + 12 * HOUR)
+    draft = await _start(async_client, world)
+    assert _texts(draft, "log") == ["Before"]
+    sent = await _send(async_client, world, draft)
+    assert sent.json()["content"]["whole_day"] is False
+    # Once its time has come, the page says that a new version takes it in.
+    monkeypatch.setattr(daily_report, "utc_now", lambda: STOP + HOUR)
+    read = await async_client.get(
+        f"{REPORTS}/{draft['id']}", headers=world.h(world.owner)
+    )
+    assert read.json()["entries_since"] == 1
+
+
+async def test_an_entry_saved_while_the_report_is_sent_counts_as_later(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Written before the send and committed after it: its time says nothing."""
+    monkeypatch.setattr(daily_report, "MAX_ENTRIES", 1)
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    for text in ("First", "Over the cap"):
+        await _entry(
+            async_client, world, log_id, world.writer, text=text, occurred_at=NOON
+        )
+    draft = await _start(async_client, world)
+    sent = await _send(async_client, world, draft)
+    assert _part(sent.json(), "log")["total"] == 2
+    assert sent.json()["entries_since"] == 0
+    made = await _entry(
+        async_client, world, log_id, world.writer, text="Late", occurred_at=NOON
+    )
+    await _set(db_async, made.json()["id"], created_at=START + HOUR)
+    read = await async_client.get(
+        f"{REPORTS}/{draft['id']}", headers=world.h(world.owner)
+    )
+    assert read.json()["entries_since"] == 1

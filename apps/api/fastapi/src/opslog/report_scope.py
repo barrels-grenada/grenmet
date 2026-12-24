@@ -35,6 +35,8 @@ class Scope(NamedTuple):
     read_keys: dict[str, str]
     #: What was left out, in words.
     gaps: list[str]
+    #: The entries left out because ``held`` lacks their key.
+    withheld: list[str]
 
 
 def same_airport(airport: str | None) -> sa.ColumnElement[bool]:
@@ -77,6 +79,7 @@ async def entries_in_scope(
     allowed: list[str] = []
     read_keys: dict[str, str] = {}
     withheld: Counter[str] = Counter()
+    withheld_ids: list[str] = []
     unknown = 0
     for entry_id, kind, record_id, log_airport in rows:
         source = day_sections.entry_source(kind)
@@ -89,6 +92,7 @@ async def entries_in_scope(
                 continue
         if source.read_key is not None and source.read_key not in held:
             withheld[source.title] += 1
+            withheld_ids.append(entry_id)
             continue
         allowed.append(entry_id)
         if source.read_key is not None:
@@ -114,6 +118,7 @@ async def entries_in_scope(
         ),
         read_keys,
         gaps,
+        withheld_ids,
     )
 
 

@@ -120,10 +120,19 @@ class StoredPart(BaseModel):
     read_key: str | None = None
 
 
+class StoredEntry(BaseModel):
+    id: str
+    edited_at: datetime | None = None
+
+
 class StoredContent(BaseModel):
     """``daily_report_version.content``."""
 
     parts: list[StoredPart]
+    #: Every entry of the day that was looked at, also those over the cap or left out
+    #: for want of a key. What is not here came later: a time cannot tell, because an
+    #: entry can be written before the report is sent and saved after it.
+    entries: list[StoredEntry]
     own: OpsLogReportOwn
     covers_until: UtcDateTime
     whole_day: bool
@@ -165,7 +174,8 @@ def _clock(moment: datetime, day: date) -> str:
 def _day_entries(at: Day) -> tuple[sa.ColumnElement[bool], ...]:
     return (
         OpsLogEntry.occurred_at >= at.start,
-        OpsLogEntry.occurred_at < at.stop,
+        # Not one dated later than the report goes, such as this evening's.
+        OpsLogEntry.occurred_at < at.moment,
     )
 
 
@@ -184,14 +194,14 @@ async def _scope(
     )
 
 
-async def _log_part(session: AsyncSession, at: Day, held: frozenset[str]) -> StoredPart:
+async def _log_part(
+    session: AsyncSession, at: Day, held: frozenset[str]
+) -> tuple[StoredPart, list[StoredEntry]]:
     scope = await _scope(session, at, held, _day_entries(at))
     rows = (
         (
             await session.execute(
-                select(
-                    OpsLogEntry, OpsLog.name, OpsLogCategory.name, func.count().over()
-                )
+                select(OpsLogEntry, OpsLog.name, OpsLogCategory.name)
                 .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
                 .outerjoin(OpsLogCategory, OpsLogCategory.id == OpsLogEntry.category_id)
                 .where(scope.condition, *_day_entries(at))
@@ -201,7 +211,6 @@ async def _log_part(session: AsyncSession, at: Day, held: frozenset[str]) -> Sto
                     OpsLogEntry.occurred_at,
                     OpsLogEntry.id,
                 )
-                .limit(MAX_ENTRIES)
             )
         )
         .tuples()
@@ -213,8 +222,8 @@ async def _log_part(session: AsyncSession, at: Day, held: frozenset[str]) -> Sto
         airport=at.airport,
         where=_day_entries(at),
     )
-    several = len({log for _, log, _, _ in rows}) > 1
-    return StoredPart(
+    several = len({log for _, log, _ in rows[:MAX_ENTRIES]}) > 1
+    part = StoredPart(
         key="log",
         title="Operations log",
         note=_empty(rows, unplaced, "Nothing was written in the log for this day."),
@@ -225,7 +234,7 @@ async def _log_part(session: AsyncSession, at: Day, held: frozenset[str]) -> Sto
                 session, organisation_id=at.organisation_id, airport=at.airport
             ),
         ],
-        total=rows[0][3] if rows else 0,
+        total=len(rows),
         lines=[
             StoredLine(
                 text=entry.text,
@@ -238,9 +247,13 @@ async def _log_part(session: AsyncSession, at: Day, held: frozenset[str]) -> Sto
                 id=entry.id,
                 read_key=scope.read_keys.get(entry.id),
             )
-            for entry, log, category, _ in rows
+            for entry, log, category in rows[:MAX_ENTRIES]
         ],
     )
+    return part, [
+        *(StoredEntry(id=entry.id, edited_at=entry.edited_at) for entry, _, _ in rows),
+        *(StoredEntry(id=entry_id) for entry_id in scope.withheld),
+    ]
 
 
 def _empty(
@@ -561,9 +574,11 @@ async def _gather(
     now = utc_now()
     at = _day_of(report, now)
     held = await grants.effective_keys(session, membership=membership)
+    log, entries = await _log_part(session, at, held)
     return StoredContent(
+        entries=entries,
         parts=[
-            await _log_part(session, at, held),
+            log,
             *await _module_parts(session, at, held),
             await _weather_part(at, now),
             await _handover_part(session, at),
@@ -790,38 +805,25 @@ async def list_reports(
 async def _entries_since(
     session: AsyncSession,
     at: Day,
-    since: datetime,
     membership: Membership,
     sent: StoredContent,
 ) -> int:
-    """How many entries of the day, of those this reader may see, came or changed
-    later, and how many in the report were moved to another day since."""
+    """How many entries of the day, of those this reader may see, the version does not
+    hold as they are now, and how many in it were moved to another day since."""
     held = await grants.effective_keys(session, membership=membership)
-    reported = [
-        line.id
-        for part in sent.parts
-        if part.key == "log"
-        for line in part.lines
-        if line.id is not None
-    ]
+    seen = {entry.id: entry.edited_at for entry in sent.entries}
     of_the_day = sa.and_(*_day_entries(at))
-    where = (
-        sa.or_(
-            sa.and_(
-                of_the_day,
-                sa.or_(OpsLogEntry.created_at > since, OpsLogEntry.edited_at > since),
-            ),
-            sa.and_(sa.not_(of_the_day), OpsLogEntry.id.in_(reported)),
-        ),
-    )
+    where = (sa.or_(of_the_day, OpsLogEntry.id.in_(seen)),)
     scope = await _scope(session, at, held, where)
-    found = await session.scalar(
-        select(func.count())
-        .select_from(OpsLogEntry)
+    rows = await session.execute(
+        select(OpsLogEntry.id, OpsLogEntry.edited_at, of_the_day)
         .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
         .where(scope.condition, *where)
     )
-    return found or 0
+    return sum(
+        not on_the_day or entry_id not in seen or seen[entry_id] != edited_at
+        for entry_id, edited_at, on_the_day in rows.tuples()
+    )
 
 
 async def get_report(
@@ -864,7 +866,7 @@ async def get_report(
         content=await _content(session, stored, membership),
         versions=versions,
         entries_since=await _entries_since(
-            session, _day_of(report, utc_now()), row.submitted_at, membership, stored
+            session, _day_of(report, utc_now()), membership, stored
         ),
     )
 
@@ -1088,7 +1090,6 @@ async def submit_report(
         lost = await _would_lose(session, membership, *last)
         if lost is not None:
             raise OpsLogForbiddenError(lost)
-    # Taken before the gathering, so an entry written meanwhile counts as "since".
     now = utc_now()
     content = await _gather(session, report, membership)
     # Asked after the gathering, so a log changed meanwhile is seen.

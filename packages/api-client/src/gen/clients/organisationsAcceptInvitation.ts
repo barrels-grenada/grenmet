@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { InvitationAccept } from "../models/InvitationAccept.js";
 import type { MyMembershipPublic } from "../models/MyMembershipPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -21,11 +22,12 @@ type OrganisationsAcceptInvitationResponses = {
   "401": ApiError;
   "403": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
 };
 
 /**
  * `POST /api/v1/organisations/invitations/accept`
- * @description Redeems the emailed token (sent in the body, never the path) for the signed-in person. 400 when the token is unknown, expired, used or revoked; 403 when it was sent to a different email address.
+ * @description Redeems the emailed token (sent in the body, never the path) for the signed-in person. 400 when the token is unknown, expired, used or revoked; 403 when it was sent to a different email address. At most 5 requests in 10 seconds per account.
  * @summary Accept an organisation invitation
  */
 export function organisationsAcceptInvitation<

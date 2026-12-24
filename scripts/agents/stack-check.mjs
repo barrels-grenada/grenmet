@@ -17,7 +17,8 @@
 // git itself merges the two commits. Nothing is checked out, pushed or merged: the
 // rehearsal commits are loose objects that no branch points at.
 //
-// Rows: LANDS   land.mjs merges it as it is
+// Rows: LANDS   the merge result is sound as it is
+//               (checks and reviews are not looked at)
 //       JOIN    nothing is stale, but land.mjs refuses until the branch joins dev
 //       REPAIR  the merge result is broken; the reason follows
 //       IN      the base already has it

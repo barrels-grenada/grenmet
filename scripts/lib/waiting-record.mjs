@@ -10,9 +10,10 @@ export const DECLARED = ["owner", "agent", "dependency", "outside"];
 const REASON_LIMIT = 200;
 const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 const RECORD_BLOCK = /```json\n([\s\S]*?)\n```/u;
+const LOGIN = /^[a-z\d](?:[a-z\d-]{0,38})$/iu;
 const FULL_SHA = /^[0-9a-f]{40}$/u;
 const FORBIDDEN = /[@`<>]/u;
-const FIELDS = new Set(["at", "for", "head", "number", "on", "reason"]);
+const FIELDS = new Set(["at", "by", "for", "head", "number", "on", "reason"]);
 
 // Control characters, line separators and every invisible format character: text
 // that a person cannot see must not reach a terminal or an agent.
@@ -28,6 +29,15 @@ export function oneLine(text, limit = REASON_LIMIT) {
 
 const isNumber = (value) => Number.isInteger(value) && value > 0;
 
+function problemsOfReason(reason) {
+  if (typeof reason !== "string" || reason.trim() === "")
+    return ["--reason is missing"];
+  if (reason === oneLine(reason) && !FORBIDDEN.test(reason)) return [];
+  return [
+    `--reason must be one line of at most ${REASON_LIMIT} characters, without @, backticks, angle brackets, emoji or hidden characters`,
+  ];
+}
+
 /** Why a record is not valid; an empty list when it is. */
 export function problemsOf(record) {
   if (record === null || typeof record !== "object") return ["not an object"];
@@ -36,6 +46,8 @@ export function problemsOf(record) {
     .map((key) => `unknown field ${oneLine(key, 40)}`);
   if (!isNumber(record.number)) problems.push("number is missing");
   if (Number.isNaN(Date.parse(record.at ?? ""))) problems.push("at is missing");
+  // Who declared it. The comment's own author stays the first one who wrote it.
+  if (!LOGIN.test(record.by ?? "")) problems.push("by is missing");
   if (record.head !== undefined && !FULL_SHA.test(record.head))
     problems.push("head must be a full commit sha");
   if (record.for === null) return problems;
@@ -47,14 +59,7 @@ export function problemsOf(record) {
     problems.push("--on belongs to --for dependency");
   if (record.on !== undefined && record.on === record.number)
     problems.push("it cannot wait for itself");
-  const { reason } = record;
-  if (typeof reason !== "string" || reason.trim() === "")
-    problems.push("--reason is missing");
-  else if (reason !== oneLine(reason) || FORBIDDEN.test(reason))
-    problems.push(
-      `--reason must be one line of at most ${REASON_LIMIT} characters, without @, backticks or angle brackets`
-    );
-  return problems;
+  return [...problems, ...problemsOfReason(record.reason)];
 }
 
 function sentence(record) {

@@ -23,6 +23,7 @@ const REPO_PART = /^repos\/[^/]+\/[^/]+\//u;
 const REMOVED = /removed from the merge queue/u;
 const THEIRS = /ben declared "owner: /u;
 const DONE = /is done; carry on/u;
+const MEMBER = /member's own gh login/u;
 const DAMAGED = /does not parse/u;
 const HEAD = "a".repeat(40);
 const OTHER = "b".repeat(40);
@@ -31,6 +32,7 @@ const NOW = new Date(AT);
 const WHY = "Eugine picks the wording";
 const record = (extra) => ({
   at: AT,
+  by: "ana",
   for: "owner",
   number: 7,
   reason: WHY,
@@ -69,6 +71,7 @@ test("a pull request waits for whoever has to act next", () => {
     ["ci", { gate: gate(ci("PASS"), "merge-ok"), queue: "in" }],
     ["agent", { gate: gate(ci("PASS"), "merge-ok"), queue: "removed" }],
     ["agent", { gate: gate(ci("PASS"), "merge-ok"), mergeable: false }],
+    ["ci", { gate: gate(ci("PASS"), "merge-ok"), mergeable: null }],
     ["agent", { review: "blocking" }],
     ["not stated", { review: "missing" }],
   ];
@@ -251,13 +254,22 @@ test("set shows the comment first, posts it once and then edits it", () => {
   assert.ok(gh.writes[1].args.includes("PATCH"));
   assert.ok(gh.writes[1].args.some((arg) => arg.endsWith("/comments/55")));
 
-  const ben = { user: { login: "ben", type: "User" } };
-  answers["issues/7/comments"] = [comment(formatRecord(record()), ben)];
+  // Ana's old comment, in which Ben has declared since: GitHub still names Ana.
+  answers["issues/7/comments"] = [comment(formatRecord(record({ by: "ben" })))];
   const mine = { wanted: { for: "agent", reason: "mine" } };
   for (const post of [false, true])
     assert.throws(() => go({ ...mine, post }), THEIRS);
   assert.equal(gh.writes.length, 2);
   assert.match(go({ ...mine, replace: true }), THEIRS);
+  assert.equal(gh.writes.length, 3);
+  assert.equal(findRecord([comment(gh.writes[2].body)], 7).record.by, "ana");
+
+  answers["issues/8"] = { state: "closed" };
+  for (const on of [8, 999])
+    assert.throws(() => go({ wanted: { for: "dependency", on, reason: "x" } }));
+  answers.user = { login: "factory[bot]", type: "Bot" };
+  assert.throws(() => go(), MEMBER);
+  answers.user = { login: "ana" };
   assert.equal(gh.writes.length, 3);
 
   answers["issues/7/comments"] = [comment(`${MARKER}\nmy own words`)];
@@ -359,7 +371,10 @@ test("a ready pull request gets the gate's answer and holds what it contains", a
       { created_at: AT, event: "removed_from_merge_queue" },
     ],
     [`pulls/${number}/comments`]: [],
-    [`pulls/${number}/commits`]: commits.map((x) => ({ sha: x, commit: {} })),
+    [`pulls/${number}/commits`]: commits.map((x) => ({
+      sha: x,
+      commit: { message: "x\n\nFixes #4" },
+    })),
     [`pulls/${number}/files`]: [],
     [`pulls/${number}/reviews`]: [],
   });

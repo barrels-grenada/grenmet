@@ -18,6 +18,7 @@ const CONFLICT = /has conflicts/u;
 const HEADS = /more than one Alembic head/u;
 const STALE = /both changed generated files/u;
 const UNSEEN = /land\.mjs does not see it/u;
+const UNCLEAR = /unclear whether generated files are stale/u;
 const USAGE = /Usage/u;
 const UNKNOWN = /Unknown argument/u;
 const JOIN = /^JOIN .*contains lower; nothing is stale, but land\.mjs refuses/u;
@@ -176,6 +177,7 @@ test("merge bases that conflict with each other do not hide a stale copy", (t) =
     names: ["upper"],
   });
   assert.equal(row.state, "REPAIR");
+  assert.match(row.problem, UNCLEAR);
 });
 
 test("a generated copy made before dev changed its own is still stale", (t) => {

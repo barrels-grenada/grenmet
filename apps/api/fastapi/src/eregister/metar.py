@@ -44,7 +44,8 @@ GUST_EXCESS_KT = 10
 CALM_BELOW_KT = 1
 OBSCURED = 9
 CUMULONIMBUS = 9
-LOW_TYPES_WITHOUT_CB = frozenset({0, 1, 2, 4, 5, 6, 7, 8})  # CL 3 and 9 are Cb
+# CL 3 and 9 are cumulonimbus, and CL 2 can be towering cumulus.
+LOW_TYPES_NOT_SIGNIFICANT = frozenset({0, 1, 4, 5, 6, 7, 8})
 LOWEST_HEIGHTS_ABOVE_1500_M = frozenset({7, 8, 9})  # Code table 1600
 VISIBILITY_TEN_KM = 10_000
 VISIBILITY_METAR_TOP = 9999
@@ -365,18 +366,18 @@ def _layers(
         allowed, shown = cloud_hundreds(code) or ((), 0)
         quiet = height[0] > OPERATIONAL_CLOUD_M and not is_cb
         layers.append(Layer(word, allowed, shown, is_cb, optional=quiet))
-    if obscured is None and total == OBSCURED and not layers:
-        obscured = ()
+    if obscured is None and total == OBSCURED:
+        obscured = ()  # also beside a layer: the vertical visibility can be lower
     placeholder = None if obscured is not None or layers else _placeholder(total)
     return False, tuple(layers), obscured, placeholder
 
 
 def _no_significant_cloud(workbook: SynopWorkbook, want: Expected) -> bool:
-    """Whether all that was keyed says there is only cloud above 1500 m, no Cb.
+    """Whether the entry says there is only cloud above 1500 m, no Cb or TCU.
 
     A blank or a slash can hide a low cloud or a cumulonimbus, so it is never read as
     their absence: the layers have to be complete, and the total cloud, the low cloud
-    type CL and the lowest cloud height h must not speak against them.
+    amount Nh, type CL and lowest height h have to be keyed and agree with them.
     """
     keyed = 0
     for n in (1, 2, 3, 4):
@@ -388,15 +389,14 @@ def _no_significant_cloud(workbook: SynopWorkbook, want: Expected) -> bool:
             keyed += 1
             if _digits(form, 1) is None:
                 return False
-    low_type = (workbook.low_cloud_type or "").strip()
-    lowest = (workbook.cloud_base or "").strip()
     return (
         _digits(workbook.total_cloud, 1) in range(1, OBSCURED)
         # A layer that cannot be decoded is not among ``want.layers``.
         and 0 < keyed == len(want.layers)
         and all(layer.optional for layer in want.layers)
-        and (not low_type or _digits(low_type, 1) in LOW_TYPES_WITHOUT_CB)
-        and (not lowest or _digits(lowest, 1) in LOWEST_HEIGHTS_ABOVE_1500_M)
+        and _digits(workbook.low_cloud_amount, 1) in range(OBSCURED)
+        and _digits(workbook.low_cloud_type, 1) in LOW_TYPES_NOT_SIGNIFICANT
+        and _digits(workbook.cloud_base, 1) in LOWEST_HEIGHTS_ABOVE_1500_M
     )
 
 
@@ -469,8 +469,6 @@ def text(
         parts.append(want.cloud_placeholder)
     elif shown := [layer for layer in want.layers if not layer.optional]:
         parts += [_layer_text(layer) for layer in shown]
-    elif _digits(workbook.total_cloud, 1) == OBSCURED:
-        parts.append("VV///")  # only high layers keyed, no vertical visibility
     elif _no_significant_cloud(workbook, want):
         parts.append("NSC")
     temperature = _choice(want.temperature)

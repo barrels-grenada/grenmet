@@ -61,14 +61,16 @@ class DecodedMetar:
 
 
 _NO_CEILING = frozenset({"CAVOK", "NSC", "NCD", "SKC", "CLR"})
-# BKN, OVC or VV without a height that can be read (BKN///, VV02, BKN0I5). VV needs a
+# BKN, OVC or VV without a height that can be read (BKN///, VV02, VV00O). VV needs a
 # digit, a slash or its end: VVTS is an aerodrome.
-_NO_HEIGHT = re.compile(r"^(?:BKN|OVC|VV(?:.*[\d/])?$)")
+_NO_HEIGHT = re.compile(r"^(?:BKN|OVC|VV(?:$|.*[\d/]))")
 # A layer whose amount was not observed: ///015, //////CB, ///.
 _NO_AMOUNT = re.compile(r"^///(?:(\d{3})|///)?(?:CB|TCU|///)?$")
 # A group that cannot be read but has a height, so it can be a ceiling: BNK008. Not a
 # mistyped RRA, nor FEW or SCT, which are no ceiling at any height.
 _CAN_BE_CLOUD = re.compile(r"^(?!FEW|SCT).*[\d/]")
+# A wind speed without its direction, which was typed apart: /// 15KT.
+_WIND_SPEED = re.compile(r"^\d{1,3}(?:G\d{1,3})?(?:KTS?|MPS)$")
 _NOT_OBSERVED_WIND = re.compile(r"^/.*(?:KTS?|MPS)$")
 _NOT_OBSERVED_VISIBILITY = re.compile(r"^////(?:NDV|SM)?$")
 _NOT_OBSERVED_TEMPERATURE = "/////"
@@ -143,7 +145,7 @@ def _cloud_place(groups: list[str]) -> range:
 def _is_blank_in_wind(groups: list[str], at: int) -> bool:
     """Whether /// is the direction of a wind that was typed apart: /// 15KT."""
     return groups[at] == "///" and bool(
-        at + 1 < len(groups) and _ANY_WIND.match(groups[at + 1])
+        at + 1 < len(groups) and _WIND_SPEED.match(groups[at + 1])
     )
 
 

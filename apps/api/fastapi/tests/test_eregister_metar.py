@@ -264,7 +264,6 @@ def suggested(**changes: str) -> str:
         {},
         {"cloud_base": "7"},
         {"cloud_base": "9"},
-        {"cloud_base": "", "low_cloud_type": ""},  # not keyed: the layers decide
         {
             "total_cloud": "8",
             "s3_layer2_amount": "8",
@@ -292,10 +291,19 @@ def test_only_high_cloud_without_cumulonimbus_is_no_significant_cloud(
         {"cloud_base": "0"},
         {"cloud_base": "6"},
         {"cloud_base": "/"},
-        # A cumulonimbus, or a low cloud that could not be seen.
+        {"cloud_base": ""},
+        {"cloud_base": "", "low_cloud_type": "5", "low_cloud_amount": "7"},
+        {"cloud_base": "", "low_cloud_type": "", "low_cloud_amount": "8"},
+        # The low cloud is obscured or was not observed.
+        {"low_cloud_amount": "9"},
+        {"low_cloud_amount": "/"},
+        {"low_cloud_amount": ""},
+        # A cumulonimbus, a possible towering cumulus, or a low cloud that could not be seen.
         {"low_cloud_type": "9"},
         {"low_cloud_type": "3"},
+        {"low_cloud_type": "2"},
         {"low_cloud_type": "/"},
+        {"low_cloud_type": ""},
         # The total cloud was not observed or keyed.
         {"total_cloud": "/"},
         {"total_cloud": ""},
@@ -327,6 +335,35 @@ def test_an_obscured_sky_is_vertical_visibility_also_with_high_cloud() -> None:
         total_cloud="9", s3_layer1_amount="9", s3_layer1_form="/", s3_layer1_height="01"
     )
     assert " VV001 " in keyed
+
+
+@pytest.mark.parametrize(
+    ("amount", "form", "height"),
+    [
+        ("1", "6", "10"),  # FEW
+        ("4", "6", "10"),  # SCT
+        ("6", "6", "10"),  # BKN
+        ("6", "6", "40"),
+        ("8", "6", "10"),  # OVC
+        ("1", "9", "20"),  # Cb
+    ],
+)
+def test_an_obscured_sky_is_not_replaced_by_a_low_layer(
+    amount: str, form: str, height: str
+) -> None:
+    changes = {
+        "total_cloud": "9",
+        "s3_layer1_amount": amount,
+        "s3_layer1_form": form,
+        "s3_layer1_height": height,
+    }
+    text = suggested(**changes)
+    assert text == "METAR TGPY 301200Z 07015KT 9999 VV/// 28/21 Q1013="
+    result = metar_decode.decode(text)
+    assert (result.ceiling_unknown, result.flight_category) == (True, None)
+    # The register does not warn about its own suggestion.
+    wb = workbook(**{**HIGH_CLOUD, **changes, "metar_text": text})
+    assert metar.compare(wb, decoded(wb=wb)) == []
 
 
 def test_a_low_layer_is_shown_without_nsc_beside_a_high_one() -> None:

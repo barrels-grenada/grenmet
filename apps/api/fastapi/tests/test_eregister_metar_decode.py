@@ -292,9 +292,18 @@ def test_a_group_after_the_temperature_does_not_hide_the_cloud(
         "9999 FEW020 ///008 27/23 ////",
         "9999 27/23 FEW020 ///008 Q1014",
         "9999 ///008 5000 FEW020 27/23 Q1014",
+        "/// 07015KT 9999 FEW020 27/23 Q1014",  # the wind is complete
+        "9999 27/23 FEW020 VV00O Q1014",
     ],
 )
 def test_an_unknown_layer_counts_wherever_it_stands(groups: str) -> None:
     result = decode(f"METAR TGPY 221400Z 07015KT {groups}")
+    assert (result.ceiling_ft, result.ceiling_unknown) == (None, True)
+    assert result.flight_category is None
+
+
+@pytest.mark.parametrize("wind", ["07015KT", "VRB05KT", "07015G25KT", "/////KT"])
+def test_a_blank_before_a_complete_wind_is_an_unknown_layer(wind: str) -> None:
+    result = decode(f"METAR TGPY 221400Z 9999 FEW020 /// {wind} 27/23 Q1014")
     assert (result.ceiling_ft, result.ceiling_unknown) == (None, True)
     assert result.flight_category is None

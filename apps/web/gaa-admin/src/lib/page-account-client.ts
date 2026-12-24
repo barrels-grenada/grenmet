@@ -117,6 +117,8 @@ export class AccountChangedError extends Error {
   }
 }
 
+type Person = AccountChangedBody["signed_in"];
+
 const pageOf = (user: SessionUserPublic) => ({
   email: user.email,
   name: user.full_name || user.email,
@@ -191,4 +193,25 @@ export type AccountClient = ReturnType<typeof accountClient>;
 export function useAccountClient() {
   const user = useSessionUser();
   return useMemo(() => accountClient(user), [user]);
+}
+
+/**
+ * The same for a server action that puts a name on a record: it gets the account of
+ * the page, checks it with `clientForAccount`, and answers with `signedIn` when
+ * somebody else is signed in by then.
+ */
+export function useNamedAction() {
+  const user = useSessionUser();
+  return async <T extends { signedIn?: Person } | object>(
+    action: (account: string) => Promise<T>
+  ): Promise<T> => {
+    const sent = { path: window.location.pathname, waits };
+    const outcome = await action(user.id);
+    if ("signedIn" in outcome && outcome.signedIn) {
+      showAccountChange(user, outcome.signedIn, sent.path);
+    } else if (!("error" in outcome) && sent.waits === waits) {
+      waitForAccount(false);
+    }
+    return outcome;
+  };
 }

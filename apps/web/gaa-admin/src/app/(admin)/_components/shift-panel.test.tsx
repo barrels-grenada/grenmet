@@ -13,6 +13,13 @@ vi.mock("./shift-loaders", () => ({
   loadShiftRecords: mocks.records,
 }));
 
+vi.mock("@barrelsgd/auth", () => ({
+  useSessionUser: () => ({
+    email: "ann@example.test",
+    full_name: "Ann",
+    id: "account-ann",
+  }),
+}));
 vi.mock("./sent-actions", () => ({ recordSent: vi.fn() }));
 
 import { ShiftPanel } from "./shift-panel";

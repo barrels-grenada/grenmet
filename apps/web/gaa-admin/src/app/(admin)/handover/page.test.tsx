@@ -1,5 +1,6 @@
 import type { HandoverPage, HandoverPublic } from "@barrelsgd/api-client";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -16,6 +17,13 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   replace: vi.fn(),
   write: vi.fn(),
+}));
+vi.mock("@barrelsgd/auth", () => ({
+  useSessionUser: () => ({
+    email: "ann@example.test",
+    full_name: "Ann",
+    id: "account-ann",
+  }),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/switched-on", () => ({ switchedOn: async () => mocks.on }));
@@ -51,7 +59,11 @@ vi.mock("../_components/shift-loaders", () => {
   };
 });
 
+import { AccountChanged } from "@/components/account-changed/account-changed";
+import { closeAccountChange } from "@/lib/page-account-client";
 import Page from "./page";
+
+const ANN = "account-ann";
 
 const SIGN = "Sign and hand over";
 const ACCEPT = "Sign and take over";
@@ -148,7 +160,24 @@ it("lets the incoming person sign what the outgoing one wrote", async () => {
   await open();
   expect(screen.getByText("Haze from the east")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: ACCEPT }));
-  await waitFor(() => expect(mocks.accept).toHaveBeenCalledWith("avh_1", ""));
+  await waitFor(() =>
+    expect(mocks.accept).toHaveBeenCalledWith(ANN, "avh_1", "")
+  );
+});
+
+it("does not let an old page sign for the person who signed in since", async () => {
+  render(<AccountChanged />);
+  await open();
+  mocks.accept.mockResolvedValue({
+    error: "Not saved: another account is signed in now.",
+    signedIn: { email: "ben@example.test", name: "Ben" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: ACCEPT }));
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "Not done: Ben is signed in now",
+  });
+  expect(dialog.textContent).toContain("Ann opened this page.");
+  act(closeAccountChange);
 });
 
 it("never offers a person their own signature twice", async () => {
@@ -180,6 +209,7 @@ it("asks about every open fault before it can be signed", async () => {
   fireEvent.click(screen.getByRole("button", { name: SIGN }));
   await waitFor(() =>
     expect(mocks.write).toHaveBeenCalledWith(
+      ANN,
       expect.objectContaining({
         carried: [{ key: "avi_1", state: "closed", update: null }],
         correction: false,
@@ -218,10 +248,16 @@ it("keeps what was typed when the connection drops", async () => {
   expect(note.value).toBe("Showers");
 });
 
+const OTHER = "Somebody else is signed in.";
+const BEN = { email: "ben@example.com", name: "Ben Example" };
+
 it("fills in old lines again before anybody signs them", async () => {
   mocks.handovers.mockResolvedValue(pageOf([]));
   const fresh = { heading: "warnings", source: "Public warnings", text: "New" };
-  mocks.refill.mockResolvedValueOnce(null).mockResolvedValue([fresh]);
+  mocks.refill
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ error: OTHER, signedIn: BEN })
+    .mockResolvedValue({ lines: [fresh] });
   await open();
   const note = screen.getByLabelText<HTMLTextAreaElement>(WEATHER);
   fireEvent.change(note, { target: { value: "Showers" } });
@@ -232,6 +268,9 @@ it("fills in old lines again before anybody signs them", async () => {
   await sign();
   expect(await screen.findByText(NOT_READ)).toBeTruthy();
   await sign();
+  expect(await screen.findByText(OTHER)).toBeTruthy();
+  expect(screen.queryByText("New")).toBeNull();
+  await sign();
   expect(await screen.findByText(OLD_LINES)).toBeTruthy();
   expect(screen.getByText("New")).toBeTruthy();
   expect(note.value).toBe("Showers");
@@ -239,6 +278,7 @@ it("fills in old lines again before anybody signs them", async () => {
   await sign();
   await waitFor(() =>
     expect(mocks.write).toHaveBeenCalledWith(
+      ANN,
       expect.objectContaining({ lines: [fresh] })
     )
   );
@@ -260,7 +300,9 @@ it("lets an earlier handover still be taken over", async () => {
   );
   await open();
   fireEvent.click(screen.getByRole("button", { hidden: true, name: ACCEPT }));
-  await waitFor(() => expect(mocks.accept).toHaveBeenCalledWith("avh_1", ""));
+  await waitFor(() =>
+    expect(mocks.accept).toHaveBeenCalledWith(ANN, "avh_1", "")
+  );
 });
 
 it("starts a correction from what was signed, then leaves it", async () => {
@@ -274,6 +316,7 @@ it("starts a correction from what was signed, then leaves it", async () => {
   fireEvent.click(screen.getByRole("button", { name: SIGN }));
   await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/handover"));
   expect(mocks.write).toHaveBeenCalledWith(
+    ANN,
     expect.objectContaining({ correction: true, shift_code: "M" })
   );
 });
@@ -322,7 +365,12 @@ it("lets only an administrator remove a person, and shows who did", async () => 
   fireEvent.click(screen.getByLabelText(CANNOT_UNDO));
   fireEvent.click(screen.getByText("Remove these words"));
   await waitFor(() =>
-    expect(mocks.remove).toHaveBeenCalledWith("avh_1", "Jo Example", "mistake")
+    expect(mocks.remove).toHaveBeenCalledWith(
+      ANN,
+      "avh_1",
+      "Jo Example",
+      "mistake"
+    )
   );
   const other = await screen.findByRole("link", { name: ANOTHER });
   expect(other.getAttribute("href")).toBe("/handover?page=3&open=avh_9#avh_9");
@@ -345,6 +393,7 @@ it("sends with a correction which removals its texts already had", async () => {
   fireEvent.click(screen.getByRole("button", { name: SIGN }));
   await waitFor(() =>
     expect(mocks.write).toHaveBeenCalledWith(
+      ANN,
       expect.objectContaining({ previous_removals: 1 })
     )
   );
@@ -386,6 +435,7 @@ it("does not ask again about a fault when the writer corrects", async () => {
   fireEvent.click(screen.getByRole("button", { name: SIGN }));
   await waitFor(() =>
     expect(mocks.write).toHaveBeenCalledWith(
+      ANN,
       expect.objectContaining({
         carried: [{ key: "avi_1", state: "open", update: null }],
       })

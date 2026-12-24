@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   report: vi.fn(),
   revalidate: vi.fn(),
+  signer: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("@/lib/report-error", () => ({ reportError: mocks.report }));
@@ -18,7 +19,7 @@ vi.mock("@barrelsgd/api-client", async (original) => ({
   aviationmetRemoveFromHandover: mocks.remove,
 }));
 vi.mock("../_components/home-loaders", () => ({
-  signedInClient: async () => ({}),
+  clientForAccount: mocks.signer,
 }));
 vi.mock("../_components/shift-loaders", () => ({
   loadOrganisation: mocks.organisation,
@@ -34,6 +35,7 @@ import {
 } from "./actions";
 import { NO_ANSWER } from "./no-answer";
 
+const ANN = "account-ann";
 const DRAFT = {
   period_from: "2026-12-24T09:30:00Z",
   period_to: "2026-12-24T18:00:00Z",
@@ -49,11 +51,12 @@ const refused = (status: number, detail: unknown) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.organisation.mockResolvedValue({ data: "org_1", ok: true });
+  mocks.signer.mockResolvedValue({ client: {} });
 });
 
 it("sends a handover for the person's organisation", async () => {
   mocks.create.mockResolvedValue({ data: { id: "avh_1" } });
-  expect(await writeHandover(DRAFT)).toEqual({ ok: true });
+  expect(await writeHandover(ANN, DRAFT)).toEqual({ ok: true });
   expect(mocks.create).toHaveBeenCalledWith(
     expect.objectContaining({
       body: expect.objectContaining(DRAFT),
@@ -64,18 +67,18 @@ it("sends a handover for the person's organisation", async () => {
 });
 
 it("sends nothing that the API would refuse to read", async () => {
-  const answer = await writeHandover({ ...DRAFT, shift_code: "" });
+  const answer = await writeHandover(ANN, { ...DRAFT, shift_code: "" });
   expect(answer).toHaveProperty("error");
   expect(mocks.create).not.toHaveBeenCalled();
 });
 
 it("tells an account that could not be checked from one without the right", async () => {
   mocks.organisation.mockResolvedValue({ message: "no", ok: false });
-  expect(await acceptHandover("avh_1", "")).toEqual({
+  expect(await acceptHandover(ANN, "avh_1", "")).toEqual({
     error: expect.stringContaining("Nothing was sent"),
   });
   mocks.organisation.mockResolvedValue({ data: null, ok: true });
-  expect(await acceptHandover("avh_1", "")).toEqual({
+  expect(await acceptHandover(ANN, "avh_1", "")).toEqual({
     error: "Your account cannot write a shift handover.",
   });
   expect(mocks.accept).not.toHaveBeenCalled();
@@ -83,18 +86,18 @@ it("tells an account that could not be checked from one without the right", asyn
 
 it("gives the API's reason, and says so when there was no answer", async () => {
   mocks.accept.mockResolvedValue(refused(409, "Already accepted."));
-  expect(await acceptHandover("avh_1", " ok ")).toEqual({
+  expect(await acceptHandover(ANN, "avh_1", " ok ")).toEqual({
     error: "Already accepted. Copy your notes before you reload the page.",
   });
   expect(mocks.accept).toHaveBeenCalledWith(
     expect.objectContaining({ body: { remark: "ok" } })
   );
   mocks.accept.mockResolvedValue(refused(422, [{ msg: "private text" }]));
-  expect(await acceptHandover("avh_1", "")).toEqual({
+  expect(await acceptHandover(ANN, "avh_1", "")).toEqual({
     error: "Check what you filled in and try again.",
   });
   mocks.accept.mockResolvedValue({ response: { status: 503 } });
-  expect(await acceptHandover("avh_1", "")).toEqual(NO_ANSWER);
+  expect(await acceptHandover(ANN, "avh_1", "")).toEqual(NO_ANSWER);
   expect(mocks.report).toHaveBeenCalledOnce();
 });
 
@@ -105,15 +108,31 @@ it("reads the lines of the form's own shift again", async () => {
     from: "2026-12-24T09:30:00Z",
     to: "2026-12-24T18:00:00Z",
   };
-  expect(await refill(shift)).toEqual([]);
+  expect(await refill(ANN, shift)).toEqual({ lines: [] });
   expect(mocks.fillIn).toHaveBeenCalledWith(
     expect.objectContaining({ key: "morning", start: new Date(shift.from) }),
     expect.any(Date)
   );
-  expect(await refill({ ...shift, code: "X" })).toBeNull();
-  expect(await refill({ ...shift, to: "never" })).toBeNull();
+  expect(await refill(ANN, { ...shift, code: "X" })).toBeNull();
+  expect(await refill(ANN, { ...shift, to: "never" })).toBeNull();
   mocks.fillIn.mockRejectedValue(new Error("down"));
-  expect(await refill(shift)).toBeNull();
+  expect(await refill(ANN, shift)).toBeNull();
+});
+
+it("reads no lines for another account than the one of the page", async () => {
+  const other = {
+    error: "Somebody else is signed in.",
+    signedIn: { email: "ben@example.com", name: "Ben Example" },
+  };
+  mocks.signer.mockResolvedValue(other);
+  const shift = {
+    code: "M",
+    from: "2026-12-24T09:30:00Z",
+    to: "2026-12-24T18:00:00Z",
+  };
+  expect(await refill(ANN, shift)).toEqual(other);
+  expect(mocks.signer).toHaveBeenCalledWith(ANN);
+  expect(mocks.fillIn).not.toHaveBeenCalled();
 });
 
 it("removes words, and passes on that they were not found", async () => {
@@ -129,11 +148,13 @@ it("removes words, and passes on that they were not found", async () => {
       ],
     },
   });
-  expect(await removeFromHandover("avh_1", " Jo ", "requested")).toHaveProperty(
-    "error"
-  );
+  expect(
+    await removeFromHandover(ANN, "avh_1", " Jo ", "requested")
+  ).toHaveProperty("error");
   expect(mocks.remove).not.toHaveBeenCalled();
-  expect(await removeFromHandover("avh_1", "Jo Example", "requested")).toEqual({
+  expect(
+    await removeFromHandover(ANN, "avh_1", "Jo Example", "requested")
+  ).toEqual({
     elsewhere: [{ id: "avh_9", page: 3, title: "Morning shift, 10 Dec 05:30" }],
   });
   expect(mocks.remove).toHaveBeenCalledWith(
@@ -145,7 +166,39 @@ it("removes words, and passes on that they were not found", async () => {
   mocks.remove.mockResolvedValue(
     refused(422, "These words are not in this handover")
   );
-  expect(await removeFromHandover("avh_1", "Nobody", "mistake")).toEqual({
+  expect(await removeFromHandover(ANN, "avh_1", "Nobody", "mistake")).toEqual({
     error: "These words are not in this handover",
   });
+});
+
+const BEN = {
+  error: "Not saved: another account is signed in now",
+  signedIn: { email: "ben@example.test", name: "Ben" },
+};
+
+it.each([
+  ["a handover", () => writeHandover(ANN, DRAFT), mocks.create],
+  ["a signature", () => acceptHandover(ANN, "avh_1", ""), mocks.accept],
+  [
+    "a removal",
+    () => removeFromHandover(ANN, "avh_1", "555 1234", "requested"),
+    mocks.remove,
+  ],
+])(
+  "sends no %s from a page that another account opened",
+  async (_, act, sent) => {
+    mocks.signer.mockResolvedValue(BEN);
+    expect(await act()).toEqual(BEN);
+    expect(mocks.signer).toHaveBeenCalledWith(ANN);
+    expect(sent).not.toHaveBeenCalled();
+    expect(mocks.revalidate).not.toHaveBeenCalled();
+  }
+);
+
+it("sends with the client that was checked", async () => {
+  const client = { of: "ann" };
+  mocks.signer.mockResolvedValue({ client });
+  mocks.accept.mockResolvedValue({ data: { id: "avh_1" } });
+  await acceptHandover(ANN, "avh_1", "");
+  expect(mocks.accept.mock.calls[0]?.[0].client).toBe(client);
 });

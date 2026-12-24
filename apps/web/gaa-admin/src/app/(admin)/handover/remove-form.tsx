@@ -14,6 +14,7 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import { useId, useState, useTransition } from "react";
+import { useNamedAction } from "@/lib/page-account-client";
 import type { Elsewhere } from "./actions";
 import { removeFromHandover } from "./actions";
 import { REASONS } from "./handover-view";
@@ -54,6 +55,7 @@ export function RemoveForm({ handoverId }: { handoverId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [elsewhere, setElsewhere] = useState<Elsewhere[] | null>(null);
   const [pending, start] = useTransition();
+  const named = useNamedAction();
   return (
     <details className="border-t pt-4">
       <summary className="cursor-pointer text-sm">
@@ -66,10 +68,8 @@ export function RemoveForm({ handoverId }: { handoverId: string }) {
           setError(null);
           setElsewhere(null);
           start(async () => {
-            const outcome = await removeFromHandover(
-              handoverId,
-              words,
-              reason
+            const outcome = await named((account) =>
+              removeFromHandover(account, handoverId, words, reason)
             ).catch(() => NO_ANSWER);
             if ("error" in outcome) {
               setError(outcome.error);

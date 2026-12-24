@@ -8,6 +8,13 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ record: vi.fn() }));
+vi.mock("@barrelsgd/auth", () => ({
+  useSessionUser: () => ({
+    email: "ann@example.test",
+    full_name: "Ann",
+    id: "account-ann",
+  }),
+}));
 vi.mock("./sent-actions", () => ({ recordSent: mocks.record }));
 
 import { SentForm } from "./sent-form";
@@ -40,7 +47,7 @@ it("records the time that was typed", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Record as sent" }));
   await waitFor(() => expect(screen.getByText("Recorded.")).toBeTruthy());
-  expect(mocks.record).toHaveBeenCalledWith({
+  expect(mocks.record).toHaveBeenCalledWith("account-ann", {
     channel: "edis",
     for_at: METAR.forAt,
     kind: "METAR",
@@ -73,7 +80,7 @@ it("takes a wrong entry back by naming it", async () => {
   ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Not sent after all" }));
   await waitFor(() => expect(mocks.record).toHaveBeenCalled());
-  expect(mocks.record.mock.calls[0]?.[0]).toMatchObject({
+  expect(mocks.record.mock.calls[0]?.[1]).toMatchObject({
     replaces_id: "avs_1",
     sent_at: null,
   });
@@ -112,6 +119,19 @@ it("shows which SPECI a Grenada time means", () => {
   );
 });
 
+it("says that something is typed only while it is on screen", () => {
+  render(<SentForm reports={[METAR]} sent={[]} />);
+  const typed = () => document.querySelector("[data-unsent]") !== null;
+  expect(typed()).toBe(false);
+  choose("SPECI");
+  fireEvent.change(screen.getByLabelText("Time of the SPECI"), {
+    target: { value: "10:00" },
+  });
+  expect(typed()).toBe(true);
+  choose(`METAR ${METAR.forAt}`);
+  expect(typed()).toBe(false);
+});
+
 it("starts again with the usual way for another report", () => {
   render(<SentForm reports={[METAR]} sent={[]} />);
   choose("SPECI");
@@ -139,7 +159,7 @@ it("asks once before a SPECI is stored under another day", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Sent just now" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, record it" }));
   await waitFor(() => expect(mocks.record).toHaveBeenCalledTimes(1));
-  expect(mocks.record.mock.calls[0]?.[0]).toMatchObject({
+  expect(mocks.record.mock.calls[0]?.[1]).toMatchObject({
     for_at: "2026-12-24T01:52:00.000Z",
     sent_at: "2026-12-24T18:51:00.000Z",
   });

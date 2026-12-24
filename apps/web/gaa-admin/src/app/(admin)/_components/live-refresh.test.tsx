@@ -12,6 +12,10 @@ const refresh = vi.fn();
 // One stable router object, as the real useRouter returns — a fresh object per
 // render would restart the interval on every state update.
 const router = { refresh };
+const page = vi.hoisted(() => ({ waits: false }));
+vi.mock("@/lib/page-account-client", () => ({
+  waitsForItsAccount: () => page.waits,
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 beforeEach(() => {
@@ -53,6 +57,26 @@ describe("LiveRefresh", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh now" }));
     expect(refresh).toHaveBeenCalledTimes(1);
     hidden.mockRestore();
+  });
+
+  it("holds the timer for typed work while the page waits for its own account", () => {
+    page.waits = true;
+    const { rerender } = render(
+      <>
+        <LiveRefresh intervalMs={1000} />
+        <form data-unsent="" />
+      </>
+    );
+    advance(3100);
+    expect(refresh).not.toHaveBeenCalled();
+    page.waits = false;
+    advance(1000);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    // Nothing typed: the page stays current.
+    page.waits = true;
+    rerender(<LiveRefresh intervalMs={1000} />);
+    advance(1000);
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 
   it("reports the age of the data it is showing", () => {

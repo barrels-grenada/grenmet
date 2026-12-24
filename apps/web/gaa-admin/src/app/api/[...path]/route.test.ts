@@ -529,6 +529,8 @@ describe("API proxy route: the account a page was opened for", () => {
     ["POST", "/api/v1/eregister/observations/o1/accept"],
     ["POST", "/api/v1/eregister/observations/o1/correct"],
     ["POST", "/api/v1/eregister/org/missing-hours/recover"],
+    ["POST", "/api/v1/aviationmet/org/tafs/t1/issue"],
+    ["POST", "/api/v1/aviationmet/org/warnings/w1/check"],
     // The spelling of the browser does not matter: the validated path is compared.
     ["POST", "/api/v1/%65register/observations"],
     ["PATCH", "/api/v1/eregister/stations/78958"],

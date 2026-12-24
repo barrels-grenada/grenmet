@@ -12,6 +12,18 @@ import {
   it,
   vi,
 } from "vitest";
+
+vi.mock("@/lib/page-account-client", async () => {
+  const { createClient } = await import("@barrelsgd/api-client");
+  return {
+    useAccountClient: () =>
+      createClient({
+        baseURL: "http://localhost",
+        headers: { "x-page-account": "page-user" },
+      }),
+  };
+});
+
 import { WarningForm } from "./warning-form";
 
 const RE_1 = /four-letter ICAO/u;

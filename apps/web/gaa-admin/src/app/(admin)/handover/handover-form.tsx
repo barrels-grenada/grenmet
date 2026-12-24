@@ -23,6 +23,7 @@ import {
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { useNamedAction } from "@/lib/page-account-client";
 import { HEADINGS } from "@/lib/shift/handover";
 import { refill, writeHandover } from "./actions";
 import { FilledLines, ItemText } from "./handover-view";
@@ -114,6 +115,7 @@ export function HandoverForm({
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const named = useNamedAction();
 
   useEffect(() => {
     if (!dirty) return;
@@ -163,37 +165,44 @@ export function HandoverForm({
     // A correction keeps the lines as they were signed.
     if (!correction && Date.now() - readAt > FRESH_MS) {
       start(async () => {
-        const fresh = await refill(shift).catch(() => null);
-        if (fresh) {
-          setLines(fresh);
-          setReadAt(Date.now());
+        const fresh = await named(
+          async (account) =>
+            (await refill(account, shift)) ?? { error: NOT_REFILLED }
+        ).catch(() => ({ error: NOT_REFILLED }));
+        if ("error" in fresh) {
+          setError(fresh.error);
+          return;
         }
-        setError(fresh ? REFILLED : NOT_REFILLED);
+        setLines(fresh.lines);
+        setReadAt(Date.now());
+        setError(REFILLED);
       });
       return;
     }
     setError(null);
     start(async () => {
-      const outcome = await writeHandover({
-        carried: answered,
-        correction,
-        lines,
-        new_items: items.map(({ kind, text, told }) => ({
-          kind,
-          text: text.trim(),
-          told: told.trim() || null,
-        })),
-        notes: HEADINGS.flatMap(({ key }) => {
-          const text = notes[key]?.trim();
-          return text ? [{ heading: key, text }] : [];
-        }),
-        period_from: shift.from,
-        period_to: shift.to,
-        previous_id: seen.previousId,
-        previous_removals: seen.previousRemovals,
-        shift_code: shift.code,
-        shift_title: shift.title,
-      }).catch(() => NO_ANSWER);
+      const outcome = await named((account) =>
+        writeHandover(account, {
+          carried: answered,
+          correction,
+          lines,
+          new_items: items.map(({ kind, text, told }) => ({
+            kind,
+            text: text.trim(),
+            told: told.trim() || null,
+          })),
+          notes: HEADINGS.flatMap(({ key }) => {
+            const text = notes[key]?.trim();
+            return text ? [{ heading: key, text }] : [];
+          }),
+          period_from: shift.from,
+          period_to: shift.to,
+          previous_id: seen.previousId,
+          previous_removals: seen.previousRemovals,
+          shift_code: shift.code,
+          shift_title: shift.title,
+        })
+      ).catch(() => NO_ANSWER);
       if ("error" in outcome) {
         setError(outcome.error);
         return;

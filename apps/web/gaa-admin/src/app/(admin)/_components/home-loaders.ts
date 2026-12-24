@@ -11,9 +11,12 @@ import { getImagesByDateAndSynoptic } from "@/db/wxwatch/queries";
 import { getAuthApiBaseUrl, getAuthApiPrefix } from "@/lib/auth-config";
 import type { CapPublicAlertList } from "@/lib/cap-api";
 import { getLatestActiveAlerts } from "@/lib/cap-api";
+import type { AccountChangedBody } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
+import { accountRefusal } from "@/lib/request-guards";
 import {
   exchangeSessionForAccessToken,
+  isAuthApiError,
   readSessionCookie,
 } from "@/lib/server-session";
 import { getTodayUTC } from "@/lib/wxwatch/utils";
@@ -76,9 +79,50 @@ export const signedInClient = cache(async () => {
     throw new Error("Sign in to view this page");
   }
   const session = await exchangeSessionForAccessToken(sessionToken);
+  return clientWith(session.access_token);
+});
+
+const NOT_CHECKED: NotSent = {
+  error:
+    "Nothing was sent, because your account could not be checked. Try again. If it keeps failing, sign in again in another tab first.",
+};
+
+/** Why a write did not go out, and who is signed in when that is the reason. */
+export interface NotSent {
+  error: string;
+  signedIn?: AccountChangedBody["signed_in"];
+}
+
+/**
+ * The client for a server action that puts a name on a record. `account` is the one
+ * the page was opened for. The same exchange gives the token the write goes on with,
+ * so nobody can sign in between this check and the write.
+ */
+export async function clientForAccount(
+  account: string
+): Promise<{ client: ReturnType<typeof clientWith> } | NotSent> {
+  try {
+    const sessionToken = await readSessionCookie();
+    if (!sessionToken) return NOT_CHECKED;
+    const session = await exchangeSessionForAccessToken(sessionToken);
+    const refusal = accountRefusal(account, session.user);
+    if (!refusal) return { client: clientWith(session.access_token) };
+    return "signed_in" in refusal
+      ? { error: refusal.detail, signedIn: refusal.signed_in }
+      : { error: refusal.detail };
+  } catch (error) {
+    // A session that ended is no fault of the site.
+    if (!(isAuthApiError(error) && error.status === 401)) {
+      reportError(error, "dashboard");
+    }
+    return NOT_CHECKED;
+  }
+}
+
+function clientWith(accessToken: string) {
   const client = createClient({
     baseURL: getAuthApiBaseUrl(),
-    headers: { Authorization: `Bearer ${session.access_token}` },
+    headers: { Authorization: `Bearer ${accessToken}` },
     options: { cache: "no-store" },
   });
   client.interceptors.request.use((request) => ({
@@ -87,7 +131,7 @@ export const signedInClient = cache(async () => {
     signal: AbortSignal.timeout(10_000),
   }));
   return client;
-});
+}
 
 /** TGPY's newest register entries, for `pickLatestMetar`. The
  *  register needs an observe, QC or send permission. Without one the API

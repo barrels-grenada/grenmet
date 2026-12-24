@@ -9,6 +9,7 @@ import {
   aftnTextError,
   errorStatus,
   formatDesk,
+  NOT_THIS_ACCOUNT,
   parseUtcInput,
 } from "./warnings";
 
@@ -794,6 +795,8 @@ export function tafActionError(error: unknown): string {
       return detail ?? "You are not allowed to do that.";
     case 404:
       return "This TAF no longer exists. Reload the list.";
+    case 412:
+      return detail ?? NOT_THIS_ACCOUNT;
     case 409:
       return `${detail ?? "This TAF changed after you read it."} Reload it and read it again before you continue.`;
     case 422:

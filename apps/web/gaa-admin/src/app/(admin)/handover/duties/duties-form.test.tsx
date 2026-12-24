@@ -9,6 +9,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FALLBACK_HOURS } from "@/lib/shift/duties";
 
 const mocks = vi.hoisted(() => ({ save: vi.fn() }));
+vi.mock("@barrelsgd/auth", () => ({
+  useSessionUser: () => ({
+    email: "ann@example.test",
+    full_name: "Ann",
+    id: "account-ann",
+  }),
+}));
 vi.mock("./actions", () => ({ saveDuties: mocks.save }));
 
 import { DutiesForm, DutiesTable } from "./duties-form";
@@ -51,7 +58,9 @@ it("saves the changed list, without what is only of the page", async () => {
   time("08:00");
   press("Save");
   await waitFor(() => expect(screen.getByText("Saved.")).toBeTruthy());
-  expect(mocks.save).toHaveBeenCalledWith([{ ...DUTY, time: "08:00" }]);
+  expect(mocks.save).toHaveBeenCalledWith("account-ann", [
+    { ...DUTY, time: "08:00" },
+  ]);
 });
 
 it("does not save a time outside the shift, which would count for the next day", () => {
@@ -71,7 +80,7 @@ it("adds and removes a forecast, and says when it was not saved", async () => {
   time("08:00");
   press("Save");
   await waitFor(() => expect(screen.getByText("Not saved.")).toBeTruthy());
-  expect(mocks.save.mock.calls[0]?.[0]).toMatchObject([
+  expect(mocks.save.mock.calls[0]?.[1]).toMatchObject([
     { kind: "outlook", time: "08:00" },
   ]);
 });
@@ -84,7 +93,7 @@ it("goes back to the usual list only when it was changed", async () => {
   cleanup();
   form(false);
   press("Go back to the usual list");
-  expect(mocks.save).toHaveBeenCalledWith(null);
+  expect(mocks.save).toHaveBeenCalledWith("account-ann", null);
   await waitFor(() => expect(screen.getByText("Saved.")).toBeTruthy());
   expect(screen.getAllByLabelText("Due at")).toHaveLength(8);
 });

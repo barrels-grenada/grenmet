@@ -15,6 +15,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { organisationKey } from "@/lib/organisation-key";
+import { useAccountClient } from "@/lib/page-account-client";
 
 const CHOICES: Record<TafIssueTime, { choice: string; sentence: string }> = {
   undecided: {
@@ -59,7 +60,9 @@ export function TafIssueTimeSetting({
       },
     }
   );
-  const update = useAviationmetUpdateSettings();
+  const update = useAviationmetUpdateSettings({
+    client: { client: useAccountClient() },
+  });
   const [chosen, setChosen] = useState<TafIssueTime | null>(null);
   const current = settings.data?.taf_issue_time;
   if (!current) return null;

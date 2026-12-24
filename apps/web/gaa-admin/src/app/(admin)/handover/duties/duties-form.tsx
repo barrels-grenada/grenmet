@@ -15,6 +15,7 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import { useId, useRef, useState, useTransition } from "react";
+import { useNamedAction } from "@/lib/page-account-client";
 import { SHIFTS, USUAL_SETTING } from "@/lib/shift/duties";
 import type { ShiftHours } from "@/lib/shift/shift-status";
 import { inShift } from "@/lib/shift/shift-status";
@@ -307,6 +308,7 @@ export function DutiesForm({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
+  const named = useNamedAction();
   const add = useRef<HTMLButtonElement>(null);
   const problems = new Map(
     rows.map((row) => [row.id, problemsOf(row, rows, hours)])
@@ -322,10 +324,12 @@ export function DutiesForm({
   function save(next: ShiftDuty[] | null) {
     setError(null);
     start(async () => {
-      const outcome = await saveDuties(next).catch(() => ({
-        error:
-          "The connection dropped. Reload the page and look before you try again.",
-      }));
+      const outcome = await named((account) => saveDuties(account, next)).catch(
+        () => ({
+          error:
+            "The connection dropped. Reload the page and look before you try again.",
+        })
+      );
       if ("error" in outcome) {
         setError(outcome.error);
         return;

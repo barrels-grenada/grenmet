@@ -4,11 +4,11 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Pause, Play, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-
 import {
   BACKGROUND_REFRESH_COOKIE,
   BACKGROUND_REFRESH_MAX_AGE_SECONDS,
 } from "@/lib/background-request";
+import { waitsForItsAccount } from "@/lib/page-account-client";
 
 const DEFAULT_INTERVAL_MS = 60_000;
 /** Timer refreshes stop after this long without input, so an unattended page ends. */
@@ -139,6 +139,10 @@ export function LiveRefresh({
       if (document.hidden || Date.now() - lastInput.current > IDLE_STOP_MS) {
         return;
       }
+      // What was typed is only here, and its person may still come back. With nothing
+      // typed the page goes on, so the warnings on it stay current.
+      if (waitsForItsAccount() && document.querySelector("[data-unsent]"))
+        return;
       refresh(true);
     }, intervalMs);
     return () => clearInterval(id);

@@ -31,6 +31,7 @@ import {
   statusLabel,
   validateCancelReason,
 } from "@/lib/aviationmet/warnings";
+import { useAccountClient } from "@/lib/page-account-client";
 import { useInView } from "./use-in-view";
 import { useSecondPerson } from "./use-second-person";
 
@@ -171,8 +172,12 @@ function ReviewControls({
   warning: WarningDetail;
 }) {
   const secondPerson = useSecondPerson(headers["X-Barrels-Organisation"]);
-  const check = useAviationmetCheckWarning();
-  const issue = useAviationmetIssueWarning();
+  const check = useAviationmetCheckWarning({
+    client: { client: useAccountClient() },
+  });
+  const issue = useAviationmetIssueWarning({
+    client: { client: useAccountClient() },
+  });
   const checkState = checkRule(warning, me, now, secondPerson);
   const issueState = issueRule(warning, me, now, secondPerson);
   const path = { warning_id: warning.id };
@@ -224,7 +229,9 @@ function CancelControls({
   options: Options;
   warning: WarningDetail;
 }) {
-  const cancel = useAviationmetCancelWarning();
+  const cancel = useAviationmetCancelWarning({
+    client: { client: useAccountClient() },
+  });
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);

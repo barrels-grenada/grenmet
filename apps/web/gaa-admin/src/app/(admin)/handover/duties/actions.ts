@@ -7,10 +7,11 @@ import {
 } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { reportError } from "@/lib/report-error";
-import { signedInClient } from "../../_components/home-loaders";
+import type { NotSent } from "../../_components/home-loaders";
+import { clientForAccount } from "../../_components/home-loaders";
 import { loadOrganisation } from "../../_components/shift-loaders";
 
-export type Saved = { error: string } | { ok: true };
+export type Saved = NotSent | { ok: true };
 
 const REFUSED: Partial<Record<number, string>> = {
   401: "Sign in again, then save once more.",
@@ -18,8 +19,14 @@ const REFUSED: Partial<Record<number, string>> = {
   422: "Not saved. Each forecast is owed once a day, outlooks are at least six hours apart, and a season has a first and a last day that exist.",
 };
 
-/** Saves the forecasts the shifts owe; null goes back to the usual ones. */
-export async function saveDuties(duties: ShiftDuty[] | null): Promise<Saved> {
+/**
+ * Saves the forecasts the shifts owe; null goes back to the usual ones. `account`
+ * opened the page.
+ */
+export async function saveDuties(
+  account: string,
+  duties: ShiftDuty[] | null
+): Promise<Saved> {
   const parsed = aviationSettingsUpdateSchema.safeParse({
     shift_duties: duties,
   });
@@ -27,13 +34,15 @@ export async function saveDuties(duties: ShiftDuty[] | null): Promise<Saved> {
     return { error: "Fill in every time, such as 07:00." };
   }
   try {
+    const signer = await clientForAccount(account);
+    if ("error" in signer) return signer;
     const mine = await loadOrganisation();
     if (!(mine.ok && mine.data)) {
       return { error: "Your account could not be checked. Try again." };
     }
     const { data, response } = await aviationmetUpdateSettings({
       body: parsed.data,
-      client: await signedInClient(),
+      client: signer.client,
       headers: { "X-Barrels-Organisation": mine.data },
       throwOnError: false,
     });

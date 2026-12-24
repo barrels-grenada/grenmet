@@ -1,6 +1,7 @@
 "use server";
 
 import type {
+  createClient,
   HandoverCreate,
   HandoverLine,
   RemovalReason,
@@ -16,13 +17,14 @@ import { revalidatePath } from "next/cache";
 import { reportError } from "@/lib/report-error";
 import { SHIFTS } from "@/lib/shift/duties";
 import { HANDOVERS_ON_A_PAGE } from "@/lib/shift/handover";
-import { signedInClient } from "../_components/home-loaders";
+import type { NotSent } from "../_components/home-loaders";
+import { clientForAccount } from "../_components/home-loaders";
 import { loadOrganisation } from "../_components/shift-loaders";
 import { fillIn } from "./fill-in";
 import { when } from "./handover-view";
 import { NO_ANSWER } from "./no-answer";
 
-export type Outcome = { error: string } | { ok: true };
+export type Outcome = NotSent | { ok: true };
 
 interface Answer {
   data?: unknown;
@@ -39,10 +41,21 @@ function sentence(error: unknown): string | null {
   return typeof detail === "string" ? detail : null;
 }
 
+/** What each request here has in common. */
+interface Request {
+  client: ReturnType<typeof createClient>;
+  headers: { "X-Barrels-Organisation": string };
+  throwOnError: false;
+}
+
+/** `account` opened the page: nobody else signs what stands on it. */
 async function send(
-  ask: (organisationId: string) => Promise<Answer>
+  account: string,
+  ask: (request: Request) => Promise<Answer>
 ): Promise<Outcome> {
   try {
+    const signer = await clientForAccount(account);
+    if ("error" in signer) return signer;
     const mine = await loadOrganisation();
     if (!mine.ok) {
       return {
@@ -53,7 +66,11 @@ async function send(
     if (!mine.data) {
       return { error: "Your account cannot write a shift handover." };
     }
-    const { data, error, response } = await ask(mine.data);
+    const { data, error, response } = await ask({
+      client: signer.client,
+      headers: { "X-Barrels-Organisation": mine.data },
+      throwOnError: false,
+    });
     if (data) {
       revalidatePath("/handover");
       return { ok: true };
@@ -87,58 +104,61 @@ async function send(
 
 /**
  * The system's lines for the shift in the form, read again; null when that
- * failed. The form keeps its shift, so what was typed stays.
+ * failed. The form keeps its shift, so what was typed stays. The lines say what the
+ * reader may see, so they are read only for `account`, who signs them.
  */
-export async function refill(shift: {
-  code: string;
-  from: string;
-  to: string;
-}): Promise<HandoverLine[] | null> {
+export async function refill(
+  account: string,
+  shift: { code: string; from: string; to: string }
+): Promise<NotSent | { lines: HandoverLine[] } | null> {
   const setting = SHIFTS.find(({ code }) => code === shift.code);
   const start = new Date(shift.from);
   const end = new Date(shift.to);
   const hours = (end.getTime() - start.getTime()) / 3_600_000;
   if (!(setting && hours > 0 && hours <= 16)) return null;
   try {
-    return await fillIn(
+    const signer = await clientForAccount(account);
+    if ("error" in signer) return signer;
+    const lines = await fillIn(
       { end, key: setting.key, start, title: setting.title },
       new Date()
     );
+    return { lines };
   } catch (error) {
     reportError(error, "handover");
     return null;
   }
 }
 
-export async function writeHandover(draft: HandoverCreate): Promise<Outcome> {
+export async function writeHandover(
+  account: string,
+  draft: HandoverCreate
+): Promise<Outcome> {
   const parsed = handoverCreateSchema.safeParse(draft);
   if (!parsed.success) {
     return { error: "Check what you filled in: a text may be too long." };
   }
-  return await send(async (organisationId) =>
+  return await send(account, async (request) =>
     aviationmetCreateHandover({
       body: parsed.data,
-      client: await signedInClient(),
-      headers: { "X-Barrels-Organisation": organisationId },
-      throwOnError: false,
+      ...request,
     })
   );
 }
 
 export async function acceptHandover(
+  account: string,
   handoverId: string,
   remark: string
 ): Promise<Outcome> {
   if (typeof handoverId !== "string" || typeof remark !== "string") {
     return { error: "Check what you filled in and try again." };
   }
-  return await send(async (organisationId) =>
+  return await send(account, async (request) =>
     aviationmetAcceptHandover({
       body: { remark: remark.trim() || null },
-      client: await signedInClient(),
-      headers: { "X-Barrels-Organisation": organisationId },
+      ...request,
       path: { handover_id: handoverId },
-      throwOnError: false,
     })
   );
 }
@@ -151,10 +171,11 @@ export interface Elsewhere {
 }
 
 export async function removeFromHandover(
+  account: string,
   handoverId: string,
   words: string,
   reason: RemovalReason
-): Promise<{ error: string } | { elsewhere: Elsewhere[] }> {
+): Promise<NotSent | { elsewhere: Elsewhere[] }> {
   const parsed = handoverRemovalSchema.safeParse({
     reason,
     words: typeof words === "string" ? words.trim() : words,
@@ -163,13 +184,11 @@ export async function removeFromHandover(
     return { error: "Give at least three letters or digits." };
   }
   let elsewhere: Elsewhere[] = [];
-  const outcome = await send(async (organisationId) => {
+  const outcome = await send(account, async (request) => {
     const answer = await aviationmetRemoveFromHandover({
       body: parsed.data,
-      client: await signedInClient(),
-      headers: { "X-Barrels-Organisation": organisationId },
+      ...request,
       path: { handover_id: handoverId },
-      throwOnError: false,
     });
     elsewhere = (answer.data?.also_in ?? []).map((place) => ({
       id: place.id,

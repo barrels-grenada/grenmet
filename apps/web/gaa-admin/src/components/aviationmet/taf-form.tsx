@@ -27,6 +27,7 @@ import {
   valuesFromTaf,
 } from "@/lib/aviationmet/taf";
 import { toUtcInput } from "@/lib/aviationmet/warnings";
+import { useAccountClient } from "@/lib/page-account-client";
 
 let uidCounter = 0;
 function nextUid(): number {
@@ -295,8 +296,12 @@ export function TafForm(props: TafFormProps) {
   const [values, setValues] = useState(() => initialValues(props));
   const [errors, setErrors] = useState<TafFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const create = useAviationmetCreateTaf();
-  const update = useAviationmetUpdateTaf();
+  const create = useAviationmetCreateTaf({
+    client: { client: useAccountClient() },
+  });
+  const update = useAviationmetUpdateTaf({
+    client: { client: useAccountClient() },
+  });
   const pending = create.isPending || update.isPending;
   const headers = { "X-Barrels-Organisation": organisationId };
   const amending = mode.kind === "amend";

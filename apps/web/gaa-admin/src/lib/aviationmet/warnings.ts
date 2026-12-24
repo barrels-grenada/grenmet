@@ -388,6 +388,10 @@ export function errorStatus(error: unknown): number | undefined {
   return undefined;
 }
 
+/** The web server refused the write: see `pageAccountRefusal`. */
+export const NOT_THIS_ACCOUNT =
+  "Not done: another account is signed in now, or this page is out of date.";
+
 /** Plain words for a failed action. */
 export function actionErrorMessage(error: unknown): string {
   switch (errorStatus(error)) {
@@ -395,6 +399,8 @@ export function actionErrorMessage(error: unknown): string {
       return "You are not allowed to do that. If your organisation requires a second person, someone else must check, and the checker cannot issue.";
     case 404:
       return "This warning no longer exists. Reload the list.";
+    case 412:
+      return NOT_THIS_ACCOUNT;
     case 409:
       return "This warning changed after you read it. Reload it and read it again before you continue.";
     case 422:

@@ -27,6 +27,19 @@ import {
   vi,
 } from "vitest";
 import { queryClient as appClient } from "@/lib/query-client";
+
+vi.mock("@/lib/page-account-client", async (importOriginal) => {
+  const { createClient } = await import("@barrelsgd/api-client");
+  return {
+    ...(await importOriginal<typeof import("@/lib/page-account-client")>()),
+    useAccountClient: () =>
+      createClient({
+        baseURL: "http://localhost",
+        headers: { "x-page-account": "page-user" },
+      }),
+  };
+});
+
 import { TafDesk } from "./taf-desk";
 
 const RE_BOTH_TIMES = /^Routine TAFs go out from two hours to one hour/u;
@@ -231,6 +244,7 @@ afterAll(() => server.close());
 
 function record(path: string, reply: () => Response) {
   return http.post(`${API}/tafs/${path}`, async ({ request }) => {
+    expect(request.headers.get("x-page-account")).toBe("page-user");
     let body: unknown = null;
     try {
       body = await request.json();

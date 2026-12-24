@@ -19,6 +19,7 @@ import {
 } from "@barrelsgd/ui/components/ui/native-select";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { useId, useState, useTransition } from "react";
+import { useNamedAction } from "@/lib/page-account-client";
 import { grenadaClock, grenadaDate } from "@/lib/shift/clock";
 import { lastTime, newestEntry, zulu } from "@/lib/shift/sent-reports";
 import { recordSent } from "./sent-actions";
@@ -92,6 +93,7 @@ export function SentForm({
   } | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
+  const named = useNamedAction();
 
   const keyOf = (report: SendableReport) => `${report.kind} ${report.forAt}`;
   const picked = reports.find((report) => keyOf(report) === chosen);
@@ -144,13 +146,15 @@ export function SentForm({
       return;
     }
     start(async () => {
-      const outcome = await recordSent({
-        channel,
-        for_at: forAt.toISOString(),
-        kind,
-        replaces_id: newest?.id ?? null,
-        sent_at: sentAt?.toISOString() ?? null,
-      }).catch(() => ({
+      const outcome = await named((account) =>
+        recordSent(account, {
+          channel,
+          for_at: forAt.toISOString(),
+          kind,
+          replaces_id: newest?.id ?? null,
+          sent_at: sentAt?.toISOString() ?? null,
+        })
+      ).catch(() => ({
         error:
           "The connection dropped. Reload the page and look before you try again.",
       }));
@@ -170,6 +174,7 @@ export function SentForm({
       </summary>
       <form
         className="space-y-3 pb-3"
+        data-unsent={(isNew && speci) || time ? "" : undefined}
         onSubmit={(event) => {
           event.preventDefault();
           const at = lastTime(time, new Date());

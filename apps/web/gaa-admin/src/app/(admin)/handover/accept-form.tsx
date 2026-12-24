@@ -9,6 +9,7 @@ import {
 } from "@barrelsgd/ui/components/ui/field";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useId, useState, useTransition } from "react";
+import { useNamedAction } from "@/lib/page-account-client";
 import { acceptHandover } from "./actions";
 import { NO_ANSWER } from "./no-answer";
 
@@ -18,6 +19,7 @@ export function AcceptForm({ handoverId }: { handoverId: string }) {
   const [remark, setRemark] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const named = useNamedAction();
   return (
     <form
       className="space-y-3 border-t pt-4"
@@ -25,9 +27,9 @@ export function AcceptForm({ handoverId }: { handoverId: string }) {
         event.preventDefault();
         setError(null);
         start(async () => {
-          const outcome = await acceptHandover(handoverId, remark).catch(
-            () => NO_ANSWER
-          );
+          const outcome = await named((account) =>
+            acceptHandover(account, handoverId, remark)
+          ).catch(() => NO_ANSWER);
           if ("error" in outcome) setError(outcome.error);
         });
       }}

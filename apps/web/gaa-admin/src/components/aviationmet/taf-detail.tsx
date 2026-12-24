@@ -45,6 +45,7 @@ import {
 } from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
 import { BACKGROUND_READ } from "@/lib/background-request";
+import { useAccountClient } from "@/lib/page-account-client";
 import { useReadBeforeSending } from "@/lib/read-before-sending";
 import { CodingFindings } from "./coding-findings";
 import { ReportCheck } from "./report-check";
@@ -240,7 +241,9 @@ function LateAmendment({
   options,
   taf,
 }: ReviewProps & { editing: boolean }) {
-  const discard = useAviationmetDiscardTaf();
+  const discard = useAviationmetDiscardTaf({
+    client: { client: useAccountClient() },
+  });
   return (
     <div className="space-y-2">
       <p className="text-sm">
@@ -284,9 +287,15 @@ function ReviewControls({
   taf,
 }: ReviewProps) {
   const secondPerson = useSecondPerson(headers["X-Barrels-Organisation"]);
-  const check = useAviationmetCheckTaf();
-  const issue = useAviationmetIssueTaf();
-  const discard = useAviationmetDiscardTaf();
+  const check = useAviationmetCheckTaf({
+    client: { client: useAccountClient() },
+  });
+  const issue = useAviationmetIssueTaf({
+    client: { client: useAccountClient() },
+  });
+  const discard = useAviationmetDiscardTaf({
+    client: { client: useAccountClient() },
+  });
   const checkState = checkRule(taf, me, now, secondPerson);
   const issueState = issueRule(taf, me, now, secondPerson);
   const path = { taf_id: taf.id };
@@ -426,7 +435,9 @@ function AmendControls({
   send: (action: () => void) => void;
   taf: TafPublic;
 }) {
-  const amend = useAviationmetAmendTaf();
+  const amend = useAviationmetAmendTaf({
+    client: { client: useAccountClient() },
+  });
   // The API refuses it without this word, so one cancelled meanwhile stays cancelled.
   const cancelled = taf.status === "cancelled";
   return (
@@ -471,7 +482,9 @@ function CancelControls({
   send: (action: () => void) => void;
   taf: TafPublic;
 }) {
-  const cancel = useAviationmetCancelTaf();
+  const cancel = useAviationmetCancelTaf({
+    client: { client: useAccountClient() },
+  });
   const [reason, setReason] = useState<string | null>(null);
   return (
     <>

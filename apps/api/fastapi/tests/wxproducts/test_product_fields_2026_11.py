@@ -130,16 +130,24 @@ def test_marine_sheet_prints_weather_tides_and_astronomy():
     assert values["weatherTypeText"] == "Haze and isolated light showers."
     context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
     assert context["weather"] == "Haze and isolated light showers."
-    assert ("Moonrise", "21:14") in context["astronomy"]
+    assert ("Moonrise", "9:14 p.m.") in context["astronomy"]
     assert (
         "Moon phase",
         "Waning gibbous. Next principal phase: Tue 8 Sep",
     ) in context["astronomy"]
     assert context["tide_tiles"][0]["value"] == "04:10"
     html = forecast_pdf._environment().get_template("marine.html.j2").render(**context)
-    assert html.index("Alerts and advisories in force") < html.index(MARINE["synopsis"])
-    assert html.index("Wind (knots)") < html.index("Swell") < html.index("Small craft")
-    assert "predicted, not for navigation" in html
+    # The one-page format: overview, figures, impacts, small craft, then the lists.
+    order = [
+        MARINE["synopsis"],
+        "<span>Wind</span>",
+        "Impact-based forecast for the sea",
+        "Small craft",
+        "<h2>Swell</h2>",
+        "<h2>Tides</h2>",
+    ]
+    assert sorted(order, key=html.index) == order
+    assert "are not for navigation" in html
     pdf = forecast_pdf.render_sheet_pdf(
         "marine-forecast", values, status="", revision="r1"
     )

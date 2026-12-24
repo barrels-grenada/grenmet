@@ -15,7 +15,6 @@ export interface StoredPhoto {
 export interface PhotoStore {
   /** Everything held, without the bytes' content (for counts and purging). */
   all: () => Promise<readonly { id: string; ownerId: string; size: number }[]>;
-  clear: () => Promise<void>;
   get: (id: string) => Promise<StoredPhoto | undefined>;
   put: (photo: StoredPhoto) => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -70,9 +69,6 @@ export const indexedDbPhotos: PhotoStore = {
       size: row.blob.size,
     }));
   },
-  async clear() {
-    await withStore("readwrite", (s) => s.clear());
-  },
   get: (id) => withStore<StoredPhoto | undefined>("readonly", (s) => s.get(id)),
   async put(photo) {
     await withStore("readwrite", (s) => s.put(photo));
@@ -94,10 +90,6 @@ export function memoryPhotos(): PhotoStore {
           size: p.blob.size,
         }))
       ),
-    clear: () => {
-      held.clear();
-      return Promise.resolve();
-    },
     get: (id) => Promise.resolve(held.get(id)),
     put: (photo) => {
       held.set(photo.id, photo);

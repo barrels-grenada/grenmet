@@ -1,7 +1,6 @@
 import { useOutboxReplay } from "@barrelsgd/pwa-kit/components/me-tab";
 import type { PunchOutbox } from "@barrelsgd/pwa-kit/lib/punch-outbox";
 import {
-  clearAllPunchOutboxes,
   createPunchOutbox,
   localStorageOutboxStore,
 } from "@barrelsgd/pwa-kit/lib/punch-outbox";
@@ -9,12 +8,16 @@ import { useEffect, useMemo } from "react";
 import { punchSender } from "@/lib/me-source";
 import type { JanitorSession } from "@/lib/session";
 
-/** Wipes every queued punch on this phone (they wait in localStorage, per person, so they survive closing the app). */
-export function clearQueuedPunches(): void {
-  clearAllPunchOutboxes();
-}
-
 const PUNCH_KEY_PREFIX = "pwa-kit.punches.";
+
+/** Removes one person's stored punches, never another's. Clear their outbox first. */
+export function clearPunchesOf(personId: string): void {
+  try {
+    localStorage.removeItem(`${PUNCH_KEY_PREFIX}${personId}`);
+  } catch {
+    // A phone that refuses storage has nothing to clear.
+  }
+}
 
 /**
  * Removes every stored punch queue except this person's: on a shared phone, a
@@ -73,11 +76,14 @@ export function usePunchOutbox(
     if (session === null) {
       return;
     }
+    // Only this person's: another one's may wait here beside a second window.
     return session.onEnded(() => {
       outbox?.clear();
-      clearQueuedPunches();
+      if (personId !== null) {
+        clearPunchesOf(personId);
+      }
     });
-  }, [session, outbox]);
+  }, [session, outbox, personId]);
 
   useOutboxReplay(outbox);
   return outbox;

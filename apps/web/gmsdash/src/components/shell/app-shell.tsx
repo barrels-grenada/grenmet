@@ -1,11 +1,11 @@
 import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
 import { Logo } from "@barrelsgd/gms/components/logo";
 import type { ReactNode } from "react";
-import { NAV_GROUPS } from "./nav-items";
+import { BASIC_NAV_GROUPS, NAV_GROUPS } from "./nav-items";
 
-/** Shown under every signed-in page: the standing "not official" statement. */
-export const DISCLAIMER =
-  "A Grenada Meteorological Service client service, built by Barrels Grenada. Model guidance is not an official forecast.";
+const CREDIT =
+  "A Grenada Meteorological Service client service, built by Barrels Grenada.";
+export const DISCLAIMER = `${CREDIT} Model guidance is not an official forecast.`;
 
 /**
  * The signed-in shell: the shared admin shell (`@barrelsgd/admin-kit`,
@@ -16,10 +16,12 @@ export const DISCLAIMER =
 export function AppShell({
   children,
   email,
+  entitled,
   name,
 }: {
   readonly children: ReactNode;
   readonly email: string;
+  readonly entitled: boolean;
   readonly name?: string;
 }) {
   return (
@@ -37,11 +39,13 @@ export function AppShell({
       }}
       breadcrumb={
         <span className="text-muted-foreground text-sm">
-          Model guidance for Grenada forecasters
+          {entitled
+            ? "Model guidance for Grenada forecasters"
+            : "Grenada Meteorological Service"}
         </span>
       }
       layoutControls={false}
-      navigation={NAV_GROUPS}
+      navigation={entitled ? NAV_GROUPS : BASIC_NAV_GROUPS}
       themeSwitcher={false}
       user={{
         user: { email, name: name ?? email },
@@ -50,7 +54,7 @@ export function AppShell({
     >
       <div className="peer max-w-5xl space-y-6">{children}</div>
       <footer className="text-muted-foreground mt-8 border-t py-4 text-center text-xs peer-has-[[data-page-old]]:mb-36 md:peer-has-[[data-page-old]]:mb-32">
-        {DISCLAIMER}
+        {entitled ? DISCLAIMER : CREDIT}
       </footer>
     </AdminShell>
   );

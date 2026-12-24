@@ -24,9 +24,9 @@ import { SectionCard } from "@/components/wxproducts/eregister-ui";
 import { ProductDiscardDialog } from "@/components/wxproducts/product-discard-dialog";
 import type { MessageTimes, TimeKey } from "@/lib/aviationmet/message-times";
 import {
-  observationAge,
   TIME_KEYS,
   timesFromMessage,
+  timeWarning,
 } from "@/lib/aviationmet/message-times";
 
 type AviationKind = AviationDraftRead["kind"];
@@ -70,9 +70,9 @@ function utcInput(value: string | null | undefined) {
 }
 
 /**
- * The times that follow the message while it is typed. Only a draft begun here
- * follows: a saved or imported message can be from another month, which its text
- * does not say. A time that a person changed or emptied is theirs from then on.
+ * The times that follow the message while it is typed. Only a new draft that is
+ * not saved yet follows: a saved or imported message can be from another month,
+ * which its text does not say. A time that a person changed or emptied is theirs from then on.
  */
 function useFollowedTimes(kind: AviationKind) {
   const [follows, setFollows] = useState(true);
@@ -105,6 +105,28 @@ function useFollowedTimes(kind: AviationKind) {
   };
 }
 
+/** Where a time came from, and what to look at. Read out when it changes. */
+function TimeNote({
+  filled,
+  id,
+  warning,
+}: {
+  filled: boolean;
+  id: string;
+  warning: string | null;
+}) {
+  return (
+    <div aria-live="polite" className="space-y-1 text-xs" id={id}>
+      {filled ? (
+        <p className="text-muted-foreground">
+          Read from the message. Check the date.
+        </p>
+      ) : null}
+      {warning ? <p className="font-medium">{warning}</p> : null}
+    </div>
+  );
+}
+
 export function AviationDraft({
   initialKind = "METAR",
 }: {
@@ -127,7 +149,9 @@ export function AviationDraft({
     issues: AviationIssue[];
     key: string;
   } | null>(null);
-  const times = useFollowedTimes(kind);
+  const followed = useFollowedTimes(kind);
+  const now = new Date();
+  const stated = timesFromMessage(kind, form.message, now);
   const draftKey = JSON.stringify({ kind, station, form });
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
   let draftState = "New draft";
@@ -149,7 +173,7 @@ export function AviationDraft({
     };
     setForm(values);
     setBaseline(values);
-    times.restart(false);
+    followed.restart(false);
     setId(draft.id);
     setRevision(draft.revision);
     setSaved(draft);
@@ -166,7 +190,7 @@ export function AviationDraft({
     setSaved(null);
     setForm(EMPTY);
     setBaseline(EMPTY);
-    times.restart(true);
+    followed.restart(true);
     setHistory([]);
     setStatus("");
     if (nextKind !== kind) setDrafts([]);
@@ -248,6 +272,7 @@ export function AviationDraft({
       setRevision(result.revision);
       setSaved(result);
       setBaseline(form);
+      followed.restart(false);
       setHistory([]);
       setDrafts((current) => [
         result,
@@ -273,7 +298,7 @@ export function AviationDraft({
       setSaved(null);
       setHistory([]);
       setForm({ ...EMPTY, message });
-      times.restart(false);
+      followed.restart(false);
       setBaseline(EMPTY);
       setStatus(
         "Browser draft loaded as a new unsaved draft. Check its UTC times, then save. The browser copy is retained."
@@ -302,7 +327,7 @@ export function AviationDraft({
         onConfirm={() => {
           setDiscardOpen(false);
           setForm(baseline);
-          times.restart(revision === 0);
+          followed.restart(revision === 0);
           setStatus("Unsaved changes discarded.");
         }}
         onOpenChange={setDiscardOpen}
@@ -415,7 +440,7 @@ export function AviationDraft({
                 id="aviation-message"
                 maxLength={6000}
                 onChange={(event) =>
-                  setForm(times.withMessage(form, event.target.value))
+                  setForm(followed.withMessage(form, event.target.value))
                 }
                 rows={8}
                 value={form.message}
@@ -426,29 +451,21 @@ export function AviationDraft({
                 <Field key={key}>
                   <FieldLabel htmlFor={`aviation-${key}`}>{label}</FieldLabel>
                   <Input
-                    aria-describedby={
-                      times.isFilled(key) ? `aviation-${key}-source` : undefined
-                    }
+                    aria-describedby={`aviation-${key}-note`}
                     id={`aviation-${key}`}
                     onChange={(event) => {
-                      times.takeOver(key);
+                      followed.takeOver(key);
                       setForm({ ...form, [key]: event.target.value });
                     }}
                     step="any"
                     type="datetime-local"
                     value={form[key]}
                   />
-                  {times.isFilled(key) ? (
-                    <p
-                      className="text-muted-foreground text-xs"
-                      id={`aviation-${key}-source`}
-                    >
-                      Read from the message. Check the date.{" "}
-                      {key === "observed_at"
-                        ? observationAge(form[key], new Date())
-                        : null}
-                    </p>
-                  ) : null}
+                  <TimeNote
+                    filled={followed.isFilled(key)}
+                    id={`aviation-${key}-note`}
+                    warning={timeWarning(key, form[key], stated, now)}
+                  />
                 </Field>
               ))}
             </div>

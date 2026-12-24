@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { observationAge, timesFromMessage } from "./message-times";
+import { timesFromMessage, timeWarning } from "./message-times";
 
 const NOW = new Date("2026-12-24T11:55:00Z");
 
@@ -50,6 +50,33 @@ describe("timesFromMessage", () => {
     });
   });
 
+  it("reads a corrected report and a late amendment", () => {
+    expect(timesFromMessage("METAR", "METAR CCA TGPY 241100Z", NOW)).toEqual({
+      observed_at: "2026-12-24T11:00",
+    });
+    expect(
+      timesFromMessage(
+        "TAF",
+        "TAF AMD TGPY 252100Z 2418/2524",
+        new Date("2026-12-25T21:00:00Z")
+      )
+    ).toEqual({
+      issued_at: "2026-12-25T21:00",
+      valid_from: "2026-12-24T18:00",
+      valid_to: "2026-12-26T00:00",
+    });
+  });
+
+  it("never reads last month's TAF as tomorrow's", () => {
+    expect(
+      timesFromMessage(
+        "TAF",
+        "TAF TGPY 251600Z 2518/2618",
+        new Date("2026-12-24T17:00:00Z")
+      ).issued_at
+    ).toBe("2026-11-25T16:00");
+  });
+
   it("gives the issue time alone when the validity does not fit", () => {
     for (const period of ["", "2418/2418", "1018/1118", "2425/2518"]) {
       expect(
@@ -72,15 +99,44 @@ describe("timesFromMessage", () => {
   });
 });
 
-describe("observationAge", () => {
-  it("speaks up from two hours on", () => {
-    expect(observationAge("2026-12-24T10:00", NOW)).toBeNull();
-    expect(observationAge("2026-12-24T09:00", NOW)).toBe(
+describe("timeWarning", () => {
+  const say = (
+    key: Parameters<typeof timeWarning>[0],
+    value: string,
+    stated = {}
+  ) => timeWarning(key, value, stated, NOW);
+
+  it("tells the age of an old observation or issue, and that a TAF has ended", () => {
+    expect(say("observed_at", "2026-12-24T10:00")).toBeNull();
+    expect(say("observed_at", "2026-12-24T09:00")).toBe(
       "This observation is 2 hours old."
     );
-    expect(observationAge("2026-11-25T12:00", NOW)).toBe(
+    expect(say("observed_at", "2026-11-25T12:00:45")).toBe(
       "This observation is 28 days old."
     );
-    expect(observationAge("", NOW)).toBeNull();
+    expect(say("issued_at", "2026-12-24T10:00")).toBeNull();
+    expect(say("issued_at", "2026-12-20T16:00")).toBe(
+      "This issue time is 3 days old."
+    );
+    expect(say("valid_to", "2026-12-24T06:00")).toBe("This TAF has ended.");
+    expect(say("valid_to", "2026-12-25T06:00")).toBeNull();
+    expect(say("observed_at", "")).toBeNull();
+  });
+
+  it("tells when an observation is ahead of the clock", () => {
+    expect(say("observed_at", "2026-12-24T12:00")).toBeNull();
+    expect(say("observed_at", "2026-12-24T12:50")).toBe(
+      "This observation is ahead of the time now."
+    );
+  });
+
+  it("tells when the message states another time, whatever the month", () => {
+    const stated = { observed_at: "2026-12-24T11:00" };
+    expect(say("observed_at", "2026-12-24T11:30", stated)).toBe(
+      "The message says day 24, 11:00 UTC."
+    );
+    expect(say("observed_at", "2026-11-24T11:00:45", stated)).toBe(
+      "This observation is 30 days old."
+    );
   });
 });

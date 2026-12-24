@@ -32,6 +32,7 @@ function json(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), { status });
 }
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   localStorage.clear();
@@ -248,7 +249,6 @@ it("reads the times from a new message and says so, until a person changes one",
   typeMessage("METAR TGPY 241200Z=");
   expect(screen.getByLabelText(OBSERVED)).toHaveValue("2026-12-24T10:58");
   expect(screen.queryByText(FROM_MESSAGE)).toBeNull();
-  vi.useRealTimers();
 });
 
 it("fills the issue time and validity of a TAF", () => {
@@ -265,7 +265,6 @@ it("fills the issue time and validity of a TAF", () => {
     "2026-12-25T18:00"
   );
   expect(screen.getByLabelText(OBSERVED)).toHaveValue("");
-  vi.useRealTimers();
 });
 
 it("says how old an old observation is", () => {
@@ -273,7 +272,6 @@ it("says how old an old observation is", () => {
   render(<AviationDraft />);
   typeMessage("METAR TGPY 201200Z=");
   expect(screen.getByText(AGED)).toBeInTheDocument();
-  vi.useRealTimers();
 });
 
 it("gives no time to an imported message, whose month nobody knows", async () => {
@@ -282,5 +280,45 @@ it("gives no time to an imported message, whose month nobody knows", async () =>
   fireEvent.click(screen.getByText("Import browser draft"));
   await screen.findByText(IMPORTED);
   typeMessage("METAR TGPY 101200Z 09012KT=");
+  expect(screen.getByLabelText(OBSERVED)).toHaveValue("");
+});
+
+it("keeps the times of a saved draft when its text changes, and says when they differ", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, init?: RequestInit) => {
+      if (url.includes("browser-session"))
+        return Promise.resolve(json({ csrfToken: "token", userId: ID }));
+      const posted = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return Promise.resolve(json({ ...saved, id: posted.id }));
+    })
+  );
+  render(<AviationDraft />);
+  const day = String(new Date().getUTCDate()).padStart(2, "0");
+  typeMessage(`METAR TGPY ${day}0000Z=`);
+  const { value } = screen.getByLabelText<HTMLInputElement>(OBSERVED);
+  expect(value).toContain("T00:00");
+  fireEvent.click(screen.getByText("Save draft"));
+  await screen.findByText(SAVED);
+  typeMessage("METAR CC");
+  expect(screen.getByLabelText(OBSERVED)).toHaveValue(value);
+  typeMessage(`METAR CCA TGPY ${day}0001Z=`);
+  expect(screen.getByLabelText(OBSERVED)).toHaveValue(value);
+  expect(
+    screen.getByText(`The message says day ${day}, 00:01 UTC.`)
+  ).toBeInTheDocument();
+});
+
+it("gives a loaded draft no new time while its text is edited", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => json({ drafts: [{ ...saved, observed_at: null }] }))
+  );
+  render(<AviationDraft />);
+  fireEvent.click(screen.getByText("Load saved drafts"));
+  fireEvent.click(
+    await screen.findByText(`Revision 1 · ${saved.updated_at} · Forecaster`)
+  );
+  typeMessage("METAR TGPY 101200Z=");
   expect(screen.getByLabelText(OBSERVED)).toHaveValue("");
 });

@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   listLogs: vi.fn(),
   listMyMemberships: vi.fn(),
   openIncident: vi.fn(),
+  putIncidentWeather: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => {
@@ -37,6 +38,7 @@ import {
   loadLogScreen,
   recordIncidentAction,
   reportIncident,
+  setIncidentWeather,
 } from "@/lib/actions";
 import { OpsApiError } from "@/lib/api";
 
@@ -137,6 +139,28 @@ describe("reportIncident", () => {
     api.createIncident.mockRejectedValue(new OpsApiError(403));
     expect((await reportIncident("tok", "gaa", input)).kind).toBe("forbidden");
     expect(api.openIncident).not.toHaveBeenCalled();
+  });
+});
+
+describe("setIncidentWeather", () => {
+  const find = { how: "find", station: "TGPY" } as const;
+
+  it("sends only what the API takes, and tells no report from a failure", async () => {
+    api.putIncidentWeather.mockResolvedValue({});
+    expect((await setIncidentWeather("tok", "gaa", "i1", find)).kind).toBe(
+      "ok"
+    );
+    expect(api.putIncidentWeather).toHaveBeenCalledWith("tok", "org-1", "i1", {
+      station: "TGPY",
+    });
+    api.putIncidentWeather.mockRejectedValue(new OpsApiError(404));
+    expect((await setIncidentWeather("tok", "gaa", "i1", find)).kind).toBe(
+      "not-found"
+    );
+    api.putIncidentWeather.mockRejectedValue(new OpsApiError(409));
+    expect((await setIncidentWeather("tok", "gaa", "i1", find)).kind).toBe(
+      "conflict"
+    );
   });
 });
 

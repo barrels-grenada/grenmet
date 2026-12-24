@@ -69,6 +69,7 @@ describe("posts without a session cookie", () => {
     ["incidents/inc_1/close", "/gaa/incidents/inc_1"],
     ["incidents/inc_1/note", "/gaa/incidents/inc_1"],
     ["incidents/inc_1/reopen", "/gaa/incidents/inc_1"],
+    ["incidents/inc_1/weather", "/gaa/incidents/inc_1"],
     ["log/entries/e_1/comment", "/gaa/log/entries/e_1"],
     ["log/entries/e_1/follow-up", "/gaa/log/entries/e_1"],
     ["log/olg_1/handovers", "/gaa/log/handovers"],

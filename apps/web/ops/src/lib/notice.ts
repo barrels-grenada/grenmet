@@ -55,6 +55,7 @@ const SUBJECT = {
   note: "Note added.",
   reopen: "Incident reopened.",
   close: "Incident closed.",
+  weather: "The weather report is on the incident.",
   comment: "Update added.",
   "log-airport": "The airport of the log is saved.",
   ...REPORT_SUBJECT,

@@ -25,7 +25,7 @@ export function wantsJson(request: Request): boolean {
 
 const ORG_POST = /^\/api\/org\/([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)\/(.+)$/u;
 const INCIDENT_POST =
-  /^incidents\/([A-Za-z0-9_-]{1,100})\/(?:action|check|close|note|reopen)$/u;
+  /^incidents\/([A-Za-z0-9_-]{1,100})\/(?:action|check|close|note|reopen|weather)$/u;
 const ENTRY_POST =
   /^log\/entries\/([A-Za-z0-9_-]{1,100})\/(?:comment|follow-up)$/u;
 const HANDOVER_POST =

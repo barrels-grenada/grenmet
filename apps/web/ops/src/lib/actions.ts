@@ -26,10 +26,12 @@ import {
   listMyMemberships,
   OpsApiError,
   openIncident,
+  putIncidentWeather,
   reopenIncident,
   updateIncidentCheck,
 } from "@/lib/api";
 import { incidentAirports } from "@/lib/form-choices";
+import type { WeatherForm } from "@/lib/inputs";
 import { findMembership } from "@/lib/organisations";
 
 export interface Again {
@@ -265,6 +267,25 @@ export async function recordIncidentAction(
     return { kind: "ok", message: "Action recorded." };
   } catch (error) {
     return failure(error);
+  }
+}
+
+/** Put the weather report of its time on an incident; "not-found" when there is none. */
+export async function setIncidentWeather(
+  accessToken: string,
+  slug: string,
+  incidentId: string,
+  { how, ...body }: WeatherForm
+): Promise<ActionResult> {
+  try {
+    const orgId = await organisationId(accessToken, slug);
+    if (!orgId) return { kind: "not-found" };
+    await putIncidentWeather(accessToken, orgId, incidentId, body);
+    return { kind: "ok", message: "The weather report is on the incident." };
+  } catch (error) {
+    const none =
+      how === "find" && error instanceof OpsApiError && error.status === 404;
+    return none ? { kind: "not-found" } : failure(error);
   }
 }
 

@@ -5,7 +5,7 @@ import {
   incidentTimelineCreateSchema,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
-import { occurredField } from "@/lib/occurred";
+import { observedField, occurredField } from "@/lib/occurred";
 import { STALE_FORM } from "@/lib/once";
 import { wantsJson } from "@/lib/request-guards";
 
@@ -55,6 +55,22 @@ const formBoolean = z
 export const actionFormSchema = z.object({
   text: incidentText.pipe(incidentTimelineCreateSchema.shape.text),
 });
+
+const station = z.string().regex(/^[A-Z]{4}$/u, "Choose an airport.");
+
+/** Look the report up, or keep the one typed with the time it was observed. */
+export const weatherFormSchema = z.discriminatedUnion("how", [
+  z.object({ how: z.literal("find"), station }),
+  z.object({
+    how: z.literal("type"),
+    observed_at: observedField,
+    report: incidentText.pipe(
+      z.string().min(1, "Type the weather report.").max(1000)
+    ),
+    station,
+  }),
+]);
+export type WeatherForm = z.output<typeof weatherFormSchema>;
 
 export const checkFormSchema = z.object({
   check_id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/u),

@@ -14,6 +14,7 @@ import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { hasSafety, loadIssuesOfIncident } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 import { IncidentForms, IncidentSubmit } from "./incident-forms";
+import { IncidentWeather } from "./incident-weather";
 
 export const dynamic = "force-dynamic";
 
@@ -221,6 +222,16 @@ export default async function IncidentPage({
         ? "We could not confirm whether the incident was reopened. Check the timeline below."
         : `We could not confirm whether the incident was reopened. ${checkList}`,
     },
+    weather: {
+      invalid:
+        "Choose the airport. A typed report also needs its text and the time it was observed, which can't be in the future.",
+      "not-found":
+        "No weather report of that airport was found from 90 minutes before to 30 minutes after the incident. You can type one in.",
+      conflict:
+        "The weather was not changed: the incident is locked, or its time was changed just now.",
+      failed:
+        "We could not confirm whether the weather report was saved. Look at the weather on this incident before you try again.",
+    },
   });
 
   if (result.kind !== "ok") {
@@ -285,6 +296,10 @@ export default async function IncidentPage({
         <Checklist
           action={writable ? `${api}/check` : undefined}
           checks={incident.checks}
+        />
+        <IncidentWeather
+          action={writable ? `${api}/weather` : undefined}
+          incident={incident}
         />
         {writable ? <OpenForms api={api} /> : null}
         {incident.status === "closed" ? (

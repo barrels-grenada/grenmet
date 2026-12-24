@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSession = vi.hoisted(() => vi.fn());
 const recordIncidentAction = vi.hoisted(() => vi.fn());
+const setIncidentWeather = vi.hoisted(() => vi.fn());
 const closeIncidentById = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/session", () => ({ getSession }));
 vi.mock("@/lib/actions", () => ({
@@ -10,6 +11,7 @@ vi.mock("@/lib/actions", () => ({
   recordIncidentAction,
   reopenIncidentById: vi.fn(),
   setIncidentCheck: vi.fn(),
+  setIncidentWeather,
 }));
 
 import { POST as action } from "./action/route";
@@ -17,6 +19,7 @@ import { POST as check } from "./check/route";
 import { POST as close } from "./close/route";
 import { POST as note } from "./note/route";
 import { POST as reopen } from "./reopen/route";
+import { POST as weather } from "./weather/route";
 
 const params = Promise.resolve({ org: "gaa", id: "inc 1" });
 const json = {
@@ -48,6 +51,7 @@ describe.each([
   { path: "close", route: close },
   { path: "note", route: note },
   { path: "reopen", route: reopen },
+  { path: "weather", route: weather },
 ])("POST .../incidents/<id>/$path", ({ path, route }) => {
   it.each(["form", "json"])(
     "refuses a cross-origin %s before checking the session",
@@ -88,6 +92,39 @@ describe.each([
       path: "/",
       maxAge: 600,
       httpOnly: true,
+    });
+  });
+});
+
+describe("POST .../incidents/<id>/weather", () => {
+  const send = (body: Record<string, string>) =>
+    weather(
+      post("weather", new URLSearchParams(body), { origin: json.origin }),
+      {
+        params,
+      }
+    );
+
+  it("looks the report up, and says so when there is none", async () => {
+    setIncidentWeather.mockResolvedValue({ kind: "not-found" });
+    const response = await send({ how: "find", station: "TGPY" });
+    expect(setIncidentWeather).toHaveBeenCalledWith("tok", "gaa", "inc 1", {
+      how: "find",
+      station: "TGPY",
+    });
+    expect(response.cookies.get("ops_flash")?.value).toBe("not-found.weather");
+  });
+
+  it("refuses a typed report without the time it was observed", async () => {
+    const typed = { how: "type", report: "METAR TGPY", station: "TGPY" };
+    const response = await send({ ...typed, observed_at: "" });
+    expect(response.cookies.get("ops_flash")?.value).toBe("invalid.weather");
+    expect(setIncidentWeather).not.toHaveBeenCalled();
+    setIncidentWeather.mockResolvedValue({ kind: "ok", message: "ok" });
+    await send({ ...typed, observed_at: "2026-12-01T08:00" });
+    expect(setIncidentWeather).toHaveBeenCalledWith("tok", "gaa", "inc 1", {
+      ...typed,
+      observed_at: "2026-12-01T12:00:00.000Z",
     });
   });
 });

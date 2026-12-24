@@ -36,6 +36,12 @@ export const occurredField = z
     return z.NEVER;
   });
 
+/** A time that must be given: when a typed weather report was observed. */
+export const observedField = occurredField.refine(
+  (at) => at !== undefined,
+  "Give the time of the observation."
+);
+
 /** The same value in words, for the line that says what was recorded. */
 export function occurredWords(typed: unknown): string | null {
   const at = typeof typed === "string" ? instant(typed) : null;

@@ -4,6 +4,7 @@ import type {
   IncidentCheckUpdate,
   IncidentNoteCreate,
   IncidentReopen,
+  IncidentWeatherSet,
 } from "@barrelsgd/api-client";
 import {
   incidentCategoryListSchema,
@@ -20,6 +21,7 @@ import {
   incidentsListIncidents,
   incidentsOpenIncident,
   incidentsReopenIncident,
+  incidentsSetWeather,
   incidentsUpdateCheck,
   incidentTimelinePublicSchema,
   myMembershipPublicSchema,
@@ -250,6 +252,20 @@ export async function createTimelineEntry(
     incidentsCreateTimelineEntry({ client, path, body }).unwrap()
   );
   return incidentTimelinePublicSchema.parse(answer);
+}
+
+/** Put a weather report on an incident (`PUT .../{id}/weather`); 404 when none is found. */
+export async function putIncidentWeather(
+  accessToken: string,
+  organisationId: string,
+  incidentId: string,
+  body: IncidentWeatherSet
+) {
+  const path = { incident_id: safeId(incidentId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    incidentsSetWeather({ client, path, body }).unwrap()
+  );
+  return incidentDetailSchema.parse(answer);
 }
 
 /** Tick or untick a checklist item (`PATCH .../{id}/checks/{check_id}`). */

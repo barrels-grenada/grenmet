@@ -186348,7 +186348,8 @@
           "opens": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 2000
               },
               {
                 "type": "null"
@@ -186359,7 +186360,8 @@
           "note": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 2000
               },
               {
                 "type": "null"
@@ -239926,7 +239928,8 @@
           "name": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 160
               },
               {
                 "type": "null"
@@ -239937,7 +239940,8 @@
           "home_place": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 160
               },
               {
                 "type": "null"
@@ -239948,7 +239952,8 @@
           "registration": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 80
               },
               {
                 "type": "null"
@@ -239959,7 +239964,8 @@
           "asset_code": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 100
               },
               {
                 "type": "null"

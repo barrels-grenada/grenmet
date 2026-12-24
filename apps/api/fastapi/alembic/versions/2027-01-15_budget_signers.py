@@ -45,7 +45,7 @@ def upgrade() -> None:
         sa.Column("nobody_since", sa.DateTime(), nullable=True),
         schema="stores",
     )
-    _describe(before=_PREFIX, after="")
+    _describe(before=_PREFIX, after="")  # migration-safety: no destructive ops
 
 
 def downgrade() -> None:

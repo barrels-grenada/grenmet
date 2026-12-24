@@ -158,8 +158,8 @@ class KeyDetails(Input):
 
 
 class KeySeen(Input):
-    opens: str | None = None
-    note: str | None = None
+    opens: str | None = Field(default=None, max_length=2000)
+    note: str | None = Field(default=None, max_length=2000)
     vehicle_id: UUID | None = None
 
 
@@ -275,10 +275,10 @@ class VehicleCreate(Dates):
 
 
 class VehicleSeen(Dates):
-    name: str | None = None
-    home_place: str | None = None
-    registration: str | None = None
-    asset_code: str | None = None
+    name: str | None = Field(default=None, max_length=160)
+    home_place: str | None = Field(default=None, max_length=160)
+    registration: str | None = Field(default=None, max_length=80)
+    asset_code: str | None = Field(default=None, max_length=100)
 
 
 class VehicleChange(Dates):

@@ -9,7 +9,12 @@ from httpx import AsyncClient, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import User, UserRoleAssignment, UserRoleLink
+from src.auth.models import (
+    RoleAssignmentScope,
+    User,
+    UserRoleAssignment,
+    UserRoleLink,
+)
 from src.hr.absentee.models import AbsenteeReport
 from src.hr.dailystatus.models import StatusReport, StatusReportEntry
 from src.hr.exchange.models import ShiftSwapRequest
@@ -222,6 +227,33 @@ async def test_a_stored_form_is_not_shown_after_the_work_there_ended(
 
     assert answer.status_code == 403
     assert answer.json()["detail"] == ERROR_FORM_NOT_YOURS_NOW
+
+
+async def test_a_role_there_shows_the_stored_form_without_employment(
+    db_async: AsyncSession, async_client: AsyncClient
+) -> None:
+    form = await _absence(db_async)
+    user, department_id = form[2], form[3]["department_id"]
+    role, _ = await make_role_with_permission(db_async, "absentee.report.create")
+    await assign_role(
+        db_async,
+        user=user,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=department_id,
+    )
+    key = str(uuid.uuid4())
+    first = await _send(async_client, form, key)
+    assert first.status_code == 201
+    await db_async.execute(
+        delete(EmploymentRecord).where(EmploymentRecord.user_id == user.id)
+    )
+    await db_async.commit()
+
+    again = await _send(async_client, form, key)
+
+    assert again.status_code == 201, again.text
+    assert again.json()["id"] == first.json()["id"]
 
 
 async def test_two_sends_at_the_same_moment_store_one_form(

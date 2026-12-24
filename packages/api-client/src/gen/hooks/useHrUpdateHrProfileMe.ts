@@ -56,7 +56,7 @@ export function hrUpdateHrProfileMeMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/hr/profile/me`
- * @description Update the current user's HR profile (identity, address, preferences). `profile.phone`: a Grenadian local form (for example 440 1234 or +1 473 440 1234) or a valid E.164 number is saved to the person's Barrels account number, the one Account shows, and is normalised to E.164. Any other text is accepted and kept as typed, not refused, and is shown in place of the account number until a number is saved. Blank removes the number. `identity.phone` shows that value. The GMS portal keeps sending `profile.phone`. #2732.
+ * @description Update the current user's HR profile (identity, address, preferences). `profile.phone`: a Grenadian local form (for example 440 1234 or +1 473 440 1234) or a valid E.164 number is saved to the person's Barrels account number, the one Account shows, and is normalised to E.164. Any other text is accepted and kept as typed, not refused, and is shown only while the account has no number. Blank removes the number. `identity.phone` shows that value. #2732.
  * @summary Update my HR profile
  */
 export function useHrUpdateHrProfileMe<TContext>(

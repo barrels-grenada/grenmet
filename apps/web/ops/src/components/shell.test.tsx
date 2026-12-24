@@ -42,6 +42,12 @@ vi.mock("@barrelsgd/admin-kit/components/admin-shell", async () => {
   };
 });
 
+const fieldMenu = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/field-menu", () => ({
+  fieldMenu,
+  NO_FIELD_WORK: { inspections: false },
+}));
+
 import { opsNavigation, Shell } from "./shell";
 
 const ids = (org?: string, safety?: boolean) =>
@@ -68,11 +74,33 @@ describe("ops shell", () => {
     expect(ids(undefined, true)).toEqual(["organisations"]);
   });
 
-  it("draws the admin shell with its main, user and sign-out", () => {
+  it("shows Inspections only to a person who may read them", async () => {
+    for (const inspections of [true, false]) {
+      fieldMenu.mockResolvedValueOnce({ inspections });
+      const { unmount } = render(
+        await Shell({
+          children: null,
+          email: "a@b.test",
+          org: "gaa",
+          title: "Now",
+        })
+      );
+      const links = screen.queryAllByRole("link", { name: "Inspections" });
+      expect(links.length > 0).toBe(inspections);
+      unmount();
+    }
+  });
+
+  it("draws the admin shell with its main, user and sign-out", async () => {
+    fieldMenu.mockResolvedValueOnce({ inspections: false });
     render(
-      <Shell email="a@b.test" name="Ada" org="gaa" title="GAA, incidents">
-        <p>Page</p>
-      </Shell>
+      await Shell({
+        children: <p>Page</p>,
+        email: "a@b.test",
+        name: "Ada",
+        org: "gaa",
+        title: "GAA, incidents",
+      })
     );
     const main = screen.getByRole("main");
     expect(within(main).getByText("Page")).toBeInTheDocument();
@@ -83,11 +111,15 @@ describe("ops shell", () => {
     expect(screen.getAllByText("Ada").length).toBeGreaterThan(0);
   });
 
-  it("keeps the wall screen free of chrome", () => {
+  it("keeps the wall screen free of chrome", async () => {
     render(
-      <Shell email="a@b.test" org="gaa" title="GAA, now" wall>
-        <p>Picture</p>
-      </Shell>
+      await Shell({
+        children: <p>Picture</p>,
+        email: "a@b.test",
+        org: "gaa",
+        title: "GAA, now",
+        wall: true,
+      })
     );
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.queryByText("a@b.test")).toBeNull();

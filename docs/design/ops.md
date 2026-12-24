@@ -160,6 +160,15 @@ it waits for text that is not saved yet.
    - No `loading.tsx`: with scripts off a streamed page would keep its skeleton.
      The Now card streams, and its waiting state is a working link.
 
+11. **Inspections (`/<org>/inspections`, `.../<id>`):** the rounds of today, in the
+   menu only for a person who may read them. One column. "To do now" (under way, late,
+   due), then later today, missed and done; FastAPI decides the state. A state is an
+   icon with words. A planned round starts with one press: checklist, version, plan and
+   time go along from the page. A round without a plan asks for the checklist and,
+   if it is about one place, the place, with the places of today to pick from. One
+   inspection shows every point; a point without an answer says "Not answered", and a
+   finished one is "in order" only when FastAPI gave it that result.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

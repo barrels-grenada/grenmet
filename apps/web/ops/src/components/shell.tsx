@@ -8,20 +8,23 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import {
   Building2,
+  ClipboardCheck,
   ClipboardList,
   Gauge,
   ShieldCheck,
   Siren,
 } from "lucide-react";
 import { reportNavigation } from "@/components/report-navigation";
+import type { FieldMenu } from "@/lib/field-menu";
+import { fieldMenu, NO_FIELD_WORK } from "@/lib/field-menu";
 
 /**
  * The Ops navigation (docs/design/ops.md). `requires` is the hint
  * `filterNavigation` reads: "org" items need an organisation in the address,
  * "home" items are the organisation list. FastAPI still decides access on every
- * call, so no item is hidden for a permission the page itself checks. Safety is
- * the exception: most people have no access to it, so it shows only when
- * FastAPI let this person read it (`hasSafety`).
+ * call, so no item is hidden for a permission the page itself checks. Safety and
+ * Inspections are the exceptions: most people have no access to them, so they
+ * show only when FastAPI let this person read them (`hasSafety`, `fieldMenu`).
  */
 const NAVIGATION: AdminNavGroup[] = [
   {
@@ -40,7 +43,11 @@ const NAVIGATION: AdminNavGroup[] = [
   },
 ];
 
-function orgNavigation(org: string, safety: boolean): AdminNavGroup[] {
+function orgNavigation(
+  org: string,
+  safety: boolean,
+  field: FieldMenu
+): AdminNavGroup[] {
   const base = `/${encodeURIComponent(org)}`;
   return [
     {
@@ -72,6 +79,18 @@ function orgNavigation(org: string, safety: boolean): AdminNavGroup[] {
           tab: true,
         },
         ...reportNavigation(base),
+        ...(field.inspections
+          ? [
+              {
+                id: "inspections",
+                title: "Inspections",
+                url: `${base}/inspections`,
+                icon: <ClipboardCheck />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
         ...(safety
           ? [
               {
@@ -90,8 +109,15 @@ function orgNavigation(org: string, safety: boolean): AdminNavGroup[] {
 }
 
 /** The sidebar for the page: the organisation's views, or the home list. */
-export function opsNavigation(org?: string, safety = false): AdminNavGroup[] {
-  const groups = [...NAVIGATION, ...(org ? orgNavigation(org, safety) : [])];
+export function opsNavigation(
+  org?: string,
+  safety = false,
+  field: FieldMenu = NO_FIELD_WORK
+): AdminNavGroup[] {
+  const groups = [
+    ...NAVIGATION,
+    ...(org ? orgNavigation(org, safety, field) : []),
+  ];
   const has = org ? "org" : "home";
   return filterNavigation(groups, (item) => item.requires === has);
 }
@@ -101,7 +127,7 @@ export function opsNavigation(org?: string, safety = false): AdminNavGroup[] {
  * the GMS palette from `globals.css`. The wall screen (#3785, `?wall=1`) is the
  * one route without chrome: it is read at 3 m on an unattended screen.
  */
-export function Shell({
+export async function Shell({
   children,
   email,
   name,
@@ -135,6 +161,7 @@ export function Shell({
       </div>
     );
   }
+  const field = org ? await fieldMenu(org) : NO_FIELD_WORK;
   return (
     <AdminShell
       brand={{
@@ -146,7 +173,7 @@ export function Shell({
         <span className="text-muted-foreground text-sm">{title}</span>
       }
       layoutControls={false}
-      navigation={opsNavigation(org, safety)}
+      navigation={opsNavigation(org, safety, field)}
       themeSwitcher={false}
       user={{
         user: { email, name: name ?? email },

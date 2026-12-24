@@ -1377,6 +1377,18 @@ async def test_an_undo_of_a_mark_that_changed_nothing_leaves_the_stop(
     assert (late["applied"], late["run"]["undoStopKey"]) == (False, "first")
 
 
+async def test_an_undo_of_a_mark_that_was_refused_leaves_the_stop(
+    world: World,
+) -> None:
+    run = await world.run(1)
+    assert (await world.step(run, "stop", 1, stop=2, key="refused")).status_code == 409
+    gone = await world.step(run, "undo", 1, corrects="refused")
+    assert (gone.status_code, gone.json()["applied"]) == (200, False)
+    await world.step(run, "stop", 1, key="right")
+    late = (await world.step(run, "undo", 1, corrects="refused")).json()
+    assert (late["applied"], late["run"]["undoStopKey"]) == (False, "right")
+
+
 async def test_a_late_reopen_leaves_a_run_that_was_ended_again(world: World) -> None:
     run = await world.run(1)
     await world.step(run, "start")
@@ -1695,6 +1707,35 @@ async def test_a_rider_saves_one_stop_with_its_direction(
         headers=headers_for(world.plain),
     )
     assert refused.status_code == 403
+
+
+async def test_a_stop_with_only_a_bus_home_is_no_stop_to_the_airport(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    await _run_sql(
+        world, "DELETE FROM timetable_stop_times WHERE trip_id = 1 AND stop_id = 3"
+    )
+    rider = headers_for(world.rider)
+
+    async def save(direction: str) -> httpx.Response:
+        return await world.client.put(
+            f"{ME}/saved-stop",
+            json={"stopId": 3, "direction": direction},
+            headers=rider,
+        )
+
+    assert (await save("outbound")).status_code == 200
+    assert (await save("inbound")).status_code == 404
+    kept = (await world.client.get(f"{ME}/saved-stop", headers=rider)).json()
+    assert (kept["stopId"], kept["direction"]) == (3, "outbound")
+
+    board = await world.client.get(
+        f"{ME}/stops/3/next-bus", params={"direction": "inbound"}, headers=rider
+    )
+    assert board.status_code == 200
+    assert (board.json()["buses"], board.json()["firstBusTomorrow"]) == ([], None)
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    assert (await world.check_in(1, 3)).status_code == 404
 
 
 async def test_the_stop_list_and_all_times_of_a_stop(world: World) -> None:

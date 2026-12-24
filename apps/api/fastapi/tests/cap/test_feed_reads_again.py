@@ -219,7 +219,12 @@ async def test_an_entry_whose_name_server_is_down_is_asked_again(
     async def lookup(host: str) -> str | None:
         return await validation.ensure_public_host(host) if "entries" in host else None
 
-    def no_answer(*_args: object, **_kwargs: object) -> None:
+    look_up = socket.getaddrinfo
+
+    def no_answer(host: str, *args: Any, **kwargs: Any) -> Any:
+        # Only for the entry: a new database connection asks for its host here as well.
+        if host != "entries.test":
+            return look_up(host, *args, **kwargs)
         raise socket.gaierror(reason, "no answer")
 
     monkeypatch.setattr(cap_service, "ensure_public_host", lookup)

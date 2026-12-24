@@ -221,7 +221,7 @@ export function KeptForm({
       </div>
       {said ? (
         <p
-          className={`scroll-my-24 rounded-md border px-4 py-3 outline-none ${done ? "border-primary" : "border-destructive"}`}
+          className={`mt-4 scroll-my-24 rounded-md border px-4 py-3 outline-none ${done ? "border-primary" : "border-destructive"}`}
           ref={words}
           role={done ? "status" : "alert"}
           tabIndex={-1}

@@ -15,6 +15,7 @@ import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
 import { UseValue } from "@/components/safety/use-value";
 import { Shell } from "@/components/shell";
 import { WriterProvider } from "@/components/writer";
+import { hasRequests } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import type { SourceIncident } from "@/lib/safety/load";
 import { loadNewIssue } from "@/lib/safety/load";
@@ -195,10 +196,12 @@ export default async function NewSafetyIssuePage({
     : page;
   const notice = noticeFromFlash(flashOn(await cookies(), page));
   const session = await requireSession(here);
+  const requestsRead = hasRequests(session.accessToken, org);
   const result = await loadNewIssue(session.accessToken, org, incidentId);
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
+  const requests = await requestsRead;
   const base = `/${encodeURIComponent(org)}`;
   const ok = result.kind === "ok" ? result : null;
   const source = ok?.source?.kind === "ok" ? ok.source.incident : null;
@@ -206,9 +209,9 @@ export default async function NewSafetyIssuePage({
   return (
     <Shell
       email={session.email}
+      menu={{ requests, safety: ok !== null || result.kind === "unavailable" }}
       name={session.name}
       org={org}
-      safety={ok !== null || result.kind === "unavailable"}
       title={
         ok
           ? `${ok.organisationName}, report a safety issue`

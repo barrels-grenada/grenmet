@@ -53,7 +53,8 @@ export type ActionResult =
   | { kind: "no-log"; message: string }
   /** No clear answer came back: it may be saved. */
   | { kind: "unsure"; message: string }
-  | { kind: "failed"; message: string };
+  /** `refused`: the post was wrong, so sending it again as it is cannot help. */
+  | { kind: "failed"; message: string; refused?: true };
 
 export interface EntryInput {
   location?: string;
@@ -74,13 +75,24 @@ const FORBIDDEN =
 const CONFLICT =
   "The incident cannot do that now: it may be closed already, or a required checklist item is not done.";
 
+/** The API answered no. Anything else (no answer, a broken one) is a fault. */
+export function isRefusal(error: unknown): boolean {
+  return (
+    error instanceof OpsApiError && error.status >= 400 && error.status < 500
+  );
+}
+
 export function failure(error: unknown): ActionResult {
   if (error instanceof OpsApiError) {
     if (error.status === 401) return { kind: "signed-out" };
     if (error.status === 403) return { kind: "forbidden", message: FORBIDDEN };
     if (error.status === 409) return { kind: "conflict", message: CONFLICT };
   }
-  return { kind: "failed", message: "That did not go through. Try again." };
+  const failed = {
+    kind: "failed",
+    message: "That did not go through. Try again.",
+  } as const;
+  return isRefusal(error) ? { ...failed, refused: true } : failed;
 }
 
 export async function organisationId(accessToken: string, slug: string) {

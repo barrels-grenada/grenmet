@@ -72,7 +72,10 @@ describe("the settings of the requests", () => {
     await show(NOW);
     const form = { ...posted(), open_filming: "1" };
     orgRequest.mockClear();
-    expect(await save(form)).toMatchObject({ kind: "failed" });
+    expect(await save(form)).toMatchObject({
+      kind: "failed",
+      refused: true,
+    });
     expect(orgRequest).toHaveBeenCalledTimes(1);
     orgRequest.mockClear();
     expect(await save({ ...form, staffed: "1" })).toMatchObject({ kind: "ok" });

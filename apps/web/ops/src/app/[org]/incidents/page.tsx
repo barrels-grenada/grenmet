@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Shell } from "@/components/shell";
 import { loadIncidentList } from "@/lib/actions";
-import { hasSafety } from "@/lib/safety/load";
+import { menuFor } from "@/lib/menu";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -75,9 +75,9 @@ export default async function IncidentsPage({
   const status = parseStatus((await searchParams).status);
   const here = `/${org}/incidents`;
   const session = await requireSession(here);
-  const safetyMenu = hasSafety(session.accessToken, org);
+  const menuRead = menuFor(session.accessToken, org);
   const result = await loadIncidentList(session.accessToken, org, status);
-  const safety = await safetyMenu;
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -86,9 +86,9 @@ export default async function IncidentsPage({
   return (
     <Shell
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
-      safety={safety}
       title={
         result.kind === "ok"
           ? `${result.organisationName}, incidents`

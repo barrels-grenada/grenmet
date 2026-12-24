@@ -14,6 +14,7 @@ import {
 } from "@/components/safety/parts";
 import { BandBadge } from "@/components/safety/risk-table";
 import { Shell } from "@/components/shell";
+import { hasRequests } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import type { IssueList, ListFilter } from "@/lib/safety/load";
 import { loadIssues } from "@/lib/safety/load";
@@ -338,19 +339,21 @@ export default async function SafetyPage({
   const here = `/${org}/safety`;
   const notice = noticeFromFlash(flashOn(await cookies(), here));
   const session = await requireSession(here);
+  const requestsRead = hasRequests(session.accessToken, org);
   const result = await loadIssues(session.accessToken, org, filter);
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
+  const requests = await requestsRead;
   const base = `/${encodeURIComponent(org)}/safety`;
 
   if (result.kind !== "ok") {
     return (
       <Shell
         email={session.email}
+        menu={{ requests, safety: result.kind === "unavailable" }}
         name={session.name}
         org={org}
-        safety={result.kind === "unavailable"}
         title="Safety"
       >
         <FlashNotice notice={notice} />
@@ -362,9 +365,9 @@ export default async function SafetyPage({
   return (
     <Shell
       email={session.email}
+      menu={{ requests, safety: true }}
       name={session.name}
       org={org}
-      safety
       title={`${result.organisationName}, safety`}
     >
       <FlashNotice notice={notice} />

@@ -51,7 +51,7 @@ async function write(
       return { kind: "conflict", message: said ?? conflict };
     }
     return said && (result.kind === "failed" || result.kind === "forbidden")
-      ? { kind: result.kind, message: said }
+      ? { ...result, message: said }
       : result;
   }
 }

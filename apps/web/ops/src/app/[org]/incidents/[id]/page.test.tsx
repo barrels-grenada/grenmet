@@ -78,6 +78,8 @@ beforeEach(() => {
     const request = input instanceof Request ? input : new Request(input, init);
     if (request.method !== "GET") return write(request);
     if (request.url.includes("/cases/org/")) return safety(request.url);
+    if (request.url.includes("/requests/org/"))
+      return Response.json({ detail: "No right" }, { status: 403 });
     if (!request.url.endsWith("/organisations/mine")) return read();
     return Response.json([
       {

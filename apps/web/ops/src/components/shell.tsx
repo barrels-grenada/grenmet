@@ -15,14 +15,17 @@ import {
   Siren,
 } from "lucide-react";
 import { reportNavigation } from "@/components/report-navigation";
+import type { OpsMenu } from "@/lib/menu";
+
+const NO_MENU: OpsMenu = { requests: false, safety: false };
 
 /**
  * The Ops navigation (docs/design/ops.md). `requires` is the hint
  * `filterNavigation` reads: "org" items need an organisation in the address,
  * "home" items are the organisation list. FastAPI still decides access on every
- * call, so no item is hidden for a permission the page itself checks. Safety is
- * the exception: most people have no access to it, so it shows only when
- * FastAPI let this person read it (`hasSafety`).
+ * call, so no item is hidden for a permission the page itself checks. Safety and
+ * Requests are the exception: most people have no access to them, so each shows
+ * only when FastAPI let this person read it (`menuFor`).
  */
 const NAVIGATION: AdminNavGroup[] = [
   {
@@ -41,7 +44,7 @@ const NAVIGATION: AdminNavGroup[] = [
   },
 ];
 
-function orgNavigation(org: string, safety: boolean): AdminNavGroup[] {
+function orgNavigation(org: string, menu: OpsMenu): AdminNavGroup[] {
   const base = `/${encodeURIComponent(org)}`;
   return [
     {
@@ -73,14 +76,18 @@ function orgNavigation(org: string, safety: boolean): AdminNavGroup[] {
           tab: true,
         },
         ...reportNavigation(base),
-        {
-          id: "requests",
-          title: "Requests",
-          url: `${base}/requests`,
-          icon: <Inbox />,
-          requires: "org",
-        },
-        ...(safety
+        ...(menu.requests
+          ? [
+              {
+                id: "requests",
+                title: "Requests",
+                url: `${base}/requests`,
+                icon: <Inbox />,
+                requires: "org",
+              },
+            ]
+          : []),
+        ...(menu.safety
           ? [
               {
                 id: "safety",
@@ -98,8 +105,11 @@ function orgNavigation(org: string, safety: boolean): AdminNavGroup[] {
 }
 
 /** The sidebar for the page: the organisation's views, or the home list. */
-export function opsNavigation(org?: string, safety = false): AdminNavGroup[] {
-  const groups = [...NAVIGATION, ...(org ? orgNavigation(org, safety) : [])];
+export function opsNavigation(
+  org?: string,
+  menu: OpsMenu = NO_MENU
+): AdminNavGroup[] {
+  const groups = [...NAVIGATION, ...(org ? orgNavigation(org, menu) : [])];
   const has = org ? "org" : "home";
   return filterNavigation(groups, (item) => item.requires === has);
 }
@@ -114,7 +124,7 @@ export function Shell({
   email,
   name,
   org,
-  safety = false,
+  menu,
   title,
   wall = false,
 }: Readonly<{
@@ -122,8 +132,8 @@ export function Shell({
   email: string;
   name?: string;
   org?: string;
-  /** Show Safety in the menu (`hasSafety`). */
-  safety?: boolean;
+  /** What this person may open besides the plain views (`menuFor`). */
+  menu?: OpsMenu;
   title: string;
   wall?: boolean;
 }>) {
@@ -154,7 +164,7 @@ export function Shell({
         <span className="text-muted-foreground text-sm">{title}</span>
       }
       layoutControls={false}
-      navigation={opsNavigation(org, safety)}
+      navigation={opsNavigation(org, menu)}
       themeSwitcher={false}
       user={{
         user: { email, name: name ?? email },

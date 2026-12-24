@@ -10,8 +10,9 @@ import { FlashNotice } from "@/components/flash-notice";
 import { IncidentSafety } from "@/components/safety/incident-issues";
 import { Shell } from "@/components/shell";
 import { loadIncident } from "@/lib/actions";
+import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
-import { hasSafety, loadIssuesOfIncident } from "@/lib/safety/load";
+import { loadIssuesOfIncident } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 import { IncidentForms, IncidentSubmit } from "./incident-forms";
 
@@ -184,9 +185,9 @@ export default async function IncidentPage({
   const here = `/${org}/incidents/${id}`;
   const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
-  const safetyMenu = hasSafety(session.accessToken, org);
+  const menuRead = menuFor(session.accessToken, org);
   const result = await loadIncident(session.accessToken, org, id);
-  const safety = await safetyMenu;
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -227,9 +228,9 @@ export default async function IncidentPage({
     return (
       <Shell
         email={session.email}
+        menu={menu}
         name={session.name}
         org={org}
-        safety={safety}
         title="Incident"
       >
         <FlashNotice notice={notice} />
@@ -242,7 +243,7 @@ export default async function IncidentPage({
     );
   }
   const { incident } = result;
-  const issues = safety
+  const issues = menu.safety
     ? await loadIssuesOfIncident(session.accessToken, org, incident.id)
     : null;
   const writable = incident.status === "open";
@@ -250,9 +251,9 @@ export default async function IncidentPage({
   return (
     <Shell
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
-      safety={safety}
       title={`${result.organisationName}, ${incident.reference}`}
     >
       <a

@@ -66,6 +66,23 @@ describe("POST /api/org/<org>/incident", () => {
     expect(reportIncident).not.toHaveBeenCalled();
   });
 
+  it("answers 502 for a fault only, never for a refused form", async () => {
+    const answer = async (result: object) => {
+      reportIncident.mockResolvedValue({ kind: "failed", ...result });
+      const body = JSON.stringify({ title: "Debris" });
+      const response = await POST(post(body, json), { params });
+      return [response.status, (await response.json()).message];
+    };
+    expect(await answer({ message: "Choose a place", refused: true })).toEqual([
+      422,
+      "Choose a place.",
+    ]);
+    expect(await answer({ message: "Try again." })).toEqual([
+      502,
+      "Try again.",
+    ]);
+  });
+
   it("opens an incident and answers 201", async () => {
     reportIncident.mockResolvedValue({ kind: "ok", message: "INC-1 is open." });
     const response = await POST(

@@ -9,8 +9,8 @@ import { draftFor, draftLogAfterSignIn } from "@/lib/draft";
 import type { HandoverListLoad } from "@/lib/handover";
 import { HANDOVER_CONFLICTS, loadHandoverList } from "@/lib/handover";
 import { toLocalInput } from "@/lib/log-day";
+import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash, SIGNED_OUT_FLASH } from "@/lib/notice";
-import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -242,7 +242,7 @@ export default async function HandoverListPage({
   const jar = await cookies();
   const flash = flashOn(jar, here);
   const session = await requireSession(here);
-  const safetyMenu = hasSafety(session.accessToken, org);
+  const menuRead = menuFor(session.accessToken, org);
   const read = (name: string) => jar.get(name)?.value;
   const returningLog =
     flash === SIGNED_OUT_FLASH
@@ -254,7 +254,7 @@ export default async function HandoverListPage({
     log ?? returningLog,
     Number(page ?? "1")
   );
-  const safety = await safetyMenu;
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -282,9 +282,9 @@ export default async function HandoverListPage({
   return (
     <Shell
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
-      safety={safety}
       title={
         result.kind === "ok"
           ? `${result.organisationName}, shift handover`

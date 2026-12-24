@@ -99,6 +99,7 @@ describe("handover writes", () => {
     expect(await handOver("tok", "gaa", "olg_1", input)).toEqual({
       kind: "failed",
       message: "The shift cannot end in the future",
+      refused: true,
     });
   });
 

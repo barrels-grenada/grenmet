@@ -29,7 +29,7 @@ import {
   opslogUpdateProject,
 } from "@barrelsgd/api-client";
 import type { ActionResult } from "@/lib/actions";
-import { failure, loadFailure, membershipFor } from "@/lib/actions";
+import { failure, isRefusal, loadFailure, membershipFor } from "@/lib/actions";
 import {
   listLogs,
   OpsApiError,
@@ -93,19 +93,12 @@ function refusal(error: unknown, conflict: string): ActionResult {
     return { kind: "conflict", message: said ?? conflict };
   }
   return said && (result.kind === "failed" || result.kind === "forbidden")
-    ? { kind: result.kind, message: said }
+    ? { ...result, message: said }
     : result;
 }
 
 const SEND_UNKNOWN =
   "Your text is saved, but no answer came back, so it is not known whether the report was sent. Read the page again and look at its versions before you send it once more.";
-
-/** The API said no. Anything else (no answer, a broken one) leaves it open. */
-function wasRefused(error: unknown): boolean {
-  return (
-    error instanceof OpsApiError && error.status >= 400 && error.status < 500
-  );
-}
 
 const UNSURE =
   "We could not confirm whether this was saved. Your text is still here. Look at the page in a new tab before you send it again.";
@@ -127,7 +120,7 @@ export async function write(
   try {
     return await run(membership.organisation.id);
   } catch (error) {
-    return wasRefused(error)
+    return isRefusal(error)
       ? refusal(error, conflict)
       : { kind: "unsure", message: UNSURE };
   }
@@ -221,7 +214,7 @@ export function saveReport(
         opslogSubmitDailyReport({ client, path, body }).unwrap()
       );
     } catch (error) {
-      if (!wasRefused(error)) {
+      if (!isRefusal(error)) {
         return { kind: "partial", message: SEND_UNKNOWN };
       }
       const why = refusal(error, REPORT_CONFLICTS.report);

@@ -175,7 +175,7 @@ describe("the guards", () => {
       true,
       "aviation-security"
     );
-    expect(response.status).toBe(502);
+    expect(response.status).toBe(422);
     expect(writes).toEqual([]);
   });
 });

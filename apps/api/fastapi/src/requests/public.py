@@ -37,6 +37,13 @@ logger = logging.getLogger(__name__)
 PRODUCT = "requests"
 #: Confirmations one address gets in a day: a stranger can type any address.
 MAX_CONFIRMATIONS_A_DAY = 5
+#: What the staff history says when a request got no confirmation.
+OVER_DAILY_LIMIT = (
+    "No confirmation was mailed: the daily limit of "
+    f"{MAX_CONFIRMATIONS_A_DAY} confirmations to this address was reached."
+)
+SUPPRESSED = "No confirmation was mailed: this address cannot get our mail."
+FLOOD_FULL = "No confirmation was mailed: too many requests came in at once."
 #: Requests one organisation gets in an hour before its mails slow down.
 BUSY_AN_HOUR = 30
 #: The longest a mail waits in a flood. A request past it is stored without mails, so a
@@ -149,17 +156,19 @@ async def _saved_since(
     return count or 0
 
 
-async def _may_confirm(session: AsyncSession, request: SenderRequest) -> bool:
-    """Two requests at once must not both be the last one allowed, so the count is
+async def _why_unconfirmed(session: AsyncSession, request: SenderRequest) -> str | None:
+    """Why this request gets no confirmation, for the staff history; None when it does.
+
+    Two requests at once must not both be the last one allowed, so the count is
     taken under a lock. ``sender_hash`` counts spellings of one mailbox together."""
     assert request.email is not None
     await _lock(
         session, f"requests-confirm:{request.organisation_id}:{request.sender_hash}"
     )
     if await notification_service.is_suppressed(session=session, email=request.email):
-        return False
+        return SUPPRESSED
     today = await _saved_since(session, request, timedelta(days=1), same_sender=True)
-    return today <= MAX_CONFIRMATIONS_A_DAY
+    return OVER_DAILY_LIMIT if today > MAX_CONFIRMATIONS_A_DAY else None
 
 
 async def _pace(
@@ -236,13 +245,12 @@ async def submit(
     )
     session.add(request)
     await session.flush()
-    session.add(
-        RequestEvent(
-            request_id=request.id,
-            organisation_id=site.organisation_id,
-            action=RequestAction.RECEIVED.value,
-        )
+    received = RequestEvent(
+        request_id=request.id,
+        organisation_id=site.organisation_id,
+        action=RequestAction.RECEIVED.value,
     )
+    session.add(received)
     logger.info(
         "Public request received",
         extra={"organisation_id": site.organisation_id, "subject_id": request.id},
@@ -253,6 +261,7 @@ async def submit(
             "Public request stored without mails: the queue of a flood is full",
             extra={"organisation_id": site.organisation_id, "subject_id": request.id},
         )
+        received.text = FLOOD_FULL
         return request
     inbox = contact_service.site_recipient(site.key, site)
     if inbox:
@@ -268,7 +277,8 @@ async def submit(
             "Public request received, but the site has no inbox to tell",
             extra={"organisation_id": site.organisation_id, "subject_id": request.id},
         )
-    if await _may_confirm(session, request):
+    received.text = await _why_unconfirmed(session, request)
+    if received.text is None:
         mail.confirm(
             session,
             request=request,

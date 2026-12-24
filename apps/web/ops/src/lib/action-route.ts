@@ -10,6 +10,7 @@ import {
   DRAFT_PATH_COOKIE,
   draftCookies,
   SIGNED_OUT_REASON,
+  sentence,
 } from "@/lib/draft";
 import { env } from "@/lib/env";
 import { BodyTooLargeError, readBody } from "@/lib/inputs";
@@ -35,6 +36,12 @@ const STATUS: Record<ActionResult["kind"], number> = {
   unsure: 502,
 };
 
+/** 502 only for a fault: monitoring counts it, and a refused form is none. */
+function statusOf(result: ActionResult): number {
+  return result.kind === "failed" && result.refused ? 422 : STATUS[result.kind];
+}
+
+/** As the API or the field check worded it: a draft keeps only listed reasons. */
 export function messageOf(result: ActionResult): string {
   if ("message" in result) return result.message;
   if (result.kind === "not-found") return "Organisation not found.";
@@ -96,7 +103,7 @@ async function validateAndRun<S extends z.ZodType>(
     return { invalid: true, result: { kind: "failed", message }, status: 422 };
   }
   const result = await run(parsed.data);
-  return { invalid: false, result, status: STATUS[result.kind] };
+  return { invalid: false, result, status: statusOf(result) };
 }
 
 /** The page a script opens next: the one the action named, or, for a form that
@@ -118,7 +125,7 @@ function answerJson(
   const answer = NextResponse.json(
     {
       kind: result.kind,
-      message: messageOf(result),
+      message: sentence(messageOf(result)),
       ...(result.kind === "conflict" && result.again
         ? { again: result.again }
         : {}),
@@ -175,7 +182,7 @@ export async function handleAction<S extends z.ZodType>(
     ? {
         invalid: false,
         result: OTHER_PERSON,
-        status: STATUS[OTHER_PERSON.kind],
+        status: statusOf(OTHER_PERSON),
       }
     : await validateAndRun(schema, raw, (input) =>
         run(session.accessToken, org, input)
@@ -190,7 +197,7 @@ export async function handleAction<S extends z.ZodType>(
   }
   if (answerRefused && result.kind !== "ok" && result.kind !== "signed-out") {
     return answerRefused({
-      message: messageOf(result),
+      message: sentence(messageOf(result)),
       now: nowOf(result),
       raw,
       status,

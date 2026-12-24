@@ -155,7 +155,7 @@ function OpenForm({
         We use your answers only to handle this request. We remove them and your
         contact details {retentionDays} days after the request is closed. More
         in our{" "}
-        <Link className="underline underline-offset-4" href="/privacy">
+        <Link className="py-3.5 underline underline-offset-4" href="/privacy">
           privacy notice
         </Link>
         .

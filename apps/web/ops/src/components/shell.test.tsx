@@ -44,8 +44,8 @@ vi.mock("@barrelsgd/admin-kit/components/admin-shell", async () => {
 
 import { opsNavigation, Shell } from "./shell";
 
-const ids = (org?: string, safety?: boolean) =>
-  opsNavigation(org, safety).flatMap((g) => g.items.map((i) => i.id));
+const ids = (org?: string, menu = { requests: false, safety: false }) =>
+  opsNavigation(org, menu).flatMap((g) => g.items.map((i) => i.id));
 
 describe("ops shell", () => {
   it("offers only the organisation list before an organisation is chosen", () => {
@@ -60,13 +60,18 @@ describe("ops shell", () => {
       "actions",
       "daily",
       "projects",
-      "requests",
     ]);
   });
 
-  it("shows Safety only to a person who may read it", () => {
-    expect(ids("gaa", true)).toEqual([...ids("gaa"), "safety"]);
-    expect(ids(undefined, true)).toEqual(["organisations"]);
+  it("shows Requests and Safety only to a person who may read them", () => {
+    const own = ids("gaa");
+    expect(ids("gaa", { requests: true, safety: false })).toEqual([
+      ...own,
+      "requests",
+    ]);
+    const both = { requests: true, safety: true };
+    expect(ids("gaa", both)).toEqual([...own, "requests", "safety"]);
+    expect(ids(undefined, both)).toEqual(["organisations"]);
   });
 
   it("draws the admin shell with its main, user and sign-out", () => {

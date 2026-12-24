@@ -5,7 +5,7 @@ import { Shell } from "@/components/shell";
 import { loadLogScreen } from "@/lib/actions";
 import { mayChangeLogs } from "@/lib/log-airports";
 import { dayWindow, grenadaToday } from "@/lib/log-day";
-import { hasSafety } from "@/lib/safety/load";
+import { menuFor } from "@/lib/menu";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -76,7 +76,7 @@ export default async function LogPage({
   const q = (query.q ?? "").trim().slice(0, 200);
   const here = `/${org}/log`;
   const session = await requireSession(here);
-  const safetyMenu = hasSafety(session.accessToken, org);
+  const menuRead = menuFor(session.accessToken, org);
   const airportsLink = mayChangeLogs(session.accessToken, org);
   const result = await loadLogScreen(session.accessToken, org, {
     logId: query.log,
@@ -84,7 +84,7 @@ export default async function LogPage({
     to: window?.to,
     q: q || undefined,
   });
-  const [safety, mayChange] = await Promise.all([safetyMenu, airportsLink]);
+  const [menu, mayChange] = await Promise.all([menuRead, airportsLink]);
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -93,9 +93,9 @@ export default async function LogPage({
   return (
     <Shell
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
-      safety={safety}
       title={
         result.kind === "ok" ? `${result.organisationName}, ops log` : "Ops log"
       }

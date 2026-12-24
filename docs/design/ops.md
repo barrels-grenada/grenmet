@@ -164,7 +164,8 @@ it waits for text that is not saved yet.
    forms. The list opens on "New", with a link for each state, a choice of kind and
    "Only what is assigned to me". A row without a person or team says "Nobody has it
    yet". One request shows what was sent, who sent it and the history. Under each step
-   that wrote to the sender stands what became of the mail; "not sent" is bold.
+   that wrote to the sender stands what became of the mail; "not sent" is bold. Under
+   "Received" stands why no confirmation went out, for example the daily limit.
    "What to do now" holds only the steps this person may take. "Take it" assigns the
    request to oneself and starts the work in one press. The answer has one box and two
    buttons (done or decline, approve or refuse), each saying that it mails. Nothing is
@@ -189,6 +190,9 @@ it waits for text that is not saved yet.
 - Reads are in `src/lib/requests/load.ts` and `found.ts`. Every step on a request is one
   row of `changeRequestSchema` (`inputs.ts`), sent by `change.ts`. Every code of FastAPI
   has its words in `words.ts`, where a missing one fails the type check.
+- The menu shows Requests only when FastAPI lets the person read them (`menuFor`).
+- A refused form answers 422 and only a fault answers 502, because monitoring counts
+  every 502. A new refusal of kind `failed` needs `refused: true` (`actions.ts`).
 - A page offers only the `steps` FastAPI returns (`can_add`, `can_change` likewise).
 - A form that decides or mails carries `seen` (the length of the history) and `writer`.
   When somebody else did something since, nothing is sent and the text stays. One's own

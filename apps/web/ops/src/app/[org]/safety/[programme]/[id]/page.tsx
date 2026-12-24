@@ -19,6 +19,7 @@ import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
 import { Closing, NextStep, Steps } from "@/components/safety/stage";
 import { Shell } from "@/components/shell";
 import { WriterProvider } from "@/components/writer";
+import { hasRequests } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import type { IssuePage } from "@/lib/safety/load";
 import { loadIssue } from "@/lib/safety/load";
@@ -144,19 +145,21 @@ export default async function SafetyIssuePage({
   const here = `/${org}/safety/${programme}/${id}`;
   const notice = noticeFromFlash(flashOn(await cookies(), here));
   const session = await requireSession(here);
+  const requestsRead = hasRequests(session.accessToken, org);
   const result = await loadIssue(session, org, { id, programme });
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
+  const requests = await requestsRead;
   const list = `/${encodeURIComponent(org)}/safety?programme=${encodeURIComponent(programme)}`;
 
   if (result.kind !== "ok") {
     return (
       <Shell
         email={session.email}
+        menu={{ requests, safety: result.kind === "unavailable" }}
         name={session.name}
         org={org}
-        safety={result.kind === "unavailable"}
         title="Safety issue"
       >
         <FlashNotice notice={notice} />
@@ -174,9 +177,9 @@ export default async function SafetyIssuePage({
   return (
     <Shell
       email={session.email}
+      menu={{ requests, safety: true }}
       name={session.name}
       org={org}
-      safety
       title={`${result.organisationName}, ${issue.reference}`}
     >
       <a className={QUIET_LINK} href={list}>

@@ -38,7 +38,8 @@ export function saveSettings(
     const opens = body.open_kinds.some(
       (kind) => !now.open_kinds.includes(kind)
     );
-    if (opens && !staffed) return { kind: "failed", message: NOT_STAFFED };
+    if (opens && !staffed)
+      return { kind: "failed", message: NOT_STAFFED, refused: true };
     await orgRequest(token, orgId, requestSettingsPublicSchema, (client) =>
       requestsSaveRequestSettings({ client, body }).unwrap()
     );

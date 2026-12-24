@@ -17,11 +17,11 @@ vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
 vi.mock("@/components/shell", () => ({
   Shell: ({
     children,
-    safety = false,
+    menu,
   }: {
     children: ReactNode;
-    safety?: boolean;
-  }) => <main data-safety={safety}>{children}</main>,
+    menu?: { safety: boolean };
+  }) => <main data-safety={menu?.safety ?? false}>{children}</main>,
 }));
 const hasSafety = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/safety/load", () => ({ hasSafety }));

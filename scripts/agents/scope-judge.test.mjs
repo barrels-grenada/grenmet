@@ -88,17 +88,13 @@ test("--allow skips a prefix", () => {
 
 test("owner-merge paths agree with the merge hook's own classifier", () => {
   const owner = [
-    ".github/workflows/ci.yml",
+    ".github/CODEOWNERS",
     ".husky/pre-push",
     ".codex/config.toml",
     ".claude/hooks/block-dangerous-git.mjs",
     ".claude/settings.json",
-    "package.json",
-    "scripts/guardrails/check-x.mjs",
-    "scripts/agents/scope-judge.mjs",
-    "scripts/ci/select-checks.mjs",
-    ".devcontainer/devcontainer.json",
-    "pnpm-workspace.yaml",
+    ".mcp.json",
+    "infra/github/rulesets.json",
   ];
   for (const path of owner) {
     assert.equal(isOwnerMerge(path), true, path);

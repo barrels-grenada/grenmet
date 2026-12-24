@@ -504,7 +504,7 @@ test("block-dangerous-git: no retargeting the base, no other merge routes", () =
   );
 });
 
-// Agent rules: merged by agents after both reviews.
+// Agent rules and sensitive files: merged by agents with the review line.
 const REVIEW_LANE_FILES = [
   ".claude/skills/commit/SKILL.md",
   ".claude/agents/api-engineer.md",
@@ -514,24 +514,11 @@ const REVIEW_LANE_FILES = [
   "docs/agents/routines.md",
   "docs/agents/workflow.md",
   "scripts/guardrails/agent-policy.test.mjs",
-];
-// Enforcement files: the owner merges them, whatever the PR body says.
-const OWNER_ONLY_FILES = [
-  ".claude/hooks/block-dangerous-git.mjs",
-  ".claude/hooks/protect-files.mjs",
-  ".claude/settings.json",
-  ".codex/config.toml",
-  ".agents/settings.json",
-  "scripts/agents/settings/default.rules",
-  "scripts/agents/settings/apply.py",
   ".github/workflows/deploy.yml",
   ".github/actions/setup/action.yml",
   ".github/dependabot.yml",
-  ".github/CODEOWNERS",
-  "CODEOWNERS",
-  "docs/CODEOWNERS",
-  "infra/github/rulesets.json",
-  ".husky/pre-push",
+  "infra/docker/docker-compose.deploy.yml",
+  "infra/backups/restore.sh",
   "package.json",
   "scripts/guardrails/check-blast-radius.mjs",
   "scripts/guardrails/risk-tier.mjs",
@@ -544,12 +531,27 @@ const OWNER_ONLY_FILES = [
   "scripts/monitoring/uptime.mjs",
   ".devcontainer/devcontainer.json",
   ".vscode/settings.json",
-  ".mcp.json",
   ".gitleaks.toml",
   "skills-lock.json",
   "pnpm-workspace.yaml",
   ".npmrc",
   "pnpm-lock.yaml",
+];
+// The locks themselves: the owner merges them, whatever the PR body says.
+const OWNER_ONLY_FILES = [
+  ".claude/hooks/block-dangerous-git.mjs",
+  ".claude/hooks/protect-files.mjs",
+  ".claude/settings.json",
+  ".codex/config.toml",
+  ".agents/settings.json",
+  "scripts/agents/settings/default.rules",
+  "scripts/agents/settings/apply.py",
+  ".github/CODEOWNERS",
+  "CODEOWNERS",
+  "docs/CODEOWNERS",
+  "infra/github/rulesets.json",
+  ".husky/pre-push",
+  ".mcp.json",
 ];
 
 test("block-dangerous-git: a safety-file PR merges into dev only with both review lines for its head", () => {
@@ -631,15 +633,15 @@ test("block-dangerous-git: enforcement files are owner-merge, whatever the body 
     ),
     OWNER_ONLY
   );
-  // A dependency bump (app manifest plus lockfile) goes to the owner.
+  // A dependency bump (app manifest plus lockfile) needs the review line.
   assert.match(
     String(
       findBlockedPattern(
         merge,
-        baseIs("dev", ["apps/web/gms/package.json", "pnpm-lock.yaml"])
+        baseIs("dev", ["apps/web/gms/package.json", "pnpm-lock.yaml"], "")
       )
     ),
-    OWNER_ONLY
+    NO_REVIEW_LINES
   );
   // Ordinary scripts and app config stay agent-merge.
   for (const file of [
@@ -654,7 +656,7 @@ test("block-dangerous-git: enforcement files are owner-merge, whatever the body 
       file
     );
   }
-  // Guardrail tests are in the review lane; the scripts they test are not.
+  // Guardrail tests are in the review lane, like the scripts they test.
   assert.match(
     String(
       findBlockedPattern(

@@ -1,7 +1,7 @@
 import { handleAction } from "@/lib/action-route";
 import { keptTextPage } from "@/lib/kept-text";
-import { publishConditions } from "@/lib/passes/data";
 import { conditionsSchema } from "@/lib/passes/inputs";
+import { publishConditions } from "@/lib/passes/steps";
 import { typedField } from "@/lib/typed-fields";
 
 export const dynamic = "force-dynamic";

@@ -29,7 +29,7 @@ import {
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
-import { ALL, KEY_USED, phone, rightsOf } from "@/lib/fleet/data";
+import { ALL, rightsOf } from "@/lib/fleet/data";
 import type {
   changeKeySchema,
   custodySchema,
@@ -43,6 +43,7 @@ import type {
   takeBackSchema,
 } from "@/lib/fleet/key-inputs";
 import { FLEET_SUBJECT } from "@/lib/fleet/pages";
+import { KEY_USED, phone } from "@/lib/fleet/steps";
 import { SAVED_ALREADY } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 

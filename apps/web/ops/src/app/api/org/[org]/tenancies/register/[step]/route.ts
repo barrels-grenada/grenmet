@@ -1,15 +1,5 @@
 import { post, stepRoute } from "@/lib/step-route";
 import {
-  addCompany,
-  addList,
-  addUnit,
-  changeCompany,
-  changeUnit,
-  draft,
-  removeUnit,
-  saveContacts,
-} from "@/lib/tenancies/data";
-import {
   changeCompanySchema,
   changeUnitSchema,
   contactsSchema,
@@ -20,6 +10,16 @@ import {
   removeSchema,
 } from "@/lib/tenancies/inputs";
 import { tenancyFormPage } from "@/lib/tenancies/pages";
+import {
+  addCompany,
+  addList,
+  addUnit,
+  changeCompany,
+  changeUnit,
+  draft,
+  removeUnit,
+  saveContacts,
+} from "@/lib/tenancies/registers";
 
 export const dynamic = "force-dynamic";
 

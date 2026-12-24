@@ -26,7 +26,7 @@ vi.mock("@/lib/session", () => ({
       userId: "u-me",
     }),
 }));
-vi.mock("@/lib/fleet/data", () => ({ ...loads, VEHICLE_CONFLICT: "" }));
+vi.mock("@/lib/fleet/data", () => loads);
 
 import { ReportFrame } from "@/components/report-frame";
 import VehicleCheckPage from "./[id]/check/page";

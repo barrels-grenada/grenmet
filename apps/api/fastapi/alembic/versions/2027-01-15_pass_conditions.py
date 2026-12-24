@@ -1,7 +1,7 @@
 """The conditions for an access pass, and when a revoked card came back (#1888)
 
 Revision ID: passconditions20270115
-Revises: fleetkeycustody20270115
+Revises: fleetvehiclechange20270115
 Create Date: 2027-01-15
 
 Additive: a new, empty table with one row for each published version, and an empty column.
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "passconditions20270115"
-down_revision = "fleetkeycustody20270115"
+down_revision = "fleetvehiclechange20270115"
 branch_labels = None
 depends_on = None
 

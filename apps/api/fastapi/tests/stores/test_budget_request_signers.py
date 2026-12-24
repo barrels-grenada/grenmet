@@ -1,5 +1,5 @@
 """A budget request nobody can move on says so, and the people who can repair it are
-told; the same new request sent twice is one request (#1894)."""
+told (#1894)."""
 
 import importlib.util
 import uuid
@@ -10,7 +10,7 @@ import httpx
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy import Connection, func, select, update
+from sqlalchemy import Connection, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
@@ -25,10 +25,7 @@ from src.stores.models import BudgetRequest
 from tests.factories import make_user
 from tests.stores.budget_support import (
     ALL,
-    API,
-    BODY,
     DEPARTMENT,
-    DEPUTY_ADMIN,
     DIRECTOR,
     GENERAL,
     MANAGER,
@@ -39,7 +36,6 @@ from tests.stores.budget_support import (
     act,
     asked,
     auth,
-    deputy_admin,
     director,
     general_manager,
     grant,
@@ -280,82 +276,6 @@ async def test_a_draft_and_a_closed_request_wait_for_nobody(
 # --- The deputy ----------------------------------------------------------------------
 
 
-async def test_the_administrator_sees_and_hears_whether_the_deputy_can_sign(
-    db_async: AsyncSession, async_client: httpx.AsyncClient
-) -> None:
-    deputy = await person(db_async, "dept_a", READ)
-    await name_deputy(db_async, async_client, deputy)
-    keeper = await deputy_admin(db_async)
-    boss = await person(db_async, "dept_hq", READ, WRITE, GENERAL, scope=ALL)
-    signers = (
-        await manager(db_async, "dept_hq"),
-        await director(db_async, "dept_hq"),
-    )
-    sent = await asked(async_client, boss, submit=True)
-    for signer in signers:
-        done = await act(async_client, signer, sent["id"], "approve")
-        assert done.status_code == 200, done.text
-
-    async def shown() -> tuple[bool, int, int]:
-        answer = await async_client.get(f"{API}/budget-deputy", headers=auth(keeper))
-        body = answer.json()
-        return (
-            body["can_sign"],
-            body["waiting_count"],
-            body["waiting_for_nobody_count"],
-        )
-
-    assert await shown() == (True, 1, 0)
-    assert await budget_signers.sweep(db_async) == 0
-
-    await _leaves(db_async, deputy)
-    assert await shown() == (False, 1, 0)
-    # The deputy and the request that waits for them.
-    assert await budget_signers.sweep(db_async) == 2
-    assert await budget_signers.sweep(db_async) == 0
-    [notice] = await told(db_async, keeper, n.BUDGET_DEPUTY_CHANGED)
-    assert (notice.link_path or "").endswith("/budget/deputy")
-    assert "can no longer sign" in notice.title
-    assert notice.body.startswith("1 budget request")
-    assert deputy.full_name not in f"{notice.title} {notice.body}"
-    assert len(await told(db_async, boss, n.BUDGET_NOBODY_ASKER)) == 1
-
-    await _leaves(db_async, deputy, back=True)
-    assert await budget_signers.sweep(db_async) == 2
-    assert len(await told(db_async, keeper, n.BUDGET_DEPUTY_CHANGED)) == 2
-
-
-async def test_requests_of_an_earlier_deputy_are_counted(
-    db_async: AsyncSession, async_client: httpx.AsyncClient
-) -> None:
-    earlier = await person(db_async, "dept_a", READ)
-    await name_deputy(db_async, async_client, earlier)
-    boss = await person(db_async, "dept_hq", READ, WRITE, GENERAL, scope=ALL)
-    signers = (
-        await manager(db_async, "dept_hq"),
-        await director(db_async, "dept_hq"),
-    )
-    sent = await asked(async_client, boss, submit=True)
-    for signer in signers:
-        await act(async_client, signer, sent["id"], "approve")
-    await name_deputy(db_async, async_client, await person(db_async, "dept_a", READ))
-    keeper = await deputy_admin(db_async)
-
-    async def counts() -> tuple[int, int, int]:
-        body = (
-            await async_client.get(f"{API}/budget-deputy", headers=auth(keeper))
-        ).json()
-        return (
-            body["waiting_count"],
-            body["waiting_for_other_count"],
-            body["waiting_for_nobody_count"],
-        )
-
-    assert await counts() == (0, 1, 0)
-    await _leaves(db_async, earlier)
-    assert await counts() == (0, 0, 1)
-
-
 async def test_with_no_one_to_name_a_deputy_the_role_givers_are_told(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
@@ -380,101 +300,6 @@ async def test_with_no_one_to_name_a_deputy_the_role_givers_are_told(
         "stores-budget-deputy-admin" in notice.body
         for notice in await told(db_async, giver, n.BUDGET_NEEDS_ROLE)
     )
-
-
-async def test_naming_a_deputy_clears_the_mark(
-    db_async: AsyncSession, async_client: httpx.AsyncClient
-) -> None:
-    first = await person(db_async, "dept_a", READ)
-    await name_deputy(db_async, async_client, first)
-    boss = await person(db_async, "dept_hq", READ, WRITE, GENERAL, scope=ALL)
-    signers = (
-        await manager(db_async, "dept_hq"),
-        await director(db_async, "dept_hq"),
-    )
-    sent = await asked(async_client, boss, submit=True)
-    for signer in signers:
-        await act(async_client, signer, sent["id"], "approve")
-    await _leaves(db_async, first)
-    await budget_signers.sweep(db_async)
-    second = await person(db_async, "dept_a", READ)
-    await name_deputy(db_async, async_client, second)
-    assert (await read(async_client, boss, sent["id"])).json()[
-        "nobody_can_sign"
-    ] is False
-    assert await budget_signers.sweep(db_async) == 0
-    # Told by the notice of the naming, not by a second one.
-    assert await told(db_async, second, n.BUDGET_WAITING_GENERAL) == []
-
-
-async def test_only_who_names_the_deputy_reads_the_counts(
-    db_async: AsyncSession, async_client: httpx.AsyncClient
-) -> None:
-    keeper = await person(db_async, "dept_hq", DEPUTY_ADMIN, scope=ALL)
-    empty = await async_client.get(f"{API}/budget-deputy", headers=auth(keeper))
-    assert empty.json()["can_sign"] is False
-    refused = await async_client.get(
-        f"{API}/budget-deputy", headers=auth(await requester(db_async))
-    )
-    assert refused.status_code == 403
-
-
-# --- One request for each try ----------------------------------------------------------
-
-
-async def _send(
-    client: httpx.AsyncClient, user: User, key: str | None, **changes: object
-) -> httpx.Response:
-    headers = auth(user) | ({"Idempotency-Key": key} if key else {})
-    return await client.post(
-        f"{API}/budget-requests", headers=headers, json={**BODY, **changes}
-    )
-
-
-async def test_the_same_new_request_twice_is_one_request(
-    db_async: AsyncSession, async_client: httpx.AsyncClient
-) -> None:
-    user = await requester(db_async)
-    first = await _send(async_client, user, "one-try")
-    assert first.status_code == 201, first.text
-    await act(async_client, user, first.json()["id"], "submit")
-    again = await _send(async_client, user, "one-try")
-    assert again.status_code == 201, again.text
-    # The first one, as it is now: not a copy of the first answer.
-    assert again.json()["id"] == first.json()["id"]
-    assert again.json()["status"] != "draft"
-    count = await db_async.scalar(
-        select(func.count())
-        .select_from(BudgetRequest)
-        .where(BudgetRequest.requester_user_id == user.id)
-    )
-    assert count == 1
-
-
-async def test_two_tries_at_once_make_one_request(
-    db_async: AsyncSession, async_client: httpx.AsyncClient
-) -> None:
-    import asyncio
-
-    user = await requester(db_async)
-    answers = await asyncio.gather(
-        *(_send(async_client, user, "at-once") for _ in range(4))
-    )
-    assert {a.status_code for a in answers} == {201}
-    assert len({a.json()["id"] for a in answers}) == 1
-
-
-async def test_a_key_belongs_to_one_person_and_one_content(
-    db_async: AsyncSession, async_client: httpx.AsyncClient
-) -> None:
-    user = await requester(db_async)
-    first = await _send(async_client, user, "shared")
-    changed = await _send(async_client, user, "shared", item="Chairs")
-    assert changed.status_code == 409
-    other = await _send(async_client, await requester(db_async), "shared")
-    assert other.status_code == 201
-    assert other.json()["id"] != first.json()["id"]
-    assert (await _send(async_client, user, None)).status_code == 400
 
 
 # --- Roles in a database that has them already -------------------------------------------

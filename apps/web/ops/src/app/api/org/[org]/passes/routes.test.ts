@@ -6,92 +6,29 @@ vi.mock("next/headers", () => ({
   headers: () => Promise.resolve(new Headers()),
 }));
 
-import { POST as budgetStep } from "../budget/[id]/[step]/route";
-import { POST as budgetRegister } from "../budget/register/[step]/route";
-import { POST as keyStep } from "../keys/[id]/[step]/route";
-import { POST as vehicleStep } from "../vehicles/[id]/[step]/route";
+import type { Write } from "@/test/plain-post";
+import { ID, keeps, request, send, stubFastApi } from "@/test/plain-post";
 import { POST as passStep } from "./[id]/[step]/route";
 import { POST as saveLevel } from "./levels/route";
 import { POST as apply } from "./route";
 
-const ORIGIN = "https://ops.barrels.gd";
-const ID = "00000000-0000-4000-8000-0000000000aa";
-const BLOCK = "00000000-0000-4000-8000-0000000000bb";
-const at = "2026-12-20T12:00:00Z";
 const LEVELS = [
   { code: "apron", enabled: true, label: "Apron", max_months: 12 },
 ];
+const org = { params: Promise.resolve({ org: "gaa" }) };
 
-/** The writes that reached FastAPI. */
-let writes: { body: unknown; call: string }[];
-let answer: () => Response;
+let writes: Write[];
 
 beforeEach(() => {
-  writes = [];
-  answer = () => Response.json({ detail: "The card is out." }, { status: 409 });
   getSession.mockResolvedValue({ accessToken: "tok", userId: "u-me" });
-  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
-    const path = new URL(url).pathname.replace("/api/v1", "");
-    if (path === "/organisations/mine") {
-      return Response.json([
-        {
-          joined_at: at,
-          membership_id: "m1",
-          organisation: {
-            id: "org-1",
-            kind: "client",
-            name: "Test Airport",
-            slug: "gaa",
-            status: "active",
-          },
-          role: "member",
-          status: "active",
-        },
-      ]);
-    }
-    if (init.method === "GET") return Response.json(LEVELS);
-    writes.push({
-      body: init.body ? JSON.parse(String(init.body)) : undefined,
-      call: `${init.method} ${path}`,
-    });
-    return answer();
-  });
+  writes = stubFastApi(undefined, LEVELS);
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
-const request = (path: string, body: Record<string, string>) =>
-  new Request(`${ORIGIN}/api/org/gaa/${path}`, {
-    body: new URLSearchParams(body),
-    headers: { host: "ops.barrels.gd", origin: ORIGIN },
-    method: "POST",
-  });
-
-type Step = typeof passStep;
-const send = (
-  post: Step,
-  part: string,
-  step: string,
-  body: Record<string, string>
-) =>
-  post(request(`${part}/${ID}/${step}`, body), {
-    params: Promise.resolve({ id: ID, org: "gaa", step }),
-  });
-const org = { params: Promise.resolve({ org: "gaa" }) };
-
-/** A refused plain post keeps the words, says why and sets no cookie. */
-async function keeps(response: Response, back: string, ...words: string[]) {
-  expect(response.headers.get("set-cookie")).toBeNull();
-  expect(response.headers.get("cache-control")).toBe("no-store");
-  const html = await response.text();
-  for (const word of [`href="${back}"`, ...words]) {
-    expect(html).toContain(word);
-  }
-}
-
 describe("a step with scripts off", () => {
   it("reaches FastAPI and leads back to the record", async () => {
-    answer = () => new Response(null, { status: 500 });
+    writes = stubFastApi(() => new Response(null, { status: 500 }));
     await send(passStep, "passes", "revoke", { reason: "Lent the card" });
     expect(writes).toEqual([
       {
@@ -112,35 +49,6 @@ describe("a step with scripts off", () => {
       "The card is out.",
       "Lent &lt;the&gt; card"
     );
-  });
-
-  it("gives back the answers of a vehicle check", async () => {
-    const response = await send(vehicleStep, "vehicles", "check", {
-      "answer.brakes": "fault",
-      "answer.lights": "",
-      "label.lights": "Lights and horn",
-      list_version: "1",
-      "remark.brakes": "Pulls to the left",
-      "remark.lights": "",
-      release_id: BLOCK,
-      request: ID,
-    });
-    expect(response.status).toBe(422);
-    expect(writes).toEqual([]);
-    await keeps(
-      response,
-      `/gaa/vehicles/${ID}/check`,
-      "Not answered yet: Lights and horn.",
-      "Answer: brakes",
-      "Pulls to the left"
-    );
-  });
-
-  it("gives back what was typed about a lost key", async () => {
-    const response = await send(keyStep, "keys", "lost", {
-      note: "Left on the bus",
-    });
-    await keeps(response, `/gaa/keys/${ID}`, "Left on the bus");
   });
 
   it("knows no step that is not in the table", async () => {
@@ -169,33 +77,6 @@ describe("a refused renewal with scripts off", () => {
       org
     );
     await keeps(response, "/gaa/passes/apply");
-  });
-});
-
-describe("a budget request with scripts off", () => {
-  it("gives back the reason that was typed when the step is not chosen", async () => {
-    const response = await send(budgetStep, "budget", "return", {
-      note: "One is enough",
-    });
-    expect(response.status).toBe(422);
-    await keeps(response, `/gaa/budget/${ID}`, "One is enough");
-    const unknown = await send(budgetStep, "budget", "pay", {});
-    expect(unknown.status).toBe(404);
-  });
-
-  it("leads back to the form that has no request yet", async () => {
-    const register = (step: string, body: Record<string, string>) =>
-      budgetRegister(request(`budget/register/${step}`, body), {
-        params: Promise.resolve({ org: "gaa", step }),
-      });
-    const asked = await register("ask", { item: "Printer", request: ID });
-    expect(asked.status).toBe(422);
-    await keeps(asked, "/gaa/budget/new", "Printer");
-    const named = await register("deputy", { replaces: "", user_id: "" });
-    expect(named.status).toBe(422);
-    await keeps(named, "/gaa/budget/deputy", "Choose the deputy");
-    expect((await register("pay", {})).status).toBe(404);
-    expect(writes).toEqual([]);
   });
 });
 

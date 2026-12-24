@@ -1,8 +1,8 @@
 import { handleAction } from "@/lib/action-route";
 import { keptTextPage } from "@/lib/kept-text";
-import { apply } from "@/lib/passes/data";
 import { applySchema } from "@/lib/passes/inputs";
 import { aboutQuery } from "@/lib/passes/pages";
+import { apply } from "@/lib/passes/steps";
 import { typedField } from "@/lib/typed-fields";
 
 export const dynamic = "force-dynamic";

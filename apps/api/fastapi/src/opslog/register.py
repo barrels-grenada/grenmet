@@ -56,6 +56,7 @@ DOMAIN = Domain(
     ),
     worker_modules=("src.opslog.outbox_handlers",),
     account_deletion=("src.opslog.account_deletion:on_account_deleted",),
+    personal_data="src.opslog.personal_data:about",
     jobs=(
         # Daily summaries at 10:05 UTC, just after 06:00 in the Eastern Caribbean.
         WorkerJob(

@@ -56,7 +56,7 @@ def upgrade() -> None:
         schema="stores",
     )
     op.create_check_constraint(
-        "client_key",
+        op.f("budget_request_client_key_check"),
         "budget_request",
         "(client_key IS NULL) = (client_hash IS NULL)",
         schema="stores",
@@ -90,7 +90,12 @@ def downgrade() -> None:
         schema="stores",
         type_="unique",
     )
-    op.drop_constraint("client_key", "budget_request", schema="stores", type_="check")
+    op.drop_constraint(
+        op.f("budget_request_client_key_check"),
+        "budget_request",
+        schema="stores",
+        type_="check",
+    )
     op.drop_column("budget_request", "client_hash", schema="stores")
     op.drop_column("budget_request", "client_key", schema="stores")
     op.drop_column("budget_request", "nobody_since", schema="stores")

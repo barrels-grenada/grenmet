@@ -1614,7 +1614,8 @@ async def fleet_out(w: World) -> Params:
         f"/fleet/org/keys/{params['key_id']}/sign-out",
         fleet_phone(holder_user_id=str(w.a.owner.id)),
     )
-    return params | {"custody_id": entry["id"]}
+    # A sign-out starts a loan: the same id names both until the key changes hands.
+    return params | {"custody_id": entry["id"], "loan_id": entry["loan_id"]}
 
 
 async def fleet_offer(w: World, *, incoming: bool = True) -> Params:
@@ -1633,6 +1634,10 @@ async def fleet_offer(w: World, *, incoming: bool = True) -> Params:
 
 def fleet_loan(params: Params) -> dict[str, Any]:
     return fleet_phone(custody_id=params["custody_id"])
+
+
+def fleet_take_back(params: Params) -> dict[str, Any]:
+    return fleet_phone(custody_id=params["custody_id"], loan_id=params["loan_id"])
 
 
 def fleet_answer(params: Params) -> dict[str, Any]:
@@ -2549,7 +2554,7 @@ CASES: list[Case] = [
     Case("POST", "/fleet/org/keys/{key_id}/accept", fleet_offer, fleet_answer),
     Case("POST", "/fleet/org/keys/{key_id}/decline", fleet_offer, fleet_answer),
     Case("POST", "/fleet/org/keys/{key_id}/withdraw", fleet_outgoing, fleet_answer),
-    Case("POST", "/fleet/org/keys/{key_id}/take-back", fleet_out, fleet_loan),
+    Case("POST", "/fleet/org/keys/{key_id}/take-back", fleet_out, fleet_take_back),
     Case(
         "POST",
         "/fleet/org/keys/{key_id}/lost",

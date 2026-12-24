@@ -201,8 +201,8 @@ def _register_budget() -> None:
             title="{{ reference }} waits and nobody can take the next step",
             body="Give the role {{ role }} to one more person ({{ department }}).",
             variables=(*VARIABLES, "role"),
-            # Superusers alone give these roles, and they can receive every event.
-            receivers=events.Audience(),
+            # Only superusers give these roles today, and they can receive every event.
+            receivers=events.Audience(permissions=("user.roles.assign",)),
             email_mutable=False,
         ),
         EventDef(

@@ -24,6 +24,8 @@ APPROVED = "stores.requisition_approved"
 REJECTED = "stores.requisition_rejected"
 PARTIALLY_DELIVERED = "stores.requisition_partially_delivered"
 DELIVERED = "stores.requisition_delivered"
+# Each can name who asked, in our words or in an organisation's own (``VARIABLES``).
+NAME_THE_REQUESTER = (SUBMITTED, APPROVED, REJECTED, PARTIALLY_DELIVERED, DELIVERED)
 # What a notice points to, with the requisition's id.
 ENTITY = "stores_requisition"
 

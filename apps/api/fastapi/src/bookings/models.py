@@ -1102,6 +1102,10 @@ async def _fold_staff_notes(
     )
 
 
+#: The audit rows of a booking that hold the reference staff typed for a deposit.
+_DEPOSIT_ACTIONS = ("deposit_received", "deposit_undone")
+
+
 async def _erase_booking_copies(session: AsyncSession, contact_id: str) -> None:
     """A contact erasure: drop the personal text typed on that person's bookings.
 
@@ -1139,7 +1143,7 @@ async def _erase_booking_copies(session: AsyncSession, contact_id: str) -> None:
     trail = await session.execute(
         sa.select(AuditEntry.id, AuditEntry.changes).where(
             AuditEntry.entity_type == "booking",
-            AuditEntry.action.in_(("deposit_received", "deposit_undone")),
+            AuditEntry.action.in_(_DEPOSIT_ACTIONS),
             AuditEntry.entity_id.in_(
                 sa.select(sa.cast(Booking.id, String)).where(
                     Booking.id.in_(customer_bookings)
@@ -1223,9 +1227,52 @@ async def _count_booking_event_copies(session: AsyncSession, ids: list[str]) -> 
     )
 
 
+def _deposit_reference_in_trail() -> tuple[sa.ColumnElement[bool], ...]:
+    """SQL, beside ``Booking``: an audit row of the booking whose deposit reference is
+    neither empty nor ``[redacted]``."""
+    from src.audit.models import AuditEntry
+    from src.auth.usernames import REDACTED
+
+    change = sa.func.json_array_elements(AuditEntry.changes).table_valued(
+        sa.column("value", sa.JSON)
+    )
+    value = change.c.value
+    return (
+        AuditEntry.entity_type == "booking",
+        AuditEntry.action.in_(_DEPOSIT_ACTIONS),
+        AuditEntry.entity_id == sa.cast(Booking.id, String),
+        sa.exists(
+            sa.select(sa.literal(1))
+            .select_from(change)
+            .where(
+                value["field"].as_string() == "deposit_received_reference",
+                sa.or_(
+                    value["old"].as_string() != REDACTED,
+                    value["new"].as_string() != REDACTED,
+                ),
+            )
+        ),
+    )
+
+
+async def _count_deposit_audit_copies(session: AsyncSession, ids: list[str]) -> int:
+    from src.audit.models import AuditEntry
+
+    return int(
+        await session.scalar(
+            sa.select(sa.func.count(AuditEntry.id)).where(
+                Customer.contact_id.in_(ids),
+                Booking.customer_id == Customer.id,
+                *_deposit_reference_in_trail(),
+            )
+        )
+        or 0
+    )
+
+
 # What ``_erase_booking_copies`` clears, for the erasure backfill (#2028, #2873):
 # a booked name, notes, cancel reason or deposit reference on a booking, a note on a
-# booking event.
+# booking event, the deposit reference in the audit trail of a booking.
 contact_references.register_copy_check(
     contact_references.CopyCheck(
         "booking_rows",
@@ -1247,6 +1294,17 @@ contact_references.register_copy_check(
             BookingEvent.note.is_not(None),
         ),
         count=_count_booking_event_copies,
+    )
+)
+contact_references.register_copy_check(
+    contact_references.CopyCheck(
+        "deposit_audit_rows",
+        holds=lambda contact_id: sa.exists().where(
+            Customer.contact_id == contact_id,
+            Booking.customer_id == Customer.id,
+            *_deposit_reference_in_trail(),
+        ),
+        count=_count_deposit_audit_copies,
     )
 )
 

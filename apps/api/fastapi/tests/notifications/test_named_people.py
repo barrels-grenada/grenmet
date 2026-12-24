@@ -5,6 +5,7 @@ import re
 import uuid
 from datetime import date
 
+import httpx
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,11 +19,16 @@ from src.hr.parking.models import ParkingPermit
 from src.hr.training.models import TrainingRecord
 from src.hr.workflow.models import WorkflowInstance, WorkflowTemplate
 from src.notifications import events, notices
-from src.notifications.models import Notification
-from src.notifications.named_people import ABOUT_DELETED
+from src.notifications.models import Notification, NotificationSetting
+from src.notifications.named_people import (
+    ABOUT_DELETED,
+    FORMER_SENDER,
+    SENT_BY_DELETED,
+)
 from src.stores import notifications as stores
 from src.stores.models import Requisition
-from tests.factories import make_department, make_user
+from tests.factories import make_department, make_employee, make_user
+from tests.notifications.test_notices import URL, _headers, _inbox, _sender
 
 #: The words of a notice that are a person's name.
 A_PERSON = {"employee_name", "requester_name", "sender"}
@@ -75,18 +81,22 @@ CLEARED = {
     "document.expiring",
     "training.expiring",
     "parking.insurance_expiring",
-    stores.SUBMITTED,
+    *stores.NAME_THE_REQUESTER,
     notices.NOTICE,
 }
 
 
-def test_every_notice_that_names_a_person_is_cleared() -> None:
+def test_every_notice_that_can_name_a_person_is_cleared() -> None:
+    """An organisation can write its own text with any of an event's variables, so these
+    count, not only the words of our own text."""
     naming = set()
     # Other cases register events of their own, all of them "test.<name>".
     for event in events.all_events():
         if event.key.startswith("test."):
             continue
-        words = set(re.findall(r"[{%]\s*(?:if\s+)?(\w+)", event.title + event.body))
+        words = set(event.variables) | set(
+            re.findall(r"[{%]\s*(?:if\s+)?(\w+)", event.title + event.body)
+        )
         unknown = words - A_PERSON - NOT_A_PERSON - {"endif", "else", "were"}
         assert not unknown, (
             f"{event.key}: {sorted(unknown)}: a person's name? Then clear the notice when "
@@ -162,13 +172,12 @@ async def _about(
     await db.flush()
     requests = dict.fromkeys(
         hr.NAME_THE_REQUESTER, ("leave_request", str(leave.entity_id))
-    )
+    ) | dict.fromkeys(stores.NAME_THE_REQUESTER, (stores.ENTITY, str(requisition.id)))
     return requests | {
         "exchange.requested": ("shift_swap", str(exchange.entity_id)),
         "document.expiring": ("employee_document", str(document.id)),
         "training.expiring": ("training_record", str(training.id)),
         "parking.insurance_expiring": ("parking_permit", str(permit.id)),
-        stores.SUBMITTED: (stores.ENTITY, str(requisition.id)),
         notices.NOTICE: (notices.AUDIT_ENTITY, sent),
     }
 
@@ -178,7 +187,8 @@ async def test_the_notices_of_one_person_change_and_those_of_a_namesake_stay(
     db_async: AsyncSession, name: str
 ) -> None:
     """Two people are written the same way, with a name or with the address that stands in
-    for a missing one. Only the record that a notice points to tells them apart."""
+    for a missing one. Only the record that a notice points to tells them apart. The titles
+    are an organisation's own and print the name, also where ours do not."""
     leaver = await make_user(db_async)
     namesake = await make_user(db_async)
     colleague = await make_user(db_async)
@@ -190,21 +200,20 @@ async def test_the_notices_of_one_person_change_and_those_of_a_namesake_stay(
         assert set(about) == CLEARED
         for key, (entity_type, entity_id) in about.items():
             event = events.get(key)
-            context = dict.fromkeys(event.variables, "something") | dict.fromkeys(
-                A_PERSON & set(event.variables), name
-            )
+            (who,) = A_PERSON & set(event.variables)
+            context = dict.fromkeys(event.variables, "something") | {who: name}
             notice = Notification(
                 recipient_user_id=colleague_id,
                 event_key=key,
                 entity_type=entity_type,
                 entity_id=entity_id,
-                title=events.render(event.title, context),
+                title=events.render(f"{{{{ {who} }}}}: {event.title}", context),
                 body=events.render(event.body, context),
                 link_path="/hr/approvals",
             )
             db_async.add(notice)
             await db_async.flush()
-            assert name in notice.title + notice.body, key
+            assert name in notice.title, key
             rows[key, person.id == leaver_id] = (notice.id, notice.title, notice.body)
     await db_async.commit()
 
@@ -220,8 +229,69 @@ async def test_the_notices_of_one_person_change_and_those_of_a_namesake_stay(
         if not about_leaver:
             assert (notice.title, notice.body) == (title, body), key
         elif key == notices.NOTICE:
-            assert notice.title == title
-            assert notice.body == "From a former staff member: something"
+            # This send has no title and no message in its audit entry.
+            assert notice.title == events.get(key).label
+            assert notice.body == SENT_BY_DELETED
         else:
             assert notice.title == events.get(key).label
             assert notice.body == ABOUT_DELETED
+
+
+@pytest.mark.parametrize(
+    ("title", "body"),
+    [
+        (None, None),
+        ("{{ sender }}: {{ title }}", "{{ message }}"),
+        ("{{ title }}", "{{ message }} ({{ sender }})"),
+    ],
+)
+async def test_a_notice_that_somebody_wrote_stays_without_the_name(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    title: str | None,
+    body: str | None,
+) -> None:
+    """An organisation can put the sender anywhere, also where no colon follows. The notice
+    of a namesake stays as it is."""
+    department = await make_department(db_async)
+    colleague = await make_user(db_async)
+    department_id = department.id
+    await make_employee(db_async, user=colleague, department_id=department_id)
+    db_async.add(
+        NotificationSetting(
+            organisation_id="gaa",
+            event_key=notices.NOTICE,
+            title_template=title,
+            body_template=body,
+        )
+    )
+    leaver, namesake = await _sender(db_async), await _sender(db_async)
+    for sender in (leaver, namesake):
+        sender.first_name, sender.last_name = "Maria", "Joseph"
+    await db_async.commit()
+    for sender, what in ((leaver, "Fire drill"), (namesake, "Water off")):
+        answer = await async_client.post(
+            URL,
+            headers=await _headers(async_client, sender),
+            json={
+                "title": what,
+                "message": "At 10:00: use gate 2",
+                "department_id": department_id,
+            },
+        )
+        assert answer.status_code == 201, answer.text
+    await db_async.refresh(colleague)
+    sent = {notice.id: notice for notice in await _inbox(db_async, colleague)}
+    (mine,) = [i for i, notice in sent.items() if "Fire drill" in notice.title]
+    (theirs,) = set(sent) - {mine}
+    assert "Maria Joseph" in sent[mine].title + sent[mine].body
+    before = (sent[theirs].title, sent[theirs].body)
+
+    await service.delete_user(session=db_async, user=leaver)
+    db_async.expire_all()
+    await db_async.refresh(colleague)
+
+    left = {notice.id: notice for notice in await _inbox(db_async, colleague)}
+    assert left[mine].title == "Fire drill"
+    assert left[mine].body == f"{FORMER_SENDER}At 10:00: use gate 2"
+    assert (left[theirs].title, left[theirs].body) == before

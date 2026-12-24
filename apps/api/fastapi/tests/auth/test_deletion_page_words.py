@@ -10,6 +10,8 @@ from pathlib import Path
 
 from tests.auth.test_deletion_leaves_nothing import (
     AUDIT_KEPT,
+    FOR_LATER,
+    FOR_LATER_AUDIT,
     KEPT,
     UNDECIDED,
     UNDECIDED_AUDIT,
@@ -89,6 +91,14 @@ ON_THE_PAGE: dict[str, tuple[str, ...]] = {
     "for a day in our record of recent requests": (
         "platform.idempotency_key.response",
     ),
+    "for 90 days an ended invitation to manage Barrels itself, with your address": (
+        "superuser_invitation.email",
+    ),
+    "the reason typed for an invitation to manage Barrels itself": (
+        "superuser_invitation.reason",
+        "audit: superuser_invitation",
+        "audit: account",
+    ),
 }
 #: What the list of the main database cannot show: another database, a file, a name that is
 #: not the person's own, or a copy outside the tables.
@@ -102,9 +112,12 @@ ALSO_ON_THE_PAGE = (
 
 
 def test_the_page_speaks_of_every_place_that_keeps_something() -> None:
-    audit = {f"audit: {record}" for _, record in (*AUDIT_KEPT, *UNDECIDED_AUDIT)}
+    audit = {
+        f"audit: {record}"
+        for _, record in (*AUDIT_KEPT, *UNDECIDED_AUDIT, *FOR_LATER_AUDIT)
+    }
     places = [place for named in ON_THE_PAGE.values() for place in named]
-    assert sorted(places) == sorted({*KEPT, *UNDECIDED} | audit), (
+    assert sorted(places) == sorted({*KEPT, *UNDECIDED, *FOR_LATER} | audit), (
         "Say on the delete page what stays there, then name the sentence here."
     )
 

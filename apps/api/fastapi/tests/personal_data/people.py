@@ -449,6 +449,16 @@ async def seed_person(session: AsyncSession) -> Person:
             expires_at=now + timedelta(days=1),
         )
     )
+    # An earlier one that ended: it goes with the daily purge after 90 days.
+    session.add(
+        SuperuserInvitation(
+            email=email,
+            token_hash=uuid.uuid4().hex.ljust(64, "0"),
+            reason=m.text("superuser_invitation.reason[ended]", limit=500),
+            expires_at=now + timedelta(days=1),
+            revoked_at=now,
+        )
+    )
 
     # Invitations to the person's address: one open, one accepted.
     session.add_all(
@@ -820,6 +830,20 @@ async def seed_person(session: AsyncSession) -> Person:
             org_id,
             "organisation_invitation",
             [_change("email", email)],
+        ),
+        # An invitation to manage Barrels itself, when it was sent and when it was accepted.
+        *(
+            _audit(
+                "superuser_invitation",
+                str(uuid.uuid4()),
+                record_type,
+                [
+                    _change(
+                        "reason", m.text(f"audit_entry.changes[{record_type}.reason]")
+                    )
+                ],
+            )
+            for record_type in ("superuser_invitation", "account")
         ),
     ]
     session.add_all(audit_rows)

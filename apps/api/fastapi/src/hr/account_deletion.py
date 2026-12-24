@@ -251,20 +251,29 @@ async def _redact_record_audit(
 async def _redact_permit_audit(session: AsyncSession, user_id: uuid.UUID) -> None:
     """The person's phone, and their own name as the one who collected the decal, in the
     trail of every permit they held at any time. A permit can move to somebody else, so
-    each trail is read in the order it was written."""
+    each trail is read in the order it was written. A value that still stands on a permit
+    of somebody else goes too when it was written while the person held it."""
     from src.audit import service as audit_service
     from src.audit.models import AuditEntry
     from src.hr.parking.models import ParkingPermit
-    from src.hr.personal_audit import Row, record_ids, redact_while_held
+    from src.hr.personal_audit import (
+        Row,
+        last_written_by,
+        record_ids,
+        redact_while_held,
+    )
 
     ids = await record_ids(session, "parking_permit", [user_id])
     names = await _own_names(session, user_id)
-    holders = {
-        str(permit_id): holder
-        for permit_id, holder in await session.execute(
-            select(ParkingPermit.id, ParkingPermit.user_id).where(
-                ParkingPermit.id.in_([uuid.UUID(i) for i in ids])
-            )
+    live = {
+        str(permit.id): permit
+        for permit in await session.execute(
+            select(
+                ParkingPermit.id,
+                ParkingPermit.user_id,
+                ParkingPermit.phone,
+                ParkingPermit.received_by,
+            ).where(ParkingPermit.id.in_([uuid.UUID(i) for i in ids]))
         )
     }
     trails: dict[str, list[Row]] = defaultdict(list)
@@ -285,11 +294,32 @@ async def _redact_permit_audit(session: AsyncSession, user_id: uuid.UUID) -> Non
         )
 
     for permit_id, rows in trails.items():
+        permit = live.get(permit_id)
+        holder = permit.user_id if permit else None
         for entry_id, changes in redact_while_held(
-            rows, person=user_id, holder=holders.get(permit_id), goes=goes
+            rows, person=user_id, holder=holder, goes=goes
         ):
             await audit_service.redact_changes(
                 session, entry_id=entry_id, changes=changes
+            )
+        if permit is None or holder == user_id:
+            continue  # gone, or cleared with the person's own permits
+        writers = last_written_by(rows, holder=holder)
+        theirs = [
+            field
+            for field, value in (
+                ("phone", permit.phone),
+                ("received_by", permit.received_by),
+            )
+            if value is not None
+            and writers[field] == str(user_id)
+            and goes(field, value)
+        ]
+        if theirs:
+            await session.execute(
+                update(ParkingPermit)
+                .where(ParkingPermit.id == permit.id)
+                .values(dict.fromkeys(theirs))
             )
 
 

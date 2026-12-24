@@ -314,3 +314,83 @@ async def test_the_six_year_job_also_clears_the_address_of_a_deleted_draft(
     db_async.expire_all()
 
     assert "9 Draft Drive" not in await _audit_text(db_async, "leave_request", draft_id)
+
+
+async def test_the_six_year_job_finds_an_address_that_is_in_the_trail_only(
+    db_async: AsyncSession,
+) -> None:
+    """Nothing but a deleted draft: no leave, no home address and no date of birth lead the
+    job to this person. After it there is nothing left to find."""
+    user = await make_user(db_async)
+    department = await make_department(db_async)
+    record = await make_employee(db_async, user=user, department_id=department.id)
+    record.end_date = date(2020, 11, 13)
+    draft = LeaveRequest(
+        user_id=user.id,
+        department_id=department.id,
+        leave_type="VACATION",
+        start_date=date(2019, 6, 1),
+        end_date=date(2019, 6, 2),
+        reason="Draft",
+        leave_address="9 Draft Drive",
+    )
+    db_async.add(draft)
+    await db_async.commit()
+    draft_id = str(draft.id)
+    await db_async.delete(draft)
+    await db_async.commit()
+    await service.delete_user(session=db_async, user=user)
+    assert "9 Draft Drive" in await _audit_text(db_async, "leave_request", draft_id)
+
+    runs = [
+        await retention.clear_expired_personal_details(
+            db_async, today=date(2026, 11, 14)
+        )
+        for _ in range(2)
+    ]
+    db_async.expire_all()
+
+    assert runs == [1, 0]
+    assert "9 Draft Drive" not in await _audit_text(db_async, "leave_request", draft_id)
+
+
+@pytest.mark.parametrize("second_writes", [False, True])
+async def test_a_moved_permit_keeps_only_what_its_holder_of_today_wrote(
+    db_async: AsyncSession, second_writes: bool
+) -> None:
+    """The permit is handed over as it is, with the phone of the first person and their name
+    as the one who collected the decal. Both go with the first person's account. What was
+    written after the move stays."""
+    first = await make_user(db_async)
+    first.first_name, first.last_name = "Maria", "Joseph"
+    second = await make_user(db_async)
+    department = await make_department(db_async)
+    permit = ParkingPermit(
+        user_id=first.id,
+        department_id=department.id,
+        submitted_by_user_id=first.id,
+        vehicle_registration_no="PLATE5",
+        phone=FIRST,
+        received_by="Maria Joseph",
+    )
+    db_async.add(permit)
+    await db_async.commit()
+    permit_id, second_id = permit.id, second.id
+    permit.user_id = second_id
+    await db_async.commit()
+    if second_writes:
+        permit.phone, permit.received_by = SECOND, "Kim Charles"
+        await db_async.commit()
+
+    await service.delete_user(session=db_async, user=first)
+    db_async.expire_all()
+
+    kept = (SECOND, "Kim Charles") if second_writes else (None, None)
+    row = await db_async.get(ParkingPermit, permit_id)
+    assert row is not None
+    assert row.user_id == second_id
+    assert (row.phone, row.received_by) == kept
+    trail = await _audit_text(db_async, "parking_permit", str(permit_id))
+    assert FIRST not in trail
+    assert "Maria Joseph" not in trail
+    assert (SECOND in trail) is second_writes

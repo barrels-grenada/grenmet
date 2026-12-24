@@ -21,7 +21,7 @@ import uuid
 from datetime import date
 from typing import Any
 
-from sqlalchemy import Select, delete, func, select, update
+from sqlalchemy import Select, String, cast, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit
@@ -32,6 +32,7 @@ from src.auth.utils import ANONYMISED_PASSWORD_MARKER
 from src.hr.constants import FORMER_STAFF_PERSONAL_DETAILS_RETENTION_YEARS
 from src.hr.leave.models import LeaveRequest
 from src.hr.models import EmploymentRecord, UserAddress, UserProfile
+from src.hr.personal_audit import accounts_with_a_value, record_ids
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
@@ -72,11 +73,18 @@ def _eligible_user_ids(cutoff: date, limit: int) -> Select[tuple[uuid.UUID]]:
     has_leave_address = select(LeaveRequest.user_id).where(
         LeaveRequest.leave_address.is_not(None)
     )
+    # A leave that is gone, such as a deleted draft, has its address in the trail only.
+    leave_address_in_trail = cast(User.id, String).in_(
+        accounts_with_a_value("leave_request", "leave_address")
+    )
     return (
         select(User.id)
         .where(
             User.id.in_(ended_long_ago),
-            User.id.in_(has_dob.union(has_address, has_leave_address)),
+            or_(
+                User.id.in_(has_dob.union(has_address, has_leave_address)),
+                leave_address_in_trail,
+            ),
             User.is_active.is_(False),
             User.hashed_password == ANONYMISED_PASSWORD_MARKER,
             func.lower(User.email).like(
@@ -122,8 +130,6 @@ async def _scrub_leave_address_audit(
 ) -> None:
     """The audit copies of the address typed for a leave, found by the ids of the
     people's own leave requests."""
-    from src.hr.personal_audit import record_ids
-
     leave_ids = await record_ids(session, "leave_request", user_ids)
     entries = await session.execute(
         select(AuditEntry.id, AuditEntry.changes).where(

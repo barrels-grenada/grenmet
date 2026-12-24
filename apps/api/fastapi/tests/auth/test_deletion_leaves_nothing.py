@@ -53,6 +53,8 @@ KEPT: dict[str, str] = {
     "contact_data_request.organisation": "same",
     "contact_data_request.purpose": "same",
     "platform.idempotency_key.response": "idempotency.py: stored answers live 24 hours, then the daily purge deletes them",
+    "superuser_invitation.email": "security.md 'Data retention': an ended invitation is deleted 90 days after it ended; open ones go at once",
+    "superuser_invitation.reason": "same",
     "hr.user_profile.date_of_birth": "owner 14 Nov 2026 (ADR-0058 section 7): birth date kept for six years for a person with an employment record",
     "hr.leave_request.leave_address": "kept with the employment record like the home address; the six-year job clears it (tests/hr/test_account_deletion_contact_details.py)",
     "hr.user_address.line_1": "owner 14 Nov 2026 (ADR-0058 section 7): address kept for six years for a person with an employment record",
@@ -109,6 +111,11 @@ UNDECIDED_AUDIT: dict[tuple[str, str], str] = {
         "parking_permit",
     ): "company, plate and the typed detail stay; the phone and the person's own name are redacted (tests/hr/test_account_deletion_contact_details.py)",
     ("employee_document", "employee_document"): "keep with the staff file",
+    (
+        "superuser_invitation",
+        "superuser_invitation",
+    ): "keep: why the right to manage Barrels itself was given is a security record",
+    ("superuser_invitation", "account"): "same",
 }
 
 #: For a later change, which takes its entry out first. Empty is the normal state.

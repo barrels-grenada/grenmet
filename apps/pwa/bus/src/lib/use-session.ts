@@ -1,16 +1,19 @@
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
-import {
-  cleanCallbackUrl,
-  PENDING_KEY,
-  readCallback,
-  startSignIn,
-} from "@barrelsgd/pwa-kit/lib/sign-in-client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { readSignIn, startSignIn } from "@barrelsgd/pwa-kit/lib/sign-in-client";
+import { useEffect, useRef, useState } from "react";
 import { env } from "@/env";
+import type { Gate } from "@/lib/gate";
+import {
+  endedNotice,
+  resume,
+  settle,
+  showFailedSignIn,
+  stay,
+  stillHere,
+  takeOver,
+} from "@/lib/gate";
 import { forgetPerson } from "@/lib/phone-store";
-import type { Problem } from "@/lib/problems";
-import { problemMessage } from "@/lib/problems";
-import type { EndReason, Person, PersonChange } from "@/lib/session";
+import type { Person } from "@/lib/session";
 import {
   BusSession,
   browserLocalStorage,
@@ -19,46 +22,20 @@ import {
 import {
   BUS_APP,
   redeemSignIn,
-  resumeSession,
   returnAddress,
   signedOutAddress,
 } from "@/lib/sign-in";
-import { clearWorkOf, countWaiting } from "@/lib/work-queue";
+import type { CountedJob } from "@/lib/work-queue";
+import { deleteJobs } from "@/lib/work-queue";
 
-/** Where the person stands with signing in. Only one is ever on screen. */
-export type Gate =
-  | { readonly name: "checking" }
-  | { readonly name: "not-connected" }
-  | {
-      readonly name: "sign-in";
-      readonly notice: string | null;
-      readonly problem?: Problem | null;
-    }
-  | { readonly name: "resume-failed"; readonly message: string }
-  /** Somebody else signed in on this phone in another window. */
-  | { readonly name: "replaced"; readonly who: PersonChange }
-  /** `person` is null while the app was opened without signal. */
-  | {
-      readonly name: "signed-in";
-      readonly ownerId: string;
-      readonly person: Person | null;
-    };
+const NOT_FINISHED = "That sign-in did not finish. Try again.";
 
-const ENDED: Record<EndReason, string> = {
-  dropped: "You were signed out because the connection dropped.",
-  expired: "You have been signed out.",
-};
-
+/** A storage that holds nothing: a return is still read and its address cleaned. */
 const NO_STORAGE: PendingStorage = {
   getItem: () => null,
   removeItem: () => undefined,
   setItem: () => undefined,
 };
-
-function hasReturnParams(): boolean {
-  const params = new URL(window.location.href).searchParams;
-  return params.has("code") || params.has("error");
-}
 
 /**
  * Signing in and out, and opening again without signal. The rules are Janitor's
@@ -69,33 +46,9 @@ export function useSession(navigate: (url: string) => void) {
   const [gate, setGate] = useState<Gate>({ name: "checking" });
   const [session, setSession] = useState<BusSession | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [notSignedOut, setNotSignedOut] = useState(false);
   const returnHandled = useRef(false);
   const held = useRef<BusSession | null>(null);
-
-  const resume = useCallback(async (current: BusSession) => {
-    const ownerId = current.ownerId();
-    if (ownerId === null) {
-      setGate({ name: "checking" });
-    } else if (!navigator.onLine) {
-      setGate({ name: "signed-in", ownerId, person: null });
-      return;
-    }
-    const outcome = await resumeSession(current);
-    if (outcome.ok) {
-      return; // `onPerson` has shown the person.
-    }
-    if (outcome.problem.kind === "session-ended") {
-      if (current.hasSession()) {
-        setGate({ name: "sign-in", notice: `${ENDED.expired} Sign in again.` });
-      }
-      return;
-    }
-    setGate(
-      ownerId === null
-        ? { name: "resume-failed", message: problemMessage(outcome.problem) }
-        : { name: "signed-in", ownerId, person: null }
-    );
-  }, []);
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -114,25 +67,26 @@ export function useSession(navigate: (url: string) => void) {
     let owner = next.ownerId();
     const stopPerson = next.onPerson((person) => {
       owner = person.id;
-      setGate({ name: "signed-in", ownerId: person.id, person });
+      // Opened without signal: now the phone knows the name too.
+      setGate((now) =>
+        now.name === "signed-in" && now.ownerId === person.id
+          ? { ...now, person }
+          : now
+      );
     });
     // Both windows hold the other person's session now. The first person's
     // screens close, and their work is not sent or deleted from here.
     const stopReplaced = next.onReplaced((who) =>
       setGate({ name: "replaced", who })
     );
-    const stopEnded = next.onEnded((reason) => {
-      // Waiting work outlives the session; the same person's next sign-in sends it.
-      const waiting = owner === null ? 0 : countWaiting(owner);
-      const what =
-        waiting > 0
-          ? ` What you did without signal (${waiting}) is still on this phone and goes out when you are back.`
-          : "";
-      setGate({
-        name: "sign-in",
-        notice: `${ENDED[reason]} Sign in again.${what}`,
-      });
-    });
+    const stopEnded = next.onEnded((reason) =>
+      // A sign-in that is held goes on without the session that ended.
+      setGate((now) =>
+        now.name === "ask"
+          ? now
+          : { name: "sign-in", notice: endedNotice(reason, owner) }
+      )
+    );
     const stopWatching = next.watchStorage(window);
     const stop = () => {
       stopPerson();
@@ -144,49 +98,32 @@ export function useSession(navigate: (url: string) => void) {
       return stop; // the first run is already working on this return
     }
     returnHandled.current = true;
-    const attempt = browserSessionStorage();
-    if (next.hasSession()) {
-      // A pasted or stale return while signed in is ignored: the address is
-      // cleaned, the attempt is dropped and the session stays.
-      if (hasReturnParams()) {
-        window.history.replaceState(
-          null,
-          "",
-          cleanCallbackUrl(window.location.href)
-        );
-        attempt?.removeItem(PENDING_KEY);
-      }
-      void resume(next);
-      return stop;
-    }
-    const returned = readCallback(
+    // With a session stored, only a return this window started counts. A window
+    // reloaded while it finished one says so.
+    const returned = readSignIn(
       window.location.href,
-      attempt ?? NO_STORAGE,
-      (url) => window.history.replaceState(null, "", url)
+      browserSessionStorage() ?? NO_STORAGE,
+      (url) => window.history.replaceState(null, "", url),
+      next.hasSession()
     );
     if (returned.kind === "code") {
-      void redeemSignIn(next, origin, env.AUTH_URL, returned).then(
-        (outcome) => {
-          if (!outcome.ok) {
-            setGate({
-              name: "sign-in",
+      void redeemSignIn(origin, env.AUTH_URL, returned).then((outcome) =>
+        outcome.ok
+          ? settle(next, outcome.value, setGate)
+          : showFailedSignIn(next, setGate, {
               notice: null,
               problem: outcome.problem,
-            });
-          }
-        }
+            })
       );
+    } else if (returned.kind === "invalid") {
+      void showFailedSignIn(next, setGate, { notice: NOT_FINISHED });
+    } else if (next.hasSession()) {
+      void resume(next, setGate);
     } else {
-      setGate({
-        name: "sign-in",
-        notice:
-          returned.kind === "invalid"
-            ? "That sign-in did not finish. Try again."
-            : null,
-      });
+      setGate({ name: "sign-in", notice: null });
     }
     return stop;
-  }, [resume]);
+  }, []);
 
   async function signIn() {
     const attempt = browserSessionStorage();
@@ -205,14 +142,33 @@ export function useSession(navigate: (url: string) => void) {
     );
   }
 
-  /** Signs this person out. What somebody else has waiting here stays. */
-  async function signOut(ownerId: string, beforeWipe?: () => void) {
+  /**
+   * Signs this person out and deletes the work the screen counted, nothing else.
+   * When somebody else is signed in by now it does neither, and says who that is.
+   */
+  async function signOut(
+    ownerId: string | null,
+    counted: readonly CountedJob[],
+    closeQueue?: () => void
+  ) {
+    if (!session) {
+      return;
+    }
     setSigningOut(true);
-    beforeWipe?.();
-    clearWorkOf(ownerId);
-    forgetPerson(ownerId);
-    await session?.signOut();
+    setNotSignedOut(false);
+    const result = await session.signOut(ownerId, () => {
+      closeQueue?.();
+      deleteJobs(counted);
+      if (ownerId !== null) {
+        forgetPerson(ownerId);
+      }
+    });
     setSigningOut(false);
+    if (result !== "signed-out") {
+      setNotSignedOut(result === "not-checked");
+      setGate((now) => stillHere(now, result, session));
+      return;
+    }
     // The screen leaves the signed-in view first, so a Back from the next page
     // cannot show the last person's name or stop to the next one.
     setGate({ name: "sign-in", notice: null });
@@ -223,16 +179,29 @@ export function useSession(navigate: (url: string) => void) {
 
   return {
     gate,
-    goOn: (person: Person) =>
-      setGate({ name: "signed-in", ownerId: person.id, person }),
+    /** After "Go on as": the work that screen counted goes, and no other. */
+    goOn: (person: Person, counted: readonly CountedJob[]) => {
+      deleteJobs(counted);
+      setNotSignedOut(false);
+      setGate({ name: "signed-in", ownerId: person.id, person });
+    },
+    /** A sign-out got no answer to who is signed in, so nobody was signed out. */
+    notSignedOut,
     retry: () => {
       if (session) {
-        void resume(session);
+        void resume(session, setGate);
       }
     },
     session,
     signIn,
     signOut,
     signingOut,
+    stay: (asked: Extract<Gate, { name: "ask" }>) =>
+      session ? stay(session, asked, setGate, navigate) : undefined,
+    takeOver: (
+      asked: Extract<Gate, { name: "ask" }>,
+      counted: readonly CountedJob[]
+    ) =>
+      session ? takeOver(session, asked.login, counted, setGate) : undefined,
   };
 }

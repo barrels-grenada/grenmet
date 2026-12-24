@@ -4,75 +4,23 @@
 // the mark's Idempotency-Key, so a repeat after a lost answer changes nothing.
 
 import type { RunView } from "@barrelsgd/api-client";
+import type { OwnedSession } from "@barrelsgd/pwa-kit/lib/owner-call";
 import { ownedSender } from "@barrelsgd/pwa-kit/lib/owner-call";
-import type { WorkJob, WorkResult } from "@barrelsgd/pwa-kit/lib/work-outbox";
+import type { WorkResult } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import {
   isWorkJobExpired,
   webStorageWorkStore,
 } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { sendCheckIn, sendRunStep, undoCheckIn } from "@/lib/bus-api";
 import { timeText } from "@/lib/clock";
-import { wipe, wipeOf } from "@/lib/phone-store";
+import { keepNotSent, sweepNotSent } from "@/lib/not-sent";
+import { peopleWith, wipeOf } from "@/lib/phone-store";
 import type { Problem } from "@/lib/problems";
 import { sessionEnded } from "@/lib/problems";
-import type { Mark } from "@/lib/run-state";
-import { isStep } from "@/lib/run-state";
-import type { BusSession } from "@/lib/session";
-
-export type WorkPayload =
-  | {
-      readonly type: "mark";
-      readonly mark: Mark;
-      /** What the driver reads: "Palm Row", "Start of the 4:10 am run". */
-      readonly label: string;
-    }
-  | {
-      readonly type: "check-in";
-      readonly day: string;
-      readonly label: string;
-      readonly madeAt: string;
-      readonly stopId: number;
-      readonly tripId: number;
-    }
-  | {
-      /** Takes back the check-in on this bus. */
-      readonly type: "check-in-undo";
-      readonly day: string;
-      readonly label: string;
-      readonly madeAt: string;
-      readonly tripId: number;
-    };
-
-export type BusJob = WorkJob<WorkPayload>;
+import type { BusJob, WorkPayload } from "@/lib/work-payload";
+import { isWorkPayload } from "@/lib/work-payload";
 
 const PREFIX = "bus.work.";
-
-export function isWorkPayload(value: unknown): value is WorkPayload {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const v = value as Record<string, unknown>;
-  if (typeof v.label !== "string") {
-    return false;
-  }
-  if (v.type === "mark") {
-    const mark = v.mark as Record<string, unknown> | null | undefined;
-    return (
-      typeof mark === "object" &&
-      mark !== null &&
-      typeof mark.runId === "number" &&
-      typeof mark.madeAt === "string" &&
-      isStep(mark.step)
-    );
-  }
-  return (
-    (v.type === "check-in-undo" ||
-      (v.type === "check-in" && typeof v.stopId === "number")) &&
-    typeof v.tripId === "number" &&
-    typeof v.day === "string" &&
-    typeof v.madeAt === "string"
-  );
-}
 
 function localStorageOrNull(): Storage | null {
   try {
@@ -82,6 +30,7 @@ function localStorageOrNull(): Storage | null {
   }
 }
 
+/** One storage key per person; `ownerId` is the opaque user id, never an email. */
 export function workStore(ownerId: string) {
   return webStorageWorkStore<WorkPayload>(
     `${PREFIX}${ownerId}`,
@@ -90,43 +39,99 @@ export function workStore(ownerId: string) {
   );
 }
 
-/** Wipes everybody's waiting work but the keeper's. */
-export function clearWork(keepOwner: string): void {
-  wipe(PREFIX, keepOwner);
+/** What an outbox of this person's queue is made with, in whichever window. */
+export function queueOf(ownerId: string) {
+  return {
+    // Two windows send one at a time, so a mark does not go out twice at once.
+    lockName: `${PREFIX}${ownerId}`,
+    onExpired: (jobs: readonly BusJob[]) => keepNotSent(ownerId, jobs),
+    ownerId,
+    store: workStore(ownerId),
+  };
 }
 
-/** Wipes what one person still had to send; somebody else's stays. */
-export function clearWorkOf(ownerId: string): void {
-  wipeOf(PREFIX, ownerId);
+/** One stored job, as counted on a screen before a press deletes it. */
+export interface CountedJob {
+  readonly job: BusJob;
+  readonly key: string;
+  readonly ownerId: string;
+  /** The server did not accept it, and its owner has not read that yet. */
+  readonly refused: boolean;
+}
+
+export const countedJob = (job: BusJob): CountedJob => ({
+  job,
+  key: job.key,
+  ownerId: job.ownerId,
+  refused: job.status === "rejected",
+});
+
+/** The jobs on this phone, waiting or refused, of everyone `whose` accepts. */
+export function jobsOf(whose: (ownerId: string) => boolean): CountedJob[] {
+  const now = new Date();
+  return peopleWith(PREFIX)
+    .filter(whose)
+    .flatMap((ownerId) =>
+      workStore(ownerId)
+        .load()
+        .filter((job) => !isWorkJobExpired(job, now))
+        .map((job) => ({ ...countedJob(job), ownerId }))
+    );
+}
+
+/**
+ * Deletes exactly these jobs. The only way work leaves this phone unsent, apart
+ * from its age: whatever a screen did not count stays under the person who made it.
+ */
+export function deleteJobs(counted: readonly CountedJob[]): void {
+  for (const ownerId of new Set(counted.map((job) => job.ownerId))) {
+    const keys = new Set(
+      counted.filter((job) => job.ownerId === ownerId).map((job) => job.key)
+    );
+    saveWork(
+      ownerId,
+      workStore(ownerId)
+        .load()
+        .filter((job) => !keys.has(job.key))
+    );
+  }
+}
+
+function saveWork(ownerId: string, jobs: BusJob[]): void {
+  if (jobs.length > 0) {
+    workStore(ownerId).save(jobs);
+  } else {
+    wipeOf(PREFIX, ownerId);
+  }
 }
 
 /** Waiting work of a person the phone still knows but who must sign in again. */
 export function countWaiting(ownerId: string): number {
-  return waitingKeys(ownerId).length;
-}
-
-/** The keys of a person's work that waits on this phone. */
-export function waitingKeys(ownerId: string): readonly string[] {
-  return workStore(ownerId)
-    .load()
-    .filter((job) => job.status === "pending")
-    .map((job) => job.key);
+  return jobsOf((id) => id === ownerId).filter(({ refused }) => !refused)
+    .length;
 }
 
 /**
- * Waiting work that got too old to send (12 hours, the outbox's limit). Read
- * before the outbox opens and drops it, so the person can be told.
+ * Drops work that got too old (12 hours, the outbox's limit) of everybody but
+ * `open`, whose outbox drops its own: it knows which job is being sent. Each owner,
+ * and nobody else, is told what was never sent.
  */
-export function takeExpired(ownerId: string, now: Date): readonly BusJob[] {
-  const store = workStore(ownerId);
-  const jobs = store.load();
-  const old = jobs.filter(
-    (job) => job.status === "pending" && isWorkJobExpired(job, now)
-  );
-  if (old.length > 0) {
-    store.save(jobs.filter((job) => !old.includes(job)));
+export function dropExpired(now: Date, open: string): void {
+  for (const ownerId of peopleWith(PREFIX)) {
+    if (ownerId === open) {
+      continue;
+    }
+    const jobs = workStore(ownerId).load();
+    const old = jobs.filter((job) => isWorkJobExpired(job, now));
+    if (old.length > 0) {
+      keepNotSent(ownerId, old);
+      saveWork(
+        ownerId,
+        jobs.filter((job) => !old.includes(job))
+      );
+    }
   }
-  return old;
+  sweepNotSent();
 }
 
 /** The server's final answers; everything else is tried again. */
@@ -161,7 +166,7 @@ export interface SentListener {
  * every call here goes through `caller`. For somebody else it fails as an ended
  * session, and the job waits.
  */
-export function workSender(session: BusSession, listener: SentListener) {
+export function workSender(session: OwnedSession, listener: SentListener) {
   return ownedSender(
     session,
     async (job: BusJob, caller): Promise<WorkResult<WorkPayload>> => {

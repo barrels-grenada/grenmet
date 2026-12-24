@@ -162,8 +162,26 @@ export function forget(what: keyof Shapes, ownerId: string): void {
   }
 }
 
+/** Everybody who has a key `<prefix><id>` on this phone. */
+export function peopleWith(prefix: string): string[] {
+  return keysNow()
+    .filter((key) => key.startsWith(prefix))
+    .map((key) => key.slice(prefix.length));
+}
+
+function keysNow(): string[] {
+  const store = storage();
+  try {
+    return Array.from({ length: store?.length ?? 0 }, (_, i) =>
+      store?.key(i)
+    ).filter((key) => typeof key === "string");
+  } catch {
+    return []; // Nothing is stored where storage is refused.
+  }
+}
+
 /** Removes everybody's keys with the prefix but the keeper's. */
-export function wipe(prefix: string, keepOwner: string): void {
+function wipe(prefix: string, keepOwner: string): void {
   removeKeys(
     (key) => key.startsWith(prefix) && !key.startsWith(`${prefix}${keepOwner}`)
   );
@@ -175,16 +193,9 @@ export function wipeOf(prefix: string, ownerId: string): void {
 }
 
 function removeKeys(goes: (key: string) => boolean): void {
-  const store = storage();
-  if (!store) {
-    return;
-  }
   try {
-    const keys = Array.from({ length: store.length }, (_, i) => store.key(i));
-    for (const key of keys) {
-      if (key !== null && goes(key)) {
-        store.removeItem(key);
-      }
+    for (const key of keysNow().filter(goes)) {
+      storage()?.removeItem(key);
     }
   } catch {
     // Nothing is stored where storage is refused.

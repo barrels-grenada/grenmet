@@ -14,11 +14,19 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
   `bus.owner` (the opaque user id) lets a phone that holds a session open without
   signal on that person's saved data. An ended session keeps waiting marks; the
   same person's next sign-in sends them.
+- **A second sign-in on a shared phone** (`gate.ts`, `take-over.ts`,
+  `shared-phone.tsx`): ADR-0086's rules, as in Janitor. A return this window started is
+  redeemed also while a session is stored. The stored person's waiting work goes out as
+  them for at most ten seconds; if anybody's is left the app asks, with the new session
+  in memory only. A sign-in that fails, or a window reloaded before it finished, says who
+  is still signed in and signs nobody out.
 - **Two people, two windows** (`replaced-screen.tsx`, `onReplaced`): when a renewal
-  answers for somebody else, the first person's screens close and the app asks. Going
-  on deletes the first person's waiting work, signing out deletes the second's; the
-  screen says how much, and a press asks again when more came in. Nothing goes out as
-  the other person, and signing out never touches somebody else's keys.
+  answers for somebody else, the first person's screens close and the app asks. Nothing
+  goes out as the other person. A sign-out ends only the person it names.
+- **What is deleted is what was counted** (`counted.ts`, `deleteJobs`): a press deletes the
+  pieces its screen counted and asks again when more came in. Other people's waiting work
+  is never wiped unasked; after 12 hours it goes and only its owner reads what was not
+  sent (`not-sent.ts`), until they press "I have read this" or for 7 days.
 - **Roles** (`use-access.ts`): `GET /me/access`, asked at the start and at every
   return to the app. A 403 from the runs or the next bus takes that part away at
   once. The last answer is kept for a start without signal.
@@ -57,8 +65,9 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
 - **Storage:** `localStorage` holds `bus.session`, `bus.owner`,
   `bus.fresh-sign-in`, `bus.work.<id>` (waiting marks) and `bus.kept.<id>.*`
   (`phone-store.ts`: runs, stop, timetable, check-in, cancelled, roles, phone), plus
-  the install hint's record. No name, no email. Sign-out and a different person
-  wipe `bus.work.*` and `bus.kept.*`. The access token stays in memory.
+  `bus.not-sent.<id>` and the install hint's record. No name, no email. Sign-out wipes
+  that person's `bus.kept.*`, and so does a different person opening the app; work goes only
+  as said above. The access token stays in memory.
 - The outbox runs on the phone's own clock (its 12-hour limit compares two times
   of the same clock); everything on screen and `deviceTime` use `timeNow()`.
 - Never estimate an arrival and never call a planned time anything but planned.

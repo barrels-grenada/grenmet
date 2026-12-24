@@ -1,8 +1,8 @@
 import type { MeWarning } from "@barrelsgd/pwa-kit/components/me-tab";
-import { Sheet } from "@barrelsgd/pwa-kit/components/sheet";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { OnSignOut } from "@/components/sign-out";
+import { SignOut } from "@/components/sign-out";
 import { Body, Button, CallTransport, ErrorLine, Title } from "@/components/ui";
-import { waitingText } from "@/components/waiting-work";
 import { loadWarnings } from "@/lib/me-source";
 import type { Outcome } from "@/lib/problems";
 import type { BusSession, Person } from "@/lib/session";
@@ -20,6 +20,7 @@ export function MeTab({
   busy,
   officePhone,
   onSignOut,
+  ownerId,
   person,
   session,
   work,
@@ -27,14 +28,13 @@ export function MeTab({
   readonly busToday: string | null;
   readonly busy: boolean;
   readonly officePhone: string | null;
-  readonly onSignOut: () => void;
+  readonly onSignOut: OnSignOut;
+  readonly ownerId: string;
   /** Null while the phone has had no signal since the app was opened. */
   readonly person: Person | null;
   readonly session: BusSession;
   readonly work: Work;
 }) {
-  const [asking, setAsking] = useState(false);
-  const waiting = waitingText(work.jobs);
   const facts = [
     ["Name", person?.fullName || (person ? "Not set" : "Shows with signal")],
     ["Email", person?.email ?? "Shows with signal"],
@@ -55,38 +55,14 @@ export function MeTab({
       </dl>
       <CallTransport phone={officePhone} />
       <Warnings session={session} />
-      <div className="mt-auto flex flex-col gap-2.5 pt-4">
-        {waiting ? (
-          <ErrorLine>{waiting}. Signing out deletes it.</ErrorLine>
-        ) : null}
-        <Button
-          disabled={busy}
-          onPress={waiting ? () => setAsking(true) : onSignOut}
-        >
-          {busy ? "Signing out…" : "Sign out"}
-        </Button>
+      <div className="mt-auto pt-4">
+        <SignOut
+          busy={busy}
+          onSignOut={onSignOut}
+          ownerId={ownerId}
+          work={work}
+        />
       </div>
-      <Sheet
-        onClose={() => setAsking(false)}
-        open={asking}
-        title="Delete what is waiting?"
-      >
-        <p>
-          {waiting}. If you sign out now, Transport never gets it. Wait for
-          signal first.
-        </p>
-        <Button
-          onPress={() => {
-            setAsking(false);
-            onSignOut();
-          }}
-        >
-          Sign out and delete
-        </Button>
-        <Button look="primary" onPress={() => setAsking(false)}>
-          Stay signed in
-        </Button>
-      </Sheet>
     </Body>
   );
 }

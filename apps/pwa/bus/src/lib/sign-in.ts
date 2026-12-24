@@ -1,7 +1,9 @@
 // The sign-in redeem (ADR-0086) and the resumed session. Bus signs in at
 // auth.barrels.gd as a public client, like Janitor.
 
+import type { SessionLoginResponse } from "@barrelsgd/api-client";
 import { redeemCode } from "@barrelsgd/pwa-kit/lib/sign-in-client";
+import { noteServerTime } from "@/lib/clock";
 import type { Outcome } from "@/lib/problems";
 import { failed } from "@/lib/problems";
 import type { BusSession, Person } from "@/lib/session";
@@ -32,13 +34,15 @@ export function signedOutAddress(authUrl: string): string {
   return url.toString();
 }
 
-/** Swaps the one-use code for the app's session. Called after the address was cleaned. */
+/**
+ * Swaps the one-use code for a session. Called after the address was cleaned. The
+ * caller decides whether this phone keeps it: work of somebody else may still wait.
+ */
 export async function redeemSignIn(
-  session: BusSession,
   origin: string,
   authUrl: string,
   result: SignInReturn
-): Promise<Outcome<Person>> {
+): Promise<Outcome<SessionLoginResponse>> {
   try {
     const login = await redeemCode({
       apiUrl: `${origin}/api/v1`,
@@ -55,8 +59,9 @@ export async function redeemSignIn(
       state: result.state,
       verifier: result.verifier,
     });
-    session.adopt(login);
-    return signedIn(session);
+    // The phone's clock is compared now, not when the person has answered a question.
+    noteServerTime(login.session.last_used_at);
+    return { ok: true, value: login };
   } catch (error) {
     return failed(error, "bus-sign-in");
   }

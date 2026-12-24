@@ -54,7 +54,8 @@ the figure itself. "about" marks a stop with no fixed time.
   check-in can be taken back for as long as the server allows it; then the button
   goes. A press that came too late says so and that nothing changed.
 - Ending a run before its last stop asks once, because riders lose sight of the bus
-  at that moment. Nothing else asks.
+  at that moment. The only other questions stand before work that was not sent is
+  deleted, and each says how much and whose (ADR-0086, the rules on a shared phone).
 - A cancelled bus stands above the next one, with the reason Transport gave. For a
   driver it is never the next run and has no start button.
 - A stop that was sent late says so: the bus may be further on.
@@ -65,4 +66,4 @@ Driver: Today, before the start, under way, early at a stop, last stop, ended,
 ended early, cancelled, run taken away. Rider: my stop, next bus (planned, seen, not
 started, not confirmed, cancelled, last bus gone, holiday, saved times), on the bus,
 times. Both: Me,
-sign-in, no role.
+sign-in, somebody else signs in while work waits, still signed in, no role.

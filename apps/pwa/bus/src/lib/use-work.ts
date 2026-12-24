@@ -1,22 +1,13 @@
 import type { WorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { createWorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { onReturn } from "@/lib/hooks";
+import { forgetNotSent, notSentText, onNotSentChange } from "@/lib/not-sent";
 import { forgetOthers } from "@/lib/phone-store";
 import type { BusSession } from "@/lib/session";
-import type { BusJob, SentListener, WorkPayload } from "@/lib/work-queue";
-import {
-  clearWork,
-  takeExpired,
-  workSender,
-  workStore,
-} from "@/lib/work-queue";
+import type { BusJob, WorkPayload } from "@/lib/work-payload";
+import type { SentListener } from "@/lib/work-queue";
+import { dropExpired, queueOf, workSender } from "@/lib/work-queue";
 
 /** A weak signal often comes back with no `online` event, so waiting work is tried this often. */
 const RETRY_MS = 20_000;
@@ -24,6 +15,7 @@ const RETRY_MS = 20_000;
 const NO_JOBS: readonly BusJob[] = [];
 
 export interface Work {
+  /** Waited too long and is gone; the person has not read that yet. */
   readonly expired: readonly BusJob[];
   readonly forgetExpired: () => void;
   readonly jobs: readonly BusJob[];
@@ -32,23 +24,21 @@ export interface Work {
 
 /**
  * The person's waiting work, made once above the tabs. It survives closing the
- * app and an ended session (the same person signs in again and it goes out).
- * Their sign-out wipes it, and so does a different person signing in.
+ * app and the end of the session: it waits for its owner until it is too old. Only
+ * a press that has said how much deletes any (`deleteJobs`).
  */
 export function useWork(
   session: BusSession | null,
   ownerId: string | null,
   listener: SentListener
 ): Work {
-  const [expired, setExpired] = useState<readonly BusJob[]>(NO_JOBS);
   const outbox = useMemo(
     () =>
       session === null || ownerId === null
         ? null
         : createWorkOutbox<WorkPayload>({
-            ownerId,
+            ...queueOf(ownerId),
             send: workSender(session, listener),
-            store: workStore(ownerId),
           }),
     [session, ownerId, listener]
   );
@@ -57,12 +47,12 @@ export function useWork(
     if (ownerId === null || outbox === null) {
       return;
     }
-    clearWork(ownerId);
     forgetOthers(ownerId);
-    const old = takeExpired(ownerId, new Date());
-    if (old.length > 0) {
-      setExpired(old);
-    }
+    const dropOld = () => {
+      outbox.refresh();
+      dropExpired(new Date(), ownerId);
+    };
+    dropOld();
     const stop = outbox.start();
     const retry = () => {
       if (outbox.list().some((job) => job.status === "pending")) {
@@ -70,7 +60,11 @@ export function useWork(
       }
     };
     const timer = window.setInterval(retry, RETRY_MS);
-    const stopReturn = onReturn(retry);
+    // A home-screen app is mostly opened again without a new start.
+    const stopReturn = onReturn(() => {
+      dropOld();
+      retry();
+    });
     return () => {
       window.clearInterval(timer);
       stopReturn();
@@ -83,7 +77,17 @@ export function useWork(
     outbox ? outbox.list : noJobs,
     noJobs
   );
-  const forgetExpired = useCallback(() => setExpired(NO_JOBS), []);
+  const notSent = useSyncExternalStore(
+    onNotSentChange,
+    () => notSentText(ownerId),
+    () => "[]"
+  );
+  const expired = useMemo(() => JSON.parse(notSent) as BusJob[], [notSent]);
+  const forgetExpired = useCallback(() => {
+    if (ownerId !== null) {
+      forgetNotSent(ownerId, expired);
+    }
+  }, [expired, ownerId]);
   return { expired, forgetExpired, jobs, outbox };
 }
 

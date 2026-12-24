@@ -10,7 +10,14 @@ import { NextBusTab } from "@/components/next-bus";
 import { OfflineShell } from "@/components/offline-shell";
 import { ReplacedScreen } from "@/components/replaced-screen";
 import { RunGone, RunScreen } from "@/components/run-screen";
+import {
+  AskScreen,
+  StayedScreen,
+  StillHerePart,
+} from "@/components/shared-phone";
 import { SignInScreen } from "@/components/sign-in-screen";
+import type { OnSignOut } from "@/components/sign-out";
+import { SignOut } from "@/components/sign-out";
 import { StopPicker } from "@/components/stop-picker";
 import { TimesTab } from "@/components/times-tab";
 import {
@@ -21,6 +28,7 @@ import {
   Middle,
   Title,
 } from "@/components/ui";
+import type { Gate } from "@/lib/gate";
 import { useOnline } from "@/lib/hooks";
 import { nextRun, sameRun } from "@/lib/run-state";
 import type { BusSession, Person } from "@/lib/session";
@@ -31,10 +39,10 @@ import type { Driver } from "@/lib/use-driver";
 import { useDriver, useSentMarks } from "@/lib/use-driver";
 import type { Rider } from "@/lib/use-rider";
 import { useRider } from "@/lib/use-rider";
-import type { Gate } from "@/lib/use-session";
 import { useSession } from "@/lib/use-session";
 import type { Work } from "@/lib/use-work";
 import { useWork } from "@/lib/use-work";
+import type { CountedJob } from "@/lib/work-queue";
 
 /**
  * Bus: a driver's runs and a rider's next bus in one app (docs/design/bus.md).
@@ -45,13 +53,24 @@ export function BusApp({
 }: {
   readonly navigate?: (url: string) => void;
 }) {
-  const { gate, goOn, retry, session, signIn, signOut, signingOut } =
-    useSession(navigate);
+  const {
+    gate,
+    goOn,
+    notSignedOut,
+    retry,
+    session,
+    signIn,
+    signOut,
+    signingOut,
+    stay,
+    takeOver,
+  } = useSession(navigate);
   if (gate.name === "signed-in" && session) {
     return (
       <SignedIn
         key={gate.ownerId}
-        onSignOut={(wipe) => void signOut(gate.ownerId, wipe)}
+        notSignedOut={notSignedOut}
+        onSignOut={(counted, close) => signOut(gate.ownerId, counted, close)}
         ownerId={gate.ownerId}
         person={gate.person}
         session={session}
@@ -62,35 +81,69 @@ export function BusApp({
   if (gate.name === "replaced") {
     const { person } = gate.who;
     return (
-      <Frame screen={gate.name}>
+      <Frame notSignedOut={notSignedOut} screen={gate.name}>
         <ReplacedScreen
           busy={signingOut}
-          onGoOn={() => goOn(person)}
-          onSignOut={() => void signOut(person.id)}
+          key={person.id}
+          onGoOn={(counted) => goOn(person, counted)}
+          onSignOut={(counted) => signOut(person.id, counted)}
           who={gate.who}
         />
+      </Frame>
+    );
+  }
+  if (gate.name === "ask") {
+    return (
+      <Frame screen={gate.name}>
+        <AskScreen
+          gate={gate}
+          onGoOn={(counted) => takeOver(gate, counted)}
+          onStay={() => stay(gate)}
+        />
+      </Frame>
+    );
+  }
+  if (gate.name === "stayed") {
+    return (
+      <Frame screen={gate.name}>
+        <StayedScreen onGoOn={retry} person={gate.person} />
+      </Frame>
+    );
+  }
+  if (gate.name === "sign-in") {
+    const { still } = gate;
+    return (
+      <Frame notSignedOut={notSignedOut} screen={gate.name}>
+        <OfflineShell />
+        <SignInScreen
+          notice={gate.notice}
+          onStart={signIn}
+          problem={gate.problem}
+        >
+          {still ? (
+            <StillHerePart
+              onSignOut={(counted) => signOut(still.ownerId, counted)}
+              still={still}
+            />
+          ) : null}
+        </SignInScreen>
       </Frame>
     );
   }
   return (
     <Frame screen={gate.name}>
       <OfflineShell />
-      {gate.name === "sign-in" ? (
-        <SignInScreen
-          notice={gate.notice}
-          onStart={signIn}
-          problem={gate.problem}
-        />
-      ) : (
-        <Body>
-          <Middle>
-            <GateMessage gate={gate} retry={retry} />
-          </Middle>
-        </Body>
-      )}
+      <Body>
+        <Middle>
+          <GateMessage gate={gate} retry={retry} />
+        </Middle>
+      </Body>
     </Frame>
   );
 }
+
+const NOT_CHECKED =
+  "No answer, so this phone cannot check who is signed in. Nobody was signed out. Try again when the signal is back.";
 
 function GateMessage({
   gate,
@@ -118,7 +171,9 @@ function GateMessage({
   }
   return (
     <p className="text-pwa-muted text-lg" role="status">
-      Opening…
+      {gate.name === "checking" && gate.sending
+        ? "Sending what still waits on this phone…"
+        : "Opening…"}
     </p>
   );
 }
@@ -130,10 +185,13 @@ function GateMessage({
  */
 function Frame({
   children,
+  notSignedOut = false,
   offline,
   screen,
 }: {
   readonly children: ReactNode;
+  /** The last press on "Sign out" signed nobody out. */
+  readonly notSignedOut?: boolean;
   readonly offline?: string | null;
   readonly screen: string;
 }) {
@@ -160,6 +218,11 @@ function Frame({
         >
           {offline}
         </p>
+      ) : null}
+      {notSignedOut ? (
+        <div className="shrink-0 px-4 pt-3">
+          <ErrorLine>{NOT_CHECKED}</ErrorLine>
+        </div>
       ) : null}
       {children}
     </main>
@@ -264,13 +327,18 @@ function useOpenRun() {
 }
 
 function SignedIn({
+  notSignedOut,
   onSignOut,
   ownerId,
   person,
   session,
   signingOut,
 }: {
-  readonly onSignOut: (beforeWipe: () => void) => void;
+  readonly notSignedOut: boolean;
+  readonly onSignOut: (
+    counted: readonly CountedJob[],
+    closeQueue: () => void
+  ) => unknown;
   readonly ownerId: string;
   readonly person: Person | null;
   readonly session: BusSession;
@@ -306,6 +374,8 @@ function SignedIn({
     work,
   });
   const officePhone = driver.officePhone ?? rider.officePhone;
+  const leave: OnSignOut = (counted) =>
+    onSignOut(counted, () => work.outbox?.close());
   const { run, screen } = useShownRun(driver, openRun.open);
 
   if (!(roles.drives || roles.rides)) {
@@ -313,10 +383,17 @@ function SignedIn({
       <WithoutPart
         access={access}
         known={hasNoPart(roles)}
+        notSignedOut={notSignedOut}
         officePhone={officePhone}
         online={online}
-        onSignOut={() => onSignOut(() => work.outbox?.clear())}
-        signingOut={signingOut}
+        signOut={
+          <SignOut
+            busy={signingOut}
+            onSignOut={leave}
+            ownerId={ownerId}
+            work={work}
+          />
+        }
       />
     );
   }
@@ -353,7 +430,11 @@ function SignedIn({
   const noStop = rider.stop === null && !rider.askingStop;
   const picking = riderTab && (changingStop || noStop);
   return (
-    <Frame offline={offline} screen={picking ? "stop" : tab}>
+    <Frame
+      notSignedOut={notSignedOut && tab === "me"}
+      offline={offline}
+      screen={picking ? "stop" : tab}
+    >
       <OfflineShell />
       {tab === "today" ? (
         <DriverToday
@@ -379,7 +460,8 @@ function SignedIn({
           busToday={nextRun(driver.runs)?.busLabel ?? null}
           busy={signingOut}
           officePhone={officePhone}
-          onSignOut={() => onSignOut(() => work.outbox?.clear())}
+          onSignOut={leave}
+          ownerId={ownerId}
           person={person}
           session={session}
           work={work}
@@ -487,20 +569,24 @@ function RiderTab({
 function WithoutPart({
   access,
   known,
+  notSignedOut,
   officePhone,
-  onSignOut,
   online,
-  signingOut,
+  signOut,
 }: {
   readonly access: Access;
   readonly known: boolean;
+  readonly notSignedOut: boolean;
   readonly officePhone: string | null;
-  readonly onSignOut: () => void;
   readonly online: boolean;
-  readonly signingOut: boolean;
+  readonly signOut: ReactNode;
 }) {
   return (
-    <Frame offline={online ? null : "No connection."} screen="no-role">
+    <Frame
+      notSignedOut={notSignedOut}
+      offline={online ? null : "No connection."}
+      screen="no-role"
+    >
       <OfflineShell />
       <Body>
         <Middle>
@@ -516,9 +602,7 @@ function WithoutPart({
       </Body>
       {known ? (
         <div className="shrink-0 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          <Button disabled={signingOut} onPress={onSignOut}>
-            {signingOut ? "Signing out…" : "Sign out"}
-          </Button>
+          {signOut}
         </div>
       ) : null}
     </Frame>

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useState } from "react";
 import {
   Body,
@@ -13,10 +14,13 @@ import { problemMessage } from "@/lib/problems";
 
 /** Sign in with the Barrels account, at auth.barrels.gd. No form here. */
 export function SignInScreen({
+  children,
   notice,
   onStart,
   problem,
 }: {
+  /** Who is still signed in on this phone, after a sign-in that failed. */
+  readonly children?: ReactNode;
   readonly notice: string | null;
   /** Starts the round trip to auth.barrels.gd (ADR-0086). */
   readonly onStart: () => Promise<void>;
@@ -57,6 +61,7 @@ export function SignInScreen({
                 : "This phone cannot start the sign-in. Update your browser and try again."}
             </ErrorLine>
           ) : null}
+          {children}
         </Middle>
       </Body>
       <Foot last>

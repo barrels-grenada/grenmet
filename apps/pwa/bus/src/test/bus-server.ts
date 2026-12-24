@@ -16,6 +16,8 @@ const API = "/api/v1/transport";
 const UNDO_MS = 5 * MINUTE_MS;
 
 export interface SentMark {
+  /** The access token it came with. */
+  readonly as: string | null;
   readonly body: {
     readonly deviceTime: string;
     readonly runId: number;
@@ -31,12 +33,18 @@ interface World {
   /** Answers one check-in, or null to accept it. */
   onCheckIn: () => Response | null;
   /** Answers one mark, or null to accept it. */
-  onMark: (mark: SentMark) => Response | null;
+  onMark: (mark: SentMark) => Response | Promise<Response> | null;
+  /** Answers one refresh, or null to renew the session. */
+  onRefresh: () => Response | Promise<Response> | null;
+  /** Answers one sign-out before the server has done it. */
+  onSignOut: () => void;
+  /** Answers the return from auth.barrels.gd with a session. */
+  redeem: () => Response | Promise<Response>;
   runs: (() => DriverRuns) | "forbidden" | "down";
   savedStop: SavedStop;
   serverTime: () => Date;
   /** Whose session the phone holds; another window can change it. */
-  signedIn: { readonly fullName?: string; readonly userId?: string };
+  signedIn: Parameters<typeof loginBody>[0];
   timetable: Timetable;
 }
 
@@ -52,11 +60,16 @@ const FORBIDDEN = () => json(403, { detail: "Not allowed" });
 export function busServer(over: Partial<World> & Pick<World, "timetable">) {
   const marks: SentMark[] = [];
   const checkIns: unknown[] = [];
+  /** The session tokens the server was told to end, in order. */
+  const ended: string[] = [];
   const checkInUndos: unknown[] = [];
   const world: World = {
     board: "forbidden",
     onCheckIn: () => null,
     onMark: () => null,
+    onRefresh: () => null,
+    onSignOut: () => undefined,
+    redeem: () => json(400, { detail: "Not asked for in this test" }),
     runs: "forbidden",
     savedStop: NO_STOP,
     serverTime: () => new Date(),
@@ -135,10 +148,11 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
     },
     [`POST ${API}/me/run-steps`]: async (request) => {
       const mark: SentMark = {
+        as: request.headers.get("Authorization"),
         body: await request.json(),
         key: request.headers.get("Idempotency-Key"),
       };
-      const refusal = world.onMark(mark);
+      const refusal = await world.onMark(mark);
       if (refusal) {
         return refusal;
       }
@@ -162,10 +176,16 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
       world.savedStop = { ...body, stopName: PALM_ROW.name };
       return json(200, world.savedStop);
     },
-    "POST /api/v1/auth/sessions/logout": () => json(200, {}),
-    "POST /api/v1/auth/sessions/refresh": login,
+    "POST /api/v1/auth/apps/bus/handoff/redeem": () => world.redeem(),
+    "POST /api/v1/auth/sessions/logout": async (request) => {
+      const body: { session_token: string } = await request.json();
+      ended.push(body.session_token);
+      world.onSignOut();
+      return json(200, {});
+    },
+    "POST /api/v1/auth/sessions/refresh": () => world.onRefresh() ?? login(),
   });
-  return { checkIns, checkInUndos, marks, spy, world };
+  return { checkIns, checkInUndos, ended, marks, spy, world };
 }
 
 /**

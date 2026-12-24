@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadWarnings } from "@/lib/me-source";
 import { BusSession, OWNER_KEY, parseLogin } from "@/lib/session";
-import type { BusJob, WorkPayload } from "@/lib/work-queue";
+import type { BusJob, WorkPayload } from "@/lib/work-payload";
 import { workSender } from "@/lib/work-queue";
 import {
   countCalls,

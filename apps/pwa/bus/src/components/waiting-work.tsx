@@ -1,7 +1,7 @@
 import { Button, ErrorLine, Panel } from "@/components/ui";
 import { plural } from "@/lib/clock";
 import type { Work } from "@/lib/use-work";
-import type { BusJob } from "@/lib/work-queue";
+import type { BusJob } from "@/lib/work-payload";
 import { jobText, refusalText } from "@/lib/work-queue";
 
 function what(jobs: readonly BusJob[]): string {
@@ -24,6 +24,16 @@ export function waitingText(jobs: readonly BusJob[]): string | null {
   return waiting.length === 0
     ? null
     : `${what(waiting)} ${waiting.length === 1 ? "is" : "are"} waiting to send`;
+}
+
+/** What signing out would delete, or null: "1 stop is waiting to send, 1 mark not accepted". */
+export function unsentText(jobs: readonly BusJob[]): string | null {
+  const refused = jobs.filter((job) => job.status === "rejected");
+  const parts = [
+    waitingText(jobs),
+    refused.length > 0 ? `${what(refused)} not accepted` : null,
+  ].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join(", ") : null;
 }
 
 /**

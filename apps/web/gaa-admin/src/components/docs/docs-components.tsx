@@ -233,6 +233,12 @@ const libraries = [
       "Enter observations and save aviation drafts; distinguish preparation from transmission.",
   },
   {
+    href: "/taf-checks",
+    name: "Checking a TAF",
+    description:
+      "What the coding findings, the comparison with the latest report and the score mean.",
+  },
+  {
     href: "/contacts",
     name: "Staff and duty roster",
     description: "Find colleagues and check your roster and staff workflows.",

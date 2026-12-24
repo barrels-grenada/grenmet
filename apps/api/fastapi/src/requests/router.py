@@ -228,7 +228,7 @@ async def wait_for_request_sender(
     request_id: RequestId,
     body: RequestAnswerRequired,
 ) -> SenderRequestDetail:
-    await service.wait_for_sender(session, context, request_id, body.answer)
+    await service.wait_for_sender(session, context, request_id, body)
     await session.commit()
     return await service.detail(session, context, request_id)
 
@@ -313,7 +313,7 @@ async def complete_request(
         context,
         request_id,
         action=RequestAction.COMPLETED,
-        answer=body.answer,
+        body=body,
     )
     await session.commit()
     return await service.detail(session, context, request_id)
@@ -338,7 +338,7 @@ async def decline_request(
     body: RequestAnswerRequired,
 ) -> SenderRequestDetail:
     await service.finish(
-        session, context, request_id, action=RequestAction.DECLINED, answer=body.answer
+        session, context, request_id, action=RequestAction.DECLINED, body=body
     )
     await session.commit()
     return await service.detail(session, context, request_id)
@@ -364,7 +364,7 @@ async def approve_request(
     body: RequestAnswer,
 ) -> SenderRequestDetail:
     await service.finish(
-        session, context, request_id, action=RequestAction.APPROVED, answer=body.answer
+        session, context, request_id, action=RequestAction.APPROVED, body=body
     )
     await session.commit()
     return await service.detail(session, context, request_id)
@@ -389,7 +389,7 @@ async def reject_request(
     body: RequestAnswerRequired,
 ) -> SenderRequestDetail:
     await service.finish(
-        session, context, request_id, action=RequestAction.REFUSED, answer=body.answer
+        session, context, request_id, action=RequestAction.REFUSED, body=body
     )
     await session.commit()
     return await service.detail(session, context, request_id)
@@ -413,7 +413,7 @@ async def reopen_request(
     request_id: RequestId,
     body: RequestReopen,
 ) -> SenderRequestDetail:
-    await service.reopen(session, context, request_id, body.reason)
+    await service.reopen(session, context, request_id, body)
     await session.commit()
     return await service.detail(session, context, request_id)
 
@@ -565,7 +565,7 @@ async def unmatch_found_item(
     item_id: ItemId,
     body: FoundItemUnmatch | None = None,
 ) -> FoundItemPublic:
-    item = await found_items.unmatch(session, context.organisation_id, item_id, body)
+    item = await found_items.unmatch(session, context, item_id, body)
     await session.commit()
     return await found_items.to_public(session, context, item)
 

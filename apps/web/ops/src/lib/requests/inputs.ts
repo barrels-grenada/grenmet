@@ -26,8 +26,23 @@ const seen = z
   .regex(/^\d{1,6}$/u, STALE_FORM)
   .transform(Number);
 /** The found items the page showed (`itemsPrint`). */
-const items = z.string(STALE_FORM).max(4000, STALE_FORM);
+const items = z
+  .string(STALE_FORM)
+  .max(4000, STALE_FORM)
+  .regex(/^[\w,]*\/[\w,]*$/u, STALE_FORM);
 const shown = { writer, seen, items };
+
+/** What FastAPI compares with the request as it is now. */
+export function seenOf(form: { items: string; seen: number }) {
+  const [found = [], collected = []] = form.items
+    .split("/")
+    .map((ids) => ids.split(",").filter(Boolean));
+  return {
+    collected_item_ids: collected,
+    found_item_ids: found,
+    history: form.seen,
+  };
+}
 
 /** Matching and handing over write no history, so the forms carry this as well. */
 export function itemsPrint({

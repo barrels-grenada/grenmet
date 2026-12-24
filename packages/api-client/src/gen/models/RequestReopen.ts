@@ -3,7 +3,10 @@
  * Do not edit manually.
  */
 
+import type { RequestSeen } from "./RequestSeen.js";
+
 export type RequestReopen = {
+  seen?: RequestSeen | null;
   /**
    * @minLength 5
    * @maxLength 1000

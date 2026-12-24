@@ -1,5 +1,6 @@
 """The staff inbox: keys, states, answers, assignment, settings, found items (#1892)."""
 
+import asyncio
 import json
 import uuid
 from typing import Any
@@ -614,3 +615,72 @@ async def test_the_staff_mail_cannot_give_an_assistance_request_away(
     assert notice is not None
     held = f"{notice.subject} {notice.html} {json.dumps(notice.props)}"
     assert sent.json()["reference"] not in held
+
+
+def _seen(request: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "history": len(request["history"]),
+        "found_item_ids": request["found_item_ids"],
+        "collected_item_ids": request["collected_item_ids"],
+    }
+
+
+async def test_two_people_at_once_cannot_both_go_through(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    url = f"{API}/org/requests/{await desk.request_id()}"
+    people = [desk.owner_headers, await desk.member("requests-officer")]
+    seen = _seen((await async_client.get(url, headers=people[0])).json())
+    body = {"team": "Terminal desk", "seen": seen}
+    answers = await asyncio.gather(
+        *(
+            async_client.put(f"{url}/assignment", headers=who, json=body)
+            for who in people
+        )
+    )
+    assert sorted(answer.status_code for answer in answers) == [200, 409]
+    after = (await async_client.get(url, headers=people[0])).json()
+    assert [line["action"] for line in after["history"]] == ["received", "assigned"]
+
+
+@pytest.mark.parametrize("path", ["wait", "complete", "decline"])
+async def test_a_step_stops_after_a_colleagues_and_not_after_ones_own(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, path: str
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    owner, officer = desk.owner_headers, await desk.member("requests-officer")
+    base = f"/requests/{await desk.request_id()}"
+    url = f"{API}/org{base}"
+    seen = _seen((await async_client.get(url, headers=owner)).json())
+
+    await desk.post(f"{base}/notes", officer, {"text": "They phoned"})
+    refused = await desk.post(f"{base}/{path}", owner, {**REASON, "seen": seen})
+    assert refused.status_code == 409, refused.text
+    seen = _seen((await async_client.get(url, headers=owner)).json())
+    await desk.post(f"{base}/notes", owner, {"text": "I phone back"})
+
+    item = f"/found-items/{await desk.item_id()}"
+    await desk.post(f"{item}/match", officer, {"request_id": url.rsplit("/", 1)[1]})
+    refused = await desk.post(f"{base}/{path}", owner, {**REASON, "seen": seen})
+    assert refused.status_code == 409, refused.text
+    await desk.post(f"{item}/unmatch", officer)
+    done = await desk.post(f"{base}/{path}", owner, {**REASON, "seen": seen})
+    assert done.status_code == 200, done.text
+
+
+@pytest.mark.parametrize("path", ["approve", "reject", "reopen"])
+async def test_a_decision_and_a_reopening_stop_too(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, path: str
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    owner, officer = desk.owner_headers, await desk.member("requests-officer")
+    base = f"/requests/{await desk.request_id('filming')}"
+    if path == "reopen":
+        await desk.post(f"{base}/reject", owner, REASON)
+    read = await async_client.get(f"{API}/org{base}", headers=owner)
+    await desk.post(f"{base}/notes", officer, {"text": "They phoned"})
+    text = {"reason": "They wrote again"} if path == "reopen" else REASON
+    body = {**text, "seen": _seen(read.json())}
+    refused = await desk.post(f"{base}/{path}", owner, body)
+    assert refused.status_code == 409, refused.text

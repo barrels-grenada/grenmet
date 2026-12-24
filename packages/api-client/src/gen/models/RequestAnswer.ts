@@ -3,9 +3,12 @@
  * Do not edit manually.
  */
 
+import type { RequestSeen } from "./RequestSeen.js";
+
 /**
  * @description An optional answer; it is mailed to the sender.
  */
 export type RequestAnswer = {
+  seen?: RequestSeen | null;
   answer?: string | null;
 };

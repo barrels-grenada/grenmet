@@ -183,19 +183,33 @@ class SenderRequestDetail(SenderRequestSummary):
     collected_item_ids: list[str]
 
 
-class RequestAnswer(FormModel):
+class RequestSeen(FormModel):
+    """What the page showed when the person decided."""
+
+    #: Lines in ``history``.
+    history: int = Field(ge=1)
+    found_item_ids: list[str] = Field(max_length=200)
+    collected_item_ids: list[str] = Field(max_length=200)
+
+
+class SeenForm(FormModel):
+    #: When it is sent and a colleague did something since, nothing is done (409).
+    seen: RequestSeen | None = None
+
+
+class RequestAnswer(SeenForm):
     """An optional answer; it is mailed to the sender."""
 
     answer: Text | None = Field(default=None, min_length=2, max_length=1000)
 
 
-class RequestAnswerRequired(FormModel):
+class RequestAnswerRequired(SeenForm):
     """A question or a reason; it is mailed to the sender."""
 
     answer: Text = Field(min_length=5, max_length=1000)
 
 
-class RequestReopen(FormModel):
+class RequestReopen(SeenForm):
     reason: Text = Field(min_length=5, max_length=1000)
 
 
@@ -205,7 +219,7 @@ class RequestNoteCreate(FormModel):
     text: Text = Field(min_length=2, max_length=1000)
 
 
-class RequestAssignment(FormModel):
+class RequestAssignment(SeenForm):
     """A person, a team, both, or neither to clear the assignment."""
 
     assignee_user_id: uuid.UUID | None = None

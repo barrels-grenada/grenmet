@@ -1736,6 +1736,7 @@ export type { RequestPersonExport } from "./RequestPersonExport.js";
 export type { RequestPersonLookup } from "./RequestPersonLookup.js";
 export type { RequestPersonRecord } from "./RequestPersonRecord.js";
 export type { RequestReopen } from "./RequestReopen.js";
+export type { RequestSeen } from "./RequestSeen.js";
 export type { RequestSettingsPublic } from "./RequestSettingsPublic.js";
 export type { RequestSettingsUpdate } from "./RequestSettingsUpdate.js";
 export type { RequestState } from "./RequestState.js";

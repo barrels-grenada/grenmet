@@ -41,10 +41,14 @@ from .models import (
     SenderRequest,
 )
 from .schemas import (
+    RequestAnswer,
+    RequestAnswerRequired,
     RequestAssignee,
     RequestAssignees,
     RequestAssignment,
     RequestHistoryEntry,
+    RequestReopen,
+    RequestSeen,
     RequestSettingsPublic,
     RequestSettingsState,
     RequestSettingsUpdate,
@@ -57,6 +61,7 @@ READ_KEY = "requests.requests.read"
 ASSISTANCE_KEY = "requests.assistance.read"
 MANAGE_KEY = "requests.settings.manage"
 ANSWERED_FIRST = "Answered before the confirmation was sent"
+CHANGED = "The request changed after it was read"
 OVERTAKEN = "A later answer took its place"
 _APPROVAL_VALUES = frozenset(kind.value for kind in APPROVAL_KINDS)
 
@@ -219,6 +224,23 @@ async def events_of(session: AsyncSession, request_id: str) -> Sequence[RequestE
     ).all()
 
 
+async def _item_ids(
+    session: AsyncSession, request: SenderRequest
+) -> tuple[list[str], list[str]]:
+    """Every item matched to the request, and those of them that were handed over."""
+    rows = await session.execute(
+        select(FoundItem.id, FoundItem.state)
+        .where(
+            FoundItem.request_id == request.id,
+            FoundItem.organisation_id == request.organisation_id,
+        )
+        .order_by(FoundItem.id)
+    )
+    items = [(item_id, state) for item_id, state in rows]
+    gone = FoundItemState.HANDED_OVER.value
+    return [who for who, _ in items], [who for who, state in items if state == gone]
+
+
 async def detail(
     session: AsyncSession, context: OrgContext, request_id: str
 ) -> SenderRequestDetail:
@@ -228,15 +250,7 @@ async def detail(
     people = {request.assignee_user_id, *(event.actor_user_id for event in events)}
     names = await shown_names.names_of(session, {who for who in people if who})
     held = await grants.effective_keys(session, membership=context.membership)
-    items = await session.execute(
-        select(FoundItem.id, FoundItem.state)
-        .where(
-            FoundItem.request_id == request.id,
-            FoundItem.organisation_id == context.organisation_id,
-        )
-        .order_by(FoundItem.id)
-    )
-    matched = [(item_id, state) for item_id, state in items]
+    matched, collected = await _item_ids(session, request)
     return SenderRequestDetail.model_validate(
         {
             **_summary(request, names).model_dump(),
@@ -258,17 +272,40 @@ async def detail(
                 for event in events
             ],
             "steps": steps.allowed(request, held, own=_is_own(request, context)),
-            "found_item_ids": [item_id for item_id, _ in matched],
-            "collected_item_ids": [
-                item_id
-                for item_id, state in matched
-                if state == FoundItemState.HANDED_OVER.value
-            ],
+            "found_item_ids": matched,
+            "collected_item_ids": collected,
         }
     )
 
 
 # Working on a request
+
+
+async def _find_as_seen(
+    session: AsyncSession,
+    context: OrgContext,
+    request_id: str,
+    seen: RequestSeen | None,
+) -> SenderRequest:
+    """The locked request, refused when a colleague did something since it was read.
+
+    One's own steps do not count. A match or a hand-over always does: nothing says who
+    did it. Every step, match and hand-over takes this lock, so none slips in between."""
+    request = await find(session, context, request_id, lock=True)
+    if seen is None:
+        return request
+    later = await session.scalars(
+        select(RequestEvent.actor_user_id)
+        .where(RequestEvent.request_id == request.id)
+        .order_by(RequestEvent.id)
+        .offset(seen.history)
+    )
+    shown = (sorted(seen.found_item_ids), sorted(seen.collected_item_ids))
+    if any(who != context.user.id for who in later) or shown != tuple(
+        sorted(ids) for ids in await _item_ids(session, request)
+    ):
+        raise RequestConflictError(CHANGED)
+    return request
 
 
 def _record(
@@ -346,9 +383,13 @@ async def start(session: AsyncSession, context: OrgContext, request_id: str) -> 
 
 
 async def wait_for_sender(
-    session: AsyncSession, context: OrgContext, request_id: str, question: str
+    session: AsyncSession,
+    context: OrgContext,
+    request_id: str,
+    body: RequestAnswerRequired,
 ) -> None:
-    request = await find(session, context, request_id, lock=True)
+    request = await _find_as_seen(session, context, request_id, body.seen)
+    question = body.answer
     if request.email is None:
         raise RequestConflictError("The sender's contact details were removed")
     move_request(request, RequestState.WAITING_FOR_SENDER)
@@ -369,10 +410,11 @@ async def finish(
     request_id: str,
     *,
     action: RequestAction,
-    answer: str | None,
+    body: RequestAnswer | RequestAnswerRequired,
 ) -> None:
     """Close a request. ``action`` says which route, and so which key, was used."""
-    request = await find(session, context, request_id, lock=True)
+    request = await _find_as_seen(session, context, request_id, body.seen)
+    answer = body.answer
     decides = action in (RequestAction.APPROVED, RequestAction.REFUSED)
     if decides != (request.kind in _APPROVAL_VALUES):
         raise RequestConflictError(
@@ -400,9 +442,9 @@ async def finish(
 
 
 async def reopen(
-    session: AsyncSession, context: OrgContext, request_id: str, reason: str
+    session: AsyncSession, context: OrgContext, request_id: str, body: RequestReopen
 ) -> None:
-    request = await find(session, context, request_id, lock=True)
+    request = await _find_as_seen(session, context, request_id, body.seen)
     if request.contact_removed_at is not None:
         raise RequestConflictError("The sender's contact details were removed")
     if not is_closed(request):
@@ -410,7 +452,7 @@ async def reopen(
     move_request(request, RequestState.IN_PROGRESS)
     await _drop_earlier_mail(session, request)
     # The reason is for staff: the mail says only that it is looked at again.
-    event = _record(session, request, context, RequestAction.REOPENED, reason)
+    event = _record(session, request, context, RequestAction.REOPENED, body.reason)
     await _mail_sender(session, request, context, event)
     await session.flush()
 
@@ -491,7 +533,7 @@ async def assign(
     request_id: str,
     body: RequestAssignment,
 ) -> None:
-    request = await find(session, context, request_id, lock=True)
+    request = await _find_as_seen(session, context, request_id, body.seen)
     if is_closed(request):
         raise RequestConflictError("A closed request cannot be assigned")
     # A team taken out of the settings stays on the request until somebody changes it.

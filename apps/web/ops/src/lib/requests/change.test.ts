@@ -29,12 +29,12 @@ vi.mock("@/lib/actions", async () => {
 import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
-import { detail, line, OFFICER } from "@/test/request-fixtures";
+import { detail, OFFICER } from "@/test/request-fixtures";
 import { changeRequest, REQUEST_CONFLICT } from "./change";
 import { changeRequestSchema } from "./inputs";
 import { REQUEST_PAGE, requestFormPage } from "./pages";
 
-const COLLEAGUE = "22222222-2222-4222-8222-222222222222";
+const SEEN = { collected_item_ids: [], found_item_ids: [], history: 1 };
 const ID = "req_00000000000000a1";
 const BASE = `/requests/${ID}`;
 const calls = () => api.mock.calls.map(([call]) => call);
@@ -63,50 +63,40 @@ describe("one step on a request", () => {
     ["decline", { answer: "Not ours." }, "decline"],
     ["reject", { answer: "No room." }, "reject"],
     ["reopen", { reason: "They wrote again" }, "reopen"],
-  ])(
-    "%s reads the request first, then sends the text",
-    async (step, body, path) => {
-      api.mockResolvedValue(detail());
-      expect(await change({ change: step, ...body })).toMatchObject({
-        kind: "ok",
-      });
-      expect(calls()).toEqual([
-        { method: "GET", path: BASE },
-        { method: "POST", path: `${BASE}/${path}`, body },
-      ]);
-    }
-  );
-
-  it("changes nothing after a colleague's step, but does after one's own", async () => {
-    const mine = line({ action: "note", actor_user_id: OFFICER });
-    const theirs = line({ action: "note", actor_user_id: COLLEAGUE });
-    api.mockResolvedValue(detail({ history: [line(), mine, theirs] }));
-    const closing = { change: "complete", answer: "" };
-    expect(await change(closing)).toEqual({
-      kind: "conflict",
-      message: REQUEST_CONFLICT,
+  ])("%s sends the text and what the page showed", async (step, body, path) => {
+    api.mockResolvedValue(detail());
+    expect(await change({ change: step, ...body })).toMatchObject({
+      kind: "ok",
     });
-    expect(calls()).toHaveLength(1);
-    api.mockResolvedValue(detail({ history: [line(), mine] }));
-    expect(await change(closing)).toMatchObject({ kind: "ok" });
-    expect(calls().at(-1)).toMatchObject({ body: { answer: null } });
+    expect(calls()).toEqual([
+      {
+        method: "POST",
+        path: `${BASE}/${path}`,
+        body: { ...body, seen: SEEN },
+      },
+    ]);
   });
 
-  it("changes nothing after a found item was matched or handed over", async () => {
-    const item = "fnd_00000000000000b2";
-    const closing = { change: "decline", answer: "We did not find it." };
-    api.mockResolvedValue(detail({ found_item_ids: [item] }));
-    expect(await change(closing)).toMatchObject({ kind: "conflict" });
-    api.mockResolvedValue(
-      detail({ collected_item_ids: [item], found_item_ids: [item] })
+  it("sends the found items it showed and tells a refusal in words", async () => {
+    const items = "fnd_a1,fnd_b2/fnd_b2";
+    api.mockRejectedValue(
+      new OpsApiError(409, "The request changed after it was read")
     );
-    const items = `${item}/`;
-    expect(await change({ ...closing, items })).toMatchObject({
-      kind: "conflict",
-    });
     expect(
-      await change({ ...closing, items: `${items}${item}` })
-    ).toMatchObject({ kind: "ok" });
+      await change({ change: "complete", answer: "", items, seen: "3" })
+    ).toEqual({ kind: "conflict", message: REQUEST_CONFLICT });
+    expect(calls()).toMatchObject([
+      {
+        body: {
+          answer: null,
+          seen: {
+            collected_item_ids: ["fnd_b2"],
+            found_item_ids: ["fnd_a1", "fnd_b2"],
+            history: 3,
+          },
+        },
+      },
+    ]);
   });
 
   it("takes a request, keeps its team and starts the work in one press", async () => {
@@ -119,7 +109,11 @@ describe("one step on a request", () => {
       {
         method: "PUT",
         path: `${BASE}/assignment`,
-        body: { assignee_user_id: OFFICER, team: "Terminal desk" },
+        body: {
+          assignee_user_id: OFFICER,
+          seen: SEEN,
+          team: "Terminal desk",
+        },
       },
       { method: "POST", path: `${BASE}/start` },
     ]);
@@ -142,9 +136,7 @@ describe("one step on a request", () => {
   it("keeps the API's sentence, but not one that names states in codes", async () => {
     const refuse = async (detail_: string) => {
       api.mockReset();
-      api
-        .mockResolvedValueOnce(detail())
-        .mockRejectedValueOnce(new OpsApiError(409, detail_));
+      api.mockRejectedValueOnce(new OpsApiError(409, detail_));
       return await change({ change: "approve", answer: "" });
     };
     const own = "Somebody else must decide on your own request";

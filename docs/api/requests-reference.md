@@ -98,6 +98,11 @@ Notices to staff (the site's inbox, the bell) and the organisation's history nev
 kind, because their readers may not have `requests.assistance.read`. The mail to the site's
 inbox leaves the reference out for the same reason.
 
+A step on a request (assign, `wait`, the four that close it, `reopen`) takes `seen`: the
+number of `history` lines, `found_item_ids` and `collected_item_ids` that were shown. It is
+compared under the lock of the request, and a colleague's later step, match or hand-over
+answers 409 with nothing done. One's own later steps do not count.
+
 `POST /org/found-items` takes an `Idempotency-Key`. `unmatch` and `hand-over` take the
 `matched_request_id` that was shown (null for none at a hand-over) and answer 409 when the
 item is matched to another request now. An item taken off a request is an ordinary item

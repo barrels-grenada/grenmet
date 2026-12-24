@@ -14902,6 +14902,7 @@ export { requestPersonExportSchema } from "./requestPersonExportSchema.js";
 export { requestPersonLookupSchema } from "./requestPersonLookupSchema.js";
 export { requestPersonRecordSchema } from "./requestPersonRecordSchema.js";
 export { requestReopenSchema } from "./requestReopenSchema.js";
+export { requestSeenSchema } from "./requestSeenSchema.js";
 export { requestSettingsPublicSchema } from "./requestSettingsPublicSchema.js";
 export { requestSettingsUpdateSchema } from "./requestSettingsUpdateSchema.js";
 export { requestStateSchema } from "./requestStateSchema.js";

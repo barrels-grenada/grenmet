@@ -1,6 +1,6 @@
 """Lost property that was found: storage, match, hand over, disposal (#1892)."""
 
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -174,25 +174,12 @@ def _require_match(item: FoundItem, shown: str | None) -> None:
         raise RequestConflictError("The match changed. Read the item again")
 
 
-async def unmatch(
-    session: AsyncSession,
-    organisation_id: str,
-    item_id: str,
-    body: FoundItemUnmatch | None,
-) -> FoundItem:
-    item = await find(session, organisation_id, item_id, lock=True)
-    if body is not None:
-        _require_match(item, body.matched_request_id)
-    move_found_item(item, FoundItemState.STORED)
-    item.request_id = None
-    await session.flush()
-    return item
+async def _find_with_request(
+    session: AsyncSession, context: OrgContext, item_id: str
+) -> tuple[FoundItem, datetime | None]:
+    """The locked item, and when the details of the request it is matched to were removed.
 
-
-async def hand_over(
-    session: AsyncSession, context: OrgContext, item_id: str, body: FoundItemHandOver
-) -> FoundItem:
-    # Request first, then item: the order privacy.py takes its locks in.
+    Request first, then item: the order ``match`` and privacy.py take their locks in."""
     matched_id = (await find(session, context.organisation_id, item_id)).request_id
     removed_at = await session.scalar(
         select(SenderRequest.contact_removed_at)
@@ -204,6 +191,28 @@ async def hand_over(
     )
     item = await find(session, context.organisation_id, item_id, lock=True)
     _require_match(item, matched_id)
+    return item, removed_at
+
+
+async def unmatch(
+    session: AsyncSession,
+    context: OrgContext,
+    item_id: str,
+    body: FoundItemUnmatch | None,
+) -> FoundItem:
+    item, _ = await _find_with_request(session, context, item_id)
+    if body is not None:
+        _require_match(item, body.matched_request_id)
+    move_found_item(item, FoundItemState.STORED)
+    item.request_id = None
+    await session.flush()
+    return item
+
+
+async def hand_over(
+    session: AsyncSession, context: OrgContext, item_id: str, body: FoundItemHandOver
+) -> FoundItem:
+    item, removed_at = await _find_with_request(session, context, item_id)
     if "matched_request_id" in body.model_fields_set:
         _require_match(item, body.matched_request_id)
     move_found_item(item, FoundItemState.HANDED_OVER)

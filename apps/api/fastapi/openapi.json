@@ -203268,6 +203268,16 @@
       },
       "RequestAnswer": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "answer": {
             "anyOf": [
               {
@@ -203289,6 +203299,16 @@
       },
       "RequestAnswerRequired": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "answer": {
             "type": "string",
             "maxLength": 1000,
@@ -203356,6 +203376,16 @@
       },
       "RequestAssignment": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "assignee_user_id": {
             "anyOf": [
               {
@@ -203743,6 +203773,16 @@
       },
       "RequestReopen": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
             "type": "string",
             "maxLength": 1000,
@@ -203756,6 +203796,40 @@
           "reason"
         ],
         "title": "RequestReopen"
+      },
+      "RequestSeen": {
+        "properties": {
+          "history": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "History"
+          },
+          "found_item_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Found Item Ids"
+          },
+          "collected_item_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Collected Item Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "history",
+          "found_item_ids",
+          "collected_item_ids"
+        ],
+        "title": "RequestSeen",
+        "description": "What the page showed when the person decided."
       },
       "RequestSettingsPublic": {
         "properties": {

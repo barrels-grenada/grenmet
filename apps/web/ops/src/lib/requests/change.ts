@@ -1,6 +1,5 @@
 import "server-only";
 
-import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import {
   requestsApproveRequest,
   requestsAssignRequest,
@@ -14,10 +13,10 @@ import {
   senderRequestDetailSchema,
 } from "@barrelsgd/api-client";
 import type { ActionResult } from "@/lib/actions";
-import { OpsApiError, orgRequest, safeId } from "@/lib/api";
+import { orgRequest, safeId } from "@/lib/api";
 import { write } from "@/lib/reports";
 import type { ChangeRequest } from "@/lib/requests/inputs";
-import { itemsPrint } from "@/lib/requests/inputs";
+import { seenOf } from "@/lib/requests/inputs";
 import { readRequest } from "@/lib/requests/load";
 
 /** Said for a 409; the API's own sentence goes first where it says more. */
@@ -25,8 +24,10 @@ export const REQUEST_CONFLICT =
   "Somebody else worked on this request after you opened it, so nothing was changed. Look at it again first.";
 export const TAKEN_NOT_STARTED =
   "The request is yours, but it is not marked as started. Read the page again.";
-/** FastAPI names states in codes there (`transitions.py`). */
-const IN_CODES = "A request that is ";
+/** Sentences of FastAPI for a program: a state in codes (`transitions.py`), or that
+ * `seen` no longer fits (`service.CHANGED`). */
+const IN_CODES =
+  /^(?:A request that is |The request changed after it was read)/u;
 
 type Client = Parameters<Parameters<typeof orgRequest>[3]>[0];
 
@@ -38,12 +39,16 @@ function operation(id: string, input: ChangeRequest, team: string | null) {
       case "start":
         return requestsStartRequest(call).unwrap();
       case "take": {
-        const body = { assignee_user_id: input.writer, team };
+        const body = {
+          assignee_user_id: input.writer,
+          team,
+          seen: seenOf(input),
+        };
         return requestsAssignRequest({ ...call, body }).unwrap();
       }
       case "assign": {
         const { assignee_user_id, team: chosen } = input;
-        const body = { assignee_user_id, team: chosen };
+        const body = { assignee_user_id, team: chosen, seen: seenOf(input) };
         return requestsAssignRequest({ ...call, body }).unwrap();
       }
       case "note": {
@@ -51,46 +56,35 @@ function operation(id: string, input: ChangeRequest, team: string | null) {
         return requestsCreateRequestNote({ ...call, body }).unwrap();
       }
       case "reopen": {
-        const body = { reason: input.reason };
+        const body = { reason: input.reason, seen: seenOf(input) };
         return requestsReopenRequest({ ...call, body }).unwrap();
       }
       case "wait": {
-        const body = { answer: input.answer };
+        const body = { answer: input.answer, seen: seenOf(input) };
         return requestsWaitForRequestSender({ ...call, body }).unwrap();
       }
       case "decline": {
-        const body = { answer: input.answer };
+        const body = { answer: input.answer, seen: seenOf(input) };
         return requestsDeclineRequest({ ...call, body }).unwrap();
       }
       case "reject": {
-        const body = { answer: input.answer };
+        const body = { answer: input.answer, seen: seenOf(input) };
         return requestsRejectRequest({ ...call, body }).unwrap();
       }
       case "complete":
         return requestsCompleteRequest({
           ...call,
-          body: { answer: input.answer },
+          body: { answer: input.answer, seen: seenOf(input) },
         }).unwrap();
       case "approve":
         return requestsApproveRequest({
           ...call,
-          body: { answer: input.answer },
+          body: { answer: input.answer, seen: seenOf(input) },
         }).unwrap();
       default:
         return input satisfies never;
     }
   };
-}
-
-/** Whether somebody else did something after the page was opened. Their own steps
- * do not count: a note saved a moment ago must not block the answer. Another match or
- * a hand-over always counts: nothing says who did it. */
-function changedByOthers(
-  now: SenderRequestDetail,
-  { items, seen, writer }: { items: string; seen: number; writer: string }
-): boolean {
-  if (itemsPrint(now) !== items) return true;
-  return now.history.slice(seen).some((line) => line.actor_user_id !== writer);
 }
 
 export async function changeRequest(
@@ -108,10 +102,9 @@ export async function changeRequest(
         operation(id, step, team)
       );
     let team: string | null = null;
-    if ("seen" in input) {
-      const now = await readRequest(token, orgId, id);
-      if (changedByOthers(now, input)) throw new OpsApiError(409);
-      ({ team } = now);
+    // Taking a request keeps its team, which the API would otherwise clear.
+    if (input.change === "take") {
+      ({ team } = await readRequest(token, orgId, id));
     }
     const changed = await change(input, team);
     if (
@@ -127,7 +120,7 @@ export async function changeRequest(
     }
     return { kind: "ok", message: "The request is changed." };
   });
-  if (result.kind === "conflict" && result.message.startsWith(IN_CODES)) {
+  if (result.kind === "conflict" && IN_CODES.test(result.message)) {
     return { kind: "conflict", message: REQUEST_CONFLICT };
   }
   return result;

@@ -3,10 +3,13 @@
  * Do not edit manually.
  */
 
+import type { RequestSeen } from "./RequestSeen.js";
+
 /**
  * @description A question or a reason; it is mailed to the sender.
  */
 export type RequestAnswerRequired = {
+  seen?: RequestSeen | null;
   /**
    * @minLength 5
    * @maxLength 1000

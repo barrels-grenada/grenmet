@@ -182,10 +182,11 @@ function Work({
       </>
     );
   }
+  const checked = seenPrint(issue, "action-check", action.id);
   return (
     <div className="flex flex-wrap items-start gap-3">
       {action.can_verify ? (
-        <SafetyForm action={`${api}/action-status`} seen={seen}>
+        <SafetyForm action={`${api}/action-status`} seen={checked}>
           {id}
           <input name="status" type="hidden" value="verified" />
           <SafetySubmit>
@@ -194,7 +195,7 @@ function Work({
           </SafetySubmit>
         </SafetyForm>
       ) : null}
-      <SafetyForm action={`${api}/action-status`} seen={seen}>
+      <SafetyForm action={`${api}/action-status`} seen={checked}>
         {id}
         <input name="status" type="hidden" value="open" />
         <SafetySubmit outline>

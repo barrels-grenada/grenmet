@@ -316,7 +316,7 @@ export const CHANGES = {
   }),
   "action-status": change({
     form: "issue-action",
-    part: "action",
+    part: "action-check",
     run: (s, issue, { action, status }) =>
       changeActionStatus(s, issue.id, action, {
         ...actionVersion(issue, action),

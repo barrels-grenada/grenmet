@@ -357,7 +357,7 @@ describe("the version of each change", () => {
         "action-status",
         {
           action: "caa_1",
-          seen: seenPrint(issue, "action", "caa_1"),
+          seen: seenPrint(issue, "action-check", "caa_1"),
           status: "verified",
         },
       ],
@@ -632,6 +632,24 @@ describe("a decision about a report that changed", () => {
     expect(response.status).toBe(409);
     expect(writes).toEqual([]);
   });
+
+  it.each([
+    [{ description: "The sign fell on a person" }, {}],
+    // Opened again and done again, in the same words.
+    [{}, { done_at: LATER }],
+  ])(
+    "checks no action that was done against other facts (%o)",
+    async (facts, redone) => {
+      const done = anAction({ done_at: AT, status: "done" });
+      issue = anIssue({ actions: [done], status: "actions" });
+      const seen = seenPrint(issue, "action-check", "caa_1");
+      const body = { action: "caa_1", seen, status: "verified" };
+      issue = { ...issue, ...facts, actions: [{ ...done, ...redone }] };
+      const response = await send("action-status", body, true);
+      expect(response.status).toBe(409);
+      expect(writes).toEqual([]);
+    }
+  );
 
   it("does not take a corrected title for a change of the time", async () => {
     issue = { ...issue, occurred_at: "2026-12-19T14:05:37Z" };

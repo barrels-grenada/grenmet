@@ -369,6 +369,13 @@ def _layers(
     return False, tuple(layers), obscured, placeholder
 
 
+def _keyed_layers(workbook: SynopWorkbook) -> int:
+    return sum(
+        bool((getattr(workbook, f"s3_layer{n}_amount") or "").strip())
+        for n in (1, 2, 3, 4)
+    )
+
+
 def expected(workbook: SynopWorkbook, decoded: SynopDecoded) -> Expected:
     wind, direction, variable, knots, tolerance, gust = _wind(workbook)
     code = _digits(workbook.visibility, 2)
@@ -436,8 +443,12 @@ def text(
         parts.append("NSC")
     elif want.cloud_placeholder:
         parts.append(want.cloud_placeholder)
-    else:
-        parts += [_layer_text(layer) for layer in want.layers if not layer.optional]
+    elif shown := [layer for layer in want.layers if not layer.optional]:
+        parts += [_layer_text(layer) for layer in shown]
+    elif want.layers and len(want.layers) == _keyed_layers(workbook):
+        # Every layer keyed is above 1500 m and not cumulonimbus. A layer that cannot be
+        # decoded is not among ``want.layers``, and it can be a low one.
+        parts.append("NSC")
     temperature = _choice(want.temperature)
     dew = _choice(want.dew_point)
     parts.append(f"{temperature}/{dew}")
@@ -467,6 +478,11 @@ def _is_group(token: str, tokens: list[str], at: int) -> bool:
 def _is_number(token: str) -> bool:
     """A wind or temperature in another form, which can still be read for its number."""
     return bool(_ANY_WIND.match(token) or _ANY_TEMPERATURE.match(token))
+
+
+def is_readable(groups: list[str], at: int) -> bool:
+    """Whether the typed group ``at`` this place is one that a report can have."""
+    return _is_group(groups[at], groups, at) or _is_number(groups[at])
 
 
 def _can_be_visibility(token: str) -> bool:

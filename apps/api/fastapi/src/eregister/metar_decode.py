@@ -8,7 +8,16 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from .metar import _LAYER, _VERTICAL, _VISIBILITY, _WIND, main_groups
+from .metar import (
+    _ANY_TEMPERATURE,
+    _ANY_WIND,
+    _LAYER,
+    _VERTICAL,
+    _VISIBILITY,
+    _WIND,
+    is_readable,
+    main_groups,
+)
 from .value_limits import WIND_DIRECTION_MAX, WIND_MAX_KT
 
 FlightCategory = Literal["VFR", "MVFR", "IFR", "LIFR"]
@@ -25,7 +34,8 @@ FEET_PER_HUNDRED = 100
 #   MVFR  ceiling 1000 to 3000 ft       and/or visibility 3 to 5 SM (inclusive)
 #   VFR   ceiling above 3000 ft         and     visibility above 5 SM
 # The worse of the two decides. A ceiling that is not known can only make it worse, so
-# IFR and LIFR stand (IFR is then IFR or worse), and VFR and MVFR are not given. The metric report is compared in statute miles.
+# IFR and LIFR stand (IFR is then IFR or worse), and VFR and MVFR are not given. The
+# metric report is compared in statute miles.
 LIFR_CEILING_FT = 500
 IFR_CEILING_FT = 1000
 MVFR_CEILING_FT = 3000
@@ -44,20 +54,24 @@ class DecodedMetar:
     #: Lowest BKN/OVC base or vertical visibility that is stated; None without one.
     ceiling_ft: int | None = None
     #: The ceiling can be lower than ``ceiling_ft``, or present where that is None: a
-    #: height or amount was not observed, or the report says nothing about the cloud.
+    #: height or amount was not observed, a group in the place of the cloud cannot be
+    #: read, or the report says nothing about the cloud.
     ceiling_unknown: bool = False
     flight_category: FlightCategory | None = None
 
 
 _NO_CEILING = frozenset({"CAVOK", "NSC", "NCD", "SKC", "CLR"})
-# Cloud that can be a ceiling but does not say how high: BKN///, VV///, a layer whose
-# amount was not observed (///015, //////CB), or a BKN, OVC or VV that cannot be read
-# (BKN0I5, VV02; VV needs a digit or slash, VVTS is an aerodrome). Other elements that
-# were not observed have slashes too and are not cloud: a visibility (////), a
-# temperature (///21, /////) and a wind (/////KT, ///15KT).
-_UNKNOWN_CEILING = re.compile(
-    r"^(?:BKN|OVC|VV.*[\d/]|///(?:\d{3}|///|(?:CB|TCU)?$))(?!.*(?:KTS?|MPS)$)"
-)
+# BKN, OVC or VV without a height that can be read (BKN///, VV02, BKN0I5). VV needs a
+# digit, a slash or its end: VVTS is an aerodrome.
+_NO_HEIGHT = re.compile(r"^(?:BKN|OVC|VV(?:.*[\d/])?$)")
+# A layer whose amount was not observed: ///015, //////CB, ///.
+_NO_AMOUNT = re.compile(r"^///(?:(\d{3})|///)?(?:CB|TCU|///)?$")
+# A group that cannot be read but has a height, so it can be a ceiling: BNK008. Not a
+# mistyped RRA, nor FEW or SCT, which are no ceiling at any height.
+_CAN_BE_CLOUD = re.compile(r"^(?!FEW|SCT).*[\d/]")
+_NOT_OBSERVED_WIND = re.compile(r"^/.*(?:KTS?|MPS)$")
+_NOT_OBSERVED_VISIBILITY = re.compile(r"^////(?:NDV|SM)?$")
+_NOT_OBSERVED_TEMPERATURE = "/////"
 
 
 def _rank(value: float, limits: tuple[float, float, float]) -> int:
@@ -105,6 +119,43 @@ def _possible_knots(typed: str | None) -> int | None:
     return int(typed)
 
 
+def _cloud_place(groups: list[str]) -> range:
+    """Where the weather and cloud stand: after the wind and visibility, before the
+    temperature. Slashes elsewhere are another element that was not observed."""
+    start, end = 0, len(groups)
+    for at, group in enumerate(groups):
+        if (
+            _ANY_WIND.match(group)
+            or _NOT_OBSERVED_WIND.match(group)
+            or _VISIBILITY.match(group)
+            or _NOT_OBSERVED_VISIBILITY.match(group)
+        ):
+            start = at + 1
+        elif _ANY_TEMPERATURE.match(group) or group == _NOT_OBSERVED_TEMPERATURE:
+            end = at
+    return range(start, end)
+
+
+def _unknown_ceiling(groups: list[str], ceiling: int | None) -> bool:
+    """Whether a group can be a ceiling lower than ``ceiling`` (None: than none)."""
+    place = _cloud_place(groups)
+    for at, group in enumerate(groups):
+        if _LAYER.match(group) or _VERTICAL.match(group):
+            if group.startswith(("BKN///", "OVC///", "VV///")):
+                return True
+        elif _NO_HEIGHT.match(group):
+            return True
+        elif at not in place:
+            continue
+        elif layer := _NO_AMOUNT.match(group):
+            base = None if layer[1] is None else int(layer[1]) * FEET_PER_HUNDRED
+            if base is None or ceiling is None or base < ceiling:
+                return True
+        elif _CAN_BE_CLOUD.match(group) and not is_readable(groups, at):
+            return True
+    return False
+
+
 def decode(metar_text: str) -> DecodedMetar:
     """Read wind, visibility and ceiling from the main body of a METAR or SPECI."""
     direction: int | None = None
@@ -113,8 +164,9 @@ def decode(metar_text: str) -> DecodedMetar:
     gust: int | None = None
     visibility: int | None = None
     heights: list[int] = []
-    sky_stated = ceiling_unknown = False
-    for token in main_groups(metar_text):
+    sky_stated = False
+    groups = main_groups(metar_text)
+    for token in groups:
         if wind := _WIND.match(token):
             raw_direction, raw_speed, raw_gust = wind.groups()
             if raw_direction != "VRB" and int(raw_direction) > WIND_DIRECTION_MAX:
@@ -138,10 +190,8 @@ def decode(metar_text: str) -> DecodedMetar:
         elif (vertical := _VERTICAL.match(token)) and vertical[1] != "///":
             sky_stated = True
             heights.append(int(vertical[1]) * FEET_PER_HUNDRED)
-        elif _UNKNOWN_CEILING.match(token):
-            ceiling_unknown = True
     ceiling = min(heights, default=None)
-    ceiling_unknown = ceiling_unknown or not sky_stated
+    ceiling_unknown = not sky_stated or _unknown_ceiling(groups, ceiling)
     return DecodedMetar(
         wind_direction_deg=direction,
         wind_variable=variable,

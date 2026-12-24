@@ -6,7 +6,7 @@ is 12 UTC: 28.0 C, dew point 21.3 C, 15 kt from 070, visibility 18 km, 1 okta.
 
 import pytest
 
-from src.eregister import metar, rules
+from src.eregister import metar, metar_decode, rules
 from src.eregister.schemas import SynopDecoded, SynopWorkbook
 from tests.test_eregister_validation import PAPER_ROW
 
@@ -245,7 +245,34 @@ def test_high_cloud_without_cumulonimbus_is_not_reported() -> None:
     wb = workbook(s3_layer1_amount="4", s3_layer1_form="1", s3_layer1_height="57")
     layers = metar.expected(wb, decoded()).layers
     assert [layer.optional for layer in layers] == [True]
-    assert "SCT" not in (metar.text(wb, decoded(wb=wb)) or "")
+    text = metar.text(wb, decoded(wb=wb))
+    assert text == "METAR TGPY 301200Z 07015KT 9999 NSC 28/21 Q1013="
+    # GMS Pro then reads no ceiling, not an unknown one.
+    assert not metar_decode.decode(text).ceiling_unknown
+
+
+def test_a_layer_that_cannot_be_decoded_is_not_called_no_significant_cloud() -> None:
+    high = {"s3_layer1_amount": "4", "s3_layer1_form": "1", "s3_layer1_height": "57"}
+    for second in (
+        {"s3_layer2_amount": "3", "s3_layer2_form": "6"},  # no height
+        # An unused height code.
+        {"s3_layer2_amount": "3", "s3_layer2_form": "6", "s3_layer2_height": "52"},
+    ):
+        wb = workbook(**high, **second)
+        assert "NSC" not in (metar.text(wb, decoded(wb=wb)) or "")
+
+
+def test_a_low_layer_is_shown_without_nsc_beside_a_high_one() -> None:
+    wb = workbook(
+        s3_layer1_amount="1",
+        s3_layer1_form="6",
+        s3_layer1_height="13",
+        s3_layer2_amount="4",
+        s3_layer2_form="1",
+        s3_layer2_height="57",
+    )
+    text = metar.text(wb, decoded(wb=wb)) or ""
+    assert " FEW013 28/" in text
 
 
 def test_cumulonimbus_is_reported_at_any_height() -> None:

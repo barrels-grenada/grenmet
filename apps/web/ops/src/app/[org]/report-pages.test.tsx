@@ -383,6 +383,27 @@ describe("the projects", () => {
     expect(screen.queryByLabelText("In the report of")).toBeNull();
   });
 
+  it("start the next note from the last one, so a risk stays until it is cleared", async () => {
+    const latest = {
+      next_step: "Lay the cable",
+      percent: 40,
+      risk: "The cable is late",
+      state: "at_risk",
+      week_of: "2026-12-21",
+    };
+    loads.loadProjects.mockResolvedValue(
+      ok({
+        airports: [null],
+        projects: [{ id: "olp_1", name: "Fence", airport: null, latest }],
+      })
+    );
+    await show(ProjectsPage({ params }));
+    expect(screen.getByLabelText("Next step")).toHaveValue("Lay the cable");
+    expect(screen.getByLabelText("Risk, if there is one")).toHaveValue(
+      "The cable is late"
+    );
+  });
+
   it("say so when they are not part of the role", async () => {
     loads.loadProjects.mockResolvedValue({ kind: "no-access" });
     await show(ProjectsPage({ params }));

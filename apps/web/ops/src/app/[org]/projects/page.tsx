@@ -89,11 +89,22 @@ function NoteForm({
         </div>
         <label className="block">
           Next step
-          <input className={FIELD} maxLength={500} name="next_step" required />
+          <input
+            className={FIELD}
+            defaultValue={latest?.next_step ?? ""}
+            maxLength={500}
+            name="next_step"
+            required
+          />
         </label>
         <label className="block">
           Risk, if there is one
-          <input className={FIELD} maxLength={500} name="risk" />
+          <input
+            className={FIELD}
+            defaultValue={latest?.risk ?? ""}
+            maxLength={500}
+            name="risk"
+          />
         </label>
         <button className={BUTTON} type="submit">
           Save the note

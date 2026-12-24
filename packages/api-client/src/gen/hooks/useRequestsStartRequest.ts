@@ -12,11 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { requestsStartRequest } from "../clients/requestsStartRequest.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { SeenForm } from "../models/SeenForm.js";
 import type { SenderRequestDetail } from "../models/SenderRequestDetail.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type RequestsStartRequestOptions = {
-  body?: never;
+  body?: SeenForm | null;
   path: {
     request_id: string;
   };
@@ -52,10 +53,11 @@ export function requestsStartRequestMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, headers }) => {
+    mutationFn: async ({ path, body, headers }) => {
       return requestsStartRequest({
         ...config,
         path,
+        body,
         headers,
         throwOnError: true,
       }).unwrap();

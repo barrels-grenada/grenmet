@@ -44,6 +44,7 @@ from .schemas import (
     RequestReopen,
     RequestSettingsPublic,
     RequestSettingsUpdate,
+    SeenForm,
     SenderRequestDetail,
     SenderRequestPage,
 )
@@ -202,9 +203,13 @@ async def read_request(
     responses=WRITE_ERRORS,
 )
 async def start_request(
-    *, session: SessionDep, context: Progresser, request_id: RequestId
+    *,
+    session: SessionDep,
+    context: Progresser,
+    request_id: RequestId,
+    body: SeenForm | None = None,
 ) -> SenderRequestDetail:
-    await service.start(session, context, request_id)
+    await service.start(session, context, request_id, body)
     await session.commit()
     return await service.detail(session, context, request_id)
 

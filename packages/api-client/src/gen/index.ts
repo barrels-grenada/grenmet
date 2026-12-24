@@ -10707,6 +10707,7 @@ export type { SectorOutlookItemPropertiesSourceEnum } from "./models/SectorOutlo
 export { sectorOutlookItemPropertiesSourceEnum } from "./models/SectorOutlookItemPropertiesSourceEnum.js";
 export type { SecurityProof } from "./models/SecurityProof.js";
 export type { SecuritySessionPublic } from "./models/SecuritySessionPublic.js";
+export type { SeenForm } from "./models/SeenForm.js";
 export type { SenderRequestCreate } from "./models/SenderRequestCreate.js";
 export type { SenderRequestDetail } from "./models/SenderRequestDetail.js";
 export type { SenderRequestPage } from "./models/SenderRequestPage.js";
@@ -26596,6 +26597,7 @@ export {
   requestsSendRequestStatus503Schema,
 } from "./zod/requestsSendRequestSchema.js";
 export {
+  requestsStartRequestBodySchema,
   requestsStartRequestErrorSchema,
   requestsStartRequestHeadersSchema,
   requestsStartRequestHeaderXBarrelsOrganisationSchema,
@@ -27395,6 +27397,7 @@ export { sectorOutlookItemSchema } from "./zod/sectorOutlookItemSchema.js";
 export { sectorOutlookSchema } from "./zod/sectorOutlookSchema.js";
 export { securityProofSchema } from "./zod/securityProofSchema.js";
 export { securitySessionPublicSchema } from "./zod/securitySessionPublicSchema.js";
+export { seenFormSchema } from "./zod/seenFormSchema.js";
 export { senderRequestCreateSchema } from "./zod/senderRequestCreateSchema.js";
 export { senderRequestDetailSchema } from "./zod/senderRequestDetailSchema.js";
 export { senderRequestPageSchema } from "./zod/senderRequestPageSchema.js";

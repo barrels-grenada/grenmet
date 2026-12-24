@@ -55,7 +55,7 @@ export function itemsPrint({
 }
 
 export const changeRequestSchema = z.discriminatedUnion("change", [
-  z.object({ change: z.literal("start") }),
+  z.object({ change: z.literal("start"), ...shown }),
   z.object({ change: z.literal("take"), ...shown }),
   z.object({
     change: z.literal("assign"),

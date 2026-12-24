@@ -136080,6 +136080,23 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SeenForm"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -210677,6 +210694,23 @@
           "expires_at"
         ],
         "title": "SecuritySessionPublic"
+      },
+      "SeenForm": {
+        "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SeenForm"
       },
       "SendObservationBody": {
         "anyOf": [

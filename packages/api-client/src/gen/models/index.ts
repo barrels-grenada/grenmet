@@ -1931,6 +1931,7 @@ export type { SectorOutlookItemPropertiesSourceEnum } from "./SectorOutlookItemP
 export { sectorOutlookItemPropertiesSourceEnum } from "./SectorOutlookItemPropertiesSourceEnum.js";
 export type { SecurityProof } from "./SecurityProof.js";
 export type { SecuritySessionPublic } from "./SecuritySessionPublic.js";
+export type { SeenForm } from "./SeenForm.js";
 export type { SenderRequestCreate } from "./SenderRequestCreate.js";
 export type { SenderRequestDetail } from "./SenderRequestDetail.js";
 export type { SenderRequestPage } from "./SenderRequestPage.js";

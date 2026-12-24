@@ -52,6 +52,7 @@ from .schemas import (
     RequestSettingsPublic,
     RequestSettingsState,
     RequestSettingsUpdate,
+    SeenForm,
     SenderRequestDetail,
     SenderRequestSummary,
 )
@@ -289,8 +290,8 @@ async def _find_as_seen(
 ) -> SenderRequest:
     """The locked request, refused when a colleague did something since it was read.
 
-    One's own steps do not count. A match or a hand-over always does: nothing says who
-    did it. Every step, match and hand-over takes this lock, so none slips in between."""
+    One's own steps do not count. A match or a hand-over always does, one's own too:
+    nothing says who did it. Every step, match and hand-over takes this lock, so none slips in between."""
     request = await find(session, context, request_id, lock=True)
     if seen is None:
         return request
@@ -372,8 +373,14 @@ async def _drop_earlier_mail(session: AsyncSession, request: SenderRequest) -> N
     )
 
 
-async def start(session: AsyncSession, context: OrgContext, request_id: str) -> None:
-    request = await find(session, context, request_id, lock=True)
+async def start(
+    session: AsyncSession,
+    context: OrgContext,
+    request_id: str,
+    body: SeenForm | None,
+) -> None:
+    seen = body.seen if body else None
+    request = await _find_as_seen(session, context, request_id, seen)
     if is_closed(request):
         # The same move exists for reopening, which needs another key.
         raise RequestConflictError("A closed request must be reopened first")

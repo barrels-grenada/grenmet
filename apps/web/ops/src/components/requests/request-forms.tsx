@@ -71,6 +71,7 @@ function TakeForm({ api, me, request }: FormProps & { me: string }) {
       ) : null}
       {can.has("start") && (mine || !can.has("assign")) ? (
         <KeptForm action={api}>
+          <Seen request={request} />
           <button className={BUTTON} name="change" type="submit" value="start">
             {request.state === "waiting_for_sender"
               ? "The sender answered: go on"

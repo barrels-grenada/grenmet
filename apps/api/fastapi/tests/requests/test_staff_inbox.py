@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.notifications.models import Notification, OutboundEmail
+from src.requests.models import SenderRequest
 from tests.factories import make_user
 from tests.organisations.support import headers_for
 from tests.requests.support import API, ITEM, PAST, Desk, open_desk
@@ -644,7 +645,7 @@ async def test_two_people_at_once_cannot_both_go_through(
     assert [line["action"] for line in after["history"]] == ["received", "assigned"]
 
 
-@pytest.mark.parametrize("path", ["wait", "complete", "decline"])
+@pytest.mark.parametrize("path", ["start", "wait", "complete", "decline"])
 async def test_a_step_stops_after_a_colleagues_and_not_after_ones_own(
     async_client: httpx.AsyncClient, db_async: AsyncSession, path: str
 ) -> None:
@@ -652,20 +653,21 @@ async def test_a_step_stops_after_a_colleagues_and_not_after_ones_own(
     owner, officer = desk.owner_headers, await desk.member("requests-officer")
     base = f"/requests/{await desk.request_id()}"
     url = f"{API}/org{base}"
+    text = {} if path == "start" else REASON
     seen = _seen((await async_client.get(url, headers=owner)).json())
 
     await desk.post(f"{base}/notes", officer, {"text": "They phoned"})
-    refused = await desk.post(f"{base}/{path}", owner, {**REASON, "seen": seen})
+    refused = await desk.post(f"{base}/{path}", owner, {**text, "seen": seen})
     assert refused.status_code == 409, refused.text
     seen = _seen((await async_client.get(url, headers=owner)).json())
     await desk.post(f"{base}/notes", owner, {"text": "I phone back"})
 
     item = f"/found-items/{await desk.item_id()}"
     await desk.post(f"{item}/match", officer, {"request_id": url.rsplit("/", 1)[1]})
-    refused = await desk.post(f"{base}/{path}", owner, {**REASON, "seen": seen})
+    refused = await desk.post(f"{base}/{path}", owner, {**text, "seen": seen})
     assert refused.status_code == 409, refused.text
     await desk.post(f"{item}/unmatch", officer)
-    done = await desk.post(f"{base}/{path}", owner, {**REASON, "seen": seen})
+    done = await desk.post(f"{base}/{path}", owner, {**text, "seen": seen})
     assert done.status_code == 200, done.text
 
 
@@ -684,3 +686,36 @@ async def test_a_decision_and_a_reopening_stop_too(
     body = {**text, "seen": _seen(read.json())}
     refused = await desk.post(f"{base}/{path}", owner, body)
     assert refused.status_code == 409, refused.text
+
+
+async def test_an_answer_stops_after_a_hand_over(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The item was matched before the page was read, so only its state tells."""
+    desk = await open_desk(db_async, async_client)
+    owner, officer = desk.owner_headers, await desk.member("requests-officer")
+    request_id = await desk.request_id()
+    base, item = f"/requests/{request_id}", f"/found-items/{await desk.item_id()}"
+    await desk.post(f"{item}/match", officer, {"request_id": request_id})
+    seen = _seen((await async_client.get(f"{API}/org{base}", headers=owner)).json())
+    given = {"handed_over_to": "Pat Relative", "identity_checked": True}
+    assert (await desk.post(f"{item}/hand-over", officer, given)).status_code == 200
+    refused = await desk.post(f"{base}/decline", owner, {**REASON, "seen": seen})
+    assert refused.status_code == 409, refused.text
+
+
+async def test_undoing_a_match_waits_for_an_answer_on_the_request(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    request_id = await desk.request_id()
+    item = f"/found-items/{await desk.item_id()}"
+    await desk.post(f"{item}/match", desk.owner_headers, {"request_id": request_id})
+    await db_async.scalar(
+        select(SenderRequest.id).where(SenderRequest.id == request_id).with_for_update()
+    )
+    undo = asyncio.create_task(desk.post(f"{item}/unmatch", desk.owner_headers))
+    done, _ = await asyncio.wait({undo}, timeout=1)
+    assert not done
+    await db_async.rollback()
+    assert (await undo).status_code == 200

@@ -57,6 +57,7 @@ beforeEach(() => {
 
 describe("one step on a request", () => {
   it.each([
+    ["start", {}, "start"],
     ["wait", { answer: "Which flight?" }, "wait"],
     ["complete", { answer: "Found it." }, "complete"],
     ["approve", { answer: "Welcome." }, "approve"],

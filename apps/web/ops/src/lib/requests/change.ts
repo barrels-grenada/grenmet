@@ -21,7 +21,7 @@ import { readRequest } from "@/lib/requests/load";
 
 /** Said for a 409; the API's own sentence goes first where it says more. */
 export const REQUEST_CONFLICT =
-  "Somebody else worked on this request after you opened it, so nothing was changed. Look at it again first.";
+  "This request changed after you opened it, so nothing was done. Look at it again first.";
 export const TAKEN_NOT_STARTED =
   "The request is yours, but it is not marked as started. Read the page again.";
 /** Sentences of FastAPI for a program: a state in codes (`transitions.py`), or that
@@ -36,8 +36,10 @@ function operation(id: string, input: ChangeRequest, team: string | null) {
   return (client: Client): Promise<unknown> => {
     const call = { client, path };
     switch (input.change) {
-      case "start":
-        return requestsStartRequest(call).unwrap();
+      case "start": {
+        const body = { seen: seenOf(input) };
+        return requestsStartRequest({ ...call, body }).unwrap();
+      }
       case "take": {
         const body = {
           assignee_user_id: input.writer,
@@ -113,7 +115,13 @@ export async function changeRequest(
       changed.steps.includes("start")
     ) {
       try {
-        await change({ change: "start" });
+        // Without `seen`: taking it just now changed the history.
+        await orgRequest(token, orgId, senderRequestDetailSchema, (client) =>
+          requestsStartRequest({
+            client,
+            path: { request_id: safeId(id) },
+          }).unwrap()
+        );
       } catch {
         return { kind: "partial", message: TAKEN_NOT_STARTED };
       }

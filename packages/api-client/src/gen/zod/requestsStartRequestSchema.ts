@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { seenFormSchema } from "./seenFormSchema.js";
 import { senderRequestDetailSchema } from "./senderRequestDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -77,6 +78,13 @@ export const requestsStartRequestErrorSchema = z.union([
   requestsStartRequestStatus409Schema,
   requestsStartRequestStatus422Schema,
 ]);
+
+/**
+ * Body
+ */
+export const requestsStartRequestBodySchema = z
+  .union([seenFormSchema, z.null().nullable()])
+  .optional();
 
 export const requestsStartRequestPathSchema = z.object({
   request_id: requestsStartRequestPathRequestIdSchema,

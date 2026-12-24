@@ -27,6 +27,7 @@ const NEW_VOLUME = "grenmet-staging_pgdata18";
 const USAGE = /usage: scripts\/production\/postgres-major-upgrade\.sh/u;
 const MUTATING =
   /^docker (stop|start|rm|pull|cp|update|volume create|compose .* up|exec .*(pg_dump|pg_restore -U|vacuumdb|init-databases|grant-api-runtime|rm -f))/mu;
+const RUN_LINE = /^run=.*$/mu;
 const NOTHING_CHANGED = /Nothing was changed/u;
 const DRY_RUN_DONE = /Dry run: nothing was changed\./u;
 const ROLLBACK =
@@ -454,6 +455,36 @@ test("after a restore the volume that deploys may use follows the upgrade, and a
     assert.equal(read(), before);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a rollback also puts the volume name back when the run was killed after moving it", () => {
+  const before =
+    "volume=grenmet-staging_pgdata-staging\nprevious=older\nstate=restored\nrun=/r\n";
+  for (const own of [true, false]) {
+    const root = sandbox();
+    const pin = join(root, "work/staging.restored-volume");
+    const marker = join(root, "work/staging.in-progress");
+    try {
+      writeFileSync(pin, before);
+      run(UPGRADE, { TEST_FAIL_AT: "smoke" }, root);
+      const left = readFileSync(marker, "utf8");
+      assert.equal(run(UPGRADE, ON_NEW_VOLUME, root).status, 0);
+      // As after a kill: the name has moved, the marker is still there.
+      writeFileSync(marker, left);
+      if (!own)
+        writeFileSync(
+          pin,
+          readFileSync(pin, "utf8").replace(RUN_LINE, "run=/another")
+        );
+      const moved = readFileSync(pin, "utf8");
+      const cleared = run([...CLEAR, "--accept-data-loss"], ROLLED_BACK, root);
+      assert.equal(cleared.status, 0, cleared.output);
+      assert.equal(readFileSync(pin, "utf8"), own ? before : moved);
+      assert.equal(existsSync(marker), false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }
 });
 

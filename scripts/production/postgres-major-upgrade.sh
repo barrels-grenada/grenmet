@@ -174,6 +174,20 @@ move_pin() {
   echo "Deploys run only on $target_volume from now on ($restored_pin)."
 }
 
+# saved_pin <run directory>: true when that run moved the name, and the text from before it
+# names the volume that the variables name again. put_pin_back then restores that text.
+saved_pin() {
+  [[ -f "$restored_pin" && -f "$1/restored-volume.before" ]] &&
+    [[ "$(marker_value "$restored_pin" state)" == upgraded && "$(marker_value "$restored_pin" run)" == "$1" ]] &&
+    [[ "$(marker_value "$1/restored-volume.before" volume)" == "$target_volume" ]]
+}
+put_pin_back() {
+  cp "$1/restored-volume.before" "$restored_pin.new"
+  chmod 644 "$restored_pin.new"
+  mv -f "$restored_pin.new" "$restored_pin"
+  echo "Deploys run only on $target_volume again ($restored_pin)."
+}
+
 # Dumps are staged in the database containers' /tmp (never in a data volume); remove any
 # a failed or cancelled run left there.
 remove_container_dumps() {
@@ -373,17 +387,14 @@ fi
 
 # ── Clear the in-progress marker (after a rollback, or to accept verified data) ─────
 if [[ "$mode" == clear-marker ]]; then
-  pin_before=""
-  [[ ! -e "$restored_pin" || -n "$marked_volume" ]] || pin_before="$(marker_value "$restored_pin" run)/restored-volume.before"
-  if [[ -f "$pin_before" && "$(marker_value "$restored_pin" state)" == upgraded ]] &&
-    [[ "$target_volume" == "$(marker_value "$pin_before" volume)" ]]; then
+  pin_run=$marked_run
+  [[ -n "$marked_volume" || ! -e "$restored_pin" ]] || pin_run=$(marker_value "$restored_pin" run)
+  if [[ -z "$marked_volume" ]] && saved_pin "$pin_run"; then
     # A finished upgrade of a restored database, and the variables name the old volume again.
     $accept_data_loss ||
       fail "The upgrade to $(marker_value "$restored_pin" volume) finished, so that volume may hold writes that $target_volume does not have. Going back drops them. Ask the owner and run clear-marker with --accept-data-loss (workflow mode clear-marker-accept-data-loss)."
-    cp "$pin_before" "$restored_pin.new"
-    chmod 644 "$restored_pin.new"
-    mv -f "$restored_pin.new" "$restored_pin"
-    echo "Deploys run only on $target_volume again ($restored_pin). Next: run Deploy for $environment."
+    put_pin_back "$pin_run"
+    echo "Next: run Deploy for $environment."
     exit 0
   fi
   if [[ -z "$marked_volume" ]]; then
@@ -407,6 +418,9 @@ if [[ "$mode" == clear-marker ]]; then
   remove_role_dumps "$marked_run"
   if [[ "$marked_phase" != writers-stopped && "$target_volume" == "$marked_volume" ]]; then
     move_pin "$marked_run" "$(marker_value "$in_progress" source_volume)"
+  elif saved_pin "$pin_run"; then
+    # Killed after the name had moved, before the marker went.
+    put_pin_back "$pin_run"
   fi
   rm -f "$in_progress"
   echo "Cleared $in_progress. Next: run Deploy for $environment; it starts the services on $target_volume (PostgreSQL $target_major)."

@@ -11,8 +11,8 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { TenancyUnitInput } from "../models/TenancyUnitInput.js";
 import type { TenancyUnitPublic } from "../models/TenancyUnitPublic.js";
+import type { TenancyUnitUpdate } from "../models/TenancyUnitUpdate.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type TenanciesUpdateUnitResponses = {
@@ -27,13 +27,13 @@ type TenanciesUpdateUnitResponses = {
 
 /**
  * `PUT /api/v1/tenancies/org/units/{unit_id}`
- * @description Replace the details of the airport space.
+ * @description Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.
  * @summary Update a unit
  */
 export function tenanciesUpdateUnit<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: TenancyUnitInput;
+      body: TenancyUnitUpdate;
       path: {
         unit_id: string;
       };

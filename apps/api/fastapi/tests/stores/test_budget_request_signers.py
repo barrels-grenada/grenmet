@@ -314,6 +314,7 @@ async def test_the_administrator_sees_and_hears_whether_the_deputy_can_sign(
     assert await budget_signers.sweep(db_async) == 2
     assert await budget_signers.sweep(db_async) == 0
     [notice] = await told(db_async, keeper, n.BUDGET_DEPUTY_CHANGED)
+    assert (notice.link_path or "").endswith("/budget/deputy")
     assert "can no longer sign" in notice.title
     assert notice.body.startswith("1 budget request")
     assert deputy.full_name not in f"{notice.title} {notice.body}"

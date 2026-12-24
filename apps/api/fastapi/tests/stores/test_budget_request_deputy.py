@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User, UserRoleAssignment
 from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.stores import notifications as n
+from src.stores.access import BUDGET_READ_AS_DEPUTY as READ_AS_DEPUTY
 from tests.stores.budget_support import (
     ALL,
     API,
@@ -26,6 +27,7 @@ from tests.stores.budget_support import (
     name_deputy,
     new_try,
     person,
+    put_deputy,
     read,
     requester,
     told,
@@ -35,9 +37,7 @@ from tests.utils.lock_waits import wait_until_blocked
 
 
 async def _put(client: httpx.AsyncClient, admin: User, deputy: User) -> httpx.Response:
-    return await client.put(
-        f"{API}/budget-deputy", headers=auth(admin), json={"user_id": str(deputy.id)}
-    )
+    return await put_deputy(client, admin, deputy.id)
 
 
 async def _boss(db: AsyncSession) -> User:
@@ -354,7 +354,7 @@ async def test_a_request_is_for_more_than_nothing_in_a_listed_currency(
         assert made["currency"] == currency
 
 
-async def test_two_administrators_naming_the_first_deputy_at_once_both_succeed(
+async def test_two_administrators_naming_the_first_deputy_at_once_and_one_stays(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
     import asyncio
@@ -366,9 +366,10 @@ async def test_two_administrators_naming_the_first_deputy_at_once_both_succeed(
     results = await asyncio.gather(
         _put(async_client, one, first), _put(async_client, two, second)
     )
-    assert [r.status_code for r in results] == [200, 200]
+    assert sorted(r.status_code for r in results) == [200, 409]
+    [saved] = [r.json() for r in results if r.status_code == 200]
     named = await async_client.get(f"{API}/budget-deputy", headers=auth(one))
-    assert named.json()["user_id"] in (str(first.id), str(second.id))
+    assert named.json()["user_id"] == saved["user_id"]
 
 
 async def test_a_request_with_no_deputy_who_can_sign_tells_the_people_who_name_one(
@@ -395,6 +396,7 @@ async def test_a_request_with_no_deputy_who_can_sign_tells_the_people_who_name_o
     await _through_first_two(async_client, db_async, created["id"])
 
     notices = await told(db_async, keeper, n.BUDGET_NEEDS_DEPUTY)
+    assert (notices[0].link_path or "").endswith("/budget/deputy")
     assert len(notices) == 1
     text = f"{notices[0].title} {notices[0].body}"
     assert "BUD-" in text
@@ -434,3 +436,87 @@ async def test_the_asker_naming_a_deputy_while_their_request_is_stuck_moves_noth
     assert (await _put(async_client, other, candidate)).status_code == 200
     done = await act(async_client, candidate, created["id"], "approve")
     assert done.status_code == 200, done.text
+
+
+# --- Who can be chosen ---------------------------------------------------------------
+
+
+async def test_the_list_offers_only_people_who_can_be_named(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    admin = await person(db_async, "dept_hq", DEPUTY_ADMIN, READ, scope=ALL)
+    deputy = await person(db_async, "dept_a", READ_AS_DEPUTY)
+    left = await person(db_async, "dept_a", READ_AS_DEPUTY)
+    lost = await person(db_async, "dept_a", READ_AS_DEPUTY)
+    without = await person(db_async, "dept_a")
+    elsewhere = await person(
+        db_async, "dept_else", READ_AS_DEPUTY, organisation="other-airport"
+    )
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == left.id)
+        .values(status=EmploymentStatus.TERMINATED)
+    )
+    await db_async.execute(
+        delete(UserRoleAssignment).where(UserRoleAssignment.user_id == lost.id)
+    )
+    await db_async.commit()
+
+    answer = await async_client.get(f"{API}/budget-deputy/people", headers=auth(admin))
+    assert answer.status_code == 200, answer.text
+    offered = {one["user_id"]: one for one in answer.json()}
+    for nobody in (admin, left, lost, without, elsewhere):
+        assert str(nobody.id) not in offered
+    assert set(offered[str(deputy.id)]) == {"user_id", "name", "department_name"}
+    assert offered[str(deputy.id)]["department_name"]
+    # Whoever is offered can really be named.
+    for user_id in offered:
+        named = await put_deputy(async_client, admin, user_id)
+        assert named.status_code == 200, named.text
+
+    refused = await async_client.get(
+        f"{API}/budget-deputy/people", headers=auth(deputy)
+    )
+    assert refused.status_code == 403
+
+
+async def test_a_second_press_says_the_decision_is_recorded(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    sent = await asked(async_client, await requester(db_async), submit=True)
+    signer = await manager(db_async)
+    seen = {"step": "manager", "round": sent["round"]}
+    url = f"{API}/budget-requests/{sent['id']}/approve"
+    first = await async_client.post(url, headers=auth(signer), json=seen)
+    assert first.status_code == 200, first.text
+    again = await async_client.post(url, headers=auth(signer), json=seen)
+    assert again.status_code == 409
+    assert again.json()["detail"].startswith("This was saved already")
+    late = await async_client.post(
+        url, headers=auth(await manager(db_async)), json=seen
+    )
+    assert late.status_code == 409
+    assert "moved on" in late.json()["detail"]
+
+
+async def test_two_administrators_do_not_replace_each_others_deputy(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    one = await person(db_async, "dept_hq", DEPUTY_ADMIN, scope=ALL)
+    two = await person(db_async, "dept_hq", DEPUTY_ADMIN, scope=ALL)
+    first = await person(db_async, "dept_a", READ_AS_DEPUTY)
+    second = await person(db_async, "dept_a", READ_AS_DEPUTY)
+    url = f"{API}/budget-deputy"
+    nobody = {"user_id": str(first.id), "replaces": None}
+    saved = await async_client.put(url, headers=auth(one), json=nobody)
+    assert saved.status_code == 200, saved.text
+    again = await async_client.put(url, headers=auth(one), json=nobody)
+    assert again.status_code == 409
+    assert again.json()["detail"].startswith("This was saved already")
+    late = await async_client.put(
+        url, headers=auth(two), json={"user_id": str(second.id), "replaces": None}
+    )
+    assert late.status_code == 409
+    assert "Somebody else named a deputy" in late.json()["detail"]
+    now = (await async_client.get(url, headers=auth(two))).json()
+    assert now["user_id"] == str(first.id)

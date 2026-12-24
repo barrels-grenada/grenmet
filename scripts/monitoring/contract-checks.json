@@ -356,6 +356,7 @@
       "/api/v1/rewards/programs",
       "/api/v1/stores/access",
       "/api/v1/stores/budget-deputy",
+      "/api/v1/stores/budget-deputy/people",
       "/api/v1/stores/budget-requests",
       "/api/v1/stores/items",
       "/api/v1/stores/locations",

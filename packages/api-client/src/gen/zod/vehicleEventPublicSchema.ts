@@ -36,6 +36,19 @@ export const vehicleEventPublicSchema = z.object({
    */
   new_date: z.union([z.iso.date(), z.null().nullable()]),
   /**
+   * Text Field
+   * The changed detail. Null for a change recorded before this was kept.
+   */
+  text_field: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Old Text
+   */
+  old_text: z.union([z.string(), z.null().nullable()]),
+  /**
+   * New Text
+   */
+  new_text: z.union([z.string(), z.null().nullable()]),
+  /**
    * Recorded By
    */
   recorded_by: z.uuid(),

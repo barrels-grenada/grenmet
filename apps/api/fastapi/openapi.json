@@ -45326,6 +45326,67 @@
         ]
       }
     },
+    "/api/v1/stores/budget-deputy/people": {
+      "get": {
+        "tags": [
+          "stores"
+        ],
+        "summary": "Who can be named as budget deputy",
+        "description": "Active employees of the organisation who hold a role that opens budget requests, without the caller: nobody names themselves. Name and department only. Requires stores.budget_deputy.manage for the whole organisation.",
+        "operationId": "storesListPossibleBudgetDeputies",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BudgetDeputyPerson"
+                  },
+                  "type": "array",
+                  "title": "Response Storeslistpossiblebudgetdeputies"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/notifications": {
       "get": {
         "tags": [
@@ -115986,7 +116047,7 @@
           "tenancies"
         ],
         "summary": "Update a unit",
-        "description": "Replace the details of the airport space.",
+        "description": "Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.",
         "operationId": "tenanciesUpdateUnit",
         "security": [
           {
@@ -116028,7 +116089,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TenancyUnitInput"
+                "$ref": "#/components/schemas/TenancyUnitUpdate"
               }
             }
           }
@@ -116478,7 +116539,7 @@
           "tenancies"
         ],
         "summary": "Update a tenant",
-        "description": "Replace the details of the company renting space.",
+        "description": "Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.",
         "operationId": "tenanciesUpdateTenant",
         "security": [
           {
@@ -116520,7 +116581,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TenancyTenantInput"
+                "$ref": "#/components/schemas/TenancyTenantUpdate"
               }
             }
           }
@@ -119941,7 +120002,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PassLevelInput"
+                "$ref": "#/components/schemas/PassLevelSave"
               }
             }
           }
@@ -153881,6 +153942,45 @@
         "title": "BudgetDecisionPublic",
         "description": "A row of the decision history (every round)."
       },
+      "BudgetDeputyPerson": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "department_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "department_name"
+        ],
+        "title": "BudgetDeputyPerson",
+        "description": "Somebody who can be named: a name and where they work, nothing more."
+      },
       "BudgetDeputyPublic": {
         "properties": {
           "user_id": {
@@ -153969,11 +154069,25 @@
             "type": "string",
             "format": "uuid",
             "title": "User Id"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces",
+            "description": "The deputy that was shown, null when nobody was named. 409 when it is somebody else now."
           }
         },
         "type": "object",
         "required": [
-          "user_id"
+          "user_id",
+          "replaces"
         ],
         "title": "BudgetDeputySet"
       },
@@ -179548,10 +179662,17 @@
               }
             ],
             "title": "Vehicle Id"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/KeySeen",
+            "description": "What the page showed of the fields you change. 409 when one of them changed since."
           }
         },
         "additionalProperties": false,
         "type": "object",
+        "required": [
+          "seen"
+        ],
         "title": "KeyChange"
       },
       "KeyCreate": {
@@ -180051,6 +180172,47 @@
           "overdue"
         ],
         "title": "KeyPublic"
+      },
+      "KeySeen": {
+        "properties": {
+          "opens": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "KeySeen"
       },
       "KeyStatus": {
         "type": "string",
@@ -194445,6 +194607,52 @@
         ],
         "title": "PassLevelInput"
       },
+      "PassLevelSave": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "title": "Code"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "max_months": {
+            "type": "integer",
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Max Months",
+            "default": 24
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassLevelInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The level as the page showed it; null for a new one. 409 when it is different now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "label",
+          "replaces"
+        ],
+        "title": "PassLevelSave"
+      },
       "PassMe": {
         "properties": {
           "user_id": {
@@ -204813,6 +205021,14 @@
           "block_id"
         ],
         "title": "Release"
+      },
+      "ReleaseStop": {
+        "type": "string",
+        "enum": [
+          "open_fault",
+          "unfinished_order",
+          "own_repair"
+        ]
       },
       "Repair": {
         "properties": {
@@ -224036,6 +224252,11 @@
           "company_name": {
             "type": "string",
             "title": "Company Name"
+          },
+          "insured": {
+            "type": "boolean",
+            "title": "Insured",
+            "description": "An insurance document that is not withdrawn covers today"
           }
         },
         "additionalProperties": false,
@@ -224051,7 +224272,8 @@
           "ended_on",
           "unit_code",
           "unit_name",
-          "company_name"
+          "company_name",
+          "insured"
         ],
         "title": "TenancyListing"
       },
@@ -224460,6 +224682,39 @@
         ],
         "title": "TenancyTenantPublic"
       },
+      "TenancyTenantUpdate": {
+        "properties": {
+          "company_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Company Name"
+          },
+          "activity": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Activity"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "default": true
+          },
+          "seen": {
+            "$ref": "#/components/schemas/TenancyTenantInput",
+            "description": "The company as the page showed it. 409 when a field you change was changed since."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "company_name",
+          "activity",
+          "seen"
+        ],
+        "title": "TenancyTenantUpdate"
+      },
       "TenancyUnitInput": {
         "properties": {
           "code": {
@@ -224679,6 +224934,72 @@
           "id"
         ],
         "title": "TenancyUnitPublic"
+      },
+      "TenancyUnitUpdate": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._/-]+$",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TenancyUnitKind"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Site"
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Place"
+          },
+          "size_m2": {
+            "anyOf": [
+              {
+                "type": "number",
+                "multipleOf": 0.01,
+                "maximum": 9999999999.99,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size M2"
+          },
+          "in_use": {
+            "type": "boolean",
+            "title": "In Use",
+            "default": true
+          },
+          "seen": {
+            "$ref": "#/components/schemas/TenancyUnitInput",
+            "description": "The unit as the page showed it. 409 when a field you change was changed since."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "kind",
+          "site",
+          "place",
+          "seen"
+        ],
+        "title": "TenancyUnitUpdate"
       },
       "TerminalAttentionOutcome": {
         "type": "string",
@@ -232125,10 +232446,17 @@
               }
             ],
             "title": "Asset Code"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/VehicleSeen",
+            "description": "What the page showed of the fields you change. 409 when one of them changed since."
           }
         },
         "additionalProperties": false,
         "type": "object",
+        "required": [
+          "seen"
+        ],
         "title": "VehicleChange"
       },
       "VehicleCreate": {
@@ -232286,6 +232614,40 @@
             ],
             "title": "New Date"
           },
+          "text_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Field",
+            "description": "The changed detail. Null for a change recorded before this was kept."
+          },
+          "old_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Text"
+          },
+          "new_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Text"
+          },
           "recorded_by": {
             "type": "string",
             "format": "uuid",
@@ -232342,6 +232704,9 @@
           "date_field",
           "old_date",
           "new_date",
+          "text_field",
+          "old_text",
+          "new_text",
           "recorded_by",
           "recorded_at",
           "client_key",
@@ -232539,6 +232904,17 @@
                 "type": "null"
               }
             ]
+          },
+          "release_stop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseStop"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What stops this person from releasing the vehicle now. Filled when one blocked vehicle is read by somebody who may release."
           }
         },
         "type": "object",
@@ -232566,6 +232942,93 @@
           "result"
         ],
         "title": "VehiclePublic"
+      },
+      "VehicleSeen": {
+        "properties": {
+          "service_due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Due On"
+          },
+          "licence_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Until"
+          },
+          "insurance_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Until"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "home_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Place"
+          },
+          "registration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration"
+          },
+          "asset_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "VehicleSeen"
       },
       "VehicleStatus": {
         "type": "string",

@@ -199,6 +199,9 @@ class VehicleEvent(Base):
     date_field: Mapped[str | None] = mapped_column(sa.String(24))
     old_date: Mapped[date | None] = mapped_column(sa.Date())
     new_date: Mapped[date | None] = mapped_column(sa.Date())
+    text_field: Mapped[str | None] = mapped_column(sa.String(24))
+    old_text: Mapped[str | None] = mapped_column(sa.String(160))
+    new_text: Mapped[str | None] = mapped_column(sa.String(160))
 
 
 class VehicleCheck(Base):

@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.fleet import schemas as s
 from src.organisations.models import Membership
 from src.utils.datetime import utc_now
 from tests.organisations.support import headers_for
@@ -61,6 +62,15 @@ class World:
         code: int = 200,
         method: str | None = None,
     ) -> dict[str, Any]:
+        if method == "PATCH" and body is not None and "seen" not in body:
+            # As a page that was opened a moment ago sends it.
+            now = await self.call(path)
+            seen = {
+                name: now[name]
+                for name in body
+                if name in s.KeySeen.model_fields | s.VehicleSeen.model_fields
+            }
+            body = body | {"seen": seen}
         result = await self.client.request(
             method or ("GET" if body is None else "POST"),
             API + path,

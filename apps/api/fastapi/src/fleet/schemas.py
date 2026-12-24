@@ -39,6 +39,7 @@ type DriveReason = Literal[
     "failed_today",
 ]
 type Result = Literal["passed", "faults", "failed"]
+type ReleaseStop = Literal["open_fault", "unfinished_order", "own_repair"]
 
 Number = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)
@@ -150,13 +151,35 @@ class HandOver(Issue):
     )
 
 
-class KeyChange(Input):
+class KeyDetails(Input):
     opens: Note | None = None
     note: Note | None = None
     vehicle_id: UUID | None = None
 
 
-class KeyCreate(KeyChange):
+class KeySeen(Input):
+    opens: str | None = None
+    note: str | None = None
+    vehicle_id: UUID | None = None
+
+
+def names_what_it_changes(change: Input, seen: Input) -> None:
+    if change.model_fields_set - {"seen"} - seen.model_fields_set:
+        raise ValueError("Name in seen what the page showed of every field you change.")
+
+
+class KeyChange(KeyDetails):
+    seen: KeySeen = Field(
+        description="What the page showed of the fields you change. 409 when one of them changed since."
+    )
+
+    @model_validator(mode="after")
+    def seen_covers(self) -> Self:
+        names_what_it_changes(self, self.seen)
+        return self
+
+
+class KeyCreate(KeyDetails):
     number: Number
 
 
@@ -251,11 +274,26 @@ class VehicleCreate(Dates):
     asset_code: str | None = Field(default=None, max_length=100)
 
 
+class VehicleSeen(Dates):
+    name: str | None = None
+    home_place: str | None = None
+    registration: str | None = None
+    asset_code: str | None = None
+
+
 class VehicleChange(Dates):
     name: Label | SkipJsonSchema[None] = None
     home_place: Label | SkipJsonSchema[None] = None
     registration: str | None = Field(default=None, max_length=80)
     asset_code: str | None = Field(default=None, max_length=100)
+    seen: VehicleSeen = Field(
+        description="What the page showed of the fields you change. 409 when one of them changed since."
+    )
+
+    @model_validator(mode="after")
+    def seen_covers(self) -> Self:
+        names_what_it_changes(self, self.seen)
+        return self
 
     @field_validator("name", "home_place")
     @classmethod
@@ -290,6 +328,10 @@ class VehiclePublic(Public):
     checked_by_name: Name = None
     checked_at: UtcDateTime | None
     result: Result | None
+    release_stop: ReleaseStop | None = Field(
+        default=None,
+        description="What stops this person from releasing the vehicle now. Filled when one blocked vehicle is read by somebody who may release.",
+    )
 
 
 class VehicleEventPublic(Public):
@@ -300,6 +342,11 @@ class VehicleEventPublic(Public):
     date_field: str | None
     old_date: date | None
     new_date: date | None
+    text_field: str | None = Field(
+        description="The changed detail. Null for a change recorded before this was kept."
+    )
+    old_text: str | None
+    new_text: str | None
     recorded_by: UUID
     recorded_by_name: Name = None
     recorded_at: UtcDateTime

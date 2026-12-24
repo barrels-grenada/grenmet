@@ -478,6 +478,17 @@ class BudgetRequestListPublic(BaseModel):
 
 class BudgetDeputySet(BaseModel):
     user_id: uuid.UUID
+    replaces: uuid.UUID | None = Field(
+        description="The deputy that was shown, null when nobody was named. 409 when it is somebody else now."
+    )
+
+
+class BudgetDeputyPerson(BaseModel):
+    """Somebody who can be named: a name and where they work, nothing more."""
+
+    user_id: uuid.UUID
+    name: str | None
+    department_name: str | None
 
 
 class BudgetDeputyPublic(BaseModel):

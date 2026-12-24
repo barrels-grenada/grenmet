@@ -55,6 +55,8 @@ as a list. Searches use literal, case-insensitive text in `q`.
   storage, cargo, land and other. Codes are uppercase and unique per organisation.
   `GET /units` searches code, name, site, place and present tenant. The
   `present_tenant` field shows the occupying company today in Grenada.
+  A PUT of a unit or a company also names in `seen` the record that was shown. Only
+  fields that differ from it are changed; 409 when one of them has another value by then.
   `DELETE /units/{unit_id}` refuses any tenancy history, even a draft.
 - `POST /tenants` and `PUT /tenants/{tenant_id}` take `company_name`, `activity` and
   `active`. `GET /tenants` searches company and activity. No answer here holds a
@@ -70,7 +72,7 @@ as a list. Searches use literal, case-insensitive text in `q`.
   for reference. `GET /leases/{tenancy_id}` reads the record.
   `GET /leases` searches company, unit code and unit name. `ending_in_days=60`
   selects end dates up to day 60, including tenancies past their end date that nobody
-  closed. `uninsured=true` finds tenancies without any insurance valid through today.
+  closed. Every tenancy answers `insured`. `uninsured=true` finds tenancies without any insurance valid through today.
   Both filters cover active and ending tenancies. `state` selects one status. The list
   and the single record carry `unit_code`, `unit_name` and `company_name`. There are
   no financial fields.

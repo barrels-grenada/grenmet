@@ -58,4 +58,9 @@ export const tenancyListingSchema = z.strictObject({
    * Company Name
    */
   company_name: z.string(),
+  /**
+   * Insured
+   * An insurance document that is not withdrawn covers today
+   */
+  insured: z.boolean(),
 });

@@ -1,5 +1,7 @@
 from datetime import timedelta
+from uuid import UUID
 
+from src.fleet.models import Defect
 from src.utils.timezones import local_today
 
 from .support import VEHICLE, World, phone
@@ -44,10 +46,15 @@ async def test_change_vehicle_details_and_dates(w: World) -> None:
     await w.call(path, fields, method="PATCH")
     await w.call(path, {}, method="PATCH")
     history = (await w.call(path + "/history"))["data"]
-    assert len(history) == 2
-    changed = next(e for e in history if e["action"] == "changed")
-    assert changed["recorded_by"] == str(w.owner.id)
-    assert all(value not in str(history) for value in fields.values())
+    changed = [e for e in history if e["action"] == "changed"]
+    assert {e["recorded_by"] for e in changed} == {str(w.owner.id)}
+    assert {e["text_field"]: (e["old_text"], e["new_text"]) for e in changed} == {
+        "name": ("Vehicle 3", "Ramp van"),
+        "registration": (None, "V12"),
+        "home_place": ("Depot", "Bay 4"),
+        "asset_code": (None, "A2"),
+    }
+    assert len(history) == 5
     date_event = next(e for e in history if e["action"] == "dates_changed")
     assert date_event["date_field"] == "service_due_on"
     assert date_event["old_date"] == "2027-01-12"
@@ -134,3 +141,43 @@ async def test_new_block_and_non_safety_repair(w: World) -> None:
     await w.call("/defects/" + defect["id"] + "/repair", {"note": "Fixed"})
     await w.call(path + "/release", await w.release(path), code=409)
     await w.call(path + "/release", await w.release(path), by=w.manager)
+
+
+async def test_a_change_the_page_did_not_show_is_never_undone(w: World) -> None:
+    path = await w.vehicle()
+    opened = {"home_place": "Depot", "registration": None}
+    await w.call(path, {"home_place": "Hangar 2", "seen": opened}, method="PATCH")
+    late = await w.call(
+        path, {"home_place": "Hangar 3", "seen": opened}, method="PATCH", code=409
+    )
+    assert "changed where it belongs" in late["detail"]
+    both = {"home_place": "Hangar 3", "registration": "P 1", "seen": opened}
+    await w.call(path, both, method="PATCH", code=409)
+    row = await w.call(path)
+    assert (row["home_place"], row["registration"]) == ("Hangar 2", None)
+    # Another field, or the same value a second time, stands in nobody's way.
+    await w.call(path, {"registration": "P 1", "seen": opened}, method="PATCH")
+    await w.call(path, {"home_place": "Hangar 2", "seen": opened}, method="PATCH")
+    assert (await w.call(path + "/history"))["count"] == 2
+    blind = {"home_place": "Hangar 3", "seen": {"registration": "P 1"}}
+    refused = await w.call(path, blind, method="PATCH", code=422)
+    assert "what the page showed" in str(refused)
+
+
+async def test_the_page_knows_beforehand_what_stops_a_release(w: World) -> None:
+    path = await w.vehicle()
+    fault = await w.call(path + "/defects", phone(safety=True, note="Brakes"), code=201)
+    assert (await w.call(path))["release_stop"] == "open_fault"
+    # Somebody who may not release is told nothing.
+    assert (await w.call(path, by=w.driver))["release_stop"] is None
+    await w.call(f"/defects/{fault['id']}/repair", {"note": "New pads"})
+    row = await w.call(path)
+    assert row["release_stop"] == "own_repair"
+    defect = await w.db.get_one(Defect, UUID(fault["id"]))
+    defect.work_order_status = "open"
+    await w.db.commit()
+    row = await w.call(path)
+    assert row["release_stop"] == "unfinished_order"
+    release = phone(block_id=row["block_id"])
+    refused = await w.call(path + "/release", release, code=409)
+    assert "not finished yet" in refused["detail"]

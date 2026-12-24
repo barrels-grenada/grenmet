@@ -70,7 +70,7 @@ def _contacts(row: models.Tenant) -> schemas.TenancyContacts:
 
 
 def _listing(row: service.LeaseRow) -> schemas.TenancyListing:
-    lease, unit_code, unit_name, company_name = row
+    lease, unit_code, unit_name, company_name, insured = row
     return schemas.TenancyListing(
         **schemas.TenancyPublic.model_validate(
             lease, from_attributes=True
@@ -78,6 +78,7 @@ def _listing(row: service.LeaseRow) -> schemas.TenancyListing:
         unit_code=unit_code,
         unit_name=unit_name,
         company_name=company_name,
+        insured=insured,
     )
 
 
@@ -149,7 +150,7 @@ async def create_unit(
     response_model=schemas.TenancyUnitPublic,
     status_code=status.HTTP_200_OK,
     summary="Update a unit",
-    description="Replace the details of the airport space.",
+    description="Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.",
     operation_id="tenanciesUpdateUnit",
     responses=WRITE_ERRORS,
 )
@@ -158,9 +159,9 @@ async def update_unit(
     session: SessionDep,
     org: deps.UnitEditor,
     unit_id: uuid.UUID,
-    payload: schemas.TenancyUnitInput,
+    payload: schemas.TenancyUnitUpdate,
 ) -> Any:
-    row = await service.save_unit(session, org.organisation_id, payload, unit_id)
+    row = await service.update_unit(session, org.organisation_id, unit_id, payload)
     await session.commit()
     return row
 
@@ -231,7 +232,7 @@ async def create_tenant(
     response_model=schemas.TenancyTenantPublic,
     status_code=status.HTTP_200_OK,
     summary="Update a tenant",
-    description="Replace the details of the company renting space.",
+    description="Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.",
     operation_id="tenanciesUpdateTenant",
     responses=WRITE_ERRORS,
 )
@@ -240,9 +241,9 @@ async def update_tenant(
     session: SessionDep,
     org: deps.TenantEditor,
     tenant_id: uuid.UUID,
-    payload: schemas.TenancyTenantInput,
+    payload: schemas.TenancyTenantUpdate,
 ) -> Any:
-    row = await service.save_tenant(session, org.organisation_id, payload, tenant_id)
+    row = await service.update_tenant(session, org.organisation_id, tenant_id, payload)
     await session.commit()
     return row
 

@@ -1169,6 +1169,7 @@ export { storesGetRequisition } from "./clients/storesGetRequisition.js";
 export { storesListBudgetRequests } from "./clients/storesListBudgetRequests.js";
 export { storesListItems } from "./clients/storesListItems.js";
 export { storesListLocations } from "./clients/storesListLocations.js";
+export { storesListPossibleBudgetDeputies } from "./clients/storesListPossibleBudgetDeputies.js";
 export { storesListRequisitions } from "./clients/storesListRequisitions.js";
 export { storesListStock } from "./clients/storesListStock.js";
 export { storesListStockMovements } from "./clients/storesListStockMovements.js";
@@ -7653,6 +7654,12 @@ export {
   storesListLocationsQueryOptions,
   useStoresListLocations,
 } from "./hooks/useStoresListLocations.js";
+export type { StoresListPossibleBudgetDeputiesQueryKey } from "./hooks/useStoresListPossibleBudgetDeputies.js";
+export {
+  storesListPossibleBudgetDeputiesQueryKey,
+  storesListPossibleBudgetDeputiesQueryOptions,
+  useStoresListPossibleBudgetDeputies,
+} from "./hooks/useStoresListPossibleBudgetDeputies.js";
 export type { StoresListRequisitionsQueryKey } from "./hooks/useStoresListRequisitions.js";
 export {
   storesListRequisitionsQueryKey,
@@ -9207,6 +9214,7 @@ export { budgetCurrency } from "./models/BudgetCurrency.js";
 export type { BudgetDecisionKind } from "./models/BudgetDecisionKind.js";
 export { budgetDecisionKind } from "./models/BudgetDecisionKind.js";
 export type { BudgetDecisionPublic } from "./models/BudgetDecisionPublic.js";
+export type { BudgetDeputyPerson } from "./models/BudgetDeputyPerson.js";
 export type { BudgetDeputyPublic } from "./models/BudgetDeputyPublic.js";
 export type { BudgetDeputySet } from "./models/BudgetDeputySet.js";
 export type { BudgetNote } from "./models/BudgetNote.js";
@@ -9903,6 +9911,7 @@ export type { KeyEventPublic } from "./models/KeyEventPublic.js";
 export type { KeyEventPublicPropertiesActionEnum } from "./models/KeyEventPublicPropertiesActionEnum.js";
 export { keyEventPublicPropertiesActionEnum } from "./models/KeyEventPublicPropertiesActionEnum.js";
 export type { KeyPublic } from "./models/KeyPublic.js";
+export type { KeySeen } from "./models/KeySeen.js";
 export type { KeyStatus } from "./models/KeyStatus.js";
 export { keyStatus } from "./models/KeyStatus.js";
 export type { Kind } from "./models/Kind.js";
@@ -10280,6 +10289,7 @@ export type { PasskeyRegisterVerify } from "./models/PasskeyRegisterVerify.js";
 export type { PasskeyRename } from "./models/PasskeyRename.js";
 export type { PasskeySignInVerify } from "./models/PasskeySignInVerify.js";
 export type { PassLevelInput } from "./models/PassLevelInput.js";
+export type { PassLevelSave } from "./models/PassLevelSave.js";
 export type { PassMe } from "./models/PassMe.js";
 export type { PassNumber } from "./models/PassNumber.js";
 export type { PassportStopPublic } from "./models/PassportStopPublic.js";
@@ -10550,6 +10560,8 @@ export { registerObservationReadPropertiesReviewOutcomeAnyOfEnum } from "./model
 export type { RegisterObservationReadPropertiesStateEnum } from "./models/RegisterObservationReadPropertiesStateEnum.js";
 export { registerObservationReadPropertiesStateEnum } from "./models/RegisterObservationReadPropertiesStateEnum.js";
 export type { Release } from "./models/Release.js";
+export type { ReleaseStop } from "./models/ReleaseStop.js";
+export { releaseStop } from "./models/ReleaseStop.js";
 export type { Repair } from "./models/Repair.js";
 export type { Report } from "./models/Report.js";
 export type { ReportCreate } from "./models/ReportCreate.js";
@@ -11044,11 +11056,13 @@ export type { TenancyTemplateLine } from "./models/TenancyTemplateLine.js";
 export type { TenancyTemplatePublic } from "./models/TenancyTemplatePublic.js";
 export type { TenancyTenantInput } from "./models/TenancyTenantInput.js";
 export type { TenancyTenantPublic } from "./models/TenancyTenantPublic.js";
+export type { TenancyTenantUpdate } from "./models/TenancyTenantUpdate.js";
 export type { TenancyUnitInput } from "./models/TenancyUnitInput.js";
 export type { TenancyUnitKind } from "./models/TenancyUnitKind.js";
 export { tenancyUnitKind } from "./models/TenancyUnitKind.js";
 export type { TenancyUnitListing } from "./models/TenancyUnitListing.js";
 export type { TenancyUnitPublic } from "./models/TenancyUnitPublic.js";
+export type { TenancyUnitUpdate } from "./models/TenancyUnitUpdate.js";
 export type { TerminalAttentionOutcome } from "./models/TerminalAttentionOutcome.js";
 export { terminalAttentionOutcome } from "./models/TerminalAttentionOutcome.js";
 export type { TerminalImportErrorPublic } from "./models/TerminalImportErrorPublic.js";
@@ -11282,6 +11296,7 @@ export type { VehicleEventPublic } from "./models/VehicleEventPublic.js";
 export type { VehicleEventPublicPropertiesActionEnum } from "./models/VehicleEventPublicPropertiesActionEnum.js";
 export { vehicleEventPublicPropertiesActionEnum } from "./models/VehicleEventPublicPropertiesActionEnum.js";
 export type { VehiclePublic } from "./models/VehiclePublic.js";
+export type { VehicleSeen } from "./models/VehicleSeen.js";
 export type { VehicleStatus } from "./models/VehicleStatus.js";
 export { vehicleStatus } from "./models/VehicleStatus.js";
 export type { VerificationApproval } from "./models/VerificationApproval.js";
@@ -15185,6 +15200,7 @@ export { budgetCancelSchema } from "./zod/budgetCancelSchema.js";
 export { budgetCurrencySchema } from "./zod/budgetCurrencySchema.js";
 export { budgetDecisionKindSchema } from "./zod/budgetDecisionKindSchema.js";
 export { budgetDecisionPublicSchema } from "./zod/budgetDecisionPublicSchema.js";
+export { budgetDeputyPersonSchema } from "./zod/budgetDeputyPersonSchema.js";
 export { budgetDeputyPublicSchema } from "./zod/budgetDeputyPublicSchema.js";
 export { budgetDeputySetSchema } from "./zod/budgetDeputySetSchema.js";
 export { budgetNoteSchema } from "./zod/budgetNoteSchema.js";
@@ -23686,6 +23702,7 @@ export { keyCreateSchema } from "./zod/keyCreateSchema.js";
 export { keyEventPublicPropertiesActionEnumSchema } from "./zod/keyEventPublicPropertiesActionEnumSchema.js";
 export { keyEventPublicSchema } from "./zod/keyEventPublicSchema.js";
 export { keyPublicSchema } from "./zod/keyPublicSchema.js";
+export { keySeenSchema } from "./zod/keySeenSchema.js";
 export { keyStatusSchema } from "./zod/keyStatusSchema.js";
 export { kindSchema } from "./zod/kindSchema.js";
 export { lateOpeningDetailsSchema } from "./zod/lateOpeningDetailsSchema.js";
@@ -25787,6 +25804,7 @@ export { passkeyRegisterVerifySchema } from "./zod/passkeyRegisterVerifySchema.j
 export { passkeyRenameSchema } from "./zod/passkeyRenameSchema.js";
 export { passkeySignInVerifySchema } from "./zod/passkeySignInVerifySchema.js";
 export { passLevelInputSchema } from "./zod/passLevelInputSchema.js";
+export { passLevelSaveSchema } from "./zod/passLevelSaveSchema.js";
 export { passMeSchema } from "./zod/passMeSchema.js";
 export { passNumberSchema } from "./zod/passNumberSchema.js";
 export { passportStopPublicSchema } from "./zod/passportStopPublicSchema.js";
@@ -26406,6 +26424,7 @@ export { registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema } from ".
 export { registerObservationReadPropertiesStateEnumSchema } from "./zod/registerObservationReadPropertiesStateEnumSchema.js";
 export { registerObservationReadSchema } from "./zod/registerObservationReadSchema.js";
 export { releaseSchema } from "./zod/releaseSchema.js";
+export { releaseStopSchema } from "./zod/releaseStopSchema.js";
 export { repairSchema } from "./zod/repairSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./zod/reportCreatePropertiesSubjectTypeEnumSchema.js";
 export { reportCreateSchema } from "./zod/reportCreateSchema.js";
@@ -27952,6 +27971,14 @@ export {
   storesListLocationsStatus422Schema,
 } from "./zod/storesListLocationsSchema.js";
 export {
+  storesListPossibleBudgetDeputiesErrorSchema,
+  storesListPossibleBudgetDeputiesResponseSchema,
+  storesListPossibleBudgetDeputiesStatus200Schema,
+  storesListPossibleBudgetDeputiesStatus401Schema,
+  storesListPossibleBudgetDeputiesStatus403Schema,
+  storesListPossibleBudgetDeputiesStatus422Schema,
+} from "./zod/storesListPossibleBudgetDeputiesSchema.js";
+export {
   storesListRequisitionsErrorSchema,
   storesListRequisitionsQueryDepartmentIdSchema,
   storesListRequisitionsQueryMineSchema,
@@ -28861,10 +28888,12 @@ export { tenancyTemplateLineSchema } from "./zod/tenancyTemplateLineSchema.js";
 export { tenancyTemplatePublicSchema } from "./zod/tenancyTemplatePublicSchema.js";
 export { tenancyTenantInputSchema } from "./zod/tenancyTenantInputSchema.js";
 export { tenancyTenantPublicSchema } from "./zod/tenancyTenantPublicSchema.js";
+export { tenancyTenantUpdateSchema } from "./zod/tenancyTenantUpdateSchema.js";
 export { tenancyUnitInputSchema } from "./zod/tenancyUnitInputSchema.js";
 export { tenancyUnitKindSchema } from "./zod/tenancyUnitKindSchema.js";
 export { tenancyUnitListingSchema } from "./zod/tenancyUnitListingSchema.js";
 export { tenancyUnitPublicSchema } from "./zod/tenancyUnitPublicSchema.js";
+export { tenancyUnitUpdateSchema } from "./zod/tenancyUnitUpdateSchema.js";
 export { terminalAttentionOutcomeSchema } from "./zod/terminalAttentionOutcomeSchema.js";
 export { terminalImportErrorPublicSchema } from "./zod/terminalImportErrorPublicSchema.js";
 export { terminalImportPublicSchema } from "./zod/terminalImportPublicSchema.js";
@@ -29950,6 +29979,7 @@ export { vehicleCreateSchema } from "./zod/vehicleCreateSchema.js";
 export { vehicleEventPublicPropertiesActionEnumSchema } from "./zod/vehicleEventPublicPropertiesActionEnumSchema.js";
 export { vehicleEventPublicSchema } from "./zod/vehicleEventPublicSchema.js";
 export { vehiclePublicSchema } from "./zod/vehiclePublicSchema.js";
+export { vehicleSeenSchema } from "./zod/vehicleSeenSchema.js";
 export { vehicleStatusSchema } from "./zod/vehicleStatusSchema.js";
 export { verificationApprovalSchema } from "./zod/verificationApprovalSchema.js";
 export { verificationCaseDetailSchema } from "./zod/verificationCaseDetailSchema.js";

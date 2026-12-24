@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import and_, case, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import seen
 from src.auth.models import User
 from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
 from src.organisations import grants
@@ -135,7 +136,7 @@ def event(key: Key, actor: UUID, action: str, note: str | None = None) -> KeyEve
 async def save(
     session: AsyncSession,
     org: OrgContext,
-    body: s.KeyChange,
+    body: s.KeyChange | s.KeyCreate,
     key_id: UUID | None = None,
 ) -> s.KeyPublic:
     if body.vehicle_id:
@@ -150,9 +151,17 @@ async def save(
             raise Conflict(
                 "This key is retired. Use another key, or register a new one."
             )
-        for name, value in body.model_dump(exclude_unset=True).items():
-            if getattr(key, name) != value:
-                setattr(key, name, value)
+        wanted = body.model_dump(exclude_unset=True, exclude={"seen"})
+        now = {name: getattr(key, name) for name in wanted}
+        shown = body.seen.model_dump()
+        if "opens" in wanted and "fleet.key_places.read" not in (
+            await grants.effective_keys(session, membership=org.membership)
+        ):
+            # The page showed that person nothing, and a refusal would tell them so much.
+            shown["opens"] = now["opens"]
+        service.refuse_overtaken(seen.overtaken(now, shown, wanted), "key")
+        for name, value in seen.changes(now, shown, wanted).items():
+            setattr(key, name, value)
         if session.is_modified(key, include_collections=False):
             session.add(event(key, org.user.id, "changed"))
             await session.flush()

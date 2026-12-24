@@ -67,6 +67,12 @@ class TenancyUnitInput(TenancyInput):
     in_use: bool = True
 
 
+class TenancyUnitUpdate(TenancyUnitInput):
+    seen: TenancyUnitInput = Field(
+        description="The unit as the page showed it. 409 when a field you change was changed since."
+    )
+
+
 class TenancyUnitPublic(TenancyUnitInput):
     id: uuid.UUID
 
@@ -92,6 +98,12 @@ class TenancyTenantInput(TenancyInput):
     company_name: str = Field(min_length=1, max_length=200)
     activity: str = Field(min_length=1, max_length=240)
     active: bool = True
+
+
+class TenancyTenantUpdate(TenancyTenantInput):
+    seen: TenancyTenantInput = Field(
+        description="The company as the page showed it. 409 when a field you change was changed since."
+    )
 
 
 class TenancyTenantPublic(TenancyTenantInput):
@@ -130,6 +142,9 @@ class TenancyListing(TenancyPublic):
     unit_code: str
     unit_name: str
     company_name: str
+    insured: bool = Field(
+        description="An insurance document that is not withdrawn covers today"
+    )
 
 
 class TenancyEnd(TenancyInput):

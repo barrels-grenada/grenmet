@@ -25,7 +25,7 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 [Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the last move the page showed (`custody_id` of the key); handing it over at the desk and reporting it lost or found name the move alone (before 2027-01-15 `loan_id`). A vehicle check names the release it was made after (`release_id`, required and null when there is none; a check for an earlier release is kept and does not count), a release names the block it lifts (`block_id`); a stale key step or release is 409.
 
-[Airport tenancies](tenancies-reference.md): saving the conditions of a hand-over check names the `revision` that was read (required since 2027-01-15, 0 before the first save); a stale one is 409. `GET /api/v1/tenancies/org/me` answers what the signed-in person may do.
+[Airport tenancies](tenancies-reference.md): saving the conditions of a hand-over check names the `revision` that was read (required since 2027-01-15, 0 before the first save); a stale one is 409. Updates of units and companies name in `seen` how the record was shown, and `insured` says whether a tenancy is insured today. `GET /api/v1/tenancies/org/me` answers what the signed-in person may do.
 
 ## Scoped HR account administration
 
@@ -3595,6 +3595,11 @@ accounts office receives it. All under `/stores`.
   `waiting_for_other_count` (those that stay with an earlier deputy who can still sign) and
   `waiting_for_nobody_count` (those that nobody can sign until a deputy is named), numbers only;
   the same people are told when the deputy can no longer sign, or can again.
+- `PUT /stores/budget-deputy` also names `replaces`, the deputy that was shown (null for
+  none); 409 when it is somebody else by then. `GET /stores/budget-deputy/people` (same
+  key) lists who can be named: name and department of the active employees with the right
+  to read as deputy, without the caller. A second approval of the same step by the same
+  person is 409 with "This was saved already".
 - `GET /stores/access` also answers `can_read_budget_requests`,
   `can_write_budget_requests`, `budget_steps_held`, `is_budget_deputy`,
   `can_receive_budget_requests`, `can_manage_budget_deputy` and `department_name` (additive).

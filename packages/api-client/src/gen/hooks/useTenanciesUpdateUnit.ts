@@ -12,12 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { tenanciesUpdateUnit } from "../clients/tenanciesUpdateUnit.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { TenancyUnitInput } from "../models/TenancyUnitInput.js";
 import type { TenancyUnitPublic } from "../models/TenancyUnitPublic.js";
+import type { TenancyUnitUpdate } from "../models/TenancyUnitUpdate.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type TenanciesUpdateUnitOptions = {
-  body: TenancyUnitInput;
+  body: TenancyUnitUpdate;
   path: {
     unit_id: string;
   };
@@ -67,7 +67,7 @@ export function tenanciesUpdateUnitMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/tenancies/org/units/{unit_id}`
- * @description Replace the details of the airport space.
+ * @description Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.
  * @summary Update a unit
  */
 export function useTenanciesUpdateUnit<TContext>(

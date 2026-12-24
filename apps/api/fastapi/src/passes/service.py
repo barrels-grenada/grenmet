@@ -64,13 +64,24 @@ async def levels(session: AsyncSession, org_id: str) -> list[schemas.PassLevelIn
 
 
 async def save_level(
-    session: AsyncSession, org_id: str, payload: schemas.PassLevelInput
+    session: AsyncSession, org_id: str, payload: schemas.PassLevelSave
 ) -> PassLevel:
     row = await session.scalar(
         select(PassLevel)
         .where(PassLevel.organisation_id == org_id, PassLevel.code == payload.code)
         .with_for_update()
     )
+    # Read after the lock, so that this is what the last save left.
+    now = next(
+        (one for one in await levels(session, org_id) if one.code == payload.code), None
+    )
+    if now != payload.replaces:
+        raise PassConflict(
+            "There is a level with this code already. Change that one"
+            if payload.replaces is None
+            else "Somebody else changed this level meanwhile. Nothing was saved. "
+            "Open the page again to see it as it is now"
+        )
     if row is None:
         row = PassLevel(organisation_id=org_id, code=payload.code)
         session.add(row)
@@ -295,8 +306,9 @@ async def submit(
             raise NotFoundError()
         move_pass(row, PassStatus.SUBMITTED)
         row.reason = None
+    previous = None
     if payload.previous_id is not None:
-        await _previous(
+        previous = await _previous(
             session,
             org.organisation_id,
             org.user.id,
@@ -314,6 +326,8 @@ async def submit(
     )
     if level is None:
         raise AppValidationError("Choose an available access level")
+    if payload.action == PassAction.RENEWAL and previous is not None:
+        _refuse_early_renewal(previous, level.max_months)
     in_force = await conditions(session, org.organisation_id)
     if in_force is None:
         raise PassConflict("The conditions for a pass are not published yet")
@@ -351,6 +365,26 @@ async def post_alert(session: AsyncSession, row: AccessPass) -> None:
 def _months_after(day: date, months: int) -> date:
     year, month = divmod(day.year * 12 + day.month - 1 + months, 12)
     return date(year, month + 1, min(day.day, monthrange(year, month + 1)[1]))
+
+
+def _day(day: date) -> str:
+    return f"{day:%-d %B %Y}"
+
+
+def _refuse_early_renewal(present: AccessPass, months: int) -> None:
+    """A renewal starts after the present pass, and ends within the longest time from today."""
+    if present.status != PassStatus.ISSUED or present.valid_to is None:
+        return
+    end = present.valid_to
+    if _months_after(local_today(), months) > end:
+        return
+    first = _months_after(end, -months)
+    while _months_after(first, months) <= end:
+        first += timedelta(days=1)
+    raise PassConflict(
+        f"Your present pass runs until {_day(end)}, as long as a pass of this level "
+        f"can run now. You can ask for the renewal from {_day(first)}"
+    )
 
 
 async def _require_member(session: AsyncSession, row: AccessPass) -> None:
@@ -404,6 +438,18 @@ async def approve(
         raise AppValidationError(
             f"The last day must be within {level.max_months} months from today"
         )
+    if row.action == PassAction.RENEWAL and not payload.allow_second:
+        assert row.previous_id is not None
+        present = await get_pass(session, org.organisation_id, row.previous_id)
+        if (
+            present.status == PassStatus.ISSUED
+            and present.valid_to is not None
+            and payload.last_day <= present.valid_to
+        ):
+            raise AppValidationError(
+                f"The present pass runs until {_day(present.valid_to)}. "
+                "Choose a later last day for the renewal"
+            )
     row.valid_to = payload.last_day
     row.second_allowed = payload.allow_second
     row.reason = None

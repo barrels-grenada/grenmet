@@ -109,7 +109,7 @@ async def list_levels(*, session: SessionDep, org: deps.ListLevels) -> Any:
     responses=WRITE_ERRORS,
 )
 async def save_level(
-    *, session: SessionDep, org: deps.SaveLevel, payload: schemas.PassLevelInput
+    *, session: SessionDep, org: deps.SaveLevel, payload: schemas.PassLevelSave
 ) -> Any:
     row = await service.save_level(session, org.organisation_id, payload)
     await session.commit()

@@ -13,10 +13,11 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { passesSaveLevel } from "../clients/passesSaveLevel.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { PassLevelInput } from "../models/PassLevelInput.js";
+import type { PassLevelSave } from "../models/PassLevelSave.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type PassesSaveLevelOptions = {
-  body: PassLevelInput;
+  body: PassLevelSave;
   path?: never;
   query?: never;
   headers?: {

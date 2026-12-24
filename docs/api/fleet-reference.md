@@ -130,8 +130,12 @@ checks stay in history.
 Use `PATCH /vehicles/{vehicle_id}` to change `name`, `home_place`, `registration`,
 `asset_code` or the three dates. The first two must have a value when supplied.
 Use null to clear the others. The number and kind stay fixed. The `history`
-subroute records one `changed` event without values for detail edits, plus
-old and new values for each changed date, blocks, releases and retirement.
+subroute records one event for each changed detail or date, with its field and the old
+and new value, plus blocks, releases and retirement.
+An update of a vehicle or a key names in `seen` what the page showed of every field it
+changes. When one of them has another value by then the answer is 409, names the field
+and nothing is saved; other fields may have changed. For a caller who may not read what
+a key opens, `opens` is replaced without this comparison.
 
 Under `/vehicles/{vehicle_id}`, read `check-list` and post to `checks` with
 `list_version`, `release_id` and one answer per point. Send the point's `key` and an
@@ -151,6 +155,8 @@ A fault opens one defect per vehicle and point until repaired. Post a manual
 report to `defects` with `safety` and `note`. Safety faults block immediately,
 even on a late check. If the same point already has an open minor defect,
 the safety finding upgrades it in place. The first block reason stands.
+`GET /vehicles/{vehicle_id}` of a blocked vehicle answers `release_stop` to somebody who
+may release: `open_fault`, `unfinished_order`, `own_repair` or null.
 Post to `block` or
 `retire` with a reason. Send the current `block_id` with `release`. It identifies
 the first blocking event and stays the same through further faults. A stale ID

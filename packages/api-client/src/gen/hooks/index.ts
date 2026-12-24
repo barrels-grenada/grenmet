@@ -6265,6 +6265,12 @@ export {
   storesListLocationsQueryOptions,
   useStoresListLocations,
 } from "./useStoresListLocations.js";
+export type { StoresListPossibleBudgetDeputiesQueryKey } from "./useStoresListPossibleBudgetDeputies.js";
+export {
+  storesListPossibleBudgetDeputiesQueryKey,
+  storesListPossibleBudgetDeputiesQueryOptions,
+  useStoresListPossibleBudgetDeputies,
+} from "./useStoresListPossibleBudgetDeputies.js";
 export type { StoresListRequisitionsQueryKey } from "./useStoresListRequisitions.js";
 export {
   storesListRequisitionsQueryKey,

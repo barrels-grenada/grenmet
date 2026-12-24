@@ -21,6 +21,7 @@ from .models import BudgetRequestStatus, RequisitionStatus, StoreItem, StoreLoca
 from .schemas import (
     BudgetApprove,
     BudgetCancel,
+    BudgetDeputyPerson,
     BudgetDeputyPublic,
     BudgetDeputySet,
     BudgetNote,
@@ -811,6 +812,20 @@ async def get_budget_deputy(*, session: SessionDep, ctx: StoresContext) -> Any:
     return await budget.get_deputy(session, ctx)
 
 
+@router.get(
+    "/budget-deputy/people",
+    operation_id="storesListPossibleBudgetDeputies",
+    response_model=list[BudgetDeputyPerson],
+    summary="Who can be named as budget deputy",
+    description="Active employees of the organisation who hold a role that opens budget requests, without the caller: nobody names themselves. Name and department only. Requires stores.budget_deputy.manage for the whole organisation.",
+    responses=AUTHENTICATED,
+)
+async def list_possible_budget_deputies(
+    *, session: SessionDep, ctx: StoresContext
+) -> Any:
+    return await budget.list_possible_deputies(session, ctx)
+
+
 @router.put(
     "/budget-deputy",
     operation_id="storesSetBudgetDeputy",
@@ -822,6 +837,6 @@ async def get_budget_deputy(*, session: SessionDep, ctx: StoresContext) -> Any:
 async def set_budget_deputy(
     *, session: SessionDep, ctx: StoresContext, payload: BudgetDeputySet
 ) -> Any:
-    deputy = await budget.set_deputy(session, ctx, payload.user_id)
+    deputy = await budget.set_deputy(session, ctx, payload.user_id, payload.replaces)
     await session.commit()
     return deputy

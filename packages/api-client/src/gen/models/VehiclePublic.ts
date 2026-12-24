@@ -6,6 +6,7 @@
 import type { Drive } from "./Drive.js";
 import type { DriveReason } from "./DriveReason.js";
 import type { Kind } from "./Kind.js";
+import type { ReleaseStop } from "./ReleaseStop.js";
 import type { Result } from "./Result.js";
 import type { VehicleStatus } from "./VehicleStatus.js";
 
@@ -41,4 +42,8 @@ export type VehiclePublic = {
   checked_by_name?: string | null;
   checked_at: string | null;
   result: Result | null;
+  /**
+   * @description What stops this person from releasing the vehicle now. Filled when one blocked vehicle is read by somebody who may release.
+   */
+  release_stop?: ReleaseStop | null;
 };

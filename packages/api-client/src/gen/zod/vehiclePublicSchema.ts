@@ -7,6 +7,7 @@ import * as z from "zod";
 import { driveReasonSchema } from "./driveReasonSchema.js";
 import { driveSchema } from "./driveSchema.js";
 import { kindSchema } from "./kindSchema.js";
+import { releaseStopSchema } from "./releaseStopSchema.js";
 import { resultSchema } from "./resultSchema.js";
 import { vehicleStatusSchema } from "./vehicleStatusSchema.js";
 
@@ -92,4 +93,8 @@ export const vehiclePublicSchema = z.object({
    */
   checked_at: z.union([z.iso.datetime(), z.null().nullable()]),
   result: z.union([resultSchema, z.null().nullable()]),
+  /**
+   * What stops this person from releasing the vehicle now. Filled when one blocked vehicle is read by somebody who may release.
+   */
+  release_stop: z.union([releaseStopSchema, z.null().nullable()]).optional(),
 });

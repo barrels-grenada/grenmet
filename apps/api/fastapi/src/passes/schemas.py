@@ -35,6 +35,12 @@ class PassLevelInput(BaseModel):
     max_months: int = Field(default=DEFAULT_MAX_MONTHS, ge=1, le=120)
 
 
+class PassLevelSave(PassLevelInput):
+    replaces: PassLevelInput | None = Field(
+        description="The level as the page showed it; null for a new one. 409 when it is different now."
+    )
+
+
 class PassConditionsInput(BaseModel):
     text: Annotated[
         str,

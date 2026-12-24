@@ -281,3 +281,19 @@ async def test_a_late_found_does_not_end_a_newer_loss(w: World) -> None:
     await w.call(path + "/found", phone(), code=422)
     await w.call(path + "/found", await w.loan(path))
     assert (await w.call(path))["status"] == "in"
+
+
+async def test_a_key_changed_by_somebody_else_meanwhile(w: World) -> None:
+    path = await w.key()
+    opened = {"note": None, "opens": KEY["opens"]}
+    await w.call(path, {"note": "Spare", "seen": opened}, method="PATCH")
+    late = await w.call(
+        path, {"note": "Mine", "seen": opened}, method="PATCH", code=409
+    )
+    assert "changed the note" in late["detail"]
+    await w.call(path, {"opens": "Gate 2", "seen": opened}, method="PATCH")
+    # Whoever may not read what it opens replaces it, whatever stands there.
+    blind = {"opens": "Gate 3", "seen": {"opens": None}}
+    await w.call(path, blind, method="PATCH")
+    key = await w.db.get_one(Key, uuid.UUID(path.split("/")[-1]))
+    assert (key.note, key.opens) == ("Spare", "Gate 3")

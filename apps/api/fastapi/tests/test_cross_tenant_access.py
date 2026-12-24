@@ -2534,7 +2534,12 @@ CASES: list[Case] = [
     Case("POST", "/passes/org/cards/{pass_id}/return", pass_issued),
     Case("POST", "/passes/org/visitors/{visitor_id}/return", visitor_out),
     Case("GET", "/fleet/org/keys/{key_id}", fleet_key),
-    Case("PATCH", "/fleet/org/keys/{key_id}", fleet_key, {"note": "Update"}),
+    Case(
+        "PATCH",
+        "/fleet/org/keys/{key_id}",
+        fleet_key,
+        {"note": "Update", "seen": {"note": None}},
+    ),
     Case("GET", "/fleet/org/keys/{key_id}/history", fleet_key),
     Case(
         "POST",
@@ -2567,7 +2572,7 @@ CASES: list[Case] = [
         "PATCH",
         "/fleet/org/vehicles/{vehicle_id}",
         fleet_vehicle,
-        {"licence_until": "2027-01-12"},
+        {"licence_until": "2027-01-12", "seen": {"licence_until": None}},
     ),
     Case("GET", "/fleet/org/vehicles/{vehicle_id}/history", fleet_vehicle),
     Case("GET", "/fleet/org/vehicles/{vehicle_id}/check-list", fleet_vehicle),

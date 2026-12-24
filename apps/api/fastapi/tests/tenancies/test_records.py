@@ -20,6 +20,7 @@ from src.notifications.models import Notification
 from src.organisations import service as organisations
 from src.organisations.models import MembershipRole
 from src.tenancies import reminders
+from src.tenancies.models import Tenancy, TenancyDocument
 from src.tenancies.register import DOMAIN as TENANCIES
 from src.tenancies.register import KEY_HANDED_OUT, KEY_TAKEN_BACK
 from src.utils.timezones import local_today
@@ -512,3 +513,52 @@ async def test_the_same_new_record_sent_twice_is_one_record(
         assert other.status_code == 409
         fresh = await async_client.post(API + path, headers=h, json=body)
         assert fresh.json()["id"] != first.json()["id"]
+
+
+async def test_two_people_change_a_unit_and_a_company_at_once(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    h = await world(db_async)
+    for path, body, field, other in (
+        ("/units", UNIT, "place", "name"),
+        ("/tenants", TENANT, "activity", "company_name"),
+    ):
+        row = f"{path}/{(await post(async_client, h, path, body))['id']}"
+        await put(async_client, h, row, {**body, field: "First", "seen": body})
+        late = await async_client.put(
+            API + row, headers=h, json={**body, field: "Second", "seen": body}
+        )
+        assert late.status_code == 409
+        assert "Nothing was saved" in late.json()["detail"]
+        # Another field goes in, and what the first person wrote stays.
+        saved = await put(async_client, h, row, {**body, other: "New", "seen": body})
+        assert (saved[field], saved[other]) == ("First", "New")
+
+
+async def test_the_list_says_whether_a_tenancy_is_insured(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    h = await world(db_async)
+    lease_id = await active(async_client, h)
+
+    async def insured() -> bool:
+        listed = (await async_client.get(API + "/leases", headers=h)).json()["data"]
+        one = (await async_client.get(f"{API}/leases/{lease_id}", headers=h)).json()
+        assert [one["insured"]] == [row["insured"] for row in listed]
+        return bool(one["insured"])
+
+    assert await insured() is False
+    lease = await db_async.get_one(Tenancy, uuid.UUID(lease_id))
+    document = TenancyDocument(
+        organisation_id=lease.organisation_id,
+        tenancy_id=lease.id,
+        file_id=uuid.uuid4(),
+        kind="insurance",
+        expiry_date=local_today(),
+    )
+    db_async.add(document)
+    await db_async.commit()
+    assert await insured() is True
+    document.expiry_date = local_today() - timedelta(days=1)
+    await db_async.commit()
+    assert await insured() is False

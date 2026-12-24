@@ -159,6 +159,41 @@ async def read_key_held(
     )
 
 
+async def possible_deputies(
+    session: AsyncSession, organisation_id: str
+) -> set[uuid.UUID]:
+    """Everybody who works here and holds a role that opens budget requests, the same
+    conditions as ``deputy_can_sign``. Superusers without the role are not offered."""
+    opening = (
+        select(RolePermissionLink.role_id)
+        .join(Permission, Permission.id == RolePermissionLink.permission_id)
+        .where(func.lower(Permission.key).in_(_OPENS))
+    )
+    held = await session.execute(
+        select(UserRoleAssignment.user_id, UserRoleAssignment.role_id)
+        .join(User, User.id == UserRoleAssignment.user_id)
+        .join(EmploymentRecord, EmploymentRecord.user_id == User.id)
+        .where(
+            UserRoleAssignment.role_id.in_(opening),
+            UserRoleAssignment.organisation_id == organisation_id,
+            User.is_active.is_(True),
+            EmploymentRecord.organisation_id == organisation_id,
+            EmploymentRecord.status == EmploymentStatus.ACTIVE,
+        )
+    )
+    candidates = set(held.tuples().all())
+    if not candidates:
+        return set()
+    return {
+        grant.user_id
+        for grant in await active_assignments_of(
+            session=session, user_ids=list({user_id for user_id, _ in candidates})
+        )
+        if grant.organisation_id == organisation_id
+        and (grant.user_id, grant.role_id) in candidates
+    }
+
+
 async def deputy_can_sign(
     session: AsyncSession, organisation_id: str, deputy_id: uuid.UUID
 ) -> bool:

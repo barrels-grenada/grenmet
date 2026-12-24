@@ -42,6 +42,7 @@ from .models import (
 from .schemas import (
     BudgetCancel,
     BudgetDecisionPublic,
+    BudgetDeputyPerson,
     BudgetDeputyPublic,
     BudgetRequestCreate,
     BudgetRequestFields,
@@ -236,6 +237,38 @@ async def get_deputy(session: AsyncSession, ctx: Context) -> BudgetDeputyPublic:
     )
 
 
+async def list_possible_deputies(
+    session: AsyncSession, ctx: Context
+) -> list[BudgetDeputyPerson]:
+    """Who the caller may name: never themselves."""
+    if not await access.holds_wide(session, ctx, access.BUDGET_DEPUTY_MANAGE):
+        raise StoresPermissionError("Insufficient permission")
+    found = await budget_signers.possible_deputies(session, ctx.organisation_id)
+    found.discard(ctx.user.id)
+    names = await _names(session, found)
+    departments = dict(
+        (
+            await session.execute(
+                select(EmploymentRecord.user_id, Department.name)
+                .join(Department, Department.id == EmploymentRecord.department_id)
+                .where(
+                    EmploymentRecord.user_id.in_(found),
+                    EmploymentRecord.organisation_id == ctx.organisation_id,
+                )
+            )
+        )
+        .tuples()
+        .all()
+    )
+    people = [
+        BudgetDeputyPerson(
+            user_id=one, name=names.get(one), department_name=departments.get(one)
+        )
+        for one in found
+    ]
+    return sorted(people, key=lambda one: ((one.name or "").lower(), str(one.user_id)))
+
+
 async def _hand_over_waiting(
     session: AsyncSession,
     organisation_id: str,
@@ -285,8 +318,14 @@ async def _hand_over_waiting(
     return sum(1 for req in waiting if req.deputy_user_id == deputy_id)
 
 
+OTHER_DEPUTY = (
+    "Somebody else named a deputy meanwhile. Nothing was saved. "
+    "Open the page again to see who it is."
+)
+
+
 async def set_deputy(
-    session: AsyncSession, ctx: Context, user_id: uuid.UUID
+    session: AsyncSession, ctx: Context, user_id: uuid.UUID, replaces: uuid.UUID | None
 ) -> BudgetDeputyPublic:
     if not await access.holds_wide(session, ctx, access.BUDGET_DEPUTY_MANAGE):
         raise StoresPermissionError("Insufficient permission")
@@ -312,28 +351,29 @@ async def set_deputy(
             "they cannot open the requests they are asked to sign"
         )
     audit_service.set_actor(session, ctx.user.id)
-    # Two administrators naming the first deputy at once both find no row: the one
-    # that loses the insert (a savepoint, so the audit row of the insert is kept)
-    # falls through to the locked update, and answers 200 like the other.
-    try:
-        async with session.begin_nested():
-            session.add(
-                BudgetDeputy(
-                    organisation_id=ctx.organisation_id,
-                    user_id=user_id,
-                    named_by_user_id=ctx.user.id,
-                )
-            )
-    except IntegrityError:
-        pass
     deputy = await session.scalar(
         select(BudgetDeputy)
         .where(BudgetDeputy.organisation_id == ctx.organisation_id)
         .with_for_update()
         .execution_options(populate_existing=True)
     )
+    now = deputy.user_id if deputy else None
+    if now != replaces:
+        raise StoresStateError(
+            "This was saved already: this person is the deputy."
+            if deputy and now == user_id and deputy.named_by_user_id == ctx.user.id
+            else OTHER_DEPUTY
+        )
     if deputy is None:
-        raise StoresStateError("The deputy could not be named; try again")
+        deputy = BudgetDeputy(organisation_id=ctx.organisation_id, user_id=user_id)
+        # Two administrators naming the first deputy at once both find no row. The
+        # savepoint keeps the audit row of the insert.
+        try:
+            async with session.begin_nested():
+                deputy.named_by_user_id = ctx.user.id
+                session.add(deputy)
+        except IntegrityError as exc:
+            raise StoresStateError(OTHER_DEPUTY) from exc
     # Naming the same person again is how somebody else takes over a deputy the
     # asker named: it always records who named and when, hands over, and tells.
     deputy.user_id = user_id
@@ -500,6 +540,25 @@ async def _plan_submit(
             "to name another deputy, then submit again."
         )
     return SubmitPlan(frozenset(not_needed), by_deputy)
+
+
+async def _decided_at(
+    session: AsyncSession,
+    req: BudgetRequest,
+    user_id: uuid.UUID,
+    seen: tuple[BudgetStep, int],
+) -> bool:
+    """The same decision came in twice, for example from a second press."""
+    step, round_ = seen
+    found = await session.scalar(
+        select(BudgetRequestDecision.id).where(
+            BudgetRequestDecision.request_id == req.id,
+            BudgetRequestDecision.decided_by_user_id == user_id,
+            BudgetRequestDecision.step == step,
+            BudgetRequestDecision.round == round_,
+        )
+    )
+    return found is not None
 
 
 async def _decided_in_round(
@@ -754,6 +813,11 @@ async def _check_decider(
     if rule is None:
         raise StoresStateError("This budget request is not waiting for a decision")
     if seen != (rule.step, req.round):
+        if await _decided_at(session, req, ctx.user.id, seen):
+            raise StoresStateError(
+                "This was saved already: your decision on this step is recorded. "
+                "Open the request to see where it is now."
+            )
         raise StoresStateError(
             "This budget request has moved on since you opened it: reload it and "
             "decide again on the step it waits at now"

@@ -45,7 +45,8 @@ can use `GET /levels`, `GET /conditions` and `GET /me` (`levels.read`, or `appli
 The initial level codes are `restricted` (whole restricted area),
 `ramp-terminal` (ramp and terminal), `ramp-operator` (vehicle operator on
 the ramp), `terminal` (terminal building) and `landside`. PUT a code, label,
-enabled flag and `max_months` (default 24) to add or override an organisation choice. The application
+enabled flag and `max_months` (default 24) to add or override an organisation choice, with
+the level that was read in `replaces` (null for a new one; 409 when it is different now). The application
 keeps the label selected at submission. Disabling a level blocks new selections.
 
 The manager publishes the conditions a holder agrees to. Each text is a new version and
@@ -62,7 +63,9 @@ Submit `applicant_name`, `company`, `phone`, `level_code`, `action`,
 and acceptance time. Actions are `new`, `renewal`, `replacement`,
 `change_details` and `other` (requires `note`). Renewal, replacement
 and change of details require `previous_id` belonging to the same account and
-organisation.
+organisation. A renewal starts after the present pass. When that pass already runs as long
+as the level allows from today, the renewal is 409 with the first day on which it is
+possible; an approval with a last day that is not after the present one is 422.
 
 | From | Allowed next states |
 | --- | --- |

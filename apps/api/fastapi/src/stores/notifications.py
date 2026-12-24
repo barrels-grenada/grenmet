@@ -406,6 +406,10 @@ async def delivered(
     )
 
 
+#: Where the deputy is named, below the budget pages of Ops.
+DEPUTY_PAGE = "/deputy"
+
+
 async def _budget_link(
     session: AsyncSession, organisation_id: str, page: str = ""
 ) -> str | None:
@@ -434,12 +438,12 @@ async def _notify_budget(
     since: datetime | None = None,
     dedupe: str | None = None,
     extra: dict[str, str] | None = None,
-    link: bool = True,
+    page: str | None = "",
 ) -> int:
     """Number, department and who asked: never an amount or a note. ``since`` makes the
     notice one for each time something happened, not one for each round. The
-    link opens the request in the Ops app; ``link=False`` is for people who may not
-    read it."""
+    link opens the request in the Ops app, or the budget ``page`` given for people who
+    may not read it (``None``: no page helps them)."""
     # Read now, as in ``_notify``: ``budget._read_request`` has waited for a deletion.
     names = await shown_names.names_of(session, [req.requester_user_id])
     department = await session.get(Department, req.department_id)
@@ -454,9 +458,9 @@ async def _notify_budget(
             "department": department.name if department else req.department_id,
             **(extra or {}),
         },
-        link_path=await _budget_link(session, req.organisation_id, f"/{req.id}")
-        if link
-        else None,
+        link_path=None
+        if page is None
+        else await _budget_link(session, req.organisation_id, page or f"/{req.id}"),
         entity_type=BUDGET_ENTITY,
         entity_id=str(req.id),
         department_id=req.department_id,
@@ -568,7 +572,7 @@ async def budget_needs_deputy(
         recipients_only=False,
         actor_id=req.requester_user_id,
         since=since,
-        link=False,
+        page=DEPUTY_PAGE,
     )
 
 
@@ -598,7 +602,7 @@ async def budget_needs_role(
         actor_id=NOBODY,
         tell_requester=True,
         dedupe=f"{req.organisation_id}:{role}:{reach}:{since:%Y-%m-%d}",
-        link=False,
+        page=None,
         extra={
             "role": role,
             "reach": "for the whole organisation"
@@ -649,6 +653,7 @@ async def budget_deputy_changed(
             else "Name another deputy. If this person still works here, giving them the role "
             "again helps too.",
         },
+        link_path=await _budget_link(session, organisation_id, DEPUTY_PAGE),
         entity_type="stores_budget_deputy",
         entity_id=organisation_id,
         dedupe_key=f"{BUDGET_DEPUTY_CHANGED}:{organisation_id}:{changed_at.isoformat()}",

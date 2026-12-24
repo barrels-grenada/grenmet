@@ -10,6 +10,8 @@ export interface CardMark {
   expired?: boolean;
   /** A Cancel message that matches no ended warning on the board. */
   loneCancel?: boolean;
+  /** Published, but no part of it is in effect now: when the next part starts. */
+  startsAt?: string;
 }
 
 export interface BoardSection {

@@ -72,6 +72,11 @@ function AlertCard({
           Expires {grenadaTime(info?.expires)}
         </span>
       </div>
+      {mark?.startsAt ? (
+        <p className="text-body-sm font-semibold">
+          Not in effect now. Starts {grenadaTime(mark.startsAt)}
+        </p>
+      ) : null}
       {mark?.expired ? (
         <p className="text-destructive text-body-sm font-semibold">
           Expired, not published

@@ -9,6 +9,7 @@ import {
   WARNING_LEVEL_LABEL,
 } from "@barrelsgd/gms/warning-levels";
 import {
+  hasStarted,
   hasEnded as partHasEnded,
   partLevel,
   partToTell,
@@ -188,16 +189,33 @@ export interface InForce {
   readonly size: number;
 }
 
-/** The In effect stage. It says so when not every warning in force was loaded. */
-function inEffect(loaded: InForce, empty: string) {
+/** When the next part starts, of a warning with no part in effect; else undefined. */
+function nextStart(alert: CapAlertPublic, now: Date): string | undefined {
+  const left = (alert.info ?? []).filter((part) => !partHasEnded(part, now));
+  if (left.some((part) => hasStarted(part, now))) return undefined;
+  return left
+    .flatMap((part) => part.effective ?? [])
+    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+}
+
+/**
+ * The In effect stage. It says so when not every warning in force was loaded, and
+ * marks a published warning that is still to start.
+ */
+function inEffect(loaded: InForce, empty: string, now: number) {
   const alerts = loaded.data.filter((alert) => alert.msg_type !== "Cancel");
+  const marks: Record<string, CardMark> = {};
+  for (const alert of alerts) {
+    const startsAt = nextStart(alert, new Date(now));
+    if (startsAt) marks[alert.id] = { startsAt };
+  }
   const cut = loaded.count > loaded.data.length;
   // A full page may hide more, also from an API that ignores exclude_cancel.
   const full = loaded.data.length >= loaded.size;
   return {
     alerts,
     empty: cut || full ? "Not every published alert could be loaded." : empty,
-    marks: {},
+    marks,
     note: cut
       ? `Showing ${alerts.length} of ${loaded.count} published alerts in force.`
       : undefined,
@@ -233,7 +251,8 @@ export function boardSections(
     } else if (stage.reads[0] === "PUBLISHED") {
       shown = inEffect(
         inForce ?? { count: 0, data: first, size: Number.POSITIVE_INFINITY },
-        stage.empty
+        stage.empty,
+        now
       );
     } else {
       // One that waits for its review keeps its card, however many are newer.

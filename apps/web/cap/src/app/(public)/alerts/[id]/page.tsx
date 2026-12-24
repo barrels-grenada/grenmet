@@ -293,6 +293,9 @@ function OtherAreas({
             <p className="text-body-sm">
               {part.areas.length > 0 ? part.areas.join("; ") : "Not specified"}
               {part.effective ? ` · from ${formatWhen(part.effective)}` : ""}
+              {part.expectedFrom
+                ? ` · expected from ${formatWhen(part.expectedFrom)}`
+                : ""}
               {part.expires ? ` · until ${formatWhen(part.expires)}` : ""}
             </p>
             <p className="text-body whitespace-pre-line">{part.description}</p>

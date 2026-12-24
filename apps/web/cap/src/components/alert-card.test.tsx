@@ -70,6 +70,21 @@ function view(
 }
 
 describe("AlertCard", () => {
+  it("names the time the weather is expected from, when it is not the start", () => {
+    const times = {
+      effective: "2026-10-18T12:00:00Z",
+      onset: "2026-10-18T17:00:00Z",
+    };
+    const { rerender } = render(<AlertCard now={NOW} view={view({}, times)} />);
+    expect(screen.getByText("Expected from").nextSibling).toHaveTextContent(
+      "Sun 18 Oct, 13:00"
+    );
+
+    const same = { ...times, onset: times.effective };
+    rerender(<AlertCard now={NOW} view={view({}, same)} />);
+    expect(screen.queryByText("Expected from")).not.toBeInTheDocument();
+  });
+
   it("draws the event term icon in the strip when icons are on", () => {
     const { container } = render(
       <AlertCard icons={ICONS} now={NOW} view={view()} />
@@ -97,6 +112,7 @@ describe("AlertCard", () => {
     const other = {
       description: "Strong wind",
       effective: null,
+      expectedFrom: null,
       expires: null,
       headline: "High wind warning",
       id: "other",

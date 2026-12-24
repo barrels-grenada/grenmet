@@ -51,10 +51,22 @@ function board(
   ];
 }
 
+const STARTS_AT = "2026-12-24T19:00:00Z";
+const NOT_YET = /Not in effect now. Starts/u;
 const SHOW_ALL = /Show every stage/u;
 const SEARCH = /Search headline or identifier/u;
 
 describe("AlertBoardFilter", () => {
+  it("says on the card that a published warning is still to start", () => {
+    const sections = board().map((section) =>
+      section.state === "PUBLISHED"
+        ? { ...section, marks: { [LIVE.id]: { startsAt: STARTS_AT } } }
+        : section
+    );
+    render(<AlertBoardFilter sections={sections} />);
+    expect(screen.getByText(NOT_YET)).toHaveTextContent("15:00");
+  });
+
   it("shows a Cancel message that waits for review under Review pending", () => {
     const warning = deskAlert({
       id: "cccccccc-2222-4333-8444-555555555555",

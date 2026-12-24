@@ -20,4 +20,8 @@ export type CaseStatusChange = {
    */
   no_risk?: boolean;
   reason?: string | null;
+  /**
+   * @description The newest assessment of either kind the page showed; null expects none. 409 when there is another by now. Omit to skip the check.
+   */
+  expected_latest_id?: string | null;
 };

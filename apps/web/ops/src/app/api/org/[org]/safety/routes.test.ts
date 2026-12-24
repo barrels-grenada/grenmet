@@ -699,6 +699,41 @@ describe("a decision about a report that changed", () => {
     }
   });
 
+  it("closes on the rating the page showed and keeps the note when there is another", async () => {
+    issue = anIssue({
+      risk_assessments: [
+        aRisk({ id: "car_1", kind: "initial" }),
+        aRisk({ id: "car_2", kind: "residual" }),
+      ],
+      status: "monitoring",
+    });
+    const body = { reason: "Repaired", seen: seenPrint(issue, "stage") };
+    answer = () =>
+      Response.json(
+        { detail: "This record has changed. Read it again before saving." },
+        { status: 409 }
+      );
+    const response = await send("close", body, true);
+    expect(response.status).toBe(409);
+    expect((await response.json()).message).toContain("Somebody else changed");
+    const page = await send("close", body);
+    expect(await page.text()).toContain("Repaired");
+    expect(writes).toHaveLength(2);
+    expect(writes[0]?.body).toMatchObject({
+      expected_latest_id: "car_2",
+      status: "closed",
+    });
+    issue = {
+      ...issue,
+      risk_assessments: [
+        ...issue.risk_assessments,
+        aRisk({ id: "car_3", kind: "residual" }),
+      ],
+    };
+    expect((await send("close", body, true)).status).toBe(409);
+    expect(writes).toHaveLength(2);
+  });
+
   const before = () =>
     anIssue({
       description: "A loose sign",

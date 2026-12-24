@@ -63,6 +63,7 @@ from .schemas import (
     CaseRiskFilter,
     CaseRiskGridUpdate,
     CaseSeen,
+    CaseStatusChange,
     CaseUpdate,
     CaseVersion,
     ContributingFactorCreate,
@@ -125,9 +126,11 @@ def _rate(grid: risk.Grid, payload: CaseRiskAssessmentCreate) -> tuple[str, str,
 
 
 async def _check_latest(
-    session: AsyncSession, case: Case, payload: CaseRiskAssessmentCreate
+    session: AsyncSession,
+    case: Case,
+    payload: CaseRiskAssessmentCreate | CaseStatusChange,
 ) -> None:
-    """Call after locking the case: the person rated against what the page showed."""
+    """Call after locking the case: the person decided on what the page showed."""
     if "expected_latest_id" not in payload.model_fields_set:
         return
     latest = await session.scalar(
@@ -713,7 +716,7 @@ async def change_status(
     target: CaseStatus,
     no_risk: bool,
     reason: str | None,
-    version: CaseVersion | None = None,
+    version: CaseStatusChange | None = None,
 ) -> Case:
     case = await get_case(
         session,
@@ -723,6 +726,8 @@ async def change_status(
         lock=True,
     )
     _check_version(case.updated_at, version)
+    if version is not None:
+        await _check_latest(session, case, version)
     cleaned = (reason or "").strip() or None
     closing = target is CaseStatus.CLOSED
     reopening = case.status == CaseStatus.CLOSED.value

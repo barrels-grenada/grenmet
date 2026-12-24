@@ -4444,7 +4444,8 @@ is no longer checked by any route, bundles still hold it).
   actions first, then the highest risk now (not rated comes before acceptable), then
   the oldest, as one order over all pages. `open_only=true` leaves closed cases out and
   `risk` (`intolerable`, `tolerable`, `acceptable`, `none`) keeps one level.
-- Stages: `POST /cases/{case_id}/status` (`status`, `no_risk`, `reason`): reported,
+- Stages: `POST /cases/{case_id}/status` (`status`, `no_risk`, `reason`, optional
+  `expected_latest_id` as for a rating below): reported,
   assessing, investigating, actions, monitoring, closed. Closing and reopening need
   `safety.cases.close`. Closing is 409 unless every action is verified and the latest residual
   risk is acceptable, or tolerable and accepted, and no initial assessment above

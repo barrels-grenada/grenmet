@@ -686,7 +686,9 @@ async def update_case(
         "and reopening need the close key. A case closes only when every "
         "corrective action is verified and its latest residual risk is acceptable, "
         "or tolerable and accepted; an intolerable risk blocks closing. `no_risk` "
-        "with a `reason` closes a report in which no hazard was found."
+        "with a `reason` closes a report in which no hazard was found. "
+        "`expected_latest_id` refuses (409) when another assessment is the newest "
+        "by now."
     ),
     operation_id="casesChangeCaseStatus",
     responses=WRITE_ERRORS,

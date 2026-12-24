@@ -8,6 +8,12 @@ description: "Use when a change to an app screen or an API route is built and be
 **Does not apply** when the diff is only docs, only tests or only generated
 files. Say so and stop.
 
+## Limits
+
+Local addresses only, never staging or production. Submit, send, issue or
+publish only on the stack that `scripts/verification/e2e-api.sh` starts, because
+it refuses real email. On any other running stack, only read.
+
 ## Steps
 
 1. **Find the app and port** in `docs/ports.md`. Ask what already answers:

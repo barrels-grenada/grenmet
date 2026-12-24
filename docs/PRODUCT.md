@@ -12,7 +12,7 @@ precedent.
 
 - **Warnings and safety come first, never hidden, decorated or animated away.**
   So that a person in danger sees the warning before anything else.
-- **The public weather site needs no account; everything else needs a Barrels account.**
+- **Reading public information needs no account; doing something needs a Barrels account.**
   So that nobody has to sign up to be safe, and every other action has an owner.
 - **Nobody types what the system can work out, and the forecaster may always change it; the worked-out and the issued value are both kept.**
   So that typing errors fall, judgement stays with the person and every change can be traced.
@@ -20,7 +20,7 @@ precedent.
   So that hands find the same control in the same place during an event.
 - **Phone first, fast on a weak connection, and work done without signal is kept.**
   So that the app works where the work happens.
-- **Everyone starts with no access and gets it one permission at a time, from their organisation's own super user.**
+- **Everyone starts with no access and gets only what their job needs, from their own organisation's administrator.**
   So that each person can do their job and no more, decided by those who know them.
 - **One observation, entered once, feeds everything.**
   So that two screens never disagree about the same reading.

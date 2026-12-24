@@ -1,5 +1,6 @@
 """Read-only queries behind the public CAP feeds and warnings."""
 
+import re
 from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
@@ -13,8 +14,11 @@ from src.cap.exceptions import (
 )
 from src.cap.leading import (
     SEVERITY_ORDER,
+    has_ended,
+    has_started,
     is_all_clear,
     part_in_effect,
+    part_to_tell,
 )
 from src.cap.levels import read_level
 from src.cap.mapping import (
@@ -35,14 +39,36 @@ from src.cap.models import (
 from src.cap.schemas import (
     CapAlertListPublic,
     CapAlertPublic,
+    CapInfoPublic,
+    PublicWarning,
+    PublicWarningGroup,
+    PublicWarningLater,
     PublicWarnings,
 )
 from src.cap.transitions import ENDED_STATES, EVER_PUBLISHED_STATES
 from src.utils.datetime import utc_now
 
+#: The newest warnings in force the public lists give.
+ACTIVE_LIMIT = 100
 
-async def public_latest_active(*, session: AsyncSession) -> CapAlertListPublic:
-    now = utc_now()
+#: The database's own clock when it reads, as ``sent`` is stored: naive UTC.
+AT_THE_READ = sa.func.timezone("UTC", sa.func.statement_timestamp())
+
+
+async def public_latest_active(
+    *,
+    session: AsyncSession,
+    now: datetime | None = None,
+    limit: int = ACTIVE_LIMIT,
+    sent_by: sa.ColumnElement[datetime] | None = None,
+) -> CapAlertListPublic:
+    """The warnings that are not over at ``now`` and were sent by then.
+
+    ``sent_by`` judges the sending by the later of ``now`` and another clock. A caller
+    whose ``now`` is older than the read gives :data:`AT_THE_READ`: a message replaced
+    in between has ended already, so its replacement must count.
+    """
+    now = now or utc_now()
     active_info = (
         select(CapInfo.id)
         .where(
@@ -58,11 +84,12 @@ async def public_latest_active(*, session: AsyncSession) -> CapAlertListPublic:
             CapAlert.scope == CapScope.PUBLIC,
             CapAlert.status == CapStatus.ACTUAL,
             CapAlert.msg_type.in_({CapMessageType.ALERT, CapMessageType.UPDATE}),
-            CapAlert.sent <= now,
+            CapAlert.sent
+            <= (now if sent_by is None else sa.func.greatest(sa.literal(now), sent_by)),
             active_info,
         )
         .order_by(CapAlert.sent.desc())
-        .limit(100)
+        .limit(limit)
         .options(*_alert_selectinload_options())
     )
     active = [
@@ -270,6 +297,8 @@ PUBLIC_HAZARD_GROUPS = (
 )
 
 
+OTHER_GROUP = "Other warnings"
+
 # The warnings feed shows labelled Test and Exercise messages by contract;
 # Draft and System messages never appear on any public feed.
 WARNINGS_FEED_STATUSES = frozenset(
@@ -277,20 +306,43 @@ WARNINGS_FEED_STATUSES = frozenset(
 )
 
 
+def _display(alert: CapAlertPublic, info: CapInfoPublic) -> tuple[str, PublicWarning]:
+    """What the lists show of one part, and the name of its hazard group."""
+    product, colour = read_level(info.parameters)
+    warning = PublicWarning(
+        identifier=alert.identifier,
+        event=info.event,
+        headline=info.headline,
+        areas=[area.area_desc for area in info.areas],
+        expires=info.expires,
+        severity=info.severity,
+        status=alert.status,
+        product=product.value if product else None,
+        colour=colour.value if colour else None,
+    )
+    words = re.sub(r"[\s\u2010-\u2013-]+", " ", info.event.strip())
+    group = next(
+        (
+            name
+            for name, pattern in PUBLIC_HAZARD_GROUPS
+            if re.search(pattern, words, re.IGNORECASE)
+        ),
+        OTHER_GROUP,
+    )
+    return group, warning
+
+
 def select_public_warnings(
     alerts: list[CapAlertPublic], now: datetime
 ) -> PublicWarnings:
-    import re
-
-    from src.cap.schemas import PublicWarning, PublicWarningGroup
-
     if now.tzinfo is None:
         raise ValueError("An aware selection clock is required")
     instant = _as_naive(now)
-    groups = [
-        PublicWarningGroup(name=name, alerts=[]) for name, _ in PUBLIC_HAZARD_GROUPS
-    ]
-    other = PublicWarningGroup(name="Other warnings", alerts=[])
+    groups = {
+        name: PublicWarningGroup(name=name, alerts=[])
+        for name in (*(name for name, _ in PUBLIC_HAZARD_GROUPS), OTHER_GROUP)
+    }
+    later: list[PublicWarningLater] = []
     for alert in alerts:
         if (
             alert.scope != CapScope.PUBLIC
@@ -300,46 +352,49 @@ def select_public_warnings(
             or _as_naive(alert.sent) > instant
         ):
             continue
-        info = part_in_effect(alert.info, instant)
-        # An All Clear comes last, so then no part that warns is in effect.
-        if info is None or is_all_clear(info):
-            continue
-        product, colour = read_level(info.parameters)
-        warning = PublicWarning(
-            identifier=alert.identifier,
-            event=info.event,
-            headline=info.headline,
-            areas=[area.area_desc for area in info.areas],
-            expires=info.expires,
-            severity=info.severity,
-            status=alert.status,
-            product=product.value if product else None,
-            colour=colour.value if colour else None,
-        )
-        words = re.sub(r"[\s\u2010-\u2013-]+", " ", info.event.strip())
-        group = next(
-            (
-                groups[index]
-                for index, (_, pattern) in enumerate(PUBLIC_HAZARD_GROUPS)
-                if re.search(pattern, words, re.IGNORECASE)
-            ),
-            other,
-        )
-        group.alerts.append(warning)
-    if other.alerts:
-        groups.append(other)
-    for group in groups:
+        current = part_in_effect(alert.info, instant)
+        to_come = [
+            (_as_naive(info.effective), info)
+            for info in alert.info
+            if info.effective
+            and not has_started(info, instant)
+            and not has_ended(info, instant)
+            and not is_all_clear(info)
+        ]
+        # An All Clear comes last, so then there is no part that warns.
+        if current and not is_all_clear(current):
+            name, warning = _display(alert, current)
+            groups[name].alerts.append(warning)
+        # The first to start, the most severe only between equal starts: a reader who
+        # hears of tonight only is not ready for the part that starts in an hour.
+        first = min((start for start, _ in to_come), default=None)
+        coming = part_to_tell([i for start, i in to_come if start == first], instant)
+        if coming and coming.effective:
+            name, warning = _display(alert, coming)
+            later.append(
+                PublicWarningLater(
+                    **warning.model_dump(), group=name, starts=coming.effective
+                )
+            )
+    shown = [
+        group for name, group in groups.items() if name != OTHER_GROUP or group.alerts
+    ]
+    for group in shown:
         group.alerts.sort(
             key=lambda item: (SEVERITY_ORDER[item.severity], item.identifier)
         )
+    later.sort(
+        key=lambda item: (item.starts, SEVERITY_ORDER[item.severity], item.identifier)
+    )
     return PublicWarnings(
         as_of=now,
-        groups=groups,
+        groups=shown,
         activeCount=sum(
             alert.status == CapStatus.ACTUAL
-            for group in groups
+            for group in shown
             for alert in group.alerts
         ),
+        later=later,
     )
 
 
@@ -348,14 +403,13 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
     clock = datetime.now(UTC)
     now = clock.replace(tzinfo=None)
     # Published alerts are never moved to EXPIRED by time, so every alert ever
-    # published stays PUBLISHED. Filter to those with an information block in
-    # effect now in SQL; loading the rest (with their areas) made this slow.
+    # published stays PUBLISHED. Filter to those with an information block that
+    # is not over in SQL; loading the rest (with their areas) made this slow.
     # select_public_warnings still applies the same rules and is the authority.
-    in_effect = (
+    not_over = (
         select(CapInfo.id)
         .where(
             CapInfo.alert_id == CapAlert.id,
-            sa.or_(CapInfo.effective.is_(None), CapInfo.effective <= now),
             sa.or_(CapInfo.expires.is_(None), CapInfo.expires > now),
         )
         .exists()
@@ -368,7 +422,7 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
             CapAlert.status.in_(WARNINGS_FEED_STATUSES),
             CapAlert.msg_type.in_({CapMessageType.ALERT, CapMessageType.UPDATE}),
             CapAlert.sent <= now,
-            in_effect,
+            not_over,
         )
         .options(*_alert_selectinload_options())
     )

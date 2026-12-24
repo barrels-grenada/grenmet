@@ -54,9 +54,9 @@ def next_window(now: datetime) -> dict[str, datetime]:
     """The next routine TAF still to be issued: its validity and issue time.
 
     It is the first window whose issue time (two hours before the start) is not
-    before ``now``.
+    before ``now``. A time without a zone is UTC, wherever the computer stands.
     """
-    now = now.astimezone(UTC)
+    now = now.astimezone(UTC) if now.tzinfo else now.replace(tzinfo=UTC)
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     for offset in range(3):
         for hour in START_HOURS:

@@ -23,6 +23,8 @@ from src.auth.modern_schemas import EmailRequest
 from src.database import async_session_factory
 from tests.factories import make_user
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 
 def _open_limit(prefix: str) -> LoginLockout:
     return LoginLockout(

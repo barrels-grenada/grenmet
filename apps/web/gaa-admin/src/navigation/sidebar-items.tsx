@@ -42,13 +42,20 @@ export type NavGroup = AdminNavGroup;
 
 // Group order is deliberate: daily coordination and HR (the actively built
 // surface) sit ungrouped up top, then "Products" (every forecaster-facing
-// product and composer), then "Services" (Climate & Data), then station
+// product and composer), then "Services" (quality pages, documentation), then station
 // "Operations".
 const allSidebarItems: AdminNavGroup[] = [
   {
     id: "group-1",
     items: [
       { id: "home", title: "Home", url: "/", icon: <House /> },
+      {
+        // Daily staff things only; the full HR parent item below stays hidden.
+        id: "human-resources",
+        title: "Human Resources",
+        url: "/hr",
+        icon: <Contact />,
+      },
       {
         id: "calendar",
         title: "Calendar",
@@ -103,15 +110,6 @@ const allSidebarItems: AdminNavGroup[] = [
           },
         ],
       },
-      { id: "staff", title: "Staff", url: "/users", icon: <Users /> },
-      {
-        // Organisation, workflow and permission-set panels (the roles page moved to
-        // the admin console, #2274, so this is the portal's only way in).
-        id: "organisation-settings",
-        title: "Organisation settings",
-        url: "/roles",
-        icon: <SlidersHorizontal />,
-      },
     ],
   },
   {
@@ -136,28 +134,19 @@ const allSidebarItems: AdminNavGroup[] = [
         icon: <CloudSun />,
       },
       {
-        id: "climate-bulletin",
-        title: "Climate Bulletin",
-        url: "/wxproducts/climate",
-        icon: <CalendarDays />,
-      },
-      {
-        id: "taf-metar",
-        title: "TAF/Metar Composer",
-        url: "/wxproducts/aviation",
+        // One entry for both: the plain-text composer is linked from this page,
+        // and stays usable while the structured desk is off.
+        id: "taf",
+        title: "TAF",
+        url: "/wxproducts/taf",
         icon: <Plane />,
+        activePrefixes: ["/wxproducts/aviation"],
       },
       {
         id: "aviation-warnings",
         title: "Aviation warnings",
         url: "/wxproducts/warnings",
         icon: <AlertTriangle />,
-      },
-      {
-        id: "aviation-taf-desk",
-        title: "TAF desk",
-        url: "/wxproducts/taf",
-        icon: <FileText />,
       },
       {
         id: "bulletin-marine",
@@ -171,18 +160,18 @@ const allSidebarItems: AdminNavGroup[] = [
         url: "/wxproducts/nhc",
         icon: <Tornado />,
       },
-    ],
-  },
-  {
-    id: "group-3",
-    label: "Services",
-    items: [
       {
         id: "climate-data",
         title: "Climate & Data",
         url: "/climate",
         icon: <Thermometer />,
       },
+    ],
+  },
+  {
+    id: "group-3",
+    label: "Services",
+    items: [
       {
         id: "quality-metrics",
         title: "Quality metrics",
@@ -200,6 +189,14 @@ const allSidebarItems: AdminNavGroup[] = [
         title: "Value-check limits",
         url: "/quality-limits",
         icon: <SlidersHorizontal />,
+      },
+      {
+        // Its own layout and way back, so it opens beside the work (owner, 23 Dec).
+        id: "docs",
+        title: "Documentation",
+        url: "/docs",
+        icon: <Library />,
+        newTab: true,
       },
     ],
   },
@@ -227,7 +224,12 @@ const allSidebarItems: AdminNavGroup[] = [
         title: "Janitor",
         icon: <SprayCan />,
         subItems: [
-          { id: "janitor-overview", title: "Overview", url: "/janitor" },
+          { id: "janitor-overview", title: "Today", url: "/janitor" },
+          {
+            id: "janitor-problems",
+            title: "Problems",
+            url: "/janitor/problems",
+          },
           { id: "janitor-areas", title: "Areas", url: "/janitor/areas" },
           { id: "janitor-shifts", title: "Shifts", url: "/janitor/shifts" },
           { id: "janitor-staff", title: "Staff", url: "/janitor/staff" },
@@ -270,12 +272,6 @@ const allSidebarItems: AdminNavGroup[] = [
         url: "/resources",
         icon: <BookOpen />,
       },
-      {
-        id: "docs",
-        title: "Documentation",
-        url: "/docs",
-        icon: <Library />,
-      },
     ],
   },
 ];
@@ -283,17 +279,16 @@ const allSidebarItems: AdminNavGroup[] = [
 /**
  * Items hidden from the sidebar (and the search dialog, which reads it) while
  * the owner's focus is GMS-only (15 Dec 2026). The entries above stay as they
- * are; delete an id from this list to bring its item back.
+ * are; delete an id from this list to bring its item back for everybody.
+ * `sidebarFor` brings Janitor back for the people who work with it (#2893).
  */
 export const HIDDEN_SIDEBAR_ITEM_IDS: ReadonlySet<string> = new Set([
-  "calendar",
   "hr",
   "bus",
   "janitor",
   "stores",
   "it-tickets",
   "resources",
-  "docs",
 ]);
 
 /** Drops hidden items, and any group left with no items. */
@@ -306,14 +301,62 @@ export function visibleSidebarGroups(
 
 export const sidebarItems: NavGroup[] = visibleSidebarGroups(allSidebarItems);
 
+/** Hidden modules that the signed-in person has rights in. */
+export interface MenuRights {
+  readonly janitor: boolean;
+  readonly janitorProblems: boolean;
+}
+
+export const NO_MENU_RIGHTS: MenuRights = {
+  janitor: false,
+  janitorProblems: false,
+};
+
+/** One person's sidebar: Janitor comes back for who has the janitor rights. */
+export function sidebarFor(rights: MenuRights): NavGroup[] {
+  if (!rights.janitor) return sidebarItems;
+  const hidden = new Set(HIDDEN_SIDEBAR_ITEM_IDS);
+  hidden.delete("janitor");
+  if (!rights.janitorProblems) hidden.add("janitor-problems");
+  return visibleSidebarGroups(allSidebarItems, hidden);
+}
+
 export { allSidebarItems };
 
 /**
- * Reachable pages that are deliberately not in the sidebar: configuration and
- * exports, launched from the HR dashboard. They stay findable in the search
- * palette, so leaving the nav does not mean leaving the product.
+ * Reachable pages that are deliberately not in the sidebar, each launched from
+ * a page that is. They stay findable in the search palette, so leaving the nav
+ * does not mean leaving the product.
  */
 export const offNavSearchEntries: readonly AdminSearchEntry[] = [
+  {
+    group: "Administration",
+    icon: <SlidersHorizontal />,
+    id: "organisation-settings",
+    label: "Organisation settings",
+    url: "/roles",
+  },
+  {
+    group: "Administration",
+    icon: <Users />,
+    id: "staff",
+    label: "Staff accounts",
+    url: "/users",
+  },
+  {
+    group: "Products",
+    icon: <CalendarDays />,
+    id: "climate-bulletin",
+    label: "Climate Bulletin",
+    url: "/wxproducts/climate",
+  },
+  {
+    group: "Products",
+    icon: <Plane />,
+    id: "taf-metar",
+    label: "TAF / METAR Composer",
+    url: "/wxproducts/aviation",
+  },
   {
     group: "Human Resources",
     icon: <LayoutGrid />,

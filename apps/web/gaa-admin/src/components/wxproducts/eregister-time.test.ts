@@ -1,7 +1,18 @@
 import { expect, it } from "vitest";
+import table from "../../../../../../packages/gms/src/awkward-moments.cases.json" with {
+  type: "json",
+};
 import { observationTime } from "./eregister-time";
 
 const now = new Date("2026-10-12T21:30:00Z");
+
+// The same table as apps/api/fastapi/tests/test_eregister_awkward_moments.py, so the
+// form and the register agree on what an hour typed at such a moment means.
+it.each(table.cases)("$name", ({ now: clock, day, hour, observedAt }) => {
+  expect(observationTime(day, hour, new Date(clock))).toEqual(
+    new Date(observedAt)
+  );
+});
 
 it("uses the keyed day and hour in the current UTC month", () => {
   expect(observationTime("10", "06", now).toISOString()).toBe(
@@ -48,10 +59,24 @@ it.each([
   ["2027-01-01T13:00:00Z", "31", "12", "2026-12-31T12"],
   ["2027-01-03T08:00:00Z", "31", "23", "2026-12-31T23"],
   ["2027-03-03T08:00:00Z", "28", "23", "2027-02-28T23"],
+  // A day that this month lacks is of the month before, not the first of the next.
+  ["2027-02-28T20:00:00Z", "29", "06", "2027-01-29T06"],
+  ["2027-02-28T23:50:00Z", "31", "00", "2027-01-31T00"],
+  ["2027-04-30T20:00:00Z", "31", "06", "2027-03-31T06"],
 ])("at %s takes %s %s for %s", (clock, day, hour, expected) => {
   expect(observationTime(day, hour, new Date(clock)).toISOString()).toBe(
     `${expected}:00:00.000Z`
   );
+});
+
+// The register compares the day typed with the date and refuses another one.
+it.each([
+  ["2027-03-01T08:00:00Z", "29", "06"],
+  ["2027-03-01T08:00:00Z", "31", "06"],
+  ["2026-10-12T21:30:00Z", "32", "06"],
+])("at %s has no date for day %s", (clock, day, hour) => {
+  const date = observationTime(day, hour, new Date(clock));
+  expect(date.getUTCDate()).not.toBe(Number(day));
 });
 
 it("falls back to the current UTC hour when day or hour is blank", () => {

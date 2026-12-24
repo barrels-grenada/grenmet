@@ -195,8 +195,8 @@ class ByteStore(FakeStore):
         super().__init__()
         self.blobs: dict[str, bytes] = {}
 
-    def get_object(self, key: str) -> bytes:
-        return self.blobs[key]
+    def get_object(self, key: str) -> bytes | None:
+        return self.blobs.get(key)
 
     def put_object(
         self, key: str, data: bytes, *, content_type: str | None = None

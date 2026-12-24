@@ -18,15 +18,17 @@ import { EmployeeDocuments } from "@/components/hr/documents/employee-documents"
 import { SignatureSettings } from "@/components/hr/signatures/signature-settings";
 import { PageTabsList } from "@/components/layout/page-tabs";
 import { NotificationPreferences } from "@/components/notifications/notification-preferences";
+import { BarrelsAccountCard } from "@/components/user-profile/BarrelsAccountCard";
 import { EmployeeDetailsCard } from "@/components/user-profile/EmployeeDetailsCard";
 import UserAddressCard from "@/components/user-profile/UserAddressCard";
 import UserInfoCard from "@/components/user-profile/UserInfoCard";
-import UserMetaCard from "@/components/user-profile/UserMetaCard";
 
 export default function UserProfileContent({
-  initialTab = "overview",
+  accountHref,
+  initialTab = "employment",
 }: {
-  initialTab?: "overview" | "signature" | "notifications";
+  accountHref?: string;
+  initialTab?: "employment" | "signature" | "notifications";
 }) {
   const queryClient = useQueryClient();
   const profileQuery = useHrGetHrProfileMe();
@@ -68,21 +70,20 @@ export default function UserProfileContent({
   return (
     <Tabs className="gap-4" defaultValue={initialTab}>
       <PageTabsList>
-        <TabsTrigger value="overview">Overview</TabsTrigger>
-        <TabsTrigger value="personal">Personal</TabsTrigger>
         <TabsTrigger value="employment">Employment</TabsTrigger>
+        <TabsTrigger value="personal">Personal</TabsTrigger>
         <TabsTrigger value="documents">Documents</TabsTrigger>
         <TabsTrigger value="signature">Signature</TabsTrigger>
-        <TabsTrigger value="notifications">Notifications</TabsTrigger>
+        <TabsTrigger value="notifications">Work notifications</TabsTrigger>
         <TabsTrigger value="history">History</TabsTrigger>
       </PageTabsList>
 
-      <TabsContent value="overview">
-        <UserMetaCard profile={profileQuery.data} />
-      </TabsContent>
-
       <TabsContent value="personal">
         <div className="flex flex-col gap-6">
+          <BarrelsAccountCard
+            accountHref={accountHref}
+            identity={profileQuery.data.identity}
+          />
           <UserInfoCard
             isSaving={updateProfileMutation.isPending}
             onSave={handleSave}
@@ -117,7 +118,10 @@ export default function UserProfileContent({
       </TabsContent>
 
       <TabsContent value="history">
-        <div className="border-border rounded-xl border p-6">
+        <div className="border-border space-y-4 rounded-xl border p-6">
+          <p className="text-muted-foreground text-sm">
+            Filled in automatically when your record changes.
+          </p>
           <RecordHistory
             entityId={profileQuery.data.id}
             entityType="employee"

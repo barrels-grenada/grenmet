@@ -9,4 +9,5 @@ export type VisitStart = {
    */
   qrToken: string;
   idempotencyKey?: string | null;
+  scannedAt?: string | null;
 };

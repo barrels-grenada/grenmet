@@ -75,6 +75,17 @@ export interface Person {
   readonly id: string;
 }
 
+/**
+ * What a sign-out did. "somebody-else": the person it named is not the one signed in.
+ * "not-checked": no answer to who that is. "ended": their session was over already.
+ * Only "signed-out" ended a session.
+ */
+export type SignOutResult =
+  | "ended"
+  | "not-checked"
+  | "signed-out"
+  | "somebody-else";
+
 interface AccessToken {
   readonly expiresAt: number;
   readonly token: string;
@@ -97,6 +108,9 @@ export class JanitorSession {
   private readonly storage: SessionStorageLike | null;
   private readonly now: () => number;
   private readonly listeners = new Set<(reason: EndReason) => void>();
+  private readonly replaced = new Set<
+    (person: Person, before: Person) => void
+  >();
   private token: string | null;
   private access: AccessToken | null = null;
   private signedIn: Person | null = null;
@@ -107,6 +121,14 @@ export class JanitorSession {
   private refreshMayBeLost = false;
   /** Bumped on sign-out, so a refresh that finishes afterwards is discarded. */
   private epoch = 0;
+  /** The stored token when this window last knew whose session it is. */
+  private known: string | null;
+  /**
+   * True once this window's session is over. Whatever its screens still do then
+   * fails, also when somebody else's token is stored later: only a sign-in that
+   * finishes here opens it again.
+   */
+  private over = false;
 
   constructor(options: {
     readonly origin: string;
@@ -117,6 +139,7 @@ export class JanitorSession {
     this.storage = options.storage;
     this.now = options.now ?? Date.now;
     this.token = this.readStoredToken();
+    this.known = this.token;
     this.persisted = this.token !== null;
   }
 
@@ -143,7 +166,10 @@ export class JanitorSession {
     ) => void;
   }): () => void {
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== null && event.key !== SESSION_STORAGE_KEY) {
+      if (
+        this.over ||
+        (event.key !== null && event.key !== SESSION_STORAGE_KEY)
+      ) {
         return;
       }
       const stored = this.readStoredToken();
@@ -151,7 +177,7 @@ export class JanitorSession {
         return;
       }
       if (stored === null) {
-        this.end(this.epoch);
+        this.end(this.epoch, null);
         return;
       }
       this.token = stored;
@@ -195,9 +221,22 @@ export class JanitorSession {
     };
   }
 
+  /**
+   * Called when a renewal answers for somebody else: they signed in in another
+   * window of this phone, and both windows now hold their session.
+   */
+  onReplaced(listener: (person: Person, before: Person) => void): () => void {
+    this.replaced.add(listener);
+    return () => {
+      this.replaced.delete(listener);
+    };
+  }
+
   /** Stores a sign-in: the session token in localStorage, the rest in memory. */
   adopt(login: SessionLoginResponse): void {
     this.token = login.session_token;
+    this.known = login.session_token;
+    this.over = false;
     this.access = {
       token: login.access_token,
       expiresAt: Date.parse(login.access_token_expires_at),
@@ -209,12 +248,53 @@ export class JanitorSession {
     };
     this.refreshMayBeLost = false;
     try {
-      this.storage?.removeItem(FRESH_SIGN_IN_KEY);
       this.storage?.setItem(SESSION_STORAGE_KEY, login.session_token);
       this.persisted = this.storage !== null;
     } catch (error) {
       // The session still works in memory; only a reload would lose it.
       reportError(error, "janitor-storage");
+    }
+  }
+
+  /**
+   * Stores a sign-in this window just finished. Another session, often another
+   * person's, may still be on this phone: it is replaced under the refresh lock, so
+   * a renewal in another window cannot write it back, and then revoked on the
+   * server, which also refuses its access tokens from then on.
+   */
+  async takeOver(login: SessionLoginResponse): Promise<void> {
+    const before = await withRefreshLock(() => {
+      const stored = this.readStoredToken();
+      // A call of the last person still under way must not try again as this one.
+      this.epoch += 1;
+      this.adopt(login);
+      this.askFresh(false);
+      return Promise.resolve(stored);
+    });
+    if (before === null || before === login.session_token) {
+      return;
+    }
+    this.prepare();
+    try {
+      await requestLogout(before);
+    } catch (error) {
+      // As on sign-out: the phone no longer holds it, whatever the server said.
+      reportError(error, "janitor-sign-out");
+    }
+  }
+
+  /**
+   * Ends a sign-in on the server that this phone will not keep. That person may
+   * still be signed in at auth.barrels.gd in this browser, so the next sign-in here
+   * asks for a fresh credential: nobody can enter as them with one tap.
+   */
+  async discard(login: SessionLoginResponse): Promise<void> {
+    this.askFresh(true);
+    this.prepare();
+    try {
+      await requestLogout(login.session_token);
+    } catch (error) {
+      reportError(error, "janitor-sign-out");
     }
   }
 
@@ -233,10 +313,13 @@ export class JanitorSession {
    */
   async call<T>(run: () => Promise<T>): Promise<T> {
     this.prepare();
-    await this.renewIfNeeded();
-    // The call belongs to the person signed in now; a retry must not run for
-    // whoever signs in while it is pending.
+    // The call belongs to the person signed in now; neither it nor its retry may
+    // run for whoever signs in while it waits.
     const epoch = this.epoch;
+    await this.renewIfNeeded();
+    if (epoch !== this.epoch) {
+      throw sessionEnded();
+    }
     const used = this.access?.token ?? null;
     try {
       return await run();
@@ -244,42 +327,118 @@ export class JanitorSession {
       if (!isUnauthorised(error)) {
         throw error;
       }
-      await this.refresh(used);
-      if (epoch !== this.epoch) {
-        throw sessionEnded();
-      }
-      this.prepare();
       try {
-        return await run();
+        return await this.again(run, epoch, used);
       } catch (retryError) {
-        if (isUnauthorised(retryError)) {
-          this.end(epoch);
+        if (!isUnauthorised(retryError)) {
+          throw retryError;
+        }
+        const stored = this.readStoredToken();
+        if (stored === null || stored === this.known) {
+          this.end(epoch, this.known);
           throw sessionEnded();
         }
-        throw retryError;
+      }
+      // Another sign-in on this phone ended that access token. Renewing says whose it
+      // is: the same person goes on, and for somebody else the screen names them.
+      try {
+        return await this.again(run, epoch, this.access?.token ?? null);
+      } catch (lastError) {
+        if (isUnauthorised(lastError)) {
+          this.end(epoch, this.known);
+          throw sessionEnded();
+        }
+        throw lastError;
       }
     }
   }
 
-  /** Signs out: revokes the session on the server, then clears this tab even if that fails. */
-  async signOut(): Promise<void> {
-    this.prepare();
-    const token = this.token;
-    this.epoch += 1;
-    try {
-      if (token !== null) {
-        await requestLogout(token);
-      }
-    } catch (error) {
-      reportError(error, "janitor-sign-out");
-    } finally {
-      this.clear();
-      try {
-        this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
-      } catch (error) {
-        reportError(error, "janitor-storage");
-      }
+  /** Runs a refused call once more after a renewal, for the same person only. */
+  private async again<T>(
+    run: () => Promise<T>,
+    epoch: number,
+    used: string | null
+  ): Promise<T> {
+    await this.refresh(used);
+    if (epoch !== this.epoch) {
+      throw sessionEnded();
     }
+    this.prepare();
+    return await run();
+  }
+
+  /**
+   * Signs out the person the screen names (their id, or null when it could not say
+   * who), and only them. Another window may have signed somebody else in since: then
+   * nobody is signed out and nothing is deleted. `sure` runs once that is settled and
+   * before the session ends: the place to delete what the screen counted.
+   *
+   * It runs inside the refresh lock and revokes the token read from storage under
+   * that lock, so a refresh in another instance finishes first and its new token is
+   * the one revoked, not the old one it replaced (#3780).
+   */
+  async signOut(
+    named: string | null,
+    sure: () => void = () => undefined
+  ): Promise<SignOutResult> {
+    this.prepare();
+    return await withRefreshLock(async () => {
+      const result = await this.whoLeaves(named);
+      if (result !== "signed-out") {
+        return result;
+      }
+      sure();
+      this.epoch += 1;
+      const token = this.readStoredToken() ?? this.token;
+      // Out of storage first: a refresh in another instance that was waiting for the
+      // lock then finds it empty and ends, and one that answers later is revoked (it
+      // only adopts a token that is still stored).
+      this.removeStoredToken();
+      this.askFresh(true);
+      try {
+        if (token !== null) {
+          await requestLogout(token);
+        }
+      } catch (error) {
+        reportError(error, "janitor-sign-out");
+      }
+      this.clear(null);
+      return result;
+    });
+  }
+
+  /** Whether the stored session is still that of the person a sign-out names. */
+  private async whoLeaves(named: string | null): Promise<SignOutResult> {
+    if (this.over) {
+      return "ended";
+    }
+    const stored = this.readStoredToken();
+    if (stored !== null && stored !== this.known) {
+      // Another window replaced the token: only the server can say whose it is.
+      const epoch = this.epoch;
+      this.token = stored;
+      this.persisted = true;
+      let login: SessionLoginResponse;
+      try {
+        login = await requestRefresh(stored);
+      } catch (error) {
+        if (isRefusedSession(error)) {
+          this.end(epoch, stored);
+          return "ended";
+        }
+        if (isLostAnswer(error)) {
+          this.refreshMayBeLost = true;
+        }
+        return "not-checked";
+      }
+      if (this.overtaken(epoch, stored, login)) {
+        return await this.whoLeaves(named); // Asks about what is stored now.
+      }
+      this.settle(login);
+    }
+    return (this.signedIn?.id ?? null) === named
+      ? "signed-out"
+      : "somebody-else";
   }
 
   private async renewIfNeeded(): Promise<void> {
@@ -294,6 +453,9 @@ export class JanitorSession {
    * one is already in place, no second refresh runs.
    */
   refresh(stale: string | null): Promise<void> {
+    if (this.over) {
+      return Promise.reject(sessionEnded());
+    }
     if (this.pending) {
       return this.pending;
     }
@@ -318,6 +480,9 @@ export class JanitorSession {
   }
 
   private async renewWithLatestToken(): Promise<void> {
+    if (this.over) {
+      throw sessionEnded(); // It ended while this waited for the lock.
+    }
     const epoch = this.epoch;
     const stored = this.readStoredToken();
     if (stored !== null) {
@@ -325,7 +490,7 @@ export class JanitorSession {
     } else if (this.persisted) {
       // The stored token was removed: another instance signed out (or was
       // refused). Do not bring a signed-out session back from memory.
-      this.end(epoch);
+      this.end(epoch, null);
       throw sessionEnded();
     }
     const sessionToken = this.token;
@@ -337,7 +502,7 @@ export class JanitorSession {
       login = await requestRefresh(sessionToken);
     } catch (error) {
       if (isRefusedSession(error)) {
-        this.end(epoch);
+        this.end(epoch, sessionToken);
         throw sessionEnded();
       }
       // The answer may have been lost after the server revoked the old token.
@@ -346,31 +511,61 @@ export class JanitorSession {
       }
       throw error;
     }
-    if (epoch !== this.epoch) {
-      // Signed out while this request was in flight: revoke what it issued.
-      void requestLogout(login.session_token).catch((error: unknown) =>
-        reportError(error, "janitor-sign-out")
-      );
+    if (this.overtaken(epoch, sessionToken, login)) {
       throw sessionEnded();
     }
-    this.adopt(login);
+    this.settle(login);
   }
 
-  /** The server refused the session: clear this tab and tell the screen. */
-  private end(epoch: number): void {
+  /**
+   * Whether somebody signed out or in while a refresh of `refreshed` was in flight
+   * (#3780), here or in another window. Its answer is then revoked rather than
+   * written over what is stored now. Web Locks prevent most of it, where they exist.
+   */
+  private overtaken(
+    epoch: number,
+    refreshed: string,
+    login: SessionLoginResponse
+  ): boolean {
+    const now = this.readStoredToken();
+    const replaced = (this.persisted || now !== null) && now !== refreshed;
+    if (epoch === this.epoch && !replaced) {
+      return false;
+    }
+    revokeIssued(login.session_token);
+    if (now === null) {
+      this.end(epoch, null);
+    }
+    return true;
+  }
+
+  /** Keeps a renewed session, and tells the screens when it is somebody else's now. */
+  private settle(login: SessionLoginResponse): void {
+    const before = this.signedIn;
+    this.adopt(login);
+    if (before !== null && this.signedIn && this.signedIn.id !== before.id) {
+      // Calls of the first person still under way must not go on as this one.
+      this.epoch += 1;
+      for (const listener of this.replaced) {
+        listener(this.signedIn, before);
+      }
+    }
+  }
+
+  /**
+   * The session is over: clear this tab and tell the screen. `refused` is the token
+   * the server refused; another one stored since is somebody's live session and stays.
+   */
+  private end(epoch: number, refused: string | null): void {
     if (epoch !== this.epoch) {
       return;
     }
     const hadSession = this.token !== null;
     const reason: EndReason = this.refreshMayBeLost ? "dropped" : "expired";
-    this.clear();
+    this.clear(refused);
     // The server ended it (idle, day cap, or a lost refresh answer): the next person on a
     // shared phone must not get a one-tap "Continue as <previous person>" (#3630).
-    try {
-      this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
-    } catch (error) {
-      reportError(error, "janitor-storage");
-    }
+    this.askFresh(true);
     if (hadSession) {
       for (const listener of this.listeners) {
         listener(reason);
@@ -378,16 +573,37 @@ export class JanitorSession {
     }
   }
 
-  private clear(): void {
+  private clear(refused: string | null): void {
     this.epoch += 1;
+    this.over = true;
     this.token = null;
     this.access = null;
     this.signedIn = null;
     this.pending = null;
     this.refreshMayBeLost = false;
     this.persisted = false;
+    const stored = this.readStoredToken();
+    if (stored === null || stored === refused) {
+      this.removeStoredToken();
+    }
+  }
+
+  private removeStoredToken(): void {
     try {
       this.storage?.removeItem(SESSION_STORAGE_KEY);
+    } catch (error) {
+      reportError(error, "janitor-storage");
+    }
+  }
+
+  /** Whether the next sign-in on this phone must ask for a fresh credential. */
+  askFresh(on: boolean): void {
+    try {
+      if (on) {
+        this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
+      } else {
+        this.storage?.removeItem(FRESH_SIGN_IN_KEY);
+      }
     } catch (error) {
       reportError(error, "janitor-storage");
     }
@@ -451,4 +667,11 @@ async function requestLogout(sessionToken: string): Promise<void> {
     body: { session_token: sessionToken },
     signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
   });
+}
+
+/** Revokes a session token a refresh issued but this window will not keep. */
+function revokeIssued(sessionToken: string): void {
+  void requestLogout(sessionToken).catch((error: unknown) =>
+    reportError(error, "janitor-sign-out")
+  );
 }

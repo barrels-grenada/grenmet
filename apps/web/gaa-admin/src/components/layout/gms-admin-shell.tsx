@@ -6,7 +6,8 @@ import { NotificationBell } from "@/components/notifications/notification-bell";
 import { getCapDeskUrl } from "@/lib/env";
 import { fontOptions } from "@/lib/fonts/registry";
 import { CapDeskNavigation } from "@/navigation/cap-desk-navigation";
-import { offNavSearchEntries, sidebarItems } from "@/navigation/sidebar-items";
+import type { MenuRights } from "@/navigation/sidebar-items";
+import { offNavSearchEntries, sidebarFor } from "@/navigation/sidebar-items";
 
 export interface GmsAdminShellUser {
   readonly avatar?: string;
@@ -17,14 +18,19 @@ export interface GmsAdminShellUser {
 /**
  * The GMS Admin frame: the shared admin shell (`@barrelsgd/admin-kit`,
  * ADR-0068) with the GMS wordmark as the brand, the portal navigation (items
- * hidden while the focus is GMS-only are already filtered out), the
+ * hidden while the focus is GMS-only appear only for who has rights in them), the
  * notification bell in the top bar and the two sign-out choices. The kit draws
  * the sidebar, search, layout controls and theme switch.
  */
 export function GmsAdminShell({
   children,
+  menuRights,
   user,
-}: Readonly<{ children: ReactNode; user: GmsAdminShellUser }>) {
+}: Readonly<{
+  children: ReactNode;
+  menuRights: MenuRights;
+  user: GmsAdminShellUser;
+}>) {
   return (
     <CapDeskNavigation deskUrl={getCapDeskUrl()}>
       <AdminShell
@@ -36,7 +42,7 @@ export function GmsAdminShell({
           name: "GMS Admin",
         }}
         layoutControls={{ fontOptions }}
-        navigation={sidebarItems}
+        navigation={sidebarFor(menuRights)}
         notifications={<NotificationBell />}
         search={{
           extraEntries: offNavSearchEntries,
@@ -44,7 +50,9 @@ export function GmsAdminShell({
           placeholder: "Search admin…",
         }}
         user={{
-          links: [{ href: "/profile", icon: <CircleUser />, label: "Profile" }],
+          links: [
+            { href: "/profile", icon: <CircleUser />, label: "My GMS profile" },
+          ],
           signOut: [
             { action: "/auth/logout", label: "Log out" },
             { action: "/auth/logout-all", label: "Log out of all apps" },

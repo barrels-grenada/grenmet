@@ -35,7 +35,13 @@ from src.eregister import (
     wis2_replay,
 )
 from src.eregister.encoders import bufr, encode
-from src.eregister.models import STATUS_FAILED, STATUS_SENT, TARGET_WIS2, ERegisterSend
+from src.eregister.models import (
+    STATUS_FAILED,
+    STATUS_QUEUED,
+    STATUS_SENT,
+    TARGET_WIS2,
+    ERegisterSend,
+)
 from src.feature_flags import service as flag_service
 from src.feature_flags.models import FeatureFlag
 from src.notifications import gms
@@ -124,15 +130,13 @@ class Network:
         )
 
     def _found(self, params: httpx.QueryParams) -> list[dict[str, Any]]:
-        start, end = params["datetime"].split("/")
-        assert end == ".."
+        start, end = map(datetime.fromisoformat, params["datetime"].split("/"))
         if self.ignores_filters:
             return self.features
         return [
             feature
             for feature in self.features
-            if datetime.fromisoformat(feature["properties"]["pubtime"])
-            >= datetime.fromisoformat(start)
+            if start <= datetime.fromisoformat(feature["properties"]["pubtime"]) <= end
             and all(
                 feature["properties"][name] == params[name]
                 for name in ("topic", "wigos_station_identifier")
@@ -201,15 +205,22 @@ def _bufr(content: str, **changes: str) -> bytes:
     return bufr.to_bufr(out.getvalue())
 
 
-async def _set_send(db_async: AsyncSession, observation: str, **values: Any) -> None:
+async def _set_send(
+    db_async: AsyncSession,
+    observation: str,
+    *,
+    only: UUID | None = None,
+    **values: Any,
+) -> None:
+    """Change every send of the hour to wis2box, or one of them."""
+    change = update(ERegisterSend).where(
+        ERegisterSend.observation_id == UUID(observation),
+        ERegisterSend.target == TARGET_WIS2,
+    )
+    if only is not None:
+        change = change.where(ERegisterSend.id == only)
     await db_async.execute(
-        update(ERegisterSend)
-        .where(
-            ERegisterSend.observation_id == UUID(observation),
-            ERegisterSend.target == TARGET_WIS2,
-        )
-        .values(**values)
-        .execution_options(synchronize_session=False)
+        change.values(**values).execution_options(synchronize_session=False)
     )
     await db_async.commit()
 
@@ -550,6 +561,7 @@ async def test_a_file_that_waits_in_the_queue_is_told(
 ) -> None:
     observation = await superseded._accepted_with_queued_file(send_client[0])
     await _set_times(observation, updated_at=SENT, qc_at=SENT)
+    await _set_send(db_async, observation, created_at=SENT.replace(tzinfo=None))
 
     await _look(db_async, network, redis)
 
@@ -784,6 +796,117 @@ async def test_a_failed_send_that_is_sent_again_and_not_seen_is_told_again(
     await _look(db_async, network, redis, LATER + timedelta(minutes=30))
     kinds = [row.entity_type for row in await _told(db_async, observer)]
     assert kinds == [network_seen.NOT_SEEN, network_seen.NOT_SEEN, network_seen.SEEN]
+
+
+async def test_a_new_send_has_thirty_minutes_of_its_own_and_each_state_is_told(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    observation, _ = await _sent(send_client[0], db_async)
+    await _send_failed(db_async, observation)
+    assert await _look(db_async, network, redis) >= 1
+
+    async def told_after(minutes: int, start: datetime) -> bool:
+        now = start + timedelta(minutes=minutes)
+        return await _look(db_async, network, redis, now) >= 1
+
+    # Sending again makes a second record. The failed one stays, and is the older one.
+    repeated = await send_client[0].post(
+        f"/api/v1/eregister/observations/{observation}/publish"
+    )
+    assert repeated.status_code == 202, repeated.text
+    # Plain values: a record held here would keep its old times in this session.
+    failed, second = await db_async.execute(
+        select(ERegisterSend.id, ERegisterSend.status)
+        .where(
+            ERegisterSend.observation_id == UUID(observation),
+            ERegisterSend.target == TARGET_WIS2,
+        )
+        .order_by(ERegisterSend.created_at)
+    )
+    assert (failed.status, second.status) == (STATUS_FAILED, STATUS_QUEUED)
+
+    again = LATER + timedelta(minutes=5)
+    await _set_send(
+        db_async, observation, only=second.id, created_at=again.replace(tzinfo=None)
+    )
+    assert not await told_after(5, again)
+    assert not await told_after(29, again)
+    assert await told_after(31, again)
+
+    handed_over = again + timedelta(minutes=40)
+    await _set_send(
+        db_async,
+        observation,
+        only=second.id,
+        status=STATUS_SENT,
+        sent_at=handed_over.replace(tzinfo=None),
+        updated_at=handed_over.replace(tzinfo=None),
+    )
+    assert not await told_after(29, handed_over)
+    assert await told_after(31, handed_over)
+    assert not await told_after(41, handed_over)
+
+    bodies = [row.body for row in await _told(db_async, observer)]
+    assert len(bodies) == 3
+    assert "The send failed: 12 (08:00)." in bodies[0]
+    assert "still waiting to be sent: 12 (08:00)." in bodies[1]
+    assert "Sent, but not seen on the network: 12 (08:00)." in bodies[2]
+
+
+async def test_an_hour_that_arrives_in_its_new_thirty_minutes_is_told_at_once(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    observation, content = await _sent(send_client[0], db_async)
+    await _send_failed(db_async, observation)
+    assert await _look(db_async, network, redis) >= 1
+
+    again = LATER + timedelta(minutes=5)
+    naive = again.replace(tzinfo=None)
+    await _set_send(
+        db_async,
+        observation,
+        status=STATUS_SENT,
+        created_at=naive,
+        sent_at=naive,
+        updated_at=naive,
+    )
+    network.add(_bufr(content), published=again + timedelta(minutes=1))
+    assert await _look(db_async, network, redis, again + timedelta(minutes=5)) >= 1
+    _, back = await _told(db_async, observer)
+    assert back.title == "Now on WMO's network: 12 UTC"
+
+
+async def test_a_send_after_no_send_is_told_when_it_is_not_seen_either(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    observation, _ = await _sent(send_client[0], db_async)
+    # Approved again after that send, which says nothing about this approval.
+    await _set_send(db_async, observation, updated_at=SENT.replace(tzinfo=None))
+    again = SENT + timedelta(hours=1)
+    await _set_times(observation, updated_at=again, qc_at=again)
+    assert await _look(db_async, network, redis, again + timedelta(minutes=31)) >= 1
+
+    sent = again + timedelta(minutes=35)
+    naive = sent.replace(tzinfo=None)
+    await _set_send(
+        db_async, observation, created_at=naive, sent_at=naive, updated_at=naive
+    )
+    assert await _look(db_async, network, redis, sent + timedelta(minutes=31)) >= 1
+    first, second = await _told(db_async, observer)
+    assert "no send record since: 12 (08:00)." in first.body
+    assert "Sent, but not seen on the network: 12 (08:00)." in second.body
 
 
 async def test_an_hour_approved_again_after_a_failed_send_is_told(
@@ -1585,10 +1708,13 @@ async def test_only_the_cache_topic_and_the_station_are_asked_and_counted(
     assert str(asked).startswith(wis2_replay.ITEMS_URL)
     assert asked.params["topic"] == TOPIC
     assert asked.params["wigos_station_identifier"] == WIGOS
-    assert asked.params["datetime"] == "2026-03-30T11:00:00Z/.."
+    # The end moves with the time of the look (12:36), so that no cache can hand over an
+    # older answer: the usage policy of the source forbids the header for that. It lies
+    # an hour ahead, so that a slow clock here hides no report.
+    assert asked.params["datetime"] == "2026-03-30T11:00:00Z/2026-03-30T13:36:00Z"
     for request in network.requests:
         assert request.headers["Accept-Encoding"] == "identity"
-        assert request.headers["Cache-Control"] == "no-cache"
+        assert not {"cache-control", "pragma"} & set(request.headers)
 
 
 async def test_the_check_never_changes_a_send(

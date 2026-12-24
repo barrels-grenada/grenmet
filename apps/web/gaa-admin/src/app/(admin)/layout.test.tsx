@@ -10,9 +10,12 @@ const exchange = vi.hoisted(() => vi.fn());
 const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
 const readCookie = vi.hoisted(() => vi.fn());
 const staffCheck = vi.hoisted(() => vi.fn());
+const myAccess = vi.hoisted(() => vi.fn());
+const shell = vi.hoisted(() => ({ menuRights: undefined as unknown }));
 vi.mock("@/lib/server-session", () => ({
   isAuthApiError: (error: unknown) => error instanceof AuthApiError,
   authApiFetch: staffCheck,
+  readMyAccess: myAccess,
   readSessionCookie: readCookie,
   exchangeSessionForAccessToken: exchange,
 }));
@@ -20,9 +23,13 @@ vi.mock("@/lib/auth-config", () => ({
   getAuthConfig: () => ({ authAppUrl: "https://auth.example.com" }),
 }));
 vi.mock("@/components/layout/gms-admin-shell", () => ({
-  GmsAdminShell: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
+  GmsAdminShell: (props: {
+    children: React.ReactNode;
+    menuRights: unknown;
+  }) => {
+    shell.menuRights = props.menuRights;
+    return <div>{props.children}</div>;
+  },
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("server-only", () => ({}));
@@ -99,6 +106,37 @@ it("checks staff admission for a legacy account-session cookie", async () => {
   expect(
     screen.getByRole("link", { name: "Sign in again" })
   ).toBeInTheDocument();
+});
+
+describe("the menu of the signed-in person", () => {
+  const signIn = () =>
+    exchange.mockResolvedValue({
+      access_token: "account-token",
+      user: { email: "staff@example.com", full_name: "Staff" },
+    });
+
+  it("gets Janitor for a supervisor", async () => {
+    signIn();
+    staffCheck.mockResolvedValue({});
+    myAccess.mockResolvedValue({
+      is_superuser: false,
+      permission_keys: ["janitorial.view", "janitorial.shifts.manage"],
+    });
+    render(await AdminLayout({ children: <p>page</p> }));
+    expect(shell.menuRights).toEqual({ janitor: true, janitorProblems: true });
+  });
+
+  it("opens the page without it when the rights cannot be read", async () => {
+    signIn();
+    staffCheck.mockResolvedValue({});
+    myAccess.mockRejectedValue(new Error("unavailable"));
+    render(await AdminLayout({ children: <p>page</p> }));
+    expect(screen.getByText("page")).toBeInTheDocument();
+    expect(shell.menuRights).toEqual({
+      janitor: false,
+      janitorProblems: false,
+    });
+  });
 });
 
 describe("signed-out visitors", () => {

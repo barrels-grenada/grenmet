@@ -1,18 +1,22 @@
 import { isProductKind, productTitle } from "@barrelsgd/gms/products";
+import { SwipeRow } from "@barrelsgd/ui/components/swipe-row";
+import type { LucideIcon } from "lucide-react";
 import {
   ArrowRightIcon,
   CalendarDaysIcon,
   ChevronRightIcon,
   CloudSunIcon,
+  FileTextIcon,
   TornadoIcon,
+  TriangleAlertIcon,
   WavesIcon,
 } from "lucide-react";
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { CardPictureArea } from "@/components/home/card-picture";
 import { ClickToLoadMedia } from "@/components/home/click-to-load-media";
 import {
+  isWeekQuiet,
   SECTOR_CARD_WORDS,
   SectorDeskCard,
 } from "@/components/home/data-sections";
@@ -21,6 +25,8 @@ import {
   HOME_CARD,
   HomeSection,
 } from "@/components/home/home-section";
+import type { SignTone } from "@/components/sign-tile";
+import { SignTile } from "@/components/sign-tile";
 import { fetchActiveAlerts } from "@/lib/cap";
 import { alertsLevel } from "@/lib/cap-alerts";
 import { postedLabel } from "@/lib/clock";
@@ -33,7 +39,7 @@ import {
   questionHref,
   sectionWords,
 } from "@/lib/cms";
-import type { OfficialCard } from "@/lib/desk-feed";
+import type { DeskFeed, OfficialCard } from "@/lib/desk-feed";
 import { buildDeskFeed } from "@/lib/desk-feed";
 import { contentToArticle } from "@/lib/editorial";
 import { mediaEmbed } from "@/lib/media-embed";
@@ -95,6 +101,8 @@ const FORMAT_LABEL = {
   chart: "Chart",
 } as const;
 
+const PARAGRAPHS = /\s*\n\s*/gu;
+
 function DeskPostCard({
   className,
   item,
@@ -113,7 +121,25 @@ function DeskPostCard({
   // without it that hidden text widens the whole page on phones.
   return (
     <li className={cn(DESK_CARD_ITEM, className)}>
-      <article className={cn(HOME_CARD, "flex h-full flex-col gap-3")}>
+      <article className={cn(HOME_CARD, "flex h-full flex-col gap-2 sm:gap-3")}>
+        {item.imageUrl && (
+          <figure className="flex flex-col gap-1">
+            <span className="bg-gm-surface-panel relative aspect-[2/1] overflow-hidden rounded-lg sm:aspect-[16/9]">
+              <Image
+                alt={item.imageAlt ?? ""}
+                className="object-cover"
+                fill
+                sizes="(min-width: 640px) 24rem, 85vw"
+                src={item.imageUrl}
+                unoptimized={!isOptimizableImage(item.imageUrl)}
+              />
+            </span>
+            {/* Every picture carries its credit; a missing one reads "Photo: GMS". */}
+            <figcaption className="text-caption text-gm-text-muted leading-caption truncate">
+              {photoCredit(item.imageCredit)}
+            </figcaption>
+          </figure>
+        )}
         <header className="flex items-center gap-3">
           <span
             aria-hidden="true"
@@ -123,10 +149,12 @@ function DeskPostCard({
           </span>
           <span className="flex min-w-0 flex-col">
             <span className="text-body text-gm-heading leading-body font-bold">
-              {item.authorName ?? "Grenada Meteorological Service"}
+              {item.authorName ??
+                item.authorRole ??
+                "Grenada Meteorological Service"}
             </span>
             <span className="text-body-sm text-gm-text-secondary leading-body-sm">
-              {item.authorRole && <>{item.authorRole} · </>}
+              {item.authorName && item.authorRole && <>{item.authorRole} · </>}
               <time dateTime={posted}>{postedLabel(posted)}</time>
             </span>
           </span>
@@ -138,6 +166,12 @@ function DeskPostCard({
         </h3>
         {item.summary && (
           <p className="text-body-base leading-body-base">{item.summary}</p>
+        )}
+        {item.body.trim() !== "" && item.body !== item.summary && (
+          // The post's own first lines, so a card reads as a post, not a headline.
+          <p className="text-body-sm leading-body-sm text-gm-text-secondary line-clamp-4">
+            {item.body.trim().replaceAll(PARAGRAPHS, " ")}
+          </p>
         )}
         {item.basedOn && (
           // The issued product the post is about, linked to its live page.
@@ -154,34 +188,16 @@ function DeskPostCard({
           </p>
         )}
         {format !== "standard" && (
-          <span className="bg-gm-surface-panel text-gm-heading text-label leading-label w-fit rounded-full px-2.5 py-0.5 font-bold tracking-wider uppercase">
+          <span className="ui-kicker bg-gm-surface-panel text-gm-heading w-fit rounded-full px-3 py-0.5">
             {FORMAT_LABEL[format]}
           </span>
         )}
         {item.linkedProduct && (
-          <span className="bg-gm-surface-panel text-gm-heading text-label leading-label w-fit rounded-full px-2.5 py-0.5 font-bold tracking-wider uppercase">
+          <span className="ui-kicker bg-gm-surface-panel text-gm-heading w-fit rounded-full px-3 py-0.5">
             {item.linkedProduct.kind && isProductKind(item.linkedProduct.kind)
               ? productTitle(item.linkedProduct.kind)
               : item.linkedProduct.title}
           </span>
-        )}
-        {item.imageUrl && (
-          <figure className="flex flex-col gap-1">
-            <span className="bg-gm-surface-panel relative aspect-[4/3] overflow-hidden rounded-lg">
-              <Image
-                alt={item.imageAlt ?? ""}
-                className="object-cover"
-                fill
-                sizes="(min-width: 640px) 24rem, 85vw"
-                src={item.imageUrl}
-                unoptimized={!isOptimizableImage(item.imageUrl)}
-              />
-            </span>
-            {/* Every picture carries its credit; a missing one reads "Photo: GMS". */}
-            <figcaption className="text-caption text-gm-text-muted leading-caption">
-              {photoCredit(item.imageCredit)}
-            </figcaption>
-          </figure>
         )}
         {media && (
           <>
@@ -203,7 +219,7 @@ function DeskPostCard({
           </>
         )}
         <Link
-          className="text-body text-gm-blue-ink leading-body mt-auto flex w-fit items-center gap-1 font-semibold hover:underline"
+          className="ui-tap text-body text-gm-blue-ink leading-body mt-auto flex w-fit items-center gap-1 font-semibold hover:underline"
           href={contentHref(item) as Route}
         >
           Read the article
@@ -215,109 +231,131 @@ function DeskPostCard({
   );
 }
 
-/**
- * An issued product as an official card: the same light border as every desk
- * card, so only the navy label marks it official (owner, 10 Nov 2026); the
- * product's own summary, a picture below the words (the pinned desk post based
- * on the product, else the card type's standard photo), issue and validity
- * times and a link to the
- * issued product. Official cards carry no emoji.
- */
-const OFFICIAL_ICONS = {
-  briefing: CloudSunIcon,
-  outlook: TornadoIcon,
-  marine: WavesIcon,
-  climate: CalendarDaysIcon,
-} satisfies Record<OfficialCard["kind"], unknown>;
+const ALL_PRODUCTS = "/weather/issued";
 
-function OfficialProductCard({ card }: { card: OfficialCard }) {
-  const Icon = OFFICIAL_ICONS[card.kind];
+const OFFICIAL_SIGNS: Record<
+  OfficialCard["kind"],
+  { Icon: LucideIcon; tone: SignTone }
+> = {
+  briefing: { Icon: CloudSunIcon, tone: "sun" },
+  bulletin: { Icon: TriangleAlertIcon, tone: "base" },
+  outlook: { Icon: TornadoIcon, tone: "base" },
+  marine: { Icon: WavesIcon, tone: "sea" },
+  climate: { Icon: CalendarDaysIcon, tone: "air" },
+};
+
+const SHELF_PLACES = 4;
+
+/** One place on the products shelf: a sign, a name and one quiet line. */
+function ShelfTile({
+  href,
+  Icon,
+  note,
+  title,
+  tone,
+}: {
+  href: string;
+  Icon: LucideIcon;
+  note: string;
+  title: string;
+  tone: SignTone;
+}) {
   return (
-    <li className={DESK_CARD_ITEM}>
-      <article className={cn(HOME_CARD, "flex h-full flex-col gap-3")}>
-        <header className="flex items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="bg-gm-navy text-body-sm text-gm-text-inverse leading-body-sm flex size-10 shrink-0 items-center justify-center rounded-full font-bold"
-          >
-            GMS
+    <li className="flex">
+      <Link
+        className="ui-card ui-press hover:border-gm-blue-ink flex w-full items-center gap-3 px-3 py-2"
+        href={href as Route}
+      >
+        <SignTile Icon={Icon} tone={tone} />
+        <span className="flex min-w-0 flex-col">
+          <span className="text-body-sm text-gm-heading leading-body-sm font-bold">
+            {title}
           </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="text-body text-gm-heading leading-body font-bold">
-              GMS forecast office
-            </span>
-            <span className="text-body-sm text-gm-text-secondary leading-body-sm">
-              Official product
-            </span>
+          <span className="text-caption text-gm-text-secondary leading-caption tabular-nums">
+            {note}
           </span>
-        </header>
-        <span className="bg-gm-navy text-gm-text-inverse text-label leading-label dark:bg-gm-surface-muted w-fit rounded-full px-2.5 py-0.5 font-bold tracking-wider uppercase">
-          {card.kind === "briefing" ? "Official briefing" : "Official"}
         </span>
-        <h3 className="text-gm-heading text-heading-sm leading-heading-sm font-bold text-balance">
-          <Link className="hover:underline" href={card.href as Route}>
-            {card.title}
-          </Link>
-        </h3>
-        {card.summary && (
-          <p className="text-body-base leading-body-base line-clamp-5">
-            {card.summary}
-          </p>
-        )}
-        <CardPictureArea icon={Icon} picture={card.picture} />
-        <p className="bg-gm-surface text-body-sm text-gm-text-secondary leading-body-sm rounded-lg px-3 py-2 tabular-nums">
-          {card.issued}
-          {card.valid && <> · {card.valid}</>}
-        </p>
-        {card.staleNote && (
-          <p className="text-body-sm text-gm-heading leading-body-sm font-semibold">
-            {card.staleNote}
-          </p>
-        )}
-        <Link
-          className="text-body text-gm-blue-ink leading-body mt-auto flex w-fit items-center gap-1 font-semibold hover:underline"
-          href={card.href as Route}
-        >
-          Read the {card.title}
-          <ArrowRightIcon aria-hidden="true" className="size-4" />
-        </Link>
-      </article>
+      </Link>
     </li>
   );
 }
 
-/** Cards across: two on portrait tablets (md), four from lg up. */
-const ACROSS = { md: 2, lg: 4 } as const;
-
 /**
- * Hides a desk post where the row has no place left for it. The official cards
- * and the warnings card come first and always show (`pinned`); posts fill what
- * remains of the two (md) or four (lg) places. Phones swipe through them all.
+ * The official products as a shelf under the posts: four at most, special
+ * bulletins first, and the way to all the others. The posts are the desk's own
+ * words, so the row above reads as a blog; the figures stand once, in the tabs
+ * at the top (owner, 23 Dec 2026). A free place holds the link to every product.
  */
-export function deskPostVisibility(index: number, pinned: number): string {
-  const position = pinned + index;
-  if (position >= ACROSS.lg) return "md:hidden";
-  if (position >= ACROSS.md) return "md:max-lg:hidden";
-  return "";
+function OfficialShelf({ feed }: { feed: DeskFeed }) {
+  if (!(feed.missingBriefing || feed.official.length > 0)) return null;
+  return (
+    <div className="mt-4 flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-gm-heading text-body-base leading-body-base font-bold">
+          Official products
+        </h3>
+        <Link
+          className="ui-tap text-body-sm text-gm-blue-ink leading-body-sm flex min-h-11 items-center gap-1 font-semibold hover:underline"
+          href={ALL_PRODUCTS as Route}
+        >
+          All products
+          <ArrowRightIcon aria-hidden="true" className="size-4" />
+        </Link>
+      </div>
+      {feed.missingBriefing && <p className={NOTICE}>{feed.missingBriefing}</p>}
+      <ul
+        aria-label="Official products"
+        className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3"
+      >
+        {feed.official.map((card) => (
+          <ShelfTile
+            href={card.href}
+            key={card.id}
+            note={card.staleNote ?? card.issued}
+            title={card.title}
+            {...OFFICIAL_SIGNS[card.kind]}
+          />
+        ))}
+        {feed.official.length < SHELF_PLACES && (
+          <ShelfTile
+            href={ALL_PRODUCTS}
+            Icon={FileTextIcon}
+            note="With a PDF of each"
+            title="Forecasts and bulletins"
+            tone="rain"
+          />
+        )}
+      </ul>
+    </div>
+  );
 }
 
-// Phones and small tablets: one row that swipes sideways (no scrollbar shown).
-// Portrait tablets (md) show two cards across (owner, 13 Nov 2026: three left too
-// little room for a headline) and laptops and landscape tablets (lg and up) four,
-// in a grid with no scrollbar (owner, 9 Nov 2026, after the Yr
-// "Latest from the meteorologists" look). Official cards and the week's warnings
-// card always show; desk posts fill the remaining places and "All desk posts"
-// leads to the rest (deskPostVisibility). Cards keep their own height.
-const ROW =
-  "-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-2 md:items-start md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-4 lg:gap-5";
+/** Cards across on a desktop; phones and tablets swipe through them all. */
+const ACROSS = 4;
 
 /**
- * From the Desk (homepage v2, owner 1 Nov 2026): one row of cards that
- * scrolls sideways. The latest public forecast is pinned first and the latest
- * Tropical Weather Outlook follows, both read live from FastAPI; then the
- * desk posts and report write-ups from the CMS, newest first. Under a red
- * warning, desk posts older than the warning wait behind "Earlier posts" so the
- * official words lead; newer posts stay in the row.
+ * Hides a desk post where the desktop row has no place left for it. The official
+ * cards and the warnings card come first and always show (`pinned`).
+ */
+export function deskPostVisibility(index: number, pinned: number): string {
+  return pinned + index >= ACROSS ? "lg:hidden" : "";
+}
+
+// Phones and tablets: one row that swipes sideways (no scrollbar shown); a
+// portrait tablet shows two cards and the edge of the third (owner, 23 Dec 2026:
+// tablets use the phone's touch and spacing). Desktops and landscape tablets (lg
+// and up): four in a grid (owner, 9 Nov 2026, after the Yr "Latest from the
+// meteorologists" look). "All desk posts" leads to the rest.
+const ROW =
+  "gm-swipe -mx-4 sm:snap-proximity scroll-px-4 px-4 pb-2 sm:-mx-6 sm:gap-4 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-5 lg:overflow-visible lg:px-0 lg:pb-0";
+
+/**
+ * From the Desk: the forecasters' blog, one row of cards that scrolls sideways.
+ * CMS posts and report write-ups, pinned first, then newest; the issued forecasts
+ * follow as small links (owner, 23 Dec 2026: the live figures are in the tabs
+ * above, so the desk never repeats them). A week with a warning opens the row.
+ * Under a red warning, posts older than the warning wait behind "Earlier posts";
+ * newer posts stay in the row.
  */
 export async function ForecastDesk() {
   if (await isSectionHidden("desk")) {
@@ -330,9 +368,9 @@ export async function ForecastDesk() {
         kicker={SECTOR_CARD_WORDS.subtitle}
         title={SECTOR_CARD_WORDS.title}
       >
-        <ul aria-label={SECTOR_CARD_WORDS.title} className={ROW}>
+        <SwipeRow className={ROW} label={SECTOR_CARD_WORDS.title}>
           {only}
-        </ul>
+        </SwipeRow>
       </HomeSection>
     );
   }
@@ -358,10 +396,9 @@ export async function ForecastDesk() {
     kicker: "Latest from the forecasters",
     title: "From the Desk",
   });
-  const showNotes = !settings.hiddenSections.includes("reports");
+  const showNotes = !(await isSectionHidden("reports"));
   const level = alertsLevel(alerts);
   const feed = buildDeskFeed({
-    cardPictures: content.cardPictures,
     level,
     posts: [...updates.articles, ...(showNotes ? notes.articles : [])],
     products: products.products,
@@ -370,11 +407,9 @@ export async function ForecastDesk() {
   });
   const deskUnavailable =
     updates.status === "unavailable" && feed.official.length === 0;
-  // Official cards and the warnings card always show; posts fill the places left.
-  const pinned =
-    feed.official.length +
-    (feed.missingBriefing ? 1 : 0) +
-    (sectorCard ? 1 : 0);
+  // A week with a warning leads the row; a quiet one stands after the posts.
+  const quietWeek = level === "none" && (await isWeekQuiet());
+  const pinned = sectorCard ? 1 : 0;
   const postCards = feed.posts.map((item, index) => (
     <DeskPostCard
       className={deskPostVisibility(index, pinned)}
@@ -422,43 +457,20 @@ export async function ForecastDesk() {
           "Desk updates cannot be retrieved right now."
         }
       >
-        <ul aria-label="Latest from the forecast desk" className={ROW}>
-          {feed.missingBriefing && (
-            <li className={DESK_CARD_ITEM}>
-              <article className={cn(HOME_CARD, "flex h-full flex-col gap-3")}>
-                <span className="bg-gm-navy text-gm-text-inverse text-label leading-label dark:bg-gm-surface-muted w-fit rounded-full px-2.5 py-0.5 font-bold tracking-wider uppercase">
-                  Official briefing
-                </span>
-                <h3 className="text-gm-heading text-heading-sm leading-heading-sm font-bold">
-                  Public Weather Forecast
-                </h3>
-                <p className="text-body-base leading-body-base">
-                  {feed.missingBriefing}
-                </p>
-                <Link
-                  className="text-body text-gm-blue-ink leading-body mt-auto flex w-fit items-center gap-1 font-semibold hover:underline"
-                  href={"/weather/issued" as Route}
-                >
-                  All issued products
-                  <ArrowRightIcon aria-hidden="true" className="size-4" />
-                </Link>
-              </article>
-            </li>
-          )}
-          {feed.official.map((card) => (
-            <OfficialProductCard card={card} key={card.id} />
-          ))}
-          {sectorCard}
+        <SwipeRow className={ROW} label="Latest from the forecast desk">
+          {!quietWeek && sectorCard}
           {postCards}
-        </ul>
+          {quietWeek && sectorCard}
+        </SwipeRow>
+        <OfficialShelf feed={feed} />
         {earlierCards.length > 0 && (
           <details className="mt-3">
             <summary className="text-body text-gm-blue-ink leading-body cursor-pointer font-semibold">
               Earlier posts ({earlierCards.length})
             </summary>
-            <ul aria-label="Earlier desk posts" className={cn(ROW, "mt-3")}>
+            <SwipeRow className={cn(ROW, "mt-3")} label="Earlier desk posts">
               {earlierCards}
-            </ul>
+            </SwipeRow>
           </details>
         )}
       </FeedState>
@@ -489,7 +501,7 @@ export async function Stories() {
         }
       >
         {lead && (
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <Link
               className="group flex flex-col gap-2"
               href={lead.href as Route}
@@ -507,7 +519,7 @@ export async function Stories() {
               <span className="text-caption text-gm-text-muted leading-caption">
                 {lead.imageCredit}
               </span>
-              <span className="text-gm-heading text-heading-base leading-heading-base font-bold text-balance group-hover:underline">
+              <span className="font-gm-heading text-gm-heading text-heading-base leading-heading-base font-bold text-balance group-hover:underline">
                 {lead.title}
               </span>
               <span className="text-body-base text-gm-text-secondary leading-body-base">
@@ -517,7 +529,7 @@ export async function Stories() {
                 GMS · {lead.published}
               </span>
             </Link>
-            <ul className="flex flex-col gap-4">
+            <ul className="flex flex-col gap-3 sm:gap-4 md:grid md:grid-cols-2 md:content-start lg:flex">
               {/* Six rows; phones show three (owner, 1 Nov 2026). */}
               {rest.slice(0, 6).map((story, index) => (
                 <li
@@ -539,14 +551,6 @@ export async function Stories() {
                           unoptimized={!isOptimizableImage(story.imageUrl)}
                         />
                       </span>
-                      {/* One line under a small picture; the full credit is
-                          on hover and on the story page (owner, 10 Nov 2026). */}
-                      <span
-                        className="text-caption text-gm-text-muted leading-caption truncate"
-                        title={story.imageCredit ?? undefined}
-                      >
-                        {story.imageCredit}
-                      </span>
                     </span>
                     <span className="flex flex-col gap-1">
                       <span className="text-body-base text-gm-heading leading-body-base font-bold group-hover:underline">
@@ -554,6 +558,11 @@ export async function Stories() {
                       </span>
                       <span className="text-body-sm text-gm-text-muted leading-body-sm">
                         {story.published}
+                      </span>
+                      {/* The whole credit, beside the picture: cut off under it
+                          a name could not be read. */}
+                      <span className="text-caption text-gm-text-muted leading-caption">
+                        {story.imageCredit}
                       </span>
                     </span>
                   </Link>
@@ -573,45 +582,47 @@ export async function Explained() {
   const { questions, settings } = await fetchHomeContent();
   const words = sectionWords(settings, "questions", {
     kicker: "Explained by GMS",
-    title: "Questions about the weather",
+    title: "Weather questions",
   });
   return (
     <HomeSection
       {...words}
       link={{ href: "/explore/explained", label: "All questions" }}
     >
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Link
-          className="group rounded-gm-card bg-gm-navy text-gm-text-inverse flex flex-col gap-2 overflow-hidden pb-6"
+          className="group rounded-gm-card shadow-card ring-gm-text-inverse/10 bg-gm-navy text-gm-text-inverse grid grid-cols-[7.5rem_minmax(0,1fr)] overflow-hidden ring-1 ring-inset md:flex md:flex-col"
           href="/explore/explained"
         >
-          {/* A real weather photo fills the top instead of empty navy (owner, 10 Nov 2026). */}
-          <span className="relative block min-h-40 flex-1">
+          {/* A real weather photo instead of empty navy (owner, 10 Nov 2026).
+              Phones: a compact row, so the questions start on the same screen
+              (owner, 23 Dec 2026). */}
+          <span className="relative block md:min-h-40 md:flex-1">
             {/* Decorative inside the link: its words name it, the credit is visible. */}
             <Image
               alt=""
               className="object-cover"
               fill
-              sizes="(min-width: 1024px) 40vw, 100vw"
+              sizes="(min-width: 768px) 50vw, 120px"
               src={STOCK_PICTURES.explained.src}
             />
           </span>
-          <span className="text-gm-lime text-label leading-label mt-2 px-6 font-bold tracking-wider uppercase">
-            Grenada weather
-          </span>
-          <span className="font-gm-display text-gm-display px-6 font-bold tracking-wide text-balance uppercase">
-            Grenada's weather and climate, explained
-          </span>
-          <span className="text-body-base text-gm-text-inverse/85 leading-body-base max-w-prose px-6">
-            Plain-language explainers from the forecast desk: trade winds,
-            tropical waves, rain shadows and what a forecast really says.
-          </span>
-          <span className="text-body text-gm-lime leading-body flex items-center gap-1 px-6 font-semibold group-hover:underline">
-            Read the explainers
-            <ArrowRightIcon aria-hidden="true" className="size-4" />
-          </span>
-          <span className="text-caption text-gm-text-inverse/70 leading-caption px-6">
-            {STOCK_PICTURES.explained.credit}
+          <span className="flex flex-col gap-1 p-4 md:gap-2 md:px-6 md:pb-6">
+            <span className="ui-kicker text-gm-accent">Grenada weather</span>
+            <span className="font-gm-heading text-heading-sm leading-heading-sm lg:text-heading-base lg:leading-heading-base font-bold text-balance">
+              Grenada's weather and climate, explained
+            </span>
+            <span className="text-body-base text-gm-text-inverse/85 leading-body-base hidden max-w-prose md:block">
+              Plain-language explainers from the forecast desk: trade winds,
+              tropical waves, rain shadows and what a forecast really says.
+            </span>
+            <span className="ui-tap text-body text-gm-accent leading-body flex items-center gap-1 font-semibold group-hover:underline">
+              Read the explainers
+              <ArrowRightIcon aria-hidden="true" className="size-4" />
+            </span>
+            <span className="text-caption text-gm-text-inverse/70 leading-caption">
+              {STOCK_PICTURES.explained.credit}
+            </span>
           </span>
         </Link>
         <div>
@@ -624,10 +635,17 @@ export async function Explained() {
             }
           >
             <ul className="border-gm-border border-t">
-              {questions.questions.map((item) => (
-                <li className="border-gm-border border-b" key={item.id}>
+              {/* Five; phones show three (owner, 23 Dec 2026). */}
+              {questions.questions.map((item, index) => (
+                <li
+                  className={cn(
+                    "border-gm-border border-b",
+                    index >= 3 && "max-md:hidden"
+                  )}
+                  key={item.id}
+                >
                   <Link
-                    className="text-body-base text-gm-heading leading-body-base flex items-center justify-between gap-3 py-3.5 font-semibold hover:underline"
+                    className="text-body-base text-gm-heading leading-body-base active:text-gm-blue-ink flex min-h-11 items-center justify-between gap-3 py-3 font-semibold hover:underline sm:py-4"
                     href={questionHref(item.slug) as Route}
                   >
                     {item.question}
@@ -641,7 +659,7 @@ export async function Explained() {
             </ul>
           </FeedState>
           <Link
-            className="rounded-gm-card bg-gm-surface-panel text-body-base text-gm-heading leading-body-base mt-4 flex items-center justify-between gap-3 p-4 font-semibold hover:underline"
+            className="ui-press rounded-gm-card bg-gm-surface-panel text-body-base text-gm-heading leading-body-base mt-3 flex items-center justify-between gap-3 px-4 py-3 font-semibold hover:underline sm:mt-4 sm:p-4"
             href="/explore/ask"
           >
             Have a question? Ask a meteorologist

@@ -43,17 +43,22 @@ async function cancel(
   return response.status();
 }
 
-/** One button, one tick, one button; the check has run by itself. */
+/**
+ * One button and its dialog; the check has run by itself. A step inside the service
+ * has a tick, publishing practice has none.
+ */
 async function step(
   page: Page,
   button: string,
   confirm: string,
-  message: string
+  message: string,
+  tick: boolean
 ): Promise<void> {
   await expect(page.getByText("Validation passed.")).toBeVisible();
   await page.getByRole("button", { name: button, exact: true }).click();
   const dialog = page.getByRole("alertdialog");
-  await dialog.getByLabel("I have checked this warning").check();
+  await expect(dialog.getByRole("checkbox")).toHaveCount(tick ? 1 : 0);
+  if (tick) await dialog.getByLabel("I have checked this warning").check();
   await dialog.getByRole("button", { name: confirm, exact: true }).click();
   await expect(page.getByText(message, { exact: true })).toBeVisible();
 }
@@ -128,13 +133,20 @@ test("a forecaster with only the CAP roles runs a whole Exercise warning cycle",
     // Ask for review first, then go on from "Awaiting approval": the main
     // button takes the two steps that are left. The one-button road from a
     // draft is in cap-publish.signed-in.spec.ts.
-    await step(desk, "Request review", "Send for review", "Review requested.");
+    await step(
+      desk,
+      "Request review",
+      "Send for review",
+      "Review requested.",
+      true
+    );
     await expect(desk.getByText("Awaiting approval.")).toBeVisible();
     await step(
       desk,
       "Approve and publish",
-      "Approve and publish now",
-      "Published."
+      "Publish practice warning",
+      "Published.",
+      false
     );
     await expect(
       desk.getByText("Self-approved — review pending").first()
@@ -159,7 +171,7 @@ test("a forecaster with only the CAP roles runs a whole Exercise warning cycle",
     await desk.getByRole("button", { name: "Confirm cancellation" }).click();
     await expect(
       desk.getByText(
-        "Cancelled. A public CAP Cancel message was issued for this alert.",
+        "Cancelled. A CAP Cancel message was issued for this alert. It does not go to the public.",
         { exact: true }
       )
     ).toBeVisible();

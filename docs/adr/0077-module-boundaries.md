@@ -91,11 +91,25 @@ Every package under `src/` is in exactly one layer, recorded in
 **The goal, as a test (owner, 7 Dec):** "we can delete a module and everything
 else should operate properly."
 
-- Deleting any product module, meaning its package and its one registration
-  line, leaves the app starting and every other module's tests passing.
+- The goal, not yet today's state: deleting any product module, meaning its
+  package, and naming it in `REMOVED_PRODUCTS` (`src/module_layers.py`), leaves the
+  app starting and every other module's tests passing.
 - A platform module is a foundation. It can be deleted once no product uses it.
-- A later slice of #2873 runs this deletion check for every product in CI.
-  Until then, the import ratchet below is the guard.
+- `tests/test_product_removal.py` starts the app and the worker without
+  each product in turn, and proves the rule below with production settings.
+- Only a product named in `REMOVED_PRODUCTS` is passed over at start-up. A product
+  folder that is missing without being named stops the API, the workers and the main
+  Alembic history in every environment, so a packaging mistake cannot run with a
+  product's routes missing. A name whose folder is still there stops the start too.
+  This check covers products only: a missing platform module fails where it is
+  imported, which need not be every process.
+- No product may be named yet. The deployed start, the data a product leaves in the
+  database, its queued messages, its scheduled jobs and the audit of account and
+  staff records are not ready for it;
+  `test_no_product_is_taken_out_before_its_data_is_settled` lists the open points
+  and fails on the first name.
+- Running every other module's tests without the product is a later slice of
+  #2873. Until then, the import ratchet below is the other guard.
 
 **Enforcement:** `tests/test_module_boundaries.py` reads every file with `ast`,
 so nothing is imported, and fails when:
@@ -149,6 +163,14 @@ product-to-platform imports remain, so the allowlist did not grow. Left out of
 `DOMAINS`, `hazard_library` takes the profile routes and the two library keys with
 it and `cap` still starts; the one exception is the IBF routes above, which stay
 included from `cap/router.py`.
+
+23 Dec amendment (#2873, weather group): `nhc`, `wxproducts` and `wxwatch` no
+longer import each other. `wxwatch` owns the weather archive and registers it
+through the kernel `src/weather_archive.py`; `nhc` keeps the NHC collection,
+import, reads and the guidance source check, which it registers through
+`src/guidance_sources.py`. Still linked through tables, which the import test
+does not see: the `nhc` importer writes the shared `archive_*` tables, and
+`wxwatch` reads `archive_nhc_*` for its alerts, sweeps and gallery.
 
 ## Consequences
 

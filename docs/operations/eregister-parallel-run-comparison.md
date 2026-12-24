@@ -30,7 +30,8 @@ line: hour, element, both values and the reason.
    A cell is compared as Excel shows it. A 10.4 that is shown as 10 is compared as 10.
    *Once, for the platform runtime, with the first real sheet before 30 December:* look whether the
    columns with typed values hide decimals. If they do, the format is changed one time in the
-   template, not every day.
+   template, not every day. Look too whether anything stands to the right of the last column
+   (AK, group 909): such a file is refused, and the output names the row and the column.
 2. Save eRegister's accepted hours of the same days: sign in as a user who may export
    and open `/api/v1/eregister/export?station_id=78958&format=json&start=...&end=...`
    (dates in UTC, at most 366 days), then save the answer as a `.json` file.

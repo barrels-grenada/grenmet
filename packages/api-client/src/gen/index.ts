@@ -647,6 +647,7 @@ export { hrGetAbsenteeReports } from "./clients/hrGetAbsenteeReports.js";
 export { hrGetAttendanceReview } from "./clients/hrGetAttendanceReview.js";
 export { hrGetAttendanceWeek } from "./clients/hrGetAttendanceWeek.js";
 export { hrGetAttendanceWeekPdf } from "./clients/hrGetAttendanceWeekPdf.js";
+export { hrGetBlankFormPdf } from "./clients/hrGetBlankFormPdf.js";
 export { hrGetDepartmentRuleSet } from "./clients/hrGetDepartmentRuleSet.js";
 export { hrGetDepartmentRules } from "./clients/hrGetDepartmentRules.js";
 export { hrGetDepartmentTimesheets } from "./clients/hrGetDepartmentTimesheets.js";
@@ -814,6 +815,7 @@ export { incidentsUpdateCheck } from "./clients/incidentsUpdateCheck.js";
 export { incidentsUpdateChecklistItem } from "./clients/incidentsUpdateChecklistItem.js";
 export { incidentsUpdateIncident } from "./clients/incidentsUpdateIncident.js";
 export { incidentsUpdateParty } from "./clients/incidentsUpdateParty.js";
+export { janitorialAcknowledgeProblem } from "./clients/janitorialAcknowledgeProblem.js";
 export { janitorialAttachProblemPhoto } from "./clients/janitorialAttachProblemPhoto.js";
 export { janitorialAttachVisitPhoto } from "./clients/janitorialAttachVisitPhoto.js";
 export { janitorialClockIn } from "./clients/janitorialClockIn.js";
@@ -832,6 +834,7 @@ export { janitorialGetAccess } from "./clients/janitorialGetAccess.js";
 export { janitorialGetAreaQr } from "./clients/janitorialGetAreaQr.js";
 export { janitorialGetCatalogue } from "./clients/janitorialGetCatalogue.js";
 export { janitorialGetShiftBoard } from "./clients/janitorialGetShiftBoard.js";
+export { janitorialGetShiftOverview } from "./clients/janitorialGetShiftOverview.js";
 export { janitorialGetSiteLinks } from "./clients/janitorialGetSiteLinks.js";
 export { janitorialListGrants } from "./clients/janitorialListGrants.js";
 export { janitorialListMyProblems } from "./clients/janitorialListMyProblems.js";
@@ -4597,6 +4600,12 @@ export {
   hrGetAttendanceWeekPdfQueryOptions,
   useHrGetAttendanceWeekPdf,
 } from "./hooks/useHrGetAttendanceWeekPdf.js";
+export type { HrGetBlankFormPdfQueryKey } from "./hooks/useHrGetBlankFormPdf.js";
+export {
+  hrGetBlankFormPdfQueryKey,
+  hrGetBlankFormPdfQueryOptions,
+  useHrGetBlankFormPdf,
+} from "./hooks/useHrGetBlankFormPdf.js";
 export type { HrGetDepartmentRuleSetQueryKey } from "./hooks/useHrGetDepartmentRuleSet.js";
 export {
   hrGetDepartmentRuleSetQueryKey,
@@ -5514,6 +5523,11 @@ export {
   useIncidentsUpdateParty,
 } from "./hooks/useIncidentsUpdateParty.js";
 export {
+  janitorialAcknowledgeProblemMutationKey,
+  janitorialAcknowledgeProblemMutationOptions,
+  useJanitorialAcknowledgeProblem,
+} from "./hooks/useJanitorialAcknowledgeProblem.js";
+export {
   janitorialAttachProblemPhotoMutationKey,
   janitorialAttachProblemPhotoMutationOptions,
   useJanitorialAttachProblemPhoto,
@@ -5607,6 +5621,12 @@ export {
   janitorialGetShiftBoardQueryOptions,
   useJanitorialGetShiftBoard,
 } from "./hooks/useJanitorialGetShiftBoard.js";
+export type { JanitorialGetShiftOverviewQueryKey } from "./hooks/useJanitorialGetShiftOverview.js";
+export {
+  janitorialGetShiftOverviewQueryKey,
+  janitorialGetShiftOverviewQueryOptions,
+  useJanitorialGetShiftOverview,
+} from "./hooks/useJanitorialGetShiftOverview.js";
 export type { JanitorialGetSiteLinksQueryKey } from "./hooks/useJanitorialGetSiteLinks.js";
 export {
   janitorialGetSiteLinksQueryKey,
@@ -7524,6 +7544,8 @@ export type { AccountProfilePublic } from "./models/AccountProfilePublic.js";
 export type { AccountProfileUpdate } from "./models/AccountProfileUpdate.js";
 export type { AccountSecurityPublic } from "./models/AccountSecurityPublic.js";
 export type { AccountSessionRequest } from "./models/AccountSessionRequest.js";
+export type { AccuracyElement } from "./models/AccuracyElement.js";
+export { accuracyElement } from "./models/AccuracyElement.js";
 export type { AchievementRule } from "./models/AchievementRule.js";
 export { achievementRule } from "./models/AchievementRule.js";
 export type { ActivationAccountCreate } from "./models/ActivationAccountCreate.js";
@@ -7683,6 +7705,8 @@ export type { BaseUnit } from "./models/BaseUnit.js";
 export { baseUnit } from "./models/BaseUnit.js";
 export type { BillingPortalSessionPublic } from "./models/BillingPortalSessionPublic.js";
 export type { BinaryFile } from "./models/BinaryFile.js";
+export type { BlankFormType } from "./models/BlankFormType.js";
+export { blankFormType } from "./models/BlankFormType.js";
 export type { BodyAuthLoginAccessToken } from "./models/BodyAuthLoginAccessToken.js";
 export type { BodyHrImportTerminalPunches } from "./models/BodyHrImportTerminalPunches.js";
 export type { BodyHrUploadDocument } from "./models/BodyHrUploadDocument.js";
@@ -7886,6 +7910,7 @@ export type { CapColourRulePublic } from "./models/CapColourRulePublic.js";
 export type { CapDeliveryChannelPublic } from "./models/CapDeliveryChannelPublic.js";
 export type { CapDeliveryChannelPublicPropertiesStatusEnum } from "./models/CapDeliveryChannelPublicPropertiesStatusEnum.js";
 export { capDeliveryChannelPublicPropertiesStatusEnum } from "./models/CapDeliveryChannelPublicPropertiesStatusEnum.js";
+export type { CapDeliveryRecipientsPublic } from "./models/CapDeliveryRecipientsPublic.js";
 export type { CapDeliveryViewPublic } from "./models/CapDeliveryViewPublic.js";
 export type { CapDisseminationCreate } from "./models/CapDisseminationCreate.js";
 export type { CapDisseminationCreatePropertiesChannelEnum } from "./models/CapDisseminationCreatePropertiesChannelEnum.js";
@@ -7980,6 +8005,7 @@ export type { CapWebhookPublic } from "./models/CapWebhookPublic.js";
 export type { CapWebhookRotate } from "./models/CapWebhookRotate.js";
 export type { CapWebhookRotated } from "./models/CapWebhookRotated.js";
 export type { CapWebhookUpdate } from "./models/CapWebhookUpdate.js";
+export type { CapWithdrawAction } from "./models/CapWithdrawAction.js";
 export type { CaseActionCreate } from "./models/CaseActionCreate.js";
 export type { CaseActionPublic } from "./models/CaseActionPublic.js";
 export type { CaseActionStatus } from "./models/CaseActionStatus.js";
@@ -8438,11 +8464,18 @@ export type { JanitorialFrequency } from "./models/JanitorialFrequency.js";
 export type { JanitorialFrequencyPropertiesPeriodUnitEnum } from "./models/JanitorialFrequencyPropertiesPeriodUnitEnum.js";
 export { janitorialFrequencyPropertiesPeriodUnitEnum } from "./models/JanitorialFrequencyPropertiesPeriodUnitEnum.js";
 export type { JanitorialGrant } from "./models/JanitorialGrant.js";
+export type { JanitorialOverviewArea } from "./models/JanitorialOverviewArea.js";
+export type { JanitorialOverviewAreaPropertiesStatusEnum } from "./models/JanitorialOverviewAreaPropertiesStatusEnum.js";
+export { janitorialOverviewAreaPropertiesStatusEnum } from "./models/JanitorialOverviewAreaPropertiesStatusEnum.js";
+export type { JanitorialOverviewCounts } from "./models/JanitorialOverviewCounts.js";
+export type { JanitorialOverviewPerson } from "./models/JanitorialOverviewPerson.js";
+export type { JanitorialOverviewVisit } from "./models/JanitorialOverviewVisit.js";
 export type { JanitorialSection } from "./models/JanitorialSection.js";
 export type { JanitorialShiftAssignment } from "./models/JanitorialShiftAssignment.js";
 export type { JanitorialShiftAssignmentPropertiesStatusEnum } from "./models/JanitorialShiftAssignmentPropertiesStatusEnum.js";
 export { janitorialShiftAssignmentPropertiesStatusEnum } from "./models/JanitorialShiftAssignmentPropertiesStatusEnum.js";
 export type { JanitorialShiftBoard } from "./models/JanitorialShiftBoard.js";
+export type { JanitorialShiftOverview } from "./models/JanitorialShiftOverview.js";
 export type { JanitorialShiftPattern } from "./models/JanitorialShiftPattern.js";
 export type { JanitorialSite } from "./models/JanitorialSite.js";
 export type { JanitorialSiteContractor } from "./models/JanitorialSiteContractor.js";
@@ -8930,6 +8963,7 @@ export type { PublicSitePublic } from "./models/PublicSitePublic.js";
 export type { PublicSiteUpdate } from "./models/PublicSiteUpdate.js";
 export type { PublicWarning } from "./models/PublicWarning.js";
 export type { PublicWarningGroup } from "./models/PublicWarningGroup.js";
+export type { PublicWarningLater } from "./models/PublicWarningLater.js";
 export type { PublicWarningPropertiesColourAnyOfEnum } from "./models/PublicWarningPropertiesColourAnyOfEnum.js";
 export { publicWarningPropertiesColourAnyOfEnum } from "./models/PublicWarningPropertiesColourAnyOfEnum.js";
 export type { PublicWarnings } from "./models/PublicWarnings.js";
@@ -9334,6 +9368,7 @@ export type { TableState } from "./models/TableState.js";
 export { tableState } from "./models/TableState.js";
 export type { TableStatePublic } from "./models/TableStatePublic.js";
 export type { TableStateUpdate } from "./models/TableStateUpdate.js";
+export type { TafAccuracy } from "./models/TafAccuracy.js";
 export type { TafAmend } from "./models/TafAmend.js";
 export type { TafCancel } from "./models/TafCancel.js";
 export type { TafCategoryScore } from "./models/TafCategoryScore.js";
@@ -9342,6 +9377,10 @@ export type { TafChange } from "./models/TafChange.js";
 export type { TafCheck } from "./models/TafCheck.js";
 export type { TafCoverage } from "./models/TafCoverage.js";
 export type { TafCreate } from "./models/TafCreate.js";
+export type { TafDetail } from "./models/TafDetail.js";
+export type { TafDifference } from "./models/TafDifference.js";
+export type { TafDifferencePropertiesElementEnum } from "./models/TafDifferencePropertiesElementEnum.js";
+export { tafDifferencePropertiesElementEnum } from "./models/TafDifferencePropertiesElementEnum.js";
 export type { TafEventScore } from "./models/TafEventScore.js";
 export type { TafForecast } from "./models/TafForecast.js";
 export type { TafGroup } from "./models/TafGroup.js";
@@ -9356,11 +9395,17 @@ export type { TafNextWindow } from "./models/TafNextWindow.js";
 export type { TafPage } from "./models/TafPage.js";
 export type { TafPhenomenon } from "./models/TafPhenomenon.js";
 export { tafPhenomenon } from "./models/TafPhenomenon.js";
+export type { TafPlace } from "./models/TafPlace.js";
+export { tafPlace } from "./models/TafPlace.js";
 export type { TafProbScore } from "./models/TafProbScore.js";
 export type { TafProbWeatherScore } from "./models/TafProbWeatherScore.js";
 export type { TafProjectionScore } from "./models/TafProjectionScore.js";
 export type { TafPublic } from "./models/TafPublic.js";
+export type { TafReportCheck } from "./models/TafReportCheck.js";
 export type { TafScore } from "./models/TafScore.js";
+export type { TafSkill } from "./models/TafSkill.js";
+export type { TafSkillPropertiesElementEnum } from "./models/TafSkillPropertiesElementEnum.js";
+export { tafSkillPropertiesElementEnum } from "./models/TafSkillPropertiesElementEnum.js";
 export type { TafStartHour } from "./models/TafStartHour.js";
 export { tafStartHour } from "./models/TafStartHour.js";
 export type { TafStatus } from "./models/TafStatus.js";
@@ -9695,6 +9740,7 @@ export { accountProfilePublicSchema } from "./zod/accountProfilePublicSchema.js"
 export { accountProfileUpdateSchema } from "./zod/accountProfileUpdateSchema.js";
 export { accountSecurityPublicSchema } from "./zod/accountSecurityPublicSchema.js";
 export { accountSessionRequestSchema } from "./zod/accountSessionRequestSchema.js";
+export { accuracyElementSchema } from "./zod/accuracyElementSchema.js";
 export { achievementRuleSchema } from "./zod/achievementRuleSchema.js";
 export { activationAccountCreateSchema } from "./zod/activationAccountCreateSchema.js";
 export { activationConfirmSchema } from "./zod/activationConfirmSchema.js";
@@ -11353,6 +11399,7 @@ export {
   authUpdatePasswordMeStatus400Schema,
   authUpdatePasswordMeStatus401Schema,
   authUpdatePasswordMeStatus403Schema,
+  authUpdatePasswordMeStatus409Schema,
   authUpdatePasswordMeStatus422Schema,
   authUpdatePasswordMeStatus429Schema,
 } from "./zod/authUpdatePasswordMeSchema.js";
@@ -11768,6 +11815,7 @@ export {
   aviationmetListTafsHeadersSchema,
   aviationmetListTafsHeaderXBarrelsOrganisationSchema,
   aviationmetListTafsQueryAerodromeSchema,
+  aviationmetListTafsQueryCurrentSchema,
   aviationmetListTafsQueryMessageTypeSchema,
   aviationmetListTafsQueryPageSchema,
   aviationmetListTafsQuerySchema,
@@ -12118,6 +12166,7 @@ export {
   billingVoidInvoiceStatus422Schema,
 } from "./zod/billingVoidInvoiceSchema.js";
 export { binaryFileSchema } from "./zod/binaryFileSchema.js";
+export { blankFormTypeSchema } from "./zod/blankFormTypeSchema.js";
 export { bodyAuthLoginAccessTokenSchema } from "./zod/bodyAuthLoginAccessTokenSchema.js";
 export { bodyHrImportTerminalPunchesSchema } from "./zod/bodyHrImportTerminalPunchesSchema.js";
 export { bodyHrUploadDocumentSchema } from "./zod/bodyHrUploadDocumentSchema.js";
@@ -13444,6 +13493,7 @@ export {
   capApproveAlertStatus401Schema,
   capApproveAlertStatus403Schema,
   capApproveAlertStatus404Schema,
+  capApproveAlertStatus409Schema,
   capApproveAlertStatus422Schema,
 } from "./zod/capApproveAlertSchema.js";
 export {
@@ -13554,6 +13604,7 @@ export {
 } from "./zod/capDeletePredefinedAreaSchema.js";
 export { capDeliveryChannelPublicPropertiesStatusEnumSchema } from "./zod/capDeliveryChannelPublicPropertiesStatusEnumSchema.js";
 export { capDeliveryChannelPublicSchema } from "./zod/capDeliveryChannelPublicSchema.js";
+export { capDeliveryRecipientsPublicSchema } from "./zod/capDeliveryRecipientsPublicSchema.js";
 export { capDeliveryViewPublicSchema } from "./zod/capDeliveryViewPublicSchema.js";
 export { capDisseminationCreatePropertiesChannelEnumSchema } from "./zod/capDisseminationCreatePropertiesChannelEnumSchema.js";
 export { capDisseminationCreateSchema } from "./zod/capDisseminationCreateSchema.js";
@@ -13603,6 +13654,7 @@ export {
   capEmergencyPublishAlertStatus401Schema,
   capEmergencyPublishAlertStatus403Schema,
   capEmergencyPublishAlertStatus404Schema,
+  capEmergencyPublishAlertStatus409Schema,
   capEmergencyPublishAlertStatus422Schema,
 } from "./zod/capEmergencyPublishAlertSchema.js";
 export { capEmergencyPublishSchema } from "./zod/capEmergencyPublishSchema.js";
@@ -13961,6 +14013,7 @@ export {
   capPublishAlertStatus401Schema,
   capPublishAlertStatus403Schema,
   capPublishAlertStatus404Schema,
+  capPublishAlertStatus409Schema,
   capPublishAlertStatus422Schema,
 } from "./zod/capPublishAlertSchema.js";
 export { capPublishPublicSchema } from "./zod/capPublishPublicSchema.js";
@@ -14063,6 +14116,7 @@ export {
   capSubmitAlertStatus401Schema,
   capSubmitAlertStatus403Schema,
   capSubmitAlertStatus404Schema,
+  capSubmitAlertStatus409Schema,
   capSubmitAlertStatus422Schema,
 } from "./zod/capSubmitAlertSchema.js";
 export {
@@ -14156,6 +14210,7 @@ export { capWebhookPublicSchema } from "./zod/capWebhookPublicSchema.js";
 export { capWebhookRotatedSchema } from "./zod/capWebhookRotatedSchema.js";
 export { capWebhookRotateSchema } from "./zod/capWebhookRotateSchema.js";
 export { capWebhookUpdateSchema } from "./zod/capWebhookUpdateSchema.js";
+export { capWithdrawActionSchema } from "./zod/capWithdrawActionSchema.js";
 export { caseActionCreateSchema } from "./zod/caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./zod/caseActionPublicSchema.js";
 export { caseActionStatusChangeSchema } from "./zod/caseActionStatusChangeSchema.js";
@@ -18307,6 +18362,20 @@ export {
   hrGetAttendanceWeekStatus422Schema,
 } from "./zod/hrGetAttendanceWeekSchema.js";
 export {
+  hrGetBlankFormPdfErrorSchema,
+  hrGetBlankFormPdfPathFormTypeSchema,
+  hrGetBlankFormPdfPathSchema,
+  hrGetBlankFormPdfQueryDepartmentIdSchema,
+  hrGetBlankFormPdfQuerySchema,
+  hrGetBlankFormPdfResponseSchema,
+  hrGetBlankFormPdfStatus200HeadersSchema,
+  hrGetBlankFormPdfStatus200Schema,
+  hrGetBlankFormPdfStatus401Schema,
+  hrGetBlankFormPdfStatus403Schema,
+  hrGetBlankFormPdfStatus404Schema,
+  hrGetBlankFormPdfStatus422Schema,
+} from "./zod/hrGetBlankFormPdfSchema.js";
+export {
   hrGetDepartmentRuleSetErrorSchema,
   hrGetDepartmentRuleSetPathDepartmentIdSchema,
   hrGetDepartmentRuleSetPathSchema,
@@ -20489,6 +20558,19 @@ export { itemListPublicSchema } from "./zod/itemListPublicSchema.js";
 export { itemPublicSchema } from "./zod/itemPublicSchema.js";
 export { itemUpdateSchema } from "./zod/itemUpdateSchema.js";
 export { janitorialAccessSchema } from "./zod/janitorialAccessSchema.js";
+export {
+  janitorialAcknowledgeProblemErrorSchema,
+  janitorialAcknowledgeProblemPathProblemIdSchema,
+  janitorialAcknowledgeProblemPathSchema,
+  janitorialAcknowledgeProblemResponseSchema,
+  janitorialAcknowledgeProblemStatus200Schema,
+  janitorialAcknowledgeProblemStatus401Schema,
+  janitorialAcknowledgeProblemStatus403Schema,
+  janitorialAcknowledgeProblemStatus404Schema,
+  janitorialAcknowledgeProblemStatus409Schema,
+  janitorialAcknowledgeProblemStatus422Schema,
+  janitorialAcknowledgeProblemStatus503Schema,
+} from "./zod/janitorialAcknowledgeProblemSchema.js";
 export { janitorialAreaSchema } from "./zod/janitorialAreaSchema.js";
 export {
   janitorialAttachProblemPhotoBodySchema,
@@ -20721,6 +20803,21 @@ export {
   janitorialGetShiftBoardStatus503Schema,
 } from "./zod/janitorialGetShiftBoardSchema.js";
 export {
+  janitorialGetShiftOverviewErrorSchema,
+  janitorialGetShiftOverviewPathBuildingIdSchema,
+  janitorialGetShiftOverviewPathSchema,
+  janitorialGetShiftOverviewQueryDateSchema,
+  janitorialGetShiftOverviewQuerySchema,
+  janitorialGetShiftOverviewQueryShiftPatternIdSchema,
+  janitorialGetShiftOverviewResponseSchema,
+  janitorialGetShiftOverviewStatus200Schema,
+  janitorialGetShiftOverviewStatus401Schema,
+  janitorialGetShiftOverviewStatus403Schema,
+  janitorialGetShiftOverviewStatus404Schema,
+  janitorialGetShiftOverviewStatus422Schema,
+  janitorialGetShiftOverviewStatus503Schema,
+} from "./zod/janitorialGetShiftOverviewSchema.js";
+export {
   janitorialGetSiteLinksErrorSchema,
   janitorialGetSiteLinksPathSchema,
   janitorialGetSiteLinksPathSiteIdSchema,
@@ -20795,6 +20892,11 @@ export {
   janitorialListStaffStatus422Schema,
   janitorialListStaffStatus503Schema,
 } from "./zod/janitorialListStaffSchema.js";
+export { janitorialOverviewAreaPropertiesStatusEnumSchema } from "./zod/janitorialOverviewAreaPropertiesStatusEnumSchema.js";
+export { janitorialOverviewAreaSchema } from "./zod/janitorialOverviewAreaSchema.js";
+export { janitorialOverviewCountsSchema } from "./zod/janitorialOverviewCountsSchema.js";
+export { janitorialOverviewPersonSchema } from "./zod/janitorialOverviewPersonSchema.js";
+export { janitorialOverviewVisitSchema } from "./zod/janitorialOverviewVisitSchema.js";
 export {
   janitorialPhotoUploadSetupErrorSchema,
   janitorialPhotoUploadSetupResponseSchema,
@@ -20911,6 +21013,7 @@ export {
 export { janitorialShiftAssignmentPropertiesStatusEnumSchema } from "./zod/janitorialShiftAssignmentPropertiesStatusEnumSchema.js";
 export { janitorialShiftAssignmentSchema } from "./zod/janitorialShiftAssignmentSchema.js";
 export { janitorialShiftBoardSchema } from "./zod/janitorialShiftBoardSchema.js";
+export { janitorialShiftOverviewSchema } from "./zod/janitorialShiftOverviewSchema.js";
 export { janitorialShiftPatternSchema } from "./zod/janitorialShiftPatternSchema.js";
 export { janitorialSiteContractorSchema } from "./zod/janitorialSiteContractorSchema.js";
 export { janitorialSiteLinksSchema } from "./zod/janitorialSiteLinksSchema.js";
@@ -23035,6 +23138,7 @@ export { publicSiteListPublicSchema } from "./zod/publicSiteListPublicSchema.js"
 export { publicSitePublicSchema } from "./zod/publicSitePublicSchema.js";
 export { publicSiteUpdateSchema } from "./zod/publicSiteUpdateSchema.js";
 export { publicWarningGroupSchema } from "./zod/publicWarningGroupSchema.js";
+export { publicWarningLaterSchema } from "./zod/publicWarningLaterSchema.js";
 export { publicWarningPropertiesColourAnyOfEnumSchema } from "./zod/publicWarningPropertiesColourAnyOfEnumSchema.js";
 export { publicWarningSchema } from "./zod/publicWarningSchema.js";
 export { publicWarningsSchema } from "./zod/publicWarningsSchema.js";
@@ -24421,6 +24525,7 @@ export { synopWorkbookSchema } from "./zod/synopWorkbookSchema.js";
 export { tableStatePublicSchema } from "./zod/tableStatePublicSchema.js";
 export { tableStateSchema } from "./zod/tableStateSchema.js";
 export { tableStateUpdateSchema } from "./zod/tableStateUpdateSchema.js";
+export { tafAccuracySchema } from "./zod/tafAccuracySchema.js";
 export { tafAmendSchema } from "./zod/tafAmendSchema.js";
 export { tafCancelSchema } from "./zod/tafCancelSchema.js";
 export { tafCategoryScoreSchema } from "./zod/tafCategoryScoreSchema.js";
@@ -24429,6 +24534,9 @@ export { tafChangeSchema } from "./zod/tafChangeSchema.js";
 export { tafCheckSchema } from "./zod/tafCheckSchema.js";
 export { tafCoverageSchema } from "./zod/tafCoverageSchema.js";
 export { tafCreateSchema } from "./zod/tafCreateSchema.js";
+export { tafDetailSchema } from "./zod/tafDetailSchema.js";
+export { tafDifferencePropertiesElementEnumSchema } from "./zod/tafDifferencePropertiesElementEnumSchema.js";
+export { tafDifferenceSchema } from "./zod/tafDifferenceSchema.js";
 export { tafEventScoreSchema } from "./zod/tafEventScoreSchema.js";
 export { tafForecastSchema } from "./zod/tafForecastSchema.js";
 export { tafGroupElementSchema } from "./zod/tafGroupElementSchema.js";
@@ -24440,11 +24548,15 @@ export { tafMessageTypeSchema } from "./zod/tafMessageTypeSchema.js";
 export { tafNextWindowSchema } from "./zod/tafNextWindowSchema.js";
 export { tafPageSchema } from "./zod/tafPageSchema.js";
 export { tafPhenomenonSchema } from "./zod/tafPhenomenonSchema.js";
+export { tafPlaceSchema } from "./zod/tafPlaceSchema.js";
 export { tafProbScoreSchema } from "./zod/tafProbScoreSchema.js";
 export { tafProbWeatherScoreSchema } from "./zod/tafProbWeatherScoreSchema.js";
 export { tafProjectionScoreSchema } from "./zod/tafProjectionScoreSchema.js";
 export { tafPublicSchema } from "./zod/tafPublicSchema.js";
+export { tafReportCheckSchema } from "./zod/tafReportCheckSchema.js";
 export { tafScoreSchema } from "./zod/tafScoreSchema.js";
+export { tafSkillPropertiesElementEnumSchema } from "./zod/tafSkillPropertiesElementEnumSchema.js";
+export { tafSkillSchema } from "./zod/tafSkillSchema.js";
 export { tafStartHourSchema } from "./zod/tafStartHourSchema.js";
 export { tafStatusSchema } from "./zod/tafStatusSchema.js";
 export { tafTempoScoreSchema } from "./zod/tafTempoScoreSchema.js";
@@ -25740,6 +25852,7 @@ export {
   wxproductsPreviewProductStatus401Schema,
   wxproductsPreviewProductStatus403Schema,
   wxproductsPreviewProductStatus422Schema,
+  wxproductsPreviewProductStatus503Schema,
 } from "./zod/wxproductsPreviewProductSchema.js";
 export {
   wxproductsProductRevisionPdfErrorSchema,

@@ -32,6 +32,7 @@
     "AUTH_API_URL": "https://api.barrels.gd",
     "AUTH_API_V1_STR": "/api/v1",
     "AUTH_APP_URL": "https://auth.barrels.gd",
+    "NEXT_PUBLIC_GMS_APP_URL": "https://weather.barrels.gd",
     // Cloudflare is the only proxy in front of a Worker and appends the visitor.
     "BARRELS_RUNTIME": "workers",
     "VISITOR_IP_PROXY_HOPS": "1"
@@ -69,6 +70,7 @@
         "AUTH_API_URL": "https://api.staging.barrels.gd",
         "AUTH_API_V1_STR": "/api/v1",
         "AUTH_APP_URL": "https://auth.staging.barrels.gd",
+        "NEXT_PUBLIC_GMS_APP_URL": "https://weather.staging.barrels.gd",
         "BARRELS_RUNTIME": "workers",
         "VISITOR_IP_PROXY_HOPS": "1"
       }

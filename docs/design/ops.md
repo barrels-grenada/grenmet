@@ -1,11 +1,11 @@
 ---
 colors:
-  primary: "#0b132b"
-  primary-accent: "#0b63ee"
+  primary: "#150578"
+  primary-accent: "#1565e6"
   background: "#ffffff"
   foreground: "#111827"
-  muted-foreground: "#6b7280"
-  border: "#d0d5dd"
+  muted-foreground: "#5d6472"
+  border: "#cfe0f3"
   warning: "#ff9900"
   destructive: "#cc0033"
 ---
@@ -23,11 +23,19 @@ shift. It is a GAA/GMS client surface, so it carries the GMS palette
 A duty controller or a supervisor with the screen in the corner of their eye. So:
 
 - The picture follows events as they happen. Below it sit two forms for the duty manager, "Add a log entry" and "Open an incident". Each reports the outcome. With scripts on, a failed submission keeps the fields on screen while the page stays open.
-- A warning is never missed: active met warnings sit in a full-width banner at the
-  top, above every section, in the `destructive` tokens (severe) or `warning`
+- Two panels sit at the top, above every section, side by side (one below the
+  other on a phone): "Aviation warnings" and "Public weather warnings". Each says
+  under its title for whom it is, so an empty one never speaks for the other.
+- An aviation warning uses the `destructive` tokens (severe) or `warning`
   tokens (the rest), with the title, the severity word and the time it was issued.
-  Colour is never the only signal: the severity is written out.
-- Calm when nothing is wrong: no banner, then "No active warnings".
+  A public warning uses the words and colours of the weather site
+  (`@barrelsgd/gms/warning-levels`), then what, where and until when; on the desk
+  its title opens the public page. One that starts later stands under "Starts
+  later" with its start. Colour is never the only signal.
+- "No active aviation warnings" and "No public weather warnings in effect" are
+  said only after a good read. A list that cannot be read says so, with what was
+  known last. Practice (exercise or test) is one plain line without a colour.
+- Now and the wall show all times in Grenada time.
 
 ## Shell
 
@@ -39,8 +47,8 @@ at the foot of the sidebar. Colours stay the GMS palette.
 
 ## Screens
 
-1. **Now (`/<org>`):** the warnings banner, then one card per other section (incidents, ops
-   log; the aerodrome and wind shear warnings are the banner) with its open items, newest first.
+1. **Now (`/<org>`):** the two warning panels, then one card per other section (incidents, ops
+   log) with its open items, newest first.
    A section the organisation has not switched on says "Not switched on"; it is
    never shown as empty.
 2. **Home (`/`):** sends a person with one organisation straight to its Now view,
@@ -49,7 +57,8 @@ at the foot of the sidebar. Colours stay the GMS palette.
 
 3. **Wall screen (`/<org>?wall=1`):** the same picture for a screen on the wall,
    read at 3 m on 1080p: body text 30 px and up (`text-3xl`), titles larger, two
-   columns, no forms, header or sign-out, hidden cursor, "Updated HH:MM" always
+   columns, the public warnings in the right half (at most three, with how many more
+   there are above them), no links to them, no forms, header or sign-out, hidden cursor, "Updated HH:MM" always
    shown. Escape or the "Exit wall screen" link returns to the desk view.
 
 4. **Incidents (`/<org>/incidents`, `/<org>/incidents/<id>`):** a list filtered

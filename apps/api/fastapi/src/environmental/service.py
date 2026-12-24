@@ -230,6 +230,8 @@ async def refresh_marine(
     now = now or datetime.now(UTC)
     start = now - MARINE_LOOKBACK
     end = now + timedelta(hours=config.ENVIRONMENT_FORECAST_HOURS)
+    # No transaction while the provider answers (#2842).
+    await end_transaction(session)
     with provider_health.watch(
         "copernicus", "marine", errors=(providers.ProviderError,)
     ):
@@ -267,6 +269,8 @@ async def refresh_air(
         return 0
     now = now or datetime.now(UTC)
     run = providers.latest_cams_run(now)
+    # No transaction while the provider answers (#2842).
+    await end_transaction(session)
     with provider_health.watch("copernicus", "cams", errors=(providers.ProviderError,)):
         ds = await asyncio.to_thread(providers.fetch_cams, config, run=run)
     rows = parsing.parse_cams(

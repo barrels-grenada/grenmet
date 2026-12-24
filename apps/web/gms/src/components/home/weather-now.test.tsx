@@ -1,8 +1,14 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WeatherNow } from "@/components/home/weather-now";
 import type { HomeContent } from "@/lib/cms";
 import { fetchHomeContent } from "@/lib/cms";
+import { fetchSatelliteLatest } from "@/lib/satellite";
+
+vi.mock("@/lib/satellite", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/satellite")>()),
+  fetchSatelliteLatest: vi.fn(),
+}));
 
 vi.mock("@/lib/cms", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/cms")>();
@@ -16,7 +22,16 @@ vi.mock("@/lib/cms", async (importOriginal) => {
       ),
   };
 });
+// The posts below are of 28 October; without an end time a post is live for three days.
+beforeEach(() => {
+  vi.setSystemTime(new Date("2026-10-28T19:00:00Z"));
+  vi.mocked(fetchSatelliteLatest).mockResolvedValue({
+    images: [],
+    status: "unavailable",
+  });
+});
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.clearAllMocks();
 });
@@ -98,7 +113,7 @@ it("switches the panel between tabs, each linking to its full page", async () =>
     "true"
   );
   expect(screen.getByRole("tabpanel")).toHaveTextContent(
-    "Satellite imagery will appear here once its feed is connected."
+    "Satellite imagery is not available right now."
   );
   expect(
     screen.getByRole("link", { name: "Open the full satellite page" })
@@ -109,16 +124,12 @@ it("switches the panel between tabs, each linking to its full page", async () =>
   // centred from `sm` up (owner, 8 Nov 2026).
   const tablist = screen.getByRole("tablist", { name: "Weather now" });
   expect(screen.getAllByRole("tab")).toHaveLength(5);
-  expect(tablist).toHaveClass(
-    "grid-flow-col",
-    "auto-cols-fr",
-    "sm:justify-center"
-  );
+  expect(tablist).toHaveClass("grid-flow-col", "auto-cols-fr", "sm:mx-auto");
   expect(tablist).not.toHaveClass("grid-cols-6");
   fireEvent.click(screen.getByRole("tab", { name: "Wind" }));
   expect(
     screen.getByRole("link", { name: "Open the full wind page" })
-  ).toHaveAttribute("href", "/weather/conditions");
+  ).toHaveAttribute("href", "/weather/satellite#wind");
   fireEvent.click(screen.getByRole("tab", { name: "Video" }));
   expect(screen.getByRole("tabpanel")).toHaveTextContent(
     "No videos posted yet."
@@ -153,7 +164,7 @@ const post = (
   title,
   text: null,
   mediaUrl,
-  publishedAt: "2026-09-30T16:00:00Z",
+  publishedAt: "2026-10-28T16:00:00Z",
   expiresAt: null,
 });
 
@@ -326,4 +337,126 @@ it("says when the live feed cannot be read, and keeps the section", async () => 
   expect(
     screen.getByRole("region", { name: "Live from GMS" })
   ).toHaveTextContent("Live updates cannot be retrieved right now.");
+});
+
+const picture = (id: number, title: string, source: string, width = 900) => ({
+  attribution: source,
+  id,
+  image_url: `/api/v1/wxwatch/public/images/${id}`,
+  media_type: "image/png",
+  height: 540,
+  observed_at: "2026-10-28T18:00:00Z",
+  product: `${title}.png`,
+  source,
+  title,
+  width,
+});
+
+it("shows pictures, never figures: satellite views, then the wind and wave maps", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home());
+  vi.mocked(fetchSatelliteLatest).mockResolvedValue({
+    images: [
+      picture(1, "GOES19-ABI-taw-Dust-900x540", "NOAA/NESDIS GOES-19"),
+      picture(2, "GOES19-ABI-taw-GEOCOLOR-900x540", "NOAA/NESDIS GOES-19"),
+      picture(3, "GOES19-ABI-taw-13-7200x4320", "NOAA/NESDIS GOES-19", 7200),
+      picture(4, "medium-wind-10m", "ECMWF", 2000),
+      picture(5, "medium-swh-mwd", "ECMWF", 2000),
+    ],
+    status: "ok",
+  });
+  render(await WeatherNow());
+  const shown = () =>
+    screen.getAllByRole("img").map((image) => image.getAttribute("src"));
+  // Clouds first; the 20 MB original is never drawn here.
+  expect(shown()).toEqual(["/api/satellite/2", "/api/satellite/1"]);
+  fireEvent.click(screen.getByRole("tab", { name: "Wind" }));
+  expect(shown()).toEqual(["/api/satellite/4"]);
+  expect(screen.getByRole("tabpanel")).toHaveTextContent(
+    "Computer model, not an official GMS forecast"
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "Seas" }));
+  expect(shown()).toEqual(["/api/satellite/5"]);
+});
+
+const TABS_WITHOUT_PICTURE = [
+  [
+    "Satellite",
+    "Satellite pictures will appear here once their feed is connected.",
+    "Satellite imagery is not available right now.",
+  ],
+  [
+    "Wind",
+    "A wind map will appear here once its feed is connected.",
+    "Wind across Grenada is not available right now.",
+  ],
+  [
+    "Seas",
+    "A wave map will appear here once its feed is connected.",
+    "Sea conditions are not available right now.",
+  ],
+] as const;
+
+it.each(TABS_WITHOUT_PICTURE)(
+  "%s: a list that was read and is empty speaks of a feed to come",
+  async (name, toCome, fault) => {
+    vi.mocked(fetchHomeContent).mockResolvedValue(home());
+    vi.mocked(fetchSatelliteLatest).mockResolvedValue({
+      images: [],
+      status: "ok",
+    });
+    render(await WeatherNow());
+    fireEvent.click(screen.getByRole("tab", { name }));
+    expect(screen.getByText(toCome)).toBeInTheDocument();
+    expect(screen.queryByText(fault)).not.toBeInTheDocument();
+  }
+);
+
+it.each(TABS_WITHOUT_PICTURE)(
+  "%s: a list that could not be read speaks of now",
+  async (name, toCome, fault) => {
+    vi.mocked(fetchHomeContent).mockResolvedValue(home());
+    render(await WeatherNow());
+    fireEvent.click(screen.getByRole("tab", { name }));
+    expect(screen.getByText(fault)).toBeInTheDocument();
+    expect(screen.queryByText(toCome)).not.toBeInTheDocument();
+  }
+);
+
+it("speaks of each feed on its own: pictures from one, the other still to come", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home());
+  vi.mocked(fetchSatelliteLatest).mockResolvedValue({
+    images: [
+      // Only the 20 MB original: that feed is connected, and there is nothing to draw.
+      picture(3, "GOES19-ABI-taw-13-7200x4320", "NOAA/NESDIS GOES-19", 7200),
+    ],
+    status: "ok",
+  });
+  render(await WeatherNow());
+  expect(screen.getByRole("tabpanel")).toHaveTextContent(
+    "Satellite imagery is not available right now."
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "Wind" }));
+  expect(screen.getByRole("tabpanel")).toHaveTextContent(
+    "A wind map will appear here once its feed is connected."
+  );
+});
+
+it("does not pass an old model map off as the present", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home());
+  vi.mocked(fetchSatelliteLatest).mockResolvedValue({
+    images: [
+      {
+        ...picture(4, "medium-wind-10m", "ECMWF", 2000),
+        observed_at: "2026-10-28T06:00:00Z",
+      },
+    ],
+    status: "ok",
+  });
+  render(await WeatherNow());
+  fireEvent.click(screen.getByRole("tab", { name: "Wind" }));
+  expect(screen.queryAllByRole("img")).toHaveLength(0);
+  // That feed is connected: its last map is only too old.
+  expect(screen.getByRole("tabpanel")).toHaveTextContent(
+    "Wind across Grenada is not available right now."
+  );
 });

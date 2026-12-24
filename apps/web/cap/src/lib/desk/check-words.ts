@@ -5,12 +5,18 @@
  * when it gains a message. An unknown message is shown without its field path.
  */
 
+import { grenadaTime } from "@/lib/desk/board-time";
+
 const PART = /^info\[(\d+)\]/u;
 const AREA = /^\.area\[(\d+)\]/u;
 /** What is left of the path: ".expires ", ": " or " ". */
 const FIELD = /^(?:\.[\w:-]+)?:?\s*/u;
 const GRENADA_BEHIND_UTC = 4;
 const HOURS = 24;
+
+/** Publishing ends the old warning at once, and this Update starts later. */
+const GAP =
+  /^The warning it replaces ends when this Update is published\. Until (\S+) /u;
 
 type Words = string | ((match: RegExpExecArray) => string);
 
@@ -91,6 +97,11 @@ const WORDS: readonly (readonly [RegExp, Words])[] = [
   [/^ circle needs a centre/u, "The circle has no centre. Draw it again."],
   [/^ circle radius/u, `The size of the circle ${REDRAW}`],
   [
+    GAP,
+    ([, start]) =>
+      `The warning it replaces ends when you publish. Until ${grenadaTime(start)} neither of them is in effect.`,
+  ],
+  [
     /^A warning with the same event, headline and areas \(.*\) was published at (\d\d):(\d\d) UTC/u,
     ([, hour, minute]) => {
       const local = (Number(hour) + HOURS - GRENADA_BEHIND_UTC) % HOURS;
@@ -128,4 +139,10 @@ function inWords(message: string, manyParts: boolean): string {
 export function checkWords(messages: readonly string[]): string[] {
   const manyParts = messages.some((text) => Number(PART.exec(text)?.[1]) > 1);
   return [...new Set(messages.map((text) => inWords(text, manyParts)))];
+}
+
+/** Of the check's messages, the one that an emergency publish shows too. */
+export function gapNotice(messages: readonly string[]): string | null {
+  const found = messages.find((text) => GAP.test(text));
+  return found ? translate(found) : null;
 }

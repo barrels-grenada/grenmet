@@ -10,6 +10,8 @@ export const TIDE_STATION = "pric";
 /** The tides page shows today and the next six days (seven in all). */
 export const TIDE_DAYS = 7;
 
+export type TideEvent = TidesResponse["events"][number];
+
 export type TidesResult =
   | { status: "ok"; tides: TidesResponse }
   | { status: "unavailable" };
@@ -42,6 +44,13 @@ export function dayRange(start: string, count: number): string[] {
     day.setUTCDate(day.getUTCDate() + index);
     return day.toISOString().slice(0, 10);
   });
+}
+
+/** The calendar day before `day`, as `YYYY-MM-DD`: its last turn starts today's curve. */
+export function dayBefore(day: string): string {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
 }
 
 /**

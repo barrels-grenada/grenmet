@@ -257,6 +257,7 @@ def _missing_response_models(application: FastAPI) -> list[str]:
         # File/image downloads and XML feeds deliberately return Response objects.
         "download_document",
         "download_signed_document",
+        "download_blank_form",
         "weather_image",
         "archive_asset",
         # Public satellite images are a file or a short-lived signed redirect.

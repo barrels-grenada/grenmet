@@ -1,46 +1,33 @@
-# Review routing and, once the owner applies the `dev` ruleset
-# (infra/github/rulesets.json: require_code_owner_review), a merge block. Every
-# path the hook treats as owner-merge (OWNER_ONLY_PATHS in
-# .claude/hooks/block-dangerous-git.mjs) is listed here, so GitHub itself
-# stops an agent (the App `barrels-factory`) merging it: ADR-0084.
-# scripts/agents/codeowners-cover.test.mjs fails when the two lists differ.
+# The locks themselves stay with the owner (owner, 24 Dec 2026; ADR-0042). The
+# `dev` ruleset (infra/github/rulesets.json: require_code_owner_review) makes
+# GitHub itself stop an agent (the App `barrels-factory`) merging these: ADR-0084.
+# Every path in OWNER_ONLY_PATHS in .claude/hooks/block-dangerous-git.mjs is
+# listed here; scripts/agents/codeowners-cover.test.mjs fails when they differ.
+# Other sensitive files (CI, server setup, delivery and guardrail scripts,
+# manifests) are open to an agent merge with the Security review line.
 # Last matching pattern wins; a pattern with no owner clears ownership.
 
-# Agent and editor settings, hooks, Codex rules, MCP, dev environment.
+# Agent settings, hooks, Codex rules, MCP.
 /.claude/hooks/                  @Marcus100
 /.claude/settings.json           @Marcus100
 /.claude/settings.local.json     @Marcus100
 /.codex/                         @Marcus100
 /.agents/**/*settings*           @Marcus100
-/.devcontainer/                  @Marcus100
-/.vscode/                        @Marcus100
-/.zed/                           @Marcus100
+/scripts/agents/settings/        @Marcus100
 /.mcp.json                       @Marcus100
 
-# CI, repository rules, git hooks, secret scanning.
-/.github/                        @Marcus100
-/.github/workflows/              @Marcus100
+# Repository rules, git hooks and this file.
+/infra/github/                   @Marcus100
 /.husky/                         @Marcus100
-/.gitleaks.toml                  @Marcus100
 CODEOWNERS                       @Marcus100
 
-# Factory, delivery, production and operations scripts.
-/scripts/agents/                 @Marcus100
-/scripts/ci/                     @Marcus100
-/scripts/production/             @Marcus100
-/scripts/ops/                    @Marcus100
-/scripts/monitoring/             @Marcus100
-/scripts/verification/           @Marcus100
-/scripts/verification/e2e-api.sh
-/infra/                          @Marcus100
+# What the merge lock itself runs on: the check reader the hook imports and the
+# files that choose the GitHub identity agents merge with (ADR-0084).
+/scripts/lib/newest-checks.mjs   @Marcus100
+/scripts/agents/gh-as-app        @Marcus100
+/scripts/agents/app-token.mjs    @Marcus100
 
-# Guardrail scripts (their tests are in the review lane, so not owned).
-/scripts/guardrails/             @Marcus100
-/scripts/guardrails/**/*.test.mjs
-
-# Workspace, dependency and lock files.
-/package.json                    @Marcus100
-/pnpm-lock.yaml                  @Marcus100
-/pnpm-workspace.yaml             @Marcus100
-/.npmrc                          @Marcus100
-/skills-lock.json                @Marcus100
+# Who can read the backups, and which journeys a release may go out without.
+/infra/backups/age-recipients.txt            @Marcus100
+/scripts/ops/accepted-journey-skips.json     @Marcus100
+/scripts/ops/parked-journeys.json            @Marcus100

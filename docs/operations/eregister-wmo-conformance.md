@@ -160,18 +160,38 @@ through unchanged.
   struck through, as on the paper register (strike through and re-enter).
 - When the superseded observation was already queued or sent to WIS2, accepting
   the correction queues the corrected file: the publish gate hands the station
-  hour over to the correction, the send row is flagged `correction` and the
-  email subject starts `COR` and its text carries the BBB indicator line.
+  hour over to the correction and the send row is flagged `correction`.
+- **The email carries `COR` only when it corrects a report that went out (#3041).**
+  Then its subject starts `COR` and its text begins with the line of the BBB
+  indicator. `sends.email_indicator` looks in the send log at every other report of
+  the station for the same time: the ones before it in the chain, also through
+  entries that never went out, and one that was emailed and then rejected. An email
+  counts when it reached one address or still can, a WIS2 file once it was
+  delivered. A mail refused at once, or stopped, does not count; one given up after
+  several tries does, because one of them can have arrived. An entry that replaced a
+  draft nobody received is the first report of its hour and carries no label.
+- **No letter twice.** The next correction carries the letter after the highest one
+  that readers got for that time, and at least the number of reports they got. A
+  repeat of the same report carries the label of its first email. An entry that was
+  opened again and edited after an email that only some addresses got is another
+  report, so it gets the next letter.
 - **COR labelling (owner decision, 16 Dec 2026, #4107).** A corrected observation
   is labelled `COR`, as in WMO/ICAO practice: the METAR/SPECI report modifier
   (`METAR COR TGPY ...`; `POST /observations/validate-synop` with
   `is_correction` returns the expected METAR with it) and, where a bulletin
   heading exists, the BBB indicator `CCA` for the first correction, `CCB` for the
   next, up to `CCZ` (`corrections.bbb_indicator`; WMO-No. 386). The sequence is the
-  number of rows the correction replaces. The send log keeps it as
+  number of rows the correction replaces; the email counts what readers got (above).
+  So the two can differ: after one entry that never went out
+  the email of the first correction says `CCA`, while its WIS2 row says `CCB` and the
+  file carries update sequence 2, the count that the check of WMO's network looks for
+  (`network_seen.py`); and a correction of a report that was only emailed is the first
+  file on WIS2, so it is none there. The send log keeps it as
   `correction_indicator` (API `ObservationSend`) and the email shows it. The
   original row is kept (`superseded`, linked by `supersedes_id`) and each
-  correction is audited on both rows (`correct`).
+  correction is audited on both rows (`correct`). The `correction_indicator` in that
+  audit entry counts the replaced entries, sent or not, so it can differ from the
+  email.
 - **BUFR update sequence number (#4107).** WMO-No. 306 Vol. I.2 (BUFR edition 4
   Section 1, octet 11) defines the update sequence number: 0 for the original
   message, one more for each later update of the same data. The CSV published
@@ -239,7 +259,7 @@ The register builds the METAR the observation implies (`expected_metar` in the v
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Wind                   | Direction to 10 degrees, speed to 1 kt (m/s converted, one knot either way accepted); gust only at 10 kt or more over the mean (also for VRB); under 1 kt is calm                                                                                                                                                                                                                                                                                         |
 | Visibility             | 50 m steps under 800 m, 100 m to 5 km, 1 km to 10 km, 9999 from 10 km, rounded down; any value inside the SYNOP VV range is accepted                                                                                                                                                                                                                                                                                                                      |
-| Cloud                  | FEW 1-2, SCT 3-4, BKN 5-7, OVC 8 oktas; base from hshs (Code table 1677) in 100 ft steps to 10 000 ft and 1000 ft steps above, rounded down; non-Cb layers above 1500 m may be typed but are not required; Cb at any height; obscured sky needs VV (VV/// when the height is unusable); N above 0 with no layer keyed is not compared and is never read as clear; trend and remark groups (TEMPO, BECMG, NOSIG, RMK onward) are not part of the main body |
+| Cloud                  | FEW 1-2, SCT 3-4, BKN 5-7, OVC 8 oktas; base from hshs (Code table 1677) in 100 ft steps to 10 000 ft and 1000 ft steps above, rounded down; non-Cb layers above 1500 m may be typed but are not required; the suggested METAR has NSC when every layer is one of these and complete, N is 1 to 8, Nh is keyed, CL is keyed and not 2, 3 or 9 and h is 7 to 9, no amount is above N, and no cloud group when one of these is missing or disagrees; Cb at any height; obscured sky needs VV, also beside a keyed layer (VV/// when the height is missing or unusable); N above 0 with no layer keyed is not compared and is never read as clear; trend and remark groups (TEMPO, BECMG, NOSIG, RMK onward) are not part of the main body |
 | Temperature, dew point | Whole degrees, 0.5 rounds up; observed below zero but rounded to zero is written M00 (00 also accepted). The dew point is the decoded value, so a 2 9UUU humidity group gives the calculated dew point. A METAR without one gets a note when it was observed                                                                                                                                                                                              |
 | QNH                    | Whole hPa, rounded down                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
@@ -280,7 +300,7 @@ trend, RMK.
 | FMYYGGgg                     | Inside the validity, ascending, complete (wind, visibility, cloud)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Change criteria (App. 5 1.3) | `taf_change_criteria` warning (the group can be left out) when a BECMG, FM, TEMPO or PROB group meets none of: wind change (60 degrees at 10 kt, 10 kt speed, gust excess up or down 10 kt at 15 kt), visibility through 150/350/600/800/1500/3000/5000 m, onset or end of freezing/moderate or heavy precipitation, thunderstorm, duststorm/sandstorm, funnel cloud, squall, lowest BKN/OVC base through 100/200/500/1000/1500 ft or cloud below 1500 ft changing amount class, CB or TCU that begins or ends (ours: the list names only the thunderstorm). The reference is the base forecast, updated by each BECMG and FM; TEMPO and PROB do not move it |
 | Thunderstorm | `ts_without_cb` warning when TS is forecast and no CB or TCU stands in the group or, for a BECMG, TEMPO or PROB that restates no cloud, in the prevailing forecast |
-| Groups together | `changes_overlap` warning when two groups of one kind overlap in time and state the same element; `many_changes` warning above five groups |
+| Groups together | `changes_overlap` warning when two groups of one kind overlap in time and state the same element; `group_order` warning when a group begins before one written before it and an FM group is among them (an FM ends every group before it); `many_changes` warning above five groups |
 
 Month roll-over of day numbers is resolved from the entered issue/validity
 times; when no time is entered and the days wrap, period-length checks are
@@ -296,6 +316,19 @@ and [EASA's TAF tables](https://www.aerovfr.com/wp-content/uploads/2020/04/TafEA
 copy Annex 3; the 21st edition moved these details to PANS-MET (Doc 10157), which we
 have not read. Five change groups is a recommendation quoted by
 [EUMETSAT's training](https://training.tools.eumetsat.int/asmet/Asmet-7/ASMET7FogKenya_EN/aviation_resources.htm).
+
+**The TAF in force.** A TAF is kept under continuous review and amended when the weather
+passes the limits above ([MET.OR.215 and MET.TR.220](https://www.legislation.gov.uk/eur/2017/373/annex/V/division/SPECIFIC/adopted)
+use one list for change groups and for amendments). The TAF desk therefore holds the TAF in
+force against the newest METAR or SPECI of the last 90 minutes and names each element that
+passes a limit: wind, visibility, weather and cloud. A TEMPO, PROB or unfinished BECMG group
+that allows the value explains it; a TEMPO or PROB with only weather in the vicinity does not,
+nor does a group written before an FM that has begun. What a report leaves out is not compared,
+nor is weather that the coding rules forbid (MIRA): nobody can tell what it means. The desk names
+what was not compared, and says that the TAF agrees only when all four were. A weather database
+that does not answer holds a read up for 2.5 seconds at most. It is advice: nothing is sent, and whether a difference will
+last, and so whether to amend, is for the forecaster. An open desk looks again every 30
+seconds. Code: `iwxxm/taf_watch.py`.
 
 **Where the findings show.** The message composer (the route above) and, since
 December 2026, the TAF desk: a draft or checked TAF carries `findings` for its text

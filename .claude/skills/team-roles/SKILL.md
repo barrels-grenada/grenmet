@@ -59,6 +59,7 @@ Roles that write have the Skill tool and name their skills in their brief. Readi
 | A pull request is ready to land | `land` |
 | A production release is prepared | `release` |
 | The unattended factory runs, or is improved | `factory-run`, `factory-improve` |
+| A built change is to be tried in the running app | `verify` |
 | The owner wants to see an app live | `preview` |
 | The owner wants to learn, or to test a plan | `teach`, `grilling` |
 | Finished worktrees pile up (the owner starts it) | `worktree-cleanup` |

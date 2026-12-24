@@ -5,6 +5,8 @@ import re
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from importlib import import_module
+from types import ModuleType
 from typing import Any, cast
 
 import sentry_sdk
@@ -31,8 +33,7 @@ from src.auth.startup_secrets import check_api_secrets
 from src.cases.report_schemas import PublicReportForm
 from src.config import settings
 from src.domain_manifest import resolve_router
-from src.domains import ordered_mounts
-from src.eregister import database as eregister_database
+from src.domains import installed, ordered_mounts
 from src.exceptions import (
     AppException,
     app_exception_handler,
@@ -41,7 +42,6 @@ from src.exceptions import (
     request_validation_exception_handler,
 )
 from src.iwxxm.document import preload_schema_in_background
-from src.janitorial import database as janitorial_database
 from src.logging_config import configure_logging
 from src.models import ValidationErrorResponse
 from src.monitoring.schemas import ClientErrorReport
@@ -55,13 +55,22 @@ from src.request_context import (
     resolve_request_id,
 )
 from src.telemetry import sentry_options
-from src.transport import database as transport_database
-from src.wxproducts import database as wxproducts_database
-from src.wxwatch import database as wxwatch_database
 
 configure_logging()
 # Outside local, refuse to start with a missing or weak secret (#2369).
 check_api_secrets(settings, auth_settings)
+
+
+def _database_of(product: str) -> ModuleType | None:
+    """A product's own database module, or None when it was taken out (#2873)."""
+    return import_module(f"src.{product}.database") if installed(product) else None
+
+
+eregister_database = _database_of("eregister")
+janitorial_database = _database_of("janitorial")
+transport_database = _database_of("transport")
+wxproducts_database = _database_of("wxproducts")
+wxwatch_database = _database_of("wxwatch")
 
 
 def _camel_case(value: str) -> str:
@@ -364,13 +373,17 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         # Return every pooled connection to Postgres on shutdown or redeploy;
         # one engine failing to close is logged and never stops the others.
         closers: list[tuple[str, Callable[[], Awaitable[None]]]] = [
-            ("wxproducts", wxproducts_database.close_engine),
-            ("eregister", eregister_database.close_engine),
-            ("wxwatch", wxwatch_database.close_engine),
-            ("janitorial", janitorial_database.close_engine),
-            ("transport", transport_database.close_engine),
-            ("main", main_database.async_engine.dispose),
+            (name, database.close_engine)
+            for name, database in (
+                ("wxproducts", wxproducts_database),
+                ("eregister", eregister_database),
+                ("wxwatch", wxwatch_database),
+                ("janitorial", janitorial_database),
+                ("transport", transport_database),
+            )
+            if database
         ]
+        closers.append(("main", main_database.async_engine.dispose))
         for name, close in closers:
             try:
                 await close()

@@ -9,6 +9,7 @@ const update = {
 };
 
 vi.mock("next/headers", () => ({
+  headers: () => Promise.resolve(new Headers()),
   cookies: () => Promise.resolve({ get: vi.fn() }),
 }));
 vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));

@@ -148,7 +148,6 @@ async def list_bundles(
         products = {role_bundles.product_of_key(k) for k in keys}
         if not products <= entitled:
             continue
-        required = grants.required_keys(keys)
         label, description = role_bundles.bundle_copy(role_key)
         result.append(
             RoleBundlePublic(
@@ -157,7 +156,7 @@ async def list_bundles(
                 description=description,
                 product=sorted(products)[0],
                 permissions=sorted(keys),
-                grantable=required <= held,
+                grantable=grants.may_change_bundle(context, keys, held),
             )
         )
     return result
@@ -332,6 +331,7 @@ async def grant(
     membership_id: str,
     role_key: str,
     expires_at: datetime | None,
+    token: str | None = None,
 ) -> MembershipGrantPublic:
     async with conflicts_as_409():
         row = await grants.grant_role(
@@ -340,6 +340,7 @@ async def grant(
             membership_id=membership_id,
             role_key=role_key,
             expires_at=expires_at,
+            token=token,
         )
     return (await _to_public(session, [row], organisation_id=context.organisation_id))[
         0
@@ -347,10 +348,16 @@ async def grant(
 
 
 async def revoke(
-    session: AsyncSession, context: OrgContext, *, grant_id: str
+    session: AsyncSession,
+    context: OrgContext,
+    *,
+    grant_id: str,
+    token: str | None = None,
 ) -> GrantRevokePublic:
     async with conflicts_as_409():
-        result = await grants.revoke_grant_detailed(session, context, grant_id=grant_id)
+        result = await grants.revoke_grant_detailed(
+            session, context, grant_id=grant_id, token=token
+        )
     public = (
         await _to_public(
             session, [result.grant], organisation_id=context.organisation_id

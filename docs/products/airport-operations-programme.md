@@ -2,7 +2,8 @@
 
 **Status:** Phase 1 in progress. The first API slices of `opslog`, `incidents`
 and `cases` are built (the safety screens are in `apps/web/ops`; the API in release tags
-since v1.11.0 and v1.12.0). Phase 2 starts with the work orders API.  
+since v1.11.0 and v1.12.0). Phase 2 starts with the work orders API; the tenancies API is
+also built.  
 **Owner:** Barrels Grenada  
 **Last updated:** 2026-12-23
 
@@ -76,7 +77,7 @@ airport authority is simply the first organisation switched on.
 | Persons-of-interest list | nothing | phase 4, owner privacy decision first | — |
 | Lost and found, passenger feedback, noise complaints, assistance requests, camera footage requests, prior-permission requests, surveys | `feedback` (page votes only) | `requests`, phase 5 | GAA-16, GAA-18 |
 | Purchase orders | `stores` requisitions | extend, phase 5 | GAA-07, GAA-08 |
-| Tenant leases, insurance expiry | nothing | `tenancies`, phase 6 | GAA-16 |
+| Tenant leases, insurance expiry | [Tenancies API](../api/tenancies-reference.md) with handovers and inventory (#1898) | `tenancies`, phase 6 | GAA-16 |
 | NOTAM requests (notices to airmen) | nothing | phase 6 | — |
 | Wildlife observations and strikes | nothing | phase 6 | GAA-12 |
 | Runway condition reports (ICAO Global Reporting Format) | nothing | phase 6 | — |

@@ -137,6 +137,10 @@ OPENAPI_TAGS = [
         "description": "Inspections: checklist templates, plans, inspections made offline on a phone and findings for an organisation (inspections entitlement, organisation-bound keys).",
     },
     {
+        "name": "tenancies",
+        "description": "Airport units, tenants, tenancy agreements and handovers for explicitly assigned members.",
+    },
+    {
         "name": "incidents",
         "description": "Incidents: draft, open and closed incidents with a shared response timeline, notes and category checklists for an organisation (incidents entitlement, organisation-bound keys).",
     },

@@ -99,6 +99,7 @@ class Purpose:
     #: since lost the key (or never had it) could still fetch a file whose id they
     #: once saw. ``None`` keeps the organisation-member rule (Events and Bookings).
     read_key: str | None = None
+    write_key: str | None = None
     #: Sign-in apps (``auth.apps`` keys) whose app-scoped tokens may also upload this
     #: purpose, for a product whose phone app signs in under its own key: the cleaner
     #: signs in to ``janitor`` and uploads for the ``janitorial`` product. Empty means
@@ -154,6 +155,15 @@ PURPOSES: dict[str, Purpose] = {
         strip_metadata=True,
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="workorders.orders.read",
+    ),
+    "tenancy-document": Purpose(
+        app="tenancies",
+        max_bytes=10 * 1024 * 1024,
+        public=False,
+        strip_metadata=True,
+        max_pixels=OPS_PHOTO_MAX_PIXELS,
+        read_key="tenancies.documents.read",
+        write_key="tenancies.documents.attach",
     ),
     "incident-photo": Purpose(
         app="incidents",
@@ -219,6 +229,14 @@ class UploadAppError(AppException):
         )
 
 
+class UploadPermissionError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "You may not add this kind of file. Ask the person who manages your organisation's roles",
+            status.HTTP_403_FORBIDDEN,
+        )
+
+
 def _require_configured() -> None:
     if not storage.storage_service.is_configured:
         raise UploadsNotConfiguredError()
@@ -257,13 +275,23 @@ def _require_token_app(context: UploadContext, purpose: Purpose) -> None:
         raise UploadAppError()
 
 
+async def _require_writer(
+    session: AsyncSession, context: UploadContext, purpose: Purpose
+) -> None:
+    _require_token_app(context, purpose)
+    if purpose.write_key and not await grants.has_org_permission(
+        session, membership=context.org.membership, permission_key=purpose.write_key
+    ):
+        raise UploadPermissionError()
+
+
 async def create_upload(
     session: AsyncSession, context: UploadContext, body: UploadRequest
 ) -> tuple[OrgUpload, str]:
     """Record a pending upload and return it with its presigned PUT URL."""
     _require_configured()
     purpose = validate_request(body)
-    _require_token_app(context, purpose)
+    await _require_writer(session, context, purpose)
     if not auth_apps.is_registered(body.app):
         # A platform product has no sign-in of its own; the organisation must hold it.
         await org_service.require_app_enabled(
@@ -367,7 +395,7 @@ async def complete_upload(
         if context.token_app is not None and context.token_app != row.app:
             raise UploadAppError()
     else:
-        _require_token_app(context, purpose)
+        await _require_writer(session, context, purpose)
     if row.status == UploadStatus.COMPLETE.value:
         return row, None
     if row.expires_at < utc_now():

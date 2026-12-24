@@ -22,6 +22,7 @@ PRODUCTS: dict[str, str] = {
     "incidents": "Barrels Incidents",
     "workorders": "Barrels Work Orders",
     "inspections": "Barrels Inspections",
+    "tenancies": "Barrels Tenancies",
     "safety": "Barrels Safety",
     "janitorial": "Barrels Janitor",
     "aviationmet": "Barrels Aviation Met",
@@ -37,7 +38,15 @@ PRODUCTS: dict[str, str] = {
 #: member key, not an API-key scope.
 #: Commerce is the shop's till and stock: no organisation API key reaches it (#3616).
 NO_API_KEY_PRODUCTS: frozenset[str] = frozenset(
-    {"aviationmet", "opspicture", "commerce", "analytics", "workorders", "inspections"}
+    {
+        "aviationmet",
+        "opspicture",
+        "commerce",
+        "analytics",
+        "workorders",
+        "inspections",
+        "tenancies",
+    }
 )
 
 

@@ -93,6 +93,7 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
         "opslog",
         "salesbus",
         "stores",
+        "tenancies",
         "ticketing",
         "transport",
         "tropical_systems",

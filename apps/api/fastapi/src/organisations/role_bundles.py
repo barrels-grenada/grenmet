@@ -6,9 +6,7 @@ organisation-bound permission keys, which each product declares in its manifest
 bundles below are the product's to edit. A registry test requires every key to
 exist with ``binding="organisation"``.
 
-``owner`` and ``admin`` need no grant: they hold every organisation key of every
-entitled product (``grants.effective_keys``). Add Bookings bundles in ADR-0044
-slice S4.
+Owners and admins hold entitled organisation keys except grant-only keys.
 """
 
 from types import MappingProxyType
@@ -195,6 +193,104 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         # Management reads the daily report and the actions behind it, no more.
         "opslog-report-reader": frozenset(
             {"opslog.entries.read", "opslog.reports.read"}
+        ),
+        # Tenancies (ADR-0067, #1898): grant-only, also for owners and admins.
+        # Tenancies (#1898). Small grant-only roles; none contains another.
+        "tenancies-viewer": frozenset(
+            {
+                "tenancies.units.read",
+                "tenancies.tenants.read",
+                "tenancies.leases.read",
+            }
+        ),
+        "tenancies-register": frozenset(
+            {
+                "tenancies.units.read",
+                "tenancies.units.create",
+                "tenancies.units.update",
+                "tenancies.units.delete",
+                "tenancies.tenants.read",
+                "tenancies.tenants.create",
+                "tenancies.tenants.update",
+            }
+        ),
+        "tenancies-contacts": frozenset(
+            {
+                "tenancies.tenants.read",
+                "tenancies.contacts.read",
+                "tenancies.contacts.update",
+            }
+        ),
+        "tenancies-drafter": frozenset(
+            {
+                "tenancies.units.read",
+                "tenancies.tenants.read",
+                "tenancies.leases.create",
+            }
+        ),
+        "tenancies-decider": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.leases.activate",
+                "tenancies.leases.notice",
+                "tenancies.leases.end",
+            }
+        ),
+        "tenancies-documents": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.documents.read",
+                "tenancies.documents.attach",
+            }
+        ),
+        "tenancies-document-withdrawal": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.documents.read",
+                "tenancies.documents.withdraw",
+            }
+        ),
+        "tenancies-handovers": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.templates.read",
+                "tenancies.handovers.read",
+                "tenancies.handovers.create",
+                "tenancies.handovers.update",
+            }
+        ),
+        "tenancies-handover-confirmer": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.handovers.read",
+                "tenancies.handovers.confirm",
+            }
+        ),
+        "tenancies-handover-lists": frozenset(
+            {
+                "tenancies.templates.read",
+                "tenancies.templates.create",
+            }
+        ),
+        "tenancies-key-desk": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.items.read",
+                "tenancies.items.issue",
+                "tenancies.items.return",
+                "tenancies.items.lost",
+            }
+        ),
+        "tenancies-reminders": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.reminders.receive",
+            }
+        ),
+        "tenancies-person-export": frozenset(
+            {
+                "tenancies.people.export",
+            }
         ),
         # Incidents (ADR-0067). Responders report and work an incident; managers
         # also close, reopen, read private notes and set up categories.
@@ -588,6 +684,58 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "workorders-manager": (
             "Maintenance manager",
             "Assign, close, cancel and reopen work and maintain assets and schedules.",
+        ),
+        "tenancies-viewer": (
+            "Property viewer",
+            "See units, companies and tenancies. No contacts, documents, hand-overs or keys.",
+        ),
+        "tenancies-register": (
+            "Unit and company register",
+            "See, add and change units and companies, and remove a unit that was never rented. No contacts and no tenancies.",
+        ),
+        "tenancies-contacts": (
+            "Company contacts",
+            "See companies, and see and change their contact people.",
+        ),
+        "tenancies-drafter": (
+            "Tenancy drafter",
+            "See units and companies and draft a tenancy. Cannot start or end one.",
+        ),
+        "tenancies-decider": (
+            "Tenancy decisions",
+            "See tenancies, start them, record notice and end them. Cannot draft one.",
+        ),
+        "tenancies-documents": (
+            "Tenancy documents",
+            "See tenancies, and open and add their documents. Cannot withdraw one.",
+        ),
+        "tenancies-document-withdrawal": (
+            "Document withdrawal",
+            "See tenancies, open their documents and withdraw a wrong one with a reason.",
+        ),
+        "tenancies-handovers": (
+            "Hand-over checks",
+            "See tenancies, hand-over lists and hand-over checks, start a check and record the conditions. Cannot confirm one.",
+        ),
+        "tenancies-handover-confirmer": (
+            "Hand-over confirmation",
+            "See tenancies and hand-over checks, and confirm a check that somebody else recorded.",
+        ),
+        "tenancies-handover-lists": (
+            "Hand-over lists",
+            "See and make the lists of areas and items for hand-over checks.",
+        ),
+        "tenancies-key-desk": (
+            "Key desk",
+            "See tenancies and what is out, hand out and take back keys and equipment, and record a loss. No contacts or documents.",
+        ),
+        "tenancies-reminders": (
+            "Property reminders",
+            "See tenancies and get reminders before a tenancy or its insurance ends.",
+        ),
+        "tenancies-person-export": (
+            "Personal data export",
+            "Export what is held about one person. Needs two-step sign-in.",
         ),
         "incidents-responder": (
             "Responder",

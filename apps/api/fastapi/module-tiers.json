@@ -50,6 +50,7 @@
   "storage": "high",
   "stores": "high",
   "subscriptions": "high",
+  "tenancies": "high",
   "ticketing": "high",
   "transport": "standard",
   "tropical_systems": "high",

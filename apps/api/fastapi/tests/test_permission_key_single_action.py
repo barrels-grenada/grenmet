@@ -99,6 +99,7 @@ POST_VERBS: dict[str, str] = {
     "void": "cancel",
     "unvoid": "cancel",
     "voids": "cancel",
+    "lost": "cancel",  # a loss ends the use of a key, a pass or equipment
     "revoke": "cancel",
     "withdraw": "cancel",
     "expire": "cancel",
@@ -128,6 +129,7 @@ POST_VERBS: dict[str, str] = {
     "close": "close",
     "reopen": "close",
     "end": "close",
+    "notice": "close",  # give notice on an active tenancy
     "pause": "close",
     "resume": "close",
     "refunds": "refund",
@@ -264,6 +266,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
         (
             "access",
             "client",
+            "contacts",
             "date-of-birth",
             "details",
             "favourite",

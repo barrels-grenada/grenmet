@@ -154,11 +154,12 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
     }
 
 
-def test_only_the_staff_read_key_is_audited_and_none_is_grant_only() -> None:
-    """``grant_only`` is declared for S5; setting it now would claim a behaviour
-    nothing implements. ``audit_reads`` is implemented per route: add a key here
-    only with the route that writes the row (staff reads: #3899)."""
-    assert not [p.key for p in DECLARED_PERMISSIONS if p.grant_only]
+def test_only_staff_reads_are_audited_and_only_tenancies_is_grant_only() -> None:
+    assert {p.key for p in DECLARED_PERMISSIONS if p.grant_only} == {
+        p.key
+        for p in DECLARED_PERMISSIONS
+        if p.entitlement_key == "tenancies" and p.key != "tenancies.team.manage"
+    }
     assert [p.key for p in DECLARED_PERMISSIONS if p.audit_reads] == ["hr.staff.read"]
 
 

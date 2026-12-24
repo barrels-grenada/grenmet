@@ -475,7 +475,6 @@ async def order_work(
         finding.description,
         finding.photo_ids,
     )
-    place: Any = finding
     if finding.immediate_action:
         description = "\n\n".join(
             part for part in (description, finding.immediate_action) if part

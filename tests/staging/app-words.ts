@@ -91,6 +91,7 @@ export const NOT_FOUND = /page not found/iu;
 // GMS Pro (apps/web/gmsdash).
 export const DASHBOARD_HEADING = /^gms pro$/iu;
 export const WARNINGS_HEADING = /^warnings$/iu;
+export const WARNINGS_UNAVAILABLE = /warnings unavailable/iu;
 export const RAW_GUIDANCE_NOTE = /raw model guidance/iu;
 export const ACCESS_EXPLAINED = /^how access works$/iu;
 export const METEOGRAM_HEADING = /^meteogram$/iu;
@@ -387,6 +388,11 @@ export const APP_WORDS: AppWord[] = [
     name: "WARNINGS_HEADING",
     pattern: WARNINGS_HEADING,
     sources: [at(BASIC_HOME, ">Warnings<")],
+  },
+  {
+    name: "WARNINGS_UNAVAILABLE",
+    pattern: WARNINGS_UNAVAILABLE,
+    sources: [at(BASIC_HOME, ">Warnings unavailable.<")],
   },
   {
     name: "RAW_GUIDANCE_NOTE",

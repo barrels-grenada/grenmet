@@ -39,6 +39,8 @@ export const env = createEnv({
       .optional()
       .default("development"),
     NEXT_PUBLIC_RELEASE: z.string().optional().default(""),
+    // The public weather site that the warnings and forecast links open.
+    NEXT_PUBLIC_GMS_APP_URL: z.string().url().optional(),
   },
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
@@ -54,6 +56,7 @@ export const env = createEnv({
       "NEXT_PUBLIC_SENTRY_ENVIRONMENT"
     ),
     NEXT_PUBLIC_RELEASE: readPublicEnv("NEXT_PUBLIC_RELEASE"),
+    NEXT_PUBLIC_GMS_APP_URL: readPublicEnv("NEXT_PUBLIC_GMS_APP_URL"),
   },
   skipValidation: process.env.SKIP_ENV_VALIDATION === "true",
 });

@@ -8,6 +8,10 @@ import Home, { metadata } from "./page";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/headers", () => ({
+  cookies: vi.fn(),
+  headers: async () => new Headers({ cookie: "gmsdash_session=secret" }),
+}));
 vi.mock("@/lib/api", () => ({ listMyOrganisations: vi.fn() }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/load-overview", () => ({
@@ -34,7 +38,9 @@ const ALERTS_PAGE = /^https:\/\/.+\/alerts$/u;
 const NO_WARNINGS = "No warnings in effect";
 const NO_FORECAST = "Forecast unavailable.";
 const NO_FEED = "Warnings unavailable.";
+const STARTS = /^Starts .*18:00 \(Grenada\)$/u;
 const EXPIRED = "This forecast has expired.";
+const LEVEL_WORDS = /be aware|be prepared|take action|yellow|orange|red\b/iu;
 const SUMMARY = "Showers in the afternoon.";
 const AS_OF = "2026-12-23T12:15:00Z";
 const EMPTY = { as_of: AS_OF, groups: [], activeCount: 0 };
@@ -216,7 +222,9 @@ describe("home page states", () => {
           redirect: "error",
           signal: expect.anything(),
         });
-        expect(options?.headers).toBeUndefined();
+        const sent = new Headers(options?.headers);
+        expect(sent.has("authorization")).toBe(false);
+        expect(sent.has("cookie")).toBe(false);
       }
       expect(screen.getByText(NO_WARNINGS)).toBeVisible();
       const product = screen.getByRole("region", {
@@ -250,14 +258,22 @@ describe("home page states", () => {
         ask.mockRejectedValueOnce(new Error("timeout"));
         render(await Home());
         expect(loadOverview).not.toHaveBeenCalled();
-        const name =
-          status === "Actual"
-            ? WARNING.headline
-            : `${status} ${WARNING.headline}`;
-        expect(screen.getByRole("link", { name })).toHaveAttribute(
-          "href",
-          expect.stringContaining("/alerts/sample%2F1")
-        );
+        const page = screen.queryByRole("link", { name: WARNING.headline });
+        if (status === "Actual") {
+          expect(page).toHaveAttribute(
+            "href",
+            expect.stringContaining("/alerts/sample%2F1")
+          );
+          expect(screen.getByText("Orange · Be prepared")).toBeVisible();
+        } else {
+          // A drill has no page of its own, no level and nothing to do.
+          expect(page).toBeNull();
+          expect(screen.getByText(WARNING.headline)).toBeVisible();
+          expect(
+            screen.getByText(`${status}: not a live warning`)
+          ).toBeVisible();
+          expect(screen.queryByText(LEVEL_WORDS)).toBeNull();
+        }
         expect(screen.queryByText(NO_WARNINGS)).toBeNull();
         expect(screen.queryByText(NO_FEED)).toBeNull();
         expect(screen.getByText(NO_FORECAST)).toBeVisible();
@@ -266,6 +282,82 @@ describe("home page states", () => {
         ).toHaveAttribute("href", expect.stringContaining("/weather"));
       }
     );
+
+    it("names a warning that starts later, with its start", async () => {
+      const later = [
+        {
+          ...WARNING,
+          expires: "2026-12-24T13:00:00Z",
+          group: "Flood",
+          severity: "Extreme",
+          starts: "2026-12-23T22:00:00Z",
+        },
+      ];
+      ask.mockResolvedValueOnce(Response.json({ ...EMPTY, later }));
+      ask.mockResolvedValueOnce(Response.json(forecast()));
+      render(await Home());
+      expect(
+        screen.getByRole("link", { name: WARNING.headline })
+      ).toHaveAttribute("href", expect.stringContaining("/alerts/sample%2F1"));
+      expect(screen.getByText("Red · Take action now")).toBeVisible();
+      expect(screen.getByText("Grenada")).toBeVisible();
+      expect(screen.getByText(STARTS)).toBeVisible();
+      expect(screen.getByText("No warning is in effect yet")).toBeVisible();
+      expect(screen.queryByText(NO_WARNINGS)).toBeNull();
+      expect(screen.queryByText(NO_FEED)).toBeNull();
+    });
+
+    it("gives an outlook no colour and nothing to do, also an extreme one", async () => {
+      const outlook = {
+        ...WARNING,
+        colour: null as string | null,
+        product: "Outlook",
+        severity: "Extreme",
+      };
+      const warning = {
+        ...WARNING,
+        colour: "yellow",
+        headline: "Wind warning",
+        identifier: "sample/2",
+        product: "Warning",
+        severity: "Moderate",
+      };
+      const groups = [{ name: "Flood", alerts: [outlook] }];
+      ask.mockResolvedValueOnce(
+        Response.json({ ...EMPTY, activeCount: 1, groups })
+      );
+      ask.mockResolvedValueOnce(Response.json(forecast()));
+      const { rerender } = render(await Home());
+      expect(screen.getByText("Outlook")).toBeVisible();
+      expect(screen.queryByText(LEVEL_WORDS)).toBeNull();
+      groups.push({ name: "Wind", alerts: [warning] });
+      ask.mockResolvedValueOnce(
+        Response.json({ ...EMPTY, activeCount: 2, groups })
+      );
+      ask.mockResolvedValueOnce(Response.json(forecast()));
+      rerender(await Home());
+      expect(screen.getByText("Yellow · Be aware")).toBeVisible();
+    });
+
+    it("says that a period has ended, not that the warning has", async () => {
+      // Its own moment: the page's clock goes on for every page read at one moment.
+      vi.setSystemTime(Date.parse(AS_OF) - 1000);
+      const ending = { ...WARNING, expires: "2026-12-23T12:16:00Z" };
+      const groups = [{ name: "Flood", alerts: [ending] }];
+      ask.mockResolvedValueOnce(
+        Response.json({ ...EMPTY, activeCount: 1, groups })
+      );
+      ask.mockResolvedValueOnce(Response.json(forecast()));
+      render(await Home());
+      expect(screen.getByText(WARNING.headline)).toBeVisible();
+      await advance(61_000);
+      expect(screen.queryByText(WARNING.headline)).toBeNull();
+      expect(screen.getByText("This period has ended.")).toBeVisible();
+      expect(
+        screen.getByRole("link", { name: "Check the latest warnings" })
+      ).toHaveAttribute("href", expect.stringMatching(ALERTS_PAGE));
+      expect(screen.queryByText(NO_WARNINGS)).toBeNull();
+    });
 
     it.each([{}, { ...EMPTY, activeCount: 1 }])(
       "rejects an incomplete warning read %j",

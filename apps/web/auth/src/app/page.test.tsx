@@ -67,6 +67,9 @@ vi.mock("@/components/auth-shell", () => ({
 const accountUrl = vi.hoisted(() =>
   vi.fn((path: string): string | null => `https://account.barrels.gd${path}`)
 );
+vi.mock("@/lib/app-links", () => ({
+  getAppHrefs: () => ({ weather: "https://weather.example.test" }),
+}));
 vi.mock("@/lib/account-links", () => ({ accountPageUrl: accountUrl }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 const agreeDestination = vi.hoisted(() =>
@@ -114,7 +117,7 @@ it.each(["code", "password"])(
     );
     expect(screen.getByRole("link", { name: PUBLIC_WARNINGS })).toHaveAttribute(
       "href",
-      expect.stringContaining("/alerts")
+      "https://weather.example.test/alerts"
     );
   }
 );

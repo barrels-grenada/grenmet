@@ -3,6 +3,7 @@ import {
   ERROR_BOUNDARY,
   RAW_GUIDANCE_NOTE,
   WARNINGS_HEADING,
+  WARNINGS_UNAVAILABLE,
 } from "./app-words";
 import { expectNoPageErrors } from "./signed-in-safe";
 import {
@@ -54,6 +55,7 @@ test.describe("GMS Pro home", {
     await expect(
       page.getByRole("heading", { level: 2, name: WARNINGS_HEADING })
     ).toBeVisible();
+    await expect(page.getByText(WARNINGS_UNAVAILABLE)).toHaveCount(0);
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
     expectNoPageErrors(errors);
   });

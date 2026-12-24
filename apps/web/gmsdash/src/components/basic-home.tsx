@@ -1,5 +1,10 @@
 import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
-import type { ForecastPeriod, PublicWarnings } from "@barrelsgd/api-client";
+import type {
+  ForecastPeriod,
+  PublicWarning,
+  PublicWarningLater,
+  PublicWarnings,
+} from "@barrelsgd/api-client";
 import { LAND_FORECAST_KINDS } from "@barrelsgd/gms/products";
 import {
   severityLevel,
@@ -20,16 +25,75 @@ interface BasicHomeProps {
 
 const link = "underline underline-offset-4";
 
+/** The page asks nothing again, so it cannot say what is in effect after this end. */
+const PERIOD_ENDED = (
+  <p>
+    This period has ended.{" "}
+    <a className={link} href={ALERTS_URL}>
+      Check the latest warnings
+    </a>
+  </p>
+);
+
+/** What the line above the areas says: a level only for a live warning that has one. */
+function kindOf(alert: PublicWarning): string {
+  if (alert.status !== "Actual") return `${alert.status}: not a live warning`;
+  // An outlook has no colour, whatever severity it carries.
+  if (alert.product === "Outlook") return "Outlook";
+  return warningLevelHeading(severityLevel(alert.severity));
+}
+
+function WarningCard({
+  alert,
+  readAt,
+}: Readonly<{ alert: PublicWarning | PublicWarningLater; readAt: number }>) {
+  const title = alert.headline || alert.event;
+  return (
+    <ValidUntil end={alert.expires} expired={PERIOD_ENDED} readAt={readAt}>
+      <div className="bg-card space-y-1 rounded-md border p-4">
+        <p className="text-sm font-semibold">{kindOf(alert)}</p>
+        {/* Exercise and test messages have no page on the weather site. */}
+        {alert.status === "Actual" ? (
+          <a
+            className={link}
+            href={`${ALERTS_URL}/${encodeURIComponent(alert.identifier)}`}
+          >
+            {title}
+          </a>
+        ) : (
+          <p>{title}</p>
+        )}
+        {alert.areas.length ? (
+          <p className="text-sm">{alert.areas.join(", ")}</p>
+        ) : null}
+        {"starts" in alert ? (
+          <p className="text-sm">
+            Starts {formatLocal(Date.parse(alert.starts))}
+          </p>
+        ) : null}
+        {alert.expires ? (
+          <p className="text-muted-foreground text-sm">
+            Until {formatLocal(Date.parse(alert.expires))}
+          </p>
+        ) : null}
+      </div>
+    </ValidUntil>
+  );
+}
+
+const isLive = (alert: PublicWarning) => alert.status === "Actual";
+
 function Warnings({
   warnings,
   readAt,
 }: Readonly<Pick<BasicHomeProps, "warnings" | "readAt">>) {
   const alerts = warnings?.groups.flatMap((group) => group.alerts) ?? [];
+  const later = warnings?.later ?? [];
   // CAP counts only actual warnings. Exercises and tests still need labels.
-  const complete =
-    warnings?.activeCount ===
-    alerts.filter((alert) => alert.status === "Actual").length;
-  const later = Boolean(warnings?.later?.length);
+  const complete = warnings?.activeCount === alerts.filter(isLive).length;
+  const none = later.some(isLive)
+    ? "No warning is in effect yet"
+    : "No warnings in effect";
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">Warnings</h2>
@@ -39,43 +103,18 @@ function Warnings({
         </p>
       ) : null}
       {complete ? null : <p role="alert">Warnings unavailable.</p>}
-      {complete && alerts.length === 0 && !later ? (
-        <p role="status">No warnings in effect</p>
-      ) : null}
+      {complete && alerts.length === 0 ? <p role="status">{none}</p> : null}
       {alerts.map((alert) => (
-        <ValidUntil
-          end={alert.expires}
-          expired={
-            <a className={link} href={ALERTS_URL}>
-              Warning expired. Check warnings
-            </a>
-          }
-          key={alert.identifier}
-          readAt={readAt}
-        >
-          <div className="bg-card space-y-1 rounded-md border p-4">
-            <a
-              className={link}
-              href={`${ALERTS_URL}/${encodeURIComponent(alert.identifier)}`}
-            >
-              {alert.status === "Actual" ? null : (
-                <strong>{alert.status}</strong>
-              )}{" "}
-              {alert.headline || alert.event}
-            </a>
-            <p className="text-sm">
-              {warningLevelHeading(severityLevel(alert.severity))}
-              {alert.areas.length ? ` · ${alert.areas.join(", ")}` : ""}
-            </p>
-            {alert.expires ? (
-              <p className="text-muted-foreground text-sm">
-                Until {formatLocal(Date.parse(alert.expires))}
-              </p>
-            ) : null}
-          </div>
-        </ValidUntil>
+        <WarningCard alert={alert} key={alert.identifier} readAt={readAt} />
       ))}
-      {!complete || later ? (
+      {later.map((alert) => (
+        <WarningCard
+          alert={alert}
+          key={`${alert.identifier} ${alert.starts}`}
+          readAt={readAt}
+        />
+      ))}
+      {!complete || later.length > 0 ? (
         <a className={link} href={ALERTS_URL}>
           Check warnings
         </a>

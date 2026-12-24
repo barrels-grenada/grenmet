@@ -14,6 +14,7 @@ test("a signed-in person without GMS Pro access sees warnings and the forecast",
   await expect(
     page.getByRole("heading", { level: 2, name: "Warnings" })
   ).toBeVisible();
+  await expect(page.getByText("Warnings unavailable.")).toHaveCount(0);
   await expect(
     page.getByRole("heading", { level: 2, name: "Forecast" })
   ).toBeVisible();

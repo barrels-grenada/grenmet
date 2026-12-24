@@ -1,27 +1,33 @@
 import "server-only";
 
 import {
+  capGetPublicWarnings,
   publicForecastSchema,
   publicWarningsSchema,
+  wxproductsPublicForecast,
 } from "@barrelsgd/api-client";
+import { requestApiClient } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
+const TIMEOUT_MS = 3000;
+
+/** Public reads: no cookie, and never an answer from another address. */
+const PUBLIC_READ = {
+  credentials: "omit",
+  options: { redirect: "error" },
+} as const;
+
 async function readPublic<T>(
-  url: URL,
+  ask: () => PromiseLike<{ data: unknown; response: Response }>,
   schema: { parse: (body: unknown) => T },
   area: string
 ): Promise<T | null> {
   try {
-    const response = await fetch(url, {
-      cache: "no-store",
-      credentials: "omit",
-      redirect: "error",
-      signal: AbortSignal.timeout(3000),
-    });
+    const { data, response } = await ask();
     // A partial response cannot establish that there are no warnings.
     if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
-    return schema.parse(await response.json());
+    return schema.parse(data);
   } catch (error) {
     reportError(error, area);
     return null;
@@ -29,18 +35,18 @@ async function readPublic<T>(
 }
 
 export async function loadBasicHome() {
-  const { authApiBaseUrl, authApiPrefix } = getAuthConfig();
-  const prefix = authApiPrefix.endsWith("/")
-    ? authApiPrefix.slice(0, -1)
-    : authApiPrefix;
+  // No access token: these are the reads that the public site makes.
+  const client = await requestApiClient(getAuthConfig(), {
+    timeoutMs: TIMEOUT_MS,
+  });
   const [warnings, forecast] = await Promise.all([
     readPublic(
-      new URL("/api/cap/warnings", authApiBaseUrl),
+      () => capGetPublicWarnings({ client, ...PUBLIC_READ }),
       publicWarningsSchema,
       "gmsdash-public-warnings"
     ),
     readPublic(
-      new URL(`${prefix}/wxproducts/public/forecast`, authApiBaseUrl),
+      () => wxproductsPublicForecast({ client, ...PUBLIC_READ }),
       publicForecastSchema,
       "gmsdash-public-forecast"
     ),

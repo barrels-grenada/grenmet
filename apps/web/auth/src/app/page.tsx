@@ -19,6 +19,7 @@ import {
   MoreWaysToSignIn,
 } from "@/components/sign-in-options";
 import { accountPageUrl } from "@/lib/account-links";
+import { getAppHrefs } from "@/lib/app-links";
 import {
   APP_LABEL_TIMEOUT_MS,
   fetchAppLabel,
@@ -177,7 +178,10 @@ function PublicWarningsLink({ app }: { app: string | null }) {
   return (
     <a
       className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
-      href={new URL("/alerts", appById("weather")?.url).href}
+      href={
+        new URL("/alerts", getAppHrefs().weather ?? appById("weather")?.url)
+          .href
+      }
     >
       Read warnings without signing in
     </a>

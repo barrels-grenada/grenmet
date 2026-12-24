@@ -27,6 +27,8 @@ export const WORK_STEPS = {
   }),
   close: move,
   complete: move,
+  // The version alone stops a second one: FastAPI takes no key here.
+  give: z.object({ person: z.uuid("Choose a person"), version }),
   note: z.object({ request, text: text(5000, "Write the note first") }),
   pause: move.extend({
     reason: text(500, "Say what the work waits for"),

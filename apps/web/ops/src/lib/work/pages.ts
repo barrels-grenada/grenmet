@@ -19,6 +19,7 @@ export const WORK_SUBJECT = {
   "work-check": "The checklist is saved.",
   "work-close": "The work is checked and closed.",
   "work-complete": "The work is finished. Somebody else checks it now.",
+  "work-give": "The work order is given out.",
   "work-note": "The note is saved.",
   "work-pause": "The work is paused.",
   "work-photo": "The photo is saved.",

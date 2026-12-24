@@ -20,7 +20,7 @@ export function StepForm({
   className?: string;
   order: Pick<WorkOrderPublic, "id" | "number" | "version">;
   org: string;
-  step: "close" | "pause" | "return" | "start" | "take";
+  step: "close" | "give" | "pause" | "return" | "start" | "take";
   words: string;
 }>) {
   return (
@@ -28,7 +28,8 @@ export function StepForm({
       action={`${workAt(org, order.id)}/${step}`}
       className={className}
       last={step === "close"}
-      once={randomUUID()}
+      // FastAPI takes no key for giving it out: the version stops a second one.
+      once={step === "give" ? undefined : randomUUID()}
     >
       <input name="version" type="hidden" value={order.version} />
       {children}

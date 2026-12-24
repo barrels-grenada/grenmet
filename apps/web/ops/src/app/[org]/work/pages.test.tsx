@@ -43,6 +43,8 @@ import { ReportFrame } from "@/components/report-frame";
 import WorkOrderPage from "./[id]/page";
 import WorkOrdersPage from "./page";
 
+const SUPERVISOR = /A supervisor gives it to somebody/u;
+const NO_LIST = /^The list of people could not be read/u;
 const TAKE = /^Take it/u;
 const CLOSE = /^I checked it/u;
 const AGAIN = /^Try again/u;
@@ -55,6 +57,7 @@ const DONE = /^Done Lamp/u;
 const FINISH = "The work is finished";
 const NEEDED = /^Before you can finish: Lamp works/u;
 const ALL = {
+  assign: false,
   close: true,
   complete: true,
   id: "u-me",
@@ -169,11 +172,50 @@ describe("the list of work orders", () => {
 });
 
 describe("one work order", () => {
-  const open = (extra: object, me: object = ALL) => {
-    loads.loadOrder.mockResolvedValue(ok({ me, order: order(extra) }));
+  const open = (
+    extra: object,
+    me: object = ALL,
+    people: object[] | null = null
+  ) => {
+    loads.loadOrder.mockResolvedValue(ok({ me, order: order(extra), people }));
     return show(WorkOrderPage({ params }));
   };
   const mine = { assigned_to: "u-me", status: "in_progress" };
+
+  it("can be given to a person, by somebody who may, until it is done", async () => {
+    const may = { ...ALL, assign: true, start: false };
+    const people = [
+      { name: "Example Person", user_id: "u-me" },
+      { name: "Ada", user_id: "u-ada" },
+      { name: null, user_id: "u-x" },
+    ];
+    await open({}, may, people);
+    expect(screen.queryByText(SUPERVISOR)).toBeNull();
+    const who = screen.getByLabelText<HTMLSelectElement>("Who does the work");
+    expect(who).toHaveValue("");
+    expect([...who.options].map(({ text }) => text)).toEqual([
+      "Choose a person",
+      "Example Person (you)",
+      "Ada",
+      "A member without a name",
+    ]);
+    expect(who.form).toHaveAttribute("action", "/api/org/gaa/work/wor_1/give");
+    expect(new FormData(who.form ?? undefined).get("version")).toBe("4");
+    cleanup();
+    await open({ ...mine, assigned_to: "u-ada" }, may, people);
+    expect(screen.getByText("Give it to somebody else")).toBeVisible();
+    expect(screen.queryByRole("option", { name: "Ada" })).toBeNull();
+    cleanup();
+    await open({ status: "done" }, may, people);
+    expect(screen.queryByLabelText("Who does the work")).toBeNull();
+    cleanup();
+    await open({}, may, null);
+    expect(screen.getByText(NO_LIST)).toBeVisible();
+    cleanup();
+    await open({}, { ...may, assign: false }, null);
+    expect(screen.getByText(SUPERVISOR)).toBeVisible();
+    expect(screen.queryByText(NO_LIST)).toBeNull();
+  });
 
   it("can be finished only once the needed checks are done", async () => {
     await open({ ...mine, checks: [check()] });

@@ -35,6 +35,7 @@ import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import {
   loadMyWork,
+  loadOrder,
   TICK_NOT_KEPT,
   WORK_CHANGES,
   WORK_CONFLICT,
@@ -172,6 +173,47 @@ describe("a step on a work order", () => {
       });
     }
   );
+
+  it("gives it to one person, and says it when that person is gone", async () => {
+    const input = WORK_STEPS.give.parse({ person: PHOTO, version: "4" });
+    const give = () => WORK_CHANGES.give(input)("tok", "gaa", ORDER);
+    await expect(give()).resolves.toMatchObject({ kind: "ok" });
+    expect(request).toHaveBeenCalledWith({
+      body: { assigned_to: PHOTO, version: 4 },
+      method: "PATCH",
+      path: AT,
+    });
+    request.mockRejectedValue(new OpsApiError(404));
+    await expect(give()).resolves.toMatchObject({
+      kind: "conflict",
+      message: expect.stringContaining("may not be a member any more"),
+    });
+    request.mockRejectedValue(new OpsApiError(409, "The work is done"));
+    await expect(give()).resolves.toEqual({
+      kind: "conflict",
+      message: WORK_CONFLICT,
+    });
+    expect(
+      WORK_STEPS.give.safeParse({ person: "", version: "4" }).success
+    ).toBe(false);
+  });
+
+  it("asks for the people only for somebody who may give work out", async () => {
+    await loadOrder("tok", "gaa", ORDER);
+    expect(request).toHaveBeenCalledTimes(2);
+    request.mockImplementation(({ path }) => {
+      if (path === "/assignees") return Promise.reject(new OpsApiError(503));
+      return Promise.resolve({
+        can: ["workorders.orders.assign"],
+        user_id: "u-me",
+      });
+    });
+    // The order can be read all the same.
+    await expect(loadOrder("tok", "gaa", ORDER)).resolves.toMatchObject({
+      data: { me: { assign: true }, people: null },
+      kind: "ok",
+    });
+  });
 
   it("is not made from an incomplete form", () => {
     expect(WORK_STEPS.start.safeParse({ version: "4" }).success).toBe(false);

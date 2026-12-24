@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import type { WorkOrderAssigneePublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { Photos } from "@/components/photo-field";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
+import { GiveForm } from "@/components/work/give-form";
 import { OrderLine } from "@/components/work/order-line";
 import { OrderPhotos } from "@/components/work/order-photos";
 import { StepForm, workAt } from "@/components/work/step-form";
@@ -107,7 +109,10 @@ function NextStep({ me, order, org }: Part) {
     return me.start && !order.team ? (
       <StepForm order={order} org={org} step="take" words="Take it" />
     ) : (
-      <p>Nobody has it yet. A supervisor gives it to somebody.</p>
+      <p>
+        Nobody has it yet.
+        {me.assign ? "" : " A supervisor gives it to somebody."}
+      </p>
     );
   }
   if (status === "assigned" || status === "waiting") {
@@ -219,7 +224,12 @@ function History({ order }: { order: WorkOrder }) {
   );
 }
 
-function Order({ me, order, org }: Part) {
+function Order({
+  me,
+  order,
+  org,
+  people,
+}: Part & { people: WorkOrderAssigneePublic[] | null }) {
   const working = order.status === "in_progress";
   const open = !isLocked(order.status);
   const ids = ["complete", ...order.checks.map((check) => check.id)];
@@ -246,6 +256,9 @@ function Order({ me, order, org }: Part) {
         </p>
       ) : null}
       <NextStep me={me} order={order} org={org} />
+      {me.assign && !isOver(order.status) ? (
+        <GiveForm me={me} order={order} org={org} people={people} />
+      ) : null}
       <WorkSheet
         action={workAt(org, order.id)}
         checks={order.checks}
@@ -294,18 +307,19 @@ export default async function WorkOrderPage({
         "work-check": { conflict: TICK_REFUSED },
         "work-close": conflict,
         "work-complete": conflict,
+        "work-give": conflict,
         "work-pause": conflict,
         "work-return": conflict,
         "work-start": conflict,
         "work-take": conflict,
       }}
     >
-      {({ me, order }) => (
+      {({ me, order, people }) => (
         <>
           <a className={LINK} href={`/${encodeURIComponent(org)}/work`}>
             All work orders
           </a>
-          <Order me={me} order={order} org={org} />
+          <Order me={me} order={order} org={org} people={people} />
         </>
       )}
     </ReportFrame>

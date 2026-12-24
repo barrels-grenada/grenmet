@@ -222,6 +222,10 @@ it waits for text that is not saved yet.
    opened again or the item changed, the page says so. A photo goes on the order as soon
    as it is taken; while one waits, the order cannot be finished or closed.
    Whoever may start work may take an order nobody has.
+   *Giving it out:* a person who may assign work gives it to one member, or to somebody
+   else until it is done. FastAPI's list holds every active member by name, not who may do
+   the work, so the page says to choose somebody whose role allows it. Nobody is chosen
+   beforehand.
    *Closing:* a person who may close work also gets "Finished, to be checked" on the
    list. The order offers them "close it" or "send it back" with a reason, never to the
    person who did the work; FastAPI refuses that too.

@@ -1,17 +1,24 @@
 import "server-only";
 
-import type { ClientInstance, WorkOrderStatus } from "@barrelsgd/api-client";
+import type {
+  ClientInstance,
+  WorkOrderAssigneePublic,
+  WorkOrderStatus,
+} from "@barrelsgd/api-client";
 import {
   workOrderDetailSchema as knownOrderSchema,
+  paginatedResponseWorkOrderAssigneePublicSchema,
   paginatedResponseWorkOrderPublicSchema,
   workOrderEventPublicSchema,
   workOrderMeSchema,
+  workordersAssignOrder,
   workordersCloseOrder,
   workordersCompleteOrder,
   workordersCreateComment,
   workordersCreatePhoto,
   workordersGetMe,
   workordersGetOrder,
+  workordersListAssignees,
   workordersListOrders,
   workordersPauseOrder,
   workordersSendBackOrder,
@@ -36,6 +43,9 @@ export const TICK_NOT_KEPT =
 /** For a plain form post, which carries no reason: another refusal reads the same. */
 export const TICK_REFUSED =
   "This may not have been kept: the work order changed since you opened this page. Look at the item below, and set it there if it is still right.";
+
+const PERSON_GONE =
+  "This was not given out. That person may not be a member any more. Look at the page as it is now, and choose somebody else.";
 
 const UNDER_WAY: WorkOrderStatus[] = [
   "open",
@@ -62,6 +72,7 @@ async function meOf(token: string, orgId: string) {
   );
   const has = (key: string) => can.includes(`workorders.${key}`);
   return {
+    assign: has("orders.assign"),
     close: has("orders.close"),
     complete: has("orders.complete"),
     id: user_id,
@@ -134,16 +145,40 @@ export function loadAllWork(
   });
 }
 
+/** The most that FastAPI gives at once. */
+const PEOPLE = 1000;
+
+/** Every active member by name; null when the list could not be read. */
+async function peopleOf(
+  token: string,
+  orgId: string
+): Promise<WorkOrderAssigneePublic[] | null> {
+  try {
+    const { data } = await orgRequest(
+      token,
+      orgId,
+      paginatedResponseWorkOrderAssigneePublicSchema,
+      (client) =>
+        workordersListAssignees({ client, query: { size: PEOPLE } }).unwrap()
+    );
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 export function loadOrder(token: string, slug: string, id: string) {
   return load(token, slug, async (orgId) => {
     const path = { order_id: safeId(id) };
-    const [me, order] = await Promise.all([
-      meOf(token, orgId),
+    const who = meOf(token, orgId);
+    const [me, people, order] = await Promise.all([
+      who,
+      who.then(({ assign }) => (assign ? peopleOf(token, orgId) : null)),
       orgRequest(token, orgId, workOrderDetailSchema, (client) =>
         workordersGetOrder({ client, path }).unwrap()
       ),
     ]);
-    return { me, order };
+    return { me, order, people };
   });
 }
 
@@ -152,6 +187,7 @@ const MOVED_ON = new Set([
   "The work order cannot make that change",
   "Work order changed. Reload before editing",
   "Work order is locked",
+  "The work is done",
 ]);
 
 function change(
@@ -220,6 +256,22 @@ export const WORK_CHANGES: {
         path,
       }).unwrap()
     ),
+  give: ({ person, version }) =>
+    change("work-give", async (client, path) => {
+      try {
+        return await workordersAssignOrder({
+          body: { assigned_to: person, version },
+          client,
+          path,
+        }).unwrap();
+      } catch (error) {
+        // The order is on the page, so the person is what is not found.
+        if (error instanceof OpsApiError && error.status === 404) {
+          throw new OpsApiError(409, PERSON_GONE);
+        }
+        throw error;
+      }
+    }),
   note: ({ request, text }) =>
     change("work-note", (client, path) =>
       workordersCreateComment({

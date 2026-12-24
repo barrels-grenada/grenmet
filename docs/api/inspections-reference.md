@@ -143,7 +143,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
 - An ordered finding is solved only after its work order is reported done (409
   before that), and not by the person who repaired it (403).
 - `POST /findings/{id}/not-solved` with a `note` opens an ordered finding again, once
-  the work is reported done or while no order was heard of. Asking for a work order
+  the work is reported done or while no order was heard of. In the second case it is
+  solved only after the news that the request was refused, cancelled or done (409). Asking for a work order
   again sends the note along: an order still waiting to be closed goes back to work.
 - A finding holds at most 50 photos; `solve_before` is before the year 2200.
 - Solving publishes `inspections.finding_solved`.

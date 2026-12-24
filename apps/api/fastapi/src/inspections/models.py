@@ -391,6 +391,8 @@ class Finding(Base):
     work_order_request_id: Mapped[str | None] = mapped_column(String(40))
     #: How many were asked for; the newest request carries this number.
     work_order_requests: Mapped[int] = mapped_column(default=0)
+    #: A request given up before its order was heard of: somebody may still do it.
+    work_order_unheard_id: Mapped[str | None] = mapped_column(String(40))
     work_order_repaired_by: Mapped[uuid.UUID | None]
     #: A person's choice; without one the severity decides.
     solve_before: Mapped[date | None]

@@ -1783,3 +1783,30 @@ async def test_a_work_order_for_a_persons_work_says_what_the_checklist_says(
     assert sent["title"] == "Surface damaged"
     assert sent["photo_ids"] == []
     assert "J. Example" not in json.dumps(sent)
+
+
+@pytest.mark.parametrize("news", ["done", "refused", "cancelled"])
+async def test_solving_waits_for_the_end_of_a_request_nobody_answered(
+    org: Org, news: str
+) -> None:
+    finding, path = await _asked(org)
+    old = await _request_id(org, finding)
+    note = {"note": "No answer"}
+    await org.call("POST", f"{path}/not-solved", note)
+    await org.call("POST", f"{path}/solve", note, status=409)
+    await _hear(org, finding, "in_progress", 3, request_id=old)
+    await org.call("POST", f"{path}/solve", note, status=409)
+    done = news == "done"
+    who = {"repaired_by": org.owner.id} if done else {}
+    version = None if news == "refused" else 4
+    await _hear(org, finding, news, version, request_id=old, **who)
+    await org.call("POST", f"{path}/solve", note, status=403 if done else 200)
+
+
+async def test_a_new_request_takes_the_place_of_one_nobody_answered(org: Org) -> None:
+    finding, path = await _asked(org)
+    note = {"note": "No answer"}
+    await org.call("POST", f"{path}/not-solved", note)
+    await org.call("POST", f"{path}/work-order")
+    await _hear(org, finding, "done", 2)
+    assert (await org.call("POST", f"{path}/solve", note))["status"] == "solved"

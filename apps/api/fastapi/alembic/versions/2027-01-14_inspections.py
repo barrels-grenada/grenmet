@@ -424,6 +424,7 @@ def upgrade() -> None:
         sa.Column("work_order_version", sa.Integer(), nullable=True),
         sa.Column("work_order_request_id", sa.String(40), nullable=True),
         sa.Column("work_order_requests", sa.Integer(), nullable=False),
+        sa.Column("work_order_unheard_id", sa.String(40), nullable=True),
         sa.Column("work_order_repaired_by", sa.Uuid(), nullable=True),
         sa.Column("solve_before", sa.Date(), nullable=True),
         sa.Column("safety_case_id", sa.String(100), nullable=True),

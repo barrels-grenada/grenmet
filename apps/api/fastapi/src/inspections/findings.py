@@ -320,6 +320,7 @@ async def order_work(
     request_id = new_id("wor")
     finding.work_order_request_id = request_id
     finding.work_order_requests += 1
+    finding.work_order_unheard_id = None
     finding.work_order_id = None
     finding.work_order_number = None
     finding.work_order_status = None
@@ -383,6 +384,11 @@ async def close(
             raise InspectionConflictError(
                 "The work order is not reported done yet. Check it after that"
             )
+        if finding.work_order_unheard_id is not None:
+            raise InspectionConflictError(
+                "Work orders has not said yet what became of the request. Wait for "
+                "that, or ask for a work order again"
+            )
         if user_id == finding.work_order_repaired_by:
             raise InspectionRepairerError()
     if target is FindingStatus.ACCEPTED and user_id == finding.raised_by:
@@ -417,14 +423,16 @@ async def not_solved(
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if finding.status != FindingStatus.WORK_ORDERED.value:
         raise InspectionConflictError("Only an ordered finding can be not solved")
-    # With no order heard of there is nothing to wait for: this is the way out.
+    # With no order heard of this is the way to ask again.
     if (
         finding.work_order_id is not None
         and finding.work_order_status not in DONE_STATUSES
     ):
         raise InspectionConflictError("The work order is not reported done yet")
     move_finding(finding, FindingStatus.OPEN)
-    # Nothing more about the old request counts.
+    if finding.work_order_id is None:
+        finding.work_order_unheard_id = finding.work_order_request_id
+    # Nothing more about the old request counts, but how it ended (``handlers``).
     finding.work_order_request_id = None
     finding.work_order_id = None
     finding.work_order_number = None

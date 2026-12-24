@@ -662,14 +662,22 @@ def _copy_payload(
     msg_type: CapMessageType,
     references: list[CapReferenceCreate],
     note: str | None,
-    headline_prefix: str,
+    times_after: datetime | None = None,
 ) -> CapAlertCreate:
     """A new draft's input copied from ``public`` (timestamps already UTC-aware).
 
     Internal parameters (the override reason) are left out: a copy is a new
     decision and needs its own. So is a retired product: the forecaster chooses
-    one of the current three.
+    one of the current three. With ``times_after``, a time of the first text up to that
+    instant is left out too: it belongs to the warning that was copied. The desk edits
+    only the first text, so a time left out of another one could never be given again.
     """
+
+    def kept(position: int, time: datetime | None) -> datetime | None:
+        if position or time is None or times_after is None:
+            return time
+        return time if time > times_after else None
+
     return CapAlertCreate(
         sender=public.sender,
         status=status,
@@ -694,11 +702,11 @@ def _copy_payload(
                 severity=info.severity,
                 certainty=info.certainty,
                 audience=info.audience,
-                effective=info.effective,
-                onset=info.onset,
-                expires=info.expires,
+                effective=kept(position, info.effective),
+                onset=kept(position, info.onset),
+                expires=kept(position, info.expires),
                 sender_name=info.sender_name,
-                headline=f"{headline_prefix}{info.headline}",
+                headline=info.headline,
                 description=info.description,
                 instruction=info.instruction,
                 web=info.web,
@@ -737,7 +745,7 @@ def _copy_payload(
                     for area in info.areas
                 ],
             )
-            for info in public.info
+            for position, info in enumerate(public.info)
         ],
     )
 
@@ -776,7 +784,8 @@ async def duplicate_alert(
             references=[],
             # The note of a Cancel is the reason for that cancellation.
             note=None if public.msg_type == CapMessageType.CANCEL else public.note,
-            headline_prefix="Copy of ",
+            # Its times are chosen anew; one still to come may be meant, so it stays.
+            times_after=datetime.now(UTC),
         ),
     )
 
@@ -856,7 +865,6 @@ async def issue_update(
                 )
             ],
             note=None,
-            headline_prefix="",
         ),
     )
     _record_audit(
@@ -907,15 +915,14 @@ async def _gap_warnings(*, session: AsyncSession, public: CapAlertPublic) -> lis
     words (``check-words.ts``), also before an emergency publish.
     """
     now = _as_naive(utc_now())
-    starts = [
-        _as_naive(info.effective)
-        for info in public.info
-        if info.effective and not has_ended(info, now)
-    ]
+    left = [info for info in public.info if not has_ended(info, now)]
+    # An All Clear beside a warning is no warning in effect, and not its start.
+    parts = [info for info in left if not is_all_clear(info)] or left
+    starts = [_as_naive(info.effective) for info in parts if info.effective]
     if (
         public.msg_type != CapMessageType.UPDATE
         or not starts
-        or part_in_effect(public.info, now)
+        or part_in_effect(parts, now)
     ):
         return []
     for reference in public.references:

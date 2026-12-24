@@ -3,7 +3,8 @@ import { ThemeBootScript } from "@barrelsgd/theme/components/theme-boot";
 import { PREFERENCE_DEFAULTS } from "@barrelsgd/theme/lib/preferences-config";
 import { PostHogProvider } from "@barrelsgd/ui/components/posthog-provider";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
-import { Barlow_Condensed, Noto_Sans } from "next/font/google";
+import type { Viewport } from "next";
+import { Barlow_Condensed, Cabin, Noto_Sans } from "next/font/google";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { UnitsBootScript } from "@/components/units-boot-script";
@@ -32,7 +33,15 @@ const notoSans = Noto_Sans({
   fallback: ["system-ui", "sans-serif"],
 });
 
-// Bold sky display face: large numerals and home section headings only.
+// GMS heading face (--gm-font-heading in the GMS foundation).
+const cabin = Cabin({
+  display: "swap",
+  subsets: ["latin"],
+  variable: "--font-cabin",
+  fallback: ["system-ui", "sans-serif"],
+});
+
+// Bold sky display face: large numerals only.
 const barlowCondensed = Barlow_Condensed({
   subsets: ["latin"],
   weight: ["600", "700"],
@@ -45,6 +54,9 @@ const barlowCondensed = Barlow_Condensed({
 const THEME_DEFAULTS = { theme_mode: "light" } as const;
 
 export const metadata = SITE_METADATA;
+
+/** The phone's own bar takes the header's navy (`--gm-navy`), light and dark. */
+export const viewport: Viewport = { themeColor: "#150578" };
 
 export default function RootLayout({
   children,
@@ -61,7 +73,7 @@ export default function RootLayout({
     // gm-site scopes the GMS dark palette (packages/gms foundation) to this
     // app; the boot script sets `dark` before paint, hence the warning opt-out.
     <html
-      className={`gm-site ${notoSans.variable} ${barlowCondensed.variable}`}
+      className={`gm-site ${notoSans.variable} ${barlowCondensed.variable} ${cabin.variable}`}
       data-theme-mode={THEME_DEFAULTS.theme_mode}
       lang="en"
       suppressHydrationWarning

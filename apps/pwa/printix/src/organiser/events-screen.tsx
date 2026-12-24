@@ -47,7 +47,8 @@ export function EventsScreen({
     latest.current += 1;
     const request = latest.current;
     setState({ kind: "loading" });
-    listEvents(session, organisation.id, page).then((outcome) => {
+    // listEvents never rejects: a failure is an outcome, shown below.
+    void listEvents(session, organisation.id, page).then((outcome) => {
       if (request !== latest.current) {
         return;
       }

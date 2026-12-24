@@ -500,9 +500,13 @@ def test_a_tempo_that_names_only_the_rain_pauses_the_thunder() -> None:
 
 
 @pytest.mark.parametrize("group", ["TEMPO", "PROB30", "PROB40 TEMPO"])
-@pytest.mark.parametrize("near", ["VCSH", "VCTS"])
-def test_showers_near_by_do_not_stop_the_prevailing_rain(group: str, near: str) -> None:
-    taf = f"09010KT 9999 RA FEW018 {group} 1005/1011 {near}"
+@pytest.mark.parametrize(
+    "other", ["VCSH", "VCTS", "DZ", "-DZ", "SQ", "FC", "SQ FC", "VCSH DZ"]
+)
+def test_weather_that_is_not_scored_does_not_stop_the_prevailing_rain(
+    group: str, other: str
+) -> None:
+    taf = f"09010KT 9999 RA FEW018 {group} 1005/1011 {other}"
     wet = _run(taf, [(-1, "09010KT 9999 RA FEW018")])
     dry = _run(taf, [])
     for result in (wet, dry):
@@ -512,9 +516,46 @@ def test_showers_near_by_do_not_stop_the_prevailing_rain(group: str, near: str) 
     assert dry.overall().weather[TafPhenomenon.RAIN].false_alarms == 24 * HOUR
 
 
-def test_becoming_showers_near_by_ends_the_rain() -> None:
-    result = _run("09010KT 9999 RA FEW018 BECMG 1004/1006 VCSH", [])
+@pytest.mark.parametrize("other", ["VCSH", "DZ", "SQ", "FC"])
+def test_becoming_weather_that_is_not_scored_ends_the_rain(other: str) -> None:
+    result = _run(f"09010KT 9999 RA FEW018 BECMG 1004/1006 {other}", [])
     assert result.overall().weather[TafPhenomenon.RAIN].false_alarms == 6 * HOUR
+
+
+@pytest.mark.parametrize("weather", ["VCSH -SHRA", "-SHRA VCSH", "SQ -SHRA"])
+def test_rain_beside_weather_that_is_not_scored_is_rain(weather: str) -> None:
+    taf = f"{FAIR} TEMPO 1005/1011 {weather}"
+    result = _run(taf, [(7, "09010KT 9999 -SHRA FEW018"), (8, FAIR)])
+    tally = _tempo(result, TafGroupElement.WEATHER)
+    assert (tally.slots, tally.hits) == (6 * HOUR, HOUR)
+    assert result.overall().weather[TafPhenomenon.RAIN].hits == HOUR
+
+
+@pytest.mark.parametrize(
+    ("weather", "false_alarms"),
+    [("VCSH", 6), ("DZ", 6), ("SQ", 6), ("VCSH -SHRA", 24)],
+)
+def test_from_states_its_weather_in_full(weather: str, false_alarms: int) -> None:
+    """After FM only the rain it names goes on; showers near by are none."""
+    result = _run(f"09010KT 9999 RA FEW018 FM100600 09010KT 9999 {weather} FEW018", [])
+    rain = result.overall().weather[TafPhenomenon.RAIN]
+    assert rain.false_alarms == false_alarms * HOUR
+
+
+@pytest.mark.parametrize(
+    ("weather", "slots"), [("-SHRA", 6), ("-RA VCSH", 6), ("-DZ", 0), ("SQ", 0)]
+)
+def test_light_rain_for_a_time_interrupts_the_moderate_rain(
+    weather: str, slots: int
+) -> None:
+    """In the score of moderate rain, light rain is read as none, but it is stated."""
+    result = score.score(
+        [_taf(f"09010KT 9999 RA FEW018 TEMPO 1005/1011 {weather}")],
+        timeline.build(_reports([(-1, "09010KT 9999 RA FEW018")])),
+        until=START + timedelta(days=2),
+        light_rain=False,
+    )
+    assert _tempo(result, TafGroupElement.WEATHER).slots == slots * HOUR
 
 
 def test_mist_hidden_by_the_rain_goes_with_it() -> None:
@@ -694,13 +735,17 @@ def test_only_original_tafs_and_the_newest_issued_in_time() -> None:
         START + timedelta(hours=2),
         "TAF AMD TGPY 100200Z 1002/1024 09010KT 9999 BKN001",
     )
+    # A correction of the amendment is no more a routine TAF than the amendment.
+    again = IssuedTaf(
+        START + timedelta(hours=2, minutes=5), amended.text.replace("AMD", "AMD CCA")
+    )
     cancelled = IssuedTaf(
         START + timedelta(hours=3), "TAF AMD TGPY 100300Z 1000/1024 CNL"
     )
     broken = IssuedTaf(START, "TAF TGPY 1000/1024 09010KT 9999")
     line = timeline.build(_reports([(-1, FAIR)]))
     result = score.score(
-        [amended, after, first, broken, corrected, cancelled],
+        [amended, again, after, first, broken, corrected, cancelled],
         line,
         until=START + timedelta(days=2),
     )

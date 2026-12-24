@@ -48,7 +48,7 @@ describe("monthStats", () => {
       ["Wind", ["10", "Mostly from the east"], ["30", "on 17 September"]],
       [
         "Dry spells",
-        ["9", "12 September to 20 September; 28 of 30 days reported"],
+        ["9", "12 to 20 September; 28 of 30 days reported"],
         ["0", "It rained on the latest day; 28 of 30 days reported"],
       ],
     ]);

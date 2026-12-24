@@ -46,7 +46,8 @@ export function AccountActivation({
   const actor = useSessionUser();
   return actor?.is_superuser && open ? (
     <OneChangeAtATime>
-      <ActivationDetails key={user.id} user={user} />
+      {/* The identity check and the reason are given for one person at one address. */}
+      <ActivationDetails key={`${user.id} ${user.email}`} user={user} />
     </OneChangeAtATime>
   ) : null;
 }

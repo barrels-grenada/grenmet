@@ -13,12 +13,12 @@ export default defineConfig({
           "./src/test/server-only-mock.ts"
         ),
       },
-      // Static image imports: see src/test/image-stub.ts.
+      // Static image imports: see packages/gms/src/test/image-stub.ts.
       {
         find: /^.*\.(png|jpe?g|gif|svg|webp|avif)$/u,
         replacement: path.resolve(
           import.meta.dirname,
-          "./src/test/image-stub.ts"
+          "../../../packages/gms/src/test/image-stub.ts"
         ),
       },
     ],

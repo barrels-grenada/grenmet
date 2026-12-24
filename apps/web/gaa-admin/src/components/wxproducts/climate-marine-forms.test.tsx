@@ -28,7 +28,13 @@ vi.mock("./cap-forecast-picker", () => ({ CapForecastPicker: () => null }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  almanacGetAstronomy: () => ({
+    unwrap: async () => ({ days: [], phases: [] }),
+  }),
   almanacGetTides: tides,
+  eregisterPublicCurrentConditions: () => ({
+    unwrap: async () => ({ observation: null }),
+  }),
   eregisterPublicMonthSummary: monthSummary,
   useAuthGetEffectiveAccess: () => ({
     data: {
@@ -143,7 +149,7 @@ beforeEach(() => {
   stored = [];
   nhcGuidance = null;
   save = accept;
-  tides.mockReset();
+  tides.mockReset().mockReturnValue({ unwrap: async () => ({ events: [] }) });
   monthSummary.mockReset();
   monthSummary.mockResolvedValue({ data: { summary: null } });
   vi.stubGlobal("fetch", vi.fn(server));
@@ -957,18 +963,18 @@ const tideTable = {
     },
   ],
 };
-const fillTides = () => fireEvent.click(button("Fill from tide table"));
 
-it("takes away the fill note when a copy empties the fields", async () => {
+it("fills a copy's tides again from the table", async () => {
   stored = [issuedMarine("Last issued.", "2026-11-14")];
   tides.mockReturnValue({ unwrap: () => Promise.resolve(tideTable) });
   await open("marine-forecast");
-  fillTides();
   expect(await screen.findByText(TIDE_FILLED)).toBeInTheDocument();
 
   await startFromLast();
 
-  expect(screen.queryByText(TIDE_FILLED)).toBeNull();
+  expect(await screen.findByDisplayValue("05:12")).toBeInTheDocument();
+  expect(screen.getByText(TIDE_FILLED)).toBeInTheDocument();
+  expect(tides).toHaveBeenCalledTimes(2);
 });
 
 it("ignores a fill that answers after the copy", async () => {
@@ -977,9 +983,9 @@ it("ignores a fill that answers after the copy", async () => {
   const late = new Promise<typeof tideTable>((resolve) => {
     answer = resolve;
   });
-  tides.mockReturnValue({ unwrap: () => late });
+  tides.mockReturnValueOnce({ unwrap: () => late });
   await open("marine-forecast");
-  fillTides();
+  expect(tides).toHaveBeenCalledOnce();
 
   await startFromLast();
   await act(async () => {

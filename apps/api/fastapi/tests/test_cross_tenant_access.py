@@ -2583,14 +2583,18 @@ CASES: list[Case] = [
         "PUT",
         PROPERTY + "/units/{unit_id}",
         property_unit,
-        {**property_support.UNIT, "code": "K2"},
+        {**property_support.UNIT, "code": "K2", "seen": property_support.UNIT},
     ),
     Case("DELETE", PROPERTY + "/units/{unit_id}", property_unit),
     Case(
         "PUT",
         PROPERTY + "/tenants/{tenant_id}",
         property_draft,
-        {**property_support.TENANT, "active": False},
+        {
+            **property_support.TENANT,
+            "active": False,
+            "seen": property_support.TENANT,
+        },
     ),
     Case("GET", PROPERTY + "/tenants/{tenant_id}/contacts", property_draft),
     Case(

@@ -1,0 +1,131 @@
+import type {
+  AnswerPublic,
+  Criterion,
+  FindingPublic,
+  InspectionDetail,
+  Severity,
+} from "@barrelsgd/api-client";
+import { CircleCheck, CircleX, Minus } from "lucide-react";
+import { RESULT_WORDS } from "@/lib/inspections/words";
+import { shortDay, when } from "@/lib/report-format";
+
+export const SEVERITY_WORDS: Record<Severity, string> = {
+  critical: "Critical",
+  high: "High",
+  low: "Low",
+  medium: "Medium",
+};
+
+/** What was answered, in words: the value where the point asks for one. */
+export function answerWords(criterion: Criterion, answer: AnswerPublic) {
+  const judged = RESULT_WORDS[answer.result];
+  if (answer.result === "not_applicable" || answer.result === "not_checked") {
+    return judged;
+  }
+  const value =
+    answer.number === null
+      ? (answer.choice ?? answer.text)
+      : [answer.number, criterion.unit].filter(Boolean).join(" ");
+  if (!value) return judged;
+  return answer.result === "fail" ? `${value}, ${judged.toLowerCase()}` : value;
+}
+
+export function Answered({
+  answer,
+  criterion,
+}: Readonly<{ answer: AnswerPublic; criterion: Criterion }>) {
+  const judged = { fail: CircleX, pass: CircleCheck };
+  const Icon =
+    answer.result === "fail" || answer.result === "pass"
+      ? judged[answer.result]
+      : Minus;
+  return (
+    <div className="space-y-1">
+      <p className="flex items-start gap-1.5 font-medium">
+        <Icon aria-hidden="true" className="mt-1 size-4 shrink-0" />
+        <span className="break-words whitespace-pre-wrap">
+          {answerWords(criterion, answer)}
+        </span>
+      </p>
+      {answer.note ? (
+        <p className="break-words whitespace-pre-wrap">{answer.note}</p>
+      ) : null}
+      {answer.immediate_action ? (
+        <p className="break-words whitespace-pre-wrap">
+          Done at once: {answer.immediate_action}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Finding({ finding }: { finding: FindingPublic }) {
+  const solved = finding.status === "solved" || finding.status === "accepted";
+  return (
+    <li className="space-y-1 py-4">
+      <p className="font-semibold break-words">{finding.title}</p>
+      <p>
+        {SEVERITY_WORDS[finding.severity]}
+        {finding.location ? `, ${finding.location}` : ""}
+      </p>
+      {finding.description ? (
+        <p className="break-words whitespace-pre-wrap">{finding.description}</p>
+      ) : null}
+      <p className="text-muted-foreground">
+        {solved
+          ? `Closed ${finding.closed_at ? when(finding.closed_at) : ""}`
+          : `To solve before ${shortDay(finding.solve_before)}`}
+        {finding.work_order_number
+          ? `. Work order ${finding.work_order_number}`
+          : ""}
+      </p>
+    </li>
+  );
+}
+
+export function Findings({ findings }: { findings: FindingPublic[] }) {
+  return findings.length === 0 ? null : (
+    <section aria-labelledby="faults">
+      <h2 className="text-lg font-semibold" id="faults">
+        Faults of this inspection
+      </h2>
+      <ul className="divide-y">
+        {findings.map((finding) => (
+          <Finding finding={finding} key={finding.id} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** How it ended. "In order" is never said when a point was left out. */
+export function Outcome({ inspection }: { inspection: InspectionDetail }) {
+  const left = [
+    [inspection.not_checked, "not checked"],
+    [inspection.not_answered, "not answered"],
+    [inspection.not_applicable, "not applying here"],
+  ]
+    .filter(([count]) => Boolean(count))
+    .map(([count, words]) => `${count} ${words}`);
+  const verdict = {
+    fail: `${inspection.failed_count ?? 0} faults found`,
+    none: "No overall result",
+    pass: "Everything checked is in order",
+  };
+  const { result } = inspection;
+  return (
+    <section
+      aria-label="Result"
+      className="bg-card space-y-1 rounded-md border p-4"
+    >
+      <p className="text-lg font-semibold">
+        {verdict[result === "pass" || result === "fail" ? result : "none"]}
+      </p>
+      {left.length > 0 ? <p>Points {left.join(", ")}.</p> : null}
+      <p>
+        Signed {inspection.signature_name}
+        {inspection.finished_at ? `, ${when(inspection.finished_at)}` : ""}
+      </p>
+    </section>
+  );
+}

@@ -28,6 +28,7 @@ export async function ReportFrame<T>({
   children,
   load,
   org,
+  part = "the ops log",
   path,
   title,
   what,
@@ -36,6 +37,8 @@ export async function ReportFrame<T>({
   children: (data: T, organisationName: string) => React.ReactNode;
   load: (accessToken: string) => Promise<Outcome<T>>;
   org: string;
+  /** What the organisation needs for this page. */
+  part?: string;
   /** The page's own address, without the query. */
   path: string;
   title: string;
@@ -70,7 +73,7 @@ export async function ReportFrame<T>({
       ) : (
         <p role="alert">
           {result.kind === "no-access"
-            ? `${what} are not part of your role, or the ops log is not switched on for this organisation. Ask an administrator.`
+            ? `${what} are not part of your role, or ${part} is not switched on for this organisation. Ask an administrator.`
             : `${what} could not be loaded. Try again in a moment.`}
         </p>
       )}

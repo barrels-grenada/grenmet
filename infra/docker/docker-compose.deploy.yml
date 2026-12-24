@@ -385,7 +385,7 @@ services:
       # Paths that carry a secret token (calendar feeds, booking manage links):
       # the same host, middlewares and service, but no access-log line, so the
       # token never reaches the log (#1787). Its longer rule outranks the main router.
-      - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.rule=(Host(`api.${BASE_DOMAIN}`)${API_EXTRA_HOSTS_RULE:-}) && (PathPrefix(`/api/v1/bookings/public/calendar/`) || PathPrefix(`/api/v1/bookings/public/bookings/`) || PathPrefix(`/api/v1/bookings/public/rebook-reminders/`) || PathPrefix(`/api/v1/bookings/public/waitlist/`))"
+      - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.rule=(Host(`api.${BASE_DOMAIN}`)${API_EXTRA_HOSTS_RULE:-}) && (PathPrefix(`/api/v1/bookings/public/calendar/`) || PathPrefix(`/api/v1/bookings/public/bookings/`) || PathPrefix(`/api/v1/bookings/public/rebook-reminders/`) || PathPrefix(`/api/v1/bookings/public/waitlist/`) || PathPrefix(`/api/v1/cases/public/report-places/`))"
       - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.entrypoints=websecure"
       - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.middlewares=edge-api${ROUTER_SUFFIX}"
       - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.tls.certresolver=letsencrypt"

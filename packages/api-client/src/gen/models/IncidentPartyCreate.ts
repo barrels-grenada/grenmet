@@ -25,5 +25,7 @@ export type IncidentPartyCreate = {
    */
   injured?: boolean;
   injury_notes?: string | null;
+  treatment?: string | null;
+  treated_by?: string | null;
   statement?: string | null;
 };

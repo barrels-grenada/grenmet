@@ -18,7 +18,7 @@ from sqlalchemy.exc import DBAPIError
 
 from src.config import settings
 from src.operations import database_report as report
-from src.operations import rollback_preflight, schema_checks
+from src.operations import histories, schema_checks
 
 SECRET = "value-of-a-person"
 
@@ -322,12 +322,12 @@ def test_a_finding_is_not_a_failure(
 def test_every_database_is_named_also_one_without_an_address(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    for history in rollback_preflight.OTHERS:
+    for history in histories.OTHERS:
         monkeypatch.delenv(str(history.url_env), raising=False)
     monkeypatch.setenv("WXWATCH_DATABASE_URL", "postgresql://a@example.invalid/wxwatch")
     known = report.configured()
     assert [(name, state) for name, state, address in known if address] == [
-        ("main", rollback_preflight.MAIN.version_table),
+        ("main", histories.MAIN.version_table),
         ("wxwatch", "wxwatch_alembic_version"),
     ]
     assert [name for name, _, address in known if not address] == [

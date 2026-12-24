@@ -144,8 +144,9 @@ A deploy skips a migration service (prestart, cms-migrate) whose image and
 configuration already completed against the same database: same volume, same
 databases and the same Alembic revision (#1239). After any manual change to a
 database outside a deploy (a restore, a dropped table, a hand-run migration),
-run the next deploy with `FORCE_MIGRATIONS=1` on the environment, or delete
-`~/.local/state/grenmet-deploy/<project>/migrated` on the host.
+delete `~/.local/state/grenmet-deploy/<project>/migrated` on the host before the next
+deploy. (`core.sh` also knows `FORCE_MIGRATIONS=1`, but the Deploy workflow does not pass
+it on, so a GitHub environment variable of that name does nothing.)
 
 ## Pull-request check selection
 
@@ -521,7 +522,7 @@ daily monitoring receipts).
   production only.
 
 Migrations are not detected as pending: `prestart` runs `alembic upgrade head`
-for seven histories plus the Payload CMS, with no cheap reliable comparison in
+for six histories plus the Payload CMS, with no cheap reliable comparison in
 `core.sh`. The gate therefore checks on every deploy that has migration
 services, not only ones that change the schema.
 
@@ -749,20 +750,53 @@ How the older release starts on the newer schema: each prestart records its
 migration lineage (`src/operations/schema_release.py`). An older image's prestart sees
 that a newer, compatible release already migrated the main database and skips its
 own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200.
+It does the same for each of the other five databases (weather products, wxwatch,
+eRegister, janitorial and transport). Their record is one table in the main database,
+`public.schema_history_release`. A database counts as ahead only when it is exactly at
+the revision that the newer release recorded, when the older image does not ship that
+revision, and when no contract migration removed something that the older image needs.
+So a database that was restored to an older state is migrated again by the next release
+whose prestart runs. A deploy of the same release can skip prestart, so after any restore
+first delete the `migrated` folder on the host, as after every manual change to a database
+(above).
+
+Never reuse or rewrite a revision ID that reached staging or production, also not after a
+rollback: the next release would take the database for finished and skip the new content.
+Fix forward with a new revision.
+
+After a rollback to a release without `ahead-others`, the runtime role can write
+`public.schema_history_release` again, because that release's grant script does not know
+the table. Take the right away directly after that deploy, and after each further deploy
+of that release: in the main database (`POSTGRES_DB`), as the migration role
+(`POSTGRES_USER`), from the runtime role (`FASTAPI_DB_USER`):
+
+```sql
+REVOKE INSERT, UPDATE, DELETE ON public.schema_history_release FROM <FASTAPI_DB_USER>;
+```
+
 Two limits:
 
-- **Main database only, for the skip.** The weather products, wxwatch, eRegister,
-  janitorial and transport databases migrate unconditionally. In images that
-  include the preflight (PR #2120, for #2073), prestart runs it before any
-  migration (`src/operations/rollback_preflight.py`). If one of those databases is at a
+- **Main database only, for the skip, in older images.** An image whose
+  `scripts/prestart.sh` does not call `ahead-others` accepts a newer revision only in the
+  main database. Images with the preflight (PR #2120, for #2073) check all databases before any
+  migration (`src/operations/rollback_preflight.py`). If one of the other five is at a
   revision the older image does not ship, prestart exits before migrating anything
   and logs one message that names the database and its revision ids. The rollback
   is refused up front, so nothing is half-migrated, and the recovery is to roll
   forward or restore from backup (this section). An image from before #2120 has no
   preflight: its prestart fails part-way, on an Alembic error for the first
   database that is ahead, instead of this message; the recovery is the same.
-  Per-database lineage, which would let such a rollback start, is later work.
-  Check the release's migration list before rolling back.
+  Check the release's migration list before rolling back to such an image.
+
+  To see which kind the release you want to go back to is:
+
+  ```bash
+  git show vX.Y.Z:apps/api/fastapi/scripts/prestart.sh | grep ahead-others
+  ```
+
+  No output: it accepts a newer revision only in the main database. `v1.28.1` is such
+  a release, and the release after it adds `eregister_0014`. So the first release that
+  calls `ahead-others` does not go back to `v1.28.1` by itself.
 - **Not before the lineage release.** An image from before the lineage tables
   existed (PR #2063) has no such check: rolling back to it fails in prestart and
   its readiness answers 503. Roll back only to releases that include #2063.
@@ -803,9 +837,21 @@ How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
    count. Rename detection is off, so a renamed (and possibly edited) migration
    counts as added and is checked.
 4. If the failed release added a migration to one of the other five databases
-   (weather products, wxwatch, eRegister, janitorial, transport), it stops and names
-   the database. The previous release refuses to start on it ("Main database only, for
-   the skip" above), so its deploy would fail in the `migrations` phase.
+   (weather products, wxwatch, eRegister, janitorial, transport) and the previous
+   release's `scripts/prestart.sh` does not call `ahead-others`, it stops and names the
+   database. Such a release refuses to start on it ("Main database only, for the skip,
+   in older images" above), so its deploy would fail in the `migrations` phase.
+   It also stops when it cannot tell which database an added migration file changes,
+   because the file is in an unusual folder or has a letter outside English in its name.
+   **Before you approve a rollback, read every migration that the failed release
+   added.** The incident issue names them. The `CONTRACT` marker does not show every
+   change that older code cannot work with. A new CHECK rule, a trigger that refuses
+   writes, or `ADD COLUMN ... NOT NULL` in plain SQL has no marker
+   (`wxproducts_0007` is an example). In the five databases this matters most,
+   because an older release used to refuse them and now starts on them.
+   The check does not look at the CMS database, so the issue does not name its
+   migrations: read "CMS migrations" below for every file the failed release added
+   in `apps/web/cms/src/migrations/`.
 5. It rolls back at most once per failed release. Before it starts the rollback
    it writes a marker into the `incident` issue for that release; a re-run that
    finds the marker stops instead. Only a marker written by the Actions bot
@@ -850,8 +896,9 @@ What a person still does:
 - **Read the `incident` issue.** It is opened or updated for every failed
   production deploy from the pipeline, whatever the phase, and GitHub notifies the repository's watchers, on the phone through
   the GitHub app. It says whether the rollback finished, stopped (a phase
-  other than acceptance, no earlier accepted release, a contract migration, a new
-  migration in another database, a previous release without the stale-rollback
+  other than acceptance, no earlier accepted release, a migration file at an unknown
+  path, a contract migration, a new migration in another database that the previous
+  release does not accept, a previous release without the stale-rollback
   guard, or already rolled back once) or failed. A stale rollback shows as a failed rollback deploy in phase
   `current-release`. A stop or a failure fails the pipeline
   run.

@@ -16,5 +16,7 @@ export type IncidentPartyUpdate = {
   contact_email?: string | null;
   injured?: boolean | null;
   injury_notes?: string | null;
+  treatment?: string | null;
+  treated_by?: string | null;
   statement?: string | null;
 };

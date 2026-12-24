@@ -31,6 +31,16 @@ export function inspectionFormPage(org: string, route: string): string | null {
   return `/${org}/inspections/${id}${act === "finish" ? "/finish" : ""}`;
 }
 
+/** The forms with text, which the redirect after a plain post empties. */
+export const INSPECTION_TYPED = [
+  "checklist-describe",
+  "checklist-new",
+  "checklist-part",
+  "checklist-point",
+  "plan-change",
+  "plan-new",
+] as const;
+
 /** Form codes for the flash cookie, with what a success reads as. */
 export const INSPECTION_SUBJECT = {
   "inspection-answer": "The answer is saved.",

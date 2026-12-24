@@ -11,7 +11,11 @@ import {
   loadChecklist,
   sectionsOf,
 } from "@/lib/inspections/setup";
-import { descriptionOf, pointWords } from "@/lib/inspections/setup-words";
+import {
+  descriptionOf,
+  isDrafted,
+  pointWords,
+} from "@/lib/inspections/setup-words";
 
 export const dynamic = "force-dynamic";
 
@@ -334,6 +338,12 @@ export default async function ChecklistPage({
               <p className="text-muted-foreground break-words whitespace-pre-wrap">
                 {descriptionOf(checklist)}
               </p>
+              {isDrafted(checklist) ? (
+                <p className="font-medium">
+                  How serious each fault is, is a suggestion of the draft. The
+                  airport decides every level.
+                </p>
+              ) : null}
             </header>
             {may.write ? <Describe api={api} checklist={checklist} /> : null}
             {sections.map((section, i) => (

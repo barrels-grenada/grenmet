@@ -1,6 +1,7 @@
 import type { Criterion } from "@barrelsgd/api-client";
 import { z } from "zod";
 import { NEW_PART } from "@/lib/inspections/drafts";
+import { faultOf } from "@/lib/inspections/words";
 import { requestId, STALE_FORM } from "@/lib/once";
 
 /** What the forms of the checklists and the plans send (#1881). */
@@ -117,9 +118,7 @@ function pointOf(given: Fields): Omit<Criterion, "key"> {
   return {
     allow_not_applicable: given.allow_not_applicable,
     choices: given.kind === "choice" ? choices : [],
-    fault_label: faults
-      ? (given.fault_label ?? `Fault: ${given.label}`.slice(0, 200))
-      : null,
+    fault_label: faults ? (given.fault_label ?? faultOf(given.label)) : null,
     guidance: given.guidance ?? "",
     kind: given.kind,
     label: given.label,

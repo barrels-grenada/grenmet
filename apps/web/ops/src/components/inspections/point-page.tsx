@@ -5,6 +5,7 @@ import { KeptForm } from "@/components/kept-form";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
 import { findPoint, print } from "@/lib/inspections/drafts";
 import { loadChecklist, sectionsOf } from "@/lib/inspections/setup";
+import { isDrafted } from "@/lib/inspections/setup-words";
 
 function Remove({
   action,
@@ -83,6 +84,7 @@ export function PointPage({
                   </>
                 ) : null}
                 <PointFields
+                  drafted={isDrafted(checklist)}
                   parts={sections.map((s) => ({ key: s.key, title: s.title }))}
                   point={found?.point}
                   section={found?.section.key}

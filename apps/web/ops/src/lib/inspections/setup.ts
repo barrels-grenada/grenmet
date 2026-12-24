@@ -41,6 +41,7 @@ import type {
   PlanStep,
 } from "@/lib/inspections/setup-inputs";
 import { STARTER_BODY, STARTERS } from "@/lib/inspections/starters";
+import { SAVED_ALREADY } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 
 /** Checklists and plans, for the people who set up the rounds (#1881). */
@@ -214,6 +215,9 @@ function draftChange(
       const made = make(checklist);
       if (made === "changed") {
         return { kind: "conflict", message: CHECKLIST_CONFLICT };
+      }
+      if (made === "twice") {
+        return { kind: "conflict", message: SAVED_ALREADY };
       }
       if (made === "last") return { kind: "failed", message: LAST_POINT };
       if (made !== now) {

@@ -57,6 +57,35 @@ describe("a point of a draft", () => {
       "two c",
     ]);
     expect(savePoint(once as Section[], sent())).toBe(once);
+    expect(savePoint(once as Section[], sent({ label: "Other" }))).toBe(
+      "twice"
+    );
+  });
+
+  it("keeps the order of answers that mixes faults with others", () => {
+    const choices = [
+      { fails: true, value: "Bad" },
+      { fails: false, value: "Good" },
+      { fails: false, value: "Fair" },
+    ];
+    const mixed = point("c", { choices, kind: "choice" });
+    const list = [{ ...LIST[1], criteria: [mixed] }] as Section[];
+    const change = (choices_fine: string) => {
+      const made = savePoint(
+        list,
+        sent({
+          choices_fault: "Bad",
+          choices_fine,
+          key: "c",
+          kind: "choice",
+          section: "two",
+          seen: print(mixed),
+        })
+      ) as Section[];
+      return made[0]?.criteria[0]?.choices?.map((choice) => choice.value);
+    };
+    expect(change("Good\nFair")).toEqual(["Bad", "Good", "Fair"]);
+    expect(change("Fair\nGood")).toEqual(["Fair", "Good", "Bad"]);
   });
 
   it("goes to another part, and the part it leaves empty goes away", () => {

@@ -34,6 +34,14 @@ export function pointWords(point: Criterion): string {
     .join(". ");
 }
 
+/** A ready draft that nobody approved yet. */
+export const isDrafted = (checklist: {
+  description: string;
+  published_version: number | null;
+}) =>
+  checklist.published_version === null &&
+  checklist.description.includes(DRAFT_NOTE);
+
 /** The description to show: once it is published, it is no draft any more. */
 export function descriptionOf({
   description,

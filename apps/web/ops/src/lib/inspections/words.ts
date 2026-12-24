@@ -40,3 +40,6 @@ export const EVIDENCE_WORDS = {
   never: "Not needed",
   on_fail: "With a fault",
 } as const;
+
+/** What a fault is called when nobody named it. */
+export const faultOf = (label: string) => `Fault: ${label}`.slice(0, 200);

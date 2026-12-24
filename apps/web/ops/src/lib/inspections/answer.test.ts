@@ -86,6 +86,17 @@ describe("what is sent", () => {
   });
 });
 
+describe("what a browser without scripts sends", () => {
+  it("may carry an empty level, which only a fault must not have", () => {
+    const plain = { severity: "", severity_reason: "" };
+    expect(form({ answer: "pass", ...plain }).severity).toBeUndefined();
+    expect(
+      answerSchema.safeParse({ answer: "pass", criterion: "p1", severity: "x" })
+        .success
+    ).toBe(false);
+  });
+});
+
 describe("what stops an answer", () => {
   it.each([
     [point({}), { answer: "not_checked" }, "Write in the note why."],

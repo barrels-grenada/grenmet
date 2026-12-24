@@ -3,12 +3,7 @@ import type { PlanPublic, TemplatePublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
-import {
-  loadPlans,
-  NAME_TAKEN,
-  PLAN_CONFLICT,
-  plannedAs,
-} from "@/lib/inspections/setup";
+import { loadPlans, PLAN_CONFLICT, plannedAs } from "@/lib/inspections/setup";
 import { DAYS, TIMES_MOST } from "@/lib/inspections/setup-inputs";
 import { planWords } from "@/lib/inspections/setup-words";
 
@@ -17,6 +12,9 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Plans of the rounds" };
 
 const FORM = "bg-card mt-3 space-y-4 rounded-md border p-4";
+/** A browser without scripts gets one sentence for both reasons. */
+const NOT_MADE =
+  "The plan was not made: there is one with this name already, or there are too many plans.";
 const PLACES = "plan-places";
 /** Empty fields for times: enough for a new plan, and always some to add. */
 const TIMES_SHOWN = 4;
@@ -316,7 +314,7 @@ export default async function PlansPage({
       what="The plans"
       words={{
         "plan-change": { conflict: PLAN_CONFLICT },
-        "plan-new": { conflict: NAME_TAKEN },
+        "plan-new": { conflict: NOT_MADE },
       }}
     >
       {({ checklists, may, places, plans }) => {

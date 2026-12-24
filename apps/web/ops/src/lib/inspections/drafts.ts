@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import type { Criterion, Section } from "@barrelsgd/api-client";
+import { criterionSchema } from "@barrelsgd/api-client";
 
 /** The changes to a draft checklist, each on what FastAPI holds now. */
 
 export const NEW_PART = "+new";
 
-export type Refused = "changed" | "last";
+export type Refused = "changed" | "last" | "twice";
 /** The sections after a change; the same list when it was made already. */
 export type Changed = Section[] | Refused;
 
@@ -73,15 +74,38 @@ interface PointChange {
   seen?: string | undefined;
 }
 
+/** The form asks for the faults apart, so an order that mixed them is kept. */
+function choicesOf(given: Omit<Criterion, "key">, before?: Criterion) {
+  const sorted = (point?: Pick<Criterion, "choices">) =>
+    JSON.stringify(
+      [false, true].map((fails) =>
+        (point?.choices ?? [])
+          .filter((choice) => Boolean(choice.fails) === fails)
+          .map((choice) => choice.value)
+      )
+    );
+  return before && sorted(before) === sorted(given)
+    ? before.choices
+    : given.choices;
+}
+
 export function savePoint(sections: Section[], change: PointChange): Changed {
   const key = change.key ?? keyFor("p", change.request);
   const found = findPoint(sections, key);
-  if (change.key) {
-    if (!found || print(found.point) !== change.seen) return "changed";
-  } else if (found) {
-    return sections;
+  if (change.key && (!found || print(found.point) !== change.seen))
+    return "changed";
+  const point: Criterion = {
+    ...change.point,
+    choices: choicesOf(change.point, found?.point),
+    key,
+  };
+  if (!change.key && found) {
+    // Sent again: the same is saved already, other words would be lost.
+    return print(criterionSchema.parse(point)) ===
+      print(criterionSchema.parse(found.point))
+      ? sections
+      : "twice";
   }
-  const point: Criterion = { ...change.point, key };
   const target =
     change.section === NEW_PART ? keyFor("s", change.request) : change.section;
   if (found?.section.key === target) {

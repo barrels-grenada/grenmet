@@ -69,7 +69,11 @@ export const answerSchema = z.object({
     .optional()
     .transform((ticked) => ticked === "on"),
   request: requestId,
-  severity: z.enum(LEVELS, STALE_FORM).optional(),
+  // Without scripts the empty choice always goes along.
+  severity: z
+    .union([z.literal(""), z.enum(LEVELS)], STALE_FORM)
+    .optional()
+    .transform((given) => given || undefined),
   severity_reason: words(2000),
   value: words(4000),
 });

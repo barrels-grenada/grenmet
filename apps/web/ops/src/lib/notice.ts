@@ -2,7 +2,7 @@
 export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
 
 import { env } from "@/lib/env";
-import { INSPECTION_SUBJECT } from "@/lib/inspections/pages";
+import { INSPECTION_SUBJECT, INSPECTION_TYPED } from "@/lib/inspections/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
 import { WORK_SUBJECT } from "@/lib/work/pages";
 
@@ -102,6 +102,7 @@ const TYPED: ReadonlySet<FormKind> = new Set([
   "reopen",
   "comment",
   ...REPORT_TYPED,
+  ...INSPECTION_TYPED,
 ]);
 const REFUSED: ReadonlySet<string> = new Set([
   "conflict",

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { FIELD } from "@/components/controls";
 import {
   EVIDENCE_WORDS,
+  faultOf,
   KIND_WORDS,
   SEVERITY_WORDS,
 } from "@/lib/inspections/words";
@@ -111,7 +112,15 @@ function ChoiceFields({ point }: Readonly<{ point: Criterion | undefined }>) {
   );
 }
 
-function FaultLevel({ point }: Readonly<{ point: Criterion | undefined }>) {
+function FaultLevel({
+  drafted,
+  point,
+}: Readonly<{ drafted: boolean; point: Criterion | undefined }>) {
+  // A name that was made from the words of the point follows them.
+  const named =
+    point?.fault_label === faultOf(point?.label ?? "")
+      ? null
+      : point?.fault_label;
   return (
     <fieldset className="space-y-4">
       <legend className="font-medium">When it is a fault</legend>
@@ -129,6 +138,12 @@ function FaultLevel({ point }: Readonly<{ point: Criterion | undefined }>) {
             </option>
           ))}
         </select>
+        {drafted && point?.severity ? (
+          <span className="block font-medium">
+            This level may still be the suggestion of the ready draft. The
+            airport decides it.
+          </span>
+        ) : null}
         <span className="text-muted-foreground">
           The inspector can raise it, and needs a reason to lower it. It can
           wait until the checklist is published.
@@ -138,7 +153,7 @@ function FaultLevel({ point }: Readonly<{ point: Criterion | undefined }>) {
         What the fault is called (optional)
         <input
           className={FIELD}
-          defaultValue={point?.fault_label ?? ""}
+          defaultValue={named ?? ""}
           maxLength={200}
           name="fault_label"
         />
@@ -156,10 +171,13 @@ function FaultLevel({ point }: Readonly<{ point: Criterion | undefined }>) {
  * chosen kind; without them all of it, and the server reads what belongs.
  */
 export function PointFields({
+  drafted = false,
   parts,
   point,
   section,
 }: Readonly<{
+  /** From a ready draft that nobody approved yet: its levels are suggestions. */
+  drafted?: boolean;
   parts: { key: string; title: string }[];
   /** None for a new point. */
   point?: Criterion;
@@ -247,7 +265,7 @@ export function PointFields({
       </label>
       {shows("number") ? <NumberFields point={point} /> : null}
       {shows("choice") ? <ChoiceFields point={point} /> : null}
-      {kind === "text" ? null : <FaultLevel point={point} />}
+      {kind === "text" ? null : <FaultLevel drafted={drafted} point={point} />}
       <When
         label="A note"
         name="require_note"

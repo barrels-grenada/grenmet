@@ -186,9 +186,10 @@ it waits for text that is not saved yet.
      up the rounds. A change goes to the draft of the next version; the version in use never
      changes. Each point is one form on its own page, saved by itself; a print of what was
      shown (`drafts.ts`) refuses a save over a change of somebody else to the same point. The
-     level of a fault starts empty and must be there before publishing, which also asks for a
-     tick that the airport approved the checklist. The ready drafts (`starters.ts`) say that
-     nobody approved them.
+     level of a fault starts empty on a new point and must be there before publishing, which
+     also asks for a tick that the airport approved the checklist. The ready drafts
+     (`starters.ts`) come with levels: the pages call them suggestions, and say that nobody
+     approved the draft.
    - *Plans (`/plans`):* which checklist, where, on which days and times, and when a round is
      late or missed. A plan is for whoever is on duty: FastAPI has no list of people to pick
      from for this product. FastAPI takes no key for a new checklist or plan, so a second

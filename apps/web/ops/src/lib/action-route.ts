@@ -303,7 +303,8 @@ function setFlash(
   response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
     httpOnly: true,
     maxAge: FLASH_MAX_AGE,
-    path,
+    // A cookie belongs to a page, not to a place on it.
+    path: path.split(AFTER_PATH, 1)[0],
     sameSite: "lax",
     secure: isSecure(request),
   });

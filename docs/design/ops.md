@@ -220,6 +220,20 @@ it waits for text that is not saved yet.
    - *Places:* what a key opens shows only when FastAPI sends it. It is never in an
      address, so the search is by number.
 
+14. **Passes (`/<org>/passes`, `/apply`, `/<id>`, `/<id>/correct`, `/visitors`,
+   `/settings`):** in the menu for who can apply or works with passes.
+   - *Applicant:* own applications with their state and reason. A new one is filled in from
+     the last one, else from the account; a renewal, a new card or a change starts from the
+     pass it is about. The conditions stand in the form in full, and the tick starts empty.
+   - *Check:* the number goes by post and the answer stands below the field: valid or not,
+     why and the level, never who. It goes away as soon as the number changes.
+   - *Team:* what waits for this person first, then cards to collect. A decision names the
+     version that was read. The last day starts at the longest the level allows. Nobody
+     sees a decision on their own application.
+   - *Visitors:* passes that are out, late ones marked, and a new one with host and escort
+     chosen from the colleagues or written.
+   - *Settings:* levels, and the text of the conditions, each a new version.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

@@ -78,6 +78,7 @@ describe("ops shell", () => {
     ["Inspections", "inspections"],
     ["Vehicles", "vehicles"],
     ["Keys", "keys"],
+    ["Passes", "passes"],
     ["Work orders", "work"],
   ])("shows %s only to a person who may read them", async (name, part) => {
     for (const may of [true, false]) {

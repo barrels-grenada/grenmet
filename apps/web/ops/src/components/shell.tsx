@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Gauge,
+  IdCard,
   KeyRound,
   ShieldCheck,
   Siren,
@@ -113,6 +114,18 @@ function orgNavigation(
                 title: "Keys",
                 url: `${base}/keys`,
                 icon: <KeyRound />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.passes
+          ? [
+              {
+                id: "passes",
+                title: "Passes",
+                url: `${base}/passes`,
+                icon: <IdCard />,
                 requires: "org",
                 tab: true,
               },

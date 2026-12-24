@@ -10,6 +10,9 @@ vi.mock("@/lib/actions", () => ({ membershipFor }));
 vi.mock("@/lib/api", () => ({ orgRequest }));
 vi.mock("@/lib/fleet/data", () => ({ rightsOf }));
 
+const passMe = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/passes/data", () => ({ passMe }));
+
 import { fieldMenu, NO_FIELD_WORK } from "./field-menu";
 
 beforeEach(() => {
@@ -18,6 +21,7 @@ beforeEach(() => {
   membershipFor.mockResolvedValue({ organisation: { id: "org_1" } });
   orgRequest.mockRejectedValue(new Error("403"));
   rightsOf.mockRejectedValue(new Error("403"));
+  passMe.mockRejectedValue(new Error("403"));
 });
 
 it("offers what the person may read, also when the other products are off", async () => {
@@ -43,6 +47,11 @@ it("offers vehicles with the right, and keys to every member: anybody can hold o
   });
   rightsOf.mockResolvedValue(new Set());
   expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, keys: true });
+});
+
+it("offers passes to who can apply or works with them", async () => {
+  passMe.mockResolvedValue({ can: ["passes.applications.submit"] });
+  expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, passes: true });
 });
 
 it("offers nothing to a member without the key", async () => {

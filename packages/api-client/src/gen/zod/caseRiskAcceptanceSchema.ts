@@ -10,6 +10,13 @@ import * as z from "zod";
  */
 export const caseRiskAcceptanceSchema = z.object({
   /**
+   * Expected Updated At
+   * Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.
+   */
+  expected_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
    * Note
    */
   note: z.string().min(1).max(1000),

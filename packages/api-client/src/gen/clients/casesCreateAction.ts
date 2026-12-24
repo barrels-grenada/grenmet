@@ -13,6 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { CaseActionCreate } from "../models/CaseActionCreate.js";
 import type { CaseActionPublic } from "../models/CaseActionPublic.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CasesCreateActionResponses = {
@@ -21,7 +22,7 @@ type CasesCreateActionResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": CaseConflictPublic;
   "422": ValidationErrorResponse;
 };
 

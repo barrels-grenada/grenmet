@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesChangeCaseStatus } from "../clients/casesChangeCaseStatus.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { CaseDetail } from "../models/CaseDetail.js";
 import type { CaseStatusChange } from "../models/CaseStatusChange.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -47,7 +48,7 @@ export function casesChangeCaseStatusMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesChangeCaseStatusOptions,
@@ -80,7 +81,7 @@ export function useCasesChangeCaseStatus<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesChangeCaseStatusOptions,
@@ -114,7 +115,7 @@ export function useCasesChangeCaseStatus<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesChangeCaseStatusOptions,
@@ -128,7 +129,7 @@ export function useCasesChangeCaseStatus<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesChangeCaseStatusOptions,
@@ -147,7 +148,7 @@ export function useCasesChangeCaseStatus<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesChangeCaseStatusOptions,

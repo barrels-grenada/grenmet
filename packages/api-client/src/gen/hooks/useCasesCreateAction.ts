@@ -14,6 +14,7 @@ import { casesCreateAction } from "../clients/casesCreateAction.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { CaseActionCreate } from "../models/CaseActionCreate.js";
 import type { CaseActionPublic } from "../models/CaseActionPublic.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CasesCreateActionOptions = {
@@ -47,7 +48,7 @@ export function casesCreateActionMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateActionOptions,
@@ -80,7 +81,7 @@ export function useCasesCreateAction<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesCreateActionOptions,
@@ -114,7 +115,7 @@ export function useCasesCreateAction<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateActionOptions,
@@ -128,7 +129,7 @@ export function useCasesCreateAction<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateActionOptions,
@@ -147,7 +148,7 @@ export function useCasesCreateAction<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateActionOptions,

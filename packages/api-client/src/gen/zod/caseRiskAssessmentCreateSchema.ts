@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { caseRiskBandSchema } from "./caseRiskBandSchema.js";
 import { caseRiskKindSchema } from "./caseRiskKindSchema.js";
 
 /**
@@ -27,4 +28,8 @@ export const caseRiskAssessmentCreateSchema = z.object({
    * Rationale
    */
   rationale: z.union([z.string().max(10000), z.null().nullable()]).optional(),
+  /**
+   * The band the page showed for this square. 409 when the grid gives another by now.
+   */
+  expected_band: z.union([caseRiskBandSchema, z.null().nullable()]).optional(),
 });

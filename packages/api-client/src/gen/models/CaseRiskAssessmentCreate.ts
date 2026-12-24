@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { CaseRiskBand } from "./CaseRiskBand.js";
 import type { CaseRiskKind } from "./CaseRiskKind.js";
 
 export type CaseRiskAssessmentCreate = {
@@ -20,4 +21,8 @@ export type CaseRiskAssessmentCreate = {
    */
   severity: string;
   rationale?: string | null;
+  /**
+   * @description The band the page showed for this square. 409 when the grid gives another by now.
+   */
+  expected_band?: CaseRiskBand | null;
 };

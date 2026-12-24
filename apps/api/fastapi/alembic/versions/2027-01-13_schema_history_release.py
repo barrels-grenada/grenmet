@@ -9,7 +9,7 @@ role's write privileges, granted by default privileges at creation, are revoked 
 again by ``infra/postgres/grant-api-runtime.sh``. Additive: one new table.
 
 Revision ID: schemahistoryrelease20270113
-Revises: rostersharedkeys20270113
+Revises: fleet20270114
 """
 
 import sqlalchemy as sa
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "schemahistoryrelease20270113"
-down_revision = "rostersharedkeys20270113"
+down_revision = "fleet20270114"
 branch_labels = None
 depends_on = None
 

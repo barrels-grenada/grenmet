@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from urllib.parse import urlencode
 
-from sqlalchemy import ColumnElement, delete, func, select
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -629,24 +629,59 @@ async def accept_invitation(
     return membership, organisation
 
 
-async def erase_open_invitations_to(session: AsyncSession, *, email: str) -> int:
-    """Delete every open invitation addressed to a deleted account (#1629, owner
-    decision 29 Nov 2026), in every organisation. Runs in the caller's transaction.
+def _invitation_is_the_account_s(user_id: uuid.UUID, email: str) -> ColumnElement[bool]:
+    """An invitation that belongs to a deleted account: one it accepted, whatever address
+    it carries, or one nobody accepted (open, revoked, or accepted with nobody recorded)
+    that is addressed to it. One another account accepted is never the account's."""
+    clean = notification_service.normalise_email(email)
+    return or_(
+        Invitation.accepted_by_user_id == user_id,
+        and_(
+            Invitation.accepted_by_user_id.is_(None),
+            func.lower(func.trim(Invitation.email)) == clean,
+        ),
+    )
 
-    Open means not accepted and not revoked, expired or not: the row holds only the
-    address and a token hash, and nothing else references it. Accepted and revoked
-    invitations are the organisation's membership history and are left alone.
-    Returns the number of rows deleted.
 
-    A Core ``DELETE``, not ``session.delete``: the audit listener snapshots a deleted
+async def invitation_ids_of(
+    session: AsyncSession, *, user_id: uuid.UUID, email: str
+) -> list[str]:
+    """The ids of the invitations ``erase_invitations_to`` will delete or rewrite."""
+    rows = await session.scalars(
+        select(Invitation.id).where(_invitation_is_the_account_s(user_id, email))
+    )
+    return list(rows)
+
+
+async def erase_invitations_to(
+    session: AsyncSession, *, user_id: uuid.UUID, email: str, placeholder: str
+) -> int:
+    """Erase the invitations of a deleted account (#1629, owner decision 29 Nov 2026),
+    in every organisation. Runs in the caller's transaction.
+
+    Which rows: ``invitation_ids_of`` (accepted by the account, or addressed to it with
+    nobody recorded as accepting). Open means not accepted and not revoked, expired or
+    not: the row holds only the address and a token hash, and nothing else references
+    it, so it is deleted. Accepted and revoked invitations are the organisation's
+    membership history: the row stays (role, who invited, times) and only its address is
+    replaced by ``placeholder``, the deletion's own placeholder address. An invitation
+    another account accepted is left alone, even with this address. Returns the number
+    of rows deleted or rewritten.
+
+    Core statements, not the ORM: the audit listener snapshots a deleted or changed
     ``Invitation`` with its address, which would write the address back into the
     audit log at the moment it is being erased."""
-    clean = notification_service.normalise_email(email)
-    result = await session.execute(
+    belongs = _invitation_is_the_account_s(user_id, email)
+    deleted = await session.execute(
         delete(Invitation).where(
-            func.lower(func.trim(Invitation.email)) == clean,
+            belongs,
             Invitation.accepted_at.is_(None),
             Invitation.revoked_at.is_(None),
         )
     )
-    return int(getattr(result, "rowcount", 0) or 0)
+    closed = await session.execute(
+        update(Invitation).where(belongs).values(email=placeholder)
+    )
+    return int(getattr(deleted, "rowcount", 0) or 0) + int(
+        getattr(closed, "rowcount", 0) or 0
+    )

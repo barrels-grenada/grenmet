@@ -648,3 +648,25 @@ async def test_photo_sizes_go_up_with_no_transaction_open(
     )
     assert saved is not None
     assert saved.object_key == row.object_key
+
+
+async def test_a_photo_saved_after_the_deletion_is_refused_and_its_files_removed(
+    db_async: AsyncSession, store: FakeStore
+) -> None:
+    """The account lock comes before the row is written: a save that waited while the
+    deletion ran gets 409, and the files it uploaded do not stay."""
+    from src.exceptions import AppException
+    from src.profile_images import service
+
+    user = await make_user(db_async)
+    user_id = user.id
+    await auth_service.delete_user(session=db_async, user=user)
+
+    with pytest.raises(AppException) as refused:
+        await service.set_image(session=db_async, user=user, raw=_jpeg())
+
+    assert refused.value.status_code == 409
+    await service.wait_for_reconciles()
+    await db_async.rollback()
+    assert await db_async.get(UserImage, user_id) is None
+    assert store.objects == {}

@@ -98,14 +98,21 @@ async def test_deletion_erases_subscriptions_and_open_invitations(
     assert [(row.list_key, row.status, row.email) for row in subs] == [
         ("newsletter", SubscriptionStatus.UNSUBSCRIBED.value, None)
     ]
+    assert not (
+        await db_async.scalar(
+            select(func.count())
+            .select_from(Invitation)
+            .where(Invitation.email == address)
+        )
+    )
     kept = (
         await db_async.scalars(
             select(Invitation.accepted_at.is_not(None)).where(
-                Invitation.email == address
+                Invitation.email.like("deleted-%")
             )
         )
     ).all()
-    # Only the accepted and the revoked invitation are left.
+    # Only the accepted and the revoked invitation are left, under the placeholder.
     assert sorted(kept) == [False, True]
     assert (
         await db_async.scalar(
@@ -158,8 +165,10 @@ async def test_erasing_invitations_writes_no_address_to_the_audit_log(
         .select_from(AuditEntry)
         .where(cast(AuditEntry.changes, String).contains(address))
     )
-    # The deletion adds no audit copy of the address (an ORM delete would snapshot it).
-    assert after == before
+    # The deletion adds no audit copy of the address (an ORM delete would snapshot it),
+    # and the copy the invitation's creation wrote is redacted.
+    assert before >= 1
+    assert after == 0
     assert await db_async.get(Invitation, invitation.id) is None
 
 
@@ -187,4 +196,103 @@ async def test_legacy_rows_with_other_casing_are_erased_too(
         select(func.count())
         .select_from(Invitation)
         .where(func.lower(Invitation.email) == address)
+    )
+
+
+async def test_accepted_invitations_follow_who_accepted_them(
+    db_async: AsyncSession,
+) -> None:
+    """A closed invitation belongs to the account that accepted it, whatever address it
+    carries; one another account accepted is never touched, row or audit copy."""
+    address = _address()
+    user = await make_user(db_async, email=address)
+    someone = await make_user(db_async, email=_address())
+    org = await make_org(db_async, f"Owner {uuid.uuid4().hex[:6]}")
+    now = utc_now()
+    mine_address = _address()
+    mine = _invitation(
+        org.id, mine_address, accepted_at=now, accepted_by_user_id=user.id
+    )
+    theirs = _invitation(
+        org.id, address, accepted_at=now, accepted_by_user_id=someone.id
+    )
+    legacy = _invitation(org.id, address, accepted_at=now)
+    db_async.add_all([mine, theirs, legacy])
+    await db_async.commit()
+    ids = {"mine": mine.id, "theirs": theirs.id, "legacy": legacy.id}
+    their_audit = (
+        await db_async.scalars(
+            select(AuditEntry.changes).where(AuditEntry.record_id == ids["theirs"])
+        )
+    ).all()
+    assert their_audit
+
+    await service.delete_user(session=db_async, user=user)
+    db_async.expire_all()
+
+    emails = {
+        key: await db_async.scalar(select(Invitation.email).where(Invitation.id == i))
+        for key, i in ids.items()
+    }
+    assert emails["mine"].startswith("deleted-")
+    assert emails["legacy"].startswith("deleted-")
+    assert emails["theirs"] == address
+    after = (
+        await db_async.scalars(
+            select(AuditEntry.changes).where(AuditEntry.record_id == ids["theirs"])
+        )
+    ).all()
+    assert after == their_audit
+    mine_audit = (
+        await db_async.scalars(
+            select(cast(AuditEntry.changes, String)).where(
+                AuditEntry.record_id == ids["mine"]
+            )
+        )
+    ).all()
+    assert mine_audit
+    assert all(mine_address not in text for text in mine_audit)
+
+
+async def test_an_address_with_escaped_characters_is_found_in_the_audit_trail(
+    db_async: AsyncSession,
+) -> None:
+    """The audit trail stores JSON, which writes a non-ASCII letter as an escape; the
+    address is compared decoded, so a text search would not find this one."""
+    address = f"zoë-{uuid.uuid4().hex[:10]}@example.com"
+    user = await make_user(db_async, email=address)
+    org = await make_org(db_async, f"Escaped {uuid.uuid4().hex[:6]}")
+    invitation = _invitation(org.id, address)
+    db_async.add(invitation)
+    await db_async.commit()
+    invitation_id = invitation.id
+    rows = (
+        await db_async.scalars(
+            select(AuditEntry).where(AuditEntry.record_id == invitation_id)
+        )
+    ).all()
+    assert rows
+    assert "\\u00eb" in str(
+        await db_async.scalar(
+            select(cast(AuditEntry.changes, String)).where(
+                AuditEntry.record_id == invitation_id
+            )
+        )
+    )
+
+    await service.delete_user(session=db_async, user=user)
+    db_async.expire_all()
+
+    after = (
+        await db_async.scalars(
+            select(AuditEntry.changes).where(AuditEntry.record_id == invitation_id)
+        )
+    ).all()
+    assert after
+    assert all(address not in str(changes) for changes in after)
+    assert all(
+        change["new"] in (None, "[redacted]")
+        for changes in after
+        for change in changes
+        if change["field"] == "email"
     )

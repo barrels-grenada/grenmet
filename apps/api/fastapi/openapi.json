@@ -89303,6 +89303,108 @@
         }
       }
     },
+    "/api/v1/auth/apps/{app}/deleted-accounts/check": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Which of an app's accounts are deleted",
+        "description": "For the web server of a staff app that keeps its own copy of the people who opened it (the CMS). It presents its client secret and the account ids it has, and gets back the ids of those who deleted their account, so that it can clear its copy. An id this server does not know is left out.",
+        "operationId": "authCheckDeletedAccounts",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,30}$",
+              "title": "App"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeletedAccountsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedAccountsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "description": "Unknown app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authcheckdeletedaccounts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong app client secret",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This app keeps no copy of accounts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/apps/{app}/me": {
       "get": {
         "tags": [
@@ -135604,6 +135706,50 @@
           "requires_authorisation"
         ],
         "title": "DeductionTypePublic"
+      },
+      "DeletedAccountsPublic": {
+        "properties": {
+          "deleted": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Deleted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "title": "DeletedAccountsPublic"
+      },
+      "DeletedAccountsRequest": {
+        "properties": {
+          "client_secret": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Client Secret"
+          },
+          "account_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Account Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_secret",
+          "account_ids"
+        ],
+        "title": "DeletedAccountsRequest",
+        "description": "The accounts a staff app keeps a copy of. The app proves itself with its secret."
       },
       "DeliveryAdmin": {
         "properties": {

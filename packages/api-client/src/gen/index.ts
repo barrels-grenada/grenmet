@@ -57,6 +57,7 @@ export { authAppPhoneCodeVerify } from "./clients/authAppPhoneCodeVerify.js";
 export { authAppPhoneLinkStart } from "./clients/authAppPhoneLinkStart.js";
 export { authAppPhoneLinkVerify } from "./clients/authAppPhoneLinkVerify.js";
 export { authBrowserSession } from "./clients/authBrowserSession.js";
+export { authCheckDeletedAccounts } from "./clients/authCheckDeletedAccounts.js";
 export { authChooseMyUsername } from "./clients/authChooseMyUsername.js";
 export { authConfirmActivation } from "./clients/authConfirmActivation.js";
 export { authConfirmIdentityMe } from "./clients/authConfirmIdentityMe.js";
@@ -1411,6 +1412,11 @@ export {
   authBrowserSessionQueryOptions,
   useAuthBrowserSession,
 } from "./hooks/useAuthBrowserSession.js";
+export {
+  authCheckDeletedAccountsMutationKey,
+  authCheckDeletedAccountsMutationOptions,
+  useAuthCheckDeletedAccounts,
+} from "./hooks/useAuthCheckDeletedAccounts.js";
 export {
   authChooseMyUsernameMutationKey,
   authChooseMyUsernameMutationOptions,
@@ -8065,6 +8071,8 @@ export { deductionKind } from "./models/DeductionKind.js";
 export type { DeductionLinePublic } from "./models/DeductionLinePublic.js";
 export type { DeductionTypeCreate } from "./models/DeductionTypeCreate.js";
 export type { DeductionTypePublic } from "./models/DeductionTypePublic.js";
+export type { DeletedAccountsPublic } from "./models/DeletedAccountsPublic.js";
+export type { DeletedAccountsRequest } from "./models/DeletedAccountsRequest.js";
 export type { DeliveryAdmin } from "./models/DeliveryAdmin.js";
 export type { DeliveryAdminList } from "./models/DeliveryAdminList.js";
 export type { DeliveryAdminPropertiesStatusEnum } from "./models/DeliveryAdminPropertiesStatusEnum.js";
@@ -10298,6 +10306,19 @@ export {
   authBrowserSessionStatus401Schema,
   authBrowserSessionStatus422Schema,
 } from "./zod/authBrowserSessionSchema.js";
+export {
+  authCheckDeletedAccountsBodySchema,
+  authCheckDeletedAccountsErrorSchema,
+  authCheckDeletedAccountsPathAppSchema,
+  authCheckDeletedAccountsPathSchema,
+  authCheckDeletedAccountsResponseSchema,
+  authCheckDeletedAccountsStatus200Schema,
+  authCheckDeletedAccountsStatus401Schema,
+  authCheckDeletedAccountsStatus403Schema,
+  authCheckDeletedAccountsStatus404Schema,
+  authCheckDeletedAccountsStatus422Schema,
+  authCheckDeletedAccountsStatus429Schema,
+} from "./zod/authCheckDeletedAccountsSchema.js";
 export {
   authChooseMyUsernameBodySchema,
   authChooseMyUsernameErrorSchema,
@@ -15155,6 +15176,8 @@ export { deductionKindSchema } from "./zod/deductionKindSchema.js";
 export { deductionLinePublicSchema } from "./zod/deductionLinePublicSchema.js";
 export { deductionTypeCreateSchema } from "./zod/deductionTypeCreateSchema.js";
 export { deductionTypePublicSchema } from "./zod/deductionTypePublicSchema.js";
+export { deletedAccountsPublicSchema } from "./zod/deletedAccountsPublicSchema.js";
+export { deletedAccountsRequestSchema } from "./zod/deletedAccountsRequestSchema.js";
 export { deliveryAdminListSchema } from "./zod/deliveryAdminListSchema.js";
 export { deliveryAdminPropertiesStatusEnumSchema } from "./zod/deliveryAdminPropertiesStatusEnumSchema.js";
 export { deliveryAdminSchema } from "./zod/deliveryAdminSchema.js";

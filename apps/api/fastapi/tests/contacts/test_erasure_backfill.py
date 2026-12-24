@@ -16,6 +16,8 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit import service as audit_service
+from src.audit.models import AuditEntry
 from src.bookings.models import Booking
 from src.contacts import erasure_backfill, references
 from src.contacts import service as contacts_service
@@ -381,11 +383,64 @@ async def test_the_contact_pass_is_bounded_by_batch_size(
     assert await _copy_count(db_async) == 0
 
 
+async def test_the_reference_of_a_deposit_in_the_trail_is_a_copy_too(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """Recorded and taken back: the booking holds nothing any more, its two audit rows do.
+    The contact is erased already, so only the check on the trail leads there."""
+    studio = await _studio(db_async, async_client)
+    email = f"gone-da-{uuid.uuid4().hex[:8]}@example.com"
+    booking_id = await _book_next(db_async, async_client, studio, email, "TEST trail")
+    contact = await _contact_for(db_async, studio.org_id, email)
+    await contacts_service.erase_contact(db_async, contact)
+    reference = "Transfer M. Joseph"
+    for action, old, new in (
+        ("deposit_received", None, reference),
+        ("deposit_undone", reference, None),
+    ):
+        await audit_service.record_change(
+            db_async,
+            entity_type="booking",
+            entity_id=str(booking_id),
+            record_type="booking",
+            record_id=str(booking_id),
+            action=action,
+            changes={
+                "deposit_received_method": (None, "cash"),
+                "deposit_received_reference": (old, new),
+            },
+            organisation_id=studio.org_id,
+        )
+    await db_async.commit()
+
+    first = await erasure_backfill.backfill_erased_copies(db_async)
+    again = await erasure_backfill.backfill_erased_copies(db_async)
+
+    assert first.contacts == 1
+    assert first.copy_rows["deposit_audit_rows"] == 2
+    assert first.copy_rows["booking_rows"] == 0
+    assert again.contacts == 0
+    trail = str(
+        (
+            await db_async.scalars(
+                select(AuditEntry.changes).where(
+                    AuditEntry.entity_type == "booking",
+                    AuditEntry.entity_id == str(booking_id),
+                )
+            )
+        ).all()
+    )
+    assert reference not in trail
+    assert trail.count("[redacted]") == 2
+    assert "cash" in trail
+
+
 def test_the_result_names_every_table_it_reports() -> None:
     assert set(erasure_backfill.BackfillResult().as_dict()) == {
         "contacts",
         "booking_rows",
         "booking_event_rows",
+        "deposit_audit_rows",
         "order_rows",
         "mail_addresses",
         "mail_rows",

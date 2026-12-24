@@ -194,7 +194,7 @@ it waits for text that is not saved yet.
    list. The order offers them "close it" or "send it back" with a reason, never to the
    person who did the work; FastAPI refuses that too.
 
-12. **Vehicles (`/<org>/vehicles`, `.../<id>`, `.../<id>/check`):** in the menu only for
+13. **Vehicles (`/<org>/vehicles`, `.../<id>`, `.../<id>/check`):** in the menu only for
    a person who may read them. FastAPI gives the driving advice: "Check first", "May
    drive" or "Do not drive", an icon with words and the reasons. Those to check stand first.
    - *Check:* one point under the other, "OK" or "Fault" with nothing chosen
@@ -210,7 +210,7 @@ it waits for text that is not saved yet.
    - *Details (`.../new`, `.../<id>/edit`):* places in use are offered to pick from. A
      change sends only the fields that differ from what the form showed.
 
-13. **Keys (`/<org>/keys`, `/new`, `/<id>`):** in the menu for every member while the product
+14. **Keys (`/<org>/keys`, `/new`, `/<id>`):** in the menu for every member while the product
    is on, because anybody can hold a key. First "Offered to you" (two answers), then
    "Keys you have" with "Pass it to a colleague", then the key desk for its officers.
    - *Desk:* where the key is, in words with an icon; "Late" and "The holder is no longer
@@ -220,14 +220,15 @@ it waits for text that is not saved yet.
    - *Places:* what a key opens shows only when FastAPI sends it. It is never in an
      address, so the search is by number.
 
-14. **Passes (`/<org>/passes`, `/apply`, `/<id>`, `/<id>/correct`, `/visitors`,
+15. **Passes (`/<org>/passes`, `/apply`, `/<id>`, `/<id>/correct`, `/visitors`,
    `/settings`):** in the menu for who can apply or works with passes.
    - *Applicant:* own applications with their state and reason. A new one is filled in from
      the last one, else from the account; a renewal, a new card or a change starts from the
      pass it is about. The conditions stand in the form in full, and the tick starts empty.
    - *Check:* the number goes by post and the answer stands below the field: valid or not,
      why and the level, never who. It goes away as soon as the number changes.
-   - *Team:* what waits for this person first, then cards to collect. A decision names the
+   - *Team:* opens with what waits for this person; cards to collect is another choice of the
+     same list. A decision names the
      version that was read. The last day starts at the longest the level allows. Nobody
      sees a decision on their own application.
    - *Visitors:* passes that are out, late ones marked, and a new one with host and escort

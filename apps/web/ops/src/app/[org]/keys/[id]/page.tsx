@@ -11,7 +11,7 @@ import {
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
 import type { Colleagues } from "@/lib/fleet/keys";
-import { KEY_CONFLICT, loadKey } from "@/lib/fleet/keys";
+import { loadKey } from "@/lib/fleet/keys";
 import { KEY_EVENT_WORDS } from "@/lib/fleet/words";
 import { when } from "@/lib/report-format";
 import { requireSession } from "@/lib/session";
@@ -38,7 +38,6 @@ function Steps({
   const { status } = item;
   const give =
     can.has("fleet.keys.sign_out") &&
-    !mine &&
     (status === "out" || (status === "in" && !item.with_tenant));
   return (
     <div className="space-y-4">
@@ -48,7 +47,7 @@ function Steps({
       {can.has("fleet.keys.report_lost") && status === "lost" ? (
         <BackIn api={api} item={item} />
       ) : null}
-      {give ? <Give api={api} item={item} others={others} /> : null}
+      {give ? <Give api={api} item={item} mine={mine} others={others} /> : null}
       {can.has("fleet.keys.report_lost") &&
       (status === "in" || status === "out") ? (
         <Lost api={api} item={item} />
@@ -100,7 +99,6 @@ export default async function KeyPage({
   const { userId } = await requireSession(path);
   const base = `/${encodeURIComponent(org)}`;
   const api = `/api/org${base}/keys/${encodeURIComponent(id)}`;
-  const conflict = { conflict: KEY_CONFLICT };
   return (
     <ReportFrame
       load={(token) => loadKey(token, org, id)}
@@ -109,15 +107,6 @@ export default async function KeyPage({
       path={path}
       title="key"
       what="The key"
-      words={{
-        "key-edit": conflict,
-        "key-found": conflict,
-        "key-hand-over": conflict,
-        "key-lost": conflict,
-        "key-retire": conflict,
-        "key-sign-out": conflict,
-        "key-take-back": conflict,
-      }}
     >
       {({ can, events, key: item, others, vehicles }) => {
         const mine = item.holder_user_id === userId;

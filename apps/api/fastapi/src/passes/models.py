@@ -137,6 +137,8 @@ class AccessPass(Base):
     second_allowed: Mapped[bool] = mapped_column(default=False)
     issued_by: Mapped[uuid.UUID | None]
     issued_at: Mapped[datetime | None]
+    #: When a revoked card came back. The pass stays revoked, so that this stays known.
+    collected_at: Mapped[datetime | None]
     reminded_30: Mapped[bool] = mapped_column(default=False)
     reminded_7: Mapped[bool] = mapped_column(default=False)
 

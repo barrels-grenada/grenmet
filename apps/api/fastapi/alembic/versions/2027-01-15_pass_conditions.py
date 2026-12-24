@@ -1,10 +1,10 @@
-"""The conditions for an access pass, one row for each published version (#1888)
+"""The conditions for an access pass, and when a revoked card came back (#1888)
 
 Revision ID: passconditions20270115
 Revises: fleetkeycustody20270115
 Create Date: 2027-01-15
 
-Additive: a new, empty table.
+Additive: a new, empty table with one row for each published version, and an empty column.
 """
 
 import sqlalchemy as sa
@@ -32,7 +32,13 @@ def upgrade() -> None:
         sa.UniqueConstraint("organisation_id", "version"),
         schema="passes",
     )
+    op.add_column(
+        "access_pass",
+        sa.Column("collected_at", sa.DateTime(), nullable=True),
+        schema="passes",
+    )
 
 
 def downgrade() -> None:
+    op.drop_column("access_pass", "collected_at", schema="passes")
     op.drop_table("conditions", schema="passes")

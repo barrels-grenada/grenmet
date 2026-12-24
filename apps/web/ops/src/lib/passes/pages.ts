@@ -54,16 +54,16 @@ export const PASS_SUBJECT = {
   "visitor-return": "The visitor pass is back.",
 } as const;
 
-/** Forms with a text field, which the redirect after a plain post empties. */
-export const PASS_TYPED = [
-  "pass-conditions",
-  "pass-correct",
-  "pass-issue",
-  "pass-level",
-  "pass-lost",
-  "pass-new",
-  "pass-refuse",
-  "pass-return",
-  "pass-revoke",
-  "visitor-new",
-] as const;
+const PREVIOUS = new RegExp(`^${ID}$`, "u");
+const ABOUT = /^(?:change_details|renewal|replacement)$/u;
+
+/** The query of the form an application was sent from, so a refusal leads back to it. */
+export function aboutQuery(raw: unknown): string {
+  const { action, previous_id: id } = (raw ?? {}) as Record<string, unknown>;
+  return typeof id === "string" &&
+    PREVIOUS.test(id) &&
+    typeof action === "string" &&
+    ABOUT.test(action)
+    ? `?about=${id}&for=${action}`
+    : "";
+}

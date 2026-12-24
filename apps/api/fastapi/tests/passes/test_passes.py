@@ -495,20 +495,20 @@ async def test_own_export_and_account_deletion(
 async def test_an_approval_can_be_withdrawn_and_never_revives_a_revoked_pass(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    """A renewal approved before its predecessor was revoked can no longer be issued;
-    without a way out it would wait at the desk for ever."""
+    """An approval has a way out, and a revocation ends the approvals before it."""
     w = await _world(async_client, db_async)
+    unwanted = await w.submit()
+    await w.approve(unwanted)
+    # Naming the approved version says the person has seen the approval.
+    await w.post(w.manager, unwanted + "/reject", _reject(1), 409)
+    refused = await w.post(w.manager, unwanted + "/reject", _reject(2))
+    assert refused["status"] == "refused"
     old = await w.issue("P1")
     previous = old.split("/")[-1]
     new = await w.submit(action="renewal", previous_id=previous)
     await w.approve(new)
-    await w.post(w.manager, old + "/revoke", REASON)
-    await w.post(w.desk, new + "/issue", _issue("P2"), 409)
     assert (await w.post(w.desk, "/search", {"waiting": True}))["count"] == 1
-    # Naming the approved version says the person has seen the approval.
-    await w.post(w.manager, new + "/reject", _reject(1), 409)
-    refused = await w.post(w.manager, new + "/reject", _reject(2))
-    assert refused["status"] == "refused"
+    await w.post(w.manager, old + "/revoke", REASON)
     assert (await w.post(w.desk, "/search", {"waiting": True}))["count"] == 0
     await w.post(w.desk, new + "/issue", _issue("P2"), 409)
     for number in ("P1", "P2"):

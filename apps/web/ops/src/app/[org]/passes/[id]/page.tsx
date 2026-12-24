@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { PassState } from "@/components/passes/pass-state";
 import { PassSteps } from "@/components/passes/pass-steps";
 import { LINK, ReportFrame } from "@/components/report-frame";
-import { loadPass, PASS_CONFLICT } from "@/lib/passes/data";
+import { loadPass } from "@/lib/passes/data";
 import { ACTION_WORDS } from "@/lib/passes/words";
 import { when } from "@/lib/report-format";
 
@@ -58,7 +58,6 @@ export default async function PassPage({
 }) {
   const { id, org } = await params;
   const base = `/${encodeURIComponent(org)}/passes`;
-  const conflict = { conflict: PASS_CONFLICT };
   return (
     <ReportFrame
       load={(token) => loadPass(token, org, id)}
@@ -67,15 +66,6 @@ export default async function PassPage({
       path={`/${org}/passes/${id}`}
       title="pass"
       what="The passes of other people"
-      words={{
-        "pass-approve": conflict,
-        "pass-issue": conflict,
-        "pass-lost": conflict,
-        "pass-refuse": conflict,
-        "pass-return": conflict,
-        "pass-return-card": conflict,
-        "pass-revoke": conflict,
-      }}
     >
       {({ can, level, pass, previous }) => (
         <>

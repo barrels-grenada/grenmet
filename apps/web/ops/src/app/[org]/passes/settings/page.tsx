@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { CARD, Fold } from "@/components/fold";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
-import { loadSettings, PASS_CONFLICT } from "@/lib/passes/data";
+import { loadSettings } from "@/lib/passes/data";
 import { MOST_MONTHS } from "@/lib/passes/days";
 import { when } from "@/lib/report-format";
 
@@ -66,7 +66,6 @@ export default async function PassSettingsPage({
   const { org } = await params;
   const base = `/${encodeURIComponent(org)}/passes`;
   const api = `/api/org${base}`;
-  const conflict = { conflict: PASS_CONFLICT };
   return (
     <ReportFrame
       load={(token) => loadSettings(token, org)}
@@ -75,7 +74,6 @@ export default async function PassSettingsPage({
       path={`/${org}/passes/settings`}
       title="levels and conditions"
       what="Levels and conditions"
-      words={{ "pass-conditions": conflict, "pass-level": conflict }}
     >
       {({ can, conditions, levels }) => {
         const may = can.has("passes.levels.save");

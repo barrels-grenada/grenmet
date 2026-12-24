@@ -3,7 +3,7 @@ import type { Answer, CheckPublic, Point } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
-import { loadCheckForm, VEHICLE_CONFLICT } from "@/lib/fleet/data";
+import { loadCheckForm } from "@/lib/fleet/data";
 import { ANSWER_FIELD, REMARK_FIELD } from "@/lib/fleet/inputs";
 import { ANSWER_WORDS } from "@/lib/fleet/words";
 import { when } from "@/lib/report-format";
@@ -84,21 +84,15 @@ function Odometer({ checks }: { checks: CheckPublic[] }) {
         />
       </label>
       {last ? (
-        <>
-          <p className="text-muted-foreground">
-            At the check of {when(last.effective_at)} it showed{" "}
-            {last.odometer_km} km.
-          </p>
-          <label className="flex min-h-12 items-center gap-3">
-            <input
-              className="size-5"
-              name="odometer_corrected"
-              type="checkbox"
-            />
-            It shows less than that, and I read it again
-          </label>
-        </>
+        <p className="text-muted-foreground">
+          At the check of {when(last.effective_at)} it showed {last.odometer_km}{" "}
+          km.
+        </p>
       ) : null}
+      <label className="flex min-h-12 items-center gap-3">
+        <input className="size-5" name="odometer_corrected" type="checkbox" />
+        It shows less than at an earlier check, and I read it again
+      </label>
     </div>
   );
 }
@@ -118,7 +112,6 @@ export default async function VehicleCheckPage({
       path={`/${org}/vehicles/${id}/check`}
       title="vehicle check"
       what="The check"
-      words={{ "vehicle-check": { conflict: VEHICLE_CONFLICT } }}
     >
       {({ can, checks, list, vehicle }) => (
         <>

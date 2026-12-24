@@ -1,7 +1,8 @@
 import { handleAction } from "@/lib/action-route";
+import { keptTextPage } from "@/lib/kept-text";
 import { returnVisitor } from "@/lib/passes/data";
 import { nothingSchema } from "@/lib/passes/inputs";
-import { passFormPage } from "@/lib/passes/pages";
+import { typedField } from "@/lib/typed-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -11,12 +12,15 @@ export async function POST(
   { params }: { params: Promise<{ id: string; org: string }> }
 ) {
   const { id, org } = await params;
+  const back = `/${encodeURIComponent(org)}/passes/visitors`;
   return handleAction(
     request,
     Promise.resolve({ org }),
     nothingSchema,
     "visitor-return",
     (token, slug) => returnVisitor(token, slug, id),
-    passFormPage(encodeURIComponent(org), "passes/visitors") ?? undefined
+    back,
+    undefined,
+    keptTextPage(back, typedField)
   );
 }

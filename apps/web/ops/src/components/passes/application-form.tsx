@@ -109,6 +109,14 @@ function Level({
   );
 }
 
+/** The choice is made in the form, so an open choice says when the note is needed. */
+function noteNeed(action: PassAction | null): string {
+  if (action === "other") return "";
+  return action
+    ? "(optional)"
+    : `(optional, but needed for "${ACTION_WORDS.other}")`;
+}
+
 function What({ action }: Readonly<{ action: PassAction | null }>) {
   if (action) {
     return (
@@ -195,7 +203,7 @@ export function ApplicationForm({
       />
       <Level about={about} levels={levels} />
       <label className="block">
-        Note {action === "other" ? "" : "(optional)"}
+        Note {noteNeed(action)}
         <textarea
           className={FIELD}
           defaultValue={note}

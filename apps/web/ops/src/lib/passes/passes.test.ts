@@ -52,8 +52,8 @@ describe("the application", () => {
 });
 
 it("makes the code of a new level from its name", () => {
-  expect(codeOf("2nd Ramp & Apron!")).toBe("nd-ramp-apron");
-  expect(codeOf("123")).toBe("");
+  expect(codeOf("2nd Ramp & Apron!")).toBe("level-2nd-ramp-apron");
+  expect(codeOf("&!")).toBe("");
   expect(
     levelSchema.parse({ code: "ramp", label: "Ramp", max_months: "12" })
   ).toEqual({ code: "ramp", enabled: false, label: "Ramp", max_months: 12 });

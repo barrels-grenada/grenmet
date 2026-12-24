@@ -92,6 +92,11 @@ own dates, so its first day comes after them; the ended card may be handed in fi
 One person has one valid pass on any day: an overlapping second one is refused at issue
 (409) unless the approver allowed it.
 
+`left` says that the holder is no longer an active member or their account is switched off,
+`to_collect` that the card must come back. `revoked_before` tells the manager that
+another pass of this person was revoked. A revocation also refuses the approved
+applications of that person that have no card yet.
+
 The answer shows the name on the account that applied (`account_name`) beside the typed
 name, and `mine`. `note` and the reason of a refusal or return are for the manager and
 the applicant; the desk gets null. The applicant never sees who issued the card.
@@ -105,7 +110,8 @@ the applicant; the desk gets null. The applicant never sees who issued the card.
   check applies midnight in Grenada itself.
 - A pass counts as not valid (`left`) as soon as the holder is no longer an active
   member. `to_collect: true` in the search lists the cards that must come back until
-  they are returned: those cards, and every card that ended or was replaced.
+  they are returned: those cards, and every card that ended or was
+  replaced or revoked. A revoked pass stays `revoked` when its card is back; `collected_at` holds the time.
   Membership is read live: somebody who joins again before that has a valid pass again.
 - Search accepts `status`, `q` (literal name, company or number),
   `expiring_days`, `to_collect` and `waiting`. Waiting selects other applicants' submissions

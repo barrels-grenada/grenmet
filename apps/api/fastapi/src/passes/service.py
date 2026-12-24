@@ -12,6 +12,7 @@ from sqlalchemy.orm import load_only
 
 from src import outbox
 from src.auth import shown_names
+from src.auth.models import User
 from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
 from src.organisations import grants, team
 from src.organisations.dependencies import OrgContext
@@ -127,17 +128,50 @@ def _active(org_id: str) -> Select[tuple[AccessPass]]:
 
 
 def _left() -> ColumnElement[bool]:
-    """The holder is no longer an active member. Read live, so nothing has to run."""
+    """The holder is no longer an active member, or their account is switched off.
+
+    Read live, so nothing has to run."""
     return ~(
         select(Membership.id)
+        .join(User, User.id == Membership.user_id)
         .where(
             Membership.organisation_id == AccessPass.organisation_id,
             Membership.user_id == AccessPass.applicant_id,
             Membership.status == MembershipStatus.ACTIVE.value,
+            User.is_active,
         )
         .correlate(AccessPass)
         .exists()
     )
+
+
+def _to_collect() -> ColumnElement[bool]:
+    """The card is out and the pass is over. The expiry job may be late, so the date
+    counts too."""
+    return or_(
+        AccessPass.status.in_((PassStatus.EXPIRED, PassStatus.REPLACED)),
+        (AccessPass.status == PassStatus.REVOKED) & AccessPass.collected_at.is_(None),
+        (AccessPass.status == PassStatus.ISSUED)
+        & (_left() | (AccessPass.valid_to < local_today())),
+    )
+
+
+async def _revoked_ids(
+    session: AsyncSession, org_id: str, holders: set[uuid.UUID]
+) -> dict[uuid.UUID, set[uuid.UUID]]:
+    """The revoked passes of each of these people."""
+    found: dict[uuid.UUID, set[uuid.UUID]] = {}
+    rows = await session.execute(
+        select(AccessPass.applicant_id, AccessPass.id).where(
+            AccessPass.organisation_id == org_id,
+            AccessPass.applicant_id.in_(holders),
+            AccessPass.status == PassStatus.REVOKED,
+        )
+    )
+    for holder, pass_id in rows:
+        if holder is not None:
+            found.setdefault(holder, set()).add(pass_id)
+    return found
 
 
 async def present(
@@ -146,19 +180,31 @@ async def present(
     """What this reader may see. A reviewer and the applicant see notes and reasons; the
     desk sees why a card is lost or revoked. The applicant never sees who issued it."""
     held = await grants.effective_keys(session, membership=org.membership)
-    names = await shown_names.names_of(
-        session, {row.applicant_id for row in rows if row.applicant_id is not None}
+    decides = "passes.applications.approve" in held
+    holders = {row.applicant_id for row in rows if row.applicant_id is not None}
+    names = await shown_names.names_of(session, holders)
+    revoked = (
+        await _revoked_ids(session, org.organisation_id, holders) if decides else {}
     )
+    now_of = {
+        pass_id: (left, collect)
+        for pass_id, left, collect in await session.execute(
+            select(AccessPass.id, _left(), _to_collect()).where(
+                AccessPass.id.in_([row.id for row in rows])
+            )
+        )
+    }
     result = []
     for row in rows:
         assert row.applicant_id is not None
         mine = row.applicant_id == org.user.id
-        full = mine or "passes.applications.approve" in held
+        full = mine or decides
+        left, to_collect = now_of[row.id]
         ended = row.status in (PassStatus.LOST, PassStatus.REVOKED)
         stored = {
             name: getattr(row, name)
             for name in schemas.AccessPassPublic.model_fields
-            if name not in ("account_name", "mine")
+            if name in AccessPass.__mapper__.columns
         }
         stored |= {
             "account_name": names.get(row.applicant_id),
@@ -166,6 +212,13 @@ async def present(
             "note": row.note if full else None,
             "reason": row.reason if full or ended else None,
             "issued_by": None if mine else row.issued_by,
+            "left": left,
+            "to_collect": to_collect,
+            "revoked_before": (
+                bool(revoked.get(row.applicant_id, set()) - {row.id})
+                if decides
+                else None
+            ),
         }
         result.append(schemas.AccessPassPublic.model_validate(stored))
     return result
@@ -381,14 +434,46 @@ async def end(
     reason: str | None = None,
 ) -> AccessPass:
     """A card is lost, revoked or handed back."""
+    if target == PassStatus.REVOKED:
+        # As in ``issue``: the account lock comes before the row locks.
+        found = await get_pass(session, org.organisation_id, pass_id)
+        assert found.applicant_id is not None
+        await grants.lock_user(session, found.applicant_id, refuse_deleted=False)
     row = await get_pass(session, org.organisation_id, pass_id, lock=True)
+    if target == PassStatus.RETURNED and row.status == PassStatus.REVOKED:
+        if row.collected_at is not None:
+            raise PassConflict("This card is back already")
+        row.collected_at = utc_now()
+        await session.flush()
+        return row
     move_pass(row, target)
     row.reason = reason
+    if target == PassStatus.REVOKED:
+        await _refuse_approved(session, row)
     if target in (PassStatus.LOST, PassStatus.REVOKED):
         await post_alert(session, row)
     await session.flush()
     _log_move(org)
     return row
+
+
+async def _refuse_approved(session: AsyncSession, revoked: AccessPass) -> None:
+    """An approval from before the revocation does not give this person another card."""
+    rows = await session.scalars(
+        _active(revoked.organisation_id)
+        .where(
+            AccessPass.applicant_id == revoked.applicant_id,
+            AccessPass.status == PassStatus.APPROVED,
+        )
+        .order_by(AccessPass.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    for row in rows:
+        move_pass(row, PassStatus.REFUSED)
+        row.valid_to = None
+        row.second_allowed = False
+        row.reason = "Another pass of this person was revoked after the approval"
 
 
 async def _refuse_second(session: AsyncSession, row: AccessPass) -> None:
@@ -521,14 +606,7 @@ async def search(
             )
         query = query.where(or_(false(), *tasks))
     if filters.to_collect:
-        # The expiry job may be late, so the date counts too.
-        query = query.where(
-            or_(
-                AccessPass.status.in_((PassStatus.EXPIRED, PassStatus.REPLACED)),
-                (AccessPass.status == PassStatus.ISSUED)
-                & (_left() | (AccessPass.valid_to < local_today())),
-            )
-        )
+        query = query.where(_to_collect())
     if filters.status:
         query = query.where(AccessPass.status == filters.status.value)
     if filters.expiring_days is not None:

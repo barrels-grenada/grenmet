@@ -155,7 +155,7 @@ class PassSearch(BaseModel):
     status: PassStatus | None = None
     waiting: bool = False
     #: Cards that must come back and have not: the person left, or the card ended or
-    #: was replaced.
+    #: was replaced or revoked.
     to_collect: bool = False
     expiring_days: int | None = Field(default=None, ge=0, le=3660)
     q: Annotated[str, StringConstraints(max_length=160), NoNul] | None = None
@@ -188,6 +188,12 @@ class AccessPassPublic(BaseModel):
     second_allowed: bool
     issued_by: uuid.UUID | None
     issued_at: UtcDateTime | None
+    #: The holder is no longer an active member, so the pass is not valid.
+    left: bool
+    #: The card is out and must come back.
+    to_collect: bool
+    #: Another pass of this person was revoked. Null for a reader who does not decide.
+    revoked_before: bool | None
 
 
 class AccessPassPage(BaseModel):

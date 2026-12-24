@@ -1,6 +1,8 @@
 import { handleAction } from "@/lib/action-route";
 import { newKeySchema } from "@/lib/fleet/key-inputs";
 import { addKey } from "@/lib/fleet/keys";
+import { keptTextPage } from "@/lib/kept-text";
+import { typedField } from "@/lib/typed-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -10,12 +12,15 @@ export async function POST(
   { params }: { params: Promise<{ org: string }> }
 ) {
   const { org } = await params;
+  const back = `/${encodeURIComponent(org)}/keys/new`;
   return handleAction(
     request,
     Promise.resolve({ org }),
     newKeySchema,
     "key-new",
     addKey,
-    `/${encodeURIComponent(org)}/keys/new`
+    back,
+    undefined,
+    keptTextPage(back, typedField)
   );
 }

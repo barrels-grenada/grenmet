@@ -2,7 +2,7 @@ import { TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
-import { loadVisitors, PASS_CONFLICT } from "@/lib/passes/data";
+import { loadVisitors } from "@/lib/passes/data";
 import { when } from "@/lib/report-format";
 
 export const dynamic = "force-dynamic";
@@ -89,7 +89,6 @@ export default async function VisitorsPage({
   const { org } = await params;
   const base = `/${encodeURIComponent(org)}/passes`;
   const api = `/api/org${base}/visitors`;
-  const conflict = { conflict: PASS_CONFLICT };
   return (
     <ReportFrame
       load={(token) => loadVisitors(token, org)}
@@ -98,7 +97,6 @@ export default async function VisitorsPage({
       path={`/${org}/passes/visitors`}
       title="visitors"
       what="Visitor passes"
-      words={{ "visitor-new": conflict, "visitor-return": conflict }}
     >
       {({ can, count, late, names, out }) => (
         <>

@@ -4,7 +4,9 @@ import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { handleAction } from "@/lib/action-route";
 import type { ActionResult } from "@/lib/actions";
+import { keptTextPage } from "@/lib/kept-text";
 import type { FormKind } from "@/lib/notice";
+import { typedField } from "@/lib/typed-fields";
 
 type Post = (
   request: Request,
@@ -32,7 +34,9 @@ export const post =
       schema,
       form,
       (token, slug, input) => run(token, slug, id, input),
-      back
+      back,
+      undefined,
+      keptTextPage(back, typedField)
     );
 
 /** The write route `/api/org/<org>/<part>/<id>/<step>` over a table of steps. */

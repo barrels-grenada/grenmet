@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ApplicationForm } from "@/components/passes/application-form";
 import { PassState } from "@/components/passes/pass-state";
 import { LINK, ReportFrame } from "@/components/report-frame";
-import { loadApply, PASS_CONFLICT } from "@/lib/passes/data";
+import { loadApply } from "@/lib/passes/data";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,6 @@ export default async function CorrectPage({
       path={`/${org}/passes/${id}/correct`}
       title="correct the application"
       what="Your application"
-      words={{ "pass-correct": { conflict: PASS_CONFLICT } }}
     >
       {(data, organisationName) =>
         data.about ? (

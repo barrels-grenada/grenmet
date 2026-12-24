@@ -2,7 +2,7 @@ import type { PassAction } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { ApplicationForm } from "@/components/passes/application-form";
 import { LINK, ReportFrame } from "@/components/report-frame";
-import { loadApply, PASS_CONFLICT } from "@/lib/passes/data";
+import { loadApply } from "@/lib/passes/data";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +40,6 @@ export default async function ApplyPage({
       path={`/${org}/passes/apply`}
       title="apply for a pass"
       what="Applications for a pass"
-      words={{ "pass-new": { conflict: PASS_CONFLICT } }}
     >
       {(data, organisationName) => (
         <>

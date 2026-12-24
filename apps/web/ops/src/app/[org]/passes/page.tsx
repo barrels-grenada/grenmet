@@ -54,6 +54,13 @@ const ASK_WORDS: Partial<Record<PassAction, string>> = {
   replacement: "Ask for a new card",
 };
 
+/** The rights that open another page from here. */
+const MORE = [
+  "passes.applications.submit",
+  "passes.levels.save",
+  "passes.visitors.read",
+];
+
 function Own({
   base,
   may,
@@ -74,11 +81,6 @@ function Own({
       <h2 className="text-lg font-semibold" id="own">
         Your passes
       </h2>
-      {may.has("passes.applications.submit") ? (
-        <a className={LINK} href={`${base}/apply`}>
-          Apply for a pass
-        </a>
-      ) : null}
       {own.length === 0 ? <p>You have not applied for a pass yet.</p> : null}
       <ul className="divide-y">
         {own.map((pass) => {
@@ -207,8 +209,13 @@ export default async function PassesPage({
               name="number"
             />
           ) : null}
-          {can.has("passes.visitors.read") || can.has("passes.levels.save") ? (
+          {MORE.some((right) => can.has(right)) ? (
             <div className="flex flex-wrap gap-3">
+              {can.has("passes.applications.submit") ? (
+                <a className={LINK} href={`${base}/apply`}>
+                  Apply for a pass
+                </a>
+              ) : null}
               {can.has("passes.visitors.read") ? (
                 <a className={LINK} href={`${base}/visitors`}>
                   Visitors
@@ -234,9 +241,7 @@ export default async function PassesPage({
               />
             </>
           ) : null}
-          {own && (own.length > 0 || !team) ? (
-            <Own base={base} may={can} own={own} />
-          ) : null}
+          {own ? <Own base={base} may={can} own={own} /> : null}
         </>
       )}
     </ReportFrame>

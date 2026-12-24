@@ -101,23 +101,31 @@ function Note() {
 export function Give({
   api,
   item,
+  mine,
   others,
-}: KeyForm & Readonly<{ others: Colleagues }>) {
+}: KeyForm &
+  Readonly<{
+    /** A colleague gets an own key as an offer (`OfferKey`), so not from here. */
+    mine: boolean;
+    others: Colleagues;
+  }>) {
   const out = item.status === "out";
   const action = `${api}/${out ? "hand-over" : "sign-out"}`;
   const verb = out ? "Hand it over" : "Sign it out";
   return (
     <>
-      <Fold title={`${verb} to a colleague`}>
-        <KeptForm action={action} className={CARD} once={randomUUID()}>
-          {out ? <Custody item={item} /> : null}
-          <Colleague others={others} without={item.holder_user_id} />
-          <DueAndNote item={item} />
-          <button className={BUTTON} type="submit">
-            {verb}
-          </button>
-        </KeptForm>
-      </Fold>
+      {mine ? null : (
+        <Fold title={`${verb} to a colleague`}>
+          <KeptForm action={action} className={CARD} once={randomUUID()}>
+            {out ? <Custody item={item} /> : null}
+            <Colleague others={others} without={item.holder_user_id} />
+            <DueAndNote item={item} />
+            <button className={BUTTON} type="submit">
+              {verb}
+            </button>
+          </KeptForm>
+        </Fold>
+      )}
       <Fold title={`${verb} to another company`}>
         <KeptForm action={action} className={CARD} once={randomUUID()}>
           {out ? <Custody item={item} /> : null}

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { FixedFields, VehicleFields } from "@/components/fleet/vehicle-fields";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
-import { loadVehicleForm, VEHICLE_CONFLICT } from "@/lib/fleet/data";
+import { loadVehicleForm } from "@/lib/fleet/data";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,6 @@ export default async function NewVehiclePage({
       path={`/${org}/vehicles/new`}
       title="add a vehicle"
       what="The vehicles"
-      words={{ "vehicle-new": { conflict: VEHICLE_CONFLICT } }}
     >
       {({ can, places }) => (
         <>

@@ -12,7 +12,7 @@ import {
 } from "@/components/fleet/key-steps";
 import { FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import type { Colleagues, DeskFilter } from "@/lib/fleet/keys";
-import { KEY_CONFLICT, loadKeys } from "@/lib/fleet/keys";
+import { loadKeys } from "@/lib/fleet/keys";
 import { KEY_WORDS } from "@/lib/fleet/words";
 
 export const dynamic = "force-dynamic";
@@ -155,7 +155,6 @@ export default async function KeysPage({
   const show = Object.hasOwn(SHOW, one(asked.show)) ? one(asked.show) : "all";
   const filter = { ...SHOW[show]?.filter, ...(q ? { q } : {}) };
   const base = `/${encodeURIComponent(org)}/keys`;
-  const conflict = { conflict: KEY_CONFLICT };
   return (
     <ReportFrame
       load={(token) => loadKeys(token, org, filter)}
@@ -164,12 +163,6 @@ export default async function KeysPage({
       path={`/${org}/keys`}
       title="keys"
       what="The keys"
-      words={{
-        "key-accept": conflict,
-        "key-decline": conflict,
-        "key-offer": conflict,
-        "key-withdraw": conflict,
-      }}
     >
       {({ can, desk, mine, others }) => {
         const parts = [

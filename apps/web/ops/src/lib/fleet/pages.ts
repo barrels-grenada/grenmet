@@ -61,20 +61,3 @@ export const FLEET_SUBJECT = {
   "vehicle-retire": "The vehicle is retired.",
   "vehicle-release": "The vehicle is released. Check it before the next drive.",
 } as const;
-
-/** Forms with a text field, which the redirect after a plain post empties. */
-export const FLEET_TYPED = [
-  "key-edit",
-  "key-hand-over",
-  "key-lost",
-  "key-new",
-  "key-retire",
-  "key-sign-out",
-  "vehicle-block",
-  "vehicle-check",
-  "vehicle-edit",
-  "vehicle-new",
-  "vehicle-repair",
-  "vehicle-retire",
-  "vehicle-fault",
-] as const;

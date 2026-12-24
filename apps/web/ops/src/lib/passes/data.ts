@@ -362,7 +362,7 @@ export const saveLevel = (
       if (!code) {
         return {
           kind: "failed",
-          message: "Give the level a name with letters in it.",
+          message: "Give the level a name with letters or digits in it.",
         };
       }
       // Saving a code that exists changes that level.

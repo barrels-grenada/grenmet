@@ -1,8 +1,5 @@
-import type {
-  AccessPassPublic,
-  PassLevelInput,
-  PassStatus,
-} from "@barrelsgd/api-client";
+import type { AccessPassPublic, PassLevelInput } from "@barrelsgd/api-client";
+import { TriangleAlert } from "lucide-react";
 import { BUTTON, FIELD } from "@/components/controls";
 import { CARD, Fold } from "@/components/fold";
 import { KeptForm } from "@/components/kept-form";
@@ -55,6 +52,14 @@ function Approve({
   level,
   pass,
 }: PassForm & Readonly<{ level: PassLevelInput | null }>) {
+  if (pass.left) {
+    return (
+      <p>
+        The applicant is no longer in this organisation, so this cannot be
+        approved.
+      </p>
+    );
+  }
   if (!level) {
     return (
       <p>
@@ -100,11 +105,33 @@ function Approve({
   );
 }
 
+/** Why FastAPI would refuse to issue this approved pass now. */
+function noCard(
+  pass: AccessPassPublic,
+  level: PassLevelInput | null
+): string | null {
+  const refuse =
+    "Ask the security manager to refuse it, so that it can be sent again.";
+  if (pass.left)
+    return `The applicant is no longer in this organisation. ${refuse}`;
+  if (!level) return `"${pass.level}" is no longer in use. ${refuse}`;
+  return pass.valid_to && pass.valid_to < grenadaToday()
+    ? `The approved last day has passed. ${refuse}`
+    : null;
+}
+
 function Issue({
   api,
+  level,
   pass,
   previous,
-}: PassForm & Readonly<{ previous: AccessPassPublic | null }>) {
+}: PassForm &
+  Readonly<{
+    level: PassLevelInput | null;
+    previous: AccessPassPublic | null;
+  }>) {
+  const obstacle = noCard(pass, level);
+  if (obstacle) return <p>{obstacle}</p>;
   const today = grenadaToday();
   const running =
     pass.action === "renewal" &&
@@ -150,11 +177,25 @@ function Issue({
   );
 }
 
-const CARD_OUT: ReadonlySet<PassStatus> = new Set([
-  "expired",
-  "issued",
-  "replaced",
-]);
+/** What to know before a decision. */
+function Before({ pass }: Readonly<{ pass: AccessPassPublic }>) {
+  return (
+    <>
+      {pass.revoked_before ? (
+        <p className="flex items-start gap-1.5 font-semibold">
+          <TriangleAlert
+            aria-hidden="true"
+            className="mt-0.5 size-5 shrink-0"
+          />
+          Another pass of this person was revoked. Read why before you decide.
+        </p>
+      ) : null}
+      {pass.mine ? (
+        <p>This is your own application. Another person decides on it.</p>
+      ) : null}
+    </>
+  );
+}
 
 /** The steps this person may take from where the pass is now. */
 export function PassSteps({
@@ -174,14 +215,12 @@ export function PassSteps({
   const decides = open || status === "approved";
   return (
     <div className="max-w-xl space-y-4">
-      {mine && decides ? (
-        <p>This is your own application. Another person decides on it.</p>
-      ) : null}
+      {decides ? <Before pass={pass} /> : null}
       {!mine && open && can.has("passes.applications.approve") ? (
         <Approve api={api} level={level} pass={pass} />
       ) : null}
       {!mine && status === "approved" && can.has("passes.cards.issue") ? (
-        <Issue api={api} pass={pass} previous={previous} />
+        <Issue api={api} level={level} pass={pass} previous={previous} />
       ) : null}
       {!mine && open && can.has("passes.applications.return") ? (
         <Reason
@@ -201,9 +240,9 @@ export function PassSteps({
           version={version}
         />
       ) : null}
-      {CARD_OUT.has(status) && can.has("passes.cards.return") ? (
+      {(status === "issued" || pass.to_collect) &&
+      can.has("passes.cards.return") ? (
         <KeptForm action={`${api}/return-card`}>
-          <p>The card has not been handed in.</p>
           <button className={BUTTON} type="submit">
             {status === "issued"
               ? "Take the card back and end the pass"

@@ -43,6 +43,7 @@ const NAME = /Your name/u;
 const AGREE = /I agree|agree to them/u;
 const NOT_PUBLISHED = /Nobody can apply yet/u;
 const OWN = /Another person decides/u;
+const REVOKED_BEFORE = /Another pass of this person was revoked/u;
 const VALID = "P1 is valid.";
 
 async function show(page: Promise<React.ReactElement>) {
@@ -80,6 +81,9 @@ const pass = (extra: object = {}) => ({
   status: "submitted",
   valid_from: null,
   valid_to: null,
+  left: false,
+  revoked_before: false,
+  to_collect: false,
   version: 3,
   ...extra,
 });
@@ -222,6 +226,39 @@ describe("the security team", () => {
         name: "Take the card back and end the pass",
       })
     ).toBeVisible();
+  });
+
+  it("can apply for a pass too, beside the list of the team", async () => {
+    const team = { count: 0, data: [], page: 1, size: 100 };
+    const can = new Set([...all, "passes.applications.submit"]);
+    loads.loadPasses.mockResolvedValue(ok({ can, own: null, team }));
+    await show(PassesPage({ params, searchParams: none }));
+    expect(
+      screen.getByRole("link", { name: "Apply for a pass" })
+    ).toHaveAttribute("href", "/gaa/passes/apply");
+  });
+
+  it("issues no card to somebody who left, or after the approved last day", async () => {
+    const approved = { status: "approved", valid_to: "2027-12-24" };
+    for (const extra of [{ left: true }, { valid_to: "2026-12-23" }]) {
+      one(pass({ ...approved, ...extra }));
+      await show(PassPage({ params }));
+      expect(
+        screen.queryByRole("button", { name: "Issue the pass" })
+      ).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("asks for the card of a revoked pass, and tells of it at the next decision", async () => {
+    one(pass({ number: "P1", status: "revoked", to_collect: true }));
+    await show(PassPage({ params }));
+    expect(screen.getByText("The card has not been handed in.")).toBeVisible();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    cleanup();
+    one(pass({ revoked_before: true }));
+    await show(PassPage({ params }));
+    expect(screen.getByText(REVOKED_BEFORE)).toBeVisible();
   });
 
   it("asks for the chosen list, and for what waits when the choice is unknown", async () => {

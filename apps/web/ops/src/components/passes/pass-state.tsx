@@ -5,6 +5,7 @@ import {
   Hourglass,
   IdCard,
   OctagonX,
+  TriangleAlert,
   Undo2,
 } from "lucide-react";
 import { grenadaToday } from "@/lib/log-day";
@@ -52,6 +53,13 @@ export function PassState({ pass }: Readonly<{ pass: AccessPassPublic }>) {
       {pass.valid_to && !pass.valid_from ? (
         <p>Approved until {longDay(pass.valid_to)}</p>
       ) : null}
+      {pass.left && pass.status === "issued" ? (
+        <p className="flex items-center gap-1.5">
+          <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+          Not valid: the holder is no longer in this organisation
+        </p>
+      ) : null}
+      {pass.to_collect ? <p>The card has not been handed in.</p> : null}
       {pass.reason ? (
         <p className="break-words whitespace-pre-wrap">Reason: {pass.reason}</p>
       ) : null}

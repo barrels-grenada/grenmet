@@ -1,7 +1,9 @@
 import { handleAction } from "@/lib/action-route";
+import { keptTextPage } from "@/lib/kept-text";
 import { apply } from "@/lib/passes/data";
 import { applySchema } from "@/lib/passes/inputs";
-import { passFormPage } from "@/lib/passes/pages";
+import { aboutQuery } from "@/lib/passes/pages";
+import { typedField } from "@/lib/typed-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -11,12 +13,15 @@ export async function POST(
   { params }: { params: Promise<{ org: string }> }
 ) {
   const { org } = await params;
+  const back = `/${encodeURIComponent(org)}/passes/apply`;
   return handleAction(
     request,
     Promise.resolve({ org }),
     applySchema,
     "pass-new",
     apply,
-    passFormPage(encodeURIComponent(org), "passes") ?? undefined
+    back,
+    undefined,
+    keptTextPage((raw) => `${back}${aboutQuery(raw)}`, typedField)
   );
 }

@@ -106,13 +106,15 @@ export const conditionsSchema = z.object({
 });
 
 const NOT_CODE = /[^a-z0-9]+/gu;
-const EDGE = /^[^a-z]+|-+$/gu;
+const EDGE = /^-+|-+$/gu;
+const LETTER_FIRST = /^[a-z]/u;
 
 /** A code for a new level: the letters and digits of its name. */
 export function codeOf(label: string): string {
-  return label
+  const code = label
     .toLowerCase()
     .replaceAll(NOT_CODE, "-")
-    .replaceAll(EDGE, "")
-    .slice(0, 40);
+    .replaceAll(EDGE, "");
+  if (!code) return "";
+  return (LETTER_FIRST.test(code) ? code : `level-${code}`).slice(0, 40);
 }

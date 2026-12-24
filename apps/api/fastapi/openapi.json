@@ -139917,6 +139917,25 @@
               }
             ],
             "title": "Issued At"
+          },
+          "left": {
+            "type": "boolean",
+            "title": "Left"
+          },
+          "to_collect": {
+            "type": "boolean",
+            "title": "To Collect"
+          },
+          "revoked_before": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked Before"
           }
         },
         "type": "object",
@@ -139943,7 +139962,10 @@
           "valid_to",
           "second_allowed",
           "issued_by",
-          "issued_at"
+          "issued_at",
+          "left",
+          "to_collect",
+          "revoked_before"
         ],
         "title": "AccessPassPublic",
         "description": "``note``, ``reason`` and ``issued_by`` are empty for a reader they are not for."

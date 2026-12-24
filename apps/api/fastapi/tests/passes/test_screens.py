@@ -142,3 +142,53 @@ async def test_a_replaced_card_is_collected_too(
     await w.issue("P2", action="change_details", previous_id=old)
     listed = await w.post(w.desk, "/search", {"to_collect": True})
     assert [row["number"] for row in listed["data"]] == ["P1"]
+
+
+async def test_a_revocation_ends_approvals_and_the_card_is_collected(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    first = await w.issue("P1")
+    approved = await w.submit()
+    await w.approve(approved)
+    waiting = await w.submit()
+    await w.post(w.manager, first + "/revoke", {"reason": "Private reason"})
+    await w.post(w.desk, approved + "/issue", _issue("P2"), 409)
+    mine = await _get(w, w.applicant, "/personal-data")
+    assert isinstance(mine, dict)
+    assert sorted(row["status"] for row in mine["data"]) == [
+        "refused",
+        "revoked",
+        "submitted",
+    ]
+    # Whoever decides is told; the desk and the applicant are not.
+    for by, told in ((w.manager, True), (w.desk, None)):
+        row = await _get(w, by, waiting)
+        assert isinstance(row, dict)
+        assert row["revoked_before"] is told
+    assert all(row["revoked_before"] is None for row in mine["data"])
+
+    collect = {"to_collect": True}
+    [listed] = (await w.post(w.desk, "/search", collect))["data"]
+    assert (listed["number"], listed["to_collect"]) == ("P1", True)
+    card = "/cards/" + first.split("/")[-1] + "/return"
+    back = await w.post(w.desk, card)
+    assert (back["status"], back["reason"]) == ("revoked", "Private reason")
+    assert (await w.post(w.desk, "/search", collect))["count"] == 0
+    await w.post(w.desk, card, code=409)
+    assert await w.check("P1") == (False, "revoked")
+
+
+async def test_a_switched_off_account_has_no_valid_pass(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    card = await w.issue("P1")
+    waiting = await w.submit()
+    w.applicant.is_active = False
+    await db_async.commit()
+    assert await w.check("P1") == (False, "left")
+    row = await _get(w, w.desk, card)
+    assert isinstance(row, dict)
+    assert (row["left"], row["to_collect"]) == (True, True)
+    await w.approve(waiting, code=409)

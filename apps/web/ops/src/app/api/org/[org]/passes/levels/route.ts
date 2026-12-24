@@ -1,7 +1,8 @@
 import { handleAction } from "@/lib/action-route";
+import { keptTextPage } from "@/lib/kept-text";
 import { saveLevel } from "@/lib/passes/data";
 import { levelSchema } from "@/lib/passes/inputs";
-import { passFormPage } from "@/lib/passes/pages";
+import { typedField } from "@/lib/typed-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -11,12 +12,15 @@ export async function POST(
   { params }: { params: Promise<{ org: string }> }
 ) {
   const { org } = await params;
+  const back = `/${encodeURIComponent(org)}/passes/settings`;
   return handleAction(
     request,
     Promise.resolve({ org }),
     levelSchema,
     "pass-level",
     saveLevel,
-    passFormPage(encodeURIComponent(org), "passes/levels") ?? undefined
+    back,
+    undefined,
+    keptTextPage(back, typedField)
   );
 }

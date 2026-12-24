@@ -5,7 +5,7 @@ import { Checks, Events, Faults } from "@/components/fleet/history";
 import { KeyState } from "@/components/fleet/key-state";
 import { Block, Release, ReportFault, Retire } from "@/components/fleet/steps";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
-import { loadVehicle, VEHICLE_CONFLICT } from "@/lib/fleet/data";
+import { loadVehicle } from "@/lib/fleet/data";
 import { DATE_WORDS, KIND_WORDS } from "@/lib/fleet/words";
 import { shortDay } from "@/lib/report-format";
 
@@ -104,7 +104,6 @@ export default async function VehiclePage({
 }) {
   const { id, org } = await params;
   const base = `/${encodeURIComponent(org)}/vehicles`;
-  const conflict = { conflict: VEHICLE_CONFLICT };
   return (
     <ReportFrame
       load={(token) => loadVehicle(token, org, id)}
@@ -113,14 +112,6 @@ export default async function VehiclePage({
       path={`/${org}/vehicles/${id}`}
       title="vehicle"
       what="The vehicle"
-      words={{
-        "vehicle-block": conflict,
-        "vehicle-fault": conflict,
-        "vehicle-order": conflict,
-        "vehicle-release": conflict,
-        "vehicle-repair": conflict,
-        "vehicle-retire": conflict,
-      }}
     >
       {({ can, checks, events, faults, keys, list, vehicle }) => (
         <>

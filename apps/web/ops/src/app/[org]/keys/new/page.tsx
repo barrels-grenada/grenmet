@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { KeyFields } from "@/components/fleet/key-steps";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
-import { KEY_CONFLICT, loadKeyForm } from "@/lib/fleet/keys";
+import { loadKeyForm } from "@/lib/fleet/keys";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,6 @@ export default async function NewKeyPage({
       path={`/${org}/keys/new`}
       title="add a key"
       what="The keys"
-      words={{ "key-new": { conflict: KEY_CONFLICT } }}
     >
       {({ can, vehicles }) => (
         <>

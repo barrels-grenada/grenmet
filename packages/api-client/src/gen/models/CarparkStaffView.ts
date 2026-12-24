@@ -22,6 +22,10 @@ export type CarparkStaffView = {
   level: CarparkFullness | null;
   recorded_at: string | null;
   /**
+   * @description How old the last record was when this was answered, by the server's clock. A phone's own clock can be wrong.
+   */
+  age_seconds: number | null;
+  /**
    * @description False when the last record is too old to tell a visitor.
    */
   is_current: boolean;

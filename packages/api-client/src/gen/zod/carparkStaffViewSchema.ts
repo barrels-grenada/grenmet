@@ -47,6 +47,11 @@ export const carparkStaffViewSchema = z.object({
    */
   recorded_at: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Age Seconds
+   * How old the last record was when this was answered, by the server's clock. A phone's own clock can be wrong.
+   */
+  age_seconds: z.union([z.int(), z.null().nullable()]),
+  /**
    * Is Current
    * False when the last record is too old to tell a visitor.
    */

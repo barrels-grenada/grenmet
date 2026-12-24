@@ -66,6 +66,7 @@ async def _rows(
 
 
 def staff_view(park: CarPark, record: FullnessRecord | None) -> CarparkStaffView:
+    now = utc_now()
     return CarparkStaffView(
         id=park.id,
         name=park.name,
@@ -76,7 +77,10 @@ def staff_view(park: CarPark, record: FullnessRecord | None) -> CarparkStaffView
         revision=park.revision,
         level=CarparkFullness(record.level) if record else None,
         recorded_at=record.recorded_at if record else None,
-        is_current=is_current(record, utc_now()),
+        age_seconds=(
+            max(0, int((now - record.recorded_at).total_seconds())) if record else None
+        ),
+        is_current=is_current(record, now),
     )
 
 

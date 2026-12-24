@@ -66,7 +66,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "Ask Barrels Grenada, or the organisation you wrote to.",
     },
     {
-        "what": "The organisation's own records of its work: work orders, inspections and their findings, vehicles, keys and checks, tenant handovers and visitor passes",
+        "what": "The organisation's own records of its work: work orders, inspections and their findings, vehicles, keys and checks, tenant handovers, records of how full a car park was and visitor passes",
         "why": "They are records of the organisation or the employer. Your name can be in them because of the work, a key or a signature. Your own pass requests, with the reason given for each, are in this file.",
         "ask": "Staff: ask your HR team. Others: ask the organisation.",
     },

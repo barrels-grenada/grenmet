@@ -39,10 +39,11 @@ const RE_ASK_MANAGER = /Ask the person who manages parking/u;
 const RE_DIGITS = /number of spaces in digits/u;
 const RE_SPACES = /Number of spaces/u;
 const RE_OUT_OF_DATE = /may be out of date/u;
-const HOUR_MS = 3_600_000;
+const HOUR_S = 3600;
 
 function park(overrides: Partial<CarparkStaffView> = {}): CarparkStaffView {
   return {
+    age_seconds: 0,
     id: PARK_ID,
     in_use: true,
     is_current: true,
@@ -50,7 +51,7 @@ function park(overrides: Partial<CarparkStaffView> = {}): CarparkStaffView {
     level: "spaces",
     name: "Public car park",
     place: "North-east of the terminal",
-    recorded_at: new Date().toISOString(),
+    recorded_at: "2027-01-20T18:00:00Z",
     revision: 3,
     space_count: 200,
     ...overrides,
@@ -89,6 +90,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("the car parks", () => {
@@ -158,7 +160,7 @@ describe("the car parks", () => {
             park({
               is_current: false,
               level: "full",
-              recorded_at: new Date(Date.now() - 3 * HOUR_MS).toISOString(),
+              age_seconds: 3 * HOUR_S,
             }),
           ])
         ),
@@ -188,21 +190,65 @@ describe("the car parks", () => {
 
 describe("when a tap or a signal is lost", () => {
   it("asks the server again after a lost answer, and shows what it holds", async () => {
-    let saved = park();
+    let saved = park({ recorded_at: "2027-01-20T18:00:00Z" });
+    let lose: (() => void) | undefined;
     open({
       [LIST]: () => json(200, list([saved])),
       [RECORD]: () => {
-        saved = park({ level: "full" });
-        throw new TypeError("Failed to fetch");
+        saved = park({
+          level: "full",
+          recorded_at: "2027-01-20T18:06:00Z",
+        });
+        return new Promise<Response>((_, reject) => {
+          lose = () => reject(new TypeError("Failed to fetch"));
+        });
       },
     });
     fireEvent.click(await level("Full"));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "This may not be saved."
-    );
+    await waitFor(() => expect(lose).toBeDefined());
+    lose?.();
     await waitFor(async () =>
       expect(await level("Full")).toHaveAttribute("aria-pressed", "true")
     );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("asks again once the last tap is done when an earlier one failed", async () => {
+    const other = "0d9f5a3e-7c21-4b68-9e14-6a2b8c4d1f30";
+    const parks = [park(), park({ id: other, name: "Staff car park" })];
+    let asked = 0;
+    let finish: ((response: Response) => void) | undefined;
+    const second = park({ id: other, level: "full", name: "Staff car park" });
+    open({
+      [LIST]: () => {
+        asked += 1;
+        return json(200, list(parks));
+      },
+      [RECORD]: () => json(409, { detail: "This car park is not in use" }),
+      [`POST ${PARKS}/${other}/fullness`]: () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    });
+    const buttons = await screen.findAllByRole("button", { name: "Full" });
+    fireEvent.click(buttons[1] as HTMLElement);
+    fireEvent.click(buttons[0] as HTMLElement);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(asked).toBe(1);
+    parks[0] = park({ in_use: false });
+    parks[1] = second;
+    finish?.(json(201, second));
+    expect(await screen.findByText("Not in use.")).toBeInTheDocument();
+    expect(asked).toBe(2);
+  });
+
+  it("does not trust the phone's own clock", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 5 * HOUR_S * 1000);
+    open({ [LIST]: () => json(200, list([park({ age_seconds: 600 })])) });
+    expect(
+      await screen.findByText("Recorded 10 minutes ago.")
+    ).toBeInTheDocument();
+    expect(await level("Spaces")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("lets go of a level after two hours, whatever the last answer said", async () => {
@@ -212,7 +258,7 @@ describe("when a tap or a signal is lost", () => {
           200,
           list([
             park({
-              recorded_at: new Date(Date.now() - 2 * HOUR_MS).toISOString(),
+              age_seconds: 2 * HOUR_S,
             }),
           ])
         ),
@@ -246,7 +292,12 @@ describe("managing car parks", () => {
     open({
       [CREATE]: async (request) => {
         sent.push(await request.json());
-        const added = park({ level: null, name: "Staff", recorded_at: null });
+        const added = park({
+          level: null,
+          name: "Staff",
+          recorded_at: null,
+          age_seconds: null,
+        });
         parks.push(added);
         return json(201, added);
       },

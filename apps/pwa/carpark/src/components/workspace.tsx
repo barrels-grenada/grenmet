@@ -20,9 +20,20 @@ import type { Problem } from "@/lib/problems";
 import type { BusinessChoice, CarParkDetails } from "@/lib/product-api";
 import { listCarParks, recordFullness, saveCarPark } from "@/lib/product-api";
 import type { AppSession } from "@/lib/session";
+import type { HeardCarPark } from "@/lib/words";
 
 /** Colleagues record too, and "10 minutes ago" moves on. */
 const REFRESH_MS = 60_000;
+
+/** The list, and when this phone heard each car park of it. */
+type HeardList = Omit<CarparkStaffList, "car_parks"> & {
+  readonly car_parks: readonly HeardCarPark[];
+};
+
+const heard = (park: CarparkStaffView): HeardCarPark => ({
+  ...park,
+  heardAt: Date.now(),
+});
 
 /** `existing: null`: a new car park. Kept while the sheet slides away. */
 interface Editing {
@@ -42,7 +53,7 @@ export function Workspace({
   readonly onSessionEnded: () => void;
   readonly session: AppSession;
 }) {
-  const [list, setList] = useState<CarparkStaffList | null>(null);
+  const [list, setList] = useState<HeardList | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [cards, setCards] = useState<Readonly<Record<string, CardState>>>({});
   const [editing, setEditing] = useState<Editing>(CLOSED);
@@ -50,6 +61,10 @@ export function Workspace({
   // Goes up with every question and every change, so a list asked for before a
   // newer list, before a change or during one never puts an old answer back.
   const turn = useRef(0);
+  // Taps on their way, and whether one of them failed: the list is asked for again
+  // when the last is done, because a tap still on its way would drop the answer.
+  const taps = useRef(0);
+  const failedTap = useRef(false);
 
   const load = useCallback(async () => {
     turn.current += 1;
@@ -61,7 +76,10 @@ export function Workspace({
     setNow(Date.now());
     if (outcome.ok) {
       setProblem(null);
-      setList(outcome.value);
+      setList({
+        ...outcome.value,
+        car_parks: outcome.value.car_parks.map(heard),
+      });
     } else if (outcome.problem.kind === "session-ended") {
       onSessionEnded();
     } else {
@@ -90,20 +108,31 @@ export function Workspace({
     );
   }
 
-  async function record(park: CarparkStaffView, level: CarparkFullness) {
+  async function record(park: HeardCarPark, level: CarparkFullness) {
     turn.current += 1;
+    taps.current += 1;
     setCard(park.id, { kind: "saving", level });
     const outcome = await recordFullness(session, business.id, park.id, level);
     turn.current += 1;
+    taps.current -= 1;
     setNow(Date.now());
     if (outcome.ok) {
       setCard(park.id, null);
       setList((held) => held && withPark(held, outcome.value));
     } else if (outcome.problem.kind === "session-ended") {
       onSessionEnded();
+      return;
     } else {
-      setCard(park.id, { kind: "failed", problem: outcome.problem });
+      setCard(park.id, {
+        kind: "failed",
+        problem: outcome.problem,
+        recordedAt: park.recorded_at,
+      });
       // The answer may have been lost after it was saved, or the car park changed.
+      failedTap.current = true;
+    }
+    if (failedTap.current && taps.current === 0) {
+      failedTap.current = false;
       void load();
     }
   }
@@ -204,10 +233,8 @@ export function Workspace({
 }
 
 /** The list with this car park as just saved, at the end when it is new. */
-function withPark(
-  list: CarparkStaffList,
-  park: CarparkStaffView
-): CarparkStaffList {
+function withPark(list: HeardList, saved: CarparkStaffView): HeardList {
+  const park = heard(saved);
   const known = list.car_parks.some((one) => one.id === park.id);
   return {
     ...list,

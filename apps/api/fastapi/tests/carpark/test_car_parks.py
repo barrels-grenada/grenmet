@@ -4,15 +4,18 @@ import asyncio
 import uuid
 from collections.abc import Iterator
 from datetime import timedelta
+from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.carpark import router, service
-from src.carpark.models import FullnessRecord
+from src.carpark.models import CarparkFullness, FullnessRecord
+from src.carpark.schemas import CarparkUpdate
+from src.database import async_session_factory
 from src.organisations import service as organisations_service
 from src.organisations.models import OrganisationStatus, PlatformOrganisation
 from src.organisations.role_bundles import ROLE_BUNDLES
@@ -92,6 +95,7 @@ async def test_an_old_record_is_kept_for_staff_and_not_told_to_visitors(
     staff = await async_client.get(CAR_PARKS, headers=lot.headers())
     [seen] = staff.json()["car_parks"]
     assert (seen["level"], seen["is_current"]) == ("full", False)
+    assert seen["age_seconds"] >= service.CURRENT_FOR.total_seconds()
 
 
 async def test_every_record_is_kept_with_who_made_it(
@@ -327,6 +331,60 @@ async def test_two_records_at_once_are_both_kept(
         .where(FullnessRecord.organisation_id == lot.org_id)
     )
     assert kept == 2
+
+
+async def _waits_for_a_lock(db: AsyncSession, task: asyncio.Task[Any]) -> bool:
+    """True once a statement on ``carpark.car_park`` waits for a lock in Postgres;
+    False when ``task`` ends without having waited."""
+    waiting = text(
+        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+        "AND wait_event_type = 'Lock' AND query LIKE '%carpark.car_park%'"
+    )
+    while not task.done():
+        # Postgres keeps one picture of the activity for a whole transaction.
+        await db.execute(text("SELECT pg_stat_clear_snapshot()"))
+        if await db.scalar(waiting):
+            return True
+        await asyncio.sleep(0.02)
+    return False
+
+
+async def test_a_second_record_waits_for_the_first(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    lot = await make_lot(db_async, "park-lock")
+    main = await add(async_client, lot)
+    async with async_session_factory() as first:
+        await service.record_fullness(
+            first,
+            lot.org_id,
+            uuid.UUID(main["id"]),
+            CarparkFullness.FULL,
+            lot.owner.id,
+        )
+        second = asyncio.create_task(
+            record(async_client, lot, main["id"], "spaces", "attendant")
+        )
+        assert await _waits_for_a_lock(db_async, second)
+        await first.commit()
+    assert (await second).json()["level"] == "spaces"
+
+    listed = await async_client.get(CAR_PARKS, headers=lot.headers())
+    assert listed.json()["car_parks"][0]["level"] == "spaces"
+
+
+async def test_a_record_waits_for_a_change_and_then_follows_it(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    lot = await make_lot(db_async, "park-lock-change")
+    main = await add(async_client, lot)
+    closing = CarparkUpdate(**MAIN, in_use=False, is_public=False, revision=1)
+    async with async_session_factory() as manager:
+        await service.update(manager, lot.org_id, uuid.UUID(main["id"]), closing)
+        tap = asyncio.create_task(record(async_client, lot, main["id"], "full"))
+        assert await _waits_for_a_lock(db_async, tap)
+        await manager.commit()
+    assert (await tap).status_code == 409
 
 
 async def test_the_public_page_is_off_until_the_product_is_on(

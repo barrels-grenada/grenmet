@@ -1,14 +1,20 @@
 "use client";
 
-import type { CarparkFullness, CarparkStaffView } from "@barrelsgd/api-client";
+import type { CarparkFullness } from "@barrelsgd/api-client";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
+import type { HeardCarPark } from "@/lib/words";
 import { currentLevel, LEVELS, lastRecord, levelLabel } from "@/lib/words";
 
 /** What a car park is waiting for, or what went wrong with it. */
 export type CardState =
   | { readonly kind: "saving"; readonly level: CarparkFullness }
-  | { readonly kind: "failed"; readonly problem: Problem };
+  | {
+      readonly kind: "failed";
+      readonly problem: Problem;
+      /** The last record at that moment: a newer one ends the message. */
+      readonly recordedAt: string | null;
+    };
 
 /** The answer got lost, so the server may have saved it all the same. */
 const MAYBE_SAVED: ReadonlySet<Problem["kind"]> = new Set([
@@ -30,7 +36,7 @@ export function CarParkCard({
   /** null when this person may not change the car park itself. */
   readonly onChange: (() => void) | null;
   readonly onRecord: (level: CarparkFullness) => void;
-  readonly park: CarparkStaffView;
+  readonly park: HeardCarPark;
   readonly state: CardState | null;
 }) {
   const titleId = `car-park-${park.id}`;
@@ -108,7 +114,7 @@ export function CarParkCard({
         <p>Not in use.</p>
       )}
 
-      {state?.kind === "failed" ? (
+      {state?.kind === "failed" && state.recordedAt === park.recorded_at ? (
         <p className="text-pwa-bad font-semibold" role="alert">
           {MAYBE_SAVED.has(state.problem.kind)
             ? "This may not be saved."

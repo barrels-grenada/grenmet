@@ -63,6 +63,12 @@ class CarparkStaffView(BaseModel):
         description="The last record, however old. Null when there is none."
     )
     recorded_at: UtcDateTime | None
+    age_seconds: int | None = Field(
+        description=(
+            "How old the last record was when this was answered, by the server's "
+            "clock. A phone's own clock can be wrong."
+        )
+    )
     is_current: bool = Field(
         description="False when the last record is too old to tell a visitor."
     )

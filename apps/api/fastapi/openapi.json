@@ -164346,6 +164346,18 @@
             ],
             "title": "Recorded At"
           },
+          "age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Seconds",
+            "description": "How old the last record was when this was answered, by the server's clock. A phone's own clock can be wrong."
+          },
           "is_current": {
             "type": "boolean",
             "title": "Is Current",
@@ -164363,6 +164375,7 @@
           "revision",
           "level",
           "recorded_at",
+          "age_seconds",
           "is_current"
         ],
         "title": "CarparkStaffView"

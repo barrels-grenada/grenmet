@@ -44,8 +44,9 @@ LIMITED: dict[int | str, dict[str, Any]] = {
 }
 #: Per account, over all car parks: more than one person can walk past in a minute.
 RECORD_LIMIT = "30/minute"
-#: Per address, over all site keys, so guessing keys is counted too.
-PUBLIC_LIMIT = "60/minute"
+#: Per address, over all site keys, so guessing keys is counted too. The airport's own
+#: Wi-Fi is one address, and each open page asks every two minutes.
+PUBLIC_LIMIT = "300/minute"
 
 
 async def _caller_id(session: SessionDep, token: TokenDep) -> uuid.UUID:

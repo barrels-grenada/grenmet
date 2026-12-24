@@ -11,7 +11,7 @@ public address: `https://park.barrels.gd`. API: `apps/api/fastapi/src/carpark/AG
 - The car parks (`src/components/workspace.tsx`): one tap records how full one is
   (`car-park-card.tsx`); a manager adds or changes one (`car-park-form.tsx`).
 - The list is asked for again every minute and when the app comes back to the front. An
-  answer that was asked for before a change made here is dropped (`changes` in
+  answer that was asked for before a change made here is dropped (`turn` in
   `workspace.tsx`), or it would put the old state back.
 - A tap that is not saved goes back to the last saved state and says so. Nothing is kept
   to send later: "full" sent an hour late would be wrong.

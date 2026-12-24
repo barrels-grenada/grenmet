@@ -1104,72 +1104,127 @@ test("no tag is written until every image has passed its checks", () => {
   const { run } = stage({ registry, extra: { write: (j) => written.push(j) } });
   assert.throws(run, LABELS_MISSING);
   assert.deepEqual(written, []);
+  assert.ok(!registry.calls.some((call) => call.includes(" create ")));
 });
 
-// The real command against a stand-in `docker` that keeps tags in files.
-function release(images, script) {
-  const dir = mkdtempSync(join(tmpdir(), "retag-"));
-  writeFileSync(
-    join(dir, "docker"),
-    `#!/bin/sh\nset -e\ncd "${dir}"\n${script}`,
-    {
-      mode: 0o755,
-    }
-  );
-  const run = () =>
-    execFileSync(
-      process.execPath,
-      [
-        fileURLToPath(new URL("./promote-images.mjs", import.meta.url)),
-        "publish-release",
-      ],
-      {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-        env: {
-          ...process.env,
-          PATH: `${dir}${delimiter}${process.env.PATH}`,
-          RELEASE_TAG: "v9.9.9",
-          DEPLOY_IMAGE_DIGESTS: images
-            .map(({ repo, digest: d }) => `${repo}@${d}`)
-            .join(" "),
-        },
-      }
-    );
-  return { dir, run };
-}
+// The real commands against stand-ins for docker, git and gh. The registry is a
+// folder with one file per tag, holding its digest.
+const SCRIPT = fileURLToPath(new URL("./promote-images.mjs", import.meta.url));
 const slug = (reference) => reference.replaceAll(/[/:]/gu, "_");
-const STORE = `
-name() { echo "$1" | tr '/:' '__'; }
-if [ "$3" = create ]; then
-  shift 3
-  tags=""
-  while [ "$1" = --tag ]; do tags="$tags $(name "$2")"; shift 2; done
-  for tag in $tags; do echo "\${1##*@}" > "$tag"; done
-else
-  cat "$(name "$4")"
-fi
+const STAND_IN = `#!${process.execPath}
+const { existsSync, readFileSync, writeFileSync } = require("node:fs");
+const { basename, dirname, join } = require("node:path");
+const args = process.argv.slice(2);
+const has = (text) => args.some((arg) => arg.includes(text));
+const tagFile = (ref) => join(dirname(process.argv[1]), ref.replaceAll(/[/:]/g, "_"));
+const say = (text) => process.stdout.write(text + "\\n");
+const { TREE, SOURCE, STAGING_SHA, CHECKS, REFUSE } = process.env;
+const tools = {
+  git() {
+    if (args[0] === "rev-parse") say(TREE);
+    else if (args[0] === "log") say((has("origin/staging") ? STAGING_SHA : SOURCE) + " " + TREE);
+    else if (args[0] === "show") say(readFileSync("infra/github/rulesets.json", "utf8"));
+  },
+  gh() {
+    if (has("pipeline-staging.yml")) say(JSON.stringify([{ headSha: STAGING_SHA }]));
+    else say(CHECKS);
+  },
+  docker() {
+    if (args[2] === "create") {
+      if (REFUSE && has(REFUSE)) {
+        console.error("registry said no");
+        process.exit(1);
+      }
+      args.forEach((arg, i) => {
+        if (arg === "--tag") writeFileSync(tagFile(args[i + 1]), args.at(-1).split("@")[1]);
+      });
+    } else if (has("{{json .Image}}"))
+      say(JSON.stringify({ config: { Labels: {
+        "gd.barrels.tree": TREE, "org.opencontainers.image.revision": SOURCE } } }));
+    else if (existsSync(tagFile(args[3]))) say(readFileSync(tagFile(args[3]), "utf8"));
+    else process.exit(1);
+  },
+};
+tools[basename(process.argv[1])]();
 `;
 
-test("publishing a release tags every image with its own digest", () => {
-  const images = jobs(7);
-  const { dir, run } = release(images, STORE);
-  run();
-  for (const { repo, digest: expected } of images)
-    for (const tag of ["latest", "v9.9.9"])
-      assert.equal(
-        readFileSync(join(dir, slug(`${repo}:${tag}`)), "utf8").trim(),
-        expected
-      );
-});
+/** Runs one command; `tagged` is the tag every image already has. */
+function command(args, { env = {}, images = repos, tagged } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "retag-"));
+  for (const tool of ["docker", "git", "gh"])
+    writeFileSync(join(dir, tool), STAND_IN, { mode: 0o755 });
+  const expected = images.map(({ repo }, i) => [repo, digest((i % 8) + 1)]);
+  if (tagged)
+    for (const [repo, value] of expected)
+      writeFileSync(join(dir, slug(`${repo}:${tagged}`)), value);
+  const digests = expected.map(([repo, value]) => `${repo}@${value}`).join(" ");
+  const run = () =>
+    execFileSync(process.execPath, [SCRIPT, ...args], {
+      cwd: fileURLToPath(new URL("../../", import.meta.url)),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        GITHUB_OUTPUT: "",
+        GITHUB_STEP_SUMMARY: "",
+        GITHUB_REPOSITORY_OWNER: "Marcus100",
+        GITHUB_REPOSITORY: "Marcus100/grenmet",
+        GITHUB_SHA: STAGING,
+        STAGING_SHA: STAGING,
+        SOURCE: DEV,
+        TREE,
+        CHECKS: CHECKS.map(({ name }) => `${name}\tsuccess\t${APP_ID}`).join(
+          "\n"
+        ),
+        DEPLOY_IMAGE_DIGESTS: digests,
+        REUSE_DIGESTS: digests,
+        ...env,
+        PATH: `${dir}${delimiter}${process.env.PATH}`,
+      },
+    });
+  const assertTagged = (...tags) => {
+    for (const [repo, value] of expected)
+      for (const tag of tags)
+        assert.equal(
+          readFileSync(join(dir, slug(`${repo}:${tag}`)), "utf8"),
+          value
+        );
+  };
+  return { run, assertTagged };
+}
 
-const NAMES_IMAGE = /Retagging ghcr\.io\/o\/r3@sha256:3+ failed/u;
+for (const { args, tagged, writes, env } of [
+  {
+    args: ["promote", "staging"],
+    tagged: `tree-${TREE}`,
+    writes: [`staging-sha-${STAGING}`, "staging"],
+  },
+  {
+    args: ["verified"],
+    tagged: `staging-sha-${STAGING}`,
+    writes: [`${VERIFIED_PREFIX}${TREE}`],
+  },
+  { args: ["verified-legacy"], writes: [`${LEGACY_PREFIX}${TREE}`] },
+  { args: ["reuse"], writes: [`tree-${TREE}`] },
+  {
+    args: ["publish-release"],
+    writes: ["latest", "v9.9.9"],
+    env: { RELEASE_TAG: "v9.9.9" },
+  },
+])
+  test(`the ${args.join(" ")} command has written every tag when it ends`, () => {
+    const { run, assertTagged } = command(args, { env, tagged });
+    run();
+    assertTagged(...writes);
+  });
 
-test("publishing a release fails and names the image when one retag fails", () => {
-  const { run } = release(
-    jobs(7),
-    `case "$*" in *create*r3*) echo "registry said no" >&2; exit 1;; esac\n${STORE}`
-  );
+const NAMES_IMAGE = /Retagging ghcr\.io\/o\/r3@sha256:4+ failed \(exit 1\)/u;
+
+test("a command fails and names the image when one retag fails", () => {
+  const { run } = command(["publish-release"], {
+    images: jobs(7),
+    env: { RELEASE_TAG: "v9.9.9", REFUSE: "/r3:" },
+  });
   assert.throws(run, ({ status, stderr }) => {
     assert.equal(status, 1);
     assert.match(stderr, NAMES_IMAGE);

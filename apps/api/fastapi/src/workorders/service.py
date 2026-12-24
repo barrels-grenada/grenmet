@@ -709,6 +709,27 @@ async def assign(
     return order
 
 
+async def take(
+    session: AsyncSession,
+    org: str,
+    order_id: str,
+    user_id: uuid.UUID,
+    body: schemas.WorkOrderVersion,
+) -> WorkOrder:
+    """Give an open order to oneself. Work that somebody has is only given over by
+    ``assign``."""
+    order = await _locked(session, org, order_id, body.version)
+    if order.status != WorkOrderStatus.OPEN.value:
+        raise WorkOrderConflictError("Only an open work order can be taken")
+    return await assign(
+        session,
+        org,
+        order_id,
+        user_id,
+        schemas.WorkOrderAssignment(version=body.version, assigned_to=user_id),
+    )
+
+
 async def _add_checks(
     session: AsyncSession, order: WorkOrder, body: schemas.WorkOrderEdit
 ) -> None:

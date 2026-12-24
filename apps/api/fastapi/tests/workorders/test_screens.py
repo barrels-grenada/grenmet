@@ -14,6 +14,7 @@ from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
+from src.auth.models import User
 from src.database import async_session_factory
 from src.domain_manifest import Domain, EventConsumer, EventDef
 from src.integration_events import EventCatalogue
@@ -179,6 +180,41 @@ async def test_me_names_the_keys_held(
     stranger = await world(db_async, async_client)
     res = await async_client.get(url, headers=headers_for(stranger.owner, w.org))
     assert res.status_code == 404
+
+
+async def test_an_officer_takes_an_open_order(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await world(db_async, async_client)
+    order = await create(async_client, w, "orders", **ORDER)
+    url = f"{API}/orders/{order['id']}"
+    officer = w.headers(w.officer)
+
+    async def take(user: User, version: int = 1, **headers: str) -> httpx.Response:
+        return await post(
+            async_client,
+            f"{url}/take",
+            headers=w.headers(user) | headers,
+            json={"version": version},
+        )
+
+    assert (await take(w.reporter)).status_code == 403
+    press = {"Idempotency-Key": "one press"}
+    taken = await _ok(await take(w.officer, **press))
+    assert (taken["status"], taken["version"]) == ("assigned", 2)
+    assert taken["assigned_to"] == str(w.officer.id)
+    step = taken["history"][-1]
+    assert (step["what"], step["by"]) == ("assigned", str(w.officer.id))
+    # The same press again is no second try; somebody else comes too late.
+    assert await _ok(await take(w.officer, **press)) == taken
+    assert (await take(w.manager)).status_code == 409
+    late = await take(w.manager, version=2)
+    assert late.status_code == 409
+    assert "open" in late.json()["detail"]
+    started = await post(
+        async_client, f"{url}/start", headers=officer, json={"version": 2}
+    )
+    assert (await _ok(started))["status"] == "in_progress"
 
 
 # --- W2, W4, W11: ticks, history, the phone's time -----------------------------------------

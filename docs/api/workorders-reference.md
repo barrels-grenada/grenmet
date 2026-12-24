@@ -20,7 +20,7 @@ organisation key. There are no API key scopes or default grants.
 | Bundle | Access |
 | --- | --- |
 | `workorders-reporter` | Report a need and receive the new order |
-| `workorders-officer` | Also read orders, assets, templates and schedules, start, pause and complete work, tick checks and append comments, time, parts and photos |
+| `workorders-officer` | Also read orders, assets, templates and schedules, take an open order, start, pause and complete work, tick checks and append comments, time, parts and photos |
 | `workorders-manager` | Also assign, edit, cancel, close, send back and reopen orders, hide a line, maintain assets, create templates and manage schedules |
 
 ## Orders
@@ -67,6 +67,7 @@ repeated report gets its first answer. The same key with other content is a 409.
 | Operation relative to the order | From | To |
 | --- | --- | --- |
 | PATCH the order with either `assigned_to` (active member user id) or `team` | open | assigned |
+| POST `/take`, by a person with the start key, who then has it | open | assigned |
 | The same PATCH, to change who has it | assigned, in_progress, waiting | unchanged |
 | POST `/start` | assigned, waiting | in_progress |
 | POST `/pause` with `reason` and optional `waiting_until` (a day) | in_progress | waiting |

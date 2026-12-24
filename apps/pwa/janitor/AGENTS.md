@@ -62,7 +62,8 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
     refused, purged at app start; Me warns before sign-out deletes waiting work. **Coupling (#3590):** the API sweeps
     unattached photos older than 24 h; never raise the 12 h without the sweep age. One tab per person.
   - **Another person signed in** in a second window (`replaced-screen.tsx`, `onReplaced`): the first person's screens close at
-    the next renewal. "Go on" as the new person deletes the first one's waiting work, and says how much; signing them out keeps it.
+    the next renewal. "Go on" as the new person deletes the first one's waiting work, and says how much; signing them out keeps it and deletes theirs, and says how much that is. Sign-out and
+    session end wipe only the person who leaves (`clearWorkOf`), because every window on the phone hears of it. Photos too.
   - **Clock in:** per shift, online only, from 15 minutes before the start to 30 after the end; the key stays in memory
     until answered; a 200 duplicate or 409 reads "You are clocked in".
   - **Photos** (#2893): `GET /me/photo-upload` on each refresh; not `ready` hides every photo control.
@@ -93,7 +94,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   (`pwa-kit.punches.<user id>`, no token; they survive closing the app, #3822). Nothing else in
   `localStorage`, IndexedDB, a service-worker cache or a URL
   (`src/components/janitor-app.test.tsx` proves it). The work queue
-  survives closing the app; it is wiped on sign-out, session end, and (everyone else's keys)
+  survives closing the app; a person's own key is wiped on their sign-out and session end, everyone else's
   when a person signs in. Waiting photo bytes live in IndexedDB database `janitor-photos`
   (`src/lib/photo-store.ts`), never in sessionStorage or localStorage (the `photo` job holds only the
   blob's id): at most 15 photos and 30 MB on the phone (the screen says "Photo storage on this phone

@@ -341,18 +341,36 @@ export interface NextArea {
  * Where to go now, on a shift that is on: a done area whose next round is due
  * already, or the first one not scanned yet, whichever is due first. With every
  * area scanned, the next round to come. "Done" that still waits to send is not
- * judged: the server has not worked out its next round.
+ * judged: the server has not worked out its next round. Where two shifts that are
+ * on hold one area, only the shift that a scan made now counts for may send the
+ * cleaner there: work on the other one can no longer be met.
  */
 export function nextArea(day: Day, now: Date): NextArea | null {
-  const on = day.shifts.filter((item) => item.on);
-  const todo = on.flatMap(({ shift, todo: areas }) =>
-    areas.map((area) => ({ again: false, area, shiftId: shift.id }))
-  );
-  const rounds = on.flatMap(({ done, shift }) =>
-    done
-      .filter((item) => item.completedAt && item.area.dueAt)
-      .map(({ area }) => ({ again: true, area, shiftId: shift.id }))
-  );
+  const on = day.shifts
+    .filter((item) => item.on)
+    .sort((a, b) => byNearness(a.shift, b.shift, now));
+  const shiftOf = new Map<number, string>();
+  for (const { shift } of on) {
+    for (const area of shift.areas) {
+      if (!shiftOf.has(area.id)) {
+        shiftOf.set(area.id, shift.id);
+      }
+    }
+  }
+  const takesScan = ({ area, shiftId }: NextArea) =>
+    shiftOf.get(area.id) === shiftId;
+  const todo = on
+    .flatMap(({ shift, todo: areas }) =>
+      areas.map((area) => ({ again: false, area, shiftId: shift.id }))
+    )
+    .filter(takesScan);
+  const rounds = on
+    .flatMap(({ done, shift }) =>
+      done
+        .filter((item) => item.completedAt && item.area.dueAt)
+        .map(({ area }) => ({ again: true, area, shiftId: shift.id }))
+    )
+    .filter(takesScan);
   const dueNow = rounds.filter(({ area }) => dueTime(area) <= now.getTime());
   const choice = todo.length > 0 ? [...dueNow, ...todo] : rounds;
   return choice.sort((a, b) => byDueTime(a.area, b.area))[0] ?? null;

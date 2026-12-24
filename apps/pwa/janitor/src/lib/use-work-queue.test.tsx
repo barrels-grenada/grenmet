@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 describe("useWorkQueue", () => {
-  it("wipes every waiting job when the session ends", async () => {
+  it("wipes the person's waiting jobs when their session ends, and nobody else's", async () => {
     const active = session();
     routeFetch({
       "POST /api/v1/auth/sessions/refresh": () => json(401, { detail: "no" }),
@@ -56,8 +56,11 @@ describe("useWorkQueue", () => {
     );
     renderHook(() => useWorkQueue(active, ME));
     expect(window.localStorage.getItem(`janitor.work.${ME}`)).not.toBeNull();
+    // Kept by another window, after this person had signed in.
+    window.localStorage.setItem(`janitor.work.${OTHER}`, "[]");
     await expect(active.refresh(null)).rejects.toThrow();
     expect(window.localStorage.getItem(`janitor.work.${ME}`)).toBeNull();
+    expect(window.localStorage.getItem(`janitor.work.${OTHER}`)).not.toBeNull();
   });
 
   it("wipes another person's waiting work when someone else signs in", () => {

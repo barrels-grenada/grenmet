@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,6 +34,7 @@ const RE_ASK_YOUR_SUPERVISOR = /Ask your supervisor/u;
 const RE_NOT_CONNECTED = /not connected to its service/u;
 const RE_SECOND_SIGNED_IN = /Second Cleaner signed in on this phone/u;
 const RE_WAITING_OF_FIRST = /1 waiting to send for Test Cleaner/u;
+const RE_WAITING_OF_SECOND = /Signing Second Cleaner out deletes it/u;
 const RE_SESSION_ENDED = /session has ended/u;
 
 /** A sign-in attempt waiting for its return, as startSignIn leaves it. */
@@ -390,10 +393,11 @@ describe("Janitor Me", () => {
   describe("when a renewal answers for somebody else", () => {
     const first = loginBody({ accessExpiresInMs: 1000, sessionToken: "s-2" });
     const second = loginBody({ sessionToken: "s-4" });
+    const SECOND_ID = "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
     const KEPT = `janitor.work.${first.user.id}`;
 
     /** The first person's window, with one scan waiting and a label just opened. */
-    function open() {
+    function open(beforeSecond: () => void = () => undefined) {
       window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
       const storedAt = new Date().toISOString();
       const job = {
@@ -409,12 +413,18 @@ describe("Janitor Me", () => {
       const user = {
         ...second.user,
         full_name: "Second Cleaner",
-        id: "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+        id: SECOND_ID,
       };
-      const logins = [first, { ...second, user }];
+      // The third answer is for a second window.
+      const logins = [first, { ...second, user }, { ...second, user }];
       const spy = routeFetch({
         [LOGOUT]: () => new Response(null, { status: 204 }),
-        [REFRESH]: () => json(200, logins.shift()),
+        [REFRESH]: () => {
+          if (logins.length === 2) {
+            beforeSecond();
+          }
+          return json(200, logins.shift());
+        },
       });
       const navigate = vi.fn();
       render(<JanitorApp navigate={navigate} />);
@@ -436,14 +446,50 @@ describe("Janitor Me", () => {
       expect(window.localStorage.getItem(KEPT)).toBeNull();
     });
 
-    it("keeps the first person's work when the other one is signed out", async () => {
-      const { navigate, spy } = open();
+    it("keeps the first person's work while the other one's own window hears of the sign-out", async () => {
+      const { navigate } = open();
+      const signOut = await screen.findByRole("button", {
+        name: "Sign Second Cleaner out",
+      });
+      const kept = window.localStorage.getItem(KEPT) ?? "";
+      const other = render(<JanitorApp navigate={vi.fn()} />);
+      const theirs = within(other.container);
+      expect(
+        await theirs.findByRole("heading", { name: "Today" })
+      ).toBeInTheDocument();
+      // Made in the first window after the second person had come in.
+      window.localStorage.setItem(KEPT, kept);
+      fireEvent.click(signOut);
+      await waitFor(() => expect(navigate).toHaveBeenCalled());
+      // jsdom has one window; a browser tells the others of the removed token.
+      act(() => {
+        window.dispatchEvent(
+          new StorageEvent("storage", { key: SESSION_STORAGE_KEY })
+        );
+      });
+      expect(
+        await theirs.findByRole("heading", { name: "Sign in to Janitor" })
+      ).toBeInTheDocument();
+      expect(window.localStorage.getItem(KEPT)).toBe(kept);
+    });
+
+    it("says what signing the other one out deletes, and deletes only that", async () => {
+      const theirs = `janitor.work.${SECOND_ID}`;
+      const { navigate, spy } = open(() => {
+        const [job] = JSON.parse(window.localStorage.getItem(KEPT) ?? "[]");
+        window.localStorage.setItem(
+          theirs,
+          JSON.stringify([{ ...job, ownerId: SECOND_ID }])
+        );
+      });
+      expect(await screen.findByText(RE_WAITING_OF_SECOND)).toBeInTheDocument();
       fireEvent.click(
         await screen.findByRole("button", { name: "Sign Second Cleaner out" })
       );
       await waitFor(() => expect(navigate).toHaveBeenCalled());
       expect(countCalls(spy, LOGOUT)).toBe(1);
       expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+      expect(window.localStorage.getItem(theirs)).toBeNull();
       expect(window.localStorage.getItem(KEPT)).toContain("v1.a7.sig");
     });
   });

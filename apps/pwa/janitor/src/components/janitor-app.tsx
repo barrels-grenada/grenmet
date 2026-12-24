@@ -31,7 +31,7 @@ import {
 } from "@/lib/session";
 import { usePunchOutbox } from "@/lib/use-punch-outbox";
 import { useWorkQueue } from "@/lib/use-work-queue";
-import { clearQueuedWork } from "@/lib/work-queue";
+import { clearWorkOf } from "@/lib/work-queue";
 
 type Tab = "today" | "reports" | "me";
 
@@ -242,11 +242,11 @@ export function JanitorApp({
     );
   }
 
-  /** `keepWorkOf`: someone whose waiting work stays, because it is not them who leaves. */
-  async function signOut(keepWorkOf?: string) {
+  /** Signs `leaving` out and deletes what they still had to send, nobody else's. */
+  async function signOut(leaving: Person) {
     setSigningOut(true);
     workQueue?.clear();
-    clearQueuedWork(undefined, keepWorkOf);
+    clearWorkOf(leaving.id);
     dropPendingLabel();
     if (session) {
       await session.signOut();
@@ -336,7 +336,7 @@ export function JanitorApp({
             onGoOn={() =>
               setScreen({ name: "signed-in", person: screen.person })
             }
-            onSignOut={() => void signOut(screen.before.id)}
+            onSignOut={() => void signOut(screen.person)}
             person={screen.person}
           />
         ) : null}
@@ -353,7 +353,7 @@ export function JanitorApp({
         {screen.name === "signed-in" && session && outbox && tab === "me" ? (
           <MeTab
             busy={signingOut}
-            onSignOut={() => void signOut()}
+            onSignOut={() => void signOut(screen.person)}
             outbox={outbox}
             person={screen.person}
             session={session}

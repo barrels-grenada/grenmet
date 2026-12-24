@@ -164,14 +164,13 @@ export function workStore(ownerId: string, storage = localStorageOrNull()) {
   );
 }
 
-async function wipePhotos(photos: PhotoStore, keepOwner?: string) {
+async function wipePhotos(
+  photos: PhotoStore,
+  goes: (ownerId: string) => boolean
+) {
   try {
-    if (keepOwner === undefined) {
-      await photos.clear();
-      return;
-    }
     for (const photo of await photos.all()) {
-      if (photo.ownerId !== keepOwner) {
+      if (goes(photo.ownerId)) {
         await photos.remove(photo.id);
       }
     }
@@ -180,18 +179,13 @@ async function wipePhotos(photos: PhotoStore, keepOwner?: string) {
   }
 }
 
-/**
- * Wipes queued jobs on this phone: all of them on sign-out and session end, or
- * everyone's but `keepOwner` when a person signs in (a different person's
- * waiting work is never left behind).
- */
-export function clearQueuedWork(
-  storage = localStorageOrNull(),
-  keepOwner?: string,
-  photos: PhotoStore = indexedDbPhotos
+/** Wipes the waiting jobs and photos of everyone for whom `goes` answers true. */
+function wipeWork(
+  goes: (ownerId: string) => boolean,
+  storage: Storage | null,
+  photos: PhotoStore
 ): void {
-  // Waiting photos go with the jobs (all of them, or everyone's but the keeper's).
-  void wipePhotos(photos, keepOwner);
+  void wipePhotos(photos, goes);
   if (!storage) {
     return;
   }
@@ -201,7 +195,7 @@ export function clearQueuedWork(
       const key = storage.key(i);
       if (
         key?.startsWith(STORAGE_PREFIX) &&
-        key !== `${STORAGE_PREFIX}${keepOwner}`
+        goes(key.slice(STORAGE_PREFIX.length))
       ) {
         keys.push(key);
       }
@@ -212,6 +206,27 @@ export function clearQueuedWork(
   } catch {
     // A phone that refuses storage has nothing stored to wipe.
   }
+}
+
+/**
+ * Wipes one person's waiting work, when they sign out or their session ends. Never
+ * anybody else's: every window of the app on this phone hears of the end.
+ */
+export function clearWorkOf(
+  ownerId: string,
+  storage = localStorageOrNull(),
+  photos: PhotoStore = indexedDbPhotos
+): void {
+  wipeWork((owner) => owner === ownerId, storage, photos);
+}
+
+/** Wipes everyone's waiting work but `ownerId`'s, when that person starts to work here. */
+export function clearOthersWork(
+  ownerId: string,
+  storage = localStorageOrNull(),
+  photos: PhotoStore = indexedDbPhotos
+): void {
+  wipeWork((owner) => owner !== ownerId, storage, photos);
 }
 
 /** A phone that says it is online but gets no answer tries again by itself. */

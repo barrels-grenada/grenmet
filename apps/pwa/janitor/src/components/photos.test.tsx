@@ -12,7 +12,12 @@ import { CleanerWork } from "@/components/cleaner-work";
 import { MAX_WAITING_PHOTOS, memoryPhotos } from "@/lib/photo-store";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import type { WorkPayload } from "@/lib/work-queue";
-import { clearQueuedWork, workSender, workStore } from "@/lib/work-queue";
+import {
+  clearOthersWork,
+  clearWorkOf,
+  workSender,
+  workStore,
+} from "@/lib/work-queue";
 import type { Handler } from "@/test/janitor-fetch";
 import {
   countCalls,
@@ -371,7 +376,7 @@ describe("photo proof", () => {
     expect(queue.list()).toEqual([]);
   });
 
-  it("deletes every waiting photo with the queue on sign-out", async () => {
+  it("deletes a person's waiting photos with their queue, and only theirs", async () => {
     const photos = memoryPhotos();
     await photos.put({
       blob: new Blob(["x"]),
@@ -385,12 +390,12 @@ describe("photo proof", () => {
       ownerId: "someone-else",
       storedAt: "2026-12-10T10:00:00Z",
     });
-    clearQueuedWork(undefined, OWNER, photos);
-    await waitFor(async () =>
-      expect((await photos.all()).map((p) => p.id)).toEqual(["a"])
-    );
-    clearQueuedWork(undefined, undefined, photos);
-    await waitFor(async () => expect(await photos.all()).toEqual([]));
+    const left = async () => (await photos.all()).map((photo) => photo.id);
+    clearWorkOf("nobody", undefined, photos);
+    clearWorkOf(OWNER, undefined, photos);
+    await waitFor(async () => expect(await left()).toEqual(["b"]));
+    clearOthersWork(OWNER, undefined, photos);
+    await waitFor(async () => expect(await left()).toEqual([]));
   });
 });
 

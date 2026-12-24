@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { SECONDARY_BUTTON } from "@/components/buttons";
 import { meSource } from "@/lib/me-source";
 import type { JanitorSession, Person } from "@/lib/session";
-import { clearQueuedPunches } from "@/lib/use-punch-outbox";
+import { clearPunchesOf } from "@/lib/use-punch-outbox";
 
 interface MeTabProps {
   readonly busy: boolean;
@@ -35,7 +35,7 @@ export function MeTab({
 
   function signOut() {
     outbox.clear();
-    clearQueuedPunches();
+    clearPunchesOf(person.id);
     onSignOut();
   }
 

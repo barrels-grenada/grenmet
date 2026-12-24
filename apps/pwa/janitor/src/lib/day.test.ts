@@ -1,7 +1,13 @@
 import type { CleanerShift, CleanerVisit } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
 import type { TodayData } from "@/lib/cleaner-api";
-import { areaOfLabel, dayOf, relevantDay, withVisit } from "@/lib/day";
+import {
+  areaOfLabel,
+  dayOf,
+  nextArea,
+  relevantDay,
+  withVisit,
+} from "@/lib/day";
 import type { WorkJobOf } from "@/lib/work-queue";
 
 const LABEL = "v1.a7.sig";
@@ -90,6 +96,42 @@ describe("the shift a scan belongs to", () => {
       morning,
       midnight,
     ]);
+  });
+});
+
+describe("nextArea where two shifts follow each other in one area", () => {
+  const dueAt = (clock: string) => at(clock).toISOString();
+  const early = {
+    ...shift("early", "2026-12-10", "06:00", "14:00"),
+    areas: [{ ...area, dueAt: dueAt("13:00") }],
+  };
+  const lateArea = { ...area, dueAt: dueAt("16:00") };
+  const late = {
+    ...shift("late", "2026-12-10", "14:00", "22:00"),
+    areas: [lateArea],
+  };
+  const both: TodayData = { shifts: [early, late], visits: [] };
+
+  it("recommends the shift that a scan made now counts for", () => {
+    const next = (now: Date) => nextArea(dayOf(both, [], now), now)?.shiftId;
+    expect(next(at("13:50"))).toBe("early");
+    expect(next(at("14:10"))).toBe("late");
+  });
+
+  it("stops recommending it once it is done there", () => {
+    const now = at("14:10");
+    const done: TodayData = {
+      shifts: [early, { ...late, areas: [{ ...area, dueAt: null }] }],
+      visits: [
+        {
+          ...visit,
+          completedAt: dueAt("14:08"),
+          shiftAssignmentId: "late",
+          startedAt: dueAt("14:05"),
+        },
+      ],
+    };
+    expect(nextArea(dayOf(done, [], now), now)).toBeNull();
   });
 });
 

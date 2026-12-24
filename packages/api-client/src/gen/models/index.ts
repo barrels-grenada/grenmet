@@ -636,6 +636,8 @@ export { deductionKind } from "./DeductionKind.js";
 export type { DeductionLinePublic } from "./DeductionLinePublic.js";
 export type { DeductionTypeCreate } from "./DeductionTypeCreate.js";
 export type { DeductionTypePublic } from "./DeductionTypePublic.js";
+export type { DeletedAccountsPublic } from "./DeletedAccountsPublic.js";
+export type { DeletedAccountsRequest } from "./DeletedAccountsRequest.js";
 export type { DeliveryAdmin } from "./DeliveryAdmin.js";
 export type { DeliveryAdminList } from "./DeliveryAdminList.js";
 export type { DeliveryAdminPropertiesStatusEnum } from "./DeliveryAdminPropertiesStatusEnum.js";

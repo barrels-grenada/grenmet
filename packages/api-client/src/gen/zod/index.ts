@@ -702,6 +702,19 @@ export {
   authBrowserSessionStatus422Schema,
 } from "./authBrowserSessionSchema.js";
 export {
+  authCheckDeletedAccountsBodySchema,
+  authCheckDeletedAccountsErrorSchema,
+  authCheckDeletedAccountsPathAppSchema,
+  authCheckDeletedAccountsPathSchema,
+  authCheckDeletedAccountsResponseSchema,
+  authCheckDeletedAccountsStatus200Schema,
+  authCheckDeletedAccountsStatus401Schema,
+  authCheckDeletedAccountsStatus403Schema,
+  authCheckDeletedAccountsStatus404Schema,
+  authCheckDeletedAccountsStatus422Schema,
+  authCheckDeletedAccountsStatus429Schema,
+} from "./authCheckDeletedAccountsSchema.js";
+export {
   authChooseMyUsernameBodySchema,
   authChooseMyUsernameErrorSchema,
   authChooseMyUsernameResponseSchema,
@@ -5561,6 +5574,8 @@ export { deductionKindSchema } from "./deductionKindSchema.js";
 export { deductionLinePublicSchema } from "./deductionLinePublicSchema.js";
 export { deductionTypeCreateSchema } from "./deductionTypeCreateSchema.js";
 export { deductionTypePublicSchema } from "./deductionTypePublicSchema.js";
+export { deletedAccountsPublicSchema } from "./deletedAccountsPublicSchema.js";
+export { deletedAccountsRequestSchema } from "./deletedAccountsRequestSchema.js";
 export { deliveryAdminListSchema } from "./deliveryAdminListSchema.js";
 export { deliveryAdminPropertiesStatusEnumSchema } from "./deliveryAdminPropertiesStatusEnumSchema.js";
 export { deliveryAdminSchema } from "./deliveryAdminSchema.js";

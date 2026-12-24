@@ -142,6 +142,21 @@ HR_RECEIVERS = events.Audience(
     employees=True, permissions=("workflow.instance.action",)
 )
 RETURNED_VARIABLES = (*REQUEST_VARIABLES, "reason")
+# The events that can name who made the request, in our words or in an organisation's own
+# (``variables``). Roles that an organisation adds get them too. The words of these notices
+# go when that person deletes the account (``account_deletion.py``).
+NAME_THE_REQUESTER = (
+    "workflow.step_awaiting",
+    "workflow.approved",
+    "workflow.rejected",
+    "workflow.returned",
+    "workflow.cancelled",
+    "workflow.final_approved_hr",
+    "workflow.step_overdue",
+    "workflow.step_escalated",
+    "exchange.requested",
+    "leave.acting_appointment",
+)
 
 
 # A person hears of changes to one roster period at most this often.

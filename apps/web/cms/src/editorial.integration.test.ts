@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { deletedAccountsRequestSchema } from "@barrelsgd/api-client";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { sql } from "@payloadcms/db-postgres/drizzle";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
@@ -17,6 +18,7 @@ import { Users } from "./collections/users";
 import { testDatabaseUrl } from "./env";
 import { CardPictures } from "./globals/card-pictures";
 import { Homepage } from "./globals/homepage";
+import { forgetDeletedAccounts } from "./lib/deleted-accounts";
 import { readFastApiIdentity } from "./lib/fastapi-identity";
 import { grenadaToday } from "./lib/grenada-day";
 import { findNewsletterItems } from "./lib/newsletter-feed";
@@ -198,6 +200,74 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         })
       ).user
     ).toBeNull();
+  });
+  it("clears its copy of a deleted account and keeps what the person wrote", async () => {
+    const leaver = await payload.create({
+      draft: true,
+      collection: "users",
+      data: {
+        email: "leaver@example.test",
+        username: "leaver",
+        fastapiUserId: randomUUID(),
+        role: "editor",
+        permissionKeys: ["cms.article.create"],
+      },
+    });
+    const written = await payload.create({
+      draft: true,
+      collection: "desk-updates",
+      overrideAccess: false,
+      user: { ...leaver, shownName: "Asha Example" },
+      data: {
+        title: "Rain gauges",
+        summary: "How we read them.",
+        status: "draft",
+        body: body("Every morning"),
+      },
+    });
+    vi.stubEnv(
+      "CMS_SSO_CLIENT_SECRET",
+      "integration-test-only-client-secret-32"
+    );
+    vi.stubGlobal("fetch", async (input: Request | string, init?: object) => {
+      // As the API: it refuses a request that is not of its form.
+      deletedAccountsRequestSchema.parse(await new Request(input, init).json());
+      return Response.json({ deleted: [leaver.fastapiUserId] });
+    });
+    try {
+      expect(await forgetDeletedAccounts(payload)).toBe(1);
+      // Cleared once: the next look has nothing to do.
+      expect(await forgetDeletedAccounts(payload)).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const { docs } = await payload.find({
+      collection: "users",
+      pagination: false,
+    });
+    expect(JSON.stringify(docs)).not.toContain("leaver");
+    expect(docs.find(({ id }) => id === leaver.id)).toMatchObject({
+      email: `${leaver.id}@deleted.invalid`,
+      fastapiUserId: leaver.fastapiUserId,
+      permissionKeys: [],
+      role: "author",
+      username: "Deleted account",
+    });
+    expect(docs.find(({ id }) => id === author.id)).toMatchObject({
+      email: "author@example.test",
+      username: "author",
+    });
+    expect(
+      await payload.findByID({
+        collection: "desk-updates",
+        draft: true,
+        id: written.id,
+      })
+    ).toMatchObject({
+      author: { id: leaver.id, username: "Deleted account" },
+      authorName: "Asha Example",
+      title: "Rain gauges",
+    });
   });
   it("keeps designated editorial roles for mirrored staff", () => {
     expect(editor.role).toBe("editor");

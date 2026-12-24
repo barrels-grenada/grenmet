@@ -109,7 +109,7 @@ async def test_the_largest_snapshot_can_be_previewed_and_published(
         PRODUCTS, headers=headers, json=product.model_dump(mode="json")
     )
     assert saved.status_code == 200, saved.text
-    stored = saved.json()["draft"]["values"]["advisories"]
+    stored = saved.json()["values"]["advisories"]
     assert len(stored) <= LIMIT
     data = json.loads(stored)
     in_force = [i for i in data["items"] if not advisory_snapshot.is_all_clear(i)]

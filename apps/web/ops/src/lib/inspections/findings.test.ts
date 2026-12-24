@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const asked = vi.hoisted(() => vi.fn());
+const order = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
@@ -8,6 +9,9 @@ vi.mock("@/lib/api", async () => {
     baseURL: "https://api.test",
     transport: ({ url }) => {
       const { pathname, searchParams } = new URL(url);
+      if (pathname.endsWith("/work-order")) {
+        return Promise.resolve(order(pathname));
+      }
       if (pathname.endsWith("/findings")) {
         asked(Object.fromEntries(searchParams));
         return Promise.resolve(Response.json({ count: 0 }));
@@ -36,7 +40,16 @@ vi.mock("@/lib/actions", async () => {
 });
 
 import { createFetch } from "@barrelsgd/api-client";
-import { loadFindings } from "@/lib/inspections/findings";
+import { OpsApiError } from "@/lib/api";
+import {
+  askForWork,
+  findingOrderSchema,
+  loadFindings,
+  ORDER_CONFLICT,
+} from "@/lib/inspections/findings";
+import { inspectionFormPage } from "@/lib/inspections/pages";
+
+const ORDER_ADDRESS = /\/findings\/fnd_1\/work-order$/u;
 
 beforeEach(() => asked.mockReset());
 
@@ -49,7 +62,11 @@ describe("asking for the open findings", () => {
     await expect(
       loadFindings("tok", "gaa", { page: 3, place })
     ).resolves.toMatchObject({
-      data: { count: 0, reads: { orders: false, persons: false } },
+      data: {
+        count: 0,
+        may: { order: false },
+        reads: { orders: false, persons: false },
+      },
       kind: "ok",
     });
     expect(asked).toHaveBeenCalledWith({
@@ -58,5 +75,41 @@ describe("asking for the open findings", () => {
       size: "50",
       ...query,
     });
+  });
+});
+
+describe("asking for the work order of a finding", () => {
+  const shown = findingOrderSchema.parse({ page: "2", place: "at:Gate 4" });
+  const ask = () => askForWork("tok", "gaa", "fnd_1", shown);
+
+  it("comes back to the part of the list that was shown", async () => {
+    order.mockReturnValue(Response.json({ status: "work_ordered" }));
+    await expect(ask()).resolves.toMatchObject({
+      kind: "ok",
+      to: "/gaa/inspections/findings?page=2&place=at%3AGate+4",
+    });
+    expect(order).toHaveBeenCalledWith(expect.stringMatching(ORDER_ADDRESS));
+    // Hidden fields that were tampered with lead to the start of the list.
+    expect(findingOrderSchema.parse({ page: "x" })).toEqual({
+      page: 1,
+      place: "",
+    });
+  });
+
+  it("says it when no order was made", async () => {
+    const refused = { kind: "conflict", message: ORDER_CONFLICT };
+    // Work orders are off: FastAPI answers 200 and the finding stays open.
+    order.mockReturnValue(Response.json({ status: "open" }));
+    await expect(ask()).resolves.toEqual(refused);
+    order.mockImplementation(() => {
+      throw new OpsApiError(409, "A solved finding cannot move");
+    });
+    await expect(ask()).resolves.toEqual(refused);
+  });
+
+  it("is known by its form", () => {
+    expect(inspectionFormPage("gaa", "inspections/findings/fnd_1/order")).toBe(
+      "/gaa/inspections/findings"
+    );
   });
 });

@@ -208,8 +208,10 @@ it waits for text that is not saved yet.
      serious, who has it, how many days it is open and the day to solve it by. The place
      filter is a plain form, so the address can be kept; its choices are the places that
      have an open finding. FastAPI leaves out what the person may not read, and names who
-     has the work order only to somebody who may read work orders. The page changes
-     nothing. The link on Inspections shows for a person who may read findings.
+     has the work order only to somebody who may read work orders. A person who
+     may ask for a work order gets a button on each finding that has none; asking twice
+     makes one order. News of an order travels through the outbox, which runs every 30
+     seconds, so the page says that it shows about a minute later. The link on Inspections shows for a person who may read findings.
 
 12. **Work orders (`/<org>/work`, `.../<id>`):** in the menu only for a person who may
    read them. The list opens with "Yours" and "Nobody has these yet", late ones first;

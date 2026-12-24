@@ -1,6 +1,7 @@
 import type { FindingPage, FindingPublic } from "@barrelsgd/api-client";
 import { TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
+import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import type { PlaceAsked } from "@/lib/inspections/finding-words";
 import {
@@ -10,7 +11,11 @@ import {
   placeValue,
   whoHasIt,
 } from "@/lib/inspections/finding-words";
-import { FINDINGS_ON_PAGE, loadFindings } from "@/lib/inspections/findings";
+import {
+  FINDINGS_ON_PAGE,
+  loadFindings,
+  ORDER_CONFLICT,
+} from "@/lib/inspections/findings";
 import { SEVERITY_WORDS } from "@/lib/inspections/words";
 import { shortDay, when } from "@/lib/report-format";
 import { requireSession } from "@/lib/session";
@@ -146,13 +151,40 @@ function Links({
   );
 }
 
+/** One press asks for the work; FastAPI makes one order however often it is pressed. */
+function AskForWork({
+  finding,
+  org,
+  page,
+  place,
+}: {
+  finding: FindingPublic;
+  org: string;
+  page: number;
+  place: PlaceAsked;
+}) {
+  return (
+    <KeptForm
+      action={`/api/org${org}/inspections/findings/${encodeURIComponent(finding.id)}/order`}
+    >
+      <input name="page" type="hidden" value={page} />
+      <input name="place" type="hidden" value={placeValue(place)} />
+      <button className={BUTTON} type="submit">
+        Ask for a work order <span className="sr-only">{finding.title}</span>
+      </button>
+    </KeptForm>
+  );
+}
+
 function Row({
+  children,
   finding,
   me,
   now,
   orders,
   org,
 }: {
+  children?: React.ReactNode;
   finding: FindingPublic;
   me: string;
   now: number;
@@ -187,7 +219,10 @@ function Row({
             : ""}
         </p>
       </div>
-      <Links finding={finding} orders={orders} org={org} />
+      <div className="space-y-3">
+        <Links finding={finding} orders={orders} org={org} />
+        {children}
+      </div>
     </li>
   );
 }
@@ -249,15 +284,25 @@ export default async function FindingsPage({
       path={path}
       title="open findings"
       what="The findings"
+      words={{ "finding-order": { conflict: ORDER_CONFLICT } }}
     >
-      {({ by_place, by_severity, count, data, reads }) => (
+      {({ by_place, by_severity, count, data, may, reads }) => (
         <>
           <header className="space-y-2">
             <a className={LINK} href={`${home}/inspections`}>
               Inspections
             </a>
             <h1 className="text-2xl font-semibold">Open findings</h1>
-            <p>As of {when(new Date(now).toISOString())}.</p>
+            <p>
+              As of {when(new Date(now).toISOString())}. What happens to a work
+              order shows here about a minute later.
+            </p>
+            <a
+              className={LINK}
+              href={`${base}?${new URLSearchParams({ page: String(page), place: placeValue(place) })}`}
+            >
+              Read the list again
+            </a>
             <Totals counts={by_severity} whole={reads.persons} />
             {reads.persons ? null : (
               <p>
@@ -284,7 +329,16 @@ export default async function FindingsPage({
                 now={now}
                 orders={reads.orders}
                 org={home}
-              />
+              >
+                {may.order && finding.status === "open" ? (
+                  <AskForWork
+                    finding={finding}
+                    org={home}
+                    page={page}
+                    place={place}
+                  />
+                ) : null}
+              </Row>
             ))}
           </ol>
           <Turn base={base} count={count} page={page} place={place} />

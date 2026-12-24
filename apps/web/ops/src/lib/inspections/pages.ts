@@ -21,9 +21,13 @@ const SETUP = new RegExp(
   "u"
 );
 
+/** The write route of one finding; its form is on the list. */
+const FINDING = new RegExp(`^inspections/findings/${ID}/order$`, "u");
+
 /** The page a write route's form is on, or null for another part of the app. */
 export function inspectionFormPage(org: string, route: string): string | null {
   if (route === "inspections") return `/${org}/inspections`;
+  if (FINDING.test(route)) return `/${org}/inspections/findings`;
   const [, checklists, checklist, plans] = SETUP.exec(route) ?? [];
   if (checklists || plans) {
     const at = `/${org}/inspections/${checklists ?? plans}`;
@@ -48,6 +52,7 @@ export const INSPECTION_TYPED = [
 
 /** Form codes for the flash cookie, with what a success reads as. */
 export const INSPECTION_SUBJECT = {
+  "finding-order": "The work order is asked for. It is on its way.",
   "inspection-answer": "The answer is saved.",
   "inspection-correction": "The correction is saved.",
   "inspection-finish": "The inspection is finished.",

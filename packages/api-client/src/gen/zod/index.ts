@@ -18518,6 +18518,7 @@ export {
   transportAddCheckInStatus404Schema,
   transportAddCheckInStatus409Schema,
   transportAddCheckInStatus422Schema,
+  transportAddCheckInStatus429Schema,
   transportAddCheckInStatus503Schema,
 } from "./transportAddCheckInSchema.js";
 export {
@@ -18808,6 +18809,7 @@ export {
   transportSetCheckInOffStatus404Schema,
   transportSetCheckInOffStatus409Schema,
   transportSetCheckInOffStatus422Schema,
+  transportSetCheckInOffStatus429Schema,
   transportSetCheckInOffStatus503Schema,
 } from "./transportSetCheckInOffSchema.js";
 export {
@@ -18844,6 +18846,7 @@ export {
   transportSetSavedStopStatus404Schema,
   transportSetSavedStopStatus409Schema,
   transportSetSavedStopStatus422Schema,
+  transportSetSavedStopStatus429Schema,
   transportSetSavedStopStatus503Schema,
 } from "./transportSetSavedStopSchema.js";
 export { transportShiftSchema } from "./transportShiftSchema.js";

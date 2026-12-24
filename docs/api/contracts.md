@@ -3519,7 +3519,7 @@ the v1 group times are migrated as approximate. Route 6 trips are migrated as
 Publishing also moves runs that already have a driver, a check-in or a
 cancellation, and that are not due yet, to the same bus in the new version. The
 answer is the version plus `lostAssignments`: the drivers whose bus is not in it.
-Cancelled runs move in the same way. Of several buses that leave together, the one with
+Cancelled runs that had not started move in the same way. Of several buses that leave together, the one with
 the same stops is the same bus. When that leaves a doubt, nothing moves: the run is in
 `lostAssignments`, a cancelled one with `cancelled: true` and maybe without a driver.
 A run that one version dropped does not come back with a later one.
@@ -3539,12 +3539,19 @@ A run is one published trip on one service date. Service dates are from
 - `POST /transport/me/run-steps`: a `stop` or `undo` names the stop by `stopSequence` and
   `stopId`, one never without the other (422). When a new timetable has put another stop at
   that place, the answer is 409 and nothing is marked.
+- `correctsKey` (optional, `undo` and `reopen` only, else 422) is the `Idempotency-Key` of
+  the mark that is taken back; a run gives it as `undoStopKey` and `reopenKey`. When
+  another mark stands in its place, nothing changes (`applied: false`).
 - `POST /transport/me/check-in-undos` takes back the check-in of the named trip, or of the
   same bus in a newer timetable (409 when two buses fit). It never deletes two.
 - `pressedAt` (optional, the phone's time) on `POST /transport/me/check-ins` and
   `/check-in-undos` names one check-in. An undo that names an older one leaves a newer
   check-in alone (`removed: false`); a check-in that was taken back answers 409 when it is
   sent again.
+- Check-ins, undos and saved stops share a limit of 5 in 10 seconds per person (429).
+  The Bus app keeps them and sends them again later.
+- `runId` in the answer to a check-in and in `cancelled` of the next-bus answer is the
+  run. It stays the same when a new timetable gives the run another `tripId`.
 - `PUT /transport/me/saved-stop`, check-ins and undos answer 409 when the account was
   deleted meanwhile.
 - `GET /transport/me/stops/{stop_id}/timetable`: all times at a stop; `departs` is when

@@ -151,6 +151,7 @@ function decide(problem: Problem): WorkResult<WorkPayload> {
 /** A check-in the server took, named by the moment it was pressed. */
 export interface ConfirmedCheckIn {
   readonly madeAt: string;
+  readonly runId: number;
   /** Until when the server takes it back. */
   readonly undoUntil: string;
 }
@@ -183,6 +184,7 @@ export function workSender(session: OwnedSession, listener: SentListener) {
         }
         listener.onCheckIn({
           madeAt: payload.madeAt,
+          runId: outcome.value.runId,
           undoUntil: outcome.value.undoUntil,
         });
         return { outcome: "sent" };
@@ -200,6 +202,8 @@ export function workSender(session: OwnedSession, listener: SentListener) {
       const outcome = await sendRunStep(
         caller,
         {
+          // The server leaves a newer mark in the same place alone.
+          correctsKey: mark.corrects,
           deviceTime: mark.madeAt,
           runId: mark.runId,
           step: mark.step,

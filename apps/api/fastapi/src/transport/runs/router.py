@@ -7,7 +7,7 @@ are keyed by what happened, so a replayed mark sends a lost one again.
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import idempotency, integration_events
@@ -16,8 +16,15 @@ from src.auth.models import User
 from src.auth.policy import require_permission
 from src.dependencies import SessionDep
 from src.models import ApiError
-from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
-from src.transport.dependencies import BusUser, TransportSession
+from src.openapi_responses import (
+    AUTHENTICATED,
+    BAD_REQUEST,
+    CONFLICT,
+    NOT_FOUND,
+    RateLimitedBody,
+)
+from src.rate_limit import account_address, limiter
+from src.transport.dependencies import BusUser, RateLimitedBusUser, TransportSession
 from src.transport.models import TransportDirection
 
 from . import events, schemas, service, stops
@@ -32,6 +39,16 @@ UNAVAILABLE: dict[int | str, dict[str, Any]] = {
 }
 READ: dict[int | str, dict[str, Any]] = {**AUTHENTICATED, **UNAVAILABLE}
 WRITE: dict[int | str, dict[str, Any]] = {**READ, **NOT_FOUND, **CONFLICT}
+RIDER_WRITE: dict[int | str, dict[str, Any]] = {
+    **WRITE,
+    429: {"model": RateLimitedBody, "description": "Too many changes; try later"},
+}
+
+#: A rider's check-ins, undos and saved stops, counted together: each waits for the
+#: rider's account with a connection in hand, so one person sends only a few at once.
+limit_rider_writes = limiter.limit(
+    "5/10 seconds", key_func=account_address, scope="transport.rider-writes"
+)
 
 
 # The office checks sit in dependencies, so a caller without the key is refused
@@ -114,7 +131,8 @@ async def _publish(
         "offline is applied once per Idempotency-Key; marks may arrive in any "
         "order, and one the run has passed answers 200 with applied false. undo "
         "takes back the last stop mark and reopen opens an ended run, both only "
-        "for a short time (409 after it)."
+        "for a short time (409 after it). With correctsKey they take back that "
+        "mark only: when another has taken its place, applied is false."
         " Takes the account sign-in or the Bus app's."
     ),
     responses={**WRITE, **BAD_REQUEST},
@@ -179,16 +197,22 @@ async def get_saved_stop(*, user: BusUser, session: TransportSession) -> Any:
     "/me/saved-stop",
     response_model=schemas.SavedStop,
     summary="Save or forget my stop",
-    description="Both values save the stop; both null forget it.",
-    responses=WRITE,
+    description=(
+        "Both values save the stop; both null forget it. Counts with the check-ins "
+        "towards 5 in 10 seconds per person."
+    ),
+    responses=RIDER_WRITE,
 )
+@limit_rider_writes
 async def set_saved_stop(
     *,
-    user: BusUser,
+    request: Request,
+    user: RateLimitedBusUser,
     session: TransportSession,
     main: SessionDep,
     payload: schemas.SavedStopInput,
 ) -> Any:
+    _ = request  # the rate limiter reads it
     view = await stops.set_saved_stop(session, main, user, payload)
     await session.commit()
     return view
@@ -224,17 +248,21 @@ async def list_next_buses(
     description=(
         "Records that the signed-in rider boarded. It reserves no seat. Sending "
         "it again returns the first check-in."
-        " Takes the account sign-in or the Bus app's."
+        " Takes the account sign-in or the Bus app's. At most 5 check-ins, "
+        "undos and saved stops in 10 seconds per person."
     ),
-    responses=WRITE,
+    responses=RIDER_WRITE,
 )
+@limit_rider_writes
 async def add_check_in(
     *,
-    user: BusUser,
+    request: Request,
+    user: RateLimitedBusUser,
     session: TransportSession,
     main: SessionDep,
     payload: schemas.CheckInInput,
 ) -> Any:
+    _ = request  # the rate limiter reads it
     view = await service.add_check_in(session, main, user, payload)
     await session.commit()
     return view
@@ -244,16 +272,22 @@ async def add_check_in(
     "/me/check-in-undos",
     response_model=schemas.CheckInUndoView,
     summary="Take back a check-in",
-    description="The rider's own check-in, for a short time after making it.",
-    responses=WRITE,
+    description=(
+        "The rider's own check-in, for a short time after making it. Counts with "
+        "the check-ins towards 5 in 10 seconds per person."
+    ),
+    responses=RIDER_WRITE,
 )
+@limit_rider_writes
 async def set_check_in_off(
     *,
-    user: BusUser,
+    request: Request,
+    user: RateLimitedBusUser,
     session: TransportSession,
     main: SessionDep,
     payload: schemas.CheckInUndoInput,
 ) -> Any:
+    _ = request  # the rate limiter reads it
     view = await service.set_check_in_off(session, main, user, payload)
     await session.commit()
     return view

@@ -14,7 +14,10 @@ import { transportSetCheckInOff } from "../clients/transportSetCheckInOff.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { CheckInUndoInput } from "../models/CheckInUndoInput.js";
 import type { CheckInUndoView } from "../models/CheckInUndoView.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportSetCheckInOffStatus429 = ApiError | ErrorMessage;
 
 type TransportSetCheckInOffOptions = {
   body: CheckInUndoInput;
@@ -43,6 +46,7 @@ export function transportSetCheckInOffMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | TransportSetCheckInOffStatus429
       | ApiError
     >,
     TransportSetCheckInOffOptions,
@@ -61,7 +65,7 @@ export function transportSetCheckInOffMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/transport/me/check-in-undos`
- * @description The rider's own check-in, for a short time after making it.
+ * @description The rider's own check-in, for a short time after making it. Counts with the check-ins towards 5 in 10 seconds per person.
  * @summary Take back a check-in
  */
 export function useTransportSetCheckInOff<TContext>(
@@ -74,6 +78,7 @@ export function useTransportSetCheckInOff<TContext>(
         | ApiError
         | ApiError
         | ValidationErrorResponse
+        | TransportSetCheckInOffStatus429
         | ApiError
       >,
       TransportSetCheckInOffOptions,
@@ -108,6 +113,7 @@ export function useTransportSetCheckInOff<TContext>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | TransportSetCheckInOffStatus429
       | ApiError
     >,
     TransportSetCheckInOffOptions,
@@ -122,6 +128,7 @@ export function useTransportSetCheckInOff<TContext>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | TransportSetCheckInOffStatus429
       | ApiError
     >,
     TransportSetCheckInOffOptions,
@@ -141,6 +148,7 @@ export function useTransportSetCheckInOff<TContext>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | TransportSetCheckInOffStatus429
       | ApiError
     >,
     TransportSetCheckInOffOptions,

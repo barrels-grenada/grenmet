@@ -5,9 +5,9 @@ import { fill } from "./backend.mjs";
 // The phone app's sign-in and its first screen, laid over the shell that
 // `scripts/pwa/new-app.mjs` writes.
 //
-// The sign-in is copied from Salesbus when the command runs, so a new app starts
-// with today's repairs. It is still one more copy of about 700 lines: once
-// `packages/pwa-kit` owns the session, replace COPIED with an import.
+// The session rules are in the shared kit (docs/web/phone-sign-in-session.md). What an
+// app adds to them, and its sign-in screens, are copied from Salesbus when the command
+// runs, so a new app starts with today's repairs.
 export const REFERENCE = "apps/pwa/salesbus";
 
 /** [file in the reference app, file in the new app] */
@@ -383,9 +383,10 @@ public address: \`__SITE__\`. API: \`apps/api/fastapi/src/__NAME__/AGENTS.md\`.
 
 - Sign in at auth.barrels.gd (ADR-0086, PKCE, no secret), choose a business, first
   screen (\`src/components/workspace.tsx\`), sign out.
-- \`src/lib/session.ts\`, \`src/lib/problems.ts\` and \`src/components/product-app.tsx\`
-  are copies of the Salesbus files with the names changed. A repair to the sign-in
-  there is needed here too.
+- The session rules, a second sign-in on a shared phone included, are in the kit
+  (\`docs/web/phone-sign-in-session.md\`); \`src/lib/session.ts\` adds the app's name and
+  API calls. \`src/lib/problems.ts\` and \`src/components/product-app.tsx\` are copies of
+  the Salesbus files: a repair there is needed here too.
 - Placeholder icons in \`public/icons/\` (plain colour squares).
 
 ## Rules

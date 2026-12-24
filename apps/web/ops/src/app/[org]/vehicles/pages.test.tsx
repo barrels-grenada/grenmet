@@ -42,7 +42,6 @@ const BY = /by Ada Example/u;
 const LICENCE = /The licence ended/u;
 const LAST_ODOMETER = /24 Dec 2026, 07:10 it showed 45210 km/u;
 const LAST_FAULT = /^Fault at the check of .*: Grinding$/u;
-const STILL_OPEN = /Still open: 1/u;
 const KIND = /^Kind/u;
 const RELEASE = "Release the vehicle";
 
@@ -219,15 +218,35 @@ describe("one vehicle", () => {
     expect(new FormData(form ?? undefined).get("block_id")).toBe("b-1");
   });
 
-  it("waits with the release while a safety fault is open", async () => {
+  it.each([
+    ["open_fault", "the repair of every safety fault"],
+    ["unfinished_order", "the work order of its repair"],
+    ["own_repair", "You repaired this vehicle"],
+  ])("says what stops the release: %s", async (release_stop, words) => {
     const can = new Set(["fleet.vehicles.release", "fleet.defects.read"]);
-    loads.loadVehicle.mockResolvedValue(
-      one({ can, faults: [FAULT], vehicle: blocked })
-    );
+    const vehicle = { ...blocked, release_stop };
+    loads.loadVehicle.mockResolvedValue(one({ can, faults: [FAULT], vehicle }));
     await show(VehiclePage({ params }));
     expect(screen.queryByRole("button", { name: RELEASE })).toBeNull();
-    expect(screen.getByText(STILL_OPEN)).toBeVisible();
+    expect(screen.getByText(words, { exact: false })).toBeVisible();
     expect(screen.getByText("Brakes (stops the vehicle)")).toBeVisible();
+  });
+
+  it("names the changed detail with the old and the new value", async () => {
+    const event = {
+      action: "changed",
+      id: "e-1",
+      new_text: "Hangar 3",
+      old_text: "Hangar 2",
+      recorded_at: "2026-12-24T12:00:00Z",
+      text_field: "home_place",
+    };
+    const before = { ...event, id: "e-0", text_field: null };
+    loads.loadVehicle.mockResolvedValue(one({ events: [event, before] }));
+    await show(VehiclePage({ params }));
+    expect(
+      screen.getByText("Where it belongs: from Hangar 2 to Hangar 3")
+    ).toBeVisible();
   });
 });
 

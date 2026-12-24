@@ -5,6 +5,8 @@ import type {
   ClientInstance,
 } from "@barrelsgd/api-client";
 import {
+  budgetDeputyPersonSchema,
+  budgetDeputyPublicSchema,
   budgetRequestListPublicSchema,
   budgetRequestPublicSchema,
   storesAccessPublicSchema,
@@ -12,22 +14,26 @@ import {
   storesCancelBudgetRequest,
   storesCreateBudgetRequest,
   storesGetAccess,
+  storesGetBudgetDeputy,
   storesGetBudgetRequest,
   storesListBudgetRequests,
+  storesListPossibleBudgetDeputies,
   storesReceiveBudgetRequest,
   storesRejectBudgetRequest,
   storesReturnBudgetRequest,
+  storesSetBudgetDeputy,
   storesSubmitBudgetRequest,
   storesUpdateBudgetRequest,
 } from "@barrelsgd/api-client";
 import { cache } from "react";
-import type { z } from "zod";
+import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 import type {
   approveSchema,
   askSchema,
   changeSchema,
+  deputySchema,
   reasonSchema,
   receiveSchema,
   seenSchema,
@@ -67,30 +73,66 @@ const FILTERS: Record<
   waiting: { waiting_for_me: true },
 };
 
-const listOf = (token: string, orgId: string, show: Show, size = PAGE) =>
+const listOf = (
+  token: string,
+  orgId: string,
+  show: Show,
+  { page = 1, size = PAGE } = {}
+) =>
   orgRequest(token, orgId, budgetRequestListPublicSchema, (client) =>
     storesListBudgetRequests({
       client,
-      query: { ...FILTERS[show], size },
+      query: { ...FILTERS[show], page, size },
     }).unwrap()
   );
 
-/** The list opens on what this person has to do, else on their own requests. */
-export function loadBudget(token: string, slug: string, asked?: Show) {
+/** How many there are, without reading them. */
+const countOf = async (token: string, orgId: string, show: Show) =>
+  (await listOf(token, orgId, show, { size: 1 })).count;
+
+/**
+ * The list opens on what this person has to do, else on their own requests. A
+ * deputy named earlier keeps some requests, so the count decides and not the role.
+ */
+export function loadBudget(
+  token: string,
+  slug: string,
+  asked?: Show,
+  page?: number
+) {
   return load(token, slug, async (orgId) => {
     const access = await budgetAccess(token, orgId);
-    if (!access.can_read_budget_requests) throw new OpsApiError(403);
+    if (!access.can_read_budget_requests) {
+      // Who only names the deputy finds the way there from here.
+      if (!access.can_manage_budget_deputy) throw new OpsApiError(403);
+      return { access, list: null };
+    }
+    const receives = access.can_receive_budget_requests;
+    const [waiting, approved] = await Promise.all([
+      countOf(token, orgId, "waiting"),
+      receives ? countOf(token, orgId, "approved") : 0,
+    ]);
     const decides =
-      (access.budget_steps_held ?? []).length > 0 || access.is_budget_deputy;
-    const usual: Show = access.can_receive_budget_requests
-      ? "approved"
-      : "mine";
-    const show = asked ?? (decides ? "waiting" : usual);
+      (access.budget_steps_held ?? []).length > 0 ||
+      access.is_budget_deputy ||
+      waiting > 0;
+    const offered: Partial<Record<Show, number | null>> = {
+      ...(decides ? { waiting } : {}),
+      ...(receives ? { approved } : {}),
+      mine: null,
+      all: null,
+    };
+    const choices = Object.keys(offered) as Show[];
+    // The first list with something to do, else the first one of the role.
+    const usual = choices.find((one) => offered[one]) ?? choices[0] ?? "mine";
+    const show = asked ?? usual;
     return {
       access,
-      decides,
-      page: await listOf(token, orgId, show),
-      show,
+      list: {
+        offered,
+        page: await listOf(token, orgId, show, { page }),
+        show,
+      },
     };
   });
 }
@@ -116,12 +158,32 @@ export function loadForm(token: string, slug: string, id?: string) {
     const access = await budgetAccess(token, orgId);
     const [draft, mine] = await Promise.all([
       id ? requestOf(token, orgId, id) : null,
-      access.can_read_budget_requests ? listOf(token, orgId, "mine") : null,
+      // Only for the suggested lines: without them the form works as well.
+      access.can_read_budget_requests
+        ? listOf(token, orgId, "mine").catch(() => null)
+        : null,
     ]);
     const lines = (mine?.data ?? []).flatMap(({ budget_line }) =>
       budget_line ? [budget_line] : []
     );
     return { access, draft, lines };
+  });
+}
+
+/** Who the deputy is and who can be named. */
+export function loadDeputy(token: string, slug: string) {
+  return load(token, slug, async (orgId) => {
+    const access = await budgetAccess(token, orgId);
+    if (!access.can_manage_budget_deputy) throw new OpsApiError(403);
+    const [deputy, people] = await Promise.all([
+      orgRequest(token, orgId, budgetDeputyPublicSchema, (client) =>
+        storesGetBudgetDeputy({ client }).unwrap()
+      ),
+      orgRequest(token, orgId, z.array(budgetDeputyPersonSchema), (client) =>
+        storesListPossibleBudgetDeputies({ client }).unwrap()
+      ),
+    ]);
+    return { access, deputy, people };
   });
 }
 
@@ -206,3 +268,16 @@ export const receive: Step<typeof receiveSchema> = (token, slug, id, body) =>
   save(token, slug, "budget-receive", (client) =>
     storesReceiveBudgetRequest({ body, client, path: path(id) }).unwrap()
   );
+
+export const nameDeputy: Step<typeof deputySchema> = (token, slug, _, body) =>
+  write(token, slug, CONFLICT, async (orgId) => {
+    await budgetAccess(token, orgId);
+    await orgRequest(token, orgId, budgetDeputyPublicSchema, (client) =>
+      storesSetBudgetDeputy({ body, client }).unwrap()
+    );
+    return {
+      kind: "ok",
+      message: BUDGET_SUBJECT["budget-deputy"],
+      to: `/${encodeURIComponent(slug)}/budget/deputy`,
+    };
+  });

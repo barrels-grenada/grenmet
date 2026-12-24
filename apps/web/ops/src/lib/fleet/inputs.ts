@@ -14,25 +14,39 @@ const optionalWords = z
   .optional()
   .transform((given) => given || undefined);
 
-/** The names of the two fields of one point on the check form. */
+/** The names of the fields of one point on the check form. */
 export const ANSWER_FIELD = "answer.";
 export const REMARK_FIELD = "remark.";
+/** Its words, so that a refusal can say which point has no answer. */
+export const LABEL_FIELD = "label.";
+const NAMED = 3;
 
 const answer = z.enum(["ok", "fault", "not_applicable"]);
 
-function answersOf(form: Record<string, unknown>): Answer[] | null {
+function answersOf(form: Record<string, unknown>) {
   const answers: Answer[] = [];
+  const missing: string[] = [];
   for (const [field, remark] of Object.entries(form)) {
     if (!field.startsWith(REMARK_FIELD)) continue;
     const key = field.slice(REMARK_FIELD.length);
     const given = answer.safeParse(form[`${ANSWER_FIELD}${key}`]);
-    if (!given.success) return null;
+    if (!given.success) {
+      missing.push(String(form[`${LABEL_FIELD}${key}`] ?? key).slice(0, 160));
+      continue;
+    }
     const said = typeof remark === "string" ? remark.trim() : "";
     // A remark written before the answer went back to OK is about nothing.
     const about = said && given.data !== "ok" ? { remark: said } : {};
     answers.push({ answer: given.data, key, ...about });
   }
-  return answers;
+  return { answers, missing };
+}
+
+function answerFirst(missing: string[]): string {
+  if (missing.length === 0) return STALE_FORM;
+  const more = missing.length - NAMED;
+  const names = missing.slice(0, NAMED).join("; ");
+  return `Not answered yet: ${names}${more > 0 ? ` and ${more} more` : ""}. Answer every point, then save the check.`;
 }
 
 const ODOMETER = "Write the odometer as a whole number of kilometres";
@@ -67,11 +81,11 @@ export const checkSchema = z
     request,
   })
   .transform((form, context) => {
-    const answers = answersOf(form);
-    if (!answers || answers.length === 0) {
+    const { answers, missing } = answersOf(form);
+    if (missing.length > 0 || answers.length === 0) {
       context.addIssue({
         code: "custom",
-        message: "Answer every point before you save the check.",
+        message: answerFirst(missing),
       });
       return z.NEVER;
     }
@@ -125,11 +139,11 @@ export const required = (missing: string, most: number) =>
     .trim()
     .min(1, missing)
     .max(most, `Keep it to ${most} characters`);
-export const orNull = (most: number) =>
+export const orNull = (most: number, name = "it") =>
   z
     .string()
     .trim()
-    .max(most, `Keep it to ${most} characters`)
+    .max(most, `Keep ${name} to ${most} characters`)
     .optional()
     .transform((given) => given || null);
 const day = z
@@ -169,20 +183,28 @@ export const newVehicleSchema = z.object({
 /** Beside each field: what the page showed, so only a change is sent. */
 export const SHOWN_FIELD = "shown.";
 
-/** The fields of a form that differ from what the page showed. */
+/** The fields of a form that differ from what the page showed, and what it showed. */
 export function changesOf<T extends Record<string, z.ZodType>>(details: T) {
   return z.looseObject(details).transform((form, context) => {
     const now: Record<string, unknown> = form;
     const changed = Object.entries(details).flatMap(([field, schema]) => {
       const shown = schema.safeParse(now[`${SHOWN_FIELD}${field}`]).data;
-      return now[field] === (shown ?? null) ? [] : [[field, now[field]]];
+      return now[field] === (shown ?? null)
+        ? []
+        : [{ field, shown: shown ?? null }];
     });
     if (changed.length === 0) {
       context.addIssue({ code: "custom", message: "Nothing was changed yet." });
       return z.NEVER;
     }
-    return Object.fromEntries(changed) as {
-      [Field in keyof T]?: z.output<T[Field]>;
+    type Some = { [Field in keyof T]?: z.output<T[Field]> };
+    return {
+      changes: Object.fromEntries(
+        changed.map(({ field }) => [field, now[field]])
+      ) as Some,
+      seen: Object.fromEntries(
+        changed.map((one) => [one.field, one.shown])
+      ) as Some,
     };
   });
 }

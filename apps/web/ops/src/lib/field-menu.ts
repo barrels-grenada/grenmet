@@ -81,7 +81,10 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
         held(rights(passMe(accessToken, id))),
         held(rights(tenancyMe(accessToken, id))),
         budgetAccess(accessToken, id)
-          .then((access) => access.can_read_budget_requests)
+          .then(
+            (access) =>
+              access.can_read_budget_requests || access.can_manage_budget_deputy
+          )
           .catch(() => false),
       ]);
     return {

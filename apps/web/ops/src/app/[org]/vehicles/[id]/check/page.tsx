@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import { loadCheckForm } from "@/lib/fleet/data";
-import { ANSWER_FIELD, REMARK_FIELD } from "@/lib/fleet/inputs";
+import { ANSWER_FIELD, LABEL_FIELD, REMARK_FIELD } from "@/lib/fleet/inputs";
 import { ANSWER_WORDS } from "@/lib/fleet/words";
 import { when } from "@/lib/report-format";
 
@@ -38,6 +38,11 @@ function PointField({ last, point }: { last?: CheckPublic; point: Point }) {
     <li className="py-4">
       <fieldset className="group space-y-3">
         <legend className="font-medium">{point.label}</legend>
+        <input
+          name={`${LABEL_FIELD}${point.key}`}
+          type="hidden"
+          value={point.label}
+        />
         {point.safety ? (
           <p className="text-muted-foreground">
             A fault here stops the vehicle at once.

@@ -54,7 +54,7 @@ export const changeCompanySchema = withId({ ...company, active: tick });
 function withId<T extends Record<string, z.ZodType>>(details: T) {
   return z.looseObject({ record: id }).transform((form, context) => {
     const changes = changesOf(details).safeParse(form);
-    if (changes.success) return { changes: changes.data, record: form.record };
+    if (changes.success) return { ...changes.data, record: form.record };
     context.addIssue({
       code: "custom",
       message: changes.error.issues[0]?.message ?? STALE_FORM,

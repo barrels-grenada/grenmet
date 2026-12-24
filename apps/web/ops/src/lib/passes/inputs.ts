@@ -95,6 +95,13 @@ export const levelSchema = z.object({
     .transform((ticked) => ticked === "on"),
   label: required("Give the level a name", 100),
   max_months: months,
+  /** What the page showed of a level that exists. */
+  "shown.enabled": z
+    .enum(["on", ""])
+    .optional()
+    .transform((ticked) => ticked === "on"),
+  "shown.label": z.string().optional(),
+  "shown.max_months": z.coerce.number().int().optional().catch(undefined),
 });
 
 export const conditionsSchema = z.object({

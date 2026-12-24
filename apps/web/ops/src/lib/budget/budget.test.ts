@@ -2,10 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   storesApproveBudgetRequest: vi.fn(),
+  storesCancelBudgetRequest: vi.fn(),
   storesCreateBudgetRequest: vi.fn(),
   storesGetAccess: vi.fn(),
+  storesGetBudgetDeputy: vi.fn(),
   storesListBudgetRequests: vi.fn(),
+  storesListPossibleBudgetDeputies: vi.fn(),
+  storesReceiveBudgetRequest: vi.fn(),
+  storesRejectBudgetRequest: vi.fn(),
   storesReturnBudgetRequest: vi.fn(),
+  storesSetBudgetDeputy: vi.fn(),
+  storesSubmitBudgetRequest: vi.fn(),
+  storesUpdateBudgetRequest: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@barrelsgd/api-client", async (original) => ({
@@ -28,15 +36,29 @@ const work = vi.hoisted(
 );
 vi.mock("@/lib/org-calls", () => ({ load: work, write: work }));
 
-import { approve, ask, giveBack, loadBudget } from "@/lib/budget/data";
+import {
+  approve,
+  ask,
+  cancel,
+  change,
+  giveBack,
+  loadBudget,
+  loadDeputy,
+  loadForm,
+  nameDeputy,
+  receive,
+  refuse,
+  sendIt,
+} from "@/lib/budget/data";
 import {
   approveSchema,
   askSchema,
   changeSchema,
+  deputySchema,
   reasonSchema,
 } from "@/lib/budget/inputs";
 import { BUDGET_PAGE, budgetFormPage } from "@/lib/budget/pages";
-import { money, typedAmount } from "@/lib/budget/words";
+import { money, stateOf, typedAmount } from "@/lib/budget/words";
 
 const ID = "00000000-0000-4000-8000-0000000000aa";
 const answers = (value: unknown) => ({ unwrap: () => Promise.resolve(value) });
@@ -82,6 +104,16 @@ beforeEach(() => {
   api.storesCreateBudgetRequest.mockReturnValue(answers({ id: ID }));
   api.storesApproveBudgetRequest.mockReturnValue(answers({ id: ID }));
   api.storesReturnBudgetRequest.mockReturnValue(answers({ id: ID }));
+  for (const step of [
+    api.storesCancelBudgetRequest,
+    api.storesReceiveBudgetRequest,
+    api.storesRejectBudgetRequest,
+    api.storesSetBudgetDeputy,
+    api.storesSubmitBudgetRequest,
+    api.storesUpdateBudgetRequest,
+  ]) {
+    step.mockReturnValue(answers({ id: ID }));
+  }
 });
 
 describe("the addresses", () => {
@@ -113,12 +145,12 @@ describe("the forms", () => {
   it("refuses an amount that can be read in two ways", () => {
     for (const requested of ["", "1.234", "-5", "1e5", "ten", "1.200,50"]) {
       expect(said(askSchema.safeParse({ ...form, requested }))).toBe(
-        "Write the amount like 1200.50"
+        "Amount you ask for: write it like 1200.50"
       );
     }
     // The first group after the comma could be cents.
     expect(said(askSchema.safeParse({ ...form, requested: "12,50" }))).toBe(
-      "Write the amount like 1200.50"
+      "Amount you ask for: write it like 1200.50"
     );
     expect(said(askSchema.safeParse({ ...form, requested: "0" }))).toBe(
       "The amount you ask for must be more than nothing"
@@ -150,7 +182,32 @@ describe("the forms", () => {
   });
 });
 
+it("never drops what was typed about another item", () => {
+  expect(
+    said(askSchema.safeParse({ ...form, replaces_item: "Fax" }))
+  ).toContain("You wrote about another item");
+});
+
+it("says which amount it cannot read", () => {
+  expect(said(askSchema.safeParse({ ...form, budgeted: "12,50" }))).toBe(
+    "Amount in the budget: write it like 1200.50"
+  );
+  expect(said(askSchema.safeParse({ ...form, requested: "" }))).toBe(
+    "Amount you ask for: write it like 1200.50"
+  );
+});
+
 describe("the calls", () => {
+  it("opens the form also when the earlier requests cannot be read", async () => {
+    api.storesListBudgetRequests.mockReturnValue({
+      unwrap: () => Promise.reject(new Error("503")),
+    });
+    expect(await loadForm("f1", "gaa")).toMatchObject({
+      draft: null,
+      lines: [],
+    });
+  });
+
   it("asks once, with the id of the form as the key", async () => {
     expect(
       await ask("t1", "gaa", "register", askSchema.parse(form))
@@ -178,20 +235,116 @@ describe("the calls", () => {
     expect(api.storesListBudgetRequests).not.toHaveBeenCalled();
   });
 
-  it("opens the list on what this person has to do", async () => {
-    for (const [index, [extra, query]] of (
-      [
-        [{ budget_steps_held: ["manager"] }, { waiting_for_me: true }],
-        [{ is_budget_deputy: true }, { waiting_for_me: true }],
-        [{ can_receive_budget_requests: true }, { status: ["approved"] }],
-        [{}, { mine: true }],
-      ] as const
-    ).entries()) {
-      api.storesGetAccess.mockReturnValue(answers({ ...access, ...extra }));
-      await loadBudget(`p${index}`, "gaa");
-      expect(api.storesListBudgetRequests).toHaveBeenLastCalledWith(
-        expect.objectContaining({ query: { ...query, size: 50 } })
-      );
-    }
+  it.each<[string, object, Record<string, number>, string, string[]]>([
+    [
+      "a signer",
+      { budget_steps_held: ["manager"] },
+      { waiting: 2 },
+      "waiting",
+      ["waiting", "mine", "all"],
+    ],
+    [
+      "somebody who was the deputy and still has a request",
+      {},
+      { waiting: 1 },
+      "waiting",
+      ["waiting", "mine", "all"],
+    ],
+    [
+      "a deputy in the accounts office with nothing to sign",
+      { can_receive_budget_requests: true, is_budget_deputy: true },
+      { approved: 3 },
+      "approved",
+      ["waiting", "approved", "mine", "all"],
+    ],
+    [
+      "a signer with nothing to do",
+      { budget_steps_held: ["manager"] },
+      {},
+      "waiting",
+      ["waiting", "mine", "all"],
+    ],
+    ["somebody who only asks", {}, {}, "mine", ["mine", "all"]],
+  ])("opens the list for %s", async (name, extra, counts, show, offered) => {
+    api.storesGetAccess.mockReturnValue(answers({ ...access, ...extra }));
+    api.storesListBudgetRequests.mockImplementation(({ query }) => {
+      const list = query.waiting_for_me
+        ? counts.waiting
+        : query.status && counts.approved;
+      return answers({ count: list ?? 0, data: [] });
+    });
+    const read = (await loadBudget(name, "gaa")) as unknown as {
+      list: { offered: object; show: string };
+    };
+    expect(read.list.show).toBe(show);
+    expect(Object.keys(read.list.offered)).toEqual(offered);
   });
+
+  it("reads the page that was asked for", async () => {
+    await loadBudget("t9", "gaa", "all", 3);
+    expect(api.storesListBudgetRequests).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: { page: 3, size: 50 } })
+    );
+  });
+
+  it("shows a deputy administrator without the reading right only the way there", async () => {
+    const only = { ...access, can_read_budget_requests: false };
+    api.storesGetAccess.mockReturnValue(
+      answers({ ...only, can_manage_budget_deputy: true })
+    );
+    expect(await loadBudget("t10", "gaa")).toMatchObject({ list: null });
+    expect(api.storesListBudgetRequests).not.toHaveBeenCalled();
+    api.storesGetAccess.mockReturnValue(answers(only));
+    await expect(loadBudget("t11", "gaa")).rejects.toThrow();
+    await expect(loadDeputy("t12", "gaa")).rejects.toThrow();
+    expect(api.storesGetBudgetDeputy).not.toHaveBeenCalled();
+  });
+
+  it("names the deputy with who was shown", async () => {
+    const body = deputySchema.parse({ replaces: "", user_id: ID });
+    expect(await nameDeputy("t13", "gaa", "register", body)).toMatchObject({
+      kind: "ok",
+      to: "/gaa/budget/deputy",
+    });
+    expect(api.storesSetBudgetDeputy).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { replaces: null, user_id: ID } })
+    );
+  });
+
+  it("sends every other step with what the page showed", async () => {
+    const seen = { revision: 4, round: 2 };
+    const path = { request_id: ID };
+    const sent = (call: object) => expect.objectContaining(call);
+    const changed = changeSchema.parse({ ...form, revision: "4", round: "2" });
+    await change("s1", "gaa", ID, changed);
+    expect(api.storesUpdateBudgetRequest).toHaveBeenCalledWith(
+      sent({ body: { ...body, ...seen }, path })
+    );
+    await sendIt("s2", "gaa", ID, seen);
+    expect(api.storesSubmitBudgetRequest).toHaveBeenCalledWith(
+      sent({ body: seen, path })
+    );
+    await cancel("s3", "gaa", ID, seen);
+    expect(api.storesCancelBudgetRequest).toHaveBeenCalledWith(
+      sent({ body: seen, path })
+    );
+    const reason = { note: "No money", round: 2, step: "manager" } as const;
+    await refuse("s4", "gaa", ID, reason);
+    expect(api.storesRejectBudgetRequest).toHaveBeenCalledWith(
+      sent({ body: reason, path })
+    );
+    await receive("s5", "gaa", ID, { note: "PO 7" });
+    expect(api.storesReceiveBudgetRequest).toHaveBeenCalledWith(
+      sent({ body: { note: "PO 7" }, path })
+    );
+  });
+});
+
+it("calls a draft that came back by what happened to it", () => {
+  const draft = { decisions: [], round: 2, status: "draft" };
+  type Request = Parameters<typeof stateOf>[0];
+  expect(stateOf(draft as unknown as Request)).toBe("Sent back for changes");
+  expect(stateOf({ ...draft, round: 1 } as unknown as Request)).toBe(
+    "Draft, not sent"
+  );
 });

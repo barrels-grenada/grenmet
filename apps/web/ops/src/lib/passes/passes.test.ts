@@ -56,7 +56,12 @@ it("makes the code of a new level from its name", () => {
   expect(codeOf("&!")).toBe("");
   expect(
     levelSchema.parse({ code: "ramp", label: "Ramp", max_months: "12" })
-  ).toEqual({ code: "ramp", enabled: false, label: "Ramp", max_months: 12 });
+  ).toMatchObject({
+    code: "ramp",
+    enabled: false,
+    label: "Ramp",
+    max_months: 12,
+  });
 });
 
 it("answers a check with one sentence, and never as valid without a yes", () => {

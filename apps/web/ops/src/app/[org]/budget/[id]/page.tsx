@@ -4,7 +4,7 @@ import { Earlier, Steps } from "@/components/budget/history";
 import { Decide, OwnSteps, Receive } from "@/components/budget/steps";
 import { LINK, ReportFrame } from "@/components/report-frame";
 import { loadRequest } from "@/lib/budget/data";
-import { money, stateOf } from "@/lib/budget/words";
+import { cameBack, money, stateOf } from "@/lib/budget/words";
 import { when } from "@/lib/report-format";
 
 export const dynamic = "force-dynamic";
@@ -89,6 +89,7 @@ export default async function RequestPage({
               ) : null
             )}
           </dl>
+          {cameBack(request) ? <Earlier request={request} /> : null}
           <OwnSteps api={api} page={page} request={request} />
           <Decide api={api} request={request} />
           <Receive api={api} request={request} />
@@ -100,7 +101,7 @@ export default async function RequestPage({
               <Steps request={request} />
             </section>
           )}
-          <Earlier request={request} />
+          {cameBack(request) ? null : <Earlier request={request} />}
         </>
       )}
     </ReportFrame>

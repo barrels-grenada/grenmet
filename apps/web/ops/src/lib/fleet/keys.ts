@@ -310,10 +310,10 @@ export const changeKey: Step<typeof changeKeySchema> = (
   token,
   slug,
   id,
-  body
+  { changes, seen }
 ) =>
   step(token, slug, id, "key-edit", (client, path) =>
-    fleetUpdateKey({ body, client, path }).unwrap()
+    fleetUpdateKey({ body: { ...changes, seen }, client, path }).unwrap()
   );
 
 export function addKey(

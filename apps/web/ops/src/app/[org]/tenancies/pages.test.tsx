@@ -25,7 +25,7 @@ vi.mock("@/lib/session", () => ({
       userId: "u-me",
     }),
 }));
-vi.mock("@/lib/tenancies/data", () => ({ ...loads, ENDING_DAYS: 60 }));
+vi.mock("@/lib/tenancies/data", () => loads);
 
 import { ReportFrame } from "@/components/report-frame";
 import ChecksPage from "./[id]/check/page";
@@ -270,4 +270,31 @@ it("lets somebody who only drafts go on without the list", async () => {
   await show(TenanciesPage({ params, searchParams: none }));
   expect(screen.getByRole("link", { name: "Draft a tenancy" })).toBeVisible();
   expect(screen.queryByText("All tenancies")).toBeNull();
+});
+
+it("marks a near end and a missing insurance in the list", async () => {
+  const days = (count: number) =>
+    new Date(Date.now() + count * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+  const listed = async (extra: object) => {
+    cleanup();
+    const data = [{ ...lease, ...extra }];
+    loads.loadTenancies.mockResolvedValue(
+      ok({ can: can("leases.read"), page: { count: 1, data } })
+    );
+    await show(TenanciesPage({ params, searchParams: none }));
+    return screen
+      .getAllByRole("listitem")
+      .map((row) => row.textContent)
+      .join();
+  };
+  const soon = await listed({ end_date: days(20), insured: false });
+  expect(soon).toContain("It ends within 60 days.");
+  expect(soon).toContain("No valid insurance.");
+  const late = await listed({ end_date: days(200), insured: true });
+  expect(late).not.toContain("within 60 days");
+  expect(late).not.toContain("insurance");
+  const ended = { end_date: days(20), insured: false, status: "ended" };
+  expect(await listed(ended)).not.toContain("insurance");
 });

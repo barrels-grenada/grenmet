@@ -32,8 +32,13 @@ export const STATE_WORDS: Record<BudgetStepState, string> = {
   waiting: "Waits for a decision",
 };
 
+/** A draft that somebody who decides sent back. */
+export const cameBack = ({ round, status }: BudgetRequestPublic) =>
+  status === "draft" && round > 1;
+
 /** What the request waits for; a deputy signs in the place of a holder who asks. */
 export function stateOf(request: BudgetRequestPublic): string {
+  if (cameBack(request)) return "Sent back for changes";
   return request.status === "waiting_general" && request.general_by_deputy
     ? "Waits for the deputy of the general manager"
     : STATUS_WORDS[request.status];

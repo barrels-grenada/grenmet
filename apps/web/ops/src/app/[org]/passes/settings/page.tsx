@@ -41,6 +41,21 @@ function LevelForm({
         />
       </label>
       {level ? (
+        <>
+          <input name="shown.label" type="hidden" value={level.label} />
+          <input
+            name="shown.max_months"
+            type="hidden"
+            value={level.max_months ?? MOST_MONTHS}
+          />
+          <input
+            name="shown.enabled"
+            type="hidden"
+            value={level.enabled ? "on" : ""}
+          />
+        </>
+      ) : null}
+      {level ? (
         <label className="flex min-h-12 items-center gap-3 rounded-md border px-4 py-2">
           <input
             className="size-5 shrink-0"

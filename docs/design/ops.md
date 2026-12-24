@@ -217,12 +217,16 @@ it waits for text that is not saved yet.
      in this organisation" stand under it. Only the steps that fit the state are there. A
      colleague is chosen from the list, a person of another company is written with it.
      At a handover the date of the loan stands in the form and says where it is from.
+   - *Changing details:* a field that somebody else changed after the page was opened is
+     refused by name, and nothing is saved; changes of other fields go in beside it. The
+     same holds for vehicles, units, companies, pass levels and the budget deputy.
    - *Places:* what a key opens shows only when FastAPI sends it. It is never in an
      address, so the search is by number.
 
 15. **Passes (`/<org>/passes`, `/apply`, `/<id>`, `/<id>/correct`, `/visitors`,
    `/settings`):** in the menu for who can apply or works with passes.
-   - *Applicant:* own applications with their state and reason. A new one is filled in from
+   - *Applicant:* own applications with their state and reason. A renewal that could not
+     outlast the present pass is refused with the first day on which it is possible. A new one is filled in from
      the last one, else from the account; a renewal, a new card or a change starts from the
      pass it is about. The conditions stand in the form in full, and the tick starts empty.
    - *Check:* the number goes by post and the answer stands below the field: valid or not,
@@ -239,7 +243,8 @@ it waits for text that is not saved yet.
    `/companies/<id>`, `/lists`):** in the menu for everybody with a tenancy role. The roles
    are small, so every page shows only the parts and steps of the person who looks.
    - *List:* a choice of tenancies: end date near or passed, without valid insurance,
-     drafts and the others, with a search for company or unit.
+     drafts and the others, with a search for company or unit. Each row also says when the
+     end is near, has passed or a valid insurance is missing.
    - *One tenancy:* the one move that is possible now, keys and equipment, pictures of
      documents, and a warning without insurance. "Draft the next tenancy" fills in company,
      unit, start date and notice from this one and says so; the end date starts empty.
@@ -248,18 +253,23 @@ it waits for text that is not saved yet.
      officer's name comes from the account.
    - *Not here:* the export of what is held about one person.
 
-17. **Budget (`/<org>/budget`, `/new`, `/<id>`, `/<id>/edit`):** in the menu for who may read
+17. **Budget (`/<org>/budget`, `/new`, `/<id>`, `/<id>/edit`, `/deputy`):** in the menu for who may read
    budget requests, only in the organisation the person is employed in.
-   - *List:* opens on what waits for this person; for others on their own requests, and for
-     the accounts office on the approved ones. Only the choices of the role are there.
+   - *List:* opens on the first list with something to do: requests that wait for this
+     person, then for the accounts office the approved ones, else their own. Only the
+     choices of the role are there, with how many wait.
    - *Asking:* the department comes from the employment record, the year and the currency
      are filled in, and budget lines used before can be picked. Amounts always start empty.
      It is saved as a draft, read once more on its own page and then sent.
    - *One request:* the facts, the step it waits at, and the decisions with name, time and
-     reason; those of before a change stand apart. Buttons follow the answer of FastAPI,
+     reason; those of before a change stand apart. A request that was sent back says so and
+     starts with the reason. Buttons follow the answer of FastAPI,
      so nobody sees a decision on their own request. Sending back and refusing need a
      reason. "Nobody can take the next step now" says what helps.
-   - *Not here:* naming the deputy, and attachments.
+   - *Deputy:* who takes the last step for the general manager's own requests: who it is, by
+     whom and when, whether they can sign and how many requests wait. A new one is chosen
+     from the people who hold the role; without any, the page names the role that is needed.
+   - *Not here:* attachments.
 
 ## States
 

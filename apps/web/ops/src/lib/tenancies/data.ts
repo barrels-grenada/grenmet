@@ -80,7 +80,6 @@ import { TENANCY_SUBJECT } from "@/lib/tenancies/pages";
 const CONFLICT =
   "This changed since you opened it, or that step is not possible now. Look at it as it is.";
 
-export const ENDING_DAYS = 60;
 const PAGE = 100;
 /** The most FastAPI gives at once. */
 const ALL = 1000;
@@ -357,12 +356,15 @@ export const addUnit: Register<typeof newUnitSchema> = (
       tenanciesCreateUnit({ body: { ...input, in_use: true }, client }).unwrap()
   );
 
-/** FastAPI takes the whole record, so the changes go on top of how it is now. */
+/**
+ * FastAPI takes the whole record, so the changes go on top of how it is now. Beside
+ * it goes what the page showed: a field that somebody changed since is refused.
+ */
 export const changeUnit: Register<typeof changeUnitSchema> = (
   token,
   slug,
   _,
-  { changes, record }
+  { changes, record, seen }
 ) =>
   write(token, slug, CONFLICT, async (orgId) => {
     const { data } = await unitsOf(token, orgId);
@@ -371,7 +373,7 @@ export const changeUnit: Register<typeof changeUnitSchema> = (
     const { id, present_tenant, ...fields } = now;
     await orgRequest(token, orgId, tenancyUnitPublicSchema, (client) =>
       tenanciesUpdateUnit({
-        body: { ...fields, ...changes },
+        body: { ...fields, ...changes, seen: { ...fields, ...seen } },
         client,
         path: { unit_id: id },
       }).unwrap()
@@ -412,7 +414,7 @@ export const changeCompany: Register<typeof changeCompanySchema> = (
   token,
   slug,
   _,
-  { changes, record }
+  { changes, record, seen }
 ) =>
   write(token, slug, CONFLICT, async (orgId) => {
     const { data } = await companiesOf(token, orgId);
@@ -421,7 +423,7 @@ export const changeCompany: Register<typeof changeCompanySchema> = (
     const { id, ...fields } = now;
     await orgRequest(token, orgId, tenancyTenantPublicSchema, (client) =>
       tenanciesUpdateTenant({
-        body: { ...fields, ...changes },
+        body: { ...fields, ...changes, seen: { ...fields, ...seen } },
         client,
         path: { tenant_id: id },
       }).unwrap()

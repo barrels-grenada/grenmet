@@ -354,10 +354,16 @@ export const returnVisitor = (token: string, slug: string, id: string) =>
 export const saveLevel = (
   token: string,
   slug: string,
-  { code: given, ...input }: Input<typeof levelSchema>
+  {
+    code: given,
+    enabled,
+    label,
+    max_months,
+    ...shown
+  }: Input<typeof levelSchema>
 ) =>
   write(token, slug, PASS_CONFLICT, async (orgId) => {
-    const code = given || codeOf(input.label);
+    const code = given || codeOf(label);
     if (!given) {
       if (!code) {
         return {
@@ -374,7 +380,20 @@ export const saveLevel = (
         };
       }
     }
-    const body = { ...input, code, enabled: given ? input.enabled : true };
+    const body = {
+      code,
+      enabled: given ? enabled : true,
+      label,
+      max_months,
+      replaces: given
+        ? {
+            code,
+            enabled: shown["shown.enabled"],
+            label: shown["shown.label"] ?? "",
+            max_months: shown["shown.max_months"],
+          }
+        : null,
+    };
     await orgRequest(token, orgId, passLevelInputSchema, (client) =>
       passesSaveLevel({ body, client }).unwrap()
     );

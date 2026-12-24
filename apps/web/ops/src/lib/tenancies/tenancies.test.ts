@@ -75,6 +75,7 @@ describe("the forms", () => {
     expect(changeUnitSchema.parse({ ...off, name: "Shop" })).toEqual({
       changes: { in_use: false, name: "Shop" },
       record: ID,
+      seen: { in_use: true, name: "Kiosk" },
     });
     expect(said(changeUnitSchema.safeParse(unit))).toBe(
       "Nothing was changed yet."

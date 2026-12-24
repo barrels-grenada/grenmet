@@ -38,9 +38,10 @@ describe("a check as it is sent", () => {
 
   it("never fills in an answer that nobody gave", () => {
     const { "answer.tyres": _, ...missing } = form;
-    const result = checkSchema.safeParse(missing);
+    const named = { ...missing, "label.tyres": "Tyres and wheels" };
+    const result = checkSchema.safeParse(named);
     expect(result.error?.issues[0]?.message).toBe(
-      "Answer every point before you save the check."
+      "Not answered yet: Tyres and wheels. Answer every point, then save the check."
     );
   });
 
@@ -77,8 +78,8 @@ describe("the details of a vehicle", () => {
   it("sends only what was changed, and null for what was emptied", () => {
     const changed = { ...form, name: " Crew ", registration: "" };
     expect(changeSchema.parse(changed)).toEqual({
-      name: "Crew",
-      registration: null,
+      changes: { name: "Crew", registration: null },
+      seen: { name: "Crew truck", registration: "P 1" },
     });
   });
 

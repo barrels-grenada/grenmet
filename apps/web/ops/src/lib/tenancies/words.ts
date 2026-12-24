@@ -49,6 +49,16 @@ export const running = ({ status }: TenancyPublic) => RUNNING.has(status);
 export const overdue = (lease: TenancyPublic, today: string) =>
   running(lease) && lease.end_date <= today;
 
+/** How near an end date the list warns of it: the days of the filter as well. */
+export const ENDING_DAYS = 60;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** It ends within these days, and has not ended yet: that says more (`overdue`). */
+export const endsSoon = (lease: TenancyPublic, today: string) =>
+  running(lease) &&
+  !overdue(lease, today) &&
+  Date.parse(lease.end_date) - Date.parse(today) <= ENDING_DAYS * DAY_MS;
+
 /** The last day of the insurance that counts, or null when there is none. */
 export function insuredUntil(documents: TenancyDocumentPublic[]) {
   const ends = documents.flatMap((one) =>

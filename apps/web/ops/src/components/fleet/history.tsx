@@ -11,6 +11,7 @@ import {
   EVENT_WORDS,
   ORDER_WORDS,
   RESULT_WORDS,
+  TEXT_WORDS,
 } from "@/lib/fleet/words";
 import { shortDay, when } from "@/lib/report-format";
 
@@ -107,7 +108,12 @@ export function Checks({
   );
 }
 
-function changeOf({ date_field, new_date, old_date }: VehicleEventPublic) {
+function changeOf(event: VehicleEventPublic) {
+  const { date_field, new_date, new_text, old_date, old_text } = event;
+  if (event.text_field && Object.hasOwn(TEXT_WORDS, event.text_field)) {
+    const name = TEXT_WORDS[event.text_field as keyof typeof TEXT_WORDS];
+    return `${name}: from ${old_text || "nothing"} to ${new_text || "nothing"}`;
+  }
   if (!(date_field && Object.hasOwn(DATE_WORDS, date_field))) return null;
   const name = DATE_WORDS[date_field as keyof typeof DATE_WORDS];
   return `${name}: from ${day(old_date)} to ${day(new_date)}`;
@@ -125,7 +131,7 @@ export function Events({ events }: Readonly<{ events: VehicleEventPublic[] }>) {
               {EVENT_WORDS[event.action]}, {when(event.recorded_at)}
               {by(event.recorded_by_name)}
             </p>
-            {change ? <p>{change}</p> : null}
+            {change ? <p className="break-words">{change}</p> : null}
             {event.reason ? (
               <p className="break-words whitespace-pre-wrap">{event.reason}</p>
             ) : null}

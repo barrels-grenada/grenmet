@@ -45,8 +45,16 @@ export function OwnSteps({
           Change the draft
         </a>
       ) : null}
+      {request.status === "draft" &&
+      request.can_cancel &&
+      !(request.can_edit || request.can_submit) ? (
+        <p>
+          You cannot change or send this draft any more: you moved to another
+          department, or your role changed. You can cancel it and ask again.
+        </p>
+      ) : null}
       {request.can_submit ? (
-        <KeptForm action={`${api}/send`}>
+        <KeptForm action={`${api}/send`} ends>
           <Seen request={request} />
           <p>
             Read it once more. After you send it, you cannot change it unless
@@ -59,7 +67,7 @@ export function OwnSteps({
       ) : null}
       {request.can_cancel ? (
         <Fold title="Cancel the request">
-          <KeptForm action={`${api}/cancel`} className={CARD}>
+          <KeptForm action={`${api}/cancel`} className={CARD} ends>
             <Seen request={request} />
             <p>A cancelled request cannot be opened again.</p>
             <button className={BUTTON} type="submit">
@@ -90,7 +98,7 @@ export function Decide({
       <h2 className="text-lg font-semibold" id="decide">
         It waits for you
       </h2>
-      <KeptForm action={`${api}/approve`} className={`${CARD} max-w-xl`}>
+      <KeptForm action={`${api}/approve`} className={`${CARD} max-w-xl`} ends>
         {step}
         <Note label="Note" />
         <button className={BUTTON} type="submit">
@@ -98,7 +106,7 @@ export function Decide({
         </button>
       </KeptForm>
       <Fold title="Send it back for changes">
-        <KeptForm action={`${api}/return`} className={`${CARD} max-w-xl`}>
+        <KeptForm action={`${api}/return`} className={`${CARD} max-w-xl`} ends>
           {step}
           <Note label="What has to change" required />
           <button className={BUTTON} type="submit">
@@ -107,7 +115,7 @@ export function Decide({
         </KeptForm>
       </Fold>
       <Fold title="Refuse">
-        <KeptForm action={`${api}/refuse`} className={`${CARD} max-w-xl`}>
+        <KeptForm action={`${api}/refuse`} className={`${CARD} max-w-xl`} ends>
           {step}
           <Note label="Reason" required />
           <p>A refusal is final. The person who asked reads the reason.</p>
@@ -126,7 +134,7 @@ export function Receive({
   request,
 }: Readonly<{ api: string; request: BudgetRequestPublic }>) {
   return request.can_receive ? (
-    <KeptForm action={`${api}/receive`} className={`${CARD} max-w-xl`}>
+    <KeptForm action={`${api}/receive`} className={`${CARD} max-w-xl`} ends>
       <Note label="Your reference or a note" most={100} />
       <button className={BUTTON} type="submit">
         Take it over

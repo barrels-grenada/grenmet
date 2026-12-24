@@ -59,5 +59,8 @@ it("reports a key lost that never moved", () => {
 
 it("never empties what a key opens for somebody who could not read it", () => {
   const form = { note: "New", opens: "", "shown.note": "", "shown.opens": "" };
-  expect(changeKeySchema.parse(form)).toEqual({ note: "New" });
+  expect(changeKeySchema.parse(form)).toEqual({
+    changes: { note: "New" },
+    seen: { note: null },
+  });
 });

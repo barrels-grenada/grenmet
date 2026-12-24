@@ -46,7 +46,11 @@ const STYLE =
 /** How every sentence for a lost answer starts. */
 const NOT_SURE = "We could not confirm";
 
+/** How every sentence for a second press starts. */
+const SAVED = "This was saved already";
+
 function headingFor(message: string, status: number): string {
+  if (message.startsWith(SAVED)) return SAVED;
   if (message.startsWith(NOT_SURE)) return "Check whether this was saved";
   return status === 207 ? "Only a part was saved" : "This was not saved";
 }

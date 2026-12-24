@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const loads = vi.hoisted(() => ({
   loadBudget: vi.fn(),
+  loadDeputy: vi.fn(),
   loadForm: vi.fn(),
   loadRequest: vi.fn(),
 }));
@@ -29,6 +30,7 @@ vi.mock("@/lib/budget/data", () => loads);
 import { ReportFrame } from "@/components/report-frame";
 import ChangePage from "./[id]/edit/page";
 import RequestPage from "./[id]/page";
+import DeputyPage from "./deputy/page";
 import AskPage from "./new/page";
 import BudgetPage from "./page";
 
@@ -180,22 +182,103 @@ it("says when nobody can sign, and keeps the decisions of before a change", asyn
   expect(screen.queryByText("Fine now")).toBeNull();
 });
 
-it("offers only the lists of the role", async () => {
-  loads.loadBudget.mockResolvedValue(
-    ok({
-      access,
-      decides: false,
-      page: { count: 1, data: [request] },
-      show: "mine",
-    })
+it("shows a returned request as sent back, with the reason before the steps", async () => {
+  const back = {
+    by_deputy: false,
+    currency: "XCD",
+    decided_at: "2026-12-23T16:00:00Z",
+    decided_by_name: "Bo Example",
+    decision: "returned",
+    id: "d-1",
+    note: "Ask for one printer",
+    requested_amount_minor: 210_000,
+    round: 1,
+    step: "manager",
+  };
+  const draft = { ...request, can_submit: true, status: "draft" };
+  loads.loadRequest.mockResolvedValue(ok({ ...draft, decisions: [back] }));
+  await show(RequestPage({ params }));
+  expect(screen.getByText("Sent back for changes")).toBeVisible();
+  const send = screen.getByRole("button", { name: "Send the request" });
+  const reason = screen.getByText("Ask for one printer");
+  expect(reason.compareDocumentPosition(send)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING
   );
-  const searchParams = Promise.resolve({ show: "constructor" });
+});
+
+it("says why a draft can only be cancelled", async () => {
+  const draft = { ...request, can_cancel: true, status: "draft" };
+  loads.loadRequest.mockResolvedValue(ok(draft));
+  await show(RequestPage({ params }));
+  expect(
+    screen.getByText("You cannot change or send this draft", { exact: false })
+  ).toBeVisible();
+});
+
+it("offers only the lists of the role, a page at a time", async () => {
+  const list = {
+    offered: { all: null, mine: null, waiting: 2 },
+    page: { count: 51, data: [request], page: 1, size: 50 },
+    show: "mine",
+  };
+  loads.loadBudget.mockResolvedValue(ok({ access, list }));
+  const searchParams = Promise.resolve({ page: "0x2", show: "constructor" });
   await show(BudgetPage({ params, searchParams }));
-  expect(loads.loadBudget).toHaveBeenCalledWith("tok", "gaa", undefined);
+  expect(loads.loadBudget).toHaveBeenCalledWith("tok", "gaa", undefined, 1);
   expect(
     screen.getAllByRole("option").map((option) => option.textContent)
-  ).toEqual(["Your own requests", "All you may read"]);
+  ).toEqual(["All you may read", "Your own requests", "Waiting for you (2)"]);
   expect(
     screen.getByRole("link", { name: "BUD-00007: Printer" })
   ).toHaveAttribute("href", "/gaa/budget/r-1");
+  expect(screen.getByRole("link", { name: "Older" })).toHaveAttribute(
+    "href",
+    "/gaa/budget?show=mine&page=2"
+  );
+  expect(screen.queryByRole("link", { name: "The deputy" })).toBeNull();
+});
+
+const deputy = {
+  can_sign: false,
+  name: "Cy Example",
+  named_at: "2026-12-24T16:00:00Z",
+  named_by_name: "Di Example",
+  user_id: "u-7",
+  waiting_count: 0,
+  waiting_for_nobody_count: 1,
+  waiting_for_other_count: 0,
+};
+
+it("names a deputy from the list, and chooses nobody beforehand", async () => {
+  const people = [
+    { department_name: "Example Unit", name: "Ed Example", user_id: "u-8" },
+  ];
+  loads.loadDeputy.mockResolvedValue(ok({ access, deputy, people }));
+  await show(DeputyPage({ params }));
+  expect(
+    screen.getByText("This person cannot sign any more", { exact: false })
+  ).toBeVisible();
+  expect(
+    screen.getByText("1 request waits until you name somebody who can sign.")
+  ).toBeVisible();
+  expect(sent("Name the deputy")).toMatchObject({
+    replaces: "u-7",
+    user_id: "",
+  });
+  expect(
+    screen.getByRole("option", { name: "Ed Example, Example Unit" })
+  ).toBeInTheDocument();
+});
+
+it("says what is needed when nobody can be named", async () => {
+  const nobody = { ...deputy, name: null, user_id: null };
+  loads.loadDeputy.mockResolvedValue(
+    ok({ access, deputy: nobody, people: [] })
+  );
+  await show(DeputyPage({ params }));
+  expect(screen.getByText("Nobody is named.")).toBeVisible();
+  expect(
+    screen.getByText("stores-budget-deputy", { exact: false })
+  ).toBeVisible();
+  expect(screen.queryByRole("button")).toBeNull();
 });

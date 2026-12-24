@@ -17,6 +17,7 @@ const STEP = new RegExp(
 /** The page a write route's form is on, or null for another part of the app. */
 export function budgetFormPage(org: string, route: string): string | null {
   if (route === "budget/register/ask") return `/${org}/budget/new`;
+  if (route === "budget/register/deputy") return `/${org}/budget/deputy`;
   const [, id, step] = STEP.exec(route) ?? [];
   if (!(id && step)) return null;
   return `/${org}/budget/${id}${step === "change" ? "/edit" : ""}`;
@@ -28,6 +29,7 @@ export const BUDGET_SUBJECT = {
   "budget-ask": "The draft is saved. Read it, then send it.",
   "budget-cancel": "The request is cancelled.",
   "budget-change": "The draft is saved. Read it, then send it.",
+  "budget-deputy": "The deputy is named and told.",
   "budget-receive": "The request is taken over by the accounts office.",
   "budget-refuse": "The request is refused.",
   "budget-return":

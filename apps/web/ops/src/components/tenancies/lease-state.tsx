@@ -1,8 +1,14 @@
-import type { TenancyPublic } from "@barrelsgd/api-client";
+import type { TenancyListing, TenancyPublic } from "@barrelsgd/api-client";
 import { CircleCheck, CircleX, Pencil, TriangleAlert } from "lucide-react";
 import { grenadaToday } from "@/lib/log-day";
 import { longDay } from "@/lib/report-format";
-import { overdue, STATUS_WORDS } from "@/lib/tenancies/words";
+import {
+  ENDING_DAYS,
+  endsSoon,
+  overdue,
+  running,
+  STATUS_WORDS,
+} from "@/lib/tenancies/words";
 
 const ICONS = {
   active: CircleCheck,
@@ -31,4 +37,20 @@ export function LeaseState({ lease }: Readonly<{ lease: TenancyPublic }>) {
       ) : null}
     </div>
   );
+}
+
+/** In a list: what the two filters look for, so that nobody has to use them first. */
+export function LeaseWarnings({ lease }: Readonly<{ lease: TenancyListing }>) {
+  const warnings = [
+    endsSoon(lease, grenadaToday())
+      ? `It ends within ${ENDING_DAYS} days.`
+      : null,
+    running(lease) && !lease.insured ? "No valid insurance." : null,
+  ].filter((one) => one !== null);
+  return warnings.map((words) => (
+    <p className="flex items-center gap-1.5" key={words}>
+      <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+      {words}
+    </p>
+  ));
 }

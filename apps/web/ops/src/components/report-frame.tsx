@@ -67,7 +67,7 @@ export async function ReportFrame<T>({
       ) : (
         <p role="alert">
           {result.kind === "no-access"
-            ? `${what} are not part of your role, or ${part} is not switched on for this organisation. Ask an administrator.`
+            ? `Your role does not include ${what.charAt(0).toLowerCase()}${what.slice(1)}, or ${part} is not switched on for this organisation. Ask an administrator.`
             : `${what} could not be loaded. Try again in a moment.`}
         </p>
       )}

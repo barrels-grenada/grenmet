@@ -1,4 +1,4 @@
-import type { DefectPublic, VehiclePublic } from "@barrelsgd/api-client";
+import type { VehiclePublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { Drive } from "@/components/fleet/drive";
 import { Checks, Events, Faults } from "@/components/fleet/history";
@@ -57,12 +57,10 @@ function Part({
 /** The steps this person may take now; none on a retired vehicle. */
 function Steps({
   can,
-  faults,
   org,
   vehicle,
 }: {
   can: ReadonlySet<string>;
-  faults: DefectPublic[] | null;
   org: string;
   vehicle: VehiclePublic;
 }) {
@@ -81,11 +79,7 @@ function Steps({
       {can.has("fleet.defects.report") ? <ReportFault api={api} /> : null}
       {can.has("fleet.vehicles.block") && !blocked ? <Block api={api} /> : null}
       {can.has("fleet.vehicles.release") && blocked ? (
-        <Release
-          api={api}
-          openSafetyFaults={faults?.filter((fault) => fault.safety).length ?? 0}
-          vehicle={vehicle}
-        />
+        <Release api={api} vehicle={vehicle} />
       ) : null}
       {can.has("fleet.vehicles.write") ? (
         <a className={LINK} href={`${page}/edit`}>
@@ -127,7 +121,7 @@ export default async function VehiclePage({
             )}
           </header>
           <Drive vehicle={vehicle} />
-          <Steps can={can} faults={faults} org={org} vehicle={vehicle} />
+          <Steps can={can} org={org} vehicle={vehicle} />
           {faults ? (
             <Part title="Open faults">
               <Faults

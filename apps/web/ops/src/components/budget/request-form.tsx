@@ -94,20 +94,6 @@ export function RequestForm({
         options={CURRENCIES.map((one) => [one, one])}
         value={draft?.currency ?? "XCD"}
       />
-      <Text
-        hint="What the budget has for it, for example 1200.50. Write 0 if it has nothing."
-        label="Amount in the budget"
-        most={15}
-        name="budgeted"
-        value={draft ? typedAmount(draft.budgeted_amount_minor) : ""}
-      />
-      <Text
-        hint="For example 1200.50"
-        label="Amount you ask for"
-        most={15}
-        name="requested"
-        value={draft ? typedAmount(draft.requested_amount_minor) : ""}
-      />
       <Choice
         label="Does the budget have this item?"
         name="basis"
@@ -136,6 +122,20 @@ export function RequestForm({
           value={draft?.substitute_reason ?? ""}
         />
       </fieldset>
+      <Text
+        hint="For this item, or for the item it takes the place of. For example 1200.50. Write 0 if the budget has nothing."
+        label="Amount in the budget"
+        most={15}
+        name="budgeted"
+        value={draft ? typedAmount(draft.budgeted_amount_minor) : ""}
+      />
+      <Text
+        hint="For example 1200.50"
+        label="Amount you ask for"
+        most={15}
+        name="requested"
+        value={draft ? typedAmount(draft.requested_amount_minor) : ""}
+      />
       <button className={BUTTON} type="submit">
         Save the draft
       </button>

@@ -6,6 +6,8 @@ vi.mock("next/headers", () => ({
   headers: () => Promise.resolve(new Headers()),
 }));
 
+import { POST as budgetStep } from "../budget/[id]/[step]/route";
+import { POST as budgetRegister } from "../budget/register/[step]/route";
 import { POST as keyStep } from "../keys/[id]/[step]/route";
 import { POST as vehicleStep } from "../vehicles/[id]/[step]/route";
 import { POST as passStep } from "./[id]/[step]/route";
@@ -116,6 +118,7 @@ describe("a step with scripts off", () => {
     const response = await send(vehicleStep, "vehicles", "check", {
       "answer.brakes": "fault",
       "answer.lights": "",
+      "label.lights": "Lights and horn",
       list_version: "1",
       "remark.brakes": "Pulls to the left",
       "remark.lights": "",
@@ -127,7 +130,7 @@ describe("a step with scripts off", () => {
     await keeps(
       response,
       `/gaa/vehicles/${ID}/check`,
-      "Answer every point before you save the check.",
+      "Not answered yet: Lights and horn.",
       "Answer: brakes",
       "Pulls to the left"
     );
@@ -169,6 +172,33 @@ describe("a refused renewal with scripts off", () => {
   });
 });
 
+describe("a budget request with scripts off", () => {
+  it("gives back the reason that was typed when the step is not chosen", async () => {
+    const response = await send(budgetStep, "budget", "return", {
+      note: "One is enough",
+    });
+    expect(response.status).toBe(422);
+    await keeps(response, `/gaa/budget/${ID}`, "One is enough");
+    const unknown = await send(budgetStep, "budget", "pay", {});
+    expect(unknown.status).toBe(404);
+  });
+
+  it("leads back to the form that has no request yet", async () => {
+    const register = (step: string, body: Record<string, string>) =>
+      budgetRegister(request(`budget/register/${step}`, body), {
+        params: Promise.resolve({ org: "gaa", step }),
+      });
+    const asked = await register("ask", { item: "Printer", request: ID });
+    expect(asked.status).toBe(422);
+    await keeps(asked, "/gaa/budget/new", "Printer");
+    const named = await register("deputy", { replaces: "", user_id: "" });
+    expect(named.status).toBe(422);
+    await keeps(named, "/gaa/budget/deputy", "Choose the deputy");
+    expect((await register("pay", {})).status).toBe(404);
+    expect(writes).toEqual([]);
+  });
+});
+
 describe("a new access level", () => {
   const level = (label: string) =>
     saveLevel(request("passes/levels", { label, max_months: "12" }), org);
@@ -177,6 +207,24 @@ describe("a new access level", () => {
     const response = await level("Apron!");
     expect(response.status).toBe(409);
     expect(writes).toEqual([]);
+  });
+
+  it("is saved with how the page showed it", async () => {
+    await saveLevel(
+      request("passes/levels", {
+        code: "apron",
+        enabled: "on",
+        label: "Apron side",
+        max_months: "12",
+        "shown.enabled": "on",
+        "shown.label": "Apron",
+        "shown.max_months": "12",
+      }),
+      org
+    );
+    expect(writes).toMatchObject([
+      { body: { label: "Apron side", replaces: LEVELS[0] } },
+    ]);
   });
 
   it("gets its own code when only the digit differs", async () => {

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { VehiclePublic } from "@barrelsgd/api-client";
 import { BUTTON, FIELD, LINK } from "@/components/controls";
 import { KeptForm } from "@/components/kept-form";
+import { STOP_WORDS } from "@/lib/fleet/words";
 
 const LONGEST = 2000;
 const CARD = "bg-card mt-3 space-y-4 rounded-md border p-4";
@@ -151,25 +152,12 @@ export function AskForOrder({
   );
 }
 
-/** A release names the block that was read here; somebody who repaired it is refused. */
+/** A release names the block that was read here. What stops it is said beforehand. */
 export function Release({
   api,
-  openSafetyFaults,
   vehicle,
-}: Readonly<{
-  api: string;
-  /** 0 also when this person may not read faults: FastAPI refuses then. */
-  openSafetyFaults: number;
-  vehicle: VehiclePublic;
-}>) {
-  if (openSafetyFaults > 0) {
-    return (
-      <p>
-        It can be released once the repair of every safety fault is recorded.
-        Still open: {openSafetyFaults}.
-      </p>
-    );
-  }
+}: Readonly<{ api: string; vehicle: VehiclePublic }>) {
+  if (vehicle.release_stop) return <p>{STOP_WORDS[vehicle.release_stop]}</p>;
   return (
     <KeptForm
       action={`${api}/release`}

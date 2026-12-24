@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
-import { LeaseState } from "@/components/tenancies/lease-state";
+import { LeaseState, LeaseWarnings } from "@/components/tenancies/lease-state";
 import type { LeaseFilter } from "@/lib/tenancies/data";
-import { ENDING_DAYS, loadTenancies } from "@/lib/tenancies/data";
+import { loadTenancies } from "@/lib/tenancies/data";
+import { ENDING_DAYS } from "@/lib/tenancies/words";
 
 export const dynamic = "force-dynamic";
 
@@ -130,6 +131,7 @@ export default async function TenanciesPage({
                       {lease.unit_code} {lease.unit_name}, {lease.company_name}
                     </a>
                     <LeaseState lease={lease} />
+                    <LeaseWarnings lease={lease} />
                   </li>
                 ))}
               </ul>

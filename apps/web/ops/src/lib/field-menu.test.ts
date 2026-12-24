@@ -70,7 +70,15 @@ it("offers tenants to everybody with a tenancy role", async () => {
 it("offers the budget to who may read requests", async () => {
   budgetAccess.mockResolvedValue({ can_read_budget_requests: true });
   expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, budget: true });
-  budgetAccess.mockResolvedValue({ can_read_budget_requests: false });
+  budgetAccess.mockResolvedValue({
+    can_manage_budget_deputy: true,
+    can_read_budget_requests: false,
+  });
+  expect(await fieldMenu("gaa-2")).toEqual({ ...NO_FIELD_WORK, budget: true });
+  budgetAccess.mockResolvedValue({
+    can_manage_budget_deputy: false,
+    can_read_budget_requests: false,
+  });
   expect(await fieldMenu("mbia")).toEqual(NO_FIELD_WORK);
 });
 

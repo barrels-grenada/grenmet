@@ -308,11 +308,15 @@ export function changeVehicle(
   token: string,
   slug: string,
   id: string,
-  body: z.output<typeof changeSchema>
+  { changes, seen }: z.output<typeof changeSchema>
 ) {
   return step(token, slug, id, "vehicle-edit", (orgId, path) =>
     orgRequest(token, orgId, vehiclePublicSchema, (client) =>
-      fleetUpdateVehicle({ body, client, path }).unwrap()
+      fleetUpdateVehicle({
+        body: { ...changes, seen },
+        client,
+        path,
+      }).unwrap()
     )
   );
 }

@@ -21,6 +21,8 @@ const DROPPED = /#90 closed without landing/u;
 const UNREAD = /Could not be read \(1\)/u;
 const REPO_PART = /^repos\/[^/]+\/[^/]+\//u;
 const REMOVED = /removed from the merge queue/u;
+const THEIRS = /ben declared "owner: /u;
+const DONE = /is done; carry on/u;
 const DAMAGED = /does not parse/u;
 const HEAD = "a".repeat(40);
 const OTHER = "b".repeat(40);
@@ -83,7 +85,8 @@ test("a parked draft is not told to join dev, nor one that lands inside another"
   );
   assert.equal(
     who({ gate: gate({ ci: ["PASS"] }), inside: 9, queue: "removed" }),
-    "dependency"
+    "agent",
+    "leaving the queue is not hidden by the branch above"
   );
   assert.equal(
     who({ gate: gate({ "fresh-review": ["FAIL"] }), inside: 9 }),
@@ -105,7 +108,7 @@ test("a declared reason holds until GitHub shows it is settled", () => {
     mergeable: true,
     record: on,
   });
-  assert.deepEqual(landed, { who: "agent", why: "#9 has landed; carry on" });
+  assert.deepEqual(landed, { who: "agent", why: "#9 is done; carry on" });
   assert.equal(decideIssue({ dependency: "done", record: on }).who, "agent");
   assert.equal(who({ dependency: "dropped", record: on }), "agent");
   assert.equal(
@@ -113,6 +116,8 @@ test("a declared reason holds until GitHub shows it is settled", () => {
     "not stated"
   );
   assert.equal(decideIssue({ record: record() }).why, WHY);
+  const note = record({ for: "agent" });
+  assert.equal(decideIssue({ inside: 9, record: note }).who, "dependency");
   const moved = decidePull({
     head: HEAD,
     mergeable: true,
@@ -135,9 +140,13 @@ test("an agent's own note gives way to a push and to the landing gate", () => {
 });
 
 test("a stranger's branch is never something to repair or run", () => {
-  const stuck = { fork: true, gate: gate({ ci: ["FAIL"] }), mergeable: false };
-  assert.equal(who(stuck), "review");
-  assert.equal(who({ ...stuck, record: record({ for: "agent" }) }), "review");
+  const fork = { fork: true, gate: gate({ ci: ["FAIL"] }), mergeable: false };
+  const note = record({ for: "agent" });
+  assert.equal(who({ ...fork, review: "missing" }), "review");
+  assert.equal(who({ ...fork, record: note, review: "missing" }), "review");
+  assert.equal(who({ ...fork, review: "blocking" }), "outside");
+  assert.equal(who({ ...fork, review: null }), "owner");
+  assert.equal(who({ ...fork, record: record(), review: "missing" }), "owner");
 });
 
 test("only a member's own record counts, and the newest one", () => {
@@ -180,6 +189,8 @@ test("a record is refused when it is incomplete or could do harm in public", () 
     { reason: "\u202e" },
     { reason: "land \u{e0041} now" },
     { reason: "a\u2060b" },
+    { reason: "a\ufe01b" },
+    { reason: "a\u{e0101}b" },
     { reason: "x".repeat(201) },
     { reason: "<!-- x" },
     { extra: 1 },
@@ -213,6 +224,7 @@ test("set shows the comment first, posts it once and then edits it", () => {
     "issues/7": { pull_request: {}, state: "open" },
     "issues/7/comments": [],
     "pulls/7": { head: { sha: HEAD } },
+    user: { login: "ana" },
   };
   const gh = fakeGh(answers);
   const go = (extra) =>
@@ -239,6 +251,15 @@ test("set shows the comment first, posts it once and then edits it", () => {
   assert.ok(gh.writes[1].args.includes("PATCH"));
   assert.ok(gh.writes[1].args.some((arg) => arg.endsWith("/comments/55")));
 
+  const ben = { user: { login: "ben", type: "User" } };
+  answers["issues/7/comments"] = [comment(formatRecord(record()), ben)];
+  const mine = { wanted: { for: "agent", reason: "mine" } };
+  for (const post of [false, true])
+    assert.throws(() => go({ ...mine, post }), THEIRS);
+  assert.equal(gh.writes.length, 2);
+  assert.match(go({ ...mine, replace: true }), THEIRS);
+  assert.equal(gh.writes.length, 3);
+
   answers["issues/7/comments"] = [comment(`${MARKER}\nmy own words`)];
   assert.throws(
     () => go(),
@@ -263,6 +284,7 @@ test("clear without a record writes nothing", () => {
 });
 
 const pullOf = (number, sha, extra) => ({
+  base: { ref: "dev", repo: { full_name: GRENMET_REPO } },
   draft: true,
   head: { ref: `feat/${number}`, repo: { full_name: GRENMET_REPO }, sha },
   mergeable: true,
@@ -314,8 +336,11 @@ test("the list reads each item, names circles and never hides a failed read", as
 
 test("a ready pull request gets the gate's answer and holds what it contains", async () => {
   const lower = pullOf(1, HEAD);
-  const ready = { base: { ref: "dev" }, draft: false, state: "open" };
-  const upper = pullOf(2, OTHER, { ...ready, body: "Closes #4" });
+  const ready = { draft: false, state: "open" };
+  const upper = pullOf(2, OTHER, {
+    ...ready,
+    body: "Closes #4 <!-- Closes #5 -->",
+  });
   const stranger = pullOf(3, "c".repeat(40), {
     ...ready,
     body: "Fixes #5",
@@ -368,6 +393,61 @@ test("a ready pull request gets the gate's answer and holds what it contains", a
   assert.match(rows[1].why, REMOVED);
 });
 
+test("only a change that reached dev settles a dependency", async () => {
+  const ended = {
+    11: { state_reason: "duplicate" },
+    12: { pull_request: { merged_at: AT } },
+    13: { pull_request: { merged_at: AT } },
+    14: { state_reason: "completed" },
+  };
+  const numbers = Object.keys(ended).map(Number);
+  const answers = {
+    issues: numbers.map((on) => ({
+      number: on + 10,
+      title: "x",
+      updated_at: AT,
+    })),
+    pulls: [],
+    "pulls/12": { base: { ref: "feat/x" } },
+    "pulls/13": { base: { ref: "dev" } },
+  };
+  for (const on of numbers) {
+    answers[`issues/${on}`] = { state: "closed", ...ended[on] };
+    answers[`issues/${on + 10}/comments`] = [waitsOn(on + 10, on)];
+  }
+  const rows = await list(fakeGh(answers));
+  assert.deepEqual(
+    rows.map((row) => DONE.test(row.why)),
+    [false, false, true, true]
+  );
+});
+
+test("a branch above that waits for the one it contains is no circle", async () => {
+  const lower = pullOf(1, HEAD);
+  const upper = pullOf(2, OTHER, { draft: false });
+  const { exec, execSync } = fakeGh({
+    issues: [],
+    "issues/1/comments": [],
+    "issues/2/comments": [waitsOn(2, 1)],
+    "issues/2/timeline": [],
+    pulls: [lower, upper],
+    "pulls/1": lower,
+    "pulls/1/reviews": [],
+    "pulls/2": upper,
+    "pulls/2/commits": [{ sha: HEAD }],
+    "pulls/2/comments": [],
+    "pulls/2/files": [],
+    "pulls/2/reviews": [],
+    [`commits/${OTHER}/check-runs`]: [],
+    [`commits/${OTHER}/status`]: {},
+  });
+  const rows = await list({ exec, execSync });
+  assert.deepEqual(
+    rows.map((row) => row.who),
+    ["dependency", "dependency"]
+  );
+});
+
 test("arguments", () => {
   assert.deepEqual(parseArgs([]), { command: "list", json: false });
   assert.deepEqual(
@@ -385,6 +465,7 @@ test("arguments", () => {
       command: "set",
       number: 7,
       post: false,
+      replace: false,
       wanted: { for: "dependency", on: 9, reason: "x" },
     }
   );

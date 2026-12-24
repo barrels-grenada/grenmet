@@ -16,7 +16,7 @@ const FIELDS = new Set(["at", "for", "head", "number", "on", "reason"]);
 
 // Control characters, line separators and every invisible format character: text
 // that a person cannot see must not reach a terminal or an agent.
-const UNSAFE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+const UNSAFE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
 
 /** Text from GitHub made safe for one terminal line. */
 export function oneLine(text, limit = REASON_LIMIT) {

@@ -128,6 +128,12 @@ function judge(cwd, { base, head, number, starts }) {
   let stale = null;
   for (const start of starts) stale ??= staleCopies({ base, cwd, head, start });
   if (!stale) return { problem, state: problem ? "JOIN" : "LANDS" };
+  if (!problem && starts.length > 1)
+    return {
+      problem:
+        "the two sides have no single starting point, so it is unclear whether generated files are stale; join dev and run the generators",
+      state: "REPAIR",
+    };
   return {
     problem:
       problem ||

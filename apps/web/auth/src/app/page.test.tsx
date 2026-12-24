@@ -19,15 +19,18 @@ vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/components/SignInForm", () => ({
   SignInForm: ({
     appName,
+    askWhenSignedIn,
     codeHref,
     returnTo,
   }: {
     appName: string | null;
+    askWhenSignedIn?: boolean;
     codeHref: string | null;
     returnTo: string | null;
   }) => (
     <div
       data-app-name={appName ?? ""}
+      data-ask={String(askWhenSignedIn ?? false)}
       data-code-href={codeHref ?? ""}
       data-testid="fresh-sign-in"
     >
@@ -36,9 +39,24 @@ vi.mock("@/components/SignInForm", () => ({
   ),
 }));
 vi.mock("@/components/EmailCodeForm", () => ({
-  EmailCodeForm: ({ returnTo }: { returnTo: string | null }) => (
-    <div data-testid="code-first-sign-in">{returnTo}</div>
+  EmailCodeForm: ({
+    askWhenSignedIn,
+    returnTo,
+  }: {
+    askWhenSignedIn?: boolean;
+    returnTo: string | null;
+  }) => (
+    <div
+      data-ask={String(askWhenSignedIn ?? false)}
+      data-testid="code-first-sign-in"
+    >
+      {returnTo}
+    </div>
   ),
+}));
+vi.mock("@/app/who-is-signing-in/actions", () => ({
+  continueAsSignedIn: vi.fn(),
+  signInAsAnotherPerson: vi.fn(),
 }));
 const directoryName = vi.hoisted(() =>
   vi.fn(() => "GMS Admin" as string | null)
@@ -165,7 +183,7 @@ it("keeps the password route behind 'More ways to sign in', after the code and G
   });
   expect(password).toHaveAttribute(
     "href",
-    "/?app=gaa-admin&method=password&returnTo=%2Fdashboard"
+    "/?app=gaa-admin&method=password&ask=1&returnTo=%2Fdashboard"
   );
   const google = screen.getByRole("link", {
     name: "Continue with Google",
@@ -280,7 +298,7 @@ it("offers the emailed-code link on a plain password request", async () => {
   );
   expect(screen.getByTestId("fresh-sign-in")).toHaveAttribute(
     "data-code-href",
-    "/?returnTo=%2Fdashboard"
+    "/?ask=1&returnTo=%2Fdashboard"
   );
 });
 
@@ -426,9 +444,60 @@ describe("signed-in visitors", () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
+  it("are asked who is signing in, and not sent on, when the page is told to ask", async () => {
+    const returnTo = "/continue?app=gmsdash&state=verified-handoff-state";
+    const { container } = render(
+      await Home({ searchParams: Promise.resolve({ ask: "1", returnTo }) })
+    );
+    expect(
+      screen.getByRole("button", { name: "Continue as P Person" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Use another account" })
+    ).toBeInTheDocument();
+    expect(container.querySelector('input[name="account"]')).toHaveValue(
+      user.id
+    );
+    for (const input of container.querySelectorAll('input[name="returnTo"]')) {
+      expect(input).toHaveValue(returnTo);
+    }
+    expect(redirect).not.toHaveBeenCalled();
+    // Agreeing is a decision of the person who is signed in: ask who it is first.
+    expect(agreeDestination).not.toHaveBeenCalled();
+  });
+
+  it("get the form, not the question, when nobody is signed in any more", async () => {
+    session.mockResolvedValue(null);
+    render(await Home({ searchParams: Promise.resolve({ ask: "1" }) }));
+    expect(screen.getByTestId("code-first-sign-in")).toBeInTheDocument();
+  });
+
+  it.each(["code", "password"])(
+    "have the %s form ask only where the page would send them on",
+    async (method) => {
+      const id = method === "code" ? "code-first-sign-in" : "fresh-sign-in";
+      session.mockResolvedValue(null);
+      const first = render(
+        await Home({ searchParams: Promise.resolve({ method }) })
+      );
+      expect(screen.getByTestId(id)).toHaveAttribute("data-ask", "true");
+      first.unmount();
+      // A second sign-in keeps its form while the session exists.
+      render(
+        await Home({ searchParams: Promise.resolve({ method, reauth: "1" }) })
+      );
+      expect(screen.getByTestId(id)).toHaveAttribute("data-ask", "false");
+    }
+  );
+
   it("see the sign-in form when no account host is known or account sign-in is off", async () => {
     accountUrl.mockReturnValue(null);
-    expect(await attempt({})).toBe("rendered");
+    render(await Home({ searchParams: Promise.resolve({}) }));
+    // This form stays, so asking here would come back to itself.
+    expect(screen.getByTestId("code-first-sign-in")).toHaveAttribute(
+      "data-ask",
+      "false"
+    );
   });
 
   it("see the sign-in form when the saved session is refused", async () => {

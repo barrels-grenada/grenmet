@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import gc
 import json
 import os
 import sys
@@ -121,6 +122,9 @@ def _preload(out: Path) -> None:
 
 
 def _boot_each(out: Path, products: list[str]) -> None:
+    # A start builds many objects and frees few of them, so collecting costs about a
+    # third of its time. Every child ends right after its report.
+    gc.disable()
     _preload(out)
     waiting = list(products)
     running = 0

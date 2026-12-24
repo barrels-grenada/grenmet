@@ -57,7 +57,7 @@ function Notice({ title, children }: { title: string; children: string }) {
 }
 
 const PRIMARY_BUTTON =
-  "bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium";
+  "bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-11 items-center justify-center rounded-lg text-sm font-medium";
 
 /** The public client's PKCE fields, carried only when both are present. */
 function PkceFields({ request }: { request: HandoffRequest }) {
@@ -96,14 +96,14 @@ function SignInAgainScreen({ request }: { request: HandoffRequest }) {
   );
 }
 
-/** The name shown on "Continue as"; only a dead session means "sign in". */
-async function accountDisplayName(
+/** The account shown on "Continue as"; only a dead session means "sign in". */
+async function shownAccount(
   sessionToken: string,
   request: HandoffRequest
-): Promise<string> {
+): Promise<{ id: string; name: string }> {
   try {
     const { user } = await exchangeSessionForAccessToken(sessionToken);
-    return user.full_name.trim() || user.email;
+    return { id: user.id, name: user.full_name.trim() || user.email };
   } catch (error) {
     // Only a dead session means "sign in"; an outage must not look like one.
     if (isAuthApiError(error) && error.status === 401) {
@@ -114,10 +114,13 @@ async function accountDisplayName(
 }
 
 function ContinueAsScreen({
+  account,
   appKey,
   name,
   request,
 }: {
+  /** The answer counts for this account only. */
+  account: string;
   appKey: NonNullable<ReturnType<typeof frontDoorKey>>;
   name: string;
   request: HandoffRequest;
@@ -130,6 +133,7 @@ function ContinueAsScreen({
         different one.
       </AuthHeading>
       <form action={continueAsAccount} className="grid gap-3">
+        <input name="account" type="hidden" value={account} />
         <input name="app" type="hidden" value={request.app} />
         <input name="state" type="hidden" value={request.state} />
         <input
@@ -154,7 +158,7 @@ function ContinueAsScreen({
         <input name="code_challenge_method" type="hidden" value="S256" />
         <input name="redirect_uri" type="hidden" value={request.redirectUri} />
         <button
-          className="border-border hover:bg-muted inline-flex h-10 items-center justify-center rounded-lg border text-sm font-medium"
+          className="border-border hover:bg-muted inline-flex h-11 items-center justify-center rounded-lg border text-sm font-medium"
           type="submit"
         >
           Use another account
@@ -187,12 +191,15 @@ function MfaSignInScreen({ request }: { request: HandoffRequest }) {
       </AuthHeading>
       <div className="grid gap-3">
         <a
-          className="text-sm underline"
+          className="inline-flex min-h-11 items-center text-sm underline"
           href={`/second-step?${new URLSearchParams({ returnTo: continuePath(request) })}`}
         >
           Use your passkey or a recovery code
         </a>
-        <a className="text-sm underline" href={signInPath(request, true)}>
+        <a
+          className="inline-flex min-h-11 items-center text-sm underline"
+          href={signInPath(request, true)}
+        >
           Sign in again
         </a>
       </div>
@@ -246,7 +253,7 @@ function JoinScreen({
         <input name="state" type="hidden" value={request.state} />
         <PkceFields request={request} />
         <a
-          className="border-border hover:bg-muted inline-flex h-10 items-center justify-center rounded-lg border text-sm font-medium"
+          className="border-border hover:bg-muted inline-flex h-11 items-center justify-center rounded-lg border text-sm font-medium"
           href="/"
         >
           Not now
@@ -348,8 +355,15 @@ export default async function ContinuePage({ searchParams }: PageProps) {
     request.codeChallenge &&
     !confirmed
   ) {
-    const name = await accountDisplayName(sessionToken, request);
-    return <ContinueAsScreen appKey={appKey} name={name} request={request} />;
+    const { id, name } = await shownAccount(sessionToken, request);
+    return (
+      <ContinueAsScreen
+        account={id}
+        appKey={appKey}
+        name={name}
+        request={request}
+      />
+    );
   }
 
   // A self-service app needs no question: the API hands the code over and the

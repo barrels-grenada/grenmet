@@ -31,7 +31,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from src import db_timeouts
 from src.config import settings
-from src.operations import rollback_preflight, schema_checks
+from src.operations import histories, schema_checks
 from src.utils.datetime import utc_now
 
 Row = dict[str, Any]
@@ -351,7 +351,7 @@ def configured() -> list[tuple[str, str, str]]:
     """The databases of this installation: name, the table with the state of its
     migrations, address. The address is empty when the environment has none, as for the
     migrations at the start."""
-    main = rollback_preflight.MAIN
+    main = histories.MAIN
     return [
         (main.name, main.version_table, str(settings.SQLALCHEMY_DATABASE_URI)),
         *(
@@ -360,7 +360,7 @@ def configured() -> list[tuple[str, str, str]]:
                 history.version_table,
                 os.environ.get(history.url_env or "", ""),
             )
-            for history in rollback_preflight.OTHERS
+            for history in histories.OTHERS
         ),
     ]
 

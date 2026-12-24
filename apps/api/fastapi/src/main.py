@@ -30,6 +30,7 @@ from src.auth import app_service, devices, modern_service
 from src.auth.config import auth_settings
 from src.auth.lockout import rate_limit_store_warning
 from src.auth.startup_secrets import check_api_secrets
+from src.cases.report_schemas import PublicReportForm
 from src.config import settings
 from src.domain_manifest import resolve_router
 from src.domains import installed, ordered_mounts
@@ -719,6 +720,12 @@ def _custom_openapi() -> dict[str, Any]:
     )
     components.update(report.pop("$defs", {}))
     components["ClientErrorReport"] = report
+    # The report form without sign-in is read by hand as well (cases' public router).
+    form = PublicReportForm.model_json_schema(
+        mode="validation", ref_template="#/components/schemas/{model}"
+    )
+    components.update(form.pop("$defs", {}))
+    components["PublicReportForm"] = form
     app.openapi_schema = schema
     return schema
 

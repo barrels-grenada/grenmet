@@ -1,5 +1,9 @@
 # The sign-in session in the phone apps
 
+**Status:** Active reference  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-24
+
 Every signed-in phone app keeps its own session class. This page records where the
 copies differ, why, and how they move into one class in `packages/pwa-kit`. Rules:
 ADR-0061 (tokens), ADR-0086 (one front door, 30 days on the phone).

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { FindingPage, FindingPublic } from "@barrelsgd/api-client";
 import { TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
@@ -166,6 +167,10 @@ function AskForWork({
   return (
     <KeptForm
       action={`/api/org${org}/inspections/findings/${encodeURIComponent(finding.id)}/order`}
+      // Two at once: the first would read the page again before the second answers.
+      last
+      // Not kept by FastAPI, which makes one order anyway: it picks the words.
+      once={randomUUID()}
     >
       <input name="page" type="hidden" value={page} />
       <input name="place" type="hidden" value={placeValue(place)} />

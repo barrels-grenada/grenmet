@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -156,6 +162,24 @@ describe("the open findings", () => {
     cleanup();
     await open({ data });
     expect(screen.queryByRole("button", { name: ASK })).toBeNull();
+  });
+
+  it("are asked for one at a time, so that no refusal is lost", async () => {
+    const fetchMock = vi.fn().mockReturnValue(new Promise(() => undefined));
+    vi.stubGlobal("fetch", fetchMock);
+    const one = { status: "open", work_order_id: null };
+    await open({
+      data: [finding({ ...one, id: "a" }), finding({ ...one, id: "b" })],
+      may: { order: true },
+    });
+    const [first, second] = screen.getAllByRole("button", { name: ASK });
+    fireEvent.click(first as HTMLElement);
+    fireEvent.click(second as HTMLElement);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "still being saved"
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 
   it("say that news of a work order comes later", async () => {

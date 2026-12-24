@@ -49,6 +49,7 @@ const RE_NOT_FULLY = /Not fully compared with the report of/u;
 const RE_LEFT_WIND = /Not compared: wind\b/u;
 const RE_LEFT_TWO = /Not compared: visibility, weather/u;
 const RE_AGREES = /The TAF agrees with this report/u;
+const RE_METAR_NOW = /METAR TGPY 241500Z/u;
 const RE_NO_REPORT = /No METAR or SPECI of the last 90 minutes/u;
 const RE_SECOND = /another forecaster must check/u;
 const RE_CHECKER = /someone else must issue/u;
@@ -139,6 +140,14 @@ function routineWindow() {
   };
 }
 
+const NO_WEATHER = {
+  aerodrome: "TGPY",
+  metar: null,
+  summary: null,
+  summary_status: "off",
+  taf: null,
+};
+let weather: Record<string, unknown> = NO_WEATHER;
 let me = "bob";
 let orgs: unknown[] = [ORG];
 let askedFor: (string | null)[] = [];
@@ -158,6 +167,13 @@ function noteRead(request: Request) {
 }
 
 const server = setupServer(
+  http.get(
+    `${BASE}/api/v1/aviationmet/public/aerodrome-weather`,
+    ({ request }) => {
+      noteRead(request);
+      return HttpResponse.json(weather);
+    }
+  ),
   http.get(`${BASE}/api/v1/aviationmet/org/access/me`, () =>
     HttpResponse.json({ permission_keys: keys })
   ),
@@ -215,6 +231,7 @@ afterEach(() => {
   server.resetHandlers();
   cleanup();
   keys = ALL_KEYS;
+  weather = NO_WEATHER;
   me = "bob";
   orgs = [ORG];
   askedFor = [];
@@ -310,6 +327,80 @@ describe("TafDesk states", () => {
     );
     renderDesk();
     expect(await screen.findByText(RE_ACCESS_FAILED)).toBeTruthy();
+  });
+});
+
+describe("TafDesk what stands beside the form", () => {
+  const minutes = (count: number) =>
+    new Date(Date.now() + count * 60_000).toISOString();
+
+  it("shows the report with its age and the TAF in force, and fills in nothing", async () => {
+    weather = {
+      ...NO_WEATHER,
+      metar: {
+        reported_at: minutes(-25.5),
+        text: "METAR TGPY 241500Z 09012KT 9999 SCT020 29/23 Q1014=",
+        valid_until: minutes(64.5),
+      },
+    };
+    rows = [
+      taf({ place: "in_force", status: "issued", text: "TAF TGPY NOW=" }),
+      taf({ id: "t2", text: "TAF TGPY DRAFT=" }),
+    ];
+    renderDesk();
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
+    const beside = within(
+      await screen.findByRole("region", { name: "Now at the aerodrome" })
+    );
+    expect(await beside.findByText("25 min ago")).toBeVisible();
+    expect(beside.getByText(RE_METAR_NOW)).toBeVisible();
+    expect(beside.getByText("TAF TGPY NOW=")).toBeVisible();
+    expect(
+      reads.filter(({ path }) => path.endsWith("aerodrome-weather"))
+    ).toEqual([
+      {
+        background: true,
+        path: "/api/v1/aviationmet/public/aerodrome-weather",
+      },
+    ]);
+    expect(beside.queryByText("TAF TGPY DRAFT=")).toBeNull();
+    for (const box of screen.getAllByLabelText("Wind speed (kt)")) {
+      expect(box).toHaveValue("");
+    }
+  });
+
+  it("does not show a report that is no longer current", async () => {
+    weather = {
+      ...NO_WEATHER,
+      metar: {
+        reported_at: minutes(-91),
+        text: "METAR TGPY 241500Z 09012KT 9999 SCT020 29/23 Q1014=",
+        valid_until: minutes(-1),
+      },
+    };
+    renderDesk();
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
+    expect(await screen.findByText(RE_NO_REPORT)).toBeVisible();
+    expect(screen.queryByText(RE_METAR_NOW)).toBeNull();
+    expect(screen.getByText("No TAF in force for TGPY.")).toBeVisible();
+  });
+
+  it("says when the report cannot be read, and shows none of TGPY for another aerodrome", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/aviationmet/public/aerodrome-weather`, () =>
+        HttpResponse.json({ detail: "x" }, { status: 500 })
+      )
+    );
+    renderDesk();
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
+    expect(
+      await screen.findByText("The latest report could not be read just now.")
+    ).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Aerodrome (ICAO)"), {
+      target: { value: "TGPZ" },
+    });
+    expect(screen.getByText("Reports are shown for TGPY only.")).toBeVisible();
+    expect(screen.getByText("No TAF in force for TGPZ.")).toBeVisible();
   });
 });
 

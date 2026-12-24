@@ -34,6 +34,7 @@ import { startOrganisation } from "@/lib/start-organisation";
 import { ReportCheckLine } from "./report-check";
 import { ON_RETURN, TafPanel } from "./taf-detail";
 import { TafForm } from "./taf-form";
+import { TafReference } from "./taf-reference";
 
 const PAGE_SIZE = 50;
 const TICK_MS = 30_000;
@@ -312,11 +313,13 @@ function DraftEditor({
   done,
   now,
   organisationId,
+  reference,
   taf,
 }: {
   done: () => void;
   now: () => Date;
   organisationId: string;
+  reference: (aerodrome: string) => React.ReactNode;
   taf: TafPublic;
 }) {
   const original = useAviationmetGetTaf(
@@ -346,6 +349,7 @@ function DraftEditor({
       onCancel={done}
       onSaved={done}
       organisationId={organisationId}
+      reference={reference}
     />
   );
 }
@@ -425,6 +429,13 @@ function Desk({
   const next = useNextWindow(organisationId);
   const read = useTafLists(organisationId, selected, now);
   const { places, refetchAll, sections } = read;
+  const reference = (aerodrome: string) => (
+    <TafReference
+      aerodrome={aerodrome}
+      inForce={places === null ? null : sections.issued}
+      now={now}
+    />
+  );
   const open = (id: string) => {
     setSelected(id);
     setDrafting(false);
@@ -516,6 +527,7 @@ function Desk({
             refetchAll();
           }}
           organisationId={organisationId}
+          reference={reference}
           window={next.data}
         />
       ) : null}
@@ -578,6 +590,7 @@ function Desk({
                 done={done}
                 now={() => new Date()}
                 organisationId={organisationId}
+                reference={reference}
                 taf={taf}
               />
             )}

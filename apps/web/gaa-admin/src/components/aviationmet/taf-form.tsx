@@ -275,6 +275,8 @@ interface TafFormProps {
   onCancel: () => void;
   onSaved: (id: string) => void;
   organisationId: string;
+  /** What stands above the fields, for the aerodrome in the form. */
+  reference?: (aerodrome: string) => React.ReactNode;
   /** The next routine window, used to start a new TAF's validity. */
   window?: TafNextWindow;
 }
@@ -340,6 +342,7 @@ export function TafForm(props: TafFormProps) {
       noValidate
       onSubmit={submit}
     >
+      {props.reference?.(values.aerodrome)}
       <div className="flex flex-wrap items-start gap-4">
         <TextField
           className="w-28 uppercase"

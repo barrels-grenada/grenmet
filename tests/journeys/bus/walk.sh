@@ -37,6 +37,8 @@ trap clean_up EXIT
 clean_up
 
 scripts/agents/test-db.sh up
+# The image first runs a server for its own set-up, which answers on the socket only.
+docker exec "$TEST_DB_CONTAINER" timeout 60 sh -c 'until pg_isready -q -h 127.0.0.1 -U app; do sleep 1; done'
 docker exec "$TEST_DB_CONTAINER" createdb -U app "$POSTGRES_DB"
 docker run -d --name "$RUN-redis" -p 127.0.0.1:6462:6379 "$REDIS" >/dev/null
 docker run -d --name "$RUN-mail" -p 127.0.0.1:1062:1025 -p 127.0.0.1:8162:8025 "$MAILPIT" >/dev/null

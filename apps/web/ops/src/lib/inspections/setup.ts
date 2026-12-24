@@ -40,7 +40,8 @@ import type {
   PlanChange,
   PlanStep,
 } from "@/lib/inspections/setup-inputs";
-import { STARTER_BODY, STARTERS } from "@/lib/inspections/starters";
+import { isDrafted } from "@/lib/inspections/setup-words";
+import { DRAFT_NOTE, STARTER_BODY, STARTERS } from "@/lib/inspections/starters";
 import { SAVED_ALREADY } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 
@@ -201,6 +202,12 @@ export const describedAs = ({
   name,
 }: Pick<TemplateDetail, "description" | "name">) => print([name, description]);
 
+/** A ready draft says that nobody approved it, until it is published. */
+const keptNote = (checklist: TemplateDetail, description: string) =>
+  isDrafted(checklist) && !description.includes(DRAFT_NOTE)
+    ? `${DRAFT_NOTE} ${description}`.trim().slice(0, 4000)
+    : description;
+
 function draftChange(
   form: `checklist-${Exclude<ChecklistStep, "publish">}`,
   make: (
@@ -246,7 +253,7 @@ export const CHECKLIST_CHANGES: {
   describe: ({ description, name, seen }) =>
     draftChange("checklist-describe", (checklist) =>
       describedAs(checklist) === seen
-        ? { description: description ?? "", name }
+        ? { description: keptNote(checklist, description ?? ""), name }
         : "changed"
     ),
   move: (input) =>

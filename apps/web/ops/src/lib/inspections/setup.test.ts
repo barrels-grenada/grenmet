@@ -50,6 +50,8 @@ import {
   newPlanSchema,
   PLAN_STEPS,
 } from "@/lib/inspections/setup-inputs";
+import { DRAFT_NOTE } from "@/lib/inspections/starters";
+import { noticeFrom } from "@/lib/notice";
 
 const KEY = "00000000-0000-4000-8000-0000000000aa";
 const ID = "itp_0123456789abcdef";
@@ -193,6 +195,25 @@ describe("changing a checklist", () => {
     });
   });
 
+  it("keeps the words of a ready draft that nobody approved it", async () => {
+    const ready = {
+      ...checklist,
+      description: DRAFT_NOTE,
+      draft: inUse,
+      published: null,
+      published_version: null,
+    };
+    now = ready;
+    const change = CHECKLIST_CHANGES.describe({
+      description: "Ours",
+      name: "Runway",
+      request: KEY,
+      seen: describedAs(ready),
+    });
+    await change("tok", "gaa", ID);
+    expect(written()[0].body.description).toBe(`${DRAFT_NOTE} Ours`);
+  });
+
   it("publishes what was read, after somebody ticked it", async () => {
     const form = { request: KEY, revision: "2", version: "4" };
     expect(CHECKLIST_STEPS.publish.safeParse(form).success).toBe(false);
@@ -288,6 +309,13 @@ describe("a plan", () => {
       kind: "conflict",
       message: "At most 200 plans",
     });
+  });
+});
+
+describe("a refusal without scripts", () => {
+  it("says that the typed text is gone, also for a wrong field", () => {
+    expect(noticeFrom("invalid", "plan-new")?.text).toContain("not kept");
+    expect(noticeFrom("ok", "plan-new")?.text).not.toContain("not kept");
   });
 });
 

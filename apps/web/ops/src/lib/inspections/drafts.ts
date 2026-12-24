@@ -99,15 +99,18 @@ export function savePoint(sections: Section[], change: PointChange): Changed {
     choices: choicesOf(change.point, found?.point),
     key,
   };
-  if (!change.key && found) {
-    // Sent again: the same is saved already, other words would be lost.
-    return print(criterionSchema.parse(point)) ===
-      print(criterionSchema.parse(found.point))
-      ? sections
-      : "twice";
-  }
   const target =
     change.section === NEW_PART ? keyFor("s", change.request) : change.section;
+  if (!change.key && found) {
+    // Sent again: the same is saved already, other words would be lost.
+    const same =
+      found.section.key === target &&
+      (change.section !== NEW_PART ||
+        found.section.title === change.new_section) &&
+      print(criterionSchema.parse(point)) ===
+        print(criterionSchema.parse(found.point));
+    return same ? sections : "twice";
+  }
   if (found?.section.key === target) {
     return sections.map((section) => ({
       ...section,

@@ -102,8 +102,9 @@ const TYPED: ReadonlySet<FormKind> = new Set([
   "reopen",
   "comment",
   ...REPORT_TYPED,
-  ...INSPECTION_TYPED,
 ]);
+/** These lose it with every refusal, a wrong field too. */
+const EMPTIED: ReadonlySet<FormKind> = new Set(INSPECTION_TYPED);
 const REFUSED: ReadonlySet<string> = new Set([
   "conflict",
   "failed",
@@ -122,7 +123,9 @@ export function noticeFrom(
   const text =
     own[form]?.[result] ??
     (result === "ok" ? SUBJECT[form] : (WORDS[result] ?? ""));
-  const lost = TYPED.has(form) && REFUSED.has(result);
+  const lost =
+    (TYPED.has(form) && REFUSED.has(result)) ||
+    (EMPTIED.has(form) && result !== "ok");
   return { good: result === "ok", text: lost ? `${text}${NOT_KEPT}` : text };
 }
 

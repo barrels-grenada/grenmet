@@ -60,6 +60,13 @@ describe("a point of a draft", () => {
     expect(savePoint(once as Section[], sent({ label: "Other" }))).toBe(
       "twice"
     );
+    // Another part is another wish too.
+    expect(savePoint(once as Section[], sent({ section: "two" }))).toBe(
+      "twice"
+    );
+    const part = sent({ new_section: "Three", section: NEW_PART });
+    const parted = savePoint(LIST, part) as Section[];
+    expect(savePoint(parted, part)).toBe(parted);
   });
 
   it("keeps the order of answers that mixes faults with others", () => {

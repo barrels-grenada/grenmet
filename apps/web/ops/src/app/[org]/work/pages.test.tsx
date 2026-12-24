@@ -44,6 +44,7 @@ import WorkOrdersPage from "./page";
 
 const TAKE = /^Take it/u;
 const CLOSE = /^I checked it/u;
+const AGAIN = /^Try again/u;
 const ACCEPTED = /^The fault behind this work was accepted/u;
 const UPDATED = /: Updated$/u;
 const OTHER = /Somebody else checks it/u;
@@ -253,6 +254,8 @@ describe("one work order", () => {
     fireEvent.error(screen.getByRole("img"));
     expect(screen.getByText("Photo not available")).toBeVisible();
     expect(screen.queryByRole("img")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: AGAIN }));
+    expect(screen.getByRole("img")).toBeVisible();
   });
 
   it("puts a photo on the order, and tries again under the same key", async () => {

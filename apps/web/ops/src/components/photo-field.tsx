@@ -15,9 +15,16 @@ function Photo({ name, src }: Readonly<{ name: string; src: string }>) {
     if (image?.complete && image.naturalWidth === 0) setMissing(true);
   }, []);
   return missing ? (
-    <p className="text-muted-foreground flex size-24 items-center rounded-md border p-2 text-sm">
-      Photo not available
-    </p>
+    <div className="w-24 text-sm">
+      <p className="text-muted-foreground">Photo not available</p>
+      <button
+        className="min-h-12 underline underline-offset-2"
+        onClick={() => setMissing(false)}
+        type="button"
+      >
+        Try again<span className="sr-only">: {name}</span>
+      </button>
+    </div>
   ) : (
     <a href={src} rel="noopener" target="_blank">
       {/* Private: Next must not fetch, resize or keep it. */}

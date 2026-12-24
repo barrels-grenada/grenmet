@@ -37,6 +37,7 @@ export const INSPECTION_TYPED = [
   "checklist-new",
   "checklist-part",
   "checklist-point",
+  "inspection-answer",
   "plan-change",
   "plan-new",
 ] as const;

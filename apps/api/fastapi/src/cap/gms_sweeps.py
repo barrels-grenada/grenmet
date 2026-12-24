@@ -32,6 +32,9 @@ from src.worker.config import worker_settings
 WARNING_LEAD = timedelta(hours=1)
 DELIVERY_LOOKBACK = timedelta(hours=24)
 MAIL_WAIT = timedelta(minutes=30)
+#: Duty hears of failing mail after this time, when nothing got through lately.
+MAIL_GRACE = timedelta(minutes=15)
+MAIL_QUIET = timedelta(minutes=5)
 #: A mail that failed this often has been tried for about 15 minutes.
 MAIL_TRIES = 5
 
@@ -123,9 +126,12 @@ async def delivery_failed(session: AsyncSession, now: datetime | None = None) ->
 async def email_failed(session: AsyncSession, now: datetime | None = None) -> int:
     """Tell the duty team when emails of a warning failed for good after the job succeeded.
 
-    At most three times for each job: when mail keeps failing (``MAIL_TRIES``) while the
-    tries go on, with the numbers so far when others still wait after ``MAIL_WAIT``, and
+    At most three times for each job: when mail keeps failing while the tries go on, with the numbers so far when others still wait after ``MAIL_WAIT``, and
     with the final numbers when none waits. So a first small number is not the last word.
+
+    Mail keeps failing when one mail failed ``MAIL_TRIES`` times, or when a try failed and
+    nothing of the job got through for ``MAIL_QUIET``. In an outage each run stops after a
+    few failures, so with many subscribers no single mail is tried often.
     """
     moment = gms_sweeps.utc_moment(now)
     end = gms_sweeps.naive_utc(moment)
@@ -170,11 +176,15 @@ async def email_failed(session: AsyncSession, now: datetime | None = None) -> in
         numbers = counts.failed and not (
             counts.waiting and (told_so_far or queued_at + MAIL_WAIT > end)
         )
+        quiet = counts.last_sent_at is None or counts.last_sent_at <= end - MAIL_QUIET
         if not numbers and (
             told_trying
             or told_so_far
             or not counts.waiting
-            or not await mail_counts.any_failing(session, *prefixes, tries=MAIL_TRIES)
+            or queued_at + MAIL_GRACE > end
+            or not await mail_counts.any_failing(
+                session, *prefixes, tries=0 if quiet else MAIL_TRIES
+            )
         ):
             continue
         if recipients is None:
@@ -186,9 +196,9 @@ async def email_failed(session: AsyncSession, now: datetime | None = None) -> in
         if not numbers:
             key += trying
             detail = (
-                f"Emails of a warning keep failing. After about 15 minutes of tries "
+                f"Emails of a warning keep failing. After more than 15 minutes "
                 f"{counts.waiting} of {total} are still waiting. The system keeps trying "
-                "while the warning is in force."
+                "for up to about 12 hours, as long as the warning is in force."
             )
         elif counts.waiting:
             key += so_far

@@ -104,7 +104,8 @@ async def count_mail(
 
 
 async def any_failing(session: AsyncSession, *prefixes: str, tries: int) -> bool:
-    """Whether a mail under the prefixes still waits after ``tries`` failed tries."""
+    """Whether a mail under the prefixes still waits after a failed try, and after at
+    least ``tries`` counted ones (a short rate limit is not counted)."""
     found = await session.scalar(
         sa.select(OutboundEmail.id)
         .join(
@@ -119,6 +120,7 @@ async def any_failing(session: AsyncSession, *prefixes: str, tries: int) -> bool
             sa.or_(*(_under(p, include_nested=False) for p in prefixes)),
             transitions.waiting(OutboundEmail),
             Outbox.status == OutboxStatus.PENDING.value,
+            Outbox.last_error.is_not(None),
             Outbox.attempts >= tries,
         )
         .limit(1)

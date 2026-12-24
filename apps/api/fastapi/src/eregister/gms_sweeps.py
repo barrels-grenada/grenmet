@@ -211,7 +211,7 @@ async def observation_email_waiting(session: AsyncSession) -> int:
         for send in waiting
         if not await sends.settle_email(session, send)
         and send.created_at <= now - EMAIL_GRACE
-        and not (send.detail or {}).get("replaced_email_ids")
+        and await sends.is_trying(session, send)
     ]
     if not late:
         return 0
@@ -247,6 +247,12 @@ async def observation_email_waiting(session: AsyncSession) -> int:
 def _email_not_sent(send: ERegisterSend) -> str:
     """What a person has to know to decide about a report nobody received in time."""
     detail = send.detail or {}
+    if send.last_error == sends.EXPIRED_RECORD:
+        return (
+            f"It is not known whether the observation email for station {send.station_id} "
+            f"({_hour(send)}) was sent: its delivery record was removed before anybody "
+            "checked it. Ask the recipients before you send it again."
+        )
     missing, total = detail.get("not_sent"), send.recipients
     some = f" to {missing} of {total} addresses" if missing and missing != total else ""
     # A hand-off that never became a mail has a reason of our own, safe to show.

@@ -379,3 +379,86 @@ async def test_a_check_that_fails_sends_the_email(
     provider.down = False
     await _drain()
     assert len(provider.got) == 2
+
+
+async def _reject_after_reopening(client: httpx.AsyncClient, observation: str) -> None:
+    for action in ("reopen", "reject"):
+        answer = await client.post(
+            send_tests.qc_url(observation, action), json={"reason": "Wrong after all"}
+        )
+        assert answer.status_code == 200, answer.text
+
+
+async def test_a_rejected_correction_gives_the_waiting_original_its_place_back(
+    send_client: Client, db_async: AsyncSession, provider: Provider
+) -> None:
+    client, _ = send_client
+    original, correction = await _original_and_correction(client)
+    await _accept(client, correction)
+
+    await _reject_after_reopening(client, correction)
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+
+    assert sorted(provider.got) == [("a@gms.test", "SYNOP"), ("b@gms.test", "SYNOP")]
+    assert "replaced_email_ids" not in (await _log(db_async, original)).detail
+
+
+@pytest.mark.parametrize("settled", [False, True])
+async def test_duty_decides_when_the_original_was_already_stopped(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    duty: User,
+    settled: bool,
+) -> None:
+    """The correction went out and is rejected afterwards. Nobody has the right report."""
+    client, _ = send_client
+    original, correction = await _original_and_correction(client)
+    await _accept(client, correction)
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+    if settled:
+        await _sweep()
+        assert (await _log(db_async, original)).refused_by_policy
+
+    await _reject_after_reopening(client, correction)
+    await _sweep()
+
+    row = await _log(db_async, original)
+    assert (row.status, row.refused_by_policy) == ("failed", False)
+    told = [body for title, body in await _told(db_async, duty) if "email" in title]
+    assert len(told) == 1
+    assert "was NOT sent, and" in told[0]
+
+
+@pytest.mark.usefixtures("provider")
+async def test_duty_hears_of_an_address_the_correction_does_not_go_to(
+    send_client: Client,
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    original, correction = await _original_and_correction(client)
+    monkeypatch.setattr(sends.eregister_settings, "OBS_RECIPIENTS", "a@gms.test")
+    await _accept(client, correction)
+    await _age(db_async, await _log(db_async, original), 16)
+    await _sweep()
+    titles = [title for title, _ in await _told(db_async, duty)]
+    assert titles.count("Send failed: observation email, still trying") == 1
+
+
+async def test_an_unknown_outcome_is_not_told_as_not_sent(
+    send_client: Client, db_async: AsyncSession, duty: User
+) -> None:
+    log = await _emailed(send_client[0], db_async)
+    for mail in await _mails(db_async, log):
+        await db_async.delete(mail)
+    await db_async.commit()
+
+    await _sweep()
+
+    [(_, body)] = await _told(db_async, duty)
+    assert body.startswith("It is not known whether")
+    assert "NOT sent" not in body

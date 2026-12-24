@@ -313,9 +313,9 @@ async def _received(
     """The hand-offs that somebody received or still can.
 
     An email counts when it reached one of its addresses or still can; one that the
-    provider refused at once, or that was stopped, does not. In doubt it counts, because
-    two different reports for one hour without the label are worse than a label too many:
-    a mail given up after several tries can have arrived with one of them, and nobody can
+    provider refused at once, or that was stopped before any try, does not. In doubt it
+    counts, because two different reports for one hour without the label are worse than a
+    label too many: a mail that ended after failed tries can have arrived with one of them, and nobody can
     tell any more once its record was cleaned up. A WIS2 file counts once it was
     delivered: one that waits is never sent after its report was replaced.
     """
@@ -328,7 +328,10 @@ async def _received(
             select(OutboundEmail.id).where(
                 OutboundEmail.id.in_([i for ids in mail_ids.values() for i in ids]),
                 or_(
-                    OutboundEmail.status == OutboundEmailStatus.SKIPPED.value,
+                    and_(
+                        OutboundEmail.status == OutboundEmailStatus.SKIPPED.value,
+                        OutboundEmail.attempts == 0,
+                    ),
                     and_(
                         mail_transitions.gave_up(OutboundEmail),
                         OutboundEmail.attempts <= 1,
@@ -428,10 +431,14 @@ def mail_key(send_id: UUID, mail_id: UUID) -> str:
     return f"{_MAIL_KEY}{send_id}:{mail_id}"
 
 
+def is_observation_mail(key: str) -> bool:
+    return key.startswith(_MAIL_KEY)
+
+
 async def replaced_reason(session: AsyncSession, key: str) -> str | None:
     """Why the mail with this key must not go out any more, or None. Asked right before
     every try (``mail_check.py``)."""
-    if not key.startswith(_MAIL_KEY):
+    if not is_observation_mail(key):
         return None
     send_id, _, mail_id = key.removeprefix(_MAIL_KEY).partition(":")
     detail = await session.scalar(
@@ -468,7 +475,7 @@ async def _replace_waiting_emails(
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    report = log.detail["report"]
+    report = log.detail.get("report")
     for row in older.all():
         detail = row.detail or {}
         same = row.observation_id == log.observation_id
@@ -485,6 +492,49 @@ async def _replace_waiting_emails(
         stopped.update(detail.get("replaced_email_ids", []))
         if stopped:
             row.detail = {**detail, "replaced_email_ids": sorted(stopped)}
+
+
+async def _return_replaced_emails(
+    session: AsyncSession, *, station_id: str, observed_at: datetime, original_id: UUID
+) -> None:
+    """The report ``original_id`` stands again, because its correction was rejected.
+
+    Its emails that still wait may go out again, and take the place of the waiting ones
+    of the rejected report. One that was already stopped cannot be sent by itself any
+    more: the row then counts as not sent, and duty staff are told to decide. The caller
+    holds the lock of the hour and commits.
+    """
+    rows = await session.scalars(
+        select(ERegisterSend)
+        .where(
+            ERegisterSend.station_id == station_id,
+            ERegisterSend.observed_at
+            == observed_at.astimezone(UTC).replace(tzinfo=None),
+            ERegisterSend.target == TARGET_EMAIL,
+        )
+        .order_by(ERegisterSend.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    for row in rows.all():
+        detail = row.detail or {}
+        if row.observation_id != original_id or not detail.get("replaced_email_ids"):
+            continue
+        # As it was before the stop, then read from the mails again.
+        dropped = ("replaced_email_ids", "refused", "policy", "not_sent")
+        row.detail = {k: v for k, v in detail.items() if k not in dropped}
+        row.status = STATUS_QUEUED
+        row.last_error = None
+        row.refused_by_policy = False
+        await session.flush()
+        if await settle_email(session, row):
+            continue
+        mails = await session.scalars(
+            select(OutboundEmail).where(
+                OutboundEmail.id.in_([UUID(i) for i in detail["email_ids"]])
+            )
+        )
+        await _replace_waiting_emails(session, row, mails.all())
 
 
 async def queue_email(
@@ -731,10 +781,11 @@ async def release_held_wis2(
     original_id: UUID,
     register: AsyncSession,
 ) -> None:
-    """Let a held file go out again because its correction was rejected.
+    """Let a held file, and the emails its correction stopped, go out again because the
+    correction was rejected.
 
-    A station that is record only (sending switched off) keeps it: the file is
-    retired and audited instead.
+    A station that is record only (sending switched off) keeps them: the file is
+    retired and audited instead, and the emails stay stopped.
     """
     await lock_wis2_hour(session, station_id, observed_at)
     off = not await stations.sends_enabled(register, station_id, lock=True)
@@ -757,6 +808,13 @@ async def release_held_wis2(
             row.detail = {
                 k: v for k, v in row.detail.items() if k != "held_for_correction"
             }
+    if not off:
+        await _return_replaced_emails(
+            session,
+            station_id=station_id,
+            observed_at=observed_at,
+            original_id=original_id,
+        )
     await session.commit()
 
 
@@ -1084,6 +1142,21 @@ def useful_until(log: ERegisterSend) -> datetime | None:
     """When the outbox stops trying this email; None on rows from before this time."""
     value = (log.detail or {}).get("useful_until")
     return datetime.fromisoformat(value) if value else None
+
+
+async def is_trying(session: AsyncSession, log: ERegisterSend) -> bool:
+    """Whether an email of this row still waits that no other report replaced."""
+    detail = log.detail or {}
+    ids = set(detail.get("email_ids", [])) - set(detail.get("replaced_email_ids", []))
+    found = await session.scalar(
+        select(OutboundEmail.id)
+        .where(
+            OutboundEmail.id.in_([UUID(value) for value in ids]),
+            mail_transitions.waiting(OutboundEmail),
+        )
+        .limit(1)
+    )
+    return found is not None
 
 
 async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:

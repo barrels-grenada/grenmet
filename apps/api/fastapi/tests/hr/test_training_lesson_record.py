@@ -10,8 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User
 from src.hr.models import EmploymentRecord
+from src.hr.training.models import TrainingCheckResult
 from src.utils.timezones import local_today
-from tests.factories import assign_role, make_role_with_permission, make_user
+from tests.factories import (
+    assign_role,
+    make_department,
+    make_role_with_permission,
+    make_user,
+)
 from tests.hr.test_training_lessons import Office, office
 
 __all__ = ["office"]
@@ -29,6 +35,13 @@ async def record(
     return await office.send(
         "GET", "/training-lesson-record", by, expect, params=params
     )
+
+
+async def listed(office: Office, by: User) -> set[uuid.UUID]:
+    people = await office.send(
+        "GET", "/training-employees", by, 200, params={"organisation_id": "gaa"}
+    )
+    return {uuid.UUID(item["user_id"]) for item in people["data"]}
 
 
 async def move(db: AsyncSession, user: User, department_id: str) -> None:
@@ -164,17 +177,29 @@ async def test_somebody_who_moved_or_left_keeps_the_record(
     assert kept["job_hidden"] is not leaves
     assert kept["covers"] == [office.department.name]
     # The list of people still leads to it.
-    listed = await office.send(
-        "GET",
-        "/training-employees",
-        office.manager,
-        200,
-        params={"organisation_id": "gaa"},
-    )
-    assert str(office.learner.id) in [item["user_id"] for item in listed["data"]]
+    assert office.learner.id in await listed(office, office.manager)
     assert len((await record(office, office.learner))["lessons"]) == 1
 
     new = await supervisor_of(db_async, office.elsewhere.id)
     if not leaves:
         # Their new supervisor may open the record; the old department is not in it.
         assert (await record(office, new, office.learner))["lessons"] == []
+
+
+async def test_the_list_leads_to_a_check_result_only_in_its_department(
+    office: Office, db_async: AsyncSession
+) -> None:
+    lesson = (await office.lesson())["id"]
+    db_async.add(
+        TrainingCheckResult(
+            organisation_id="gaa",
+            lesson_id=uuid.UUID(lesson),
+            user_id=office.learner.id,
+            correct=1,
+            total=2,
+        )
+    )
+    await move(db_async, office.learner, office.elsewhere.id)
+    assert office.learner.id in await listed(office, office.manager)
+    unrelated = await supervisor_of(db_async, (await make_department(db_async)).id)
+    assert office.learner.id not in await listed(office, unrelated)

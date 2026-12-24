@@ -305,6 +305,14 @@ describe("the forms", () => {
     expect(REPORT_PAGE.test("/gaa/incidents")).toBe(false);
   });
 
+  it("say so when somebody else signed in since", () => {
+    expect(
+      noticeFromFlash(flashValue("other-person", "report-save"))?.text
+    ).toBe(
+      "Somebody else signed in on this browser after the page was opened, so nothing was saved. The text you typed was not kept."
+    );
+  });
+
   it("say what became of a plain post", () => {
     expect(noticeFromFlash(flashValue("ok", "action-new"))).toEqual({
       good: true,

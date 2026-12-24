@@ -151,6 +151,19 @@ describe("the guards", () => {
     expect(to.searchParams.get("returnTo")).toBe(PAGE);
   });
 
+  it("saves nothing in the name of somebody who signed in since", async () => {
+    const seen = seenPrint(issue, "stage");
+    const mine = { seen, to: "assessing", writer: ME };
+    getSession.mockResolvedValue({ accessToken: "theirs", userId: OTHER });
+    const refused = await send("stage", mine, true);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ kind: "other-person" });
+    expect(writes).toEqual([]);
+    getSession.mockResolvedValue({ accessToken: "tok", userId: ME });
+    expect((await send("stage", mine, true)).status).toBe(201);
+    expect(writes).toHaveLength(1);
+  });
+
   it("knows no other change and no other programme", async () => {
     expect((await send("delete", {})).status).toBe(404);
     const seen = seenPrint(issue, "stage");

@@ -19,7 +19,11 @@ vi.mock("@/components/shell", () => ({
 }));
 vi.mock("@/lib/session", () => ({
   requireSession: () =>
-    Promise.resolve({ accessToken: "tok", email: "a@example.com" }),
+    Promise.resolve({
+      accessToken: "tok",
+      email: "a@example.com",
+      userId: "u-me",
+    }),
 }));
 vi.mock("@/lib/reports", () => ({
   ...loads,
@@ -355,6 +359,16 @@ describe("the actions", () => {
     expect(screen.queryByText("Write an action")).toBeNull();
     expect(screen.queryByText(DROP)).toBeNull();
     expect(screen.getByRole("button", { name: DONE })).toBeInTheDocument();
+  });
+
+  it("say in every form who opened the page", async () => {
+    loads.loadActions.mockResolvedValue(actionData([]));
+    await show(ActionsPage({ params, searchParams: none }));
+    const forms = [...document.querySelectorAll('form[method="post"]')];
+    expect(forms.length).toBeGreaterThan(3);
+    for (const form of forms) {
+      expect(form.querySelector('[name="writer"]')).toHaveValue("u-me");
+    }
   });
 
   it("start from a known record only", async () => {

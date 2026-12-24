@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { NotReported } from "@/components/report-content";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
+import { WriterField } from "@/components/writer";
 import { airportName, shortDay } from "@/lib/report-format";
 import { loadProjects, REPORT_CONFLICTS } from "@/lib/reports";
 
@@ -202,6 +203,7 @@ export default async function ProjectsPage({
                     <div className="flex flex-wrap items-start gap-2">
                       <NoteForm api={api} project={project} />
                       <form action={api} method="post">
+                        <WriterField />
                         <input name="change" type="hidden" value="archive" />
                         <button className={LINK} type="submit">
                           Take out of the report

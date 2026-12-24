@@ -590,6 +590,7 @@ describe("one issue", () => {
     expect(JSON.parse(String(calls[0]?.body))).toMatchObject({
       seen: expect.any(String),
       what_happened: "My account",
+      writer: ME,
     });
   });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { WriterField } from "@/components/writer";
 import { goTo, nextPage } from "@/lib/next-page";
 
 /** Forms on this page with text that is not saved yet. */
@@ -157,6 +158,7 @@ export function KeptForm({
       onSubmit={send}
       ref={own}
     >
+      <WriterField />
       <div className="space-y-4" inert={done}>
         {children}
       </div>

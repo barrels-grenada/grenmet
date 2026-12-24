@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { WriterField } from "@/components/writer";
 
 type Now = { label: string; text: string }[];
 
@@ -150,6 +151,7 @@ export function SafetyForm({
       onSubmit={submit}
       ref={form}
     >
+      <WriterField />
       {shown ? <input name="seen" type="hidden" value={shown} /> : null}
       <div
         className={className}

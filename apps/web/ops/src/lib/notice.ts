@@ -36,6 +36,8 @@ const WORDS: Record<string, string> = {
   invalid: "Check the form and try again.",
   "too-large": "That was too long to send. Shorten it and try again.",
   forbidden: "Your role does not allow this. Ask an administrator for access.",
+  "other-person":
+    "Somebody else signed in on this browser after the page was opened, so nothing was saved.",
   "no-log": "There is no ops log to write to yet. Ask an administrator.",
   "not-found": "Organisation not found.",
   conflict:
@@ -94,6 +96,11 @@ const TYPED: ReadonlySet<FormKind> = new Set([
   "comment",
   ...REPORT_TYPED,
 ]);
+const REFUSED: ReadonlySet<string> = new Set([
+  "conflict",
+  "failed",
+  "other-person",
+]);
 const NOT_KEPT = " The text you typed was not kept.";
 
 export function noticeFrom(
@@ -106,8 +113,7 @@ export function noticeFrom(
   const text =
     own[form]?.[result] ??
     (result === "ok" ? SUBJECT[form] : (WORDS[result] ?? ""));
-  const lost =
-    TYPED.has(form) && (result === "failed" || result === "conflict");
+  const lost = TYPED.has(form) && REFUSED.has(result);
   return { good: result === "ok", text: lost ? `${text}${NOT_KEPT}` : text };
 }
 

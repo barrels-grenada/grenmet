@@ -9,6 +9,7 @@ import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { Late, recordPage } from "@/components/report-content";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
+import { WriterField } from "@/components/writer";
 import { airportName, shortDay, when } from "@/lib/report-format";
 import { ACTIONS_ON_PAGE, loadActions, REPORT_CONFLICTS } from "@/lib/reports";
 
@@ -182,6 +183,7 @@ function StepButton({
 }) {
   return (
     <form action={api} method="post">
+      <WriterField />
       <input name="change" type="hidden" value={change} />
       <button className={main ? BUTTON : LINK} type="submit">
         {children}

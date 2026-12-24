@@ -2,6 +2,7 @@ import type { OpsLogReportList } from "@barrelsgd/api-client";
 import { CircleCheck, CirclePlay } from "lucide-react";
 import type { Metadata } from "next";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
+import { WriterField } from "@/components/writer";
 import { airportName, dayToReport, longDay, when } from "@/lib/report-format";
 import { loadReports, REPORTS_ON_PAGE } from "@/lib/reports";
 
@@ -26,6 +27,7 @@ function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
       className="bg-card space-y-4 rounded-md border p-4"
       method="post"
     >
+      <WriterField />
       <h2 className="text-lg font-semibold">Prepare a report</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">

@@ -13,6 +13,7 @@ import {
 import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
 import { UseValue } from "@/components/safety/use-value";
 import { Shell } from "@/components/shell";
+import { WriterProvider } from "@/components/writer";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import type { SourceIncident } from "@/lib/safety/load";
 import { loadNewIssue } from "@/lib/safety/load";
@@ -222,11 +223,13 @@ export default async function NewSafetyIssuePage({
       </a>
       <FlashNotice notice={notice} />
       {result.kind === "ok" ? (
-        <NewIssue
-          org={org}
-          programmes={result.programmes}
-          source={result.source}
-        />
+        <WriterProvider id={session.userId}>
+          <NewIssue
+            org={org}
+            programmes={result.programmes}
+            source={result.source}
+          />
+        </WriterProvider>
       ) : (
         <RefusedNotice kind={result.kind} />
       )}

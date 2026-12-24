@@ -28,6 +28,7 @@ const STATUS: Record<ActionResult["kind"], number> = {
   "signed-out": 401,
   "not-found": 404,
   forbidden: 403,
+  "other-person": 403,
   "no-log": 409,
   conflict: 409,
   failed: 502,
@@ -69,6 +70,18 @@ async function admit(request: Request) {
     );
   }
   return session;
+}
+
+const OTHER_PERSON: ActionResult = {
+  kind: "other-person",
+  message:
+    "Somebody else signed in on this browser after you opened this page, so nothing was saved. Sign in again as yourself in a new tab, then send this again.",
+};
+
+/** Whether the form was opened by somebody else (`WriterField`). */
+function openedByAnother(raw: unknown, userId: string): boolean {
+  const { writer } = (raw ?? {}) as { writer?: unknown };
+  return writer !== undefined && writer !== userId;
 }
 
 async function validateAndRun<S extends z.ZodType>(
@@ -157,11 +170,15 @@ export async function handleAction<S extends z.ZodType>(
     }
     return tooLarge(request, org, form, json, back);
   }
-  const { invalid, result, status } = await validateAndRun(
-    schema,
-    raw,
-    (input) => run(session.accessToken, org, input)
-  );
+  const { invalid, result, status } = openedByAnother(raw, session.userId)
+    ? {
+        invalid: false,
+        result: OTHER_PERSON,
+        status: STATUS[OTHER_PERSON.kind],
+      }
+    : await validateAndRun(schema, raw, (input) =>
+        run(session.accessToken, org, input)
+      );
   const page =
     (result.kind === "ok" && result.to) ||
     back ||
@@ -184,7 +201,8 @@ export async function handleAction<S extends z.ZodType>(
     invalid ? { kind: "invalid" } : result,
     page
   );
-  if (keep !== undefined) {
+  // Never keep one person's words for another.
+  if (keep !== undefined && result.kind !== "other-person") {
     keepDraft(response, request, raw, {
       about: keep,
       by: session.userId,

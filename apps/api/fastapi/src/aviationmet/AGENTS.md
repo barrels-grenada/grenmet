@@ -85,7 +85,13 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   only). That covers every version of the handover, its remark, and the copies of its faults and
   actions elsewhere, and needs a `shift_handover_removal` row of the same transaction (who, when,
   a fixed reason, in how many places; never the words). A correction says how many removals its
-  writer saw (`previous_removals`, else 409), so that removed words do not come back.
+  writer saw (`previous_removals`, else 409), so that removed words do not come back. The answer names the other handovers that
+  hold the same words.
+- **What a handover fills in** (`GET …/shift-records`, `service_shift_records.py`, key
+  `aviationmet.handovers.read`): shift staff hold no key to the products, the register or the
+  roster, so this gives them states only, never a draft's text or a name. Those sources meet in
+  the kernel hook `src/shift_records.py`; they are the Met Service's, so only its organisation
+  (`NOTIFICATIONS_GMS_ORGANISATION_ID`) gets them. Null is "could not be read", never "nothing".
 
 ## TAF lifecycle (#4101)
 

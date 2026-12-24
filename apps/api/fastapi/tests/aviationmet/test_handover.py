@@ -353,6 +353,10 @@ async def test_an_administrator_takes_a_person_out_of_every_copy(
     done = await async_client.post(url, headers=owner, json=asked)
     assert done.status_code == 200, done.text
 
+    # The note of the next shift is named, not changed.
+    [elsewhere] = done.json()["also_in"]
+    assert (elsewhere["id"], elsewhere["position"]) == (second["id"], 0)
+
     page = await async_client.get(HANDOVERS, headers=owner)
     assert page.json()["can_remove"] is True
     shown = {row["id"]: row for row in page.json()["data"]}
@@ -379,7 +383,14 @@ async def test_an_administrator_takes_a_person_out_of_every_copy(
     again = await async_client.post(url, headers=owner, json=asked)
     assert again.status_code == 422, again.text
     # The information separators count as space for Python.
-    for words in ("Jo", "\x1c\x1c\x1c", "a\x1c\x1c"):
+    for words in (
+        "Jo",
+        "\x1c\x1c\x1c",
+        "a\x1c\x1c",
+        "...",
+        "e\u0301e\u0301",
+        "saw […]",
+    ):
         short = await async_client.post(
             url, headers=owner, json={**asked, "words": words}
         )
@@ -399,13 +410,15 @@ async def test_removed_words_do_not_come_back_with_an_open_correction(
         json={"words": "Zo\u00e9 O'Test\u2011Person", "reason": "requested"},
     )
     assert done.status_code == 200, done.text
-    assert done.json()["notes"][0]["text"] == "Ask […]"
-    assert done.json()["shift_title"] == "[…]'s shift"
+    clean = done.json()["handover"]
+    assert done.json()["also_in"] == []
+    assert clean["notes"][0]["text"] == "Ask […]"
+    assert clean["shift_title"] == "[…]'s shift"
 
     correction = {**body, "previous_id": made["id"], "correction": True}
     told = await _refused(async_client, world, observer, correction, 409)
     assert "removed" in told
-    seen = {**correction, "previous_removals": 1, "notes": done.json()["notes"]}
+    seen = {**correction, "previous_removals": 1, "notes": clean["notes"]}
     await _write(async_client, world, observer, seen)
 
 

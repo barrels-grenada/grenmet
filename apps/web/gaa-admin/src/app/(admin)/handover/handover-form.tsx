@@ -97,11 +97,18 @@ export function HandoverForm({
     Math.min(Date.now(), Date.parse(filledAt))
   );
   // Like the notes, as they were when the form opened: a later refresh changes neither.
-  const [removalsSeen] = useState(previousRemovals);
+  const [seen] = useState({ previousId, previousRemovals });
   const [notes, setNotes] = useState<Partial<Record<HandoverHeading, string>>>(
     () => Object.fromEntries(written.map((note) => [note.heading, note.text]))
   );
-  const [answers, setAnswers] = useState<Record<string, CarriedAnswer>>({});
+  // A correction starts from what was answered; otherwise each one is asked.
+  const [answers, setAnswers] = useState<Record<string, CarriedAnswer>>(() =>
+    correction
+      ? Object.fromEntries(
+          carried.map(({ key, state }) => [key, { state, update: "" }])
+        )
+      : {}
+  );
   const [items, setItems] = useState<NewItem[]>([]);
   const [nextId, setNextId] = useState(0);
   const [dirty, setDirty] = useState(false);
@@ -182,8 +189,8 @@ export function HandoverForm({
         }),
         period_from: shift.from,
         period_to: shift.to,
-        previous_id: previousId,
-        previous_removals: removalsSeen,
+        previous_id: seen.previousId,
+        previous_removals: seen.previousRemovals,
         shift_code: shift.code,
         shift_title: shift.title,
       }).catch(() => NO_ANSWER);

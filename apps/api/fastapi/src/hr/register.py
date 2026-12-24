@@ -32,6 +32,8 @@ DOMAIN = Domain(
         "src.hr.baseline_setup",
         # Public holidays for the bus calendar (src.public_holidays hook).
         "src.hr.roster.public_holiday_source",
+        # Shift hours for the Met Office shift handover (src.shift_records hook).
+        "src.hr.roster.shift_source",
     ),
     # Account deletion step (src/auth/account_deletion.py): HR personal details are cleared (ADR-0058 section 7).
     account_deletion=("src.hr.account_deletion:on_account_deleted",),

@@ -165,6 +165,7 @@ export { aviationmetGetBriefing } from "./aviationmetGetBriefing.js";
 export { aviationmetGetHandover } from "./aviationmetGetHandover.js";
 export { aviationmetGetMyAccess } from "./aviationmetGetMyAccess.js";
 export { aviationmetGetSettings } from "./aviationmetGetSettings.js";
+export { aviationmetGetShiftRecords } from "./aviationmetGetShiftRecords.js";
 export { aviationmetGetSigmetCoordination } from "./aviationmetGetSigmetCoordination.js";
 export { aviationmetGetTaf } from "./aviationmetGetTaf.js";
 export { aviationmetGetTafIwxxm } from "./aviationmetGetTafIwxxm.js";

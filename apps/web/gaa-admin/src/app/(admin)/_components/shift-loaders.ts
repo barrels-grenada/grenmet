@@ -2,6 +2,7 @@ import "server-only";
 
 import type { HandoverPage, WarningPublic } from "@barrelsgd/api-client";
 import {
+  aviationmetGetShiftRecords,
   aviationmetListHandovers,
   aviationmetListTafs,
   aviationmetListWarnings,
@@ -12,6 +13,7 @@ import {
 import { cache } from "react";
 import { loadMissingHours } from "@/lib/missing-hours/missing-hours";
 import { reportError } from "@/lib/report-error";
+import { HANDOVERS_ON_A_PAGE } from "@/lib/shift/handover";
 import type {
   CatalogueShift,
   ProductRecord,
@@ -20,7 +22,8 @@ import type {
   TafRecord,
 } from "@/lib/shift/shift-status";
 import { startOrganisation } from "@/lib/start-organisation";
-import { isDenied, signedInClient } from "./home-loaders";
+import { isDenied, loadLatestMetar, signedInClient } from "./home-loaders";
+import { pickLatestMetar } from "./latest-metar";
 import { AERODROME } from "./next-issues";
 
 /** The most rows that the API gives at once. */
@@ -29,8 +32,8 @@ const PRODUCT_LIMIT = 100;
 const TAF_LIMIT = 50;
 /** Issued warnings end within a day, so this is every one of them. */
 const WARNING_LIMIT = 100;
-/** About a week of shifts. */
-const HANDOVER_LIMIT = 21;
+
+type AerodromeWarning = Pick<WarningPublic, "text" | "valid_from" | "valid_to">;
 
 interface Answer<T> {
   data?: T;
@@ -56,6 +59,8 @@ async function read<T, R>(
   }
 }
 
+const ok = <T>(data: T): Reading<T> => ({ data, ok: true });
+
 /** The answers of several days as one; a day that failed fails the whole. */
 function together<T>(readings: Reading<T[]>[]): Reading<T[]> {
   const data: T[] = [];
@@ -66,7 +71,7 @@ function together<T>(readings: Reading<T[]>[]): Reading<T[]> {
   return { data, ok: true };
 }
 
-export const loadShiftCatalogue = cache(
+const readShiftCatalogue = cache(
   (): Promise<Reading<CatalogueShift[]>> =>
     read(
       "the roster's shift list",
@@ -148,8 +153,7 @@ function loadTafs(): Promise<Reading<TafRecord[]>> {
   );
 }
 
-/** The newest issued aerodrome and wind-shear warnings, also those to begin. */
-export function loadAerodromeWarnings(): Promise<Reading<WarningPublic[]>> {
+function readAerodromeWarnings(): Promise<Reading<AerodromeWarning[]>> {
   return readMet(
     "the aerodrome warnings",
     async (organisationId) =>
@@ -163,6 +167,61 @@ export function loadAerodromeWarnings(): Promise<Reading<WarningPublic[]>> {
   );
 }
 
+/**
+ * Where the shift's records stand, from the one answer that shift staff may read
+ * without the rights to the records themselves. Each reader below falls back to the
+ * records for an account without the shift role, and for a source left out here.
+ */
+const loadSummary = cache(async () => {
+  const summary = await readMet(
+    "the shift's records",
+    async (organisationId) =>
+      aviationmetGetShiftRecords({
+        client: await signedInClient(),
+        headers: { "X-Barrels-Organisation": organisationId },
+        throwOnError: false,
+      }),
+    (found) => found
+  );
+  return summary.ok ? summary.data : null;
+});
+
+/** The active shifts of the roster's list. */
+export async function loadShiftCatalogue(): Promise<Reading<CatalogueShift[]>> {
+  const shifts = (await loadSummary())?.shifts;
+  if (!shifts) return await readShiftCatalogue();
+  return { data: shifts.map((row) => ({ ...row, is_active: true })), ok: true };
+}
+
+/** The newest issued aerodrome and wind-shear warnings, also those to begin. */
+export async function loadAerodromeWarnings(): Promise<
+  Reading<AerodromeWarning[]>
+> {
+  const summary = await loadSummary();
+  return summary
+    ? { data: summary.warnings, ok: true }
+    : await readAerodromeWarnings();
+}
+
+/** The newest accepted METAR of the aerodrome; null when there is none. */
+export async function loadShiftMetar(
+  now: Date
+): Promise<Reading<{ observedAt: string; raw: string } | null>> {
+  const metar = (await loadSummary())?.metar;
+  if (metar) {
+    return {
+      data: metar.newest
+        ? { observedAt: metar.newest.observed_at, raw: metar.newest.text }
+        : null,
+      ok: true,
+    };
+  }
+  const rows = await loadLatestMetar();
+  return rows.ok
+    ? { data: pickLatestMetar(rows.data, AERODROME, now), ok: true }
+    : rows;
+}
+
 /** A page of shift handovers, newest first. */
 export function loadHandovers(page = 1): Promise<Reading<HandoverPage>> {
   return readMet(
@@ -171,7 +230,7 @@ export function loadHandovers(page = 1): Promise<Reading<HandoverPage>> {
       aviationmetListHandovers({
         client: await signedInClient(),
         headers: { "X-Barrels-Organisation": organisationId },
-        query: { page, size: HANDOVER_LIMIT },
+        query: { page, size: HANDOVERS_ON_A_PAGE },
         throwOnError: false,
       }),
     (found) => found
@@ -190,14 +249,28 @@ export async function loadShiftRecords(days: {
   grenada: string[];
   utc: string[];
 }): Promise<ShiftRecords> {
+  const summary = await loadSummary();
+  const covers = (list: string[]) =>
+    summary !== null &&
+    list.every((day) => summary.first_day <= day && day <= summary.last_day);
+  // A day outside the answer would read as "nothing done".
+  const found =
+    summary && covers(days.grenada) && covers(days.utc) ? summary : null;
   const [products, tafs, observations] = await Promise.all([
-    Promise.all(days.grenada.map(loadProducts)),
-    loadTafs(),
-    Promise.all(days.utc.map(loadObservations)),
+    found?.products
+      ? ok(
+          found.products.map((product) => ({
+            issuedAt: product.issued_at,
+            kind: product.kind as ProductRecord["kind"],
+            publishedRevision: product.published_revision,
+            revision: product.revision,
+          }))
+        )
+      : Promise.all(days.grenada.map(loadProducts)).then(together),
+    found ? ok(found.tafs) : loadTafs(),
+    found?.hours
+      ? ok(found.hours)
+      : Promise.all(days.utc.map(loadObservations)).then(together),
   ]);
-  return {
-    observations: together(observations),
-    products: together(products),
-    tafs,
-  };
+  return { observations, products, tafs };
 }

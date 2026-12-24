@@ -14,9 +14,36 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import { useId, useState, useTransition } from "react";
+import type { Elsewhere } from "./actions";
 import { removeFromHandover } from "./actions";
 import { REASONS } from "./handover-view";
 import { NO_ANSWER } from "./no-answer";
+
+function Removed({ elsewhere }: { elsewhere: Elsewhere[] }) {
+  if (elsewhere.length === 0) {
+    return <p>Removed. No other handover holds these words.</p>;
+  }
+  return (
+    <>
+      <p>
+        Removed here. These handovers still hold the same words. Open each one
+        and remove them there too:
+      </p>
+      <ul className="list-disc pl-5">
+        {elsewhere.map(({ id, page, title }) => (
+          <li key={id}>
+            <a
+              className="underline underline-offset-4"
+              href={`/handover?page=${page}`}
+            >
+              {title}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 /** For an administrator: take words about a person out of a signed handover. */
 export function RemoveForm({ handoverId }: { handoverId: string }) {
@@ -25,6 +52,7 @@ export function RemoveForm({ handoverId }: { handoverId: string }) {
   const [reason, setReason] = useState<RemovalReason>("requested");
   const [sure, setSure] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [elsewhere, setElsewhere] = useState<Elsewhere[] | null>(null);
   const [pending, start] = useTransition();
   return (
     <details className="border-t pt-4">
@@ -36,6 +64,7 @@ export function RemoveForm({ handoverId }: { handoverId: string }) {
         onSubmit={(event) => {
           event.preventDefault();
           setError(null);
+          setElsewhere(null);
           start(async () => {
             const outcome = await removeFromHandover(
               handoverId,
@@ -46,6 +75,7 @@ export function RemoveForm({ handoverId }: { handoverId: string }) {
               setError(outcome.error);
               return;
             }
+            setElsewhere(outcome.elsewhere);
             setWords("");
             setSure(false);
           });
@@ -66,7 +96,8 @@ export function RemoveForm({ handoverId }: { handoverId: string }) {
           <FieldDescription id={`${id}-hint`}>
             A name or a phone number, as it is written above. It is also removed
             from corrections of this handover, and wherever its faults and
-            actions were carried over. The other words stay.
+            actions were carried over. Other handovers stay as they are; you see
+            afterwards which of them hold the same words.
           </FieldDescription>
         </Field>
         <Field>
@@ -97,6 +128,9 @@ export function RemoveForm({ handoverId }: { handoverId: string }) {
         <Button disabled={pending} type="submit" variant="destructive">
           {pending ? "Removing…" : "Remove these words"}
         </Button>
+        <div aria-live="polite" className="text-sm">
+          {elsewhere ? <Removed elsewhere={elsewhere} /> : null}
+        </div>
       </form>
     </details>
   );

@@ -178,6 +178,7 @@ export { aviationmetGetBriefing } from "./clients/aviationmetGetBriefing.js";
 export { aviationmetGetHandover } from "./clients/aviationmetGetHandover.js";
 export { aviationmetGetMyAccess } from "./clients/aviationmetGetMyAccess.js";
 export { aviationmetGetSettings } from "./clients/aviationmetGetSettings.js";
+export { aviationmetGetShiftRecords } from "./clients/aviationmetGetShiftRecords.js";
 export { aviationmetGetSigmetCoordination } from "./clients/aviationmetGetSigmetCoordination.js";
 export { aviationmetGetTaf } from "./clients/aviationmetGetTaf.js";
 export { aviationmetGetTafIwxxm } from "./clients/aviationmetGetTafIwxxm.js";
@@ -2264,6 +2265,12 @@ export {
   aviationmetGetSettingsQueryOptions,
   useAviationmetGetSettings,
 } from "./hooks/useAviationmetGetSettings.js";
+export type { AviationmetGetShiftRecordsQueryKey } from "./hooks/useAviationmetGetShiftRecords.js";
+export {
+  aviationmetGetShiftRecordsQueryKey,
+  aviationmetGetShiftRecordsQueryOptions,
+  useAviationmetGetShiftRecords,
+} from "./hooks/useAviationmetGetShiftRecords.js";
 export type { AviationmetGetSigmetCoordinationQueryKey } from "./hooks/useAviationmetGetSigmetCoordination.js";
 export {
   aviationmetGetSigmetCoordinationQueryKey,
@@ -9747,9 +9754,11 @@ export { handoverItemState } from "./models/HandoverItemState.js";
 export type { HandoverLine } from "./models/HandoverLine.js";
 export type { HandoverNote } from "./models/HandoverNote.js";
 export type { HandoverPage } from "./models/HandoverPage.js";
+export type { HandoverPlace } from "./models/HandoverPlace.js";
 export type { HandoverPublic } from "./models/HandoverPublic.js";
 export type { HandoverRemoval } from "./models/HandoverRemoval.js";
 export type { HandoverRemovalPublic } from "./models/HandoverRemovalPublic.js";
+export type { HandoverRemovalResult } from "./models/HandoverRemovalResult.js";
 export type { HrDashboardPublic } from "./models/HrDashboardPublic.js";
 export type { HrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignmentsParametersSchemaEnum.js";
 export { hrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignmentsParametersSchemaEnum.js";
@@ -10788,20 +10797,28 @@ export type { ShiftCatalogsPublic } from "./models/ShiftCatalogsPublic.js";
 export type { ShiftCatalogUpdate } from "./models/ShiftCatalogUpdate.js";
 export type { ShiftCategory } from "./models/ShiftCategory.js";
 export { shiftCategory } from "./models/ShiftCategory.js";
+export type { ShiftHour } from "./models/ShiftHour.js";
 export type { ShiftHoursSummary } from "./models/ShiftHoursSummary.js";
+export type { ShiftMetar } from "./models/ShiftMetar.js";
+export type { ShiftMetarReading } from "./models/ShiftMetarReading.js";
 export type { ShiftPattern } from "./models/ShiftPattern.js";
 export { shiftPattern } from "./models/ShiftPattern.js";
 export type { ShiftPatternCreate } from "./models/ShiftPatternCreate.js";
 export type { ShiftPatternUpdate } from "./models/ShiftPatternUpdate.js";
 export type { ShiftPeriod } from "./models/ShiftPeriod.js";
 export { shiftPeriod } from "./models/ShiftPeriod.js";
+export type { ShiftProduct } from "./models/ShiftProduct.js";
+export type { ShiftRecords } from "./models/ShiftRecords.js";
 export type { ShiftSwapAction } from "./models/ShiftSwapAction.js";
 export type { ShiftSwapRequestCreate } from "./models/ShiftSwapRequestCreate.js";
 export type { ShiftSwapRequestPublic } from "./models/ShiftSwapRequestPublic.js";
 export type { ShiftSwapRequestsPublic } from "./models/ShiftSwapRequestsPublic.js";
 export type { ShiftSwapRuleCheckPublic } from "./models/ShiftSwapRuleCheckPublic.js";
 export type { ShiftSwapSubmit } from "./models/ShiftSwapSubmit.js";
+export type { ShiftTaf } from "./models/ShiftTaf.js";
+export type { ShiftTimes } from "./models/ShiftTimes.js";
 export type { ShiftView } from "./models/ShiftView.js";
+export type { ShiftWarning } from "./models/ShiftWarning.js";
 export type { SignatureInput } from "./models/SignatureInput.js";
 export type { SignaturePublic } from "./models/SignaturePublic.js";
 export type { SignedDocumentList } from "./models/SignedDocumentList.js";
@@ -13413,6 +13430,17 @@ export {
   aviationmetGetSettingsStatus404Schema,
   aviationmetGetSettingsStatus422Schema,
 } from "./zod/aviationmetGetSettingsSchema.js";
+export {
+  aviationmetGetShiftRecordsErrorSchema,
+  aviationmetGetShiftRecordsHeadersSchema,
+  aviationmetGetShiftRecordsHeaderXBarrelsOrganisationSchema,
+  aviationmetGetShiftRecordsResponseSchema,
+  aviationmetGetShiftRecordsStatus200Schema,
+  aviationmetGetShiftRecordsStatus400Schema,
+  aviationmetGetShiftRecordsStatus401Schema,
+  aviationmetGetShiftRecordsStatus403Schema,
+  aviationmetGetShiftRecordsStatus422Schema,
+} from "./zod/aviationmetGetShiftRecordsSchema.js";
 export {
   aviationmetGetSigmetCoordinationErrorSchema,
   aviationmetGetSigmetCoordinationHeadersSchema,
@@ -19539,8 +19567,10 @@ export { handoverItemStateSchema } from "./zod/handoverItemStateSchema.js";
 export { handoverLineSchema } from "./zod/handoverLineSchema.js";
 export { handoverNoteSchema } from "./zod/handoverNoteSchema.js";
 export { handoverPageSchema } from "./zod/handoverPageSchema.js";
+export { handoverPlaceSchema } from "./zod/handoverPlaceSchema.js";
 export { handoverPublicSchema } from "./zod/handoverPublicSchema.js";
 export { handoverRemovalPublicSchema } from "./zod/handoverRemovalPublicSchema.js";
+export { handoverRemovalResultSchema } from "./zod/handoverRemovalResultSchema.js";
 export { handoverRemovalSchema } from "./zod/handoverRemovalSchema.js";
 export {
   hrActionLeaveRequestBodySchema,
@@ -27552,18 +27582,26 @@ export { shiftCatalogPublicSchema } from "./zod/shiftCatalogPublicSchema.js";
 export { shiftCatalogsPublicSchema } from "./zod/shiftCatalogsPublicSchema.js";
 export { shiftCatalogUpdateSchema } from "./zod/shiftCatalogUpdateSchema.js";
 export { shiftCategorySchema } from "./zod/shiftCategorySchema.js";
+export { shiftHourSchema } from "./zod/shiftHourSchema.js";
 export { shiftHoursSummarySchema } from "./zod/shiftHoursSummarySchema.js";
+export { shiftMetarReadingSchema } from "./zod/shiftMetarReadingSchema.js";
+export { shiftMetarSchema } from "./zod/shiftMetarSchema.js";
 export { shiftPatternCreateSchema } from "./zod/shiftPatternCreateSchema.js";
 export { shiftPatternSchema } from "./zod/shiftPatternSchema.js";
 export { shiftPatternUpdateSchema } from "./zod/shiftPatternUpdateSchema.js";
 export { shiftPeriodSchema } from "./zod/shiftPeriodSchema.js";
+export { shiftProductSchema } from "./zod/shiftProductSchema.js";
+export { shiftRecordsSchema } from "./zod/shiftRecordsSchema.js";
 export { shiftSwapActionSchema } from "./zod/shiftSwapActionSchema.js";
 export { shiftSwapRequestCreateSchema } from "./zod/shiftSwapRequestCreateSchema.js";
 export { shiftSwapRequestPublicSchema } from "./zod/shiftSwapRequestPublicSchema.js";
 export { shiftSwapRequestsPublicSchema } from "./zod/shiftSwapRequestsPublicSchema.js";
 export { shiftSwapRuleCheckPublicSchema } from "./zod/shiftSwapRuleCheckPublicSchema.js";
 export { shiftSwapSubmitSchema } from "./zod/shiftSwapSubmitSchema.js";
+export { shiftTafSchema } from "./zod/shiftTafSchema.js";
+export { shiftTimesSchema } from "./zod/shiftTimesSchema.js";
 export { shiftViewSchema } from "./zod/shiftViewSchema.js";
+export { shiftWarningSchema } from "./zod/shiftWarningSchema.js";
 export { signatureInputSchema } from "./zod/signatureInputSchema.js";
 export { signaturePublicSchema } from "./zod/signaturePublicSchema.js";
 export { signedDocumentListSchema } from "./zod/signedDocumentListSchema.js";

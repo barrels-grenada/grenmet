@@ -11,12 +11,12 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { HandoverPublic } from "../models/HandoverPublic.js";
 import type { HandoverRemoval } from "../models/HandoverRemoval.js";
+import type { HandoverRemovalResult } from "../models/HandoverRemovalResult.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type AviationmetRemoveFromHandoverResponses = {
-  "200": HandoverPublic;
+  "200": HandoverRemovalResult;
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
@@ -26,7 +26,7 @@ type AviationmetRemoveFromHandoverResponses = {
 
 /**
  * `POST /api/v1/aviationmet/org/handovers/{handover_id}/removals`
- * @description Takes the given words out of this handover, its corrections, their remarks, and the copies of its faults and actions in other handovers. It cannot be undone. Each handover changed records who did it, when and why, but not the words.
+ * @description Takes the given words out of this handover, its corrections, their remarks, and the copies of its faults and actions in other handovers. It cannot be undone. Each handover changed records who did it, when and why, but not the words. The answer lists the other handovers where the words still stand.
  * @summary Remove a person's details from a shift handover
  */
 export function aviationmetRemoveFromHandover<

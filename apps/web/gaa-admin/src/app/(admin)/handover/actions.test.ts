@@ -117,13 +117,24 @@ it("reads the lines of the form's own shift again", async () => {
 });
 
 it("removes words, and passes on that they were not found", async () => {
-  mocks.remove.mockResolvedValueOnce({ data: { id: "avh_1" } });
+  mocks.remove.mockResolvedValueOnce({
+    data: {
+      also_in: [
+        {
+          id: "avh_9",
+          period_from: "2026-12-10T09:30:00Z",
+          position: 42,
+          shift_title: "Morning shift",
+        },
+      ],
+    },
+  });
   expect(await removeFromHandover("avh_1", " Jo ", "requested")).toHaveProperty(
     "error"
   );
   expect(mocks.remove).not.toHaveBeenCalled();
   expect(await removeFromHandover("avh_1", "Jo Example", "requested")).toEqual({
-    ok: true,
+    elsewhere: [{ id: "avh_9", page: 3, title: "Morning shift, 10 Dec 05:30" }],
   });
   expect(mocks.remove).toHaveBeenCalledWith(
     expect.objectContaining({

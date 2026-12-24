@@ -28,7 +28,6 @@ vi.mock("./actions", () => ({
 }));
 vi.mock("../_components/home-loaders", () => ({
   loadAlerts: async () => ({ message: "no", ok: false }),
-  loadLatestMetar: async () => ({ data: [], ok: true }),
 }));
 vi.mock("../_components/shift-loaders", () => {
   const unread = async () => ({ message: "Not available.", ok: false });
@@ -36,6 +35,7 @@ vi.mock("../_components/shift-loaders", () => {
     loadAerodromeWarnings: unread,
     loadHandovers: mocks.handovers,
     loadShiftCatalogue: unread,
+    loadShiftMetar: async () => ({ data: null, ok: true }),
     loadShiftRecords: async () => ({
       observations: { data: [], ok: true },
       products: { data: [], ok: true },
@@ -59,6 +59,7 @@ const STILL_OPEN = /^Is it still open/u;
 const WRONG = /^What is wrong/u;
 const REMOVED_BY =
   /^Words removed in 2 places .* by Example Admin, 24 Dec 15:00/u;
+const ANOTHER = /^Night shift/u;
 const CANNOT_UNDO = /cannot be undone/u;
 const WEATHER = /^Weather: your note/u;
 
@@ -291,7 +292,9 @@ it("lets only an administrator remove a person, and shows who did", async () => 
       removed_by_name: "Example Admin",
     },
   ];
-  mocks.remove.mockResolvedValue({ ok: true });
+  mocks.remove.mockResolvedValue({
+    elsewhere: [{ id: "avh_9", page: 3, title: "Night shift, 1 Dec 22:30" }],
+  });
   mocks.handovers.mockResolvedValue(
     pageOf([{ ...NEWEST, removals }], false, true)
   );
@@ -307,7 +310,9 @@ it("lets only an administrator remove a person, and shows who did", async () => 
   await waitFor(() =>
     expect(mocks.remove).toHaveBeenCalledWith("avh_1", "Jo Example", "mistake")
   );
-  await waitFor(() => expect(words.value).toBe(""));
+  const other = await screen.findByRole("link", { name: ANOTHER });
+  expect(other.getAttribute("href")).toBe("/handover?page=3");
+  expect(words.value).toBe("");
 });
 
 it("sends with a correction which removals its texts already had", async () => {
@@ -347,4 +352,22 @@ it("shows older pages without a form, for a removal long afterwards", async () =
   cleanup();
   await open({ page: "none" });
   expect(mocks.handovers).toHaveBeenLastCalledWith(1);
+});
+
+it("does not ask again about a fault when the writer corrects", async () => {
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...NEWEST, created_by_me: true }])
+  );
+  await open({ correct: "1" });
+  expect(screen.getByLabelText<HTMLSelectElement>(STILL_OPEN).value).toBe(
+    "open"
+  );
+  fireEvent.click(screen.getByRole("button", { name: SIGN }));
+  await waitFor(() =>
+    expect(mocks.write).toHaveBeenCalledWith(
+      expect.objectContaining({
+        carried: [{ key: "avi_1", state: "open", update: null }],
+      })
+    )
+  );
 });

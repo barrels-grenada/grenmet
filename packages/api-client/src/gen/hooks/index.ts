@@ -880,6 +880,12 @@ export {
   aviationmetGetSettingsQueryOptions,
   useAviationmetGetSettings,
 } from "./useAviationmetGetSettings.js";
+export type { AviationmetGetShiftRecordsQueryKey } from "./useAviationmetGetShiftRecords.js";
+export {
+  aviationmetGetShiftRecordsQueryKey,
+  aviationmetGetShiftRecordsQueryOptions,
+  useAviationmetGetShiftRecords,
+} from "./useAviationmetGetShiftRecords.js";
 export type { AviationmetGetSigmetCoordinationQueryKey } from "./useAviationmetGetSigmetCoordination.js";
 export {
   aviationmetGetSigmetCoordinationQueryKey,

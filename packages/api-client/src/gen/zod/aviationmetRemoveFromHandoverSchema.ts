@@ -5,7 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { handoverPublicSchema } from "./handoverPublicSchema.js";
+import { handoverRemovalResultSchema } from "./handoverRemovalResultSchema.js";
 import { handoverRemovalSchema } from "./handoverRemovalSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -25,10 +25,10 @@ export const aviationmetRemoveFromHandoverHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
- * HandoverPublic
+ * HandoverRemovalResult
  */
 export const aviationmetRemoveFromHandoverStatus200Schema =
-  handoverPublicSchema;
+  handoverRemovalResultSchema;
 
 /**
  * ApiError

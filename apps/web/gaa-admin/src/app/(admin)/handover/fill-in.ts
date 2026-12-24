@@ -1,16 +1,14 @@
 import "server-only";
 
 import type { HandoverLine } from "@barrelsgd/api-client";
-import type { HandoverSources } from "@/lib/shift/handover";
 import { handoverLines } from "@/lib/shift/handover";
 import type { Reading, ShiftWindow } from "@/lib/shift/shift-status";
 import { daysToRead, shiftStatus } from "@/lib/shift/shift-status";
 import { linesOf, startText } from "../_components/alerts-panel";
-import { loadAlerts, loadLatestMetar } from "../_components/home-loaders";
-import { pickLatestMetar } from "../_components/latest-metar";
-import { AERODROME } from "../_components/next-issues";
+import { loadAlerts } from "../_components/home-loaders";
 import {
   loadAerodromeWarnings,
+  loadShiftMetar,
   loadShiftRecords,
 } from "../_components/shift-loaders";
 
@@ -34,13 +32,6 @@ async function readAlerts(now: Date): Promise<Reading<string[]>> {
   };
 }
 
-async function readMetar(now: Date): Promise<HandoverSources["metar"]> {
-  const rows = await loadLatestMetar();
-  return rows.ok
-    ? { data: pickLatestMetar(rows.data, AERODROME, now), ok: true }
-    : rows;
-}
-
 /** What the system says about one shift, read now. */
 export async function fillIn(
   shift: ShiftWindow,
@@ -50,7 +41,7 @@ export async function fillIn(
     loadShiftRecords(daysToRead([shift])),
     readAlerts(now),
     loadAerodromeWarnings(),
-    readMetar(now),
+    loadShiftMetar(now),
   ]);
   return handoverLines(
     shiftStatus(shift, records, now),

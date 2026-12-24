@@ -9,7 +9,7 @@ out, by an administrator and on record.
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
@@ -18,12 +18,15 @@ from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import MAX_PAGE, PaginationParams
 
 from . import service_handover as service
+from . import service_shift_records
 from .schemas_handover import (
     HandoverAccept,
     HandoverCreate,
     HandoverPage,
     HandoverPublic,
     HandoverRemoval,
+    HandoverRemovalResult,
+    ShiftRecords,
 )
 
 router = APIRouter(prefix="/aviationmet", tags=["aviationmet"])
@@ -147,12 +150,13 @@ async def accept_handover(
 
 @router.post(
     "/org/handovers/{handover_id}/removals",
-    response_model=HandoverPublic,
+    response_model=HandoverRemovalResult,
     summary="Remove a person's details from a shift handover",
     description=(
         "Takes the given words out of this handover, its corrections, their remarks, and "
         "the copies of its faults and actions in other handovers. It cannot be undone. "
-        "Each handover changed records who did it, when and why, but not the words."
+        "Each handover changed records who did it, when and why, but not the words. "
+        "The answer lists the other handovers where the words still stand."
     ),
     operation_id="aviationmetRemoveFromHandover",
     responses=READ_ERRORS,
@@ -173,3 +177,25 @@ async def remove_from_handover(
     )
     await session.commit()
     return changed
+
+
+@router.get(
+    "/org/shift-records",
+    response_model=ShiftRecords,
+    summary="Where the shift's records stand",
+    description=(
+        "What a shift handover fills in, from two days ago until tomorrow: which "
+        "forecasts and TAFs are saved and issued, which hourly observations are done, the "
+        "newest METAR, the issued aviation warnings still to end and the shift hours. "
+        "States only, for shift staff who may not open the records themselves."
+    ),
+    operation_id="aviationmetGetShiftRecords",
+    responses=AUTHENTICATED,
+)
+async def get_shift_records(
+    *, session: SessionDep, org: Reader, response: Response
+) -> Any:
+    response.headers["Cache-Control"] = "private, no-store"
+    return await service_shift_records.shift_records(
+        session, organisation_id=org.organisation_id
+    )

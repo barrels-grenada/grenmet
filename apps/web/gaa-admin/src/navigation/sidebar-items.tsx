@@ -5,6 +5,7 @@ import type {
 import { filterNavigation } from "@barrelsgd/admin-kit/lib/navigation";
 import {
   AlertTriangle,
+  ArrowLeftRight,
   BookOpen,
   Bus,
   Calculator,
@@ -49,6 +50,13 @@ const allSidebarItems: AdminNavGroup[] = [
     id: "group-1",
     items: [
       { id: "home", title: "Home", url: "/", icon: <House /> },
+      {
+        // Written and taken over at every change of shift in the Met Office.
+        id: "shift-handover",
+        title: "Shift handover",
+        url: "/handover",
+        icon: <ArrowLeftRight />,
+      },
       {
         // Daily staff things only; the full HR parent item below stays hidden.
         id: "human-resources",
@@ -329,13 +337,6 @@ export { allSidebarItems };
  * does not mean leaving the product.
  */
 export const offNavSearchEntries: readonly AdminSearchEntry[] = [
-  {
-    group: "Home",
-    icon: <ClipboardCheck />,
-    id: "shift-handover",
-    label: "Shift handover",
-    url: "/handover",
-  },
   {
     group: "Administration",
     icon: <SlidersHorizontal />,

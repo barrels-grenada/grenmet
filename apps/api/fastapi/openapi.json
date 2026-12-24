@@ -132192,7 +132192,7 @@
           "aviationmet"
         ],
         "summary": "Remove a person's details from a shift handover",
-        "description": "Takes the given words out of this handover, its corrections, their remarks, and the copies of its faults and actions in other handovers. It cannot be undone. Each handover changed records who did it, when and why, but not the words.",
+        "description": "Takes the given words out of this handover, its corrections, their remarks, and the copies of its faults and actions in other handovers. It cannot be undone. Each handover changed records who did it, when and why, but not the words. The answer lists the other handovers where the words still stand.",
         "operationId": "aviationmetRemoveFromHandover",
         "security": [
           {
@@ -132245,7 +132245,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HandoverPublic"
+                  "$ref": "#/components/schemas/HandoverRemovalResult"
                 }
               }
             }
@@ -132292,6 +132292,93 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/shift-records": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Where the shift's records stand",
+        "description": "What a shift handover fills in, from two days ago until tomorrow: which forecasts and TAFs are saved and issued, which hourly observations are done, the newest METAR, the issued aviation warnings still to end and the shift hours. States only, for shift staff who may not open the records themselves.",
+        "operationId": "aviationmetGetShiftRecords",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftRecords"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
             "content": {
               "application/json": {
                 "schema": {
@@ -173046,6 +173133,36 @@
         ],
         "title": "HandoverPage"
       },
+      "HandoverPlace": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "shift_title": {
+            "type": "string",
+            "title": "Shift Title"
+          },
+          "period_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period From"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "shift_title",
+          "period_from",
+          "position"
+        ],
+        "title": "HandoverPlace",
+        "description": "Another handover, and where to find it."
+      },
       "HandoverPublic": {
         "properties": {
           "id": {
@@ -173251,6 +173368,26 @@
           "removed_by_name"
         ],
         "title": "HandoverRemovalPublic"
+      },
+      "HandoverRemovalResult": {
+        "properties": {
+          "handover": {
+            "$ref": "#/components/schemas/HandoverPublic"
+          },
+          "also_in": {
+            "items": {
+              "$ref": "#/components/schemas/HandoverPlace"
+            },
+            "type": "array",
+            "title": "Also In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "handover",
+          "also_in"
+        ],
+        "title": "HandoverRemovalResult"
       },
       "HrDashboardPublic": {
         "properties": {
@@ -213371,6 +213508,36 @@
         ],
         "title": "ShiftCategory"
       },
+      "ShiftHour": {
+        "properties": {
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MissingHourPropertiesStatusEnum"
+          },
+          "observation_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hour",
+          "status",
+          "observation_state"
+        ],
+        "title": "ShiftHour"
+      },
       "ShiftHoursSummary": {
         "properties": {
           "shift_code": {
@@ -213408,6 +213575,44 @@
           "entry_count"
         ],
         "title": "ShiftHoursSummary"
+      },
+      "ShiftMetar": {
+        "properties": {
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observed_at",
+          "text"
+        ],
+        "title": "ShiftMetar"
+      },
+      "ShiftMetarReading": {
+        "properties": {
+          "newest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShiftMetar"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "newest"
+        ],
+        "title": "ShiftMetarReading"
       },
       "ShiftPattern": {
         "type": "string",
@@ -213498,6 +213703,134 @@
           "PM"
         ],
         "title": "ShiftPeriod"
+      },
+      "ShiftProduct": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "issued_at": {
+            "type": "string",
+            "title": "Issued At"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "published_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "issued_at",
+          "revision",
+          "published_revision"
+        ],
+        "title": "ShiftProduct"
+      },
+      "ShiftRecords": {
+        "properties": {
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "title": "First Day"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Day"
+          },
+          "products": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShiftProduct"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Products"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShiftHour"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "metar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShiftMetarReading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shifts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShiftTimes"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shifts"
+          },
+          "tafs": {
+            "items": {
+              "$ref": "#/components/schemas/ShiftTaf"
+            },
+            "type": "array",
+            "title": "Tafs"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ShiftWarning"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_day",
+          "last_day",
+          "products",
+          "hours",
+          "metar",
+          "shifts",
+          "tafs",
+          "warnings"
+        ],
+        "title": "ShiftRecords",
+        "description": "What the handover fills in: where each record stands, never a draft's text or a\nname. Null: that source could not be read, or belongs to another organisation."
       },
       "ShiftSwapAction": {
         "properties": {
@@ -213916,6 +214249,70 @@
         "type": "object",
         "title": "ShiftSwapSubmit"
       },
+      "ShiftTaf": {
+        "properties": {
+          "aerodrome": {
+            "type": "string",
+            "title": "Aerodrome"
+          },
+          "message_type": {
+            "$ref": "#/components/schemas/TafMessageType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TafStatus"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aerodrome",
+          "message_type",
+          "status",
+          "valid_from"
+        ],
+        "title": "ShiftTaf"
+      },
+      "ShiftTimes": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "start_time",
+          "end_time"
+        ],
+        "title": "ShiftTimes"
+      },
       "ShiftView": {
         "properties": {
           "endTime": {
@@ -213951,6 +214348,32 @@
           "trips"
         ],
         "title": "ShiftView"
+      },
+      "ShiftWarning": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "valid_from",
+          "valid_to"
+        ],
+        "title": "ShiftWarning",
+        "description": "An issued warning, as it was sent."
       },
       "SignInSetupIssue": {
         "properties": {

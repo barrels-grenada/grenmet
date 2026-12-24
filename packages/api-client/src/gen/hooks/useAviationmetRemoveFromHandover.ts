@@ -12,8 +12,8 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { aviationmetRemoveFromHandover } from "../clients/aviationmetRemoveFromHandover.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { HandoverPublic } from "../models/HandoverPublic.js";
 import type { HandoverRemoval } from "../models/HandoverRemoval.js";
+import type { HandoverRemovalResult } from "../models/HandoverRemovalResult.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type AviationmetRemoveFromHandoverOptions = {
@@ -42,7 +42,7 @@ export function aviationmetRemoveFromHandoverMutationOptions<
 ) {
   const mutationKey = aviationmetRemoveFromHandoverMutationKey();
   return mutationOptions<
-    HandoverPublic,
+    HandoverRemovalResult,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
@@ -64,13 +64,13 @@ export function aviationmetRemoveFromHandoverMutationOptions<
 
 /**
  * `POST /api/v1/aviationmet/org/handovers/{handover_id}/removals`
- * @description Takes the given words out of this handover, its corrections, their remarks, and the copies of its faults and actions in other handovers. It cannot be undone. Each handover changed records who did it, when and why, but not the words.
+ * @description Takes the given words out of this handover, its corrections, their remarks, and the copies of its faults and actions in other handovers. It cannot be undone. Each handover changed records who did it, when and why, but not the words. The answer lists the other handovers where the words still stand.
  * @summary Remove a person's details from a shift handover
  */
 export function useAviationmetRemoveFromHandover<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HandoverPublic,
+      HandoverRemovalResult,
       ResponseErrorConfig<
         ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
@@ -99,7 +99,7 @@ export function useAviationmetRemoveFromHandover<TContext>(
   const baseOptions = aviationmetRemoveFromHandoverMutationOptions(
     config
   ) as UseMutationOptions<
-    HandoverPublic,
+    HandoverRemovalResult,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
@@ -108,7 +108,7 @@ export function useAviationmetRemoveFromHandover<TContext>(
   >;
 
   return useMutation<
-    HandoverPublic,
+    HandoverRemovalResult,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
@@ -122,7 +122,7 @@ export function useAviationmetRemoveFromHandover<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HandoverPublic,
+    HandoverRemovalResult,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,

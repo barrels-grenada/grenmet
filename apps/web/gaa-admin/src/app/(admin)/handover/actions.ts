@@ -15,9 +15,11 @@ import {
 import { revalidatePath } from "next/cache";
 import { reportError } from "@/lib/report-error";
 import { SHIFTS } from "@/lib/shift/duties";
+import { HANDOVERS_ON_A_PAGE } from "@/lib/shift/handover";
 import { signedInClient } from "../_components/home-loaders";
 import { loadOrganisation } from "../_components/shift-loaders";
 import { fillIn } from "./fill-in";
+import { when } from "./handover-view";
 import { NO_ANSWER } from "./no-answer";
 
 export type Outcome = { error: string } | { ok: true };
@@ -141,11 +143,18 @@ export async function acceptHandover(
   );
 }
 
+/** Another handover that still holds the words, and the page it is on. */
+export interface Elsewhere {
+  id: string;
+  page: number;
+  title: string;
+}
+
 export async function removeFromHandover(
   handoverId: string,
   words: string,
   reason: RemovalReason
-): Promise<Outcome> {
+): Promise<{ error: string } | { elsewhere: Elsewhere[] }> {
   const parsed = handoverRemovalSchema.safeParse({
     reason,
     words: typeof words === "string" ? words.trim() : words,
@@ -153,13 +162,21 @@ export async function removeFromHandover(
   if (typeof handoverId !== "string" || !parsed.success) {
     return { error: "Give at least three letters or digits." };
   }
-  return await send(async (organisationId) =>
-    aviationmetRemoveFromHandover({
+  let elsewhere: Elsewhere[] = [];
+  const outcome = await send(async (organisationId) => {
+    const answer = await aviationmetRemoveFromHandover({
       body: parsed.data,
       client: await signedInClient(),
       headers: { "X-Barrels-Organisation": organisationId },
       path: { handover_id: handoverId },
       throwOnError: false,
-    })
-  );
+    });
+    elsewhere = (answer.data?.also_in ?? []).map((place) => ({
+      id: place.id,
+      page: Math.floor(place.position / HANDOVERS_ON_A_PAGE) + 1,
+      title: `${place.shift_title}, ${when(place.period_from)}`,
+    }));
+    return answer;
+  });
+  return "error" in outcome ? outcome : { elsewhere };
 }

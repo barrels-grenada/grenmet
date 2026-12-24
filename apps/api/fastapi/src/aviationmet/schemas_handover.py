@@ -1,15 +1,21 @@
 """Bodies of the Met Office shift handover."""
 
+import unicodedata
+from datetime import date
 from enum import Enum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from src.models import BaseModel, TextInput, UtcDateTime
 
+from .models import TafMessageType, TafStatus
+
 Text = StringConstraints(strip_whitespace=True, min_length=1)
 #: More open faults and actions than one shift can hand over in a talk.
 MAX_ITEMS = 100
+#: Stands where words about a person were removed.
+REMOVED = "[\u2026]"
 
 
 class HandoverHeading(str, Enum):
@@ -145,10 +151,12 @@ class HandoverRemoval(TextInput):
 
     @field_validator("words")
     @classmethod
-    def _one_space(cls, value: str) -> str:
-        words = " ".join(value.split())
-        if len(words) < 3:
+    def _findable(cls, value: str) -> str:
+        words = " ".join(unicodedata.normalize("NFC", value).split())
+        if sum(sign.isalnum() for sign in words) < 3:
             raise ValueError("Give at least three letters or digits")
+        if REMOVED in words:
+            raise ValueError("Give only words that are still there")
         return words
 
 
@@ -159,6 +167,16 @@ class HandoverRemovalPublic(BaseModel):
     removed_at: UtcDateTime
     #: Null once the name is removed, or for an account without one.
     removed_by_name: str | None
+
+
+class HandoverPlace(BaseModel):
+    """Another handover, and where to find it."""
+
+    id: str
+    shift_title: str
+    period_from: UtcDateTime
+    #: Its place in the list of handovers, newest first, from 0.
+    position: int
 
 
 class HandoverPublic(BaseModel):
@@ -193,3 +211,71 @@ class HandoverPage(BaseModel):
     can_write: bool
     #: Whether the caller may remove words about a person from them.
     can_remove: bool
+
+
+class HandoverRemovalResult(BaseModel):
+    handover: HandoverPublic
+    #: The newest other handovers where the same words still stand, at most 50.
+    also_in: list[HandoverPlace]
+
+
+class ShiftProduct(BaseModel):
+    kind: str
+    #: Grenada time as stored, ``YYYY-MM-DDTHH:MM``; empty on an undated draft.
+    issued_at: str
+    revision: int
+    published_revision: int | None
+
+
+class ShiftHour(BaseModel):
+    hour: UtcDateTime
+    #: As in the missing-hours view of the register.
+    status: Literal["sent", "late", "recorded", "missing", "pending"]
+    observation_state: str | None
+
+
+class ShiftMetar(BaseModel):
+    observed_at: UtcDateTime
+    text: str
+
+
+class ShiftMetarReading(BaseModel):
+    #: Null when the register holds no accepted one.
+    newest: ShiftMetar | None
+
+
+class ShiftTimes(BaseModel):
+    code: str
+    #: Local wall-clock times, ``HH:MM``.
+    start_time: str | None
+    end_time: str | None
+
+
+class ShiftTaf(BaseModel):
+    aerodrome: str
+    message_type: TafMessageType
+    status: TafStatus
+    valid_from: UtcDateTime
+
+
+class ShiftWarning(BaseModel):
+    """An issued warning, as it was sent."""
+
+    text: str
+    valid_from: UtcDateTime
+    valid_to: UtcDateTime
+
+
+class ShiftRecords(BaseModel):
+    """What the handover fills in: where each record stands, never a draft's text or a
+    name. Null: that source could not be read, or belongs to another organisation."""
+
+    #: The days covered, inclusive: of issue in Grenada, and of observation in UTC.
+    first_day: date
+    last_day: date
+    products: list[ShiftProduct] | None
+    hours: list[ShiftHour] | None
+    metar: ShiftMetarReading | None
+    shifts: list[ShiftTimes] | None
+    tafs: list[ShiftTaf]
+    warnings: list[ShiftWarning]

@@ -90,9 +90,10 @@ describe("sidebar visibility", () => {
     });
   });
 
-  it("starts with the daily three, and reaches staff accounts by search", () => {
+  it("starts with the daily pages, and reaches staff accounts by search", () => {
     expect(sidebarItems[0]?.items.map((item) => item.title)).toEqual([
       "Home",
+      "Shift handover",
       "Human Resources",
       "Calendar",
     ]);

@@ -35,14 +35,17 @@ from .exceptions import (
 from .models import ShiftHandover, ShiftHandoverAcceptance, ShiftHandoverRemoval
 from .schemas_handover import (
     MAX_ITEMS,
+    REMOVED,
     HandoverCreate,
     HandoverItem,
     HandoverItemState,
     HandoverLine,
     HandoverNote,
+    HandoverPlace,
     HandoverPublic,
     HandoverRemoval,
     HandoverRemovalPublic,
+    HandoverRemovalResult,
     RemovalReason,
 )
 from .service import naive_utc
@@ -52,12 +55,12 @@ logger = logging.getLogger(__name__)
 #: The names under a handover go after two years, like the briefing record's own rule.
 #: The facts stay: operations are analysed over many years.
 KEEP_NAMES = timedelta(days=731)
+#: The most handovers a removal names where the words still stand.
+MAX_PLACES = 50
 #: Clock difference tolerated between the desk and the server.
 FUTURE_TOLERANCE = timedelta(minutes=5)
 MAX_BACKDATE = timedelta(days=7)
 MAX_SHIFT = timedelta(hours=16)
-#: Stands where words about a person were removed.
-REMOVED = "[\u2026]"
 
 
 async def _one_at_a_time(session: AsyncSession, organisation_id: str) -> None:
@@ -232,11 +235,18 @@ async def accept_handover(
     return (await _public(session, [row], reader_id=user.id))[0]
 
 
+#: Apostrophes and hyphens that people and keyboards use for each other.
+ALIKE = ("'\u2019\u2018\u02bc", "-\u2010\u2011\u2013")
+
+
 def _remover(words: str) -> Callable[[str], str]:
     """Takes the words out of a text: whole words, however they are typed."""
-    pattern = re.escape(unicodedata.normalize("NFC", words)).replace(r"\ ", r"\s+")
-    for alike in ("'\u2019\u2018\u02bc", "-\u2010\u2011\u2013"):
-        pattern = re.sub(rf"\\?[{alike}]", f"[{alike}]", pattern)
+    pattern = "".join(
+        r"\s+"
+        if sign == " "
+        else next((f"[{alike}]" for alike in ALIKE if sign in alike), re.escape(sign))
+        for sign in words
+    )
     found = re.compile(rf"(?<!\w){pattern}(?!\w)", re.IGNORECASE)
 
     def clean(value: str) -> str:
@@ -294,12 +304,13 @@ async def remove_words(
     handover_id: str,
     user: User,
     payload: HandoverRemoval,
-) -> HandoverPublic:
+) -> HandoverRemovalResult:
     """Take words about a person out of a handover and of what was copied from it.
 
     That is every version of it with its remark, and its faults and actions in other
     handovers. Other texts stay as they are: words typed by mistake must not reach
-    texts that the administrator does not have in front of them.
+    texts that the administrator does not have in front of them. The answer says where
+    else they stand.
     """
     await _one_at_a_time(session, organisation_id)
     row = await _get(session, organisation_id=organisation_id, handover_id=handover_id)
@@ -364,7 +375,56 @@ async def remove_words(
         "Words removed from shift handovers",
         extra={"organisation_id": organisation_id},
     )
-    return (await _public(session, [row], reader_id=user.id))[0]
+    return HandoverRemovalResult(
+        handover=(await _public(session, [row], reader_id=user.id))[0],
+        also_in=await _places_with(session, organisation_id, clean),
+    )
+
+
+async def _places_with(
+    session: AsyncSession, organisation_id: str, clean: Callable[[str], str]
+) -> list[HandoverPlace]:
+    """The newest handovers where the words still stand. Reads every one of them, a
+    few at a time: a removal is rare, and a database search would miss other spellings."""
+    rows = await session.stream(
+        select(
+            ShiftHandover.id,
+            ShiftHandover.shift_title,
+            ShiftHandover.period_from,
+            ShiftHandover.shift_code,
+            ShiftHandover.lines,
+            ShiftHandover.notes,
+            ShiftHandover.items,
+            ShiftHandoverAcceptance.remark,
+        )
+        .outerjoin(
+            ShiftHandoverAcceptance,
+            ShiftHandoverAcceptance.handover_id == ShiftHandover.id,
+        )
+        .where(ShiftHandover.organisation_id == organisation_id)
+        .order_by(ShiftHandover.created_at.desc(), ShiftHandover.id.desc())
+        .execution_options(yield_per=200)
+    )
+    found: list[HandoverPlace] = []
+    position = 0
+    async for row in rows:
+        texts = [row.shift_title, row.shift_code, row.remark]
+        for entry in (*row.lines, *row.notes, *row.items):
+            texts += [entry.get(name) for name in ("text", "source", "told", "update")]
+        if any(value and clean(value) != value for value in texts):
+            found.append(
+                HandoverPlace(
+                    id=row.id,
+                    shift_title=row.shift_title,
+                    period_from=row.period_from,
+                    position=position,
+                )
+            )
+            if len(found) == MAX_PLACES:
+                break
+        position += 1
+    await rows.close()
+    return found
 
 
 async def _get(

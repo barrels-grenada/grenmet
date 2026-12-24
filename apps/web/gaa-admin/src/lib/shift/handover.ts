@@ -70,6 +70,9 @@ export const HEADINGS: readonly {
   { hint: "What does not fit above.", key: "other", title: "Anything else" },
 ];
 
+/** About a week of shifts. */
+export const HANDOVERS_ON_A_PAGE = 21;
+
 const HOUR = 3_600_000;
 /** The API's limits on one line. */
 const MAX_TEXT = 500;

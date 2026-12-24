@@ -13,7 +13,7 @@ from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
 
 from . import execution, findings, service, starter
-from .models import FindingStatus, InspectionStatus, Severity, SubjectKind
+from .models import Finding, FindingStatus, InspectionStatus, Severity, SubjectKind
 from .schemas import (
     MAX_DATE,
     AnswerPublic,
@@ -113,6 +113,19 @@ async def _can_view_persons(session: SessionDep, context: OrgContext) -> bool:
         session,
         membership=context.membership,
         permission_key="inspections.persons.read",
+    )
+
+
+async def _readable(
+    session: SessionDep, context: OrgContext, finding_id: str
+) -> Finding:
+    """404 unless the caller may read it; a change answers with the finding too."""
+    return await findings.get_readable(
+        session,
+        context.organisation_id,
+        finding_id,
+        viewer_id=context.user.id,
+        sees_persons=await _can_view_persons(session, context),
     )
 
 
@@ -519,6 +532,8 @@ async def list_findings(
         status=status_filter,
         severity=severity,
         open_only=open_only,
+        viewer_id=context.user.id,
+        sees_persons=await _can_view_persons(session, context),
         skip=page.skip,
         limit=page.size,
     )
@@ -554,9 +569,7 @@ async def create_finding(
 async def read_finding(
     *, session: SessionDep, context: FindingReader, finding_id: RecordId
 ) -> FindingPublic:
-    return findings.public(
-        await findings.get_finding(session, context.organisation_id, finding_id)
-    )
+    return findings.public(await _readable(session, context, finding_id))
 
 
 @router.patch(
@@ -574,6 +587,7 @@ async def update_finding(
     finding_id: RecordId,
     body: FindingUpdate,
 ) -> FindingPublic:
+    await _readable(session, context, finding_id)
     finding = await findings.update(
         session, context.organisation_id, finding_id, context.user.id, body
     )
@@ -592,6 +606,7 @@ async def update_finding(
 async def order_work(
     *, session: SessionDep, context: WorkOrderer, finding_id: RecordId
 ) -> FindingPublic:
+    await _readable(session, context, finding_id)
     finding = await findings.order_work(session, context.organisation_id, finding_id)
     await session.commit()
     return findings.public(finding)
@@ -608,6 +623,7 @@ async def order_work(
 async def solve_finding(
     *, session: SessionDep, context: Checker, finding_id: RecordId, body: FindingSolve
 ) -> FindingPublic:
+    await _readable(session, context, finding_id)
     finding = await findings.close(
         session,
         context.organisation_id,
@@ -635,6 +651,7 @@ async def reopen_finding(
     finding_id: RecordId,
     body: FindingNotSolved,
 ) -> FindingPublic:
+    await _readable(session, context, finding_id)
     finding = await findings.not_solved(
         session, context.organisation_id, finding_id, body.note
     )
@@ -653,6 +670,7 @@ async def reopen_finding(
 async def accept_finding(
     *, session: SessionDep, context: Accepter, finding_id: RecordId, body: FindingAccept
 ) -> FindingPublic:
+    await _readable(session, context, finding_id)
     finding = await findings.close(
         session,
         context.organisation_id,

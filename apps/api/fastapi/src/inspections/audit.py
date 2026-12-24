@@ -1,8 +1,9 @@
 """Inspection change history, under the organisation's history subject.
 
-A person's reference and name, the typed signature and free text about a fault are
-masked for readers without ``audit.view_sensitive``: on an inspection of a person's
-work that text is about the person. Answers are not tracked: they are append-only.
+A person's reference and name and free text about a fault are masked for readers
+without ``audit.view_sensitive``: on an inspection of a person's work that text is
+about the person. The typed signature is left out: ``finished_by`` says who signed, and
+the name goes with a deleted account. Answers are not tracked: they are append-only.
 """
 
 from src.audit import registry
@@ -41,6 +42,7 @@ def register() -> None:
         record_type="inspection",
         entity_type=SUBJECT,
         entity_id_attr="organisation_id",
-        sensitive=("subject_reference", "subject_name", "signature_name"),
+        exclude=("signature_name",),
+        sensitive=("subject_reference", "subject_name"),
         label="Inspection",
     )

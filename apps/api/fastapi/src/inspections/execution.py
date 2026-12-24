@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import ColumnElement, Date, Select, cast, func, or_, select, true
+from sqlalchemy import ColumnElement, Date, Select, and_, cast, func, or_, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +35,7 @@ from .models import (
     TemplateVersion,
     VersionStatus,
 )
+from .readers import readable
 from .schedule import occurrences
 from .schemas import (
     AnswerKind,
@@ -99,7 +100,10 @@ async def _criteria(
 async def _plan_due(
     session: AsyncSession, organisation_id: str, body: InspectionStart
 ) -> tuple[Plan, tuple[datetime, datetime, datetime]]:
-    """Refuse unless ``due_at`` is a due time of this plan; give the plan's own."""
+    """Refuse unless ``due_at`` is a due time of this plan; give the plan's own.
+
+    The plan may have changed while the phone had no signal: a due time the plan had
+    when the phone started counts too."""
     assert body.due_at is not None
     plan = await session.scalar(
         select(Plan).where(
@@ -108,9 +112,12 @@ async def _plan_due(
     )
     if plan is None:
         raise InspectionNotFoundError("Plan")
-    periods = await session.scalars(
-        select(PlanPeriod).where(PlanPeriod.plan_id == plan.id)
-    )
+    periods = (
+        await session.scalars(select(PlanPeriod).where(PlanPeriod.plan_id == plan.id))
+    ).all()
+    began = _plausible(body.client_started_at, body.due_at - EARLY_START, utc_now())
+    if began is not None:
+        periods = [*periods, *_as_seen(periods, began)]
     found = next(occurrences(periods, body.due_at, body.due_at + _SAME_DUE), None)
     if (
         found is None
@@ -119,6 +126,17 @@ async def _plan_due(
     ):
         raise AppValidationError("That plan has no inspection to start at that time")
     return plan, found
+
+
+def _as_seen(periods: Sequence[PlanPeriod], began: datetime) -> list[PlanPeriod]:
+    """The schedule that ran at ``began``, as if nothing had ended it since."""
+    return [
+        PlanPeriod(starts_at=p.starts_at, ends_at=None, schedule=p.schedule)
+        for p in periods
+        if p.ends_at is not None
+        and p.starts_at <= began
+        and began - CLOCK_SLACK < p.ends_at
+    ]
 
 
 async def _shown_version(
@@ -314,7 +332,23 @@ def _evaluate(criterion: Criterion, body: AnswerSend) -> AnswerResult:
     return AnswerResult.FAIL if failed else AnswerResult.PASS
 
 
-def answer_public(row: Answer, *, replaced: bool = False) -> AnswerPublic:
+#: What an inspector writes or takes a picture of, not what the checklist asks.
+_WORDS: dict[str, object] = {
+    "text": None,
+    "note": None,
+    "photo_ids": [],
+    "severity_reason": None,
+    "immediate_action": None,
+    "location": None,
+    "latitude": None,
+    "longitude": None,
+}
+
+
+def answer_public(
+    row: Answer, *, replaced: bool = False, words: bool = True
+) -> AnswerPublic:
+    """``words=False`` leaves out what follows the rule of the subject."""
     return AnswerPublic.model_validate(
         {
             **{
@@ -322,6 +356,7 @@ def answer_public(row: Answer, *, replaced: bool = False) -> AnswerPublic:
                 for name in AnswerPublic.model_fields
                 if name != "replaced"
             },
+            **({} if words else _WORDS),
             "replaced": replaced,
         }
     )
@@ -376,7 +411,9 @@ async def answer(
     except IntegrityError as exc:
         # The same key raced to another inspection.
         raise InspectionConflictError("This client_key is already in use") from exc
-    if result is AnswerResult.FAIL and not await _still_known(session, criterion, row):
+    if result is AnswerResult.FAIL and not await _is_known(
+        session, inspection, criterion, row
+    ):
         await _raise_at_once(session, inspection, criterion, row)
     return row
 
@@ -422,15 +459,69 @@ def _level(criterion: Criterion, row: Answer) -> Severity:
 
 
 async def _finding_of(
-    session: AsyncSession, inspection_id: str, criterion_key: str
+    session: AsyncSession, inspection_id: str, criterion: Criterion, row: Answer
 ) -> Finding | None:
+    """The finding of this point in this round that speaks for the answer."""
     found: Finding | None = await session.scalar(
-        select(Finding).where(
+        select(Finding)
+        .where(
             Finding.inspection_id == inspection_id,
-            Finding.criterion_key == criterion_key,
+            Finding.criterion_key == row.criterion_key,
+            # Closed after the answer arrived: this very fault was looked at.
+            or_(
+                _speaks_for(_level(criterion, row)),
+                Finding.closed_at >= row.received_at,
+            ),
         )
+        # An unsolved one first; there is at most one.
+        .order_by(Finding.closed_at.desc().nulls_first(), Finding.id)
+        .limit(1)
     )
     return found
+
+
+def _speaks_for(level: Severity) -> ColumnElement[bool]:
+    """A solved finding speaks for no fault, an accepted one only for a fault that is
+    no worse."""
+    return or_(
+        Finding.status.in_(findings.UNSOLVED),
+        and_(
+            Finding.status == FindingStatus.ACCEPTED.value,
+            Finding.severity.in_([s.value for s in Severity if not _below(s, level)]),
+        ),
+    )
+
+
+def _same_round(inspection: Inspection) -> tuple[ColumnElement[bool], ...]:
+    """Another inspection with the same checklist of the same thing in the same place."""
+    return (
+        Inspection.template_id == inspection.template_id,
+        Inspection.id != inspection.id,
+        Inspection.location.is_not_distinct_from(inspection.location),
+        Inspection.subject_reference.is_not_distinct_from(inspection.subject_reference),
+    )
+
+
+async def _is_known(
+    session: AsyncSession, inspection: Inspection, criterion: Criterion, row: Answer
+) -> bool:
+    """Whether the finding the answer names still speaks for this fault: one of the
+    same point in an earlier round. A phone without signal can name one that was
+    closed meanwhile."""
+    if row.known_finding_id is None:
+        return False
+    found = await session.scalar(
+        select(Finding.id)
+        .join(Inspection, Inspection.id == Finding.inspection_id)
+        .where(
+            Finding.id == row.known_finding_id,
+            Finding.organisation_id == inspection.organisation_id,
+            Finding.criterion_key == row.criterion_key,
+            _speaks_for(_level(criterion, row)),
+            *_same_round(inspection),
+        )
+    )
+    return found is not None
 
 
 def _add_finding(
@@ -469,31 +560,17 @@ def _add_photos(finding: Finding, photo_ids: list[str]) -> None:
     finding.photo_ids = list(merged)[:MAX_PHOTOS]
 
 
-async def _still_known(
-    session: AsyncSession, criterion: Criterion, row: Answer
-) -> bool:
-    """Whether the finding the answer names still speaks for this fault. A phone
-    without signal can name one that was closed meanwhile: a solved one speaks for
-    nothing any more, an accepted one only for a fault that is no worse."""
-    if row.known_finding_id is None:
-        return False
-    known = await findings.get_finding(
-        session, row.organisation_id, row.known_finding_id
-    )
-    if known.status == FindingStatus.ACCEPTED.value:
-        return not _below(Severity(known.severity), _level(criterion, row))
-    return known.status in findings.UNSOLVED
-
-
 async def _raise_at_once(
     session: AsyncSession,
     inspection: Inspection,
     criterion: Criterion,
     row: Answer,
 ) -> None:
-    """An urgent fault does not wait for the signature. One finding a point."""
-    existing = await _finding_of(session, inspection.id, criterion.key)
+    """An urgent fault does not wait for the signature. One unsolved finding a point."""
+    existing = await _finding_of(session, inspection.id, criterion, row)
     if existing is not None:
+        if existing.status not in findings.UNSOLVED:
+            return
         _add_photos(existing, row.photo_ids)
         level = _level(criterion, row)
         if _below(Severity(existing.severity), level):
@@ -616,10 +693,11 @@ async def finish(
         inspection.passed = True if judged and not inspection.not_checked else None
     for key in failed:
         row = given[key]
-        existing = await _finding_of(session, inspection.id, key)
+        existing = await _finding_of(session, inspection.id, criteria[key], row)
         if existing is not None:
-            _add_photos(existing, row.photo_ids)
-        elif not await _still_known(session, criteria[key], row):
+            if existing.status in findings.UNSOLVED:
+                _add_photos(existing, row.photo_ids)
+        elif not await _is_known(session, inspection, criteria[key], row):
             _add_finding(session, inspection, criteria[key], row)
     await session.flush()
 
@@ -664,9 +742,19 @@ async def add_correction(
     return row
 
 
-def correction_public(row: Correction) -> CorrectionPublic:
-    return CorrectionPublic.model_validate(
-        {name: getattr(row, name) for name in CorrectionPublic.model_fields}
+def correction_public(row: Correction, *, words: bool = True) -> CorrectionPublic:
+    values = {name: getattr(row, name) for name in CorrectionPublic.model_fields}
+    return CorrectionPublic.model_validate(values if words else {**values, "text": ""})
+
+
+def _shows_person(
+    inspection: Inspection, *, viewer_id: uuid.UUID, sees_persons: bool
+) -> bool:
+    """The rule for everything an inspection says of a person's work."""
+    return (
+        inspection.subject_kind != SubjectKind.PERSON_WORK.value
+        or sees_persons
+        or inspection.started_by == viewer_id
     )
 
 
@@ -680,14 +768,11 @@ def public(
 ) -> InspectionPublic:
     subject = None
     if inspection.subject_kind is not None:
-        kind = SubjectKind(inspection.subject_kind)
-        shown = (
-            kind is not SubjectKind.PERSON_WORK
-            or sees_persons
-            or inspection.started_by == viewer_id
+        shown = _shows_person(
+            inspection, viewer_id=viewer_id, sees_persons=sees_persons
         )
         subject = Subject(
-            kind=kind,
+            kind=SubjectKind(inspection.subject_kind),
             reference=inspection.subject_reference if shown else None,
             name=inspection.subject_name if shown else None,
         )
@@ -743,7 +828,10 @@ async def detail(
     ).one()
     raised = await session.scalars(
         select(Finding)
-        .where(Finding.inspection_id == inspection.id)
+        .where(
+            Finding.inspection_id == inspection.id,
+            readable(viewer_id=viewer_id, sees_persons=sees_persons),
+        )
         .order_by(Finding.raised_at, Finding.id)
     )
     corrections = await session.scalars(
@@ -760,15 +848,18 @@ async def detail(
         )
         .order_by(Answer.criterion_key, Answer.client_time, Answer.received_at)
     )
+    shown = _shows_person(inspection, viewer_id=viewer_id, sees_persons=sees_persons)
     return InspectionDetail(
         **public(
             inspection, name, version, viewer_id=viewer_id, sees_persons=sees_persons
         ).model_dump(),
         sections=await _sections(session, inspection),
-        answers=[answer_public(a) for a in answers],
-        replaced_answers=[answer_public(a, replaced=True) for a in replaced],
+        answers=[answer_public(a, words=shown) for a in answers],
+        replaced_answers=[
+            answer_public(a, replaced=True, words=shown) for a in replaced
+        ],
         findings=[findings.public(f) for f in raised],
-        corrections=[correction_public(c) for c in corrections],
+        corrections=[correction_public(c, words=shown) for c in corrections],
         open_findings=await _open_findings(
             session, inspection, viewer_id=viewer_id, sees_persons=sees_persons
         ),
@@ -784,6 +875,8 @@ async def _open_findings(
 ) -> list[OpenFinding]:
     # Whose work was inspected: the faults of earlier rounds are of that person too,
     # so they follow the same rule as the subject.
+    if not _shows_person(inspection, viewer_id=viewer_id, sees_persons=sees_persons):
+        return []
     whose: ColumnElement[bool] = true()
     if not sees_persons:
         whose = or_(
@@ -798,12 +891,7 @@ async def _open_findings(
             whose,
             Finding.status.in_(findings.UNSOLVED),
             Finding.criterion_key.is_not(None),
-            Inspection.template_id == inspection.template_id,
-            Inspection.id != inspection.id,
-            Inspection.location.is_not_distinct_from(inspection.location),
-            Inspection.subject_reference.is_not_distinct_from(
-                inspection.subject_reference
-            ),
+            *_same_round(inspection),
         )
         .order_by(Finding.raised_at, Finding.id)
         .limit(200)

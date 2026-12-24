@@ -424,6 +424,7 @@ def upgrade() -> None:
         sa.Column("work_order_version", sa.Integer(), nullable=True),
         sa.Column("work_order_request_id", sa.String(40), nullable=True),
         sa.Column("work_order_requests", sa.Integer(), nullable=False),
+        sa.Column("work_order_unheard_id", sa.String(40), nullable=True),
         sa.Column("work_order_repaired_by", sa.Uuid(), nullable=True),
         sa.Column("solve_before", sa.Date(), nullable=True),
         sa.Column("safety_case_id", sa.String(100), nullable=True),
@@ -451,12 +452,17 @@ def upgrade() -> None:
         ),
         sa.UniqueConstraint("id", "organisation_id", name="finding_id_key"),
         sa.UniqueConstraint(
-            "inspection_id", "criterion_key", name="finding_inspection_id_key"
-        ),
-        sa.UniqueConstraint(
             "organisation_id", "client_key", name="finding_organisation_id_key"
         ),
         schema="inspections",
+    )
+    op.create_index(
+        "finding_point_key",
+        "finding",
+        ["inspection_id", "criterion_key"],
+        unique=True,
+        schema="inspections",
+        postgresql_where=sa.text("status IN ('open', 'work_ordered')"),
     )
     op.create_index(
         "finding_inspection_idx",

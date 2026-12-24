@@ -20,7 +20,7 @@ from src.storage import uploads
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from . import history, messages, schemas, transitions
+from . import history, holds, messages, schemas, transitions
 from .exceptions import CompletedByYouError, WorkOrderConflictError
 from .models import (
     WorkOrder,
@@ -811,6 +811,8 @@ async def append_line(
             session, body.file_id, organisation_id=org, purpose="workorder-photo"
         ):
             raise AppValidationError("Expected a finished maintenance photo")
+        if await holds.is_held(session, org, body.file_id):
+            raise WorkOrderConflictError("This photo was hidden. Upload another one")
         photos = select(WorkOrderLine.file_id).where(
             WorkOrderLine.organisation_id == org,
             WorkOrderLine.order_id == order.id,
@@ -850,7 +852,7 @@ async def hide_line(
     line.hidden_by = actor_id
     line.hidden_at = utc_now()
     line.hidden_reason = reason
-    line.file_id = None
+    line.hidden_file_id, line.file_id = line.file_id, None
     await session.flush()
     return order
 

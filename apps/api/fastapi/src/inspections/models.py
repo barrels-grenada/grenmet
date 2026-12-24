@@ -342,7 +342,14 @@ class Finding(Base):
         #: The words of another module, so the shape is checked and not the list.
         sa.CheckConstraint("work_order_status ~ '^[a-z_]+$'", name="work_order_status"),
         sa.UniqueConstraint("id", "organisation_id"),
-        sa.UniqueConstraint("inspection_id", "criterion_key"),
+        # A point that fails again after its finding was closed gets a new one.
+        sa.Index(
+            "finding_point_key",
+            "inspection_id",
+            "criterion_key",
+            unique=True,
+            postgresql_where=sa.text("status IN ('open', 'work_ordered')"),
+        ),
         sa.UniqueConstraint("organisation_id", "client_key"),
         sa.Index("finding_open_idx", "organisation_id", "status", "raised_at"),
         sa.Index("finding_inspection_idx", "inspection_id", "organisation_id"),
@@ -384,6 +391,8 @@ class Finding(Base):
     work_order_request_id: Mapped[str | None] = mapped_column(String(40))
     #: How many were asked for; the newest request carries this number.
     work_order_requests: Mapped[int] = mapped_column(default=0)
+    #: A request given up before its order was heard of: somebody may still do it.
+    work_order_unheard_id: Mapped[str | None] = mapped_column(String(40))
     work_order_repaired_by: Mapped[uuid.UUID | None]
     #: A person's choice; without one the severity decides.
     solve_before: Mapped[date | None]

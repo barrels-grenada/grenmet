@@ -93,7 +93,8 @@ The organisation audit retains actor ids and status changes, excluding free text
   not raise it.
 - POST `/lines/{line_id}/hide` with `reason` empties a line and detaches its
   photo, on a locked order too. It cannot be undone. The stored text stays in the
-  database and the photo in storage. No route returns them through the order.
+  database and the photo in storage. No route returns them through the order,
+  and `GET /storage/files/{file_id}` answers 404 for that photo.
 - Complete a private `workorder-photo` upload for app `workorders` through
   [storage](contracts.md#operations-photos-and-record-links-adr-0067). POST its
   `file_id` to `/attachments`. Up to 50 distinct photos are allowed per order.
@@ -172,6 +173,7 @@ the source hears `refused` and no order exists. A closed order cannot be reopene
 consumer.
 
 `event_handlers.finding_solved` reads the event `inspections.finding_solved`
-(`organisation_id`, `finding_id`, `solved_by`). It closes the order of that finding when
-the work is done, in the name of the person who solved it. An order that is not done, or
-that this person completed, only gets a `finding_solved` step in its history.
+(`organisation_id`, `finding_id`, `order_id`, `order_version`, `solved_by`). It closes the
+order of that finding when the work is done, in the name of the person who solved it. An
+order that is not done, that this person completed, or that is not at `order_version` any
+more only gets a `finding_solved` step in its history.

@@ -27,8 +27,8 @@ superuser bypass.
   (``reopened_at``) the residual risk must be assessed again. Closing and reopening need ``<programme>.cases.close``; verifying an action needs ``<programme>.actions.verify``; closed cases are locked.
 - Status moves go through ``transitions.py`` (case, action and investigation tables).
 - Corrective actions: an owner (active member), a due date, open to done to
-  verified; the owner is notified (``cases.action_assigned``). Whoever is the owner,
-  or ever marked it done or owned it then (``doer_ids``, kept when it is opened
+  verified; the owner is notified (``cases.action_assigned``). Whoever is or
+  was the owner, or ever marked it done (``doer_ids``, kept when it is opened
   again), may not verify it. What the checker checks is fixed while it is done.
 - Versions: every change takes an optional ``expected_updated_at``. Lock the case,
   then its child, compare before any write (``_check_version``) and set
@@ -48,7 +48,7 @@ superuser bypass.
   reopening the case returns them to draft. Contributing factors are an
   organisation's programme list (seeded from ICAO Doc 9859 categories on first read),
   managed with ``settings.manage``; reads never write (suggestions until the first
-  write seeds the list). Creator, editors and submitter may not approve or return
+  write seeds the list). Creator, editors and submitters may not approve or return
   (``editor_ids``). Moving to ``actions`` needs an approved or not-needed investigation;
   the waiver (not needed) needs a reason, the investigation approval key and an empty draft. Decided
   investigations keep the factor names of approval. Reopening resets the draft.

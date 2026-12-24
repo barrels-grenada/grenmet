@@ -23,13 +23,16 @@ class FindingSolved(BaseModel):
 
     organisation_id: str
     finding_id: str
+    order_id: str | None = None
+    order_version: int | None = None
     solved_by: uuid.UUID
 
 
 async def finding_solved(session: AsyncSession, event: IntegrationEvent) -> None:
     """Close the done order of a solved finding in the name of who checked it.
 
-    An order that is not done, or that this person completed, only notes it."""
+    An order that is not done, that this person completed, or that changed since the
+    version they knew only notes it."""
     try:
         body = FindingSolved.model_validate(event.data.model_dump())
     except ValidationError as exc:
@@ -47,6 +50,7 @@ async def finding_solved(session: AsyncSession, event: IntegrationEvent) -> None
     await session.flush()
     if (
         order.status == WorkOrderStatus.DONE.value
+        and (order.id, order.version) == (body.order_id, body.order_version)
         and order.completed_by != body.solved_by
     ):
         await service.change_status(

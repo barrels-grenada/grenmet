@@ -69,6 +69,12 @@ def move_case(
     case.status = target.value
 
 
+def change_owner(action: CaseAction, owner_id: uuid.UUID) -> None:
+    """``doer_ids`` keeps every owner."""
+    action.doer_ids = sorted({*(action.doer_ids or []), str(action.owner_user_id)})
+    action.owner_user_id = owner_id
+
+
 def move_action(
     action: CaseAction, target: CaseActionStatus, *, actor_id: uuid.UUID
 ) -> None:
@@ -103,6 +109,14 @@ INVESTIGATION_TRANSITIONS: dict[str, frozenset[str]] = {
 }
 
 
+def keep_submitter(investigation: CaseInvestigation) -> None:
+    """``editor_ids`` keeps everybody who worked on it; ``submitted_by`` is the last."""
+    if investigation.submitted_by is not None:
+        investigation.editor_ids = sorted(
+            {*(investigation.editor_ids or []), str(investigation.submitted_by)}
+        )
+
+
 def move_investigation(
     investigation: CaseInvestigation,
     target: InvestigationStatus,
@@ -121,6 +135,7 @@ def move_investigation(
         )
     now = utc_now()
     if target is InvestigationStatus.SUBMITTED:
+        keep_submitter(investigation)
         investigation.submitted_by = actor_id
         investigation.submitted_at = now
     elif target is InvestigationStatus.APPROVED:

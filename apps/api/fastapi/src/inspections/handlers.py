@@ -15,12 +15,16 @@ from src.integration_events import IntegrationEvent
 
 from .messages import (
     CANCELLED_STATUS,
+    DONE_STATUSES,
     FINDING_KIND,
     REFUSED_STATUS,
     WorkOrderChanged,
 )
 from .models import Finding, FindingStatus
 from .transitions import move_finding
+
+#: After these nobody repairs any more, or who did is known.
+_ENDED = DONE_STATUSES | {CANCELLED_STATUS, REFUSED_STATUS}
 
 
 async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> None:
@@ -45,10 +49,15 @@ async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> 
     if finding is None:
         raise outbox.TerminalFailure("work order news names no finding here")
     if payload.request_id != finding.work_order_request_id:
-        # Late news of an earlier request changes nothing but who did that repair, and
-        # only until the present order is heard of.
+        # Late news of an earlier request says who did that repair, until the present
+        # order is heard of, and that the request came to an end.
         if payload.repaired_by is not None and finding.work_order_version is None:
             finding.work_order_repaired_by = payload.repaired_by
+        if (
+            payload.request_id == finding.work_order_unheard_id
+            and payload.status in _ENDED
+        ):
+            finding.work_order_unheard_id = None
         return
     if payload.status == REFUSED_STATUS:
         _refused(finding, payload.reason)

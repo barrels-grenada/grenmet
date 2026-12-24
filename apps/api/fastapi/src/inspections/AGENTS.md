@@ -16,8 +16,10 @@ Checklists, plans, inspections and findings for an organisation (ADR-0067,
 - Never import `workorders` or `cases`. Work orders are reached by the outbox
   (`messages.py`); `safety_case_*` on a finding is only a place for a later link.
 - A work order never closes a finding; a person does.
-- `person_work` subjects are shown only with `inspections.persons.read` or to the
-  inspector who started the inspection.
+- `person_work` subjects, and the words, photos and findings of such an inspection,
+  are shown only with `inspections.persons.read` or to the inspector who started it
+  (`execution._shows_person`, `readers.readable`). Its work order carries the
+  checklist's name of the fault and no more.
 - The starter checklist stays a draft: the authority approves and publishes it.
 - Every status write goes through `transitions.py`.
 

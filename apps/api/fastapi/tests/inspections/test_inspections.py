@@ -1,5 +1,6 @@
 """Inspections through the routes: templates, plans, offline answers, findings (#1881)."""
 
+import json
 import uuid
 from datetime import datetime, time, timedelta
 from typing import Any
@@ -10,6 +11,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
+from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.domain_manifest import Domain, EventConsumer, EventDef
 from src.inspections import execution, handlers, service
@@ -1379,6 +1381,7 @@ async def test_solving_publishes_and_the_order_carries_the_photos(
     assert event["event"] == "inspections.finding_solved"
     assert event["data"].finding_id == finding
     assert event["data"].order_id == "wo_1"
+    assert event["data"].order_version == 1
     assert event["data"].solved_by == org.owner.id
 
 
@@ -1580,3 +1583,253 @@ async def test_each_request_for_a_finding_has_a_higher_number(org: Org) -> None:
     )
     numbers = [m["request_number"] for m in queued if m["source_id"] == finding]
     assert sorted(numbers) == [1, 2, 3]
+
+
+async def _open_of(org: Org) -> list[str]:
+    listed = await org.call("GET", "/findings?open_only=true")
+    return [f["id"] for f in listed["data"]]
+
+
+@pytest.mark.parametrize("other", ["by_hand", "other_point", "other_place"])
+async def test_a_known_fault_is_one_of_the_same_point(org: Org, other: str) -> None:
+    template = await org.template()
+    photos = [await org.photo()]
+    if other == "by_hand":
+        body = {"client_key": "lamp", "title": "Lamp broken", "severity": "low"}
+        named = (await org.call("POST", "/findings", body))["id"]
+    else:
+        place: dict[str, Any] = (
+            {"location": "Hangar 9"} if other == "other_place" else {}
+        )
+        first = await org.start(template, **place)
+        depth = 9 if other == "other_point" else 1
+        surface = "pass" if other == "other_point" else "fail"
+        await org.answer(
+            first, "surface", result=surface, photo_ids=photos if depth == 1 else []
+        )
+        await org.answer(first, "depth", number=depth)
+        named = (await org.finish(first))["findings"][0]["id"]
+    inspection = await org.start(template)
+    # Critical: it does not wait for the signature.
+    await org.answer(
+        inspection,
+        "surface",
+        result="fail",
+        severity="critical",
+        known_finding_id=named,
+        photo_ids=photos,
+    )
+    found = await _open_of(org)
+    assert len(found) == 2
+    assert named in found
+    await org.answer(inspection, "depth", number=1)
+    (new,) = (await org.finish(inspection))["findings"]
+    assert new["severity"] == "critical"
+    assert sorted(await _open_of(org)) == sorted([named, new["id"]])
+
+
+async def test_a_point_that_fails_again_after_its_finding_was_solved(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    photos = [await org.photo()]
+    fail: dict[str, Any] = {"result": "fail", "photo_ids": photos}
+    await org.answer(inspection, "surface", raise_now=True, **fail)
+    (first,) = await _open_of(org)
+    await org.call("POST", f"/findings/{first}/solve", {"note": "Swept"})
+    await org.answer(inspection, "surface", severity="critical", **fail)
+    (second,) = await _open_of(org)
+    await org.answer(inspection, "depth", number=1)
+    shown = (await org.finish(inspection))["findings"]
+    assert {f["id"]: (f["status"], f["severity"]) for f in shown} == {
+        first: ("solved", "medium"),
+        second: ("open", "critical"),
+    }
+
+
+async def test_a_finding_solved_before_the_signature_is_not_raised_again(
+    org: Org,
+) -> None:
+    inspection = await org.start(await org.template())
+    photos = [await org.photo()]
+    await org.answer(
+        inspection, "surface", result="fail", raise_now=True, photo_ids=photos
+    )
+    (first,) = await _open_of(org)
+    await org.call("POST", f"/findings/{first}/solve", {"note": "Swept"})
+    await org.answer(inspection, "depth", number=1)
+    assert [f["id"] for f in (await org.finish(inspection))["findings"]] == [first]
+
+
+@pytest.mark.parametrize("change", [{"times": ["08:30"]}, {"active": False}])
+async def test_a_round_begun_before_the_plan_changed_is_taken(
+    org: Org, monkeypatch: pytest.MonkeyPatch, change: dict[str, Any]
+) -> None:
+    due = _local(1, time(8))
+    clock = [due - timedelta(hours=1)]
+    for module in (service, execution):
+        monkeypatch.setattr(module, "utc_now", lambda: clock[0])
+    template = await org.template()
+    body = {"template_id": template, "name": "Morning", "frequency": "daily"}
+    plan = await org.call("POST", "/plans", {**body, "times": ["08:00"]})
+    clock[0] = due - timedelta(minutes=5)
+    await org.call("PATCH", f"/plans/{plan['id']}", change)
+    clock[0] = due + timedelta(hours=1)
+
+    def sent(began: datetime | None) -> dict[str, Any]:
+        said = {} if began is None else {"client_started_at": began.isoformat() + "Z"}
+        return {"plan_id": plan["id"], "due_at": due.isoformat() + "Z", **said}
+
+    # Begun after the change, or without saying when: the plan had no such round.
+    await org.start(template, status=422, **sent(due + timedelta(minutes=10)))
+    await org.start(template, status=422, **sent(None))
+    started = await org.start(template, **sent(due - timedelta(minutes=10)))
+    told = await org.call("GET", f"/inspections/{started}")
+    assert datetime.fromisoformat(told["due_at"]).replace(tzinfo=None) == due
+    assert told["plan_id"] == plan["id"]
+
+
+async def test_open_findings_follow_the_rule_of_the_subject(org: Org) -> None:
+    template = await org.template()
+    asset = {"kind": "asset", "reference": "S-104", "name": "Mower"}
+    first = await org.start(template, subject=asset)
+    await org.answer(first, "surface", result="fail", photo_ids=[await org.photo()])
+    await org.answer(first, "depth", number=1)
+    await org.finish(first)
+    subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
+    path = f"/inspections/{await org.start(template, subject=subject)}"
+    assert (await org.call("GET", path, by=org.viewer))["open_findings"] == []
+    for reader in (org.inspector, org.owner):
+        assert len((await org.call("GET", path, by=reader))["open_findings"]) == 1
+
+
+async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
+    subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
+    inspection = await org.start(await org.template(), subject=subject)
+    said = "J. Example skipped it"
+    where: dict[str, Any] = {"location": "Room 4", "latitude": 12.0, "longitude": -61.7}
+    photos = [await org.photo()]
+    for _ in range(2):  # the first one is replaced
+        await org.answer(
+            inspection,
+            "surface",
+            result="fail",
+            note=said,
+            photo_ids=photos,
+            immediate_action=said,
+            **where,
+        )
+    await org.answer(inspection, "remarks", text=said)
+    await org.answer(inspection, "depth", number=1)
+    (finding,) = (await org.finish(inspection))["findings"]
+    await org.call(
+        "POST",
+        f"/inspections/{inspection}/corrections",
+        {"client_key": "c1", "text": said},
+    )
+    ordinary = await org.call(
+        "POST", "/findings", {"client_key": "f", "title": "Lamp", "severity": "low"}
+    )
+    path, detail = f"/findings/{finding['id']}", f"/inspections/{inspection}"
+
+    other = await make_user(org.db)
+    org.db.add(
+        Membership(
+            id=f"mem_{uuid.uuid4().hex[:16]}",
+            organisation_id=org.id,
+            user_id=other.id,
+            role=MembershipRole.MEMBER.value,
+        )
+    )
+    await org.db.commit()
+    await grant(org.db, org.id, other, "inspections-inspector")
+    for reader in (org.viewer, other):
+        shown = await org.call("GET", detail, by=reader)
+        text = json.dumps({k: v for k, v in shown.items() if k != "sections"})
+        assert said not in text
+        assert "Room 4" not in text
+        assert photos[0] not in text
+        # What the checklist asks stays: which points failed.
+        results = {a["criterion_key"]: a["result"] for a in shown["answers"]}
+        assert (results["surface"], shown["result"]) == ("fail", "fail")
+        assert shown["findings"] == []
+        listed = await org.call("GET", "/findings", by=reader)
+        assert [f["id"] for f in listed["data"]] == [ordinary["id"]]
+        assert (listed["count"], listed["by_severity"]["medium"]) == (1, 0)
+        await org.call("GET", path, by=reader, status=404)
+    await org.call("PATCH", path, {"location": "Room 5"}, by=other, status=404)
+    for reader in (org.inspector, org.owner):
+        shown = await org.call("GET", detail, by=reader)
+        assert shown["findings"][0]["description"] == said
+        assert shown["corrections"][0]["text"] == said
+        assert (await org.call("GET", path, by=reader))["description"] == said
+
+
+async def test_a_work_order_for_a_persons_work_says_what_the_checklist_says(
+    org: Org,
+) -> None:
+    subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
+    inspection = await org.start(await org.template(), subject=subject)
+    photos = [await org.photo()]
+    await org.answer(
+        inspection, "surface", result="fail", note="J. Example", photo_ids=photos
+    )
+    await org.answer(inspection, "depth", number=1)
+    (finding,) = (await org.finish(inspection))["findings"]
+    path = f"/findings/{finding['id']}"
+    await org.call("PATCH", path, {"title": "J. Example again"})
+    await org.call("POST", f"{path}/work-order")
+    sent = await org.db.scalar(
+        select(outbox.Outbox.payload).where(
+            outbox.Outbox.topic == "workorders.open",
+            outbox.Outbox.organisation_id == org.id,
+        )
+    )
+    assert sent is not None
+    assert sent["title"] == "Surface damaged"
+    assert sent["photo_ids"] == []
+    assert "J. Example" not in json.dumps(sent)
+
+
+@pytest.mark.parametrize("news", ["done", "refused", "cancelled"])
+async def test_solving_waits_for_the_end_of_a_request_nobody_answered(
+    org: Org, news: str
+) -> None:
+    finding, path = await _asked(org)
+    old = await _request_id(org, finding)
+    note = {"note": "No answer"}
+    await org.call("POST", f"{path}/not-solved", note)
+    await org.call("POST", f"{path}/solve", note, status=409)
+    await _hear(org, finding, "in_progress", 3, request_id=old)
+    await org.call("POST", f"{path}/solve", note, status=409)
+    done = news == "done"
+    who: dict[str, Any] = {"repaired_by": org.owner.id} if done else {}
+    version = None if news == "refused" else 4
+    await _hear(org, finding, news, version, request_id=old, **who)
+    await org.call("POST", f"{path}/solve", note, status=403 if done else 200)
+
+
+async def test_a_new_request_takes_the_place_of_one_nobody_answered(org: Org) -> None:
+    finding, path = await _asked(org)
+    note = {"note": "No answer"}
+    await org.call("POST", f"{path}/not-solved", note)
+    await org.call("POST", f"{path}/work-order")
+    await _hear(org, finding, "done", 2)
+    assert (await org.call("POST", f"{path}/solve", note))["status"] == "solved"
+
+
+async def test_the_change_history_names_the_account_that_signed(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    await org.answer(inspection, "surface", result="pass")
+    await org.answer(inspection, "depth", number=1)
+    assert (await org.finish(inspection))["signature_name"] == "A. Inspector"
+    kept = await org.db.scalars(
+        select(AuditEntry.changes).where(
+            AuditEntry.organisation_id == org.id,
+            AuditEntry.record_type == "inspection",
+            AuditEntry.record_id == inspection,
+        )
+    )
+    text = json.dumps(list(kept))
+    assert str(org.inspector.id) in text
+    assert "finished_by" in text
+    assert "signature_name" not in text
+    assert "A. Inspector" not in text

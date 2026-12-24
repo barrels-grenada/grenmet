@@ -52,7 +52,7 @@ from src.db_io import end_transaction
 from src.exceptions import AppException, NotFoundError
 from src.organisations import entitlements, grants
 from src.organisations import service as org_service
-from src.storage import budget, image_metadata, transitions
+from src.storage import budget, holds, image_metadata, transitions
 from src.storage import service as storage
 from src.storage.dependencies import UploadContext
 from src.storage.models import OrgUpload, UploadStatus
@@ -574,6 +574,8 @@ async def private_read_url(
     ):
         # 404, not 403: the same answer as a file that is not there, so a member
         # who lost the key learns nothing about whether the file exists.
+        raise NotFoundError("File not found")
+    if await holds.is_held(session, row.purpose, row.organisation_id, row.id):
         raise NotFoundError("File not found")
     return row
 

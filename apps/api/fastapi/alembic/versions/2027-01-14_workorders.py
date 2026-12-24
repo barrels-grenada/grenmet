@@ -224,6 +224,7 @@ def upgrade() -> None:
         sa.Column("hidden_by", sa.Uuid(), nullable=True),
         sa.Column("hidden_at", sa.DateTime(), nullable=True),
         sa.Column("hidden_reason", sa.String(length=500), nullable=True),
+        sa.Column("hidden_file_id", sa.Uuid(), nullable=True),
         sa.Column("id", sa.String(length=100), nullable=False),
         sa.Column("organisation_id", sa.String(length=100), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
@@ -399,6 +400,13 @@ def upgrade() -> None:
             ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("order_event_pkey")),
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_line_hidden_file_idx",
+        "line",
+        ["hidden_file_id"],
+        unique=False,
         schema="workorders",
     )
     op.create_index(

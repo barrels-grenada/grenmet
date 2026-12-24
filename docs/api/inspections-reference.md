@@ -31,7 +31,7 @@ Keys start with `inspections.`. Roles: I inspector, S supervisor, V viewer.
 | `POST /findings/{id}/solve` | `findings.verify` | S |
 | `POST /findings/{id}/accept` | `findings.accept` | S |
 | `GET /results/by-criterion` | `results.read` | S |
-| Whose work a `person_work` subject is about | `persons.read` | S, and the inspector who started it |
+| Whose work a `person_work` subject is about, and the words, photos and findings of that inspection | `persons.read` | S, and the inspector who started it |
 
 ## States
 
@@ -132,19 +132,23 @@ with a section; a reason for a missed inspection; vehicles on a plan.
 - A failing answer takes `severity`, `immediate_action`, `location`,
   `latitude`, `longitude`. A level below the point's needs `severity_reason`.
 - `raise_now`, or a critical level, makes the finding at once; finish adds none
-  for that point. `known_finding_id` makes none while that finding still stands: one solved
+  for that point. `known_finding_id` makes none while that finding still stands and is one
+  of `open_findings` (same point, checklist, thing and place): one solved
   meanwhile makes a new finding, and an accepted one does when the fault is worse than
   what was accepted. An inspection lists `open_findings` of earlier rounds.
 - Publishing needs `severity` and `fault_label` on every point that can fail.
 - `client_started_at` and `client_finished_at` judge `missed` and `overdue` when
-  plausible; `received_late` marks a round that arrived after `late_after`.
+  plausible, and a planned round may name a due time the plan had when the phone
+  started, though the plan was changed or paused since; `received_late` marks a round that arrived after `late_after`.
 - An ordered finding is solved only after its work order is reported done (409
   before that), and not by the person who repaired it (403).
 - `POST /findings/{id}/not-solved` with a `note` opens an ordered finding again, once
-  the work is reported done or while no order was heard of. Asking for a work order
+  the work is reported done or while no order was heard of. In the second case it is
+  solved only after the news that the request was refused, cancelled or done (409). Asking for a work order
   again sends the note along: an order still waiting to be closed goes back to work.
 - A finding holds at most 50 photos; `solve_before` is before the year 2200.
-- Solving publishes `inspections.finding_solved`.
+- Solving publishes `inspections.finding_solved` with the order and the last version of
+  it that was heard of.
 - Every 409 of a change carries `code` where the phone must act:
   `already_started`, `still_needed`, `answers_changed`, `finished`,
   `version_changed`.

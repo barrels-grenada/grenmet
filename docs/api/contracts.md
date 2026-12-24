@@ -4420,8 +4420,8 @@ is no longer checked by any route, bundles still hold it).
   (`safety.risk.accept`, `note`; only the latest residual, only `tolerable`).
 - Corrective actions: `POST /cases/{case_id}/actions`, `PATCH .../actions/{action_id}`,
   `POST .../actions/{action_id}/status` (open, done, verified; verifying needs
-  `safety.actions.verify` and someone who is neither the owner nor ever marked the
-  action done or owned it when it was, also before it was opened again: 403). While an
+  `safety.actions.verify` and someone who never owned the action or marked it done, also
+  before it was handed on or opened again: 403). While an
   action is done or verified its title, description, owner and due date are fixed (409,
   open it again first). `done_by` says who marked it done and `can_verify` whether the
   caller may verify it. An action done before that was recorded has no `done_by` and is

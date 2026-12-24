@@ -347,6 +347,7 @@ export { casesAcceptRisk } from "./casesAcceptRisk.js";
 export { casesApproveInvestigation } from "./casesApproveInvestigation.js";
 export { casesChangeActionStatus } from "./casesChangeActionStatus.js";
 export { casesChangeCaseStatus } from "./casesChangeCaseStatus.js";
+export { casesCorrectActionOwner } from "./casesCorrectActionOwner.js";
 export { casesCreateAction } from "./casesCreateAction.js";
 export { casesCreateCase } from "./casesCreateCase.js";
 export { casesCreateContributingFactor } from "./casesCreateContributingFactor.js";

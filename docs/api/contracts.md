@@ -4468,7 +4468,11 @@ is no longer checked by any route, bundles still hold it).
   open it again first). `done_by` says who marked it done and `can_verify` whether the
   caller may verify it. An action done before that was recorded has no `done_by` and is
   opened and marked done again before anybody verifies it (409). The owner is notified
-  (`cases.action_assigned`). `overdue` is true for an open action past its due date (the date in Grenada).
+  (`cases.action_assigned`). `POST .../actions/{action_id}/owner-corrections` (`user_id`, `reason`)
+  records that an earlier owner had an open action by mistake, so that they may verify it.
+  It needs `safety.cases.write` and is said by somebody else (403), never of the present
+  owner or of whoever marked it done or owned it when it was (409). `correctable_owners`
+  lists whom the caller may name and `owner_corrections` what was said. `overdue` is true for an open action past its due date (the date in Grenada).
 - Contributing factors: `GET|POST /contributing-factors`,
   `PATCH /contributing-factors/{factor_id}` (`category`, `name`, `is_active`). Reading
   never writes: until the organisation first writes a factor or an investigation, the

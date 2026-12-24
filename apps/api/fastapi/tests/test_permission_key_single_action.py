@@ -139,6 +139,7 @@ POST_VERBS: dict[str, str] = {
     "wipay-refunds": "refund",
     "payouts": "refund",
     "sign-out": "write",
+    "owner-corrections": "write",  # corrects who an action was given to
     "take": "write",  # an open work order, by the person who will do it; like start
     "checks": "write",
     "defects": "write",

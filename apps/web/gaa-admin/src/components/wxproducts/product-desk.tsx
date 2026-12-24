@@ -13,6 +13,7 @@ import type {
 import {
   capInsertTargets,
   emptyProduct,
+  forecastSchedule,
   grenadaDate,
   isBulletin,
   isComposedForecastField,
@@ -306,6 +307,49 @@ export function formatComputedValue(value: string, type?: string) {
   if (!(value && isValid(parsed))) return value;
   return format(parsed, type === "date" ? "d MMM yyyy" : "d MMM yyyy, HH:mm");
 }
+/** The hours a tab of the evening forecast covers, or null without a usable issue date. */
+function periodHours(issueDate: string, prefix: string) {
+  const covered = forecastSchedule("evening", issueDate)?.periods.find(
+    (item) => item.prefix === prefix
+  );
+  if (!covered) return null;
+  const hour = (value: string) => format(parseISO(value), "h a");
+  return {
+    // Tonight starts on the issue date, which the form shows already.
+    day: prefix ? format(parseISO(covered.date), "EEE d MMM") : "",
+    hours: `${hour(covered.validFrom)} to ${hour(covered.validTo)}`,
+  };
+}
+function PeriodTabLabel({
+  id,
+  issueDate,
+  label,
+  prefix,
+}: {
+  id: string;
+  issueDate: string;
+  label: string;
+  prefix: string;
+}) {
+  const covered = periodHours(issueDate, prefix);
+  return (
+    <span className="flex flex-col items-start text-left">
+      <span>
+        <span id={`${id}-name`}>{label}</span>
+        {covered?.day ? (
+          <span className="font-normal">
+            , <span id={`${id}-day`}>{covered.day}</span>
+          </span>
+        ) : null}
+      </span>
+      {covered ? (
+        <span className="text-xs font-normal" id={`${id}-hours`}>
+          {covered.hours}
+        </span>
+      ) : null}
+    </span>
+  );
+}
 function ForecastPeriodFields({
   evening,
   period,
@@ -318,7 +362,7 @@ function ForecastPeriodFields({
   if (!evening) return <div className="space-y-4">{children}</div>;
   return (
     <div
-      aria-labelledby={`evening-${period || "tonight"}-tab`}
+      aria-labelledby={`evening-${period || "tonight"}-tab-name`}
       className="space-y-4"
       id="evening-period-panel"
       role="tabpanel"
@@ -1037,17 +1081,24 @@ function ProductEditor({
                     >
                       <TabsList
                         aria-label="Evening forecast period"
-                        className="w-full max-w-full justify-start overflow-x-auto"
+                        className="h-auto! w-full flex-wrap justify-start"
                       >
                         {PERIOD_PREFIXES.map((prefix, index) => (
                           <TabsTrigger
                             aria-controls="evening-period-panel"
+                            aria-describedby={`evening-${prefix || "tonight"}-tab-day evening-${prefix || "tonight"}-tab-hours`}
+                            aria-labelledby={`evening-${prefix || "tonight"}-tab-name`}
                             disabled={pending || disabled}
                             id={`evening-${prefix || "tonight"}-tab`}
                             key={prefix}
                             value={prefix}
                           >
-                            {index ? `Day ${index}` : "Tonight"}
+                            <PeriodTabLabel
+                              id={`evening-${prefix || "tonight"}-tab`}
+                              issueDate={(values.issuedAt ?? "").slice(0, 10)}
+                              label={index ? `Day ${index}` : "Tonight"}
+                              prefix={prefix}
+                            />
                           </TabsTrigger>
                         ))}
                       </TabsList>

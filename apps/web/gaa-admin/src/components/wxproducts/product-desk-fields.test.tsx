@@ -1302,3 +1302,22 @@ it("offers no number while the last issues are unknown", async () => {
   await screen.findByText("Could not load products.");
   expect(screen.getByLabelText("Bulletin number")).toHaveValue("");
 });
+
+it("shows the date and the hours each evening tab covers", async () => {
+  await open(["evening"]);
+  const tab = (name: string) => screen.getByRole("tab", { name });
+  await waitFor(() => expect(tab("Tonight")).toBeEnabled());
+  // Issued on Monday 9 November 2026.
+  expect(tab("Tonight")).toHaveAccessibleDescription("6 PM to 7 AM");
+  expect(tab("Day 1")).toHaveAccessibleDescription("Tue 10 Nov 7 AM to 7 AM");
+  expect(tab("Day 4")).toHaveAccessibleDescription("Fri 13 Nov 7 AM to 7 AM");
+  expect(tab("Day 1")).toHaveTextContent("Day 1, Tue 10 Nov7 AM to 7 AM");
+});
+
+it("names the next year on the evening tabs of 31 December", async () => {
+  vi.setSystemTime(new Date("2026-12-31T22:00:00Z"));
+  await open(["evening"]);
+  expect(screen.getByRole("tab", { name: "Day 1" })).toHaveTextContent(
+    "Day 1, Fri 1 Jan7 AM to 7 AM"
+  );
+});

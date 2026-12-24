@@ -575,6 +575,36 @@ describe("a driver's mistake", () => {
     expect(reopen?.body.correctsKey).toBe(end?.key);
   });
 
+  it("records a press in a sheet right after a stop, and a double tap once", async () => {
+    setTime("04:23");
+    const server = busServer({
+      runs: () => driverRuns([underWay()]),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    await open();
+    pressLater(RE_AT_THIS_STOP);
+    // A second tap on the same button is still no second stop.
+    pressClock += 300;
+    press(RE_AT_THIS_STOP);
+    press("The bus cannot go on");
+    const dialog = await screen.findByRole("dialog");
+    pressClock += 700;
+    const end = within(dialog).getByRole("button", {
+      name: "End the run here",
+    });
+    fireEvent.click(end);
+    fireEvent.click(end);
+    expect(
+      await screen.findByRole("heading", { name: "Run ended at 4:23\u00A0am" })
+    ).toBeInTheDocument();
+    // The second tap may land on what the sheet had covered.
+    press("Open the run again");
+    await waitFor(() =>
+      expect(server.marks.map(({ body }) => body.step)).toEqual(["stop", "end"])
+    );
+  });
+
   it("keeps an ended run on screen when it leaves the list", async () => {
     setTime("05:30");
     const ended = driving(

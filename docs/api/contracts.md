@@ -23,7 +23,7 @@ enforces these and names the reason):
 
 This document must stay in sync with the code. Do not mark a gap as resolved until the implementation exists.
 
-[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the last move the page showed (`custody_id` of the key); handing it over at the desk and reporting it lost or found name the move alone (before 2027-01-15 `loan_id`). A vehicle check names the release it was made after (`release_id`, required and null when there is none; a check for an earlier release is kept and does not count), a release names the block it lifts (`block_id`); a stale key step or release is 409.
+[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the last move the page showed (`custody_id` of the key); handing it over at the desk and reporting it lost or found name the move alone (before 2027-01-15 `loan_id`). A vehicle check names the release it was made after (`release_id`, required and null when there is none; a check for an earlier release is kept and does not count), a release names the block it lifts (`block_id`); a stale key step or release is 409. An update of a vehicle or a key names in `seen` what the page showed of every field it changes (required since 2027-01-15); 409 when somebody changed one of them.
 
 [Airport tenancies](tenancies-reference.md): saving the conditions of a hand-over check names the `revision` that was read (required since 2027-01-15, 0 before the first save); a stale one is 409. Updates of units and companies name in `seen` how the record was shown, and `insured` says whether a tenancy is insured today. `GET /api/v1/tenancies/org/me` answers what the signed-in person may do.
 
@@ -4280,6 +4280,9 @@ body: `reason` is needed while items are out, otherwise send `{}`.
 manager requires an explicit role grant.
 `GET /visitors` lists every visitor pass that is out; `overdue=true` keeps those
 past their time.
+Saving an access level names in `replaces` the level that was read (see the
+[reference](passes-reference.md); required since 2027-01-15, null for a new one, 409 when
+it is different now).
 
 ## Operations log (ADR-0067, issue #1874)
 

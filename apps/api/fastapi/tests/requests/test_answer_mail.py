@@ -18,7 +18,7 @@ from src.notifications.models import OutboundEmail
 from src.notifications.service import EMAIL_DELIVER
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
-from tests.requests.support import Desk, open_desk
+from tests.requests.support import API, Desk, open_desk
 
 
 async def _mails(db: AsyncSession, request_id: str) -> Sequence[OutboundEmail]:
@@ -78,6 +78,13 @@ async def test_a_withdrawn_approval_never_follows_the_refusal(
     desk = await open_desk(db_async, async_client)
     request_id = await desk.request_id("filming")
     step = _steps(desk, request_id)
+    headers = desk.owner_headers
+
+    async def history() -> dict[str, str | None]:
+        detail = await async_client.get(
+            f"{API}/org/requests/{request_id}", headers=headers
+        )
+        return {line["action"]: line["mail"] for line in detail.json()["history"]}
 
     async def run_queue(later: timedelta) -> None:
         mine = select(cast(OutboundEmail.id, String)).where(
@@ -99,8 +106,10 @@ async def test_a_withdrawn_approval_never_follows_the_refusal(
     assert (await _states(db_async, request_id))["Your request was approved"] == (
         "pending"
     )
+    assert await history() == {"received": "not_sent", "approved": "waiting"}
     await step("reopen", reason="Approved by mistake")
     await step("reject", "The runway is closed.")
+    assert (await history())["refused"] == "waiting"
     down = False
     await run_queue(timedelta(days=1))
     assert [subject.split(":")[0] for subject in sent] == ["Your request was declined"]
@@ -109,6 +118,13 @@ async def test_a_withdrawn_approval_never_follows_the_refusal(
         "Your request was approved": "skipped",
         "We are looking at your request again": "skipped",
         "Your request was declined": "sent",
+    }
+    # Staff see which of their answers left, not only which they wrote.
+    assert await history() == {
+        "received": "not_sent",
+        "approved": "not_sent",
+        "reopened": "not_sent",
+        "refused": "sent",
     }
 
 

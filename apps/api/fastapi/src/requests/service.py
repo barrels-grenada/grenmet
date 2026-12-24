@@ -199,6 +199,8 @@ async def detail(
     session: AsyncSession, context: OrgContext, request_id: str
 ) -> SenderRequestDetail:
     request = await find(session, context, request_id)
+    events = await events_of(session, request.id)
+    mails = await mail.states(session, request, events)
     items = await session.scalars(
         select(FoundItem.id)
         .where(
@@ -216,8 +218,15 @@ async def detail(
             "closed_at": request.closed_at,
             "contact_removed_at": request.contact_removed_at,
             "history": [
-                RequestHistoryEntry.model_validate(event, from_attributes=True)
-                for event in await events_of(session, request.id)
+                RequestHistoryEntry(
+                    action=RequestAction(event.action),
+                    actor_user_id=event.actor_user_id,
+                    text=event.text,
+                    sent_to_sender=event.sent_to_sender,
+                    mail=mails.get(event.id),
+                    created_at=event.created_at,
+                )
+                for event in events
             ],
             "found_item_ids": list(items),
         }
@@ -235,30 +244,32 @@ def _record(
     text: str | None = None,
     *,
     sent: bool = False,
-) -> None:
+) -> RequestEvent:
     # Every step counts as activity, a note too: removal looks at the last one.
     request.updated_at = utc_now()
-    session.add(
-        RequestEvent(
-            request_id=request.id,
-            organisation_id=request.organisation_id,
-            action=action.value,
-            actor_user_id=context.user.id,
-            text=text,
-            sent_to_sender=sent,
-        )
+    event = RequestEvent(
+        request_id=request.id,
+        organisation_id=request.organisation_id,
+        action=action.value,
+        actor_user_id=context.user.id,
+        text=text,
+        sent_to_sender=sent,
     )
+    session.add(event)
+    return event
 
 
 async def _mail_sender(
     session: AsyncSession,
     request: SenderRequest,
     context: OrgContext,
-    action: RequestAction,
+    event: RequestEvent,
     text: str | None = None,
-) -> bool:
+) -> None:
+    """Mail one step to the sender, unless their address was removed."""
     if request.email is None:
-        return False
+        return
+    await session.flush()  # the mail's key holds the step's id
     # In a flood the confirmation can still be waiting: after an answer it only confuses.
     await dispatch.drop_unsent_by_key(
         session, dedupe_key=mail.received_key(request), reason=ANSWERED_FIRST
@@ -266,16 +277,16 @@ async def _mail_sender(
     mail.answer(
         session,
         request=request,
+        event=event,
         to=request.email,
         card=email_cards.answer(
             organisation_name=context.organisation.name,
             kind=request.kind,
             reference=request.reference,
-            action=action,
+            action=RequestAction(event.action),
             text=text,
         ),
     )
-    return True
 
 
 async def _drop_earlier_mail(session: AsyncSession, request: SenderRequest) -> None:
@@ -306,10 +317,10 @@ async def wait_for_sender(
     if request.email is None:
         raise RequestConflictError("The sender's contact details were removed")
     move_request(request, RequestState.WAITING_FOR_SENDER)
-    sent = await _mail_sender(
-        session, request, context, RequestAction.WAITING, question
+    event = _record(
+        session, request, context, RequestAction.WAITING, question, sent=True
     )
-    _record(session, request, context, RequestAction.WAITING, question, sent=sent)
+    await _mail_sender(session, request, context, event, question)
     await session.flush()
 
 
@@ -341,10 +352,11 @@ async def finish(
     granted = action in (RequestAction.APPROVED, RequestAction.COMPLETED)
     move_request(request, RequestState.DONE if granted else RequestState.DECLINED)
     await _drop_earlier_mail(session, request)
-    sent = await _mail_sender(session, request, context, action, answer)
     # After removal an answer could bring back what was removed, so it is not kept.
     kept = answer if request.contact_removed_at is None else None
-    _record(session, request, context, action, kept, sent=sent)
+    sent = request.email is not None
+    event = _record(session, request, context, action, kept, sent=sent)
+    await _mail_sender(session, request, context, event, answer)
     await session.flush()
 
 
@@ -359,8 +371,8 @@ async def reopen(
     move_request(request, RequestState.IN_PROGRESS)
     await _drop_earlier_mail(session, request)
     # The reason is for staff: the mail says only that it is looked at again.
-    await _mail_sender(session, request, context, RequestAction.REOPENED)
-    _record(session, request, context, RequestAction.REOPENED, reason)
+    event = _record(session, request, context, RequestAction.REOPENED, reason)
+    await _mail_sender(session, request, context, event)
     await session.flush()
 
 

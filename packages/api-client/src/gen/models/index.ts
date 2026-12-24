@@ -1532,6 +1532,8 @@ export type { RequestFormsPublic } from "./RequestFormsPublic.js";
 export type { RequestHistoryEntry } from "./RequestHistoryEntry.js";
 export type { RequestKind } from "./RequestKind.js";
 export { requestKind } from "./RequestKind.js";
+export type { RequestMailState } from "./RequestMailState.js";
+export { requestMailState } from "./RequestMailState.js";
 export type { RequestNoteCreate } from "./RequestNoteCreate.js";
 export type { RequestPersonErased } from "./RequestPersonErased.js";
 export type { RequestPersonExport } from "./RequestPersonExport.js";

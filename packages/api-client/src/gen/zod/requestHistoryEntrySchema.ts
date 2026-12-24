@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { requestActionSchema } from "./requestActionSchema.js";
+import { requestMailStateSchema } from "./requestMailStateSchema.js";
 
 /**
  * RequestHistoryEntry
@@ -26,6 +27,7 @@ export const requestHistoryEntrySchema = z.object({
    * Sent To Sender
    */
   sent_to_sender: z.boolean(),
+  mail: z.union([requestMailStateSchema, z.null().nullable()]),
   /**
    * Created At
    */

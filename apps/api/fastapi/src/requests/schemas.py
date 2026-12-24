@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date
+from enum import Enum
 from typing import Annotated, Self
 
 from pydantic import AfterValidator, EmailStr, Field, model_validator
@@ -134,11 +135,23 @@ class RequestAssignees(BaseModel):
     data: list[RequestAssignee]
 
 
+class RequestMailState(str, Enum):
+    """What became of the mail one step sent."""
+
+    WAITING = "waiting"
+    SENT = "sent"
+    #: Dropped for a later answer, refused by the provider, or never allowed to leave.
+    NOT_SENT = "not_sent"
+
+
 class RequestHistoryEntry(BaseModel):
     action: RequestAction
     actor_user_id: uuid.UUID | None
     text: str | None
+    #: The text went into a mail. ``mail`` says whether that mail left.
     sent_to_sender: bool
+    #: Null when the step sent no mail, or nothing is known about it any more.
+    mail: RequestMailState | None
     created_at: UtcDateTime
 
 

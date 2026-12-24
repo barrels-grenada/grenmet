@@ -140,6 +140,14 @@ async def test_the_work_on_a_request_is_kept_as_history_and_mailed(
         ("started", False),
         ("completed", True),
     ]
+    assert [line["mail"] for line in history] == [
+        "not_sent",
+        None,
+        "not_sent",
+        None,
+        None,
+        "waiting",
+    ]
     # Nothing had left yet, so each answer took the place of the mail before it.
     assert len(asked) == 1
     assert "What colour is the tag?" in asked[0]

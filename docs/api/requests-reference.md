@@ -82,6 +82,11 @@ removed a request can still be closed: nothing is mailed and the text is not sto
 Nobody decides on a request sent from their own address (409). A request of an approval kind
 cannot be approved after that removal, only refused: nobody can tell any more whose it was.
 
+Each history line of `GET /org/requests/{id}` has `mail`: `waiting`, `sent` or `not_sent`
+(dropped for a later answer, refused, or not allowed to leave), read from the delivery log.
+It is null when the step sent no mail, or the log holds nothing about it any more.
+`sent_to_sender` only says that the text was put into a mail.
+
 Notices to staff (the site's inbox, the bell) and the organisation's history never name the
 kind, because their readers may not have `requests.assistance.read`.
 

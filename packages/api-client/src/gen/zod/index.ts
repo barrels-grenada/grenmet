@@ -13224,6 +13224,7 @@ export { requestDecisionSchema } from "./requestDecisionSchema.js";
 export { requestFormsPublicSchema } from "./requestFormsPublicSchema.js";
 export { requestHistoryEntrySchema } from "./requestHistoryEntrySchema.js";
 export { requestKindSchema } from "./requestKindSchema.js";
+export { requestMailStateSchema } from "./requestMailStateSchema.js";
 export { requestNoteCreateSchema } from "./requestNoteCreateSchema.js";
 export { requestPersonErasedSchema } from "./requestPersonErasedSchema.js";
 export { requestPersonExportSchema } from "./requestPersonExportSchema.js";

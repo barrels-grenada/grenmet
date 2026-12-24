@@ -542,3 +542,40 @@ async def test_newer_training_and_leaving_stop_the_reminders(
     await sweep(db_async)
     assert await reminders(db_async, team.staff) == 0
     assert await reminders(db_async, team.colleague) == 0
+
+
+@pytest.mark.parametrize(
+    ("starts_in", "counts"),
+    [
+        pytest.param(1, False, id="starts-tomorrow"),
+        pytest.param(0, True, id="starts-today"),
+        pytest.param(None, True, id="no-start-date"),
+    ],
+)
+async def test_training_is_asked_of_people_from_their_first_day(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    team: Team,
+    starts_in: int | None,
+    counts: bool,
+) -> None:
+    await require(async_client, team.manager, team.department)
+    await completed(
+        db_async,
+        team.staff,
+        team.department,
+        expires_on=local_today() + timedelta(days=10),
+    )
+    employment = await db_async.scalar(
+        select(EmploymentRecord).where(EmploymentRecord.user_id == team.staff.id)
+    )
+    assert employment is not None
+    employment.start_date = (
+        None if starts_in is None else local_today() + timedelta(days=starts_in)
+    )
+    await db_async.commit()
+    body = await matrix(async_client, team.manager)
+    assert (str(team.staff.id) in statuses(body)) is counts
+    assert body["totals"]["ends_soon"] == int(counts)
+    await sweep(db_async)
+    assert await reminders(db_async, team.staff) == int(counts)

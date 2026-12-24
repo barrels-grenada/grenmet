@@ -16,7 +16,9 @@ Keys start with `inspections.`. Roles: I inspector, S supervisor, V viewer.
 
 The role "Inspection auditor" (`inspections-auditor`) holds every read key,
 `persons.read` too, and no other: each write answers 403. For an audit give it by
-name, with an end date, together with `workorders-auditor`.
+name, with an end date, together with `workorders-auditor`. The end date is not
+enforced: without one the role lasts until it is taken away. Roles add up, so the
+auditor must hold no other role of these products.
 
 | Route | Key | Roles |
 | --- | --- | --- |

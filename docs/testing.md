@@ -330,6 +330,12 @@ suite was not needed.
   `turbo run test --filter=@barrelsgd/web-gaa-admin -- --shard=i/3` for i = 1..3 (Vitest
   splits across its `node` and `dom` projects). The `tests` job runs every other
   package (`--filter='!@barrelsgd/web-gaa-admin'`).
+- **Tests that read files outside their package.** A pull request into dev runs only
+  the affected web suites. When a test reads such a file (another app's settings, an API
+  source, a deploy file), list it under `tasks.test.inputs` in the package's `turbo.json`.
+  Otherwise the suite is skipped and first fails in the merge queue (#4928).
+  `scripts/ci/test-inputs.test.mjs` names any quoted path that is missing; a test that
+  lists a folder needs its entry added by hand.
 - **Required checks.** The names `Run Tests` (an aggregate job with id `test`),
   `TypeScript Tests`, `Build Web Apps` and `CI Success` are unchanged. `Run Tests`
   now only passes when all nine `test-shard` jobs and `coverage` pass, so

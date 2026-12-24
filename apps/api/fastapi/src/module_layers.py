@@ -104,8 +104,8 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
 # folder in the same change; it stays in PRODUCT_MODULES. ``src/domains.py`` stops
 # the API and the workers when a product folder is missing and not named here, so
 # a packaging mistake never starts with routes missing. Not usable yet:
-# tests/test_product_removal.py lists what must be settled about the product's
-# stored data before the first name goes in.
+# tests/test_product_removal.py lists what must be settled before the first name
+# goes in.
 REMOVED_PRODUCTS: frozenset[str] = frozenset()
 
 # Imports that are never allowed, whatever the layers say, with no allowlist.

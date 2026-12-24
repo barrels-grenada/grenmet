@@ -15,6 +15,7 @@ import fcntl
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -23,37 +24,92 @@ from typing import Any
 import pytest
 
 from src.auth.config import REQUIRED_SSO_CLIENT_SECRETS
+from src.domains import DOMAINS
 from src.module_layers import PRODUCT_MODULES, REMOVED_PRODUCTS
 
 API = Path(__file__).resolve().parents[1]
+# About 2 minutes on a laptop; a start that hangs must not hold the run.
+BOOT_LIMIT_SECONDS = 900
+PRODUCTS_ON_24_DEC_2026 = frozenset(
+    {
+        "almanac",
+        "app_waitlists",
+        "aviation_reports",
+        "aviationmet",
+        "bookings",
+        "cap",
+        "climate_bulletins",
+        "eregister",
+        "events",
+        "forecast_verification",
+        "forecasts",
+        "hr",
+        "incidents",
+        "janitorial",
+        "models_guidance",
+        "nhc",
+        "opslog",
+        "salesbus",
+        "stores",
+        "ticketing",
+        "transport",
+        "tropical_systems",
+        "wxproducts",
+        "wxwatch",
+    }
+)
 
 
 def test_no_product_is_taken_out_before_its_data_is_settled() -> None:
-    """The start is safe without a product; what it leaves in the database is not.
+    """These tests cover the start of the API and the workers, and nothing else.
 
-    Its tables, permission rows and uploads stay when its folder goes. Settle each
-    point below, with its own test, then delete this test:
+    Settle each point below, with its own test, then delete this test (#2873):
 
+    - deployed start: ``scripts/prestart.sh`` migrates the wxproducts, wxwatch,
+      eregister, janitorial and transport databases, ``scripts/check_onboarding.py``
+      imports hr, and the compose files start the NHC worker;
     - uploads: ``storage/sweep.py`` no longer sees the product's reference columns
       and deletes the files its rows still name;
     - permissions: its organisation-bound keys leave ``ORGANISATION_BOUND_KEYS``,
       so their stored rows become grantable to a staff role;
     - account deletion: its step no longer runs, so its personal data stays;
-    - Alembic: autogenerate proposes dropping its tables, which have no model.
+    - Alembic: autogenerate proposes dropping its tables, which have no model;
+    - outbox: a queued event it published has no route left, so it is never
+      delivered and never purged;
+    - warning emails: ``cap/mail_check.py`` stops a queued email about a warning
+      that is over; without cap it is sent;
+    - audit: hr registers the record of a changed contact phone on the platform's
+      ``User`` (``hr/audit.py``); without hr that change leaves no record.
     """
-    assert not REMOVED_PRODUCTS, "settle the stored data first (see this docstring)"
+    assert not REMOVED_PRODUCTS, "settle the open points first (see this docstring)"
+
+
+def test_a_product_does_not_leave_by_another_way() -> None:
+    """Dropping a product from the lists has the same open points as naming it.
+
+    A new product need not be added here; a renamed one must be.
+    """
+    assert PRODUCTS_ON_24_DEC_2026 <= PRODUCT_MODULES
+    assert {domain.name for domain in DOMAINS} >= PRODUCTS_ON_24_DEC_2026
 
 
 def _boot_every_product() -> str:
-    result = subprocess.run(
+    # Its own session, so the time limit also stops the starts it forked.
+    with subprocess.Popen(
         [sys.executable, "-m", "tests.product_removal_boot"],
         cwd=API,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    return result.stdout
+        start_new_session=True,
+    ) as boot:
+        try:
+            out, errors = boot.communicate(timeout=BOOT_LIMIT_SECONDS)
+        except BaseException:
+            os.killpg(boot.pid, signal.SIGKILL)
+            raise
+    assert boot.returncode == 0, errors
+    return out
 
 
 @pytest.fixture(scope="module")

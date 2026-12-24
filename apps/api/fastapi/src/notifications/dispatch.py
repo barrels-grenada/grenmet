@@ -19,7 +19,7 @@ from sqlalchemy import String, cast, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
-from src import email_layout, operational_metrics
+from src import email_layout, operational_metrics, recipients
 from src.auth import apps, placeholders
 from src.auth.models import User
 from src.email_config import email_settings
@@ -28,7 +28,7 @@ from src.subscriptions.constants import NEWSLETTER_TEMPLATE
 from src.utils.datetime import utc_now
 from src.utils.retry_state import backoff_seconds
 
-from . import service
+from . import events, service
 from .config import notification_settings
 from .models import (
     DeliveryStatus,
@@ -174,10 +174,20 @@ async def _deliver(
         else None
     )
     skip_reason = None
+    kind: recipients.EmailKind = "broadcast"
+    if notification is not None and recipients.uses_test_list():
+        kind = await events.email_kind(
+            session,
+            notification.event_key,
+            receiver=notification.recipient_user_id,
+            entity_id=notification.entity_id,
+        )
     if notification is None or user is None or not user.is_active:
         skip_reason = "Recipient no longer active"
     elif not user.email:
         skip_reason = "No email address"
+    elif recipients.held(kind, email=user.email):
+        skip_reason = recipients.HELD
     elif not notification_settings.email_allowed(user.email):
         skip_reason = "Email domain not allowed in this environment"
     elif not email_settings.emails_enabled:
@@ -185,6 +195,8 @@ async def _deliver(
     if skip_reason:
         delivery.status = DeliveryStatus.SKIPPED.value
         delivery.last_error = skip_reason
+        if skip_reason == recipients.HELD:
+            delivery.next_retry_at = None
         return
     assert notification is not None
     assert user is not None
@@ -193,6 +205,7 @@ async def _deliver(
         await email_module.run_send(
             sender,
             email_to=user.email,
+            kind=kind,
             subject=subject,
             html_content=html,
             idempotency_key=f"notification-delivery/{delivery.id}",
@@ -377,11 +390,30 @@ async def _bring_up_to_date(session: AsyncSession, row: OutboundEmail) -> None:
         row.props = {**row.props, **props}
 
 
+async def _outbound_skip_reason(
+    session: AsyncSession, row: OutboundEmail, kind: recipients.EmailKind | None
+) -> str | None:
+    if not row.transactional and await service.is_suppressed(
+        session=session, email=row.to_email
+    ):
+        return "Address is on the suppression list"
+    if await _no_longer_wanted(session, row):
+        return "No longer subscribed to this list"
+    if withdrawn := await _withdrawn_reason(session, row):
+        return withdrawn
+    if recipients.held(kind, email=row.to_email):
+        return recipients.HELD
+    if not email_settings.emails_enabled:
+        return "Email is not configured"
+    return None
+
+
 async def send_outbound_row(
     session: AsyncSession,
     row: OutboundEmail,
     *,
     attempts: int,
+    kind: recipients.EmailKind | None = None,
     source: str = service.EMAIL_DELIVER,
     sender: Sender | None = None,
     from_name: str | None = None,
@@ -406,17 +438,7 @@ async def send_outbound_row(
     """
     send = sender or email_module.send_email
     row.attempts = attempts
-    skip_reason = None
-    if not row.transactional and await service.is_suppressed(
-        session=session, email=row.to_email
-    ):
-        skip_reason = "Address is on the suppression list"
-    elif await _no_longer_wanted(session, row):
-        skip_reason = "No longer subscribed to this list"
-    elif withdrawn := await _withdrawn_reason(session, row):
-        skip_reason = withdrawn
-    elif not email_settings.emails_enabled:
-        skip_reason = "Email is not configured"
+    skip_reason = await _outbound_skip_reason(session, row, kind)
     if skip_reason:
         row.status = OutboundEmailStatus.SKIPPED.value
         row.last_error = skip_reason
@@ -437,6 +459,7 @@ async def send_outbound_row(
             await email_module.run_send(
                 send,
                 email_to=row.to_email,
+                kind=kind,
                 subject=subject,
                 html_content=html,
                 idempotency_key=idempotency_key or outbound_idempotency_key(row),
@@ -461,22 +484,16 @@ async def send_outbound_row(
 async def _deliver_outbound(
     session: AsyncSession, row: OutboundEmail, sender: Sender
 ) -> None:
+    # A row from before the outbox does not say its kind: outside production it is held.
     row.attempts += 1
-    skip_reason = None
-    if not row.transactional and await service.is_suppressed(
-        session=session, email=row.to_email
-    ):
-        skip_reason = "Address is on the suppression list"
-    elif await _no_longer_wanted(session, row):
-        skip_reason = "No longer subscribed to this list"
-    elif withdrawn := await _withdrawn_reason(session, row):
-        skip_reason = withdrawn
-    elif not email_settings.emails_enabled:
-        skip_reason = "Email is not configured"
+    skip_reason = await _outbound_skip_reason(session, row, None)
     if skip_reason:
         row.status = OutboundEmailStatus.SKIPPED.value
         row.last_error = skip_reason
         row.props = {}
+        if skip_reason == recipients.HELD:
+            row.html = None
+            row.next_retry_at = None
         return
     try:
         await _bring_up_to_date(session, row)
@@ -484,6 +501,7 @@ async def _deliver_outbound(
         await email_module.run_send(
             sender,
             email_to=row.to_email,
+            kind=None,
             subject=subject,
             html_content=html,
             idempotency_key=outbound_idempotency_key(row),

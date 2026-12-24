@@ -38,6 +38,9 @@ def _queue(
         to_email=to,
         subject=card.subject,
         transactional=transactional,
+        # Never "requested": anybody can type a stranger's address, so outside
+        # production only the listed addresses get mail.
+        kind="broadcast",
         template=layout.CARD_TEMPLATE,
         props=layout.to_props(card),
         organisation_id=request.organisation_id,
@@ -56,7 +59,12 @@ def confirm(
     """Confirm to an address nobody has proved to own. Not transactional: a bounce or
     a complaint that comes while it waits stops it when it is sent."""
     row = _queue(
-        session, request=request, to=to, card=card, transactional=False, run_at=run_at
+        session,
+        request=request,
+        to=to,
+        card=card,
+        transactional=False,
+        run_at=run_at,
     )
     row.dedupe_key = received_key(request)
 

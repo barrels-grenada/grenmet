@@ -11,6 +11,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from src.auth.models import User
+from src.db_io import end_transaction
 from src.dependencies import SessionDep, require_global_permission
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import OrgContext, require_org_permission
@@ -261,6 +262,9 @@ async def test_endpoint(
             error="The signing secret cannot be decrypted; rotate it",
             duration_ms=0,
         )
+    # The endpoint is read and its secret decrypted: no transaction while the receiver
+    # answers (#2842).
+    await end_transaction(session)
     result, elapsed = await delivery.send_ping(endpoint, secret=secret)
     return WebhookTestResult(
         delivered=result.ok,

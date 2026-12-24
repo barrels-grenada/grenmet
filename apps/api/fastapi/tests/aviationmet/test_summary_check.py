@@ -74,6 +74,9 @@ def test_an_invented_value_or_advice_is_rejected(
         # The 20 is a day and nothing else.
         ("1900/1924", "2026-12-20", "20:00 UTC", False),
         ("1900/1924", "2026-12-20", "20 UTC on day 19", False),
+        ("1900/1924", "2026-12-20", "the next day 20:00 UTC", False),
+        ("1900/1924", "2026-12-20", "the next day 20 UTC", False),
+        ("1900/1924", "2026-12-20", "day 20 at 00:00 UTC", True),
         ("1900/1924", "2026-12-20", "Friday 20", False),
         # The end as stored names the month, which the text does not.
         ("3000/3024", "2026-12-31", "00:00 UTC on day 31", True),

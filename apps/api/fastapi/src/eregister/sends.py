@@ -451,6 +451,7 @@ async def queue_email(
         notification_service.enqueue_email(
             session=session,
             to_email=address,
+            kind="broadcast",
             subject=subject,
             transactional=True,
             html=body,

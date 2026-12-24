@@ -9,7 +9,10 @@ additions need no edit, a deliberate removal does.
 
 import ast
 import json
+import sys
 from importlib import import_module
+from importlib.machinery import ModuleSpec
+from importlib.util import find_spec
 from pathlib import Path
 from types import ModuleType
 
@@ -23,6 +26,9 @@ from src.domain_manifest import Domain, Mount, WorkerJob, resolve_router
 from src.domains import (
     DOMAINS,
     MOUNT_ORDER,
+    NOTIFICATION_CATALOGUE_ORDER,
+    ProductPackagesError,
+    check_products,
     job_schedule,
     ordered_mounts,
     run_registrations,
@@ -30,7 +36,10 @@ from src.domains import (
     worker_jobs,
     worker_modules,
 )
+from src.integration_events import EventCatalogue, EventCatalogueError
 from src.model_registry import TRACKED_SCHEMAS
+from src.module_layers import PRODUCT_MODULES
+from src.notifications import events
 from src.orm import Base
 
 # The worker imports the outbox handler modules, which register their topics.
@@ -102,6 +111,69 @@ def test_a_mount_order_key_with_no_router_fails() -> None:
         ordered_mounts(tuple(d for d in DOMAINS if d.name != "auth"))
 
 
+def test_a_product_named_as_removed_is_passed_over(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("src.domains.REMOVED_PRODUCTS", frozenset({"hr"}))
+    mounts = ordered_mounts(tuple(d for d in DOMAINS if d.name != "hr"))
+    assert [m.key for m in mounts] == [
+        key for key in MOUNT_ORDER if not key.startswith("hr.")
+    ]
+
+
+def test_a_typo_in_mount_order_still_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("src.domains.MOUNT_ORDER", (*MOUNT_ORDER, "htr.profile"))
+    with pytest.raises(ValueError, match="no router for"):
+        ordered_mounts()
+
+
+def test_a_missing_product_is_refused_until_it_is_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    check_products()
+    monkeypatch.setitem(sys.modules, "src.hr", None)
+    with pytest.raises(ProductPackagesError, match=r"missing: \['hr'\]"):
+        check_products()
+    monkeypatch.setattr("src.domains.REMOVED_PRODUCTS", frozenset({"hr"}))
+    check_products()
+
+
+def test_an_event_of_a_removed_product_is_not_an_unknown_event(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    left = tuple(d for d in DOMAINS if d.name != "janitorial")
+    with pytest.raises(EventCatalogueError, match=r"janitorial\.problem_reported"):
+        EventCatalogue.from_domains(left)
+    monkeypatch.setattr(
+        "src.integration_events.REMOVED_PRODUCTS", frozenset({"janitorial"})
+    )
+    routes = EventCatalogue.from_domains(left).routes
+    assert routes
+    assert not [r for r in routes if r.event.startswith("janitorial.")]
+
+
+def test_a_product_folder_left_without_code_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    empty = ModuleSpec("src.hr", None, is_package=True)
+    monkeypatch.setattr(
+        "src.domains.find_spec",
+        lambda name: empty if name == "src.hr" else find_spec(name),
+    )
+    with pytest.raises(ProductPackagesError, match=r"missing: \['hr'\]"):
+        check_products()
+
+
+def test_a_removed_name_must_match_the_folders(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("src.domains.REMOVED_PRODUCTS", frozenset({"hr", "auth"}))
+    with pytest.raises(ProductPackagesError) as caught:
+        check_products()
+    assert "names no product module: ['auth']" in str(caught.value)
+    assert "still there: ['hr']" in str(caught.value)
+
+
 def test_a_mount_must_carry_its_domain_name() -> None:
     wrong = Domain("extra", (Mount("other.extra", APIRouter()),))
     with pytest.raises(ValueError, match="must start with"):
@@ -148,10 +220,17 @@ def test_the_shared_list_imports_no_domain_code() -> None:
     manifest types.
     """
     src = Path(__file__).parents[1] / "src"
-    manifests = {f"src.{domain.name}.register" for domain in DOMAINS}
+    # Product manifests are loaded by name (``_product``), so only platform ones
+    # are import statements.
+    manifests = {
+        f"src.{domain.name}.register"
+        for domain in DOMAINS
+        if domain.name not in PRODUCT_MODULES
+    }
     shared = _imported_modules(src / "domains.py")
     assert {m for m in shared if m.startswith("src.")} == {
         "src.domain_manifest",
+        "src.module_layers",
         *manifests,
     }
     for domain in DOMAINS:
@@ -208,6 +287,23 @@ def test_manifest_registrations_ran_once_on_database_import(
     monkeypatch.setattr(registry, "track", lambda model, **_: calls.append(model))
     run_registrations()
     assert calls == [], "a second call must not track anything again"
+
+
+def test_the_catalogue_order_names_declared_registrations() -> None:
+    declared = {module for domain in DOMAINS for module in domain.registrations}
+    assert set(NOTIFICATION_CATALOGUE_ORDER) <= declared
+    listed = [event.key for event in events.all_events()]
+    # One event of each listed module, in the order the API has always listed them.
+    first = [
+        "workflow.step_awaiting",
+        "nhc.pull_failed",
+        "gms.forecast_overdue",
+        "notifications.notice",
+        "events.listing_published",
+        "stores.requisition_submitted",
+    ]
+    assert listed[0] == first[0]
+    assert sorted(first, key=listed.index) == first
 
 
 def test_alembic_tracks_the_manifest_schemas() -> None:

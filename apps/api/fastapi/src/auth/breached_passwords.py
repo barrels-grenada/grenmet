@@ -26,8 +26,10 @@ import logging
 
 import httpx
 from fastapi import status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
+from src.db_io import end_transaction
 from src.exceptions import AppException
 
 logger = logging.getLogger(__name__)
@@ -100,12 +102,19 @@ async def _range_answer(prefix: str) -> tuple[int, str]:
             )
 
 
-async def refuse_if_breached(password: str) -> None:
+async def refuse_if_breached(password: str, *, session: AsyncSession) -> None:
     """Raise ``BreachedPasswordError`` when the password is in a known breach.
 
     Returns without raising when the check is off, the password is not listed, or the
     provider could not answer in time or answered with something unusable (fail open,
-    logged)."""
+    logged).
+
+    ``session`` is the request's session. When the check is on it ends the open
+    transaction just before the request goes out (#2842), so no connection or row lock
+    is held while the provider answers (up to ``TIMEOUT_SECONDS``). What the caller read
+    before is then old: a caller that locked or decided something first must lock and
+    read it again after this call. Call it before the first write, so the commit has
+    nothing of the caller's own to keep. With the check off the session is not touched."""
     if not enabled():
         return
     digest = (
@@ -114,6 +123,7 @@ async def refuse_if_breached(password: str) -> None:
         .upper()
     )
     prefix, suffix = digest[:PREFIX_LENGTH], digest[PREFIX_LENGTH:]
+    await end_transaction(session)
     try:
         status_code, body = await _range_answer(prefix)
     except (httpx.HTTPError, TimeoutError, _BodyTooLargeError) as exc:

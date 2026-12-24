@@ -102,6 +102,36 @@ export function satelliteViews(
     .sort((a, b) => viewIndex(a.title) - viewIndex(b.title));
 }
 
+const isModelMap = (image: PublicSatelliteImage, kind: "waves" | "wind") =>
+  image.source === MODEL_SOURCE &&
+  image.product.startsWith(
+    kind === "wind" ? "medium-wind-10m" : "medium-swh-mwd"
+  );
+
+/** What stands where a picture will be, while its feed is still to come. */
+const TO_COME = {
+  satellite:
+    "Satellite pictures will appear here once their feed is connected.",
+  waves: "A wave map will appear here once its feed is connected.",
+  wind: "A wind map will appear here once its feed is connected.",
+} as const;
+
+/**
+ * The sentence for a feed that has never sent a picture, else null. A list that could
+ * not be read, or a picture that is too old or too large to show, is a fault of now: the
+ * page then says "not available right now", never that something is still to come.
+ */
+export function feedToCome(
+  { images, status }: SatelliteResult,
+  kind: keyof typeof TO_COME
+): string | null {
+  const sent =
+    kind === "satellite"
+      ? satelliteViews(images).length > 0
+      : images.some((image) => isModelMap(image, kind));
+  return status === "ok" && !sent ? TO_COME[kind] : null;
+}
+
 /** A model map older than this no longer shows the present: nothing is drawn. */
 const MODEL_MAP_MAX_AGE_MS = 9 * 3_600_000;
 
@@ -111,12 +141,10 @@ export function modelMap(
   kind: "waves" | "wind",
   now: Date = new Date()
 ): PublicSatelliteImage | null {
-  const product = kind === "wind" ? "medium-wind-10m" : "medium-swh-mwd";
   return (
     images.find(
       (image) =>
-        image.source === MODEL_SOURCE &&
-        image.product.startsWith(product) &&
+        isModelMap(image, kind) &&
         now.getTime() - Date.parse(image.observed_at) <= MODEL_MAP_MAX_AGE_MS
     ) ?? null
   );

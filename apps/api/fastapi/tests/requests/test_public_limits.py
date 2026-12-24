@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import turnstile
 from src.contact_forms import service as contact_service
 from src.db_io import assert_no_open_transaction
+from src.email_config import email_settings
 from src.notifications import dispatch
 from src.notifications.models import EmailSuppression, Notification, OutboundEmail
 from src.organisations import sites
@@ -414,6 +415,51 @@ async def test_a_bounce_while_the_confirmation_waits_stops_it(
     assert sent == []
     assert waiting.status == "skipped"
     assert waiting.last_error == "Address is on the suppression list"
+
+
+@pytest.mark.parametrize("listed", [False, True])
+async def test_outside_production_only_listed_addresses_get_request_mail(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    listed: bool,
+) -> None:
+    """Anybody can type a stranger's address, so all three mails follow the test list:
+    the confirmation, the notice to staff and an answer."""
+    monkeypatch.setattr("src.recipients.settings.ENVIRONMENT", "staging")
+    desk = await open_desk(db_async, async_client)
+    inbox = (await site_of(db_async, desk.site_key)).contact_recipient
+    assert inbox is not None
+    address = form()["email"]
+    monkeypatch.setattr(
+        email_settings,
+        "NON_PRODUCTION_RECIPIENTS",
+        f"{inbox},{address}" if listed else "",
+    )
+    request_id = await desk.request_id("feedback", email=address)
+
+    async def states() -> dict[str, str]:
+        rows = await db_async.execute(
+            select(OutboundEmail.dedupe_key, OutboundEmail.status).where(
+                OutboundEmail.organisation_id == desk.org_id,
+                OutboundEmail.dedupe_key.contains(request_id),
+            )
+        )
+        return {key: state for key, state in rows.all() if key}
+
+    received = f"request:{request_id}:received"
+    by_list = "pending" if listed else "skipped"
+    assert await states() == {
+        received: by_list,
+        f"request-notice:{request_id}": by_list,
+    }
+    done = await desk.post(
+        f"/requests/{request_id}/complete", desk.owner_headers, {"answer": "Thank you."}
+    )
+    assert done.status_code == 200, done.text
+    known = {received, f"request-notice:{request_id}"}
+    answers = [state for key, state in (await states()).items() if key not in known]
+    assert answers == [by_list]
 
 
 async def test_a_flood_slows_the_mails_rings_staff_once_and_closes_nothing(

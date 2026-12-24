@@ -8,4 +8,5 @@ export type CleanerArea = {
   code: string;
   name: string;
   buildingId: number;
+  dueAt?: string | null;
 };

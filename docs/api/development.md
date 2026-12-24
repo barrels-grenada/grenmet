@@ -102,6 +102,7 @@ rebuild rules. Host only, like `pnpm start`.
 
 - Live reload and source bind mounts (`pnpm start`); `PRESTART_SYNC=1` follows from them.
 - `ENVIRONMENT=local` and the local env template (`apps/api/fastapi/.env.local.example`).
+- The local template leaves `WXWATCH_FEED_IGNORED_SOURCES` commented out. Deployed API and worker containers receive an empty list unless one is supplied.
 - No Traefik, TLS or socket proxy; ports published on `localhost`.
 - Mailpit/MailCatcher instead of real mail, and no Resend, Stripe, storage, Sentry or SSO secrets.
 - Web apps run on `next dev`, not the built images.

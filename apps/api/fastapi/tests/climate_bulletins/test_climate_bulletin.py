@@ -440,7 +440,8 @@ def test_the_temperature_table_names_the_season_and_its_years():
 def test_a_sheet_past_its_designed_page_count_is_flagged():
     assert forecast_pdf.sheet_warning("climate-bulletin", 2) == ""
     assert "runs to 3 pages" in forecast_pdf.sheet_warning("climate-bulletin", 3)
-    assert forecast_pdf.sheet_warning("morning", 5) == ""
+    assert "designed for 1" in forecast_pdf.sheet_warning("morning", 2)
+    assert forecast_pdf.sheet_warning("morning", 1) == ""
 
 
 FOUR_LINE_TRIVIA = "This month's invented question?\na) 27\nb) 28\nc) 29"

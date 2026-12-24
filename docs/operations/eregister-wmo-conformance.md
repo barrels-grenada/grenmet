@@ -259,7 +259,7 @@ The register builds the METAR the observation implies (`expected_metar` in the v
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Wind                   | Direction to 10 degrees, speed to 1 kt (m/s converted, one knot either way accepted); gust only at 10 kt or more over the mean (also for VRB); under 1 kt is calm                                                                                                                                                                                                                                                                                         |
 | Visibility             | 50 m steps under 800 m, 100 m to 5 km, 1 km to 10 km, 9999 from 10 km, rounded down; any value inside the SYNOP VV range is accepted                                                                                                                                                                                                                                                                                                                      |
-| Cloud                  | FEW 1-2, SCT 3-4, BKN 5-7, OVC 8 oktas; base from hshs (Code table 1677) in 100 ft steps to 10 000 ft and 1000 ft steps above, rounded down; non-Cb layers above 1500 m may be typed but are not required; Cb at any height; obscured sky needs VV (VV/// when the height is unusable); N above 0 with no layer keyed is not compared and is never read as clear; trend and remark groups (TEMPO, BECMG, NOSIG, RMK onward) are not part of the main body |
+| Cloud                  | FEW 1-2, SCT 3-4, BKN 5-7, OVC 8 oktas; base from hshs (Code table 1677) in 100 ft steps to 10 000 ft and 1000 ft steps above, rounded down; non-Cb layers above 1500 m may be typed but are not required; the suggested METAR has NSC when every layer is one of these and complete, N is 1 to 8, Nh is keyed, CL is keyed and not 2, 3 or 9 and h is 7 to 9, no amount is above N, and no cloud group when one of these is missing or disagrees; Cb at any height; obscured sky needs VV, also beside a keyed layer (VV/// when the height is missing or unusable); N above 0 with no layer keyed is not compared and is never read as clear; trend and remark groups (TEMPO, BECMG, NOSIG, RMK onward) are not part of the main body |
 | Temperature, dew point | Whole degrees, 0.5 rounds up; observed below zero but rounded to zero is written M00 (00 also accepted). The dew point is the decoded value, so a 2 9UUU humidity group gives the calculated dew point. A METAR without one gets a note when it was observed                                                                                                                                                                                              |
 | QNH                    | Whole hPa, rounded down                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
@@ -316,6 +316,19 @@ and [EASA's TAF tables](https://www.aerovfr.com/wp-content/uploads/2020/04/TafEA
 copy Annex 3; the 21st edition moved these details to PANS-MET (Doc 10157), which we
 have not read. Five change groups is a recommendation quoted by
 [EUMETSAT's training](https://training.tools.eumetsat.int/asmet/Asmet-7/ASMET7FogKenya_EN/aviation_resources.htm).
+
+**The TAF in force.** A TAF is kept under continuous review and amended when the weather
+passes the limits above ([MET.OR.215 and MET.TR.220](https://www.legislation.gov.uk/eur/2017/373/annex/V/division/SPECIFIC/adopted)
+use one list for change groups and for amendments). The TAF desk therefore holds the TAF in
+force against the newest METAR or SPECI of the last 90 minutes and names each element that
+passes a limit: wind, visibility, weather and cloud. A TEMPO, PROB or unfinished BECMG group
+that allows the value explains it; a TEMPO or PROB with only weather in the vicinity does not,
+nor does a group written before an FM that has begun. What a report leaves out is not compared,
+nor is weather that the coding rules forbid (MIRA): nobody can tell what it means. The desk names
+what was not compared, and says that the TAF agrees only when all four were. A weather database
+that does not answer holds a read up for 2.5 seconds at most. It is advice: nothing is sent, and whether a difference will
+last, and so whether to amend, is for the forecaster. An open desk looks again every 30
+seconds. Code: `iwxxm/taf_watch.py`.
 
 **Where the findings show.** The message composer (the route above) and, since
 December 2026, the TAF desk: a draft or checked TAF carries `findings` for its text

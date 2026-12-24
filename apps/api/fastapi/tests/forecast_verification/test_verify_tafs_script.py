@@ -36,11 +36,11 @@ def test_messages_get_their_month_and_roll_into_the_next() -> None:
             TAFS, kinds=("TAF",), aerodrome="TGPY", month=date(2026, 12, 1)
         )
     )
-    assert [at for at, _ in found] == [
+    assert [message.at for message in found] == [
         datetime(2026, 12, 30, 22, tzinfo=UTC),
         datetime(2027, 1, 1, 3, tzinfo=UTC),
     ]
-    assert found[0][1].endswith("TEMPO 0106/0110 5000 SHRA BKN016")
+    assert found[0].text.endswith("TEMPO 0106/0110 5000 SHRA BKN016")
 
 
 def test_the_script_prints_a_table_and_json(
@@ -100,6 +100,32 @@ def test_a_damaged_header_and_a_coding_finding_are_named(
     assert "1 warning: taf change criteria" in shown.out
 
 
+@pytest.mark.parametrize(
+    ("slip", "finding"),
+    [
+        (("SHRA BKN016=", "SHRA BKN016"), "warning: no terminator"),
+        (("SHRA BKN016=", "SHRA BKN016 =="), "error: terminator"),
+        (("TEMPO 0106/0110 5000", "tempo 0106/0110 5000"), "error: lowercase"),
+    ],
+)
+def test_the_coding_check_reads_what_stands_in_the_file(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    slip: tuple[str, str],
+    finding: str,
+) -> None:
+    tafs, metars = tmp_path / "taf.txt", tmp_path / "metar.txt"
+    assert TAFS.count(slip[0]) == 1
+    tafs.write_text(TAFS.replace(*slip), "utf-8")
+    metars.write_text(_metars(), encoding="utf-8")
+    files = ["--tafs", str(tafs), "--metars", str(metars), "--month", "2026-11"]
+    assert verify_tafs.main(files) == 0
+    shown = capsys.readouterr().out
+    assert f"1 {finding}" in shown
+    # The score reads the same TAF as before.
+    assert "TAFs scored 1 (expected 4)" in shown
+
+
 def test_a_file_cannot_steer_the_terminal(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -138,7 +164,7 @@ def test_nothing_to_score_and_a_missing_file(
 def _verified(tafs: str, metars: str) -> TafVerification:
     month = date(2026, 11, 1)
     found = verify_tafs.verify(
-        verify_tafs.taf_texts(tafs, aerodrome="TGPY", month=month),
+        verify_tafs.taf_messages(tafs, aerodrome="TGPY", month=month),
         metars,
         aerodrome="TGPY",
         month=month,
@@ -187,7 +213,7 @@ def test_a_correction_of_unknown_issue_time_is_not_what_the_forecaster_knew() ->
         fair = f"{header} 09012KT 9999 FEW018 28/24 Q1013="
         day = _metars().split("Q1013 NOSIG=\n", 1)[1]
         found = verify_tafs.verify(
-            verify_tafs.taf_texts(TAFS, aerodrome="TGPY", month=date(2026, 11, 1)),
+            verify_tafs.taf_messages(TAFS, aerodrome="TGPY", month=date(2026, 11, 1)),
             "\n".join([low, fair, day]),
             aerodrome="TGPY",
             month=date(2026, 11, 1),

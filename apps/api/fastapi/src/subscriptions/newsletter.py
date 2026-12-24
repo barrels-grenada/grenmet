@@ -337,6 +337,7 @@ async def queue_test(
     notification_service.enqueue_email(
         session=session,
         to_email=clean,
+        kind="broadcast",
         subject=digest.subject,
         transactional=False,
         template=NEWSLETTER_TEMPLATE,

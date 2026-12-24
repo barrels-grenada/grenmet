@@ -627,6 +627,7 @@ export function AbsenteeEditor() {
                 "absentee_report",
                 Boolean(submission?.signed_document_id)
               )}
+              labels={ABSENCE_LABELS}
               payload={buildAbsenteeReportPayload(
                 values,
                 values.employeeId || userId || "",

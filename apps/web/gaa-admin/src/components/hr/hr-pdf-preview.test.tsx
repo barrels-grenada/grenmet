@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { hrApiErrorMessage } from "./api-error";
-import { downloadHrPdf, HrPdfPreview } from "./hr-pdf-preview";
+import { ABSENCE_LABELS } from "./field-labels";
+import { downloadHrPdf, fetchHrPdf, HrPdfPreview } from "./hr-pdf-preview";
 
 const report = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/report-error", () => ({ reportError: report }));
@@ -104,6 +105,25 @@ it.each([
     filename: "absentee-report.pdf",
   }).catch((error: unknown) => error);
   expect(hrApiErrorMessage(failure)).toBe(words);
+});
+
+it("a refused preview names the field as the form does", async () => {
+  request.mockResolvedValue(
+    Response.json(
+      {
+        detail: "Validation error",
+        errors: [{ loc: ["body", "absence_end_time"], msg: "Use HH:MM" }],
+      },
+      { status: 422 }
+    )
+  );
+  await expect(
+    fetchHrPdf({
+      labels: ABSENCE_LABELS,
+      payload: "{}",
+      previewPath: "/api/v1/hr/absentee-reports/preview-pdf",
+    })
+  ).rejects.toThrow("Absence to: Use HH:MM");
 });
 
 it("a download without a connection says to try again", async () => {

@@ -586,6 +586,7 @@ export function ShiftExchangeEditor() {
                   "shift_swap",
                   Boolean(submission?.signed_document_id)
                 )}
+                labels={SHIFT_EXCHANGE_LABELS}
                 payload={buildPayload(values, departmentId ?? "")}
                 previewPath="/api/v1/hr/shift-swaps/preview-pdf"
                 ready={Boolean(

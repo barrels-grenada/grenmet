@@ -38,6 +38,7 @@ export const DAILY_STATUS_LABELS: FieldLabels = {
   incident_reports_submitted: "All incident / accident reports submitted?",
   notes: "Personnel notes",
   personnel_explanation: "If No, explain",
+  personnel_status: "Reported status",
   personnel_summary: "Absenteeism",
   report_date: "Date",
   shift_code: "Shift",
@@ -77,9 +78,21 @@ export const LEAVE_BALANCE_LABELS: FieldLabels = {
   reason: "Reason / source",
 };
 
-export const GRADE_LABELS: FieldLabels = {
+export const NEW_GRADE_LABELS: FieldLabels = {
   code: "Grade code",
+  label: "Grade name",
   rank: "Seniority order",
+};
+
+export const GRADE_LABELS: FieldLabels = {
+  label: "Grade label",
+  rank: "Seniority order",
+};
+
+export const NEW_STAFF_LABELS: FieldLabels = {
+  email: "Email address",
+  grade_id: "Department and grade",
+  role_ids: "Roles",
 };
 
 export const PAY_LINE_LABELS: FieldLabels = {

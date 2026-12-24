@@ -922,6 +922,7 @@ export function LeaveApplicationEditor() {
                 "leave_request",
                 Boolean(submission?.signed_document_id)
               )}
+              labels={LEAVE_LABELS}
               payload={buildLeaveRequestPayload(values, departmentId ?? "")}
               previewPath="/api/v1/hr/leave-requests/preview-pdf"
               ready={Boolean(

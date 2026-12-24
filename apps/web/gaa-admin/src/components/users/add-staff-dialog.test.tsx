@@ -417,7 +417,7 @@ it("says what is wrong with the address, and sends nothing", async () => {
     screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
   );
   const said = await screen.findByRole("alert");
-  expect(said.textContent).toBe("Email: Invalid email address");
+  expect(said.textContent).toBe("Email address: Invalid email address");
   expect(added).toHaveLength(0);
 });
 

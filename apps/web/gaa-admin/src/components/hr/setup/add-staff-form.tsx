@@ -12,6 +12,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ZodError } from "zod";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
+import { NEW_STAFF_LABELS } from "@/components/hr/field-labels";
 import { PagesNotice } from "@/components/users/pages-notice";
 import {
   isRefusal,
@@ -70,11 +71,13 @@ function whyNotSaved(error: unknown): string | null {
     return error.issues
       .map(
         ({ message, path }) =>
-          `${fieldLabel(path)?.label ?? "The form"}: ${message}`
+          `${fieldLabel(path, NEW_STAFF_LABELS)?.label ?? "The form"}: ${message}`
       )
       .join("; ");
   }
-  return isRefusal(error) ? hrApiErrorMessage(error) : null;
+  return isRefusal(error)
+    ? hrApiErrorMessage(error, { labels: NEW_STAFF_LABELS })
+    : null;
 }
 
 /**

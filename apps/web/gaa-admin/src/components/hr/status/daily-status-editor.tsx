@@ -696,6 +696,7 @@ export function DailyStatusEditor() {
                 Boolean(submission?.signed_document_id),
                 values.date
               )}
+              labels={DAILY_STATUS_LABELS}
               payload={
                 departmentId
                   ? buildStatusReportPayload(values, departmentId)

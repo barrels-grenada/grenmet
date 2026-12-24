@@ -474,6 +474,7 @@ export function ParkingApplication() {
                 "parking_permit",
                 Boolean(locked && selected?.signed_document_id)
               )}
+              labels={PARKING_LABELS}
               payload={body}
               previewPath="/api/v1/hr/parking-permits/preview-pdf"
               ready={ready}

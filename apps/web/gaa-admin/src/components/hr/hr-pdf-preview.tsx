@@ -1,5 +1,6 @@
 "use client";
 
+import type { FieldLabels } from "@barrelsgd/ui/lib/field-label";
 import { downloadBlob, PdfPreview } from "@/components/document/pdf-preview";
 import { pdfFilename } from "@/lib/pdf-filename";
 import { hrApiErrorMessage } from "./api-error";
@@ -10,21 +11,23 @@ import { hrApiErrorMessage } from "./api-error";
  */
 function pdfError(
   answer: { data?: unknown; status?: number },
-  cause?: unknown
+  { cause, labels }: { cause?: unknown; labels?: FieldLabels } = {}
 ): Error {
   const failure = { ...answer, reading: true };
   return Object.assign(
-    new Error(hrApiErrorMessage(failure), { cause }),
+    new Error(hrApiErrorMessage(failure, { labels }), { cause }),
     failure
   );
 }
 
 export async function fetchHrPdf({
+  labels,
   payload,
   previewPath,
   signedDocumentId,
   signal,
 }: {
+  labels?: FieldLabels;
   payload: string;
   previewPath: string;
   signedDocumentId?: string | null;
@@ -47,17 +50,20 @@ export async function fetchHrPdf({
   ).catch((caught: unknown) => {
     // An abort is the caller's own doing. Anything else is a reading without an answer.
     if (signal?.aborted) throw caught;
-    throw pdfError({}, caught);
+    throw pdfError({}, { cause: caught });
   });
   if (!response.ok) {
     const answer: unknown = await response.json().catch(() => null);
-    throw pdfError({
-      data: answer ?? {
-        detail:
-          "The PDF could not be rendered. Check the form fields and try again.",
+    throw pdfError(
+      {
+        data: answer ?? {
+          detail:
+            "The PDF could not be rendered. Check the form fields and try again.",
+        },
+        status: response.status,
       },
-      status: response.status,
-    });
+      { labels }
+    );
   }
   if (!response.headers.get("content-type")?.startsWith("application/pdf")) {
     throw pdfError({
@@ -96,6 +102,7 @@ export async function downloadHrPdf({
  */
 export function HrPdfPreview({
   filename,
+  labels,
   payload,
   previewPath,
   ready,
@@ -103,6 +110,8 @@ export function HrPdfPreview({
   title,
 }: {
   filename?: string;
+  /** The form's own names of its fields, for a refusal. */
+  labels?: FieldLabels;
   payload: Record<string, unknown>;
   previewPath: string;
   ready: boolean;
@@ -115,7 +124,13 @@ export function HrPdfPreview({
   const pdf = {
     filename: filename ?? pdfFilename([title]),
     render: (signal: AbortSignal) =>
-      fetchHrPdf({ payload: key, previewPath, signedDocumentId, signal }),
+      fetchHrPdf({
+        labels,
+        payload: key,
+        previewPath,
+        signedDocumentId,
+        signal,
+      }),
   };
   return (
     <PdfPreview

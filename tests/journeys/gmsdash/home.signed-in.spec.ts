@@ -1,21 +1,24 @@
 import { expect, test } from "../../kit";
+import { openDashboard } from "./open-dashboard";
 
-const DASH_HOME = /localhost:3013\/?$/u;
-
-test("a signed-in person opens the dashboard and sees the guidance notice and their organisations", {
+// The seeded account belongs to an organisation without the gmsdash entitlement,
+// so it opens the basic home: official warnings and forecast, no model guidance.
+test("a signed-in person without GMS Pro access sees warnings and the forecast", {
   tag: ["@journey-gmsdash-home", "@smoke"],
 }, async ({ page }) => {
-  await page.goto("/auth/start");
-  await expect(page).toHaveURL(DASH_HOME);
+  await openDashboard(page);
 
   await expect(
     page.getByRole("heading", { level: 1, name: "GMS Pro" })
   ).toBeVisible();
-  await expect(page.getByText("not an official GMS forecast")).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "How access works" })
+    page.getByRole("heading", { level: 2, name: "Warnings" })
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Your organisations" })
+    page.getByRole("heading", { level: 2, name: "Forecast" })
   ).toBeVisible();
+  await expect(page.getByText("not an official GMS forecast")).toHaveCount(0);
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Request access" })
+  ).toHaveAttribute("href", "/access");
 });

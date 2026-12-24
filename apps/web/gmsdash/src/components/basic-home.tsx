@@ -59,8 +59,8 @@ function Warnings({
               href={`${ALERTS_URL}/${encodeURIComponent(alert.identifier)}`}
             >
               {alert.status === "Actual" ? null : (
-                <strong>{alert.status} </strong>
-              )}
+                <strong>{alert.status}</strong>
+              )}{" "}
               {alert.headline || alert.event}
             </a>
             <p className="text-sm">

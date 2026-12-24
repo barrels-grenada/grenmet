@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import test from "node:test";
+import { setTimeout } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import {
   assertNoNewerDeploy,
   formatDigests,
@@ -11,8 +16,10 @@ import {
   parseDigests,
   plan,
   promote,
+  RETAG_PARALLEL,
   RETAG_READS,
   retag,
+  retagAll,
   VERIFIED_PREFIX,
   verifyStaging,
 } from "./promote-images.mjs";
@@ -1028,4 +1035,145 @@ test("staging never moves an existing staging-sha tag to another digest", () => 
     [`${repos[0].repo}:staging-sha-${STAGING}`]: digest(7),
   });
   assert.throws(() => run(moved.docker), TAG_MOVE);
+});
+
+const jobs = (count) =>
+  Array.from({ length: count }, (_, i) => ({
+    repo: `ghcr.io/o/r${i}`,
+    digest: digest(i % 9),
+    tags: ["staging"],
+  }));
+
+test("images are retagged a few at a time, and every one of them", async () => {
+  const done = [];
+  let running = 0;
+  let most = 0;
+  await retagAll(jobs(16), {
+    start: async ({ repo }) => {
+      running += 1;
+      most = Math.max(most, running);
+      await setTimeout(5);
+      running -= 1;
+      done.push(repo);
+    },
+  });
+  assert.equal(most, RETAG_PARALLEL);
+  assert.deepEqual(
+    done.sort(),
+    jobs(16)
+      .map(({ repo }) => repo)
+      .sort()
+  );
+  await retagAll([]);
+});
+
+const TWO_BROKEN = /^r1 broke; r2 broke$/u;
+
+test("a failed retag fails the step: started images finish, no new one starts", async () => {
+  const started = [];
+  const finished = [];
+  await assert.rejects(
+    retagAll(jobs(16), {
+      parallel: 3,
+      start: async ({ repo }) => {
+        const name = repo.split("/").at(-1);
+        started.push(name);
+        if (name !== "r0") throw new Error(`${name} broke`);
+        await setTimeout(20);
+        finished.push(name);
+      },
+    }),
+    ({ message }) => TWO_BROKEN.test(message)
+  );
+  assert.deepEqual(started, ["r0", "r1", "r2"]);
+  assert.deepEqual(finished, ["r0"]);
+});
+
+test("no tag is written until every image has passed its checks", () => {
+  const registry = fakeDocker(allTagged(`tree-${TREE}`), {
+    // Only the last image has labels that cannot be trusted.
+    labels: (reference) =>
+      reference.startsWith(`${repos.at(-1).repo}@`)
+        ? {}
+        : {
+            "gd.barrels.tree": TREE,
+            "org.opencontainers.image.revision": DEV,
+          },
+  });
+  const written = [];
+  const { run } = stage({ registry, extra: { write: (j) => written.push(j) } });
+  assert.throws(run, LABELS_MISSING);
+  assert.deepEqual(written, []);
+});
+
+// The real command against a stand-in `docker` that keeps tags in files.
+function release(images, script) {
+  const dir = mkdtempSync(join(tmpdir(), "retag-"));
+  writeFileSync(
+    join(dir, "docker"),
+    `#!/bin/sh\nset -e\ncd "${dir}"\n${script}`,
+    {
+      mode: 0o755,
+    }
+  );
+  const run = () =>
+    execFileSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("./promote-images.mjs", import.meta.url)),
+        "publish-release",
+      ],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        env: {
+          ...process.env,
+          PATH: `${dir}${delimiter}${process.env.PATH}`,
+          RELEASE_TAG: "v9.9.9",
+          DEPLOY_IMAGE_DIGESTS: images
+            .map(({ repo, digest: d }) => `${repo}@${d}`)
+            .join(" "),
+        },
+      }
+    );
+  return { dir, run };
+}
+const slug = (reference) => reference.replaceAll(/[/:]/gu, "_");
+const STORE = `
+name() { echo "$1" | tr '/:' '__'; }
+if [ "$3" = create ]; then
+  shift 3
+  tags=""
+  while [ "$1" = --tag ]; do tags="$tags $(name "$2")"; shift 2; done
+  for tag in $tags; do echo "\${1##*@}" > "$tag"; done
+else
+  cat "$(name "$4")"
+fi
+`;
+
+test("publishing a release tags every image with its own digest", () => {
+  const images = jobs(7);
+  const { dir, run } = release(images, STORE);
+  run();
+  for (const { repo, digest: expected } of images)
+    for (const tag of ["latest", "v9.9.9"])
+      assert.equal(
+        readFileSync(join(dir, slug(`${repo}:${tag}`)), "utf8").trim(),
+        expected
+      );
+});
+
+const NAMES_IMAGE = /Retagging ghcr\.io\/o\/r3@sha256:3+ failed/u;
+
+test("publishing a release fails and names the image when one retag fails", () => {
+  const { run } = release(
+    jobs(7),
+    `case "$*" in *create*r3*) echo "registry said no" >&2; exit 1;; esac\n${STORE}`
+  );
+  assert.throws(run, ({ status, stderr }) => {
+    assert.equal(status, 1);
+    assert.match(stderr, NAMES_IMAGE);
+    assert.ok(stderr.includes("registry said no"));
+    return true;
+  });
 });

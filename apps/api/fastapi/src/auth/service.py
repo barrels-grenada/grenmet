@@ -312,6 +312,7 @@ async def update_user(
             session,
             email=previous_email,
             change=account_notices.Change.PASSWORD_CHANGED,
+            kind="broadcast",
         )
     await session.commit()
     await session.refresh(db_user)
@@ -715,7 +716,10 @@ async def set_password(
     )
     await record_auth_event(session, user, audit_action, method="password")
     account_notices.notify(
-        session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
+        session,
+        email=user.email,
+        change=account_notices.Change.PASSWORD_CHANGED,
+        kind="requested",
     )
     await session.commit()
     logger.info("Password changed", extra={"user_id": str(user.id)})
@@ -765,7 +769,13 @@ async def update_password(
             )
     elif await verify_password_async(new_password, user.hashed_password):
         raise AppException("New password must be different from current password", 400)
-    await breached_passwords.refuse_if_breached(new_password)
+    checked = user.hashed_password
+    await breached_passwords.refuse_if_breached(new_password, session=session)
+    # The outside question ended the transaction: lock the account and read it again.
+    # The password that was checked must still be the stored one (#2842).
+    await session.refresh(user, with_for_update=True)
+    if user.hashed_password != checked:
+        raise AppException("Your password was changed meanwhile. Sign in again.", 409)
     await set_password(
         session=session,
         user=user,
@@ -1123,6 +1133,8 @@ async def delete_user(
         to_email=user.email,
         subject=notice.subject,
         dedupe_key=f"account-deleted:{user_id}",
+        # Without an actor the person deleted their own account.
+        kind="requested" if actor is None else "broadcast",
         transactional=True,
         template=layout.CARD_TEMPLATE,
         props=layout.to_props(notice),

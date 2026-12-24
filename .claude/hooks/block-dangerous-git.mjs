@@ -95,42 +95,32 @@ const COMMAND_SUBSTITUTION = /\$\([^)]*\)|`[^`]*`/g;
 
 const ALLOWED_MERGE_BASES = new Set(["dev"]);
 const ALLOWED_REPOS = ["marcus100/grenmet", "barrels-grenada/grenmet"];
-// Enforcement files: the hooks and settings an agent session runs under, CI,
-// rulesets, Codex rules and the guardrail scripts. An agent never merges a PR
+// The locks themselves: the hooks and settings an agent session runs under, the
+// Codex rules, git hooks, rulesets and CODEOWNERS. An agent never merges a PR
 // that changes one, whatever its body says; the owner merges it (owner
-// decision, 21 Nov 2026). protect-files.mjs also refuses agent edits to the
-// hooks, settings and Codex files. The dependency manifests and lockfile are
-// here too, so dependency bumps (Dependabot included) go to the owner.
+// decision, 24 Dec 2026: "Open all but the locks themselves"; ADR-0042).
+// protect-files.mjs also refuses agent edits to the hooks, settings and Codex files.
 const OWNER_ONLY_PATHS = [
   /^\.claude\/hooks\//,
   /^\.claude\/settings(?:\.local)?\.json$/,
   /^\.codex\//,
   /^\.agents\/(?:.*\/)?[^/]*settings[^/]*$/,
-  // Factory, CI, production and operations scripts.
-  /^scripts\/(?:agents|ci|production|ops|monitoring)\//,
-  /^infra\/backups\//,
-  // Developer environment, MCP servers, secret scanning and vendored skills.
-  /^\.devcontainer\//,
-  /^\.vscode\//,
-  /^\.zed\//,
+  /^scripts\/agents\/settings\//,
   /^\.mcp\.json$/,
-  /^\.gitleaks\.toml$/,
-  /^skills-lock\.json$/,
-  /^pnpm-workspace\.yaml$/,
-  /^\.npmrc$/,
-  /^pnpm-lock\.yaml$/,
-  /^\.github\//,
   /^infra\/github\//,
   /(?:^|\/)CODEOWNERS$/,
   /^\.husky\//,
-  /^package\.json$/,
-  // Guardrail scripts that enforce (their tests are in the review lane).
-  /^scripts\/guardrails\/(?!.*\.test\.mjs$)/,
-  /^scripts\/verification\/(?!e2e-api\.sh$)/,
+  // What this hook and the agents' GitHub identity run on.
+  /^scripts\/lib\/newest-checks\.mjs$/,
+  /^scripts\/agents\/(?:gh-as-app|app-token\.mjs)$/,
+  // Who can read the backups, and which journeys a release may go out without.
+  /^infra\/backups\/age-recipients\.txt$/,
+  /^scripts\/ops\/(?:accepted-journey-skips|parked-journeys)\.json$/,
 ];
-// Agent rules: skills, role briefs, agent docs, the root AGENTS.md and the
-// guardrail tests. An agent may merge a PR that changes them into dev only
-// when the PR body carries the Security review line for the exact head being
+// Agent rules and sensitive files: skills, role briefs, agent docs, the root
+// AGENTS.md, CI, server setup, delivery and guardrail scripts, dependency
+// manifests and the lockfile. An agent may merge a PR that changes them into dev
+// only when the PR body carries the Security review line for the exact head being
 // merged: a clean Claude security review. (The Codex review has been advisory
 // since 3 Dec 2026 and is not a line.)
 const SAFETY_PATHS = [
@@ -142,6 +132,19 @@ const SAFETY_PATHS = [
   // fresh-context code review (and a security review for risk:high).
   /^AGENTS\.md$/,
   /^scripts\/guardrails\//,
+  /^scripts\/(?:agents|ci|production|ops|monitoring)\//,
+  /^scripts\/verification\/(?!e2e-api\.sh$)/,
+  /^infra\//,
+  /^\.github\//,
+  /^\.devcontainer\//,
+  /^\.vscode\//,
+  /^\.zed\//,
+  /^\.gitleaks\.toml$/,
+  /^skills-lock\.json$/,
+  /^pnpm-workspace\.yaml$/,
+  /^\.npmrc$/,
+  /^pnpm-lock\.yaml$/,
+  /^package\.json$/,
 ];
 // The line a safety-file PR carries in its body, alone on its line and ending
 // in the full head sha:
@@ -888,7 +891,7 @@ function findBlockedMergeTarget(
     OWNER_ONLY_PATHS.some((pattern) => pattern.test(file))
   );
   if (ownerOnly !== undefined) {
-    return `gh pr merge of a PR that changes '${ownerOnly}' (an enforcement file: hooks, settings, Codex rules, CI, rulesets or guardrail scripts; the owner merges these)`;
+    return `gh pr merge of a PR that changes '${ownerOnly}' (an enforcement file: hooks, settings, Codex rules, rulesets or CODEOWNERS; the owner merges these)`;
   }
   const safetyFile = files.find((file) =>
     SAFETY_PATHS.some((pattern) => pattern.test(file))

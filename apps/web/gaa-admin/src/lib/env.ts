@@ -29,8 +29,8 @@ export const env = createEnv({
     // Barrels HR (apps/web/hr, hr.barrels.gd). When set, the HR dashboard links
     // to it ("Open the new HR site"); unset keeps the portal as it was (#2273).
     HR_APP_URL: z.string().url().optional(),
-    // Janitor PWA origin; area QR labels link to `${JANITOR_APP_URL}/a/<code>`.
-    // When unset, labels encode the bare area code.
+    // Janitor app origin; area QR labels link to `${JANITOR_APP_URL}/a/<signed value>`.
+    // When unset, only the app's own scanner can read a label (the page says so).
     JANITOR_APP_URL: z.string().url().optional(),
     // Shared with the API's TRUSTED_WEB_SECRET. Set only on the Cloudflare
     // Worker (it reaches the API from shared Cloudflare addresses, so the API

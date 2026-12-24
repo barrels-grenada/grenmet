@@ -1,12 +1,10 @@
 import { expect, test } from "../../kit";
-
-const DASH_HOME = /localhost:3013\/?$/u;
+import { openDashboard } from "./open-dashboard";
 
 test("a signed-in person opens the Access page", {
   tag: ["@journey-gmsdash-access"],
 }, async ({ page }) => {
-  await page.goto("/auth/start");
-  await expect(page).toHaveURL(DASH_HOME);
+  await openDashboard(page);
 
   await page.goto("/access");
   await expect(

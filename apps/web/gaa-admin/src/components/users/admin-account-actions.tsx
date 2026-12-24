@@ -145,8 +145,12 @@ export function AdminAccountActions({
       });
       if (result.delivered) tell(`Verification email sent to ${user.email}.`);
       else {
+        // A test environment writes to its list only: the API says so, and
+        // there is nothing to repair in the mail settings.
         tell(
-          "The mail could not be sent. Check the mail settings, then try again.",
+          result.message.startsWith("Held")
+            ? result.message
+            : "The mail could not be sent. Check the mail settings, then try again.",
           true
         );
       }

@@ -260,8 +260,8 @@ describe("Shop Keeper sign-in at auth.barrels.gd", () => {
 
     it("cannot replace the session of a member who is already signed in", async () => {
       signInAlready();
-      const attempt = pendingAttempt();
-      comeBackWith(`?code=attacker-code-0123456789&state=${attempt.state}`);
+      pendingAttempt();
+      comeBackWith("?code=attacker-code-0123456789&state=attackers-state-0123");
       const spy = routeFetch(TILL_ROUTES);
       render(<ShopApp />);
 

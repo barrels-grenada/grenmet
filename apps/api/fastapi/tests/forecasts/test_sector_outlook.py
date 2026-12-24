@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import cast
@@ -7,7 +8,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import advisory_sources
-from src.advisory_sources import ActiveWarning
+from src.advisory_sources import ActiveWarning, ActiveWarnings
 from src.forecasts import advisories
 
 NOW = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)  # 11:00 in Grenada
@@ -59,9 +60,9 @@ def _bulletin(
 
 def _sources(monkeypatch, alerts, bulletins):
     async def active(*_):
-        return alerts
+        return ActiveWarnings(alerts)
 
-    async def published(*_):
+    async def published(*_, **__):
         return bulletins
 
     monkeypatch.setattr(advisory_sources, "active_warnings", active)
@@ -134,9 +135,10 @@ async def test_window_covers_today_through_the_requested_days(monkeypatch):
 async def test_the_outlook_asks_only_for_what_begins_within_its_days(monkeypatch):
     asked = []
 
-    async def active(_session, until=None):
+    async def active(_session, now, until):
+        assert now == NOW
         asked.append(until)
-        return []
+        return ActiveWarnings([])
 
     _sources(monkeypatch, [], [])
     monkeypatch.setattr(advisory_sources, "active_warnings", active)
@@ -251,3 +253,11 @@ async def test_notice_type_is_serialised_on_the_public_endpoint(
     response = await async_client.get("/api/v1/wxproducts/public/sector-outlook?days=3")
     assert response.status_code == 200
     assert response.json()["items"][0]["notice_type"] == "All clear"
+
+
+async def test_the_outlook_gives_a_long_event_name_in_full(monkeypatch):
+    """Only the snapshot, which has a fixed room, shortens names."""
+    event = "Heavy rain and strong wind " * 5
+    _sources(monkeypatch, [replace(_alert("LONG"), event=event)], [])
+    [item] = (await _outlook()).items
+    assert item.title == event

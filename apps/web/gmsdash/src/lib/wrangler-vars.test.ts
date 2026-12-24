@@ -36,6 +36,15 @@ describe("wrangler vars", () => {
     expect(vars.AUTH_API_URL).toBe("https://api.staging.barrels.gd");
   });
 
+  it("links each environment to its own weather site", () => {
+    expect(config.vars.NEXT_PUBLIC_GMS_APP_URL).toBe(
+      "https://weather.barrels.gd"
+    );
+    expect(config.env.staging.vars.NEXT_PUBLIC_GMS_APP_URL).toBe(
+      "https://weather.staging.barrels.gd"
+    );
+  });
+
   // Staging does not inherit vars: each environment must set the Worker flag
   // and the one Cloudflare hop, or visitor headers are trusted wrongly.
   it("sets the Worker flag and one proxy hop in both environments", () => {

@@ -2,7 +2,7 @@
 
 **Status:** Active  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-22
 
 For Grenada Meteorological Service (GMS) staff who write "From the Desk" posts in the
 CMS (the content editor behind the weather site). It describes what the CMS does
@@ -26,6 +26,7 @@ and tick **Main link** so the site shows the live details.
 | Media link (`mediaUrl`) | Shown only for Audio and Video, and required for them. Paste a YouTube or Facebook share link for video, a SoundCloud link for audio. The link is checked when you save; a link from another site is refused. The reader presses play to start it. |
 | Your role (`authorRole`) | Optional, up to 60 characters, for example "Duty forecaster". Shown after your name on the card. |
 | Pin to the top of From the Desk (`pinned`) | Puts the post right after the official forecast cards, ahead of newer posts. Only the newest three pinned posts lead; further pins sort with the other posts by date. Only editors who may manage the homepage can change it. |
+| Pin until (`pinUntil`) | Once you tick the pin, choose a date and time in Grenada time or leave it blank to keep the pin until you remove it. Only homepage editors can change this time. |
 | Summary | Short text, up to 200 characters. |
 | Cover picture | Every desk card shows a picture; the credit comes from the Credit field of the picture in the media library. |
 | Related links | Pasted addresses, one marked **Main link**. Blank titles and categories are filled in for you. |
@@ -47,6 +48,8 @@ Climate Bulletin and Plan your week. It stays when a new issue goes out.
 3. Optionally set **Show from** and **Show until**.
 
 A pinned desk post about one issue still shows its own picture on that card.
+When the pin ends, the post returns to date order and its picture stops
+overriding the card picture. The post keeps its own publication schedule.
 Outside the dates, or with nothing chosen, the site shows its standard photo.
 You need the homepage permission to change these.
 
@@ -56,7 +59,9 @@ You need the homepage permission to change these.
 - A change shows on the next page load.
 - Use a 16:9 picture, at least 1200 x 675 pixels.
 
-Media edits follow the same rule as content edits.
+As a writer, you can edit your own uploads while no published post or card
+uses them. A scheduled card picture counts as in use as soon as you save it.
+Ask a content manager to change a picture in use or one you did not upload.
 
 **Show from** and **Show until** decide only when a picture appears on the
 homepage. The file is public as soon as you upload it to the media library, so

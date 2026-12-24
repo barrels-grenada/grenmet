@@ -3536,7 +3536,7 @@ record; a client never supplies an organisation or department.
 
 ### Stores budget requests
 
-A department asks to spend from its budget on one item (#1894, API only). Same
+A department asks to spend from its budget on one item (#1894; pages in Ops at `/<org>/budget`). Same
 tenancy as requisitions: organisation and department come from the asker's
 employment record, never from the client. A request is decided in three steps
 in a fixed order (department manager, director, general manager), then the
@@ -3591,12 +3591,13 @@ accounts office receives it. All under `/stores`.
   only), and it goes to the next person named, who is told how many wait (additive field). Decisions in `decisions` also
   carry `requested_amount_minor`, `currency` and `by_deputy`; the requested amount is
   above zero and the currency is XCD, USD, EUR or GBP. The deputy answer also says
-  `can_sign`, `waiting_count` (requests that wait for this deputy) and
-  `waiting_for_nobody_count` (those that wait for a deputy to be named), numbers only;
+  `can_sign`, `waiting_count` (requests that wait for this deputy),
+  `waiting_for_other_count` (those that stay with an earlier deputy who can still sign) and
+  `waiting_for_nobody_count` (those that nobody can sign until a deputy is named), numbers only;
   the same people are told when the deputy can no longer sign, or can again.
 - `GET /stores/access` also answers `can_read_budget_requests`,
   `can_write_budget_requests`, `budget_steps_held`, `is_budget_deputy`,
-  `can_receive_budget_requests` and `can_manage_budget_deputy` (additive).
+  `can_receive_budget_requests`, `can_manage_budget_deputy` and `department_name` (additive).
 
 ## OpenAPI and generated-client rules
 

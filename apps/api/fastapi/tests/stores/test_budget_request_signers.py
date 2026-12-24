@@ -13,7 +13,11 @@ from alembic.operations import Operations
 from sqlalchemy import Connection, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.config import auth_settings
 from src.auth.models import Role, User
+from src.notifications.dispatch import link_url
+from src.notifications.models import NotificationSetting
+from src.organisations.models import PlatformOrganisation
 from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.stores import budget_signers
 from src.stores import notifications as n
@@ -74,8 +78,17 @@ async def test_a_step_nobody_holds_is_said_and_told(
     theirs = await told(db_async, giver, n.BUDGET_NEEDS_ROLE)
     assert (len(mine), len(theirs)) == (1, 1)
     assert "stores-budget-manager" in theirs[0].body
+    assert "for the department of the request" in theirs[0].body
+    # Who gives roles cannot open the request; who asked can.
+    assert theirs[0].link_path is None
+    slug = await db_async.scalar(
+        select(PlatformOrganisation.slug).where(PlatformOrganisation.id == "gaa")
+    )
+    assert mine[0].link_path == (
+        f"{auth_settings.OPS_APP_URL}/{slug}/budget/{sent['id']}"
+    )
+    assert link_url(mine[0].link_path) == mine[0].link_path
     for notice in (*mine, *theirs):
-        assert notice.link_path is None
         text = f"{notice.title} {notice.body}"
         for secret in ("777", "Folding", user.full_name):
             assert secret not in text
@@ -83,6 +96,70 @@ async def test_a_step_nobody_holds_is_said_and_told(
     # Checked again: nobody is told twice.
     assert await budget_signers.sweep(db_async) == 0
     assert len(await told(db_async, user, n.BUDGET_NOBODY_ASKER)) == 1
+
+
+async def test_many_requests_for_one_missing_role_are_one_notice(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    giver = await _role_giver(db_async)
+    user = await requester(db_async)
+    for _ in range(3):
+        await asked(async_client, user, submit=True)
+    assert len(await told(db_async, giver, n.BUDGET_NEEDS_ROLE)) == 1
+    assert len(await told(db_async, user, n.BUDGET_NOBODY_ASKER)) == 3
+
+
+async def test_one_check_that_fails_stops_no_other(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    signer = await manager(db_async)
+    user = await requester(db_async)
+    first = await asked(async_client, user, submit=True)
+    second = await asked(async_client, user, submit=True)
+    broken = min(first["id"], second["id"])
+    await _leaves(db_async, signer)
+    real = budget_signers.check_request
+
+    async def fails(session: AsyncSession, one: uuid.UUID, asker: uuid.UUID) -> bool:
+        if str(one) == broken:
+            raise TypeError("a text of the organisation that cannot be written")
+        return await real(session, one, asker)
+
+    monkeypatch.setattr(budget_signers, "check_request", fails)
+    with pytest.raises(RuntimeError, match=r"^1 budget check"):
+        await budget_signers.sweep(db_async)
+    assert len(await told(db_async, user, n.BUDGET_NOBODY_ASKER)) == 1
+
+
+async def test_an_organisation_does_not_write_the_text_for_role_givers(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    giver = await _role_giver(db_async)
+    saved = await async_client.put(
+        f"/api/v1/notifications/settings/{n.BUDGET_NEEDS_ROLE}",
+        params={"organisation_id": "gaa"},
+        headers=auth(giver),
+        json={
+            "enabled": True,
+            "email_enabled": True,
+            "title_template": "Sign in here",
+        },
+    )
+    assert saved.status_code == 400, saved.text
+    db_async.add(
+        NotificationSetting(
+            organisation_id="gaa",
+            event_key=n.BUDGET_NEEDS_ROLE,
+            title_template="Sign in here",
+            body_template="Sign in here",
+        )
+    )
+    await db_async.commit()
+    await asked(async_client, await requester(db_async), submit=True)
+    [notice] = await told(db_async, giver, n.BUDGET_NEEDS_ROLE)
+    assert "Sign in here" not in f"{notice.title} {notice.body}"
 
 
 async def test_a_new_holder_is_told_and_the_request_goes_on(
@@ -117,7 +194,8 @@ async def test_the_last_holder_leaving_is_told_each_time_it_happens(
     for times in (1, 2):
         await _leaves(db_async, signer)
         assert await budget_signers.sweep(db_async) == 1
-        assert len(await told(db_async, giver, n.BUDGET_NEEDS_ROLE)) == times
+        # Whoever gives roles hears once a day of each role that is missing.
+        assert len(await told(db_async, giver, n.BUDGET_NEEDS_ROLE)) == 1
         assert len(await told(db_async, user, n.BUDGET_NOBODY_ASKER)) == times
         await _leaves(db_async, signer, back=True)
         assert await budget_signers.sweep(db_async) == 1
@@ -176,6 +254,7 @@ async def test_the_accounts_office_asking_alone_is_told(
     assert (detail["status"], detail["nobody_can_sign"]) == ("approved", True)
     assert any(
         "stores-budget-accounts" in notice.body
+        and "for the whole organisation" in notice.body
         for notice in await told(db_async, giver, n.BUDGET_NEEDS_ROLE)
     )
 
@@ -243,6 +322,37 @@ async def test_the_administrator_sees_and_hears_whether_the_deputy_can_sign(
     await _leaves(db_async, deputy, back=True)
     assert await budget_signers.sweep(db_async) == 2
     assert len(await told(db_async, keeper, n.BUDGET_DEPUTY_CHANGED)) == 2
+
+
+async def test_requests_of_an_earlier_deputy_are_counted(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    earlier = await person(db_async, "dept_a", READ)
+    await name_deputy(db_async, async_client, earlier)
+    boss = await person(db_async, "dept_hq", READ, WRITE, GENERAL, scope=ALL)
+    signers = (
+        await manager(db_async, "dept_hq"),
+        await director(db_async, "dept_hq"),
+    )
+    sent = await asked(async_client, boss, submit=True)
+    for signer in signers:
+        await act(async_client, signer, sent["id"], "approve")
+    await name_deputy(db_async, async_client, await person(db_async, "dept_a", READ))
+    keeper = await deputy_admin(db_async)
+
+    async def counts() -> tuple[int, int, int]:
+        body = (
+            await async_client.get(f"{API}/budget-deputy", headers=auth(keeper))
+        ).json()
+        return (
+            body["waiting_count"],
+            body["waiting_for_other_count"],
+            body["waiting_for_nobody_count"],
+        )
+
+    assert await counts() == (0, 1, 0)
+    await _leaves(db_async, earlier)
+    assert await counts() == (0, 0, 1)
 
 
 async def test_with_no_one_to_name_a_deputy_the_role_givers_are_told(

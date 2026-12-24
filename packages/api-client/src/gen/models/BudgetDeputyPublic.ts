@@ -17,7 +17,11 @@ export type BudgetDeputyPublic = {
    */
   waiting_count: number;
   /**
-   * @description Requests at the last step that wait for a deputy to be named
+   * @description Requests that wait for a deputy named earlier, who can still sign
+   */
+  waiting_for_other_count: number;
+  /**
+   * @description Requests at the last step that wait for a deputy to be named: with none, or with one named earlier who can no longer sign
    */
   waiting_for_nobody_count: number;
 };

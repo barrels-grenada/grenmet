@@ -202,6 +202,16 @@ async def get_deputy(session: AsyncSession, ctx: Context) -> BudgetDeputyPublic:
         raise StoresPermissionError("Insufficient permission")
     deputy = await session.get(BudgetDeputy, ctx.organisation_id)
     waiting = await budget_signers.waiting_for_deputy(session, ctx.organisation_id)
+    # A request stays with the deputy it reached the last step with, while that person
+    # can still sign.
+    nobody, other = waiting.get(None, 0), 0
+    for person, count in waiting.items():
+        if person is None or (deputy and person == deputy.user_id):
+            continue
+        if await deputy_can_sign(session, ctx.organisation_id, person):
+            other += count
+        else:
+            nobody += count
     if deputy is None:
         return BudgetDeputyPublic(
             user_id=None,
@@ -210,7 +220,8 @@ async def get_deputy(session: AsyncSession, ctx: Context) -> BudgetDeputyPublic:
             named_at=None,
             can_sign=False,
             waiting_count=0,
-            waiting_for_nobody_count=sum(waiting.values()),
+            waiting_for_other_count=other,
+            waiting_for_nobody_count=nobody,
         )
     names = await _names(session, {deputy.user_id, deputy.named_by_user_id})
     return BudgetDeputyPublic(
@@ -220,7 +231,8 @@ async def get_deputy(session: AsyncSession, ctx: Context) -> BudgetDeputyPublic:
         named_at=deputy.named_at,
         can_sign=await deputy_can_sign(session, ctx.organisation_id, deputy.user_id),
         waiting_count=waiting.get(deputy.user_id, 0),
-        waiting_for_nobody_count=waiting.get(None, 0),
+        waiting_for_other_count=other,
+        waiting_for_nobody_count=nobody,
     )
 
 

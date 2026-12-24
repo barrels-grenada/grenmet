@@ -36,8 +36,13 @@ export const budgetDeputyPublicSchema = z.object({
    */
   waiting_count: z.int(),
   /**
+   * Waiting For Other Count
+   * Requests that wait for a deputy named earlier, who can still sign
+   */
+  waiting_for_other_count: z.int(),
+  /**
    * Waiting For Nobody Count
-   * Requests at the last step that wait for a deputy to be named
+   * Requests at the last step that wait for a deputy to be named: with none, or with one named earlier who can no longer sign
    */
   waiting_for_nobody_count: z.int(),
 });

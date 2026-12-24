@@ -9,7 +9,9 @@ worker, because people also leave and lose roles while a request waits.
 import logging
 import uuid
 from collections import defaultdict
+from collections.abc import Awaitable, Callable
 from datetime import datetime
+from functools import partial
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,6 +52,10 @@ ROLE_OF_KEY = {
     access.BUDGET_RECEIVE: "stores-budget-accounts",
     access.BUDGET_DEPUTY_MANAGE: "stores-budget-deputy-admin",
 }
+#: Steps a grant for one department opens; every other one needs the whole organisation.
+DEPARTMENT_KEYS = frozenset(
+    rule.key for rule in transitions.BUDGET_STEPS if rule.scope == "department"
+)
 _OPENS = frozenset({access.BUDGET_READ, access.BUDGET_READ_AS_DEPUTY})
 
 
@@ -278,6 +284,7 @@ async def _tell_nobody(
         req,
         reference,
         role=ROLE_OF_KEY[key],
+        whole_organisation=key not in DEPARTMENT_KEYS,
         recipients=await _role_givers(session),
         since=since,
     )
@@ -335,33 +342,62 @@ async def note_deputy(session: AsyncSession, organisation_id: str) -> bool:
     return True
 
 
-async def sweep(session: AsyncSession) -> int:
-    """Check every deputy and every waiting request, each in its own transaction.
-    Returns how many changed."""
-    changed = 0
+async def due(
+    session: AsyncSession,
+) -> tuple[list[str], list[tuple[uuid.UUID, uuid.UUID]]]:
+    """What the job looks at: the organisations with a deputy, and every request that
+    waits with who asked for it."""
     organisations = await session.scalars(
         select(BudgetDeputy.organisation_id).order_by(BudgetDeputy.organisation_id)
     )
-    for organisation_id in organisations.all():
-        changed += await note_deputy(session, organisation_id)
-        await session.commit()
     waiting = await session.execute(
         select(BudgetRequest.id, BudgetRequest.requester_user_id)
         .where(BudgetRequest.status.in_(WAITING))
         .order_by(BudgetRequest.id)
     )
-    for request_id, requester_id in waiting.all():
-        # The account before the row, as in ``budget._read_request``: a notice names
-        # who asked.
-        await grants.hold_accounts(session, requester_id)
-        req = await session.scalar(
-            select(BudgetRequest)
-            .where(BudgetRequest.id == request_id, BudgetRequest.status.in_(WAITING))
-            .with_for_update(skip_locked=True)
-            .execution_options(populate_existing=True)
-        )
-        if req is not None:
-            changed += await note_state(session, req, reference(req.number))
-        await session.commit()
+    return list(organisations.all()), list(waiting.tuples().all())
+
+
+async def check_request(
+    session: AsyncSession, request_id: uuid.UUID, requester_id: uuid.UUID
+) -> bool:
+    """Look again at one waiting request. One that somebody is working on is left out:
+    their own step looks at it."""
+    # The account before the row, as in ``budget._read_request``: a notice names who
+    # asked.
+    await grants.hold_accounts(session, requester_id)
+    req = await session.scalar(
+        select(BudgetRequest)
+        .where(BudgetRequest.id == request_id, BudgetRequest.status.in_(WAITING))
+        .with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
+    )
+    return req is not None and await note_state(session, req, reference(req.number))
+
+
+async def sweep(session: AsyncSession) -> int:
+    """Check every deputy and every waiting request, each in its own transaction, and
+    return how many changed. A failure stops nothing else: it is counted, and the run
+    ends as failed so that monitoring sees it."""
+    organisations, waiting = await due(session)
+    await session.commit()
+    checks: list[Callable[[], Awaitable[bool]]] = [
+        *(partial(note_deputy, session, one) for one in organisations),
+        *(partial(check_request, session, one, asker) for one, asker in waiting),
+    ]
+    changed, failed = 0, 0
+    for check in checks:
+        try:
+            changed += await check()
+            await session.commit()
+        except Exception as error:
+            # Broad on purpose: whatever stops one check, the others go on.
+            await session.rollback()
+            failed += 1
+            logger.warning(
+                "One budget check failed", extra={"error_type": type(error).__name__}
+            )
     logger.info("Budget requests checked for signers", extra={"changed": changed})
+    if failed:
+        raise RuntimeError(f"{failed} budget check(s) failed")
     return changed

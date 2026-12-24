@@ -18,6 +18,14 @@ export const tenanciesIssueItemHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const tenanciesIssueItemHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * TenancyItemPublic
  */
 export const tenanciesIssueItemStatus201Schema = tenancyItemPublicSchema;
@@ -77,4 +85,5 @@ export const tenanciesIssueItemBodySchema = tenancyItemCreateSchema;
 
 export const tenanciesIssueItemHeadersSchema = z.object({
   "X-Barrels-Organisation": tenanciesIssueItemHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": tenanciesIssueItemHeaderIdempotencyKeySchema,
 });

@@ -117003,7 +117003,7 @@
           "tenancies"
         ],
         "summary": "Draft a tenancy",
-        "description": "The end date is the first day available to another tenancy.",
+        "description": "The end date is the first day available to another tenancy. The same draft sent again with the same Idempotency-Key answers the first one.",
         "operationId": "tenanciesCreateLease",
         "security": [
           {
@@ -117028,6 +117028,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -118852,7 +118871,7 @@
           "tenancies"
         ],
         "summary": "Issue keys or equipment",
-        "description": "Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409.",
+        "description": "Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409. The same handout sent again with the same Idempotency-Key answers the first one.",
         "operationId": "tenanciesIssueItem",
         "security": [
           {
@@ -118877,6 +118896,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -153883,10 +153921,15 @@
             "title": "Waiting Count",
             "description": "Requests that wait for this deputy now"
           },
+          "waiting_for_other_count": {
+            "type": "integer",
+            "title": "Waiting For Other Count",
+            "description": "Requests that wait for a deputy named earlier, who can still sign"
+          },
           "waiting_for_nobody_count": {
             "type": "integer",
             "title": "Waiting For Nobody Count",
-            "description": "Requests at the last step that wait for a deputy to be named"
+            "description": "Requests at the last step that wait for a deputy to be named: with none, or with one named earlier who can no longer sign"
           }
         },
         "type": "object",
@@ -153897,6 +153940,7 @@
           "named_at",
           "can_sign",
           "waiting_count",
+          "waiting_for_other_count",
           "waiting_for_nobody_count"
         ],
         "title": "BudgetDeputyPublic"
@@ -218394,6 +218438,10 @@
             "type": "string",
             "title": "Department Id"
           },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          },
           "can_view": {
             "type": "boolean",
             "title": "Can View"
@@ -218448,6 +218496,7 @@
         "required": [
           "organisation_id",
           "department_id",
+          "department_name",
           "can_view",
           "can_request",
           "can_approve",

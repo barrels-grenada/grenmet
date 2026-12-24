@@ -263,6 +263,7 @@ class StoresAccessPublic(BaseModel):
 
     organisation_id: str
     department_id: str
+    department_name: str
     can_view: bool
     can_request: bool
     can_approve: bool
@@ -489,6 +490,10 @@ class BudgetDeputyPublic(BaseModel):
         "opens the requests; false when nobody is named"
     )
     waiting_count: int = Field(description="Requests that wait for this deputy now")
+    waiting_for_other_count: int = Field(
+        description="Requests that wait for a deputy named earlier, who can still sign"
+    )
     waiting_for_nobody_count: int = Field(
-        description="Requests at the last step that wait for a deputy to be named"
+        description="Requests at the last step that wait for a deputy to be named: with "
+        "none, or with one named earlier who can no longer sign"
     )

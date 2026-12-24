@@ -27,7 +27,7 @@ type TenanciesCreateLeaseResponses = {
 
 /**
  * `POST /api/v1/tenancies/org/leases`
- * @description The end date is the first day available to another tenancy.
+ * @description The end date is the first day available to another tenancy. The same draft sent again with the same Idempotency-Key answers the first one.
  * @summary Draft a tenancy
  */
 export function tenanciesCreateLease<ThrowOnError extends boolean = true>(
@@ -38,6 +38,7 @@ export function tenanciesCreateLease<ThrowOnError extends boolean = true>(
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

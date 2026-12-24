@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import uuid
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
@@ -33,6 +34,7 @@ from .support import (
     Headers,
     active,
     colleague,
+    draft,
     grant,
     post,
     put,
@@ -481,3 +483,32 @@ async def test_a_key_going_out_and_back_is_published_to_a_reader(
         )
     )
     assert seen == (expected if read else [])
+
+
+async def test_the_same_new_record_sent_twice_is_one_record(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    h = await world(db_async)
+    lease = await draft(async_client, h)
+    tenancy = (await post(async_client, h, "/leases", lease))["id"]
+    await post(async_client, h, f"/leases/{tenancy}/activate")
+    item = {
+        "tenancy_id": tenancy,
+        "kind": "equipment",
+        "description": "Trolley",
+        "issued_to": "Ann Lee",
+        "quantity": 2,
+    }
+    once = {**h, "Idempotency-Key": str(uuid.uuid4())}
+    for path, body, changed in (
+        ("/leases", lease, {"notice_days": 7}),
+        ("/items", item, {"quantity": 3}),
+    ):
+        first = await async_client.post(API + path, headers=once, json=body)
+        again = await async_client.post(API + path, headers=once, json=body)
+        assert (first.status_code, again.status_code) == (201, 201), again.text
+        assert again.json() == first.json()
+        other = await async_client.post(API + path, headers=once, json=body | changed)
+        assert other.status_code == 409
+        fresh = await async_client.post(API + path, headers=h, json=body)
+        assert fresh.json()["id"] != first.json()["id"]

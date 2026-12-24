@@ -63,6 +63,8 @@ as a list. Searches use literal, case-insensitive text in `q`.
   (name, role, email, phone) with a `revision`. PUT sends the revision that was read;
   409 when the list changed since. An old form can therefore not bring back a person
   who deleted their account. Keep personal details out of free-text notes.
+- `POST /leases` and `POST /items` take an optional `Idempotency-Key`: the same request
+  sent again by the same person answers the first record.
 - `POST /leases` takes `tenant_id`, `unit_id`, `start_date`, `end_date` and
   `notice_days`. The period must be positive. The notice period is recorded
   for reference. `GET /leases/{tenancy_id}` reads the record.

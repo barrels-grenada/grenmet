@@ -62,7 +62,9 @@ def reference(number: int) -> str:
 
 async def get_access(session: AsyncSession, user: User) -> StoresAccessPublic:
     ctx = await access.context_for(session, user)
+    department = await session.get(Department, ctx.department_id)
     return StoresAccessPublic(
+        department_name=department.name if department else ctx.department_id,
         organisation_id=ctx.organisation_id,
         department_id=ctx.department_id,
         can_view=has_permission(current_user=user, permission_key=access.VIEW),

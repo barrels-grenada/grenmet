@@ -133,6 +133,7 @@ export function KeptForm({
   // State arrives one render late; the ref stops a second press at once.
   const sending = useRef(false);
   const own = useRef<HTMLFormElement>(null);
+  const words = useRef<HTMLParagraphElement>(null);
   const [request] = useState(once);
 
   useEffect(() => {
@@ -161,6 +162,12 @@ export function KeptForm({
   useEffect(() => {
     if (keep && own.current) putBack(own.current, action, keep);
   }, [action, keep]);
+
+  // The answer stands under the button, which can be at the edge of the screen: the
+  // focus brings it into view, as in the safety forms.
+  useEffect(() => {
+    if (said) words.current?.focus();
+  }, [said]);
 
   async function send(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -214,8 +221,10 @@ export function KeptForm({
       </div>
       {said ? (
         <p
-          className={`rounded-md border px-4 py-3 ${done ? "border-primary" : "border-destructive"}`}
+          className={`scroll-my-24 rounded-md border px-4 py-3 outline-none ${done ? "border-primary" : "border-destructive"}`}
+          ref={words}
           role={done ? "status" : "alert"}
+          tabIndex={-1}
         >
           {said.text}{" "}
           <Way

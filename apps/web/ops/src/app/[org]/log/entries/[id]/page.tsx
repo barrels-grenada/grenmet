@@ -155,7 +155,7 @@ export default async function LogEntryPage({
           />
         </label>
         <button
-          className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium"
+          className="bg-primary text-primary-foreground min-h-11 rounded-md px-3 text-sm font-medium"
           type="submit"
         >
           Add update

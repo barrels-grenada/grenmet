@@ -66,7 +66,13 @@ from src.hr.training.models import TrainingRecord
 from src.hr.training.schemas import TrainingRecordInput
 from src.hr.workflow import department_defaults
 from src.hr.workflow import service as workflow_service
-from src.hr.workflow.models import ApprovalActionLog, WorkflowAction, WorkflowType
+from src.hr.workflow.models import (
+    ApprovalActionLog,
+    WorkflowAction,
+    WorkflowInstance,
+    WorkflowStatus,
+    WorkflowType,
+)
 from src.hr.workflow.schemas import WorkflowActionRequest
 from src.staff.models import (
     Department,
@@ -457,10 +463,14 @@ async def _leave(
         )
     )
     if existing is not None:
-        if await _decide(
-            session, staff, existing.workflow_instance_id, leave.decisions
-        ):
-            result.created.append(f"leave:{leave.who} (missing decisions)")
+        await _finish(
+            session,
+            staff,
+            existing.workflow_instance_id,
+            leave.decisions,
+            f"leave:{leave.who}",
+            result,
+        )
         return
     next_month = _months(local_today())[1][0]
     first_day = next_month + timedelta(days=leave.starts_after)
@@ -480,6 +490,28 @@ async def _leave(
     )
     await _decide(session, staff, request.workflow_instance_id, leave.decisions)
     result.created.append(f"leave:{leave.who} ({leave.reason})")
+
+
+async def _finish(
+    session: AsyncSession,
+    staff: dict[str, User],
+    workflow_id: UUID | None,
+    decisions: tuple[tuple[str, WorkflowAction], ...],
+    name: str,
+    result: SeedResult,
+) -> None:
+    """A form of an earlier run: add what is missing, or report that it waits."""
+    if await _decide(session, staff, workflow_id, decisions):
+        result.created.append(f"{name} (missing decisions)")
+    elif workflow_id is not None and await session.scalar(
+        select(WorkflowInstance.id).where(
+            WorkflowInstance.id == workflow_id,
+            WorkflowInstance.status == WorkflowStatus.PENDING,
+        )
+    ):
+        result.skipped.append(
+            f"{name}: somebody else decided a part, and it still waits for a decision"
+        )
 
 
 async def _decide(
@@ -576,8 +608,14 @@ async def _absences(
             )
         )
         if existing is not None:
-            if await _decide(session, staff, existing.workflow_instance_id, decisions):
-                result.created.append(f"absence:{who} (missing decisions)")
+            await _finish(
+                session,
+                staff,
+                existing.workflow_instance_id,
+                decisions,
+                f"absence:{who}",
+                result,
+            )
             continue
         day = next(
             day
@@ -617,8 +655,14 @@ async def _status_reports(
             )
         )
         if existing is not None:
-            if await _decide(session, staff, existing.workflow_instance_id, decisions):
-                result.created.append("status-report (missing decisions)")
+            await _finish(
+                session,
+                staff,
+                existing.workflow_instance_id,
+                decisions,
+                "status-report",
+                result,
+            )
             continue
         shift, entries = await _presence(session, staff, day)
         all_there = all(e.personnel_status == PersonnelStatus.PRESENT for e in entries)

@@ -184,6 +184,23 @@ it waits for text that is not saved yet.
    one needs a second tick that somebody reads its requests every working day. A person
    who may only read the settings gets them as text.
 
+**How the request pages work (#1892).** For whoever changes them:
+
+- Reads are in `src/lib/requests/load.ts` and `found.ts`. Every step on a request is one
+  row of `changeRequestSchema` (`inputs.ts`), sent by `change.ts`. Every code of FastAPI
+  has its words in `words.ts`, where a missing one fails the type check.
+- A page offers only the `steps` FastAPI returns (`can_add`, `can_change` likewise).
+- A form that decides or mails carries `seen` (the length of the history) and `writer`.
+  When somebody else did something since, nothing is sent and the text stays. One's own
+  steps do not count. The settings carry a print of what was shown.
+- FastAPI leaves passenger assistance out for a person who may not read it. Never say
+  here how many are left out.
+- No name or text of a request in an address, browser title, cookie or log.
+- The pages read on the server for each request and keep no client cache, so one
+  organisation's requests cannot show in another.
+- An item is matched only with `?request=<id>`, on the way from a lost property request.
+- Saving the settings opens and closes the public forms: opening one needs `staffed`.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

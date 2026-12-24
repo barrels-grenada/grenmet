@@ -20,7 +20,7 @@ class ReportSettingsPublic(BaseModel):
 
     allow_public: bool
     allow_anonymous: bool
-    #: Months after sorting that a report's name, contact and photo are kept (12 until
+    #: Months after sorting that a report's name and contact are kept (12 until
     #: the organisation sets it); counted from its arrival while nobody has sorted it.
     contact_kept_months: int
     updated_at: UtcDateTime | None
@@ -152,8 +152,9 @@ class PublicReportPlaceInfo(BaseModel):
     name_required: bool
     #: Whether a photo is taken.
     photo_accepted: bool
-    #: Months a name, contact and photo are kept after the report is sorted, or after it
-    #: was sent if nobody has sorted it by then. The page says both.
+    #: Months a name and contact are kept after the report is sorted, or after it was
+    #: sent if nobody has sorted it by then. The words and photo stay until staff remove
+    #: them. The page says all three.
     contact_kept_months: int
 
 
@@ -197,7 +198,7 @@ class PublicReportEntry(BaseModel):
     place_id: str
     place_name: str
     has_contact: bool
-    #: When the name, contact and photo were removed after the period; null before.
+    #: When the name and contact were removed; null before.
     contact_removed_at: UtcDateTime | None
     photo_file_id: str | None
     case_id: str | None

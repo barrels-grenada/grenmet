@@ -156,10 +156,10 @@ One engine, several programmes, each its own entitlement and permissions.
   assessment forward when reviewing. Built in the API (#1878): classes,
   reviews, controls with checks, links to cases, overdue reviews and checks.
   Reports without sign-in come in through a place's printed code and wait to be
-  sorted; those who sort get a bell, and the name, contact and photo are removed a
-  set number of months after sorting (12 unless the organisation sets another;
-  counted from arrival while nobody has sorted it), or
-  at once by staff. Not yet: the web screens.
+  sorted; those who sort get a bell, and the name and contact are removed a set
+  number of months after sorting (12 unless the organisation sets another;
+  counted from arrival while nobody has sorted it). The words and photo stay
+  until staff remove them. Not yet: the web screens.
 - Performance indicators as rates (for example per 100,000 aircraft
   movements) with alert levels; goals; audit templates whose answers create
   findings with their own corrective actions.

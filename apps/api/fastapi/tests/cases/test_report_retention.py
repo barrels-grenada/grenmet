@@ -1,4 +1,4 @@
-"""Name, contact and photo of a sorted report go after the organisation's period (#1878)."""
+"""Name and contact of a report go after the organisation's period; the photo stays (#1878)."""
 
 from datetime import timedelta
 from typing import Any
@@ -129,7 +129,7 @@ async def test_the_period_defaults_to_twelve_months_and_is_set_through_the_setti
     assert again.json()["contact_kept_months"] == 3
 
 
-async def test_a_report_sorted_longer_ago_than_the_period_loses_name_contact_and_photo(
+async def test_a_report_sorted_longer_ago_than_the_period_loses_name_and_contact_only(
     async_client: httpx.AsyncClient, db_async: AsyncSession, shelf: Shelf
 ) -> None:
     crew = await make_crew(db_async)
@@ -145,20 +145,16 @@ async def test_a_report_sorted_longer_ago_than_the_period_loses_name_contact_and
 
     result = await report_retention.remove_expired_contacts(db_async)
     assert result.removed == 1
-    assert result.failed == 0
 
     gone = await fresh(db_async, old)
-    assert (gone.reporter_name, gone.reporter_contact, gone.photo_file_id) == (
-        None,
-        None,
-        None,
-    )
+    assert (gone.reporter_name, gone.reporter_contact) == (None, None)
+    assert gone.photo_file_id is not None
+    assert gone.photo_digest is not None
     assert gone.contact_removed_at is not None
     assert gone.words == "Strange noise from the tug"
     assert gone.status == "closed"
-    assert len(shelf.objects) == 2
-    assert len(shelf.deleted) == 1
-    assert await db_async.scalar(select(OrgUpload.id).limit(1)) is not None
+    assert len(shelf.objects) == 3
+    assert shelf.deleted == []
     for kept in (recent, waiting):
         row = await fresh(db_async, kept)
         assert row.reporter_name == "Test Person"
@@ -170,7 +166,7 @@ async def test_a_report_sorted_longer_ago_than_the_period_loses_name_contact_and
     ).json()
     assert seen["has_contact"] is False
     assert seen["contact_removed_at"] is not None
-    assert seen["photo_file_id"] is None
+    assert seen["photo_file_id"] == str(gone.photo_file_id)
     # A second run finds nothing.
     assert (await report_retention.remove_expired_contacts(db_async)).removed == 0
 
@@ -199,77 +195,64 @@ async def test_the_organisation_s_own_period_decides_also_when_it_is_suspended(
     result = await report_retention.remove_expired_contacts(db_async)
     assert result.removed == 1
     assert (await fresh(db_async, short)).contact_removed_at is not None
-    assert shelf.objects == {}
-
-
-async def test_a_storage_failure_leaves_the_row_and_does_not_stop_the_others(
-    async_client: httpx.AsyncClient,
-    db_async: AsyncSession,
-    shelf: Shelf,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from botocore.exceptions import EndpointConnectionError
-
-    crew = await make_crew(db_async)
-    code = await open_place(async_client, crew)
-    first = await report_sorted(async_client, db_async, crew, code, months_ago=14)
-    second = await report_sorted(async_client, db_async, crew, code, months_ago=14)
-    failing = (await fresh(db_async, first)).photo_file_id
-    failing_key = await db_async.scalar(
-        select(OrgUpload.object_key).where(OrgUpload.id == failing)
-    )
-
-    def delete(key: str) -> None:
-        if key == failing_key:
-            raise EndpointConnectionError(endpoint_url="http://storage.example.com")
-        shelf.delete_object(key)
-
-    monkeypatch.setattr(storage.storage_service, "delete_object", delete)
-    result = await report_retention.remove_expired_contacts(db_async)
-    assert (result.removed, result.failed) == (1, 1)
-    kept = await fresh(db_async, first)
-    assert kept.reporter_name == "Test Person"
-    assert kept.photo_file_id == failing
-    assert kept.contact_removed_at is None
-    assert (await fresh(db_async, second)).contact_removed_at is not None
-    # The next day tries again.
-    monkeypatch.setattr(storage.storage_service, "delete_object", shelf.delete_object)
-    again = await report_retention.remove_expired_contacts(db_async)
-    assert (again.removed, again.failed) == (1, 0)
-    assert (await fresh(db_async, first)).contact_removed_at is not None
-
-
-async def test_a_row_that_is_no_longer_past_its_period_is_not_cleared(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, shelf: Shelf
-) -> None:
-    crew = await make_crew(db_async)
-    code = await open_place(async_client, crew)
-    recent = await report_sorted(async_client, db_async, crew, code, months_ago=1)
-    cleared = await report_retention._clear_batch(db_async, [recent], utc_now())
-    assert cleared == 0
-    assert (await fresh(db_async, recent)).reporter_name == "Test Person"
     assert len(shelf.objects) == 1
 
 
-async def test_a_photo_something_else_still_points_at_keeps_its_object_and_row(
+async def test_an_anonymous_report_past_its_period_is_left_with_its_photo(
     async_client: httpx.AsyncClient, db_async: AsyncSession, shelf: Shelf
 ) -> None:
     crew = await make_crew(db_async)
     code = await open_place(async_client, crew)
     old = await report_sorted(async_client, db_async, crew, code, months_ago=14)
-    young = await report_sorted(async_client, db_async, crew, code, months_ago=1)
-    photo = (await fresh(db_async, old)).photo_file_id
     await db_async.execute(
-        text("UPDATE cases.public_report SET photo_file_id = :p WHERE id = :i"),
-        {"p": photo, "i": young},
+        text(
+            "UPDATE cases.public_report SET reporter_name = NULL, "
+            "reporter_contact = NULL WHERE id = :i"
+        ),
+        {"i": old},
     )
     await db_async.commit()
+    assert (await report_retention.remove_expired_contacts(db_async)).removed == 0
+    row = await fresh(db_async, old)
+    assert row.photo_file_id is not None
+    assert row.contact_removed_at is None
+    assert len(shelf.objects) == 1
+
+
+async def test_a_backlog_larger_than_one_batch_is_cleared_in_one_run(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    crew = await make_crew(db_async)
+    code = await open_place(async_client, crew)
+    for _ in range(3):
+        await report_sorted(
+            async_client, db_async, crew, code, months_ago=14, photo=False
+        )
+    monkeypatch.setattr(report_retention, "BATCH_SIZE", 2)
     result = await report_retention.remove_expired_contacts(db_async)
-    assert result.removed == 1
-    assert shelf.deleted == []
-    assert (await fresh(db_async, old)).photo_file_id is None
-    assert (await fresh(db_async, young)).photo_file_id == photo
-    assert await db_async.get(OrgUpload, photo) is not None
+    assert (result.removed, result.batches) == (3, 2)
+
+
+async def test_staff_can_still_remove_the_photo_after_the_period(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, shelf: Shelf
+) -> None:
+    crew = await make_crew(db_async)
+    code = await open_place(async_client, crew)
+    old = await report_sorted(async_client, db_async, crew, code, months_ago=14)
+    await report_retention.remove_expired_contacts(db_async)
+    assert len(shelf.objects) == 1
+    erased = await async_client.post(
+        f"{REPORTS}/{old}/erase",
+        headers=crew.h(crew.owner),
+        json={"reason": "A face is in the photo"},
+    )
+    assert erased.status_code == 200, erased.text
+    row = await fresh(db_async, old)
+    assert (row.photo_file_id, row.photo_digest, row.words) == (None, None, None)
+    assert shelf.objects == {}
+    assert await db_async.scalar(select(OrgUpload.id).limit(1)) is None
 
 
 @pytest.mark.parametrize(("months_ago", "goes"), [(13, True), (11, False)])
@@ -290,7 +273,9 @@ async def test_a_report_nobody_sorted_counts_from_its_arrival_and_still_waits(
     await db_async.commit()
     await report_retention.remove_expired_contacts(db_async)
     row = await fresh(db_async, waiting)
-    assert (row.reporter_name is None, shelf.objects == {}) == (goes, goes)
+    assert (row.reporter_name is None) is goes
+    assert row.photo_file_id is not None
+    assert len(shelf.objects) == 1
     assert (row.status, row.words) == ("to_sort", "Strange noise from the tug")
     sorted_later = await async_client.post(
         f"{REPORTS}/{waiting}/sort",

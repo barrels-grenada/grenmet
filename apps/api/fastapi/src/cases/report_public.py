@@ -110,7 +110,7 @@ class PlaceView:
     place_name: str
     organisation_name: str
     name_required: bool
-    #: Months name, contact and photo are kept after sorting (after arrival while nobody
+    #: Months name and contact are kept after sorting (after arrival while nobody
     #: has sorted it), as told on the form.
     kept_months: int
 
@@ -337,23 +337,20 @@ def same_content(
 ) -> bool:
     """Is a saved report what this form says? Words, where, when, the photo, and name and
     contact as they are kept (an anonymous form keeps none). A report whose words were
-    removed counts as the same, and so does one whose name, contact and photo were
-    removed after the period: nothing is left to compare."""
+    removed counts as the same: nothing is left to compare. Name and contact removed
+    after the period are not compared."""
     if report.words_removed_at is not None:
         return True
     if (
         report.words != submission.words
         or report.where_detail != submission.where
         or report.occurred_at != submission.when
+        or report.photo_digest != submission.photo_digest
     ):
         return False
     if report.contact_removed_at is not None:
         return True
-    return (
-        report.reporter_name == name
-        and report.reporter_contact == contact
-        and report.photo_digest == submission.photo_digest
-    )
+    return report.reporter_name == name and report.reporter_contact == contact
 
 
 async def save_report(

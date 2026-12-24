@@ -472,7 +472,7 @@ class ReportSettings(Base):
     allow_public: Mapped[bool] = mapped_column(default=False)
     allow_anonymous: Mapped[bool] = mapped_column(default=False)
     #: Months after sorting (after arrival while nobody has sorted it) that a report's
-    #: name, contact and photo are kept.
+    #: name and contact are kept.
     contact_kept_months: Mapped[int] = mapped_column(default=12, server_default="12")
     updated_by: Mapped[uuid.UUID]
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
@@ -584,9 +584,9 @@ class PublicReport(Base):
             postgresql_where=sa.text("submission_id IS NOT NULL"),
         ),
         sa.CheckConstraint(
-            "contact_removed_at IS NULL OR (reporter_name IS NULL "
-            "AND reporter_contact IS NULL AND photo_file_id IS NULL "
-            "AND photo_digest IS NULL)",
+            "(contact_removed_at IS NULL OR (reporter_name IS NULL "
+            "AND reporter_contact IS NULL)) AND (words_removed_at IS NULL "
+            "OR (photo_file_id IS NULL AND photo_digest IS NULL))",
             name="removed_state",
         ),
         sa.Index("public_report_photo_idx", "photo_file_id"),
@@ -617,7 +617,7 @@ class PublicReport(Base):
         ForeignKey("org.upload.id", ondelete="SET NULL")
     )
     #: SHA-256 (hex) of the photo as it was sent, before it was written anew: tells a
-    #: repeat of the same form from one with another photo. Goes with the photo.
+    #: repeat of the same form from one with another photo. Stays and goes with the photo.
     photo_digest: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(15), default=ReportStatus.TO_SORT.value)
     case_id: Mapped[str | None] = mapped_column(String(100))
@@ -626,13 +626,13 @@ class PublicReport(Base):
     close_reason: Mapped[str | None] = mapped_column(String(1000))
     sorted_by: Mapped[uuid.UUID | None]
     sorted_at: Mapped[datetime | None]
-    #: When the retention job (or staff) removed the name, contact and photo.
+    #: When the retention job (or staff) removed the name and contact.
     contact_removed_at: Mapped[datetime | None]
-    #: When staff removed the words too, who, and why (staff's own text).
+    #: When staff removed the words and photo too, who, and why (staff's own text).
     words_removed_at: Mapped[datetime | None]
     erased_by: Mapped[uuid.UUID | None]
     erase_reason: Mapped[str | None] = mapped_column(String(1000))
-    #: Months name, contact and photo are kept after sorting (after arrival while nobody
+    #: Months name and contact are kept after sorting (after arrival while nobody
     #: has sorted it), as told on the form when the report was saved. The job takes the
     #: smaller of this and the present setting.
     contact_kept_months: Mapped[int] = mapped_column(default=12, server_default="12")

@@ -236,12 +236,13 @@ suppressed addresses; transactional mail does not.
 **Reports without sign-in (#1878, additive).** `GET /api/v1/cases/public/report-places/{code}`
 (`casesPublicReportPlaceInfo`, 60 a minute per visitor) answers the organisation and place
 names, whether a name and contact are required, whether a photo is taken, and
-`contact_kept_months` (how long a name, contact and photo are kept after the report is
+`contact_kept_months` (how long a name and contact are kept after the report is
 sorted, or after it was sent while nobody has sorted it; the report stores it when it is
 saved). The page must say, before anything is sent: "We do not store who you are unless you
 tell us." (never "nobody can know who you are"); "A bot check by Cloudflare runs on this page
-and sees your internet address."; and "We remove your name, contact and photo N months after
-we have dealt with your report, or N months after you sent it if nobody has by then." The
+and sees your internet address."; and "We remove your name and contact N months after we
+have dealt with your report, or N months after you sent it if nobody has by then. Your words
+and photo stay until staff remove them." The
 first sentence is about the report only; the second is why it promises no more.
 `POST /api/v1/cases/public/report-places/{code}/reports` (`casesPublicReportSend`) takes a
 multipart form (`words`, `where`, `when`, `anonymous`, `name`, `contact`, `photo` (a file,

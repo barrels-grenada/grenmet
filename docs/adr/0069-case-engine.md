@@ -40,17 +40,18 @@ Note 23 December 2026 (first slice of #1878, API only, decisions 3, 7 and 9 buil
   the contact key, which is `grant_only`: an owner with a two-step session gives it to a
   colleague, never to themselves, and neither an admin nor a team manager can give it.
   Its bundle holds that key alone. Reading a name or contact writes an audit entry.
-- **Keeping and removing what a stranger left.** The name, contact and photo of a report
+- **Keeping and removing what a stranger left.** The name and contact of a report
   are kept for a number of months after it is sorted (1 to 60, 12 until the organisation
   sets it). The form shows the number, and the report stores it when it is saved: the job
   uses the smaller of that promise and the present setting, so a longer setting later
   never lengthens what somebody was told. While nobody has sorted a report the months
-  count from its arrival, so nothing personal is kept without an end; the report itself
+  count from its arrival, so no name or contact is kept without an end; the report itself
   still waits to be sorted, and sorting it before then starts the months anew. The form
   says so, promises no more than that who you are is not stored, and says that the bot
   check (Cloudflare) sees the visitor's address. The
-  words, place, time and state stay. A daily job does it; `safety.reports.delete` lets
-  staff remove the whole content of one report at once (words and place detail too; the
+  words, photo, place, time and state stay until staff remove them (owner decision,
+  24 December 2026). A daily job does it; `safety.reports.delete` lets
+  staff remove the whole content of one report at once (words, photo and place detail too; the
   reason is kept, the text is not), and a report still waiting is closed in the same
   step. Both use one function. Removal also clears the copy in the case made from the
   report, but only what is still exactly what sorting wrote (locked report first, then

@@ -26,7 +26,8 @@ DOMAIN = Domain(
             "src.cases.jobs:remind_overdue_case_actions",
             cron={"hour": {11}, "minute": {30}},
         ),
-        # Name, contact and photo of sorted reports past their period, 03:20 UTC.
+        # Name and contact of reports past their period, 03:20 UTC. The photo stays
+        # until staff remove it.
         WorkerJob(
             "src.cases.jobs:remove_expired_report_contacts",
             cron={"hour": {3}, "minute": {20}},

@@ -470,7 +470,7 @@ async def test_after_an_unclear_commit_the_photo_goes_only_when_no_report_names_
     assert len(shelf.objects) == 1
 
 
-async def test_a_repeat_counts_as_saved_after_the_photo_was_removed(
+async def test_a_repeat_after_the_contact_was_removed_still_compares_the_photo(
     async_client: httpx.AsyncClient, db_async: AsyncSession, shelf: Shelf
 ) -> None:
     crew = await make_crew(db_async)
@@ -483,8 +483,12 @@ async def test_a_repeat_counts_as_saved_after_the_photo_was_removed(
     await db_async.commit()
     assert (await report_retention.remove_expired_contacts(db_async)).removed == 1
     (row,) = await stored(db_async)
-    assert (row.photo_digest, row.photo_file_id, shelf.objects) == (None, None, {})
-    assert (await send(async_client, code, fields)).status_code == 202
+    assert row.reporter_name is None
+    assert row.photo_digest is not None
+    assert len(shelf.objects) == 1
+    assert (await send(async_client, code, fields, photo=photo)).status_code == 202
+    assert (await send(async_client, code, fields)).status_code == 409
+    assert len(await stored(db_async)) == 1
     trail = await db_async.scalars(
         select(AuditEntry).where(AuditEntry.record_type == "public_report")
     )

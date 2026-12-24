@@ -1,18 +1,18 @@
 """Removing what a stranger left on a report sent without sign-in: one place that does it,
 two callers.
 
-* The daily job removes name, contact and photo of a report sorted longer ago than it was
-  promised (or, while nobody has sorted it, received longer ago): the smaller of the months stored with the report when it was saved and the
-  organisation's present setting (1 to 60, 12 by default). A longer setting later never
-  lengthens what somebody was told. The words, place, time, state and what became of the
-  report stay. A report nobody sorted still waits to be sorted, with its words.
+* The daily job removes name and contact of a report sorted longer ago than it was
+  promised (or, while nobody has sorted it, received longer ago): the smaller of the
+  months stored with the report when it was saved and the organisation's present setting
+  (1 to 60, 12 by default). A longer setting later never lengthens what somebody was
+  told. The words, photo, place, time, state and what became of the report stay until
+  staff remove them. A report nobody sorted still waits to be sorted.
   The job covers every organisation, also a suspended one, one without the product and one
-  that has switched reports off.
-* Staff can remove the content at once (``erase``): name, contact, photo and words.
+  that has switched reports off. It never calls the storage.
+* Staff can remove the content at once (``erase``): name, contact, photo and words. The
+  stored photo goes first with no transaction open (removing twice does no harm); then one
+  short transaction reads the row again and clears it. A storage failure changes nothing.
 
-Order, for both: the stored object goes first with no transaction open (removing twice does
-no harm); then one short transaction reads the row again and clears it. A storage failure
-leaves the row as it was; the job tries again the next day and goes on with the others.
 Only numbers are logged.
 """
 
@@ -56,8 +56,6 @@ MAX_BATCHES = 50
 @dataclass(frozen=True)
 class RetentionResult:
     removed: int = 0
-    #: Rows left as they were because the object could not be removed.
-    failed: int = 0
     batches: int = 0
 
 
@@ -70,16 +68,14 @@ def _months() -> ColumnElement[int]:
 
 
 def _expired(now: datetime) -> ColumnElement[bool]:
-    """SQL: sorted (or, unsorted, received) longer ago than promised, and something is
-    left."""
+    """SQL: sorted (or, unsorted, received) longer ago than promised, and a name or
+    contact is left."""
     since = func.coalesce(PublicReport.sorted_at, PublicReport.created_at)
     return and_(
         PublicReport.contact_removed_at.is_(None),
         or_(
             PublicReport.reporter_name.is_not(None),
             PublicReport.reporter_contact.is_not(None),
-            PublicReport.photo_file_id.is_not(None),
-            PublicReport.photo_digest.is_not(None),
         ),
         since + func.make_interval(0, _months()) < now,
     )
@@ -126,16 +122,16 @@ async def clear_content(
     reason: str | None = None,
 ) -> None:
     """The one place that clears a report's content, in the caller's transaction on a
-    row it has locked: name, contact and the photo (its upload row goes unless something
-    else points at it); with ``with_words`` also the words and the place detail, who did
-    it and why."""
-    photo_id = report.photo_file_id
+    row it has locked: name and contact; with ``with_words`` (staff only) also the
+    words, the place detail and the photo (its upload row goes unless something else
+    points at it), who did it and why."""
+    photo_id = report.photo_file_id if with_words else None
     report.reporter_name = None
     report.reporter_contact = None
-    report.photo_file_id = None
-    report.photo_digest = None
     report.contact_removed_at = now
     if with_words:
+        report.photo_file_id = None
+        report.photo_digest = None
         report.words = None
         report.where_detail = None
         report.words_removed_at = now
@@ -150,74 +146,33 @@ async def remove_expired_contacts(
     session: AsyncSession, *, now: datetime | None = None
 ) -> RetentionResult:
     moment = now or utc_now()
-    removed = failed = batches = 0
-    after = ""
+    removed = batches = 0
     while batches < MAX_BATCHES:
-        rows = (
-            await session.execute(
-                _with_settings(
-                    select(
-                        PublicReport.id,
-                        PublicReport.photo_file_id,
-                        OrgUpload.object_key,
-                    ).outerjoin(OrgUpload, OrgUpload.id == PublicReport.photo_file_id)
-                )
-                .where(_expired(moment), PublicReport.id > after)
+        # Locked and read again by the database: a report sorted a moment ago is no
+        # longer past its period and is left alone.
+        reports = (
+            await session.scalars(
+                _with_settings(select(PublicReport))
+                .where(_expired(moment))
                 .order_by(PublicReport.id)
                 .limit(BATCH_SIZE)
+                .with_for_update(of=PublicReport)
+                .execution_options(populate_existing=True)
             )
         ).all()
-        if not rows:
+        if not reports:
             break
         batches += 1
-        after = rows[-1].id
-        # Whether something else points at the photo is read before the transaction ends.
-        shared = {
-            row.id: row.photo_file_id is not None
-            and await _shared(session, row.photo_file_id, row.id)
-            for row in rows
-        }
-        # The reads are done: no transaction stays open across the storage calls.
-        # commit: a job; storage is called between short transactions
-        await session.commit()
-        confirmed: list[str] = []
-        for row in rows:
-            if (
-                row.object_key is not None
-                and not shared[row.id]
-                and not await remove_object(row.object_key)
-            ):
-                failed += 1
-                continue
-            confirmed.append(row.id)
-        removed += await _clear_batch(session, confirmed, moment)
+        for report in reports:
+            await clear_content(session, report, now=moment)
+        removed += len(reports)
         # commit: a job; one short transaction per batch
         await session.commit()
     logger.info(
         "Report contact retention finished",
-        extra={"area": "cases", "removed": removed, "failed": failed},
+        extra={"area": "cases", "removed": removed},
     )
-    return RetentionResult(removed=removed, failed=failed, batches=batches)
-
-
-async def _clear_batch(session: AsyncSession, ids: list[str], now: datetime) -> int:
-    """One short transaction: read each row again and clear it only if it is still past
-    its period."""
-    if not ids:
-        return 0
-    locked = (
-        await session.execute(
-            _with_settings(select(PublicReport))
-            .where(PublicReport.id.in_(ids), _expired(now))
-            .order_by(PublicReport.id)
-            .with_for_update(of=PublicReport)
-        )
-    ).scalars()
-    count = 0
-    for report in locked:
-        await clear_content(session, report, now=now)
-        count += 1
-    return count
+    return RetentionResult(removed=removed, batches=batches)
 
 
 class Erased(NamedTuple):

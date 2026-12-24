@@ -23,7 +23,7 @@ from .report_schemas import ReportPlaceCreate, ReportPlaceUpdate, ReportSettings
 
 #: The most places one organisation keeps for a programme.
 MAX_PLACES = 200
-#: Months a sorted report keeps its name, contact and photo, until set otherwise.
+#: Months a sorted report keeps its name and contact, until set otherwise.
 DEFAULT_KEPT_MONTHS = 12
 
 

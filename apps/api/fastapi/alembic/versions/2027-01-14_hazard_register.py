@@ -585,9 +585,9 @@ def upgrade() -> None:
             name=op.f("public_report_erased_pair_check"),
         ),
         sa.CheckConstraint(
-            "contact_removed_at IS NULL OR (reporter_name IS NULL "
-            "AND reporter_contact IS NULL AND photo_file_id IS NULL "
-            "AND photo_digest IS NULL)",
+            "(contact_removed_at IS NULL OR (reporter_name IS NULL "
+            "AND reporter_contact IS NULL)) AND (words_removed_at IS NULL "
+            "OR (photo_file_id IS NULL AND photo_digest IS NULL))",
             name=op.f("public_report_removed_state_check"),
         ),
         sa.CheckConstraint(

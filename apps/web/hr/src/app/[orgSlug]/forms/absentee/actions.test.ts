@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { submitAbsenteeReport } from "@/lib/hr-absentee-report";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { NO_ANSWER } from "@/lib/keep-on-loss";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { fileAbsenteeReportAction } from "./actions";
 
@@ -235,7 +236,7 @@ describe("fileAbsenteeReportAction", () => {
     });
     expect(
       (await fileAbsenteeReportAction("gaa", IDLE, form(VALID))).message
-    ).toMatch(TRY_AGAIN_RE);
+    ).toBe(NO_ANSWER);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

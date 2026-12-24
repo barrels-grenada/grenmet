@@ -13,7 +13,8 @@ from src.auth.models import User, UserRoleAssignment, UserRoleLink
 from src.hr.absentee.models import AbsenteeReport
 from src.hr.dailystatus.models import StatusReport, StatusReportEntry
 from src.hr.exchange.models import ShiftSwapRequest
-from src.hr.filing import ERROR_FORM_ALREADY_SENT
+from src.hr.filing import ERROR_FORM_ALREADY_SENT, ERROR_FORM_NOT_YOURS_NOW
+from src.hr.models import EmploymentRecord
 from src.hr.workflow.models import WorkflowInstance, WorkflowType
 from src.idempotency import IdempotencyKey
 from src.orm import Base
@@ -204,6 +205,23 @@ async def test_a_stored_form_is_not_shown_after_the_right_is_taken_away(
     await db_async.commit()
 
     assert (await _send(async_client, form, key)).status_code == 403
+
+
+async def test_a_stored_form_is_not_shown_after_the_work_there_ended(
+    db_async: AsyncSession, async_client: AsyncClient
+) -> None:
+    form = await _absence(db_async)
+    key = str(uuid.uuid4())
+    assert (await _send(async_client, form, key)).status_code == 201
+    await db_async.execute(
+        delete(EmploymentRecord).where(EmploymentRecord.user_id == form[2].id)
+    )
+    await db_async.commit()
+
+    answer = await _send(async_client, form, key)
+
+    assert answer.status_code == 403
+    assert answer.json()["detail"] == ERROR_FORM_NOT_YOURS_NOW
 
 
 async def test_two_sends_at_the_same_moment_store_one_form(

@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadStatusStaffing, submitDailyStatus } from "@/lib/hr-daily-status";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { NO_ANSWER } from "@/lib/keep-on-loss";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { fileDailyStatusAction } from "./actions";
 
@@ -243,6 +244,6 @@ describe("fileDailyStatusAction", () => {
     });
     expect(
       (await fileDailyStatusAction("gaa", IDLE, form(VALID))).message
-    ).toMatch(TRY_AGAIN_RE);
+    ).toBe(NO_ANSWER);
   });
 });

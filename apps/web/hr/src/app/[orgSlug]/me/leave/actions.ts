@@ -4,6 +4,7 @@ import { leaveTypeSchema } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { submitLeaveRequest } from "@/lib/hr-leave-request";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { NO_ANSWER } from "@/lib/keep-on-loss";
 import type { LeaveRequestState } from "@/lib/leave-request-state";
 import {
   checkLeaveDates,
@@ -169,5 +170,5 @@ async function requestLeave(
   if (outcome.reason === "invalid") {
     return { status: "error", message: "Check the leave type and dates." };
   }
-  return { status: "error", message: TRY_AGAIN };
+  return { status: "error", message: NO_ANSWER };
 }

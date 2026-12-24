@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { submitLeaveRequest } from "@/lib/hr-leave-request";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { NO_ANSWER } from "@/lib/keep-on-loss";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requestLeaveAction } from "./actions";
 
@@ -220,9 +221,9 @@ describe("requestLeaveAction", () => {
       ok: false,
       reason: "unavailable",
     });
-    expect(
-      (await requestLeaveAction("gaa", IDLE, form(VALID))).message
-    ).toMatch(TRY_AGAIN_RE);
+    expect((await requestLeaveAction("gaa", IDLE, form(VALID))).message).toBe(
+      NO_ANSWER
+    );
   });
 
   it("sends the signature version and the co-approvers once each", async () => {

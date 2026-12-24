@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { submitShiftExchange } from "@/lib/hr-shift-exchange";
+import { NO_ANSWER } from "@/lib/keep-on-loss";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { fileShiftExchangeAction } from "./actions";
 
@@ -253,7 +254,7 @@ describe("fileShiftExchangeAction", () => {
     });
     expect(
       (await fileShiftExchangeAction("gaa", IDLE, form(VALID))).message
-    ).toMatch(TRY_AGAIN_RE);
+    ).toBe(NO_ANSWER);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

@@ -35,11 +35,10 @@ const FIELD_CLASS =
   "border-input bg-background block min-h-11 w-full rounded-md border px-3";
 
 /**
- * The staff leave request form. A plain form with a server action, so it
- * submits with scripts off; with scripts on it checks the dates first. The
+ * The staff leave request form. It checks the dates before it sends. The
  * department is shown from the person's own employment and is not a field.
  * Co-approvers are plain checkboxes and signing is a consent checkbox that
- * sends the saved signature version shown, so both work with scripts off.
+ * sends the saved signature version shown.
  */
 export function LeaveRequestForm({
   coApprovers,
@@ -66,7 +65,6 @@ export function LeaveRequestForm({
     LEAVE_REQUEST_IDLE
   );
   const sent = state.sent ?? {};
-  // With scripts off a refused request is drawn with what it sent.
   const [leaveType, setLeaveType] = useState(sent.leave_type ?? "");
   const [start, setStart] = useState(sent.start_date ?? "");
   const [dateProblem, setDateProblem] = useState<string | null>(null);

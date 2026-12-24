@@ -1,9 +1,21 @@
-import { unstable_rethrow as rethrow } from "next/navigation";
+import {
+  unstable_isUnrecognizedActionError as isOlderPage,
+  unstable_rethrow as rethrow,
+} from "next/navigation";
 import type { SentFields } from "@/lib/sent-fields";
 import { sentFields } from "@/lib/sent-fields";
 
+/**
+ * Nobody can tell whether it was stored. Sending again is safe: the API keeps the
+ * form's id for 24 hours, and refuses leave on dates that a request already holds.
+ */
 export const NO_ANSWER =
-  "We did not get an answer, so this may have been sent. Check your connection and send it again: it is stored only once.";
+  "We did not get an answer, so this may have been sent. Check your connection and send it again today: it is stored only once.";
+/** A lost session looks the same to the page as a lost connection. */
+export const STILL_SIGNED_IN =
+  "If that fails too, open HR in a new tab, sign in if it asks, and send again here.";
+export const OLDER_PAGE =
+  "HR was updated while this page was open, so nothing was sent. Copy what you typed, then reload the page.";
 
 interface FormState {
   message: string;
@@ -29,7 +41,9 @@ export function keepOnLoss<State extends FormState>(
       return {
         ...previous,
         ...more?.(data),
-        message: NO_ANSWER,
+        message: isOlderPage(error)
+          ? OLDER_PAGE
+          : `${NO_ANSWER} ${STILL_SIGNED_IN}`,
         sent: sentFields(data, names),
         status: "error",
       };

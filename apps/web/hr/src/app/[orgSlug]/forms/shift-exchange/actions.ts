@@ -5,6 +5,7 @@ import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import type { ShiftExchangeFields } from "@/lib/hr-shift-exchange";
 import { submitShiftExchange } from "@/lib/hr-shift-exchange";
+import { NO_ANSWER } from "@/lib/keep-on-loss";
 import { isUuid } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requestId, sentFields } from "@/lib/sent-fields";
@@ -203,5 +204,5 @@ async function fileExchange(
       message: "Check the days, shifts and colleague.",
     };
   }
-  return { status: "error", message: TRY_AGAIN };
+  return { status: "error", message: NO_ANSWER };
 }

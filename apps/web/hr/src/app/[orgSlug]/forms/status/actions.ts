@@ -13,6 +13,7 @@ import {
 } from "@/lib/daily-status-state";
 import { loadStatusStaffing, submitDailyStatus } from "@/lib/hr-daily-status";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { NO_ANSWER } from "@/lib/keep-on-loss";
 import { isUuid } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requestId, sentFields } from "@/lib/sent-fields";
@@ -239,5 +240,5 @@ async function fileReport(
   if (outcome.reason === "invalid") {
     return { status: "error", message: "Check the answers and statuses." };
   }
-  return { status: "error", message: TRY_AGAIN };
+  return { status: "error", message: NO_ANSWER };
 }

@@ -206,6 +206,7 @@ describe("a change", () => {
     });
     expect(writes[0]?.body).toEqual({
       expected_band: "intolerable",
+      expected_case_updated_at: AT,
       kind: "initial",
       likelihood: 4,
       rationale: null,
@@ -601,6 +602,33 @@ describe("a new issue", () => {
 });
 
 describe("a decision about a report that changed", () => {
+  it("goes with the version of the report too, so a correction on its way stops it", async () => {
+    issue = anIssue({
+      actions: [anAction({ done_at: AT, done_by: OTHER, status: "done" })],
+      investigation: anInvestigation(),
+      risk_assessments: [aRisk()],
+      status: "investigating",
+      updated_at: LATER,
+    });
+    const review = { seen: seenPrint(issue, "review") };
+    const risk = { seen: seenPrint(issue, "risk") };
+    const action = {
+      action: "caa_1",
+      seen: seenPrint(issue, "action", "caa_1"),
+    };
+    await send("submit", review);
+    await send("approve", review);
+    await send("return", { ...review, reason: "Say more" });
+    await send("waive", { ...review, reason: "Not needed" });
+    await send("accept", { ...risk, assessment: "car_1", note: "Watched" });
+    await send("risk", { ...risk, kind: "residual", risk: "3C.tolerable" });
+    await send("action-status", { ...action, status: "verified" });
+    expect(writes).toHaveLength(7);
+    for (const { body } of writes) {
+      expect(body).toMatchObject({ expected_case_updated_at: LATER });
+    }
+  });
+
   const before = () =>
     anIssue({
       description: "A loose sign",

@@ -18,6 +18,10 @@ export type BudgetRequestPublic = {
   reference: string;
   status: BudgetRequestStatus;
   round: number;
+  /**
+   * @description Counts the changes of the draft
+   */
+  revision: number;
   organisation_id: string;
   department_id: string;
   department_name: string;

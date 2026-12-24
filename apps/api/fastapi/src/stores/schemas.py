@@ -337,6 +337,14 @@ class BudgetRequestUpdate(BudgetRequestFields):
     """Replaces the content of a draft."""
 
 
+class BudgetSubmit(TextInput):
+    """The draft the caller was looking at. A draft that changed since, or a submit
+    sent again after the request came back for changes, answers 409."""
+
+    revision: int = Field(ge=1)
+    round: int = Field(ge=1)
+
+
 class BudgetNote(TextInput):
     #: The step and round the caller was looking at. A decision is taken on what the
     #: caller saw: if the request has moved on, the answer is 409.
@@ -409,6 +417,7 @@ class BudgetRequestPublic(BaseModel):
     reference: str
     status: BudgetRequestStatus
     round: int
+    revision: int = Field(description="Counts the changes of the draft")
     organisation_id: str
     department_id: str
     department_name: str

@@ -14,6 +14,10 @@ export const offerReplySchema = z.strictObject({
    */
   loan_id: z.uuid(),
   /**
+   * Offer Id
+   */
+  offer_id: z.uuid(),
+  /**
    * Client Key
    */
   client_key: z.uuid(),

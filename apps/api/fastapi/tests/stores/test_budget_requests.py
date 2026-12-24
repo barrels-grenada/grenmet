@@ -4,11 +4,12 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from tests.factories import make_user
+from tests.factories import make_department, make_user
 from tests.stores.budget_support import (
     ALL,
     API,
     BODY,
+    DEPARTMENT,
     DEPUTY_ADMIN,
     DIRECTOR,
     GENERAL,
@@ -345,9 +346,9 @@ async def test_someone_who_holds_two_steps_skips_both(
 async def test_a_step_held_for_another_department_is_not_skipped(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
-    elsewhere = await person(
-        db_async, "dept_a", READ, WRITE, MANAGER, held_for="dept_b"
-    )
+    elsewhere = await requester(db_async)
+    await make_department(db_async, "dept_b")
+    await grant(db_async, elsewhere, MANAGER, scope=DEPARTMENT, department="dept_b")
     created = await asked(async_client, elsewhere, submit=True)
     assert created["status"] == "waiting_manager"
 

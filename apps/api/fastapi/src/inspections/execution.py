@@ -376,7 +376,7 @@ async def answer(
     except IntegrityError as exc:
         # The same key raced to another inspection.
         raise InspectionConflictError("This client_key is already in use") from exc
-    if result is AnswerResult.FAIL and row.known_finding_id is None:
+    if result is AnswerResult.FAIL and not await _still_known(session, criterion, row):
         await _raise_at_once(session, inspection, criterion, row)
     return row
 
@@ -467,6 +467,22 @@ def _add_photos(finding: Finding, photo_ids: list[str]) -> None:
     # Every answer keeps its own photos; the finding shows the first ones.
     merged = dict.fromkeys([*finding.photo_ids, *photo_ids])
     finding.photo_ids = list(merged)[:MAX_PHOTOS]
+
+
+async def _still_known(
+    session: AsyncSession, criterion: Criterion, row: Answer
+) -> bool:
+    """Whether the finding the answer names still speaks for this fault. A phone
+    without signal can name one that was closed meanwhile: a solved one speaks for
+    nothing any more, an accepted one only for a fault that is no worse."""
+    if row.known_finding_id is None:
+        return False
+    known = await findings.get_finding(
+        session, row.organisation_id, row.known_finding_id
+    )
+    if known.status == FindingStatus.ACCEPTED.value:
+        return not _below(Severity(known.severity), _level(criterion, row))
+    return known.status in findings.UNSOLVED
 
 
 async def _raise_at_once(
@@ -603,7 +619,7 @@ async def finish(
         existing = await _finding_of(session, inspection.id, key)
         if existing is not None:
             _add_photos(existing, row.photo_ids)
-        elif row.known_finding_id is None:
+        elif not await _still_known(session, criteria[key], row):
             _add_finding(session, inspection, criteria[key], row)
     await session.flush()
 

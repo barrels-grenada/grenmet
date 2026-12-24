@@ -15,8 +15,16 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
 vi.mock("@/components/shell", () => ({
-  Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  Shell: ({
+    children,
+    safety = false,
+  }: {
+    children: ReactNode;
+    safety?: boolean;
+  }) => <main data-safety={safety}>{children}</main>,
 }));
+const hasSafety = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/safety/load", () => ({ hasSafety }));
 vi.mock("@/lib/session", () => ({
   requireSession: () =>
     Promise.resolve({ accessToken: "tok", email: "a@example.com" }),
@@ -156,6 +164,16 @@ const actionData = (people: unknown, row: object = action) =>
 
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
+
+describe("the menu of a report page", () => {
+  it.each([true, false])("follows who may read Safety (%s)", async (may) => {
+    hasSafety.mockResolvedValue(may);
+    loads.loadReport.mockResolvedValue(ok(report));
+    await show(DailyReportPage({ params, searchParams: none }));
+    expect(hasSafety).toHaveBeenCalledWith("tok", "gaa");
+    expect(screen.getByRole("main")).toHaveAttribute("data-safety", `${may}`);
+  });
+});
 
 describe("a sent daily report", () => {
   it("reads not reported for what is missing, and never as empty", async () => {

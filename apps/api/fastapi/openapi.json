@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "x",
+    "title": "Barrels Grenada",
     "description": "The Barrels Grenada API for authenticated administration, human resources, weather products, CAP alerts, and observation registration.",
     "contact": {
       "name": "Barrels Grenada maintainers"
@@ -42934,7 +42934,7 @@
           "stores"
         ],
         "summary": "Submit a draft budget request",
-        "description": "Requires stores.budget_request.submit. Starts a round: steps the person who asks holds are recorded as not needed. When they hold the last step, the organisation's deputy signs it; without a deputy this answers 409.",
+        "description": "Requires stores.budget_request.submit. The body names the revision and round the caller was looking at: a draft that changed since answers 409. Starts a round: steps the person who asks holds are recorded as not needed. When they hold the last step, the organisation's deputy signs it; without a deputy this answers 409.",
         "operationId": "storesSubmitBudgetRequest",
         "security": [
           {
@@ -42953,6 +42953,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetSubmit"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -120492,7 +120502,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CaseVersion"
+                "$ref": "#/components/schemas/CaseDecisionVersion"
               }
             }
           }
@@ -120630,7 +120640,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CaseVersion"
+                "$ref": "#/components/schemas/CaseDecisionVersion"
               }
             }
           }
@@ -146113,6 +146123,11 @@
             "type": "integer",
             "title": "Round"
           },
+          "revision": {
+            "type": "integer",
+            "title": "Revision",
+            "description": "Counts the changes of the draft"
+          },
           "organisation_id": {
             "type": "string",
             "title": "Organisation Id"
@@ -146328,6 +146343,7 @@
           "reference",
           "status",
           "round",
+          "revision",
           "organisation_id",
           "department_id",
           "department_name",
@@ -146564,6 +146580,27 @@
           "not_needed"
         ],
         "title": "BudgetStepState"
+      },
+      "BudgetSubmit": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Round"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "round"
+        ],
+        "title": "BudgetSubmit",
+        "description": "The draft the caller was looking at. A draft that changed since, or a submit\nsent again after the request came back for changes, answers 409."
       },
       "BufrOverrideRequest": {
         "properties": {
@@ -152021,6 +152058,19 @@
             "title": "Expected Updated At",
             "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
           },
+          "expected_case_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Case Updated At",
+            "description": "Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check."
+          },
           "status": {
             "$ref": "#/components/schemas/CaseActionStatus"
           }
@@ -152226,6 +152276,39 @@
         ],
         "title": "CaseCurrentRisk",
         "description": "The newest assessment of either kind."
+      },
+      "CaseDecisionVersion": {
+        "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
+          "expected_case_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Case Updated At",
+            "description": "Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check."
+          }
+        },
+        "type": "object",
+        "title": "CaseDecisionVersion",
+        "description": "The version of the row that is decided, and of its case."
       },
       "CaseDetail": {
         "properties": {
@@ -152807,6 +152890,19 @@
             "title": "Expected Updated At",
             "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
           },
+          "expected_case_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Case Updated At",
+            "description": "Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check."
+          },
           "note": {
             "type": "string",
             "maxLength": 1000,
@@ -152822,6 +152918,19 @@
       },
       "CaseRiskAssessmentCreate": {
         "properties": {
+          "expected_case_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Case Updated At",
+            "description": "Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check."
+          },
           "kind": {
             "$ref": "#/components/schemas/CaseRiskKind"
           },
@@ -153339,25 +153448,6 @@
         "type": "object",
         "title": "CaseUpdate",
         "description": "Only the fields sent change."
-      },
-      "CaseVersion": {
-        "properties": {
-          "expected_updated_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expected Updated At",
-            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
-          }
-        },
-        "type": "object",
-        "title": "CaseVersion"
       },
       "CaseWaitingGroup": {
         "properties": {
@@ -167787,6 +167877,19 @@
             "title": "Expected Updated At",
             "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
           },
+          "expected_case_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Case Updated At",
+            "description": "Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check."
+          },
           "reason": {
             "type": "string",
             "maxLength": 1000,
@@ -167924,6 +168027,19 @@
             ],
             "title": "Expected Updated At",
             "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
+          "expected_case_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Case Updated At",
+            "description": "Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check."
           },
           "reason": {
             "type": "string",
@@ -170094,6 +170210,18 @@
             ],
             "title": "Offered At"
           },
+          "offer_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Id"
+          },
           "offered_to_me": {
             "type": "boolean",
             "title": "Offered To Me"
@@ -170161,6 +170289,7 @@
           "loan_id",
           "offered_to",
           "offered_at",
+          "offer_id",
           "offered_to_me",
           "out_since",
           "due_back_at",
@@ -175816,6 +175945,11 @@
             "format": "uuid",
             "title": "Loan Id"
           },
+          "offer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Offer Id"
+          },
           "client_key": {
             "type": "string",
             "format": "uuid",
@@ -175838,6 +175972,7 @@
         "type": "object",
         "required": [
           "loan_id",
+          "offer_id",
           "client_key"
         ],
         "title": "OfferReply"

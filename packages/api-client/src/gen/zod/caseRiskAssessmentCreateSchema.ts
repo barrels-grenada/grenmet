@@ -12,6 +12,13 @@ import { caseRiskKindSchema } from "./caseRiskKindSchema.js";
  */
 export const caseRiskAssessmentCreateSchema = z.object({
   /**
+   * Expected Case Updated At
+   * Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check.
+   */
+  expected_case_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
    * CaseRiskKind
    * ``initial`` is before controls; ``residual`` is after them.
    */

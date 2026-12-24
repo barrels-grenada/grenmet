@@ -35,6 +35,11 @@ export const budgetRequestPublicSchema = z.object({
    */
   round: z.int(),
   /**
+   * Revision
+   * Counts the changes of the draft
+   */
+  revision: z.int(),
+  /**
    * Organisation Id
    */
   organisation_id: z.string(),

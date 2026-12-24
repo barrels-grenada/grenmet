@@ -36,6 +36,7 @@ def upgrade() -> None:
         ),
         sa.Column("status", sa.String(20), nullable=False),
         sa.Column("round", sa.Integer(), nullable=False),
+        sa.Column("revision", sa.Integer(), nullable=False),
         sa.Column("budget_year", sa.Integer(), nullable=False),
         sa.Column("item", sa.String(200), nullable=False),
         sa.Column("details", sa.String(1000), nullable=True),

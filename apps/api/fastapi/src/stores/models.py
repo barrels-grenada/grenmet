@@ -334,6 +334,8 @@ class BudgetRequest(Base):
         _stored_values(BudgetRequestStatus), default=BudgetRequestStatus.DRAFT
     )
     round: Mapped[int] = mapped_column(default=1)
+    #: Counts the changes of the draft. A submit names the one the person saw.
+    revision: Mapped[int] = mapped_column(default=1)
     budget_year: Mapped[int]
     item: Mapped[str] = mapped_column(String(200))
     details: Mapped[str | None] = mapped_column(String(1000), nullable=True)

@@ -5,7 +5,7 @@ import uuid
 from datetime import date
 
 from pydantic import ConfigDict, Field, ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
@@ -31,6 +31,8 @@ class WorkOrderOpenPayload(WorkOrderInput):
     source_kind: str = Field(min_length=1, max_length=60)
     source_id: Reference
     request_id: Reference | None = None
+    #: Higher for every new request of one source. Without it the order of arrival counts.
+    request_number: int | None = Field(default=None, ge=1, le=2_147_483_647)
     title: Label
     description: str = Field(max_length=10000)
     place: str | None = Field(default=None, max_length=200)
@@ -57,6 +59,11 @@ async def open_order(session: AsyncSession, message: outbox.OutboxMessage) -> No
     # Two separate deliveries may race even with different outbox dedupe keys.
     await service.lock_source(session, org, body.source_kind, body.source_id)
     if await _answered(session, body):
+        return
+    if await _overtaken(session, body):
+        # The source listens to its newest request only: to answer the older one would
+        # take the order away from the newer.
+        _remember(session, body, None)
         return
     if body.request_id is not None:
         unfinished = await service.unfinished_for(
@@ -111,6 +118,20 @@ async def _answered(session: AsyncSession, body: WorkOrderOpenPayload) -> bool:
     return await session.scalar(query.limit(1)) is not None
 
 
+async def _overtaken(session: AsyncSession, body: WorkOrderOpenPayload) -> bool:
+    """Whether a newer request of this source was dealt with before this one."""
+    if body.request_id is None or body.request_number is None:
+        return False
+    newest = await session.scalar(
+        select(func.max(WorkOrderRequest.request_number)).where(
+            WorkOrderRequest.organisation_id == body.organisation_id,
+            WorkOrderRequest.source_kind == body.source_kind,
+            WorkOrderRequest.source_id == body.source_id,
+        )
+    )
+    return newest is not None and newest > body.request_number
+
+
 def _remember(
     session: AsyncSession, body: WorkOrderOpenPayload, order: WorkOrder | None
 ) -> None:
@@ -122,6 +143,7 @@ def _remember(
             source_kind=body.source_kind,
             source_id=body.source_id,
             request_id=body.request_id,
+            request_number=body.request_number,
             order_id=order.id if order else None,
         )
     )

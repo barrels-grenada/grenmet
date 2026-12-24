@@ -56,6 +56,10 @@ export const keyPublicSchema = z.object({
    */
   offered_at: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Offer Id
+   */
+  offer_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
    * Offered To Me
    */
   offered_to_me: z.boolean(),

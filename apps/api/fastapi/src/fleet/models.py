@@ -73,9 +73,9 @@ class Key(Base):
             name="holder",
         ),
         sa.CheckConstraint(
-            "(offered_to IS NULL AND offered_at IS NULL) OR "
+            "(offered_to IS NULL AND offered_at IS NULL AND offer_id IS NULL) OR "
             "(status='out' AND holder_user_id IS NOT NULL AND offered_to IS NOT NULL "
-            "AND offered_at IS NOT NULL AND offered_to <> holder_user_id)",
+            "AND offered_at IS NOT NULL AND offer_id IS NOT NULL AND offered_to <> holder_user_id)",
             name="offer",
         ),
         sa.Index("ix_key_offered_to", "organisation_id", "offered_to"),
@@ -102,6 +102,8 @@ class Key(Base):
     holder_company: Mapped[str | None] = mapped_column(sa.String(160))
     offered_to: Mapped[UUID | None] = mapped_column(sa.Uuid())
     offered_at: Mapped[datetime | None] = mapped_column(sa.DateTime())
+    #: The event of the present offer; an answer names it.
+    offer_id: Mapped[UUID | None] = mapped_column(sa.Uuid())
     out_since: Mapped[datetime | None] = mapped_column(sa.DateTime())
     due_back_at: Mapped[datetime | None] = mapped_column(sa.DateTime())
     signed_out_by: Mapped[UUID | None] = mapped_column(sa.Uuid())
@@ -303,6 +305,8 @@ class Defect(Base):
     repaired_at: Mapped[datetime | None] = mapped_column(sa.DateTime())
     repair_note: Mapped[str | None] = mapped_column(sa.Text())
     request_id: Mapped[UUID | None] = mapped_column(sa.Uuid())
+    #: How many work orders were asked for; the newest request carries this number.
+    work_order_requests: Mapped[int] = mapped_column(default=0)
     work_order_id: Mapped[str | None] = mapped_column(sa.String(100))
     work_order_number: Mapped[str | None] = mapped_column(sa.String(100))
     work_order_status: Mapped[str] = mapped_column(sa.String(40), default="not_asked")

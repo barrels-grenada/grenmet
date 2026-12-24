@@ -12,6 +12,7 @@ import {
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { BudgetRequestPublic } from "../models/BudgetRequestPublic.js";
+import type { BudgetSubmit } from "../models/BudgetSubmit.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type StoresSubmitBudgetRequestResponses = {
@@ -26,13 +27,13 @@ type StoresSubmitBudgetRequestResponses = {
 
 /**
  * `POST /api/v1/stores/budget-requests/{request_id}/submit`
- * @description Requires stores.budget_request.submit. Starts a round: steps the person who asks holds are recorded as not needed. When they hold the last step, the organisation's deputy signs it; without a deputy this answers 409.
+ * @description Requires stores.budget_request.submit. The body names the revision and round the caller was looking at: a draft that changed since answers 409. Starts a round: steps the person who asks holds are recorded as not needed. When they hold the last step, the organisation's deputy signs it; without a deputy this answers 409.
  * @summary Submit a draft budget request
  */
 export function storesSubmitBudgetRequest<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: never;
+      body: BudgetSubmit;
       path: {
         request_id: string;
       };
@@ -53,6 +54,7 @@ export function storesSubmitBudgetRequest<ThrowOnError extends boolean = true>(
       method: "POST",
       url: "/api/v1/stores/budget-requests/{request_id}/submit",
       security: [securitySchemes.OAuth2PasswordBearer],
+      contentType: { request: "application/json" },
       ...config,
       throwOnError: resolveThrowOnError(config.throwOnError, true),
     })

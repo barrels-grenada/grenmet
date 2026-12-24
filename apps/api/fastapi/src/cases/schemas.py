@@ -40,6 +40,19 @@ class CaseVersion(TextInput):
     )
 
 
+class CaseSeen(TextInput):
+    """What the person who decides had read of the case itself."""
+
+    expected_case_updated_at: CaseTimestamp | None = Field(
+        default=None,
+        description="Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check.",
+    )
+
+
+class CaseDecisionVersion(CaseSeen, CaseVersion):
+    """The version of the row that is decided, and of its case."""
+
+
 class CaseConflictPublic(BaseModel):
     """``updated_at`` comes with a stale ``expected_updated_at``, ``current_band`` with
     a stale ``expected_band``; other conflicts carry ``detail`` only."""
@@ -236,7 +249,7 @@ class CasePage(BaseModel):
     total_pages: int
 
 
-class CaseRiskAssessmentCreate(TextInput):
+class CaseRiskAssessmentCreate(CaseSeen):
     kind: CaseRiskKind
     likelihood: int = Field(ge=1, le=9)
     severity: str = Field(pattern=r"^[A-Z]$")
@@ -247,7 +260,7 @@ class CaseRiskAssessmentCreate(TextInput):
     )
 
 
-class CaseRiskAcceptance(CaseVersion):
+class CaseRiskAcceptance(CaseDecisionVersion):
     note: str = Field(min_length=1, max_length=1000)
 
 
@@ -293,7 +306,7 @@ class CaseActionUpdate(CaseVersion):
     progress_note: str | None = Field(default=None, max_length=2000)
 
 
-class CaseActionStatusChange(CaseVersion):
+class CaseActionStatusChange(CaseDecisionVersion):
     status: CaseActionStatus
 
 
@@ -394,13 +407,13 @@ class InvestigationUpdate(CaseVersion):
     contributing_factor_ids: list[str] | None = Field(default=None, max_length=50)
 
 
-class InvestigationReturn(CaseVersion):
+class InvestigationReturn(CaseDecisionVersion):
     """Why an investigation goes back to draft. Kept on the record."""
 
     reason: str = Field(min_length=1, max_length=1000)
 
 
-class InvestigationWaiver(CaseVersion):
+class InvestigationWaiver(CaseDecisionVersion):
     """Why no investigation is needed. Only for a case that needs none: never for
     an investigation with written content, or one the caller created, edited or
     submitted."""

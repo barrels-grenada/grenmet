@@ -3476,7 +3476,9 @@ accounts office receives it. All under `/stores`.
   balance and `over_budget` are worked out in the answer. A `substitute` needs
   `replaces_item` and `substitute_reason` (422).
 - `POST …/{id}/submit` (`stores.budget_request.submit`), `POST …/{id}/cancel` (asker
-  only, until the first yes of the round). A submit starts a round: a step the asker
+  only, until the first yes of the round). A submit names the `revision` and `round` of
+  the draft the asker was looking at (required; every change of the draft moves
+  `revision` on); another one is 409. A submit starts a round: a step the asker
   holds for that department is recorded as `not_needed` and nobody signs it. When
   the asker holds the last step, the organisation's deputy signs it; with no deputy
   named, or the deputy being the asker, submit answers 409.
@@ -4320,6 +4322,10 @@ is no longer checked by any route, bundles still hold it).
   write share one row lock, and every write moves `updated_at` on by at least a
   microsecond, so of two writers with one version exactly one passes.
   Acceptance uses the assessment's version, derived from creation then acceptance.
+  A risk assessment, a risk acceptance, an action status and the investigation's submit,
+  approve, return and waiver also take the case's own `updated_at` as
+  `expected_case_updated_at`, so that a correction of the case stops a decision made on
+  the old text. The 409 then carries the case's `updated_at`.
   Selected factors count as an investigation edit. A case version does not cover
   changes to its children. Stage changes still check the current records.
 - The same display-name rules as for `reported_by_name` apply to

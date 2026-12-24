@@ -151,12 +151,12 @@ async def _bulletin_items(
     """The bulletins in force now and, for a product issued later, at its issue.
 
     One read judges every time, so a bulletin replaced meanwhile is never missed by
-    both. One published since ``now`` is judged at the read.
+    both. One published since ``now`` is judged by a clock taken after the read.
     """
     items = []
-    also_at = [time for time in (datetime.now(UTC), at) if time and time > now]
+    also_at = [at] if at and at > now else []
     for product in await published_products.list_current(
-        session, now=now, also_at=also_at
+        session, now=now, also_at=also_at, at_the_read=True
     ):
         if product.kind not in BULLETIN_TITLES:
             continue

@@ -125,8 +125,12 @@ async def list_published_products(
     *,
     now: datetime | None = None,
     also_at: Sequence[datetime] = (),
+    at_the_read: bool = False,
 ) -> list[PublishedProduct]:
-    """What is in force at ``now``, or at one of ``also_at``, judged on one read."""
+    """What is in force at ``now``, or at one of ``also_at``, judged on one read.
+
+    ``at_the_read`` also takes what is in force just after the rows were read.
+    """
     # Public snapshots only; all authoring is owned by this module.
     # Never register weather tables in the main database's Alembic metadata.
     query = "SELECT published FROM authored_products WHERE published IS NOT NULL"
@@ -135,7 +139,10 @@ async def list_published_products(
         query += " AND kind = :kind"
         parameters["kind"] = kind
     rows = await session.execute(text(query), parameters)
-    instants = [now if now is not None else datetime.now(UTC), *also_at]
+    read_at = datetime.now(UTC)
+    instants = [now if now is not None else read_at, *also_at]
+    if at_the_read:
+        instants.append(read_at)
     products: list[PublishedProduct] = []
     for row in await name_forecasters(
         [row for row in rows.scalars() if row is not None]

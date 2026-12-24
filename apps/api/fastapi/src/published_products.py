@@ -57,10 +57,10 @@ def is_current(issue: PublishedIssue, now: datetime) -> bool:
         return False
 
 
-#: ``(session, now, also_at)`` to the products in force at ``now`` (now by default) or
-#: at one of the other times.
+#: ``(session, now, also_at, at_the_read)`` to the products in force at ``now`` (now by
+#: default), at one of the other times or, when asked, just after the read.
 PublishedSource = Callable[
-    [AsyncSession, datetime | None, Sequence[datetime]],
+    [AsyncSession, datetime | None, Sequence[datetime], bool],
     Awaitable[list[PublishedIssue]],
 ]
 #: FastAPI-style dependency body: yields the weather session, or None when there is none.
@@ -91,12 +91,17 @@ async def list_current(
     *,
     now: datetime | None = None,
     also_at: Sequence[datetime] = (),
+    at_the_read: bool = False,
 ) -> list[PublishedIssue]:
     """Products in force, newest issue first; none with no source registered.
 
     ``also_at`` adds what is in force at other times, judged on the same read.
+    ``at_the_read`` adds what is in force just after it: the read may wait, and what
+    was replaced meanwhile is gone from it, so the replacement must count.
     """
-    return [] if _source is None else await _source(session, now, also_at)
+    if _source is None:
+        return []
+    return await _source(session, now, also_at, at_the_read)
 
 
 async def weather_session() -> AsyncGenerator[AsyncSession | None]:

@@ -291,6 +291,10 @@ async def test_a_replacement_during_the_capture_is_in_the_sheets_list(
         .values(sent=utc_now() + timedelta(minutes=30))
     )
     assert await listed(captured) == []
+    # Sent by the clock of the capture counts too, when the database's clock is behind.
+    assert await listed(datetime.now(UTC) + timedelta(minutes=31)) == [
+        update_identifier
+    ]
     # What is over is judged at the capture.
     await db_async.execute(
         update_rows(CapAlert).where(CapAlert.id == update_id).values(sent=utc_now())

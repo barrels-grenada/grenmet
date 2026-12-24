@@ -333,8 +333,8 @@ async def test_the_bulletins_are_read_once_for_both_times(monkeypatch):
     async def active(*_):
         return ActiveWarnings([])
 
-    async def published(_session, *, now, also_at):
-        reads.append((now, also_at))
+    async def published(_session, *, now, also_at, at_the_read):
+        reads.append((now, also_at, at_the_read))
         return []
 
     monkeypatch.setattr(advisories, "datetime", Fixed)
@@ -343,6 +343,7 @@ async def test_the_bulletins_are_read_once_for_both_times(monkeypatch):
     session = cast("AsyncSession", SimpleNamespace(in_transaction=lambda: False))
     issue = datetime(2026, 12, 24, 22, tzinfo=UTC)
     await advisories.snapshot(session, session, issue)
-    [(now, also_at)] = reads
+    [(now, also_at, at_the_read)] = reads
     assert now == NOW
-    assert issue in also_at
+    assert also_at == [issue]
+    assert at_the_read

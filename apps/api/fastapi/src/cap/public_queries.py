@@ -64,9 +64,9 @@ async def public_latest_active(
 ) -> CapAlertListPublic:
     """The warnings that are not over at ``now`` and were sent by then.
 
-    ``sent_by`` judges the sending by another clock. A caller whose ``now`` is older
-    than the read gives :data:`AT_THE_READ`: a message replaced in between has ended
-    already, so its replacement must count.
+    ``sent_by`` judges the sending by the later of ``now`` and another clock. A caller
+    whose ``now`` is older than the read gives :data:`AT_THE_READ`: a message replaced
+    in between has ended already, so its replacement must count.
     """
     now = now or utc_now()
     active_info = (
@@ -84,7 +84,8 @@ async def public_latest_active(
             CapAlert.scope == CapScope.PUBLIC,
             CapAlert.status == CapStatus.ACTUAL,
             CapAlert.msg_type.in_({CapMessageType.ALERT, CapMessageType.UPDATE}),
-            CapAlert.sent <= (now if sent_by is None else sent_by),
+            CapAlert.sent
+            <= (now if sent_by is None else sa.func.greatest(sa.literal(now), sent_by)),
             active_info,
         )
         .order_by(CapAlert.sent.desc())

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requestId } from "@/lib/once";
 
 /** The forms of the daily report, the actions and the projects (#1873). */
 
@@ -33,6 +34,8 @@ const shown = z
   .max(200)
   .transform((v) => v || null)
   .optional();
+/** The action's `updated_at` as it was shown, sent back unchanged. */
+const version = z.string().min(1).max(40).optional();
 const OWN_MAX = 2000;
 
 export const startReportSchema = z.object({ day, airport });
@@ -57,19 +60,22 @@ export const newActionSchema = z.object({
   due_on: optionalDay,
   source_kind: z.string().max(60).optional(),
   source_id: z.string().max(100).optional(),
+  request: requestId,
 });
 export type NewAction = z.output<typeof newActionSchema>;
 
 export const changeActionSchema = z.discriminatedUnion("change", [
   z.object({ change: z.literal("start") }),
-  z.object({ change: z.literal("done") }),
-  z.object({ change: z.literal("reopen") }),
+  z.object({ change: z.literal("done"), version }),
+  z.object({ change: z.literal("reopen"), version }),
   z.object({
     change: z.literal("drop"),
+    version,
     reason: requiredWords(500, "Say why it will not be done"),
   }),
   z.object({
     change: z.literal("assign"),
+    version,
     owner_id: optionalPerson,
     team: optionalWords(80),
     due_on: optionalDay,
@@ -84,7 +90,10 @@ export type ChangeAction = z.output<typeof changeActionSchema>;
 export const newProjectSchema = z.object({
   name: requiredWords(120, "Give the project a name"),
   airport,
+  request: requestId,
 });
+
+export type NewProject = z.output<typeof newProjectSchema>;
 
 export const changeProjectSchema = z.discriminatedUnion("change", [
   z.object({ change: z.literal("archive") }),
@@ -98,6 +107,7 @@ export const changeProjectSchema = z.discriminatedUnion("change", [
       .max(100, "Give a number from 0 to 100"),
     next_step: requiredWords(500, "Write the next step"),
     risk: optionalWords(500),
+    request: requestId,
   }),
 ]);
 export type ChangeProject = z.output<typeof changeProjectSchema>;

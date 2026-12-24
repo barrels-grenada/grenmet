@@ -766,6 +766,34 @@ describe("a new issue", () => {
     expect(screen.queryByLabelText("Short title")).toBeNull();
   });
 
+  it("can be sent again after a lost answer, as the same issue", async () => {
+    render(
+      await NewPage({
+        params: Promise.resolve({ org: "gaa" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    const sent: { request: string }[] = [];
+    vi.stubGlobal("fetch", (_: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return Promise.resolve(
+        Response.json({ kind: "unsure", message: "x" }, { status: 502 })
+      );
+    });
+    const press = screen.getByRole("button", { name: "Report the issue" });
+    fireEvent.input(document.querySelector("#new-title") as HTMLElement, {
+      target: { value: "Debris" },
+    });
+    fireEvent.click(press);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "it will not be saved twice"
+    );
+    fireEvent.click(press);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[0]?.request).toHaveLength(36);
+    expect(sent[1]?.request).toBe(sent[0]?.request);
+  });
+
   it("warns that it is not private", async () => {
     render(
       await NewPage({

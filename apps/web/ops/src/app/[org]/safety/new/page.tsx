@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { IncidentDetail } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -127,7 +128,10 @@ function NewIssue({
           it. Name the incident in the description.
         </p>
       ) : null}
-      <SafetyForm action={`/api/org/${encodeURIComponent(org)}/safety/new`}>
+      <SafetyForm
+        action={`/api/org/${encodeURIComponent(org)}/safety/new`}
+        once={randomUUID()}
+      >
         {incident ? (
           <input name="incident" type="hidden" value={incident.id} />
         ) : null}

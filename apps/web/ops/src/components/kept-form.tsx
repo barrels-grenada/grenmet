@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { WriterField } from "@/components/writer";
 import { goTo, nextPage } from "@/lib/next-page";
+import { SEND_AGAIN } from "@/lib/once";
 
 /** Forms on this page with text that is not saved yet. */
 const unsaved = new Set<HTMLFormElement>();
@@ -80,10 +81,13 @@ export function KeptForm({
   action,
   children,
   className,
+  once,
 }: Readonly<{
   action: string;
   children: React.ReactNode;
   className?: string;
+  /** For a form that makes a record: its own id, so a second send makes no second one. */
+  once?: string;
 }>) {
   const [said, setSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,6 +96,7 @@ export function KeptForm({
   // State arrives one render late; the ref stops a second press at once.
   const sending = useRef(false);
   const own = useRef<HTMLFormElement>(null);
+  const [request] = useState(once);
 
   useEffect(() => {
     const form = own.current;
@@ -141,11 +146,11 @@ export function KeptForm({
       }
       // Only a part went through, but the text did.
       if (answer?.kind === "partial" && same) unsaved.delete(form);
-      setSaid(
-        answer?.kind === "ok" ? TYPED_SINCE : refused(response.status, answer)
-      );
+      if (answer?.kind === "ok") setSaid(TYPED_SINCE);
+      else if (once && answer?.kind === "unsure") setSaid({ text: SEND_AGAIN });
+      else setSaid(refused(response.status, answer));
     } catch {
-      setSaid(NO_ANSWER);
+      setSaid(once ? { text: SEND_AGAIN } : NO_ANSWER);
     }
     sending.current = false;
     setBusy(false);
@@ -162,6 +167,7 @@ export function KeptForm({
       ref={own}
     >
       <WriterField />
+      {request ? <input name="request" type="hidden" value={request} /> : null}
       <div className="space-y-4" inert={done}>
         {children}
       </div>

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { CaseActionPublic, CaseDetail } from "@barrelsgd/api-client";
 import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
@@ -288,7 +289,7 @@ export function Actions(props: Props) {
           open={issue.status === "actions" && issue.actions.length === 0}
           title="Add a corrective action"
         >
-          <SafetyForm action={`${api}/action-new`}>
+          <SafetyForm action={`${api}/action-new`} once={randomUUID()}>
             <ActionFields people={people} prefix="new" />
             <SafetySubmit>Add the action</SafetySubmit>
           </SafetyForm>

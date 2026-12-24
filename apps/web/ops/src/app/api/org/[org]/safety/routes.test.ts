@@ -23,6 +23,7 @@ import { POST as change } from "./[programme]/[id]/[change]/route";
 import { POST as report } from "./new/route";
 
 const ORIGIN = "https://ops.barrels.gd";
+const REQUEST = "00000000-0000-4000-8000-0000000000aa";
 const PAGE = "/gaa/safety/safety/cas_1";
 const at = "2026-12-20T12:00:00Z";
 const incident = {
@@ -50,7 +51,7 @@ const incident = {
 let grid: ReturnType<typeof aGrid>;
 let issue: CaseDetail;
 /** The writes that reached FastAPI: method, path and body. */
-let writes: { body: unknown; call: string }[];
+let writes: { body: unknown; call: string; key: string | null }[];
 let answer: (call: string) => Response;
 
 beforeEach(() => {
@@ -85,6 +86,7 @@ beforeEach(() => {
     writes.push({
       body: init.body ? JSON.parse(String(init.body)) : undefined,
       call,
+      key: new Headers(init.headers).get("idempotency-key"),
     });
     return answer(call);
   });
@@ -190,7 +192,7 @@ describe("a change", () => {
       path: PAGE,
       value: "ok.issue-stage",
     });
-    expect(writes).toEqual([
+    expect(writes).toMatchObject([
       {
         body: { expected_updated_at: AT, status: "assessing" },
         call: "POST /cases/org/safety/cases/cas_1/status",
@@ -219,6 +221,7 @@ describe("a change", () => {
     });
     expect(writes[0]?.body).toEqual({
       expected_band: "intolerable",
+      expected_latest_id: null,
       kind: "initial",
       likelihood: 4,
       rationale: null,
@@ -414,6 +417,36 @@ describe("two people at once", () => {
     expect(writes[0]?.body).toMatchObject({ expected_band: "intolerable" });
   });
 
+  it("sends which rating and which grid the person saw", async () => {
+    issue = anIssue({
+      risk_assessments: [aRisk({ id: "car_1" }), aRisk({ id: "car_2" })],
+    });
+    answer = () =>
+      Response.json(
+        {
+          detail: "The risk grid has changed. Read it again before assessing.",
+        },
+        { status: 409 }
+      );
+    const body = {
+      grid: LATER,
+      kind: "residual",
+      request: REQUEST,
+      risk: "3C.tolerable",
+      seen: seenPrint(issue, "risk"),
+    };
+    const response = await send("risk", body, true);
+    expect((await response.json()).again.grid).toMatchObject({ custom: false });
+    await send("risk", { ...body, grid: "" }, true);
+    expect(writes).toMatchObject([
+      {
+        body: { expected_grid_updated_at: LATER, expected_latest_id: "car_2" },
+        key: REQUEST,
+      },
+      { body: { expected_grid_updated_at: null }, key: REQUEST },
+    ]);
+  });
+
   const typed = "My <b>long</b> account of the event";
 
   it("writes nothing when the part changed since it was opened", async () => {
@@ -596,6 +629,30 @@ describe("a new issue", () => {
       source: { id: "inc_1", kind: "incidents.incident" },
       title: "Debris on the apron",
     });
+  });
+
+  it("carries the id of the form, so a second send makes no second issue", async () => {
+    const mine = { request: REQUEST, title: "Debris" };
+    await post(mine);
+    await post(mine);
+    await send("action-new", {
+      due: "2027-01-10",
+      owner: OTHER,
+      request: REQUEST,
+      title: "Sweep",
+    });
+    expect(writes.map((w) => w.key)).toEqual([REQUEST, REQUEST, REQUEST]);
+    expect(writes[0]?.body).not.toHaveProperty("request");
+    answer = () =>
+      Response.json(
+        {
+          detail:
+            "This Idempotency-Key was already used with a different request",
+        },
+        { status: 409 }
+      );
+    const other = await post({ ...mine, title: "Other" }, true);
+    expect((await other.json()).message).toContain("saved already");
   });
 
   it("asks for a title and keeps the description", async () => {

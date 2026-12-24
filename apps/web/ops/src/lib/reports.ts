@@ -39,10 +39,12 @@ import {
   send,
   setLogEntryFollowUp,
 } from "@/lib/api";
+import { ONCE_REASONS, onceHeaders } from "@/lib/once";
 import type {
   ChangeAction,
   ChangeProject,
   NewAction,
+  NewProject,
   SaveReport,
 } from "@/lib/report-inputs";
 
@@ -52,7 +54,8 @@ export const REPORTS_ON_PAGE = 31;
 /** What a 409 means for each write when the API gave no words; also for scripts-off notices. */
 export const REPORT_CONFLICTS = {
   report: "Someone else changed this report. Read it again before you save.",
-  action: "That action is closed, or its log is archived. Check the list.",
+  action:
+    "That action was changed or closed after you opened the list, or its log is archived. Check the list.",
   project: "That project is archived. Check the list.",
 };
 
@@ -84,7 +87,8 @@ async function load<T>(
 /** Writes keep the API's own sentence: it says what to do next. */
 function refusal(error: unknown, conflict: string): ActionResult {
   const result = failure(error);
-  const said = error instanceof OpsApiError ? error.detail : undefined;
+  const detail = error instanceof OpsApiError ? error.detail : undefined;
+  const said = detail && (ONCE_REASONS[detail] ?? detail);
   if (result.kind === "conflict") {
     return { kind: "conflict", message: said ?? conflict };
   }
@@ -300,7 +304,7 @@ export function loadActions(
 }
 
 export function addAction(token: string, slug: string, input: NewAction) {
-  const { log_id, source_kind, source_id, ...body } = input;
+  const { log_id, request, source_kind, source_id, ...body } = input;
   return write(token, slug, REPORT_CONFLICTS.action, async (orgId) => {
     const path = { log_id: safeId(log_id) };
     const source =
@@ -312,7 +316,12 @@ export function addAction(token: string, slug: string, input: NewAction) {
       orgId,
       opsLogActionPublicSchema,
       (client) =>
-        opslogCreateAction({ client, path, body: { ...body, source } }).unwrap()
+        opslogCreateAction({
+          client,
+          path,
+          body: { ...body, source },
+          headers: onceHeaders(request),
+        }).unwrap()
     );
     const at = encodeURIComponent(made.id);
     // The whole list with the new action marked, not the form it came from.
@@ -348,17 +357,22 @@ export function changeAction(
     const change = (operation: Parameters<typeof orgRequest>[3]) =>
       orgRequest(token, orgId, opsLogActionPublicSchema, operation);
     if (input.change === "done" || input.change === "reopen") {
-      await setLogEntryFollowUp(token, orgId, id, input.change === "reopen");
+      const open = input.change === "reopen";
+      await setLogEntryFollowUp(token, orgId, id, open, input.version);
     } else if (input.change === "start") {
       await change((client) => opslogStartAction({ client, path }).unwrap());
     } else if (input.change === "drop") {
-      const body = { reason: input.reason };
+      const body = {
+        reason: input.reason,
+        expected_updated_at: input.version,
+      };
       await change((client) =>
         opslogDropAction({ client, path, body }).unwrap()
       );
     } else {
-      const body = reassigned(input);
-      if (Object.keys(body).length === 0) {
+      const changed = reassigned(input);
+      const body = { ...changed, expected_updated_at: input.version };
+      if (Object.keys(changed).length === 0) {
         return { kind: "ok", message: "Nothing was changed." };
       }
       await change((client) =>
@@ -388,11 +402,15 @@ export function loadProjects(token: string, slug: string) {
 export function addProject(
   token: string,
   slug: string,
-  input: { name: string; airport: string | null }
+  { request, ...body }: NewProject
 ) {
   return write(token, slug, REPORT_CONFLICTS.project, async (orgId) => {
     await orgRequest(token, orgId, opsLogProjectPublicSchema, (client) =>
-      opslogCreateProject({ client, body: input }).unwrap()
+      opslogCreateProject({
+        client,
+        body,
+        headers: onceHeaders(request),
+      }).unwrap()
     );
     return { kind: "ok", message: "The project is in the list." };
   });
@@ -412,9 +430,14 @@ export function changeProject(
       );
       return { kind: "ok", message: "The project left the report." };
     }
-    const { change: _change, ...note } = input;
+    const { change: _change, request, ...note } = input;
     await orgRequest(token, orgId, opsLogProjectPublicSchema, (client) =>
-      opslogCreateProjectNote({ client, path, body: note }).unwrap()
+      opslogCreateProjectNote({
+        client,
+        path,
+        body: note,
+        headers: onceHeaders(request),
+      }).unwrap()
     );
     return { kind: "ok", message: "The note of this week is saved." };
   });

@@ -9,10 +9,13 @@ vi.mock("@/lib/api", async () => {
   // The operation runs on a client that hands its call to `request`.
   const client = createFetch({
     baseURL: "https://api.test",
-    transport: async ({ method, url, body }) =>
+    transport: async ({ headers, method, url, body }) =>
       Response.json(
         await request({
           method,
+          ...(headers["Idempotency-Key"]
+            ? { key: headers["Idempotency-Key"] }
+            : {}),
           path: new URL(url).pathname.replace("/api/v1", ""),
           body: body === undefined ? undefined : JSON.parse(String(body)),
         })
@@ -35,17 +38,22 @@ vi.mock("@/lib/actions", async () => {
 import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
+import { SAVED_ALREADY } from "@/lib/once";
 import { dayToReport } from "@/lib/report-format";
 import {
   changeActionSchema,
   changeProjectSchema,
+  newActionSchema,
+  newProjectSchema,
   saveReportSchema,
   startReportSchema,
 } from "@/lib/report-inputs";
 import { REPORT_PAGE, reportFormPage } from "@/lib/report-pages";
 import {
   addAction,
+  addProject,
   changeAction,
+  changeProject,
   saveReport,
   startReport,
 } from "@/lib/reports";
@@ -220,7 +228,8 @@ describe("changing an action", () => {
       "tok",
       "org_1",
       "ole_1",
-      open
+      open,
+      undefined
     );
   });
 
@@ -248,6 +257,57 @@ describe("changing an action", () => {
     expect(calls().at(0)?.body).toMatchObject({
       source: { kind: "opslog.handover", id: "olh_1" },
     });
+  });
+});
+
+describe("the same form sent twice, or an old one", () => {
+  const key = "00000000-0000-4000-8000-0000000000aa";
+
+  it("carries its id, so the API makes one record", async () => {
+    request.mockResolvedValue({ id: "ole_7" });
+    const task = { log_id: "olg_1", text: "Order", request: key };
+    await addAction("tok", "gaa", newActionSchema.parse(task));
+    const project = { name: "Fence", request: key };
+    await addProject("tok", "gaa", newProjectSchema.parse(project));
+    const note = {
+      change: "note",
+      next_step: "Lay it",
+      percent: "4",
+      request: key,
+      state: "on_track",
+    };
+    await changeProject("tok", "gaa", "olp_1", changeProjectSchema.parse(note));
+    expect(calls().map((c) => c.key)).toEqual([key, key, key]);
+    for (const { body } of calls()) expect(body).not.toHaveProperty("request");
+  });
+
+  it("says that it was saved when it comes again with other words", async () => {
+    const reused =
+      "This Idempotency-Key was already used with a different request";
+    request.mockRejectedValueOnce(new OpsApiError(409, reused));
+    const result = await addProject("tok", "gaa", {
+      airport: null,
+      name: "Fence",
+      request: key,
+    });
+    expect(result).toMatchObject({ kind: "conflict", message: SAVED_ALREADY });
+  });
+
+  it("says which version of the action it is about", async () => {
+    request.mockResolvedValue({});
+    const version = "2026-12-23T10:00:00.123456Z";
+    for (const input of [
+      { change: "drop", reason: "Not needed", version },
+      { change: "assign", team: "Roads", version },
+    ]) {
+      const parsed = changeActionSchema.parse(input);
+      await changeAction("tok", "gaa", "ole_1", parsed);
+    }
+    for (const { body } of calls()) {
+      expect(body).toMatchObject({ expected_updated_at: version });
+    }
+    await changeAction("tok", "gaa", "ole_1", { change: "done", version });
+    expect(setLogEntryFollowUp.mock.calls.at(0)?.at(4)).toBe(version);
   });
 });
 

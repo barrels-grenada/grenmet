@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { OpsLogProjectPublic } from "@barrelsgd/api-client";
 import type { LucideIcon } from "lucide-react";
 import { CircleCheck, CircleDot, Clock, TriangleAlert } from "lucide-react";
@@ -57,7 +58,7 @@ function NoteForm({
       <summary className="hover:bg-muted inline-flex min-h-12 cursor-pointer items-center rounded-md border px-4">
         Note of this week<span className="sr-only">: {project.name}</span>
       </summary>
-      <KeptForm action={api} className="mt-3 space-y-4">
+      <KeptForm action={api} className="mt-3 space-y-4" once={randomUUID()}>
         <input name="change" type="hidden" value="note" />
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
@@ -126,6 +127,7 @@ function NewProject({
     <KeptForm
       action={`/api/org/${encodeURIComponent(org)}/projects`}
       className="bg-card space-y-4 rounded-md border p-4"
+      once={randomUUID()}
     >
       <h2 className="text-lg font-semibold">Add a project</h2>
       <label className="block">

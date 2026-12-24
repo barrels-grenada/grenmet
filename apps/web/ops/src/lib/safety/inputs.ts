@@ -1,5 +1,6 @@
 import { caseRiskBandSchema, caseRiskKindSchema } from "@barrelsgd/api-client";
 import { z } from "zod";
+import { requestId } from "@/lib/once";
 
 /** Browsers post a line break as two characters; the API counts one. */
 const clean = z.string().transform((v) => v.replace(/\r\n?/gu, "\n").trim());
@@ -54,6 +55,7 @@ export const newIssueSchema = z.object({
   ...details,
   programme: z.string().regex(/^[a-z-]{1,40}$/u, "Choose a programme."),
   incident: z.union([z.literal(""), ID]).optional(),
+  request: requestId,
 });
 
 export const detailsSchema = z.object({ ...details, seen });
@@ -77,8 +79,15 @@ export const reopenSchema = z.object({
 });
 
 export const riskSchema = z.object({
+  // The version of the grid that was shown; empty is the example grid.
+  grid: z
+    .string()
+    .max(40)
+    .transform((v) => v || null)
+    .optional(),
   kind: caseRiskKindSchema,
   rationale: optional(10_000, "The explanation"),
+  request: requestId,
   risk: z
     .string({ error: "Choose a square on the grid." })
     .regex(
@@ -160,7 +169,7 @@ const action = {
   title: needed(200, "The action", "Say what must be done."),
 };
 
-export const newActionSchema = z.object(action);
+export const newActionSchema = z.object({ ...action, request: requestId });
 
 export const editActionSchema = z.object({ ...action, action: ID, seen });
 

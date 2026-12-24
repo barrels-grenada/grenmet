@@ -26,9 +26,17 @@ export function useWorkQueue(
     });
   }, [session, personId]);
 
-  // Old waiting work of anyone is dropped when the app starts.
+  // Old waiting work of anyone is dropped when the app is opened.
   useEffect(() => {
     purgeExpiredWork(new Date());
+    // A home-screen app is mostly opened again without a new start.
+    const onShown = () => {
+      if (document.visibilityState === "visible") {
+        purgeExpiredWork(new Date(), undefined, undefined, false);
+      }
+    };
+    document.addEventListener("visibilitychange", onShown);
+    return () => document.removeEventListener("visibilitychange", onShown);
   }, []);
 
   useEffect(() => (queue ? queue.start() : undefined), [queue]);

@@ -33,15 +33,14 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
     loop. It reports cleaned reads and never decides what they mean. Words
     come from the app (`text`), with neutral defaults. `screen` makes it fill
     the screen, start by itself and put the light button on top (Janitor); keep `formats` one constant array.
-  - `shared-phone.tsx`: the question when a new sign-in finds other people's work, "still signed in"
-    after a failed sign-in, and the question before a sign-out. A press deletes exactly the work it
-    counted (`useCounted`): the host gets those pieces and deletes them, nothing else.
+  - `shared-phone.tsx`: what a new sign-in or a sign-out deletes. A press
+    hands the host exactly the work it counted (`useCounted`).
   - `me-tab.tsx`, with `lib/punch-outbox.ts` and `lib/punch-location.ts`: the
     shared Me tab (ADR-0079 decision 2, #2890). The host passes loaders that call
     `@barrelsgd/api-client`; a section with no loader says "Not available yet";
     contractor workers get no payslip section. The outbox is per person (`ownerId`); the host makes one per sign-in and MUST call `outbox.clear()`, stop it (the function `start()` returned) and call `clearAllPunchOutboxes()` on sign-out: the last reaches localStorage only, not a queue held in memory after a storage failure. Queued punches expire (12 h pending, 24 h refused). Punches go through an offline outbox
-    (idempotency key, device time, accuracy; replayed on `online`, sent once). `MeTab` takes `clock` (default `true`; `false` hides clock-in for a host whose people cannot clock in through it) and `notices` (default `true`; `false` leaves Notices out: `GET /notifications` refuses app tokens). `useOutboxReplay(outbox)` (same file) starts replay above the tabs so a punch queued offline still sends after the person leaves the Me tab; it is safe next to the Me tab's own replay (the outbox counts starts). Known gap: a send in flight when `clear()` runs writes an empty list back under `pwa-kit.punches.<id>` (harmless, no punch).
-- `lib/sign-in-client.ts`: framework-free sign-in through auth.barrels.gd with PKCE (ADR-0086, #3611): `createChallenge`, `startSignIn`, `readCallback` (state check, one use), `redeemCode`. Every phone app uses it. Pass `readCallback` whether a session is stored (`signedIn`): a return this window did not start is then ignored, one it did start never is. An app whose session is in `localStorage` reads with `readSignIn` and calls `signInFinished` on every outcome, so a reload in between is said and not taken for the last person's start.
+    (idempotency key, device time, accuracy; replayed on `online`, sent once). `MeTab` takes `clock` (default `true`; `false` hides clock-in for a host whose people cannot clock in through it) and `notices` (default `true`; `false` leaves Notices out: `GET /notifications` refuses app tokens). `useOutboxReplay(outbox)` (same file) starts replay above the tabs so a punch queued offline still sends after the person leaves the Me tab; it is safe next to the Me tab's own replay (the outbox counts starts).
+- `lib/sign-in-client.ts`: framework-free sign-in through auth.barrels.gd with PKCE (ADR-0086, #3611): `createChallenge`, `startSignIn`, `readCallback` (state check, one use), `redeemCode`. With a session stored (`signedIn`), a return this window did not start is ignored. An app whose session is in `localStorage` reads with `readSignIn` and calls `signInFinished` on every outcome.
 - `lib/side-call.ts`: `sideCall(session, run)` for a call that only fills part of a
   screen (every Me loader). A 401 renews the session once; if the route still refuses,
   only that section fails. A refused renewal still ends the session. Never use the session's

@@ -27,7 +27,8 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
     sign-in attempt whose state matches (checked and cleared once); a crafted or replayed link makes no request, signs nobody in or out and is only cleaned.
   - **Shared phone** (ADR-0086, `take-over.ts`): a new sign-in first sends the stored person's
     work as them, then asks if anybody else's is left. **A press deletes exactly the jobs it counted**
-    (`counted.ts`, `deleteJobs`; refused ones too), never more; a session's end deletes none. "Stay" makes the next sign-in fresh.
+    (`counted.ts`, `deleteJobs`; refused ones too), never more; a session's end deletes none. What stays
+    is only its owner's: nobody else sees, opens or sends it, and it expires (below). "Stay" goes on to the signed-out page.
   - **Sign out** ends the app session, then (online) opens
     `auth.barrels.gd/signed-out?app=janitor&device=1` so the person can end this phone's
     Barrels account session; `janitor.fresh-sign-in` (a not-secret flag in `localStorage`)
@@ -59,7 +60,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
     scan's key to learn its id. A waiting scan shows on the shift its own time picks (`areaOfLabel`, the
     server's rule; none when no shift was on). A new scan queues behind waiting work of its area (`visitWaitsAt`). An answer about one visit goes into the day before the list is asked again (`withVisit`). Only work sent from the queue carries `scannedAt`; sent at once, the server's clock counts. Calls run only as the
     person who made the work (the kit's `callerFor` and `ownedSender`). A refusal stays until "Dismiss". Expiry 12 h pending, 24 h
-    refused, purged at app start; Me warns before sign-out deletes waiting work. **Coupling (#3590):** the API sweeps
+    refused, for anyone's work, when the app is opened (`purgeExpiredWork`); Me warns before sign-out deletes waiting work. **Coupling (#3590):** the API sweeps
     unattached photos older than 24 h; never raise the 12 h without the sweep age. One tab per person.
   - **Another person signed in** in a second window (`replaced-screen.tsx`, `onReplaced`): the first person's screens close at
     the next renewal. "Go on" deletes the work of everybody else; signing the new one out deletes theirs. Each says how much.
@@ -72,8 +73,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   `localStorage` per person, wiped on sign-out, session end and a different person) are ready, my shifts (`/janitorial/me/shift-assignments`),
   and active warnings (`/api/cap/warnings`). No Notices: `GET /notifications` refuses app tokens (401).
   Every section here loads through the kit's `sideCall`, so a refused one never signs the cleaner out (a clock-in uses `session.call`). Janitor is a
-  contractor worker kind: no payslips or leave. Telling employees apart needs
-  `/hr/me/employment` with an organisation id (#2892).
+  contractor worker kind: no payslips or leave.
 - **Addresses:** the app has one page. Every other path, including `/<org>` and an
   area label's `/a/<code>`, is the export's `404.html` (`src/app/not-found.tsx`),
   which opens `/`. Reading the organisation is #2892 work. Never hard-code or default an organisation slug.
@@ -92,11 +92,10 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   `localStorage`, IndexedDB, a service-worker cache or a URL
   (`src/components/janitor-app.test.tsx` proves it). The work queue
   survives closing the app and the end of a session. Waiting photo bytes live in IndexedDB database `janitor-photos`
-  (`src/lib/photo-store.ts`), never in sessionStorage or localStorage (the job holds the blob's id): at most 15 photos and 30 MB on the phone (the screen says "Photo storage on this phone
-  is full"), shrunk to 1600 px JPEG first; deleted after the server confirms, when a job is refused,
+  (`src/lib/photo-store.ts`), never in sessionStorage or localStorage (the job holds the blob's id): at most 15 photos and 30 MB on the phone, shrunk to 1600 px JPEG first; deleted after the server confirms, when a job is refused,
   dismissed, expires or is deleted. The upload is `POST /storage/uploads`
   (header `X-Barrels-Organisation` from `GET /me/photo-upload`), a presigned PUT, `/complete`, then the
-  attach route (`photo-upload.ts`); a finished upload's file id is kept on the job so a retry only attaches. A photo never holds the line (outbox outcome `skip`): scans, "Mark done" and reports behind it go out; failed tries wait 1, 2, 4, 8 minutes and the fifth gives the photo up ("The photo could not be sent after several tries", bytes deleted). After sign-out (`close()`) a late `enqueue` writes nothing and the blob is removed.
+  attach route (`photo-upload.ts`); a finished upload's file id is kept on the job so a retry only attaches. A photo never holds the line (outbox outcome `skip`): scans, "Mark done" and reports behind it go out; failed tries wait 1, 2, 4, 8 minutes and the fifth gives the photo up (bytes deleted). After sign-out (`close()`) a late `enqueue` writes nothing and the blob is removed.
   A photo for a report still waiting re-sends that report with its key (the API files it once). CSP
   `connect-src` lists `https://nyc3.digitaloceanspaces.com` for the PUT; the bucket's CORS rule must allow
   this app's origins (ops) and `contractors.organisation_id` must be set (#2926).

@@ -35,6 +35,8 @@ const REDEEM = "POST /api/v1/auth/apps/janitor/handoff/redeem";
 const START = "POST /api/v1/janitorial/me/visits";
 const UPLOADS = "POST /api/v1/storage/uploads";
 const SIGN_IN = "Sign in with Barrels";
+const RE_FIRSTS =
+  /Test Cleaner|Report \d|Washroom 1|waiting to send|not accepted|Dismiss/u;
 const RE_REPORT = /Report a problem/u;
 const RE_SPILL = /Spill/u;
 const RE_SEND = /^Send/u;
@@ -461,21 +463,59 @@ describe("a second sign-in on a shared phone", () => {
       expect(ended).toEqual([]);
     });
 
-    it("keeps everything on 'stay' and ends the second person's session", async () => {
+    it("keeps everything on 'stay', ends the second person's session and opens the signed-out page", async () => {
       comeBack();
       keepReports(3);
       const { ended } = signalFor(0);
-      render(<JanitorApp />);
+      const navigate = vi.fn();
+      render(<JanitorApp navigate={navigate} />);
 
       fireEvent.click(
         await screen.findByRole("button", { name: "Stay with Test Cleaner" })
       );
-      await screen.findByRole("heading", { name: "Today" });
-      fireEvent.click(screen.getByRole("button", { name: "Me" }));
-      expect(await screen.findByText("Test Cleaner")).toBeInTheDocument();
+      // That page ends their Barrels sign-in in this browser with one tap.
+      await waitFor(() =>
+        expect(navigate).toHaveBeenCalledWith(
+          "https://auth.example.test/signed-out?app=janitor&device=1"
+        )
+      );
       expect(ended).toEqual(["s-second"]);
       expect(waiting()).toBe(3);
       expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-2");
+      // Back from it, the first person goes on.
+      fireEvent.click(
+        screen.getByRole("button", { name: "Go on as Test Cleaner" })
+      );
+      await screen.findByRole("heading", { name: "Today" });
+      fireEvent.click(screen.getByRole("button", { name: "Me" }));
+      expect(await screen.findByText("Test Cleaner")).toBeInTheDocument();
+    });
+
+    it("never shows or sends the first person's later work to the second", async () => {
+      comeBack();
+      const { spy } = signalFor(0, {
+        [LOGOUT]: () => {
+          keepReports(2);
+          add(KEPT, "refused", "rejected");
+          return new Response(null, { status: 204 });
+        },
+      });
+      render(<JanitorApp />);
+      await screen.findByRole("heading", { name: "Today" });
+      window.dispatchEvent(new Event("online"));
+      for (const tab of ["Reports", "Me", "Today"]) {
+        fireEvent.click(screen.getByRole("button", { name: tab }));
+        await waitFor(() =>
+          expect(screen.getByRole("button", { name: tab })).toHaveAttribute(
+            "aria-current",
+            "page"
+          )
+        );
+        expect(document.body).not.toHaveTextContent(RE_FIRSTS);
+      }
+      expect(countCalls(spy, REPORT)).toBe(0);
+      expect(countCalls(spy, START)).toBe(0);
+      expect(keysAt(KEPT)).toEqual(["k-0", "k-1", "refused"]);
     });
 
     it("asks without a name when there is no signal at all, and keeps the work", async () => {
@@ -599,11 +639,12 @@ describe("a second sign-in on a shared phone", () => {
       comeBack();
       keepReports(1);
       signalFor(0);
-      const first = render(<JanitorApp />);
+      const first = render(<JanitorApp navigate={vi.fn()} />);
       fireEvent.click(
         await screen.findByRole("button", { name: "Stay with Test Cleaner" })
       );
-      await screen.findByRole("heading", { name: "Today" });
+      // The signed-out page is left without a tap.
+      await screen.findByRole("button", { name: "Go on as Test Cleaner" });
       first.unmount();
       // Opened again: the stored session is renewed. Then the server ends it.
       const again = render(<JanitorApp />);

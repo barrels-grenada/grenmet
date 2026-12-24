@@ -574,15 +574,44 @@ export function refusalMessage(code: string | undefined): string {
   }
 }
 
+/** What one person's stored queue keeps at `now`; null when it cannot be read. */
+function unexpired(text: string | null, now: Date): WorkJobOf[] | null {
+  try {
+    const parsed: unknown = JSON.parse(text ?? "[]");
+    if (!Array.isArray(parsed)) {
+      return null;
+    }
+    return parsed
+      .filter(
+        (job): job is WorkJobOf =>
+          typeof job === "object" && job !== null && !isWorkJobExpired(job, now)
+      )
+      .map((job) =>
+        // Stored by a clock that ran ahead: its time starts now, or it would outlive it.
+        Date.parse(job.storedAt) > now.getTime()
+          ? { ...job, storedAt: now.toISOString() }
+          : job
+      );
+  } catch {
+    return null;
+  }
+}
+
+const blobOf = (job: WorkJobOf): string | undefined =>
+  job.payload?.type === "photo" ? job.payload.blobId : undefined;
+
 /**
- * Drops expired jobs of every person from this phone and any key left empty, at
- * app start, so waiting work (area names, descriptions, label tokens) does not
- * sit on a shared phone for good. Unexpired jobs stay for their owner.
+ * Drops the expired jobs of every person from this phone, with their photos, when the
+ * app is opened: 12 hours for waiting work, 24 for refused. Nobody else can open or
+ * send it, and it must not sit on a shared phone for good. A queue that cannot be read
+ * goes at once. Unexpired jobs stay for their owner. `starting` also drops photos
+ * that no job names; not on a return to the app, when one may just be on its way in.
  */
 export function purgeExpiredWork(
   now: Date,
   storage = localStorageOrNull(),
-  photos: PhotoStore = indexedDbPhotos
+  photos: PhotoStore = indexedDbPhotos,
+  starting = true
 ): void {
   if (!storage) {
     return;
@@ -597,31 +626,39 @@ export function purgeExpiredWork(
     }
     const referenced = new Set<string>();
     for (const key of keys) {
-      const parsed: unknown = JSON.parse(storage.getItem(key) ?? "[]");
-      const kept = Array.isArray(parsed)
-        ? parsed.filter(
-            (job) =>
-              typeof job === "object" &&
-              job !== null &&
-              !isWorkJobExpired(job as WorkJobOf, now)
-          )
-        : [];
-      for (const job of kept) {
-        const blobId = (job as { payload?: { blobId?: unknown } }).payload
-          ?.blobId;
-        if (typeof blobId === "string") {
-          referenced.add(blobId);
-        }
+      const text = storage.getItem(key);
+      const kept = unexpired(text, now) ?? [];
+      const blobs = kept.flatMap((job) => blobOf(job) ?? []);
+      for (const id of blobs) {
+        referenced.add(id);
       }
       if (kept.length === 0) {
         storage.removeItem(key);
-      } else if (kept.length !== (parsed as unknown[]).length) {
+      } else if (JSON.stringify(kept) !== text) {
         storage.setItem(key, JSON.stringify(kept));
       }
+      for (const id of blobsIn(text)) {
+        if (!blobs.includes(id)) {
+          void photos.remove(id).catch(() => undefined);
+        }
+      }
     }
-    // Bytes of a job that has expired or been dismissed are not kept.
-    void purgeUnreferencedPhotos(photos, referenced).catch(() => undefined);
+    if (starting) {
+      void purgeUnreferencedPhotos(photos, referenced).catch(() => undefined);
+    }
   } catch {
-    // An unreadable key is wiped with the next sign-out.
+    // A phone that refuses storage has nothing stored to drop.
+  }
+}
+
+/** The photos a stored queue names, expired or not. */
+function blobsIn(text: string | null): string[] {
+  try {
+    const parsed: unknown = JSON.parse(text ?? "[]");
+    return Array.isArray(parsed)
+      ? parsed.flatMap((job: WorkJobOf | null) => (job && blobOf(job)) ?? [])
+      : [];
+  } catch {
+    return []; // Its photos go at the next start, when no job names them.
   }
 }

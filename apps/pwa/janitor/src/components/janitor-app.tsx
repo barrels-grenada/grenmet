@@ -70,6 +70,8 @@ type Screen =
       readonly before: Person;
       readonly person: Person;
     }
+  /** After "Stay": the browser is on its way to the signed-out page. */
+  | { readonly name: "stayed"; readonly person: Person | null }
   | { readonly name: "signed-in"; readonly person: Person };
 
 const NOT_FINISHED_NOTICE = "That sign-in did not finish. Try again.";
@@ -317,7 +319,7 @@ export function JanitorApp({
             onGoOn={(counted: readonly CountedJob[]) =>
               takeOver(session, screen.login, counted, setScreen)
             }
-            onStay={() => stay(session, screen.login, setScreen)}
+            onStay={() => stay(session, screen, setScreen, navigate)}
             person={screen.login.user.full_name || screen.login.user.email}
             work={() =>
               countedFor(
@@ -335,6 +337,13 @@ export function JanitorApp({
             }
             onStart={beginSignIn}
             screen={screen}
+          />
+        ) : null}
+
+        {screen.name === "stayed" && session ? (
+          <StayedScreen
+            onGoOn={() => void resume(session, setScreen)}
+            person={screen.person}
           />
         ) : null}
 
@@ -435,6 +444,28 @@ function PlainMessage({ screen }: { readonly screen: Screen }) {
     );
   }
   return null;
+}
+
+/** Seen when the person comes back from the signed-out page, or it did not open. */
+function StayedScreen(props: {
+  readonly onGoOn: () => void;
+  readonly person: Person | null;
+}) {
+  const name = props.person && nameOf(props.person);
+  return (
+    <section className="flex flex-col gap-3">
+      <p className="bg-pwa-surface rounded-xl p-4 text-lg" role="status">
+        {name ?? "The person before you"} is still signed in on this phone.
+      </p>
+      <button
+        className="bg-pwa-accent text-pwa-on-accent min-h-14 rounded-xl px-5 text-lg font-semibold break-words"
+        onClick={props.onGoOn}
+        type="button"
+      >
+        {name ? `Go on as ${name}` : "Go on"}
+      </button>
+    </section>
+  );
 }
 
 /** What is wrong now, above whatever screen is open. */
@@ -545,15 +576,29 @@ async function takeOver(
   openAs(session, setScreen);
 }
 
-/** The answer "stay": the new sign-in ends on the server and nothing else changes. */
+/**
+ * The answer "stay": the new sign-in ends on the server and nothing else changes here.
+ * That person is still signed in to Barrels in this browser, so it goes on to the page
+ * that ends that with one tap, as after a sign-out. Whoever skips it is still asked
+ * for a fresh sign-in next time (`discard`).
+ */
 async function stay(
   session: JanitorSession,
-  login: SessionLoginResponse,
-  setScreen: Setter
+  asked: Extract<Screen, { name: "ask" }>,
+  setScreen: Setter,
+  navigate: (url: string) => void
 ): Promise<void> {
-  await session.discard(login);
+  await session.discard(asked.login);
   signInFinished(attemptStorage());
-  if (session.hasSession()) {
+  if (navigator.onLine) {
+    // No renewal now: leaving the page would lose its answer, and the session with it.
+    setScreen(
+      session.hasSession()
+        ? { name: "stayed", person: asked.before }
+        : { name: "sign-in", notice: ENDED_NOTICE.expired }
+    );
+    navigate(signedOutAddress(env.AUTH_URL));
+  } else if (session.hasSession()) {
     await resume(session, setScreen);
   } else {
     setScreen({ name: "sign-in", notice: ENDED_NOTICE.expired });

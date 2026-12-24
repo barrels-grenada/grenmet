@@ -184,14 +184,16 @@ out: the sign-in screen says who is still signed in and offers to sign them out.
 The rules on a shared phone:
 
 - **What is deleted is what was counted.** A press deletes exactly the pieces the screen
-  counted, per person. Work that arrives later stays under its own person until it expires,
-  and the end of a session deletes none.
+  counted, per person. Work that arrives later stays under its own person, and the end of a
+  session deletes none. Nobody else can see, open or send it, and it goes when the app is
+  opened after 12 hours (24 for work the server refused).
 - **A sign-out ends only the person it names.** It first checks that they are still the one
   signed in. If not, or if the phone gets no answer, nobody is signed out.
 - **A window whose person was replaced is finished.** Its open calls and later steps fail and
   never run as the new person, until a sign-in finishes in it.
 - **"Stay"** ends the new session on the server and sets the fresh-credential flag, so the
-  next sign-in in that app cannot continue as the person who was turned away.
+  next sign-in in that app cannot continue as the person who was turned away. The app then
+  opens the signed-out page, where one tap ends that person's account session in the browser.
 
 ## Amendment, 14 Dec 2026 (owner decisions on #3630, after an industry-practice check)
 

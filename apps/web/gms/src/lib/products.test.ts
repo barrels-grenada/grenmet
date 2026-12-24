@@ -13,6 +13,7 @@ import {
   fetchPublishedProducts,
   proxyProductPdf,
 } from "@/lib/products";
+import { sharedAnswers } from "@/lib/shared-answers";
 
 function publication() {
   const values = emptyProduct("marine", "2026-09-08");
@@ -61,6 +62,7 @@ describe("public product feed", () => {
         .mockResolvedValue(Response.json({ error: "offline" }, { status: 503 }))
     );
     expect((await fetchPublishedProducts()).status).toBe("unavailable");
+    sharedAnswers.clear();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(Response.json({ products: [] }))
@@ -82,6 +84,7 @@ describe("public product feed", () => {
     expect((await fetchPublishedProducts()).status).toBe("unavailable");
     const expired = publication();
     expired.values.validTo = "2026-09-08T06:00";
+    sharedAnswers.clear();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(Response.json({ products: [expired] }))

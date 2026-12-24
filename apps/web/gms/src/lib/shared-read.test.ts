@@ -52,14 +52,16 @@ describe("sharedRead", () => {
     expect(await sharedRead("k", read, good)).toBe(1);
   });
 
-  it("never shares a failure and never puts an older answer in its place", async () => {
-    const answers = ["ok", "down", "down", "ok again"];
+  it("shares a failure for two seconds and never puts an older answer in its place", async () => {
+    const answers = ["ok", "down", "ok again"];
     const read = vi.fn(async () => answers.shift());
     const options = { isGood: (value?: string) => value !== "down" };
     expect(await sharedRead("k", read, options)).toBe("ok");
     vi.setSystemTime(START + SHARED_FOR_MS);
     expect(await sharedRead("k", read, options)).toBe("down");
+    vi.setSystemTime(START + SHARED_FOR_MS + 1999);
     expect(await sharedRead("k", read, options)).toBe("down");
+    vi.setSystemTime(START + SHARED_FOR_MS + 2000);
     expect(await sharedRead("k", read, options)).toBe("ok again");
   });
 

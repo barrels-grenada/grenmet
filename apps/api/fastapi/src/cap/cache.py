@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from collections.abc import Awaitable, Callable
+from functools import partial
 from typing import Any
 
 from redis.asyncio import Redis
@@ -39,58 +41,74 @@ async def cached_json(
     key: str, ttl: int, producer: Callable[[], Awaitable[Any]]
 ) -> Any:
     """Get-or-set a JSON-serialisable value. Falls back to producer if no Redis."""
-    client = _get_client()
-    if client is None:
-        return await producer()
-    try:
-        hit = await client.get(key)
-        if hit is not None:
-            return json.loads(hit)
-    except Exception:
-        logger.warning("cache get failed", extra={"key": key}, exc_info=True)
-    value = await producer()
-    try:
-        await client.set(key, json.dumps(value, default=str), ex=ttl)
-    except Exception:
-        logger.warning("cache set failed", extra={"key": key}, exc_info=True)
-    return value
+    return json.loads(await cached_text(key, ttl, partial(_as_json, producer)))
+
+
+async def _as_json(producer: Callable[[], Awaitable[Any]]) -> str:
+    return json.dumps(await producer(), default=str)
 
 
 async def cached_text(
     key: str, ttl: int, producer: Callable[[], Awaitable[str]]
 ) -> str:
-    """Get-or-set a raw string (e.g. XML/RSS body)."""
+    """Get-or-set a raw string (e.g. XML/RSS body).
+
+    ``ttl`` counts from the start of the read, so a slow one is not kept longer. The
+    answer is stored under the generation seen before the read: `invalidate` starts a
+    new one, so an answer that was being read meanwhile is never served afterwards.
+    """
     client = _get_client()
     if client is None:
         return await producer()
+    started = time.monotonic()
+    kept_as: str | None = None
     try:
-        hit = await client.get(key)
+        generation = await client.get(_generation_key(key)) or "0"
+        kept_as = f"{key}:{generation}"
+        hit = await client.get(kept_as)
         if hit is not None:
             return str(hit)
     except Exception:
         logger.warning("cache get failed", extra={"key": key}, exc_info=True)
     value = await producer()
+    left = int((ttl - (time.monotonic() - started)) * 1000)
+    if kept_as is None or left <= 0:
+        return value
     try:
-        await client.set(key, value, ex=ttl)
+        await client.set(kept_as, value, px=left)
     except Exception:
         logger.warning("cache set failed", extra={"key": key}, exc_info=True)
     return value
 
 
 async def invalidate(*keys: str) -> None:
-    """Delete cache keys (no-op without Redis). Call after publish/cancel."""
+    """Drop what is kept, and what is being read now (no-op without Redis).
+
+    Call after the commit of a publish or cancel.
+    """
     client = _get_client()
     if client is None or not keys:
         return
     try:
-        await client.delete(*keys)
+        async with client.pipeline(transaction=True) as pipe:
+            for key in keys:
+                pipe.incr(_generation_key(key))
+                pipe.expire(_generation_key(key), GENERATION_SECONDS)
+            await pipe.execute()
     except Exception:
         logger.warning("cache invalidate failed", exc_info=True)
 
 
+def _generation_key(key: str) -> str:
+    return f"{key}:generation"
+
+
+# Far longer than any answer is read and kept, so no old generation comes back.
+GENERATION_SECONDS = 86_400
+
 # How long the server keeps a public answer. Publish and cancel drop it at once; the
-# time covers a warning that ends by time alone, a failed invalidation and an answer
-# that was being written while a warning was published (src/cap/edge_cache.py).
+# time covers a warning that ends by time alone and a failed invalidation
+# (src/cap/edge_cache.py).
 PUBLIC_FEED_TTL_SECONDS = 5
 
 # Stable keys for the public feeds. A feed is kept with the end of its first warning

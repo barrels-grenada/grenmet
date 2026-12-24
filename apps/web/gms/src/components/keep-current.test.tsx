@@ -37,7 +37,9 @@ function shown(identifier: string, expires = "2027-02-02T18:00:00Z") {
 }
 
 const answers = (result: AlertsResult) =>
-  vi.fn(async () => Response.json({ version: warningVersion(result) }));
+  vi.fn(async (_url: string, _init?: RequestInit) =>
+    Response.json({ version: warningVersion(result) })
+  );
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
@@ -53,9 +55,12 @@ afterEach(() => {
 
 describe("KeepCurrent", () => {
   it("reads the page again at the first check after a warning changed", async () => {
-    vi.stubGlobal("fetch", answers(shown("a")));
+    const fetchMock = answers(shown("a"));
+    vi.stubGlobal("fetch", fetchMock);
     render(<KeepCurrent alerts={shown("a")} />);
     await pass(CHECK_EVERY_MS);
+    // Without the cookie the gate before staging answers in place of the site.
+    expect(fetchMock.mock.calls[0]?.[1]?.credentials).toBe("same-origin");
     expect(refresh).not.toHaveBeenCalled();
     vi.stubGlobal(
       "fetch",

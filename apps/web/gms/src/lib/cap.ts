@@ -96,8 +96,8 @@ export type PublicAlertResult =
 /**
  * One published public warning by CAP identifier, including what to expect,
  * what to do, onset and certainty — the fields the `/warnings` summary omits.
- * Shared for the same seconds as `fetchActiveAlerts`; "not found" never is, so a
- * new warning opens at once. A 404 is "not found", not an outage.
+ * Shared for the same seconds as `fetchActiveAlerts`; "not found" for two, so a
+ * new warning opens almost at once. A 404 is "not found", not an outage.
  */
 export const fetchPublicAlert = cache(
   (identifier: string): Promise<PublicAlertResult> =>

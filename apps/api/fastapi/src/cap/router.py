@@ -1179,7 +1179,7 @@ async def read_event_icons(
     *, session: SessionDep, response: Response
 ) -> CapEventIconsPublic:
     result = await event_icons.event_icon_catalogue(session)
-    response.headers["Cache-Control"] = edge_cache.FIXED_CONTENT
+    response.headers["Cache-Control"] = edge_cache.ICONS
     return result
 
 
@@ -1194,10 +1194,13 @@ async def read_public_latest_active(*, session: SessionDep, response: Response) 
         result = await service.public_latest_active(session=session)
         return _public_list_view(result).model_dump(mode="json")
 
+    started = utc_now()
     result = await cache.cached_json(
         cache.PUBLIC_LATEST_ACTIVE, cache.PUBLIC_FEED_TTL_SECONDS, _produce
     )
-    response.headers["Cache-Control"] = edge_cache.NO_OUTAGE_COPY
+    response.headers["Cache-Control"] = edge_cache.undated(
+        started=started, now=utc_now()
+    )
     return result
 
 
@@ -1210,8 +1213,11 @@ async def read_public_latest_active(*, session: SessionDep, response: Response) 
 async def read_public_alerts(
     *, session: SessionDep, response: Response
 ) -> CapAlertListPublicView:
+    started = utc_now()
     result = _public_list_view(await service.public_all_alerts(session=session))
-    response.headers["Cache-Control"] = edge_cache.NO_OUTAGE_COPY
+    response.headers["Cache-Control"] = edge_cache.undated(
+        started=started, now=utc_now()
+    )
     return result
 
 
@@ -1224,8 +1230,11 @@ async def read_public_alerts(
 async def read_public_past_alerts(
     *, session: SessionDep, response: Response
 ) -> CapAlertListPublicView:
+    started = utc_now()
     result = _public_list_view(await service.public_past_alerts(session=session))
-    response.headers["Cache-Control"] = edge_cache.NO_OUTAGE_COPY
+    response.headers["Cache-Control"] = edge_cache.undated(
+        started=started, now=utc_now()
+    )
     return result
 
 
@@ -1239,10 +1248,13 @@ async def read_public_past_alerts(
 async def read_public_alert(
     *, session: SessionDep, response: Response, identifier: str
 ) -> CapAlertPublicView:
+    started = utc_now()
     alert = await service.public_alert_by_identifier(
         session=session, identifier=identifier
     )
-    response.headers["Cache-Control"] = edge_cache.NO_OUTAGE_COPY
+    response.headers["Cache-Control"] = edge_cache.undated(
+        started=started, now=utc_now()
+    )
     return CapAlertPublicView.model_validate(alert.model_dump())
 
 
@@ -1268,23 +1280,24 @@ class _KeptFeed(TypedDict):
     """A feed as Redis holds it, with what its cache header needs."""
 
     body: Any
-    has_warning: bool
+    warns: bool
     ends: str | None
 
 
-def _kept_feed(
-    body: Any, *, has_warning: bool, alerts: list[CapAlertPublic], now: datetime
-) -> _KeptFeed:
+def _kept_feed(body: Any, alerts: list[CapAlertPublic], now: datetime) -> _KeptFeed:
     ends = edge_cache.first_expiry(alerts, now)
     return _KeptFeed(
-        body=body, has_warning=has_warning, ends=ends.isoformat() if ends else None
+        body=body,
+        warns=edge_cache.has_warning(alerts, now),
+        ends=ends.isoformat() if ends else None,
     )
 
 
-def _dated_feed_header(feed: _KeptFeed) -> str:
+def _dated_feed_header(feed: _KeptFeed, started: datetime) -> str:
     return edge_cache.dated_feed(
-        has_warning=feed["has_warning"],
+        warns=feed["warns"],
         ends=datetime.fromisoformat(feed["ends"]) if feed["ends"] else None,
+        started=started,
         now=utc_now(),
     )
 
@@ -1294,22 +1307,25 @@ async def _active_areas(session: AsyncSession) -> _KeptFeed:
     alerts = await service.public_latest_active(session=session)
     actual = [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL]
     areas = alerts_to_feature_collection(actual, now=now)
-    return _kept_feed(
+    feed = _kept_feed(
         # A kept copy must tell its age; GeoJSON allows members of our own.
         {**areas, "generated_at": f"{now.isoformat(timespec='seconds')}Z"},
-        has_warning=bool(areas["features"]),
-        alerts=actual,
-        now=now,
+        actual,
+        now,
     )
+    # A warning that starts later colours nothing yet, so the map would look clear.
+    feed["warns"] = feed["warns"] and bool(areas["features"])
+    return feed
 
 
 async def _areas_feed(session: AsyncSession, response: Response) -> dict[str, Any]:
+    started = utc_now()
     feed: _KeptFeed = await cache.cached_json(
         cache.PUBLIC_GEOJSON,
         cache.PUBLIC_FEED_TTL_SECONDS,
         partial(_active_areas, session),
     )
-    response.headers["Cache-Control"] = _dated_feed_header(feed)
+    response.headers["Cache-Control"] = _dated_feed_header(feed, started)
     body: dict[str, Any] = feed["body"]
     return body
 
@@ -1350,20 +1366,16 @@ async def read_rss(*, session: SessionDep) -> Response:
         active = [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL]
         entries = [*active, *cancels]
         entries.sort(key=lambda alert: alert.sent, reverse=True)
-        return _kept_feed(
-            _rss_xml(entries[:100], written=now),
-            has_warning=bool(active),
-            alerts=active,
-            now=now,
-        )
+        return _kept_feed(_rss_xml(entries[:100], written=now), active, now)
 
+    started = utc_now()
     feed: _KeptFeed = await cache.cached_json(
         cache.PUBLIC_RSS, cache.PUBLIC_FEED_TTL_SECONDS, _produce
     )
     return Response(
         content=feed["body"],
         media_type="application/rss+xml; charset=utf-8",
-        headers={"Cache-Control": _dated_feed_header(feed)},
+        headers={"Cache-Control": _dated_feed_header(feed, started)},
     )
 
 
@@ -1384,13 +1396,14 @@ async def read_cap_xml(*, session: SessionDep, identifier: str) -> Response:
         )
         return snapshot.xml
 
+    started = utc_now()
     body = await cache.cached_text(
         cache.public_xml_key(identifier), cache.PUBLIC_FEED_TTL_SECONDS, _produce
     )
     return Response(
         content=body,
         media_type="application/xml; charset=utf-8",
-        headers={"Cache-Control": edge_cache.FIXED_CONTENT},
+        headers={"Cache-Control": edge_cache.undated(started=started, now=utc_now())},
     )
 
 

@@ -353,7 +353,7 @@ src/app/
   `no-store`. Setup: `docs/operations/cloudflare-storm-cache.md`.
 - **Shared answers:** visitors of the same 8 seconds share one read of the warnings, the
   forecast, the outlook, readings, products, satellite list and homepage content
-  (`lib/shared-read.ts`). Only good answers, and only what is the same for everyone: a
+  (`lib/shared-read.ts`). A failure is shared for two seconds. Only what is the same for everyone: a
   module that uses it may not touch cookies, headers or tokens (`shared-answers.test.ts`).
   A longer time breaks the 15-second rule for warnings in the storm cache runbook.
 - **Open pages:** `KeepCurrent` (root layout) asks `/api/alerts/version` about four times a

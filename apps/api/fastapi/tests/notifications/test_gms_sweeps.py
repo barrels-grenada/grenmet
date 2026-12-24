@@ -16,6 +16,7 @@ import pytest
 from sqlalchemy import delete, event, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import telemetry
 from src.auth.models import RoleAssignmentScope, User
 from src.baseline import product_access
 from src.baseline.models import ApprovalPolicy
@@ -383,8 +384,15 @@ async def test_the_overdue_notice_falls_back_when_nobody_can_publish(
     assert nobody_publishes.id not in told
 
 
+@pytest.mark.parametrize(
+    ("kind", "area"),
+    [
+        ("morning", "gms.forecast_overdue.morning"),
+        ("marine-forecast", "gms.forecast_overdue.marine_forecast"),
+    ],
+)
 async def test_a_department_only_publish_grant_is_not_told_and_nobody_logs_once(
-    sources: AsyncSession, caplog: pytest.LogCaptureFixture
+    sources: AsyncSession, caplog: pytest.LogCaptureFixture, kind: str, area: str
 ) -> None:
     gms._warned_kinds.clear()
     staff = await _staff(sources, can_publish=False)
@@ -398,13 +406,14 @@ async def test_a_department_only_publish_grant_is_not_told_and_nobody_logs_once(
     )
 
     with caplog.at_level("WARNING", logger="src.notifications.gms"):
-        told = await gms.duty_forecasters(sources, "morning", now=LATE_MORNING)
-        await gms.duty_forecasters(sources, "morning", now=LATE_MORNING)
+        told = await gms.duty_forecasters(sources, kind, now=LATE_MORNING)
+        await gms.duty_forecasters(sources, kind, now=LATE_MORNING)
 
     assert told == set()  # the route would refuse a department-only key
     warnings = [r for r in caplog.records if "Nobody can publish" in r.message]
     assert len(warnings) == 1  # not repeated by the next sweep
-    assert warnings[0].area == "gms.forecast_overdue.morning"
+    assert warnings[0].area == area
+    assert telemetry._log_field_allowed("area", area)  # it reaches Sentry
     assert str(staff.id) not in warnings[0].getMessage()
 
 

@@ -342,7 +342,8 @@ async def duty_forecasters(
         _warned_kinds.add(kind)
         logger.warning(
             "Nobody can publish a forecast and nobody holds the fallback permissions",
-            extra={"area": f"gms.forecast_overdue.{kind}"},
+            # The log filter keeps only code names: no hyphen.
+            extra={"area": f"gms.forecast_overdue.{kind.replace('-', '_')}"},
         )
     on_duty, _covered = await duty_roster(session, now)
     return (candidates & on_duty) or candidates

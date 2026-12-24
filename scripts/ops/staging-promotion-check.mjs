@@ -5,7 +5,9 @@ import { gate } from "./promote-staging.mjs";
 
 const LABEL = "staging-promotion-missed";
 const TITLE = "Staging promotion missed at ";
-const HOUR_MS = 3_600_000;
+const SLOT_MS = 3 * 3_600_000;
+const SLOT_MINUTE_MS = 17 * 60_000;
+const SETTLE_MS = 25 * 60_000;
 const NEXT = /rel="next"/u;
 const ISO_TIME =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u;
@@ -24,20 +26,10 @@ export function promotionSlot(now) {
     throw new Error("Check time cannot be in the future");
   }
 
-  // A delayed check can cross into the next hour or day.
-  const first = new Date(time).setUTCMinutes(17, 0, 0);
-  for (let slot = first; time - slot <= 24 * HOUR_MS; slot -= HOUR_MS) {
-    const date = new Date(slot);
-    const hour = date.getUTCHours();
-    const day = date.getUTCDay();
-    if (day === 0 || day === 6 || hour < 12 || hour > 21) {
-      continue;
-    }
-    if (time - slot > 25 * 60_000) {
-      return date.toISOString();
-    }
-  }
-  return null;
+  // The live timer starts a promotion every three hours at :17 UTC, every day:
+  // the latest slot more than 25 minutes old, also when this check runs late.
+  const slots = Math.ceil((time - SETTLE_MS - SLOT_MINUTE_MS) / SLOT_MS) - 1;
+  return new Date(slots * SLOT_MS + SLOT_MINUTE_MS).toISOString();
 }
 
 function isAlert(issue) {
@@ -136,11 +128,6 @@ export async function checkPromotion(env, fetchImpl = fetch) {
     return;
   }
   const slot = promotionSlot(env.NOW || new Date().toISOString());
-  if (!slot) {
-    console.log("No promotion slot is due for a check.");
-    return;
-  }
-
   const { request, list } = github(env, fetchImpl);
   const since = encodeURIComponent(`>=${slot.slice(0, 19)}Z`);
   const runs = await list(

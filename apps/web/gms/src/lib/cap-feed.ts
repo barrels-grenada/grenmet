@@ -1,7 +1,18 @@
 import "server-only";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
-import { STORM_CACHE_CONTROL } from "@/lib/storm-cache";
+
+/**
+ * The API decides how long a feed may be kept: it knows when the first warning in it
+ * ends (src/cap/edge_cache.py). `Age` goes along, so a copy that is already old is not
+ * taken for a new one. An error is never kept.
+ */
+function keptAsTheApiSays(upstream: Response): Record<string, string> {
+  const rule = upstream.headers.get("cache-control");
+  if (!(upstream.ok && rule)) return { "Cache-Control": "no-store" };
+  const age = upstream.headers.get("age");
+  return { "Cache-Control": rule, ...(age ? { Age: age } : {}) };
+}
 
 /**
  * Read-only proxy of a public CAP feed from FastAPI, so the feeds are served
@@ -22,8 +33,7 @@ export async function proxyCapFeed(
       status: upstream.status,
       headers: {
         "Content-Type": upstream.headers.get("content-type") ?? contentType,
-        // Only a good answer is cached for storms; an error never is.
-        "Cache-Control": upstream.ok ? STORM_CACHE_CONTROL : "no-store",
+        ...keptAsTheApiSays(upstream),
       },
     });
   } catch (error) {

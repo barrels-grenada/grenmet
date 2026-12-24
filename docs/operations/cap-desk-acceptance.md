@@ -224,7 +224,7 @@ From a terminal (Cloudflare Access service-token headers are needed on staging):
 
 ```bash
 curl -sI https://cap.staging.barrels.gd/desk | grep -i cache-control   # private, no-store
-curl -sI https://cap.staging.barrels.gd/about | grep -i cache-control  # public, ... s-maxage=60 ...
+curl -sI https://cap.staging.barrels.gd/about | grep -i cache-control  # public, no-cache
 ```
 
 The desk and `/auth/*` must never show `s-maxage` or a Cloudflare

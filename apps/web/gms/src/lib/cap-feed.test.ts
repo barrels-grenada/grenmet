@@ -16,7 +16,11 @@ describe("proxyCapFeed", () => {
         async () =>
           new Response("<rss/>", {
             status: 200,
-            headers: { "content-type": "application/rss+xml" },
+            headers: {
+              age: "4",
+              "cache-control": "public, max-age=10, stale-if-error=3590",
+              "content-type": "application/rss+xml",
+            },
           })
       )
     );
@@ -24,15 +28,32 @@ describe("proxyCapFeed", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/rss+xml");
     expect(await response.text()).toBe("<rss/>");
-    expect(response.headers.get("cache-control")).toContain(
-      "stale-if-error=86400"
+    // The API knows when the first warning in the feed ends.
+    expect(response.headers.get("cache-control")).toBe(
+      "public, max-age=10, stale-if-error=3590"
     );
+    expect(response.headers.get("age")).toBe("4");
+  });
+
+  it("keeps nothing when the API does not say how long", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<rss/>", { status: 200 }))
+    );
+    const response = await proxyCapFeed("/api/cap/rss.xml", "text/xml");
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
   it("never caches an upstream error", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response("boom", { status: 500 }))
+      vi.fn(
+        async () =>
+          new Response("boom", {
+            status: 500,
+            headers: { "cache-control": "public, max-age=10" },
+          })
+      )
     );
     const response = await proxyCapFeed("/api/cap/rss.xml", "text/xml");
     expect(response.status).toBe(500);

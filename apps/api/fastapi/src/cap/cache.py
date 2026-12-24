@@ -88,14 +88,18 @@ async def invalidate(*keys: str) -> None:
         logger.warning("cache invalidate failed", exc_info=True)
 
 
-# Stable keys for the public feeds.
+# How long the server keeps a public answer. Publish and cancel drop it at once; the
+# time covers a warning that ends by time alone, a failed invalidation and an answer
+# that was being written while a warning was published (src/cap/edge_cache.py).
+PUBLIC_FEED_TTL_SECONDS = 5
+
+# Stable keys for the public feeds. A feed is kept with the end of its first warning
+# (`_KeptFeed` in the router), hence the names that differ from the plain bodies of old.
 PUBLIC_LATEST_ACTIVE = "cap:public:latest-active"
-PUBLIC_GEOJSON = "cap:public:geojson"
-PUBLIC_RSS = "cap:public:rss"
-# The public warnings page (GET /api/cap/warnings). Short TTL: an alert can also
-# stop being in effect by time alone, which no invalidation call covers.
+PUBLIC_GEOJSON = "cap:public:geojson:dated"
+PUBLIC_RSS = "cap:public:rss:dated"
+# The public warnings page (GET /api/cap/warnings).
 PUBLIC_WARNINGS = "cap:public:warnings"
-PUBLIC_WARNINGS_TTL_SECONDS = 30
 
 
 def public_xml_key(identifier: str) -> str:

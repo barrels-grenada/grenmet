@@ -89,9 +89,9 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   copy-link fallback and loads no third-party script) warns in the browser when a cached page is five minutes old,
   because an edge-cached page cannot know its own age.
 - **Edge caching.** Pages are `force-dynamic` (a build never bakes in a feed
-  answer) and `next.config.ts` sets `s-maxage=60, stale-while-revalidate=300,
-  stale-if-error=86400` so Cloudflare can serve the last good page while the
-  origin is down. Feed routes under `/feeds/*` set their own 30 s headers.
+  answer) and `next.config.ts` sets `public, no-cache`: Cloudflare keeps no page of
+  this host, and a stale directive would let a browser show a cancelled warning again.
+  Feed routes under `/feeds/*` pass on the API's header.
 - **Severity by text.** Cards and the map list always state severity, urgency
   and certainty in words; colour is additional. The map is an inline SVG drawn
   on the server from the GeoJSON, with no map library and no client JS. It

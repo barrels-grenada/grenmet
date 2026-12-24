@@ -181,12 +181,9 @@ def test_sso_fields_cover_every_registered_app() -> None:
         name for name in AuthConfig.model_fields if name.endswith("_SSO_CLIENT_SECRET")
     }
     assert set(SSO_CLIENT_SECRET_FIELDS.values()) == fields
-    # Browser-only apps (no client secret): Printix and Shop Keeper.
-    sso_capable = {
-        app.key
-        for app in all_apps()
-        if app.key not in {"ticketing", "shopkeeper", "salesbus", "janitor"}
-    }
+    # A public client (a phone app) has no server to keep a secret. The list of them is
+    # pinned in tests/auth/test_public_client_email_code_switch.py.
+    sso_capable = {app.key for app in all_apps() if not app.public_client}
     assert set(SSO_CLIENT_SECRET_FIELDS) == sso_capable
 
 

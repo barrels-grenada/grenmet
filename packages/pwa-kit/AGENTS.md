@@ -136,14 +136,15 @@ colour here. An app's stylesheet imports, in order: `tailwindcss`,
 
 ## New apps
 
+With an API: CONTRIBUTING.md, "A whole product"
 `pnpm new:pwa <name> --port <port> --title "<App name>"` (options in
 `scripts/pwa/new-app.mjs`: `--short`, `--accent`, `--site`, `--scanner`,
-`--public`) creates `apps/pwa/<name>` on this kit and registers it in the root
-dev scripts, every web Dockerfile, the dev container volumes, `docs/ports.md`
+`--public`) creates `apps/pwa/<name>` and registers it in the root
+dev scripts, Dockerfiles, dev container volumes, `docs/ports.md`
 and the root `AGENTS.md` map (name only: that file is at the Codex byte
-budget, and it makes the pull request owner-merged). Pick a port by category in `docs/ports.md` (3030–3059 Barrels
+budget, and the PR is owner-merged). Pick a port by category in `docs/ports.md` (3030–3059 Barrels
 products, 3060–3089 client-dedicated apps); a Reserved row on that port is taken over. Then run
 `pnpm install` and `pnpm dev:pwa:<name>`.
 Before a PWA goes live on a `*.barrels.gd` host (Pages included), add the
 host and its staging host to the Cloudflare "Unbuilt and unknown hosts"
-redirect allowlist, or it redirects to the homepage (`docs/deployment.md`).
+redirect allowlist, or it goes to the homepage (`docs/deployment.md`).

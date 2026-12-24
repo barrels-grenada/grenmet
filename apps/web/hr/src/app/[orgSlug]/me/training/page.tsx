@@ -87,7 +87,9 @@ export default async function MyTrainingPage({
           <PersonTraining cells={me.cells} courses={load.value.courses} />
         </section>
       ) : null}
-      {progress ? <Lessons progress={progress} /> : null}
+      {progress ? (
+        <Lessons orgSlug={organisation.slug} progress={progress} />
+      ) : null}
       <History
         page={page}
         path={`/${organisation.slug}/me/training`}
@@ -99,8 +101,10 @@ export default async function MyTrainingPage({
 
 /** The lessons on the person's paths. Nothing when their department has none. */
 function Lessons({
+  orgSlug,
   progress,
 }: {
+  orgSlug: string;
   progress: Awaited<ReturnType<typeof loadProgress>>;
 }) {
   if (!progress.ok) {
@@ -123,7 +127,11 @@ function Lessons({
         {leftWords(mine.left, mine.cells.length)}. A colleague who can teach a
         lesson records how far you came.
       </p>
-      <LessonList cells={mine.cells} lessons={progress.value.lessons} />
+      <LessonList
+        cells={mine.cells}
+        lessons={progress.value.lessons}
+        orgSlug={orgSlug}
+      />
     </section>
   );
 }

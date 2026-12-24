@@ -35477,7 +35477,7 @@
           "hr-training"
         ],
         "summary": "Change a lesson",
-        "description": "Requires hr.training_course.set for the department. Replaces number, title, minutes and link; levels that people reached stay.",
+        "description": "Requires hr.training_course.set for the department. Replaces number, title, minutes and both links; the text and the levels that people reached stay.",
         "operationId": "hrUpdateTrainingLesson",
         "security": [
           {
@@ -35569,6 +35569,83 @@
           }
         }
       },
+      "get": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Read a lesson with its text",
+        "description": "For everybody who works in the lesson's department and for whoever may read its training.",
+        "operationId": "hrGetTrainingLesson",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingLessonDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "hr-training"
@@ -35596,6 +35673,95 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/training-lessons/{lesson_id}/text": {
+      "put": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Write the text of a lesson",
+        "description": "Requires hr.training_course.set for the department. Replaces the whole text; the change history keeps the one before it.",
+        "operationId": "hrWriteTrainingLessonText",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingLessonTextInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingLessonDetail"
+                }
+              }
+            }
           },
           "422": {
             "content": {
@@ -228153,6 +228319,20 @@
             ],
             "title": "Link Url",
             "description": "Where the lesson can be read. An https address."
+          },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recording Url",
+            "description": "Where the recording can be seen. An https address."
           }
         },
         "type": "object",
@@ -228179,6 +228359,102 @@
           "name"
         ],
         "title": "TrainingLessonDepartment"
+      },
+      "TrainingLessonDetail": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 480.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "link_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Url",
+            "description": "Where the lesson can be read. An https address."
+          },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recording Url",
+            "description": "Where the recording can be seen. An https address."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "has_text": {
+            "type": "boolean",
+            "title": "Has Text",
+            "description": "Whether the lesson can be read in the app."
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "department": {
+            "$ref": "#/components/schemas/TrainingLessonDepartment"
+          },
+          "can_set": {
+            "type": "boolean",
+            "title": "Can Set"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "id",
+          "has_text",
+          "body",
+          "department",
+          "can_set"
+        ],
+        "title": "TrainingLessonDetail"
       },
       "TrainingLessonInput": {
         "properties": {
@@ -228220,6 +228496,20 @@
             ],
             "title": "Link Url",
             "description": "Where the lesson can be read. An https address."
+          },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recording Url",
+            "description": "Where the recording can be seen. An https address."
           },
           "organisation_id": {
             "type": "string",
@@ -228303,19 +228593,61 @@
             "title": "Link Url",
             "description": "Where the lesson can be read. An https address."
           },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recording Url",
+            "description": "Where the recording can be seen. An https address."
+          },
           "id": {
             "type": "string",
             "format": "uuid",
             "title": "Id"
+          },
+          "has_text": {
+            "type": "boolean",
+            "title": "Has Text",
+            "description": "Whether the lesson can be read in the app."
           }
         },
         "type": "object",
         "required": [
           "number",
           "title",
-          "id"
+          "id",
+          "has_text"
         ],
         "title": "TrainingLessonPublic"
+      },
+      "TrainingLessonTextInput": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body",
+            "description": "Plain text with simple marks for headings, lists, bold and italics; never HTML. Empty takes the text away."
+          }
+        },
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "title": "TrainingLessonTextInput"
       },
       "TrainingLevel": {
         "type": "string",

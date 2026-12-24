@@ -37,6 +37,8 @@ vi.mock("@/app/[orgSlug]/training/lessons/actions", () => ({
 
 const LESSON = {
   id: "33333333-3333-4333-8333-333333333333",
+  has_text: false,
+  recording_url: null,
   link_url: null,
   minutes: 10,
   number: 3,

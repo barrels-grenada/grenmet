@@ -84,8 +84,11 @@ It is off on staging and on the live site until the release switch `hr-training-
 is on ([how that works](../agents/landing-switched-off.md)). Off, its addresses answer
 "not found" and its screens are not shown.
 
-- A **lesson** has a number, a title, the minutes it takes and a link to where it can be
-  read. A **path** is a list of lessons in order, for everybody in the department or for
+- A **lesson** has a number, a title, the minutes it takes, a text, a link to a recording
+  and a link to more. Everybody in the department can read it. Whoever sets the lessons
+  writes the text in the app, with simple marks for headings, lists, bold and italics. A
+  recording is only a link: keep the file where only colleagues can open it. Name no
+  colleagues in a text, because it is not cleared when somebody leaves. A **path** is a list of lessons in order, for everybody in the department or for
   chosen people. HR or the manager sets both.
 - Four **levels**: seen, done with help, done alone, can teach. The one with the
   latest day counts, so a level can also go down; a day before it is refused. A lesson is done from "done alone".

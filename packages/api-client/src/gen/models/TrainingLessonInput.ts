@@ -20,6 +20,10 @@ export type TrainingLessonInput = {
    */
   link_url?: string | null;
   /**
+   * @description Where the recording can be seen. An https address.
+   */
+  recording_url?: string | null;
+  /**
    * @minLength 1
    * @maxLength 100
    */

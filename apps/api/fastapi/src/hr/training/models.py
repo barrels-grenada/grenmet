@@ -147,6 +147,8 @@ class TrainingLesson(Base):
     title: Mapped[str] = mapped_column(String(200))
     minutes: Mapped[int | None]
     link_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    recording_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    body: Mapped[str | None] = mapped_column(sa.Text(), nullable=True)
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now)
@@ -154,6 +156,10 @@ class TrainingLesson(Base):
     ended_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("user.id"), nullable=True, index=True
     )
+
+    @property
+    def has_text(self) -> bool:
+        return bool(self.body)
 
 
 class TrainingPath(Base):

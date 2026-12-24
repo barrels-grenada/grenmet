@@ -9538,6 +9538,17 @@ export {
   hrGetTrainingEmployeesStatus422Schema,
 } from "./hrGetTrainingEmployeesSchema.js";
 export {
+  hrGetTrainingLessonErrorSchema,
+  hrGetTrainingLessonPathLessonIdSchema,
+  hrGetTrainingLessonPathSchema,
+  hrGetTrainingLessonResponseSchema,
+  hrGetTrainingLessonStatus200Schema,
+  hrGetTrainingLessonStatus401Schema,
+  hrGetTrainingLessonStatus403Schema,
+  hrGetTrainingLessonStatus404Schema,
+  hrGetTrainingLessonStatus422Schema,
+} from "./hrGetTrainingLessonSchema.js";
+export {
   hrGetTrainingMatrixErrorSchema,
   hrGetTrainingMatrixQueryDepartmentIdSchema,
   hrGetTrainingMatrixQueryNeedsActionSchema,
@@ -10896,6 +10907,18 @@ export {
   hrWithdrawTrainingLevelStatus404Schema,
   hrWithdrawTrainingLevelStatus422Schema,
 } from "./hrWithdrawTrainingLevelSchema.js";
+export {
+  hrWriteTrainingLessonTextBodySchema,
+  hrWriteTrainingLessonTextErrorSchema,
+  hrWriteTrainingLessonTextPathLessonIdSchema,
+  hrWriteTrainingLessonTextPathSchema,
+  hrWriteTrainingLessonTextResponseSchema,
+  hrWriteTrainingLessonTextStatus200Schema,
+  hrWriteTrainingLessonTextStatus401Schema,
+  hrWriteTrainingLessonTextStatus403Schema,
+  hrWriteTrainingLessonTextStatus404Schema,
+  hrWriteTrainingLessonTextStatus422Schema,
+} from "./hrWriteTrainingLessonTextSchema.js";
 export { ibfLevelPublicSchema } from "./ibfLevelPublicSchema.js";
 export { ibfMatrixPublicSchema } from "./ibfMatrixPublicSchema.js";
 export { ibfSuggestionSchema } from "./ibfSuggestionSchema.js";
@@ -18034,9 +18057,11 @@ export { trainingEmployeeListSchema } from "./trainingEmployeeListSchema.js";
 export { trainingEmployeePublicSchema } from "./trainingEmployeePublicSchema.js";
 export { trainingLessonChangeSchema } from "./trainingLessonChangeSchema.js";
 export { trainingLessonDepartmentSchema } from "./trainingLessonDepartmentSchema.js";
+export { trainingLessonDetailSchema } from "./trainingLessonDetailSchema.js";
 export { trainingLessonInputSchema } from "./trainingLessonInputSchema.js";
 export { trainingLessonPersonSchema } from "./trainingLessonPersonSchema.js";
 export { trainingLessonPublicSchema } from "./trainingLessonPublicSchema.js";
+export { trainingLessonTextInputSchema } from "./trainingLessonTextInputSchema.js";
 export { trainingLevelInputSchema } from "./trainingLevelInputSchema.js";
 export { trainingLevelPublicSchema } from "./trainingLevelPublicSchema.js";
 export { trainingLevelSchema } from "./trainingLevelSchema.js";

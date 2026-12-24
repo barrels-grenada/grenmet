@@ -35,6 +35,19 @@ export const trainingLessonInputSchema = z.object({
     ])
     .optional(),
   /**
+   * Recording Url
+   * Where the recording can be seen. An https address.
+   */
+  recording_url: z
+    .union([
+      z
+        .string()
+        .max(2000)
+        .regex(/^https:\/\/[^\s/]+\.[^\s]+$/),
+      z.null().nullable(),
+    ])
+    .optional(),
+  /**
    * Organisation Id
    */
   organisation_id: z.string().min(1).max(100),

@@ -271,7 +271,7 @@ function Person({
   return (
     <div className="space-y-6 pt-2 pb-4">
       {person.cells.length > 0 ? (
-        <LessonList cells={person.cells} lessons={lessons} />
+        <LessonList cells={person.cells} lessons={lessons} orgSlug={orgSlug} />
       ) : (
         <p className="text-muted-foreground text-sm">
           Not on a path with lessons yet.

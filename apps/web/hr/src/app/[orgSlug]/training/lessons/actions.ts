@@ -11,6 +11,7 @@ import {
   saveLesson,
   savePath,
   withdrawLevel,
+  writeLessonText,
 } from "@/lib/hr-lessons";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
@@ -113,6 +114,7 @@ export async function saveLessonAction(
       minutes: wholeNumber(formText(data, "minutes")),
       number: wholeNumber(formText(data, "number")),
       organisation_id: open.organisationId,
+      recording_url: formText(data, "recording_url") || null,
       title,
     },
     lessonId || undefined
@@ -122,6 +124,31 @@ export async function saveLessonAction(
     outcome,
     "lesson",
     `${title} is saved.`
+  );
+}
+
+export async function writeLessonTextAction(
+  _previous: SetupFormState,
+  data: FormData
+): Promise<SetupFormState> {
+  const open = await openCourse(data);
+  if ("problem" in open) {
+    return open.problem;
+  }
+  const lessonId = formText(data, "lesson_id");
+  if (!open.course.lessons.some((item) => item.id === lessonId)) {
+    return failed("This lesson is no longer there. Copy your text first.");
+  }
+  return finish(
+    formText(data, "org_slug"),
+    // A form sends every line end as two characters; one is stored and counted.
+    await writeLessonText(
+      open.accessToken,
+      lessonId,
+      formText(data, "body").replaceAll("\r\n", "\n")
+    ),
+    "lesson",
+    "The text is saved."
   );
 }
 

@@ -3821,6 +3821,12 @@ export {
   hrGetTrainingEmployeesQueryOptions,
   useHrGetTrainingEmployees,
 } from "./useHrGetTrainingEmployees.js";
+export type { HrGetTrainingLessonQueryKey } from "./useHrGetTrainingLesson.js";
+export {
+  hrGetTrainingLessonQueryKey,
+  hrGetTrainingLessonQueryOptions,
+  useHrGetTrainingLesson,
+} from "./useHrGetTrainingLesson.js";
 export type { HrGetTrainingMatrixQueryKey } from "./useHrGetTrainingMatrix.js";
 export {
   hrGetTrainingMatrixQueryKey,
@@ -4402,6 +4408,11 @@ export {
   hrWithdrawTrainingLevelMutationOptions,
   useHrWithdrawTrainingLevel,
 } from "./useHrWithdrawTrainingLevel.js";
+export {
+  hrWriteTrainingLessonTextMutationKey,
+  hrWriteTrainingLessonTextMutationOptions,
+  useHrWriteTrainingLessonText,
+} from "./useHrWriteTrainingLessonText.js";
 export {
   incidentsCloseIncidentMutationKey,
   incidentsCloseIncidentMutationOptions,

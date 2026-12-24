@@ -30,9 +30,11 @@ from .lesson_schemas import (
     TrainingCoursePublic,
     TrainingLessonChange,
     TrainingLessonDepartment,
+    TrainingLessonDetail,
     TrainingLessonInput,
     TrainingLessonPerson,
     TrainingLessonPublic,
+    TrainingLessonTextInput,
     TrainingPathChange,
     TrainingPathInput,
     TrainingPathPublic,
@@ -49,6 +51,8 @@ logger = logging.getLogger(__name__)
 
 COURSE_SET_KEY = "hr.training_course.set"
 COURSE_REMOVE_KEY = "hr.training_course.remove"
+#: Either one lets its holder read a department's training (``service.resolve_access``).
+READ_KEYS = ("hr.training.read.department", "hr.training.manage")
 
 
 @dataclass
@@ -295,6 +299,72 @@ async def change_lesson(
     await _flush(session, NUMBER_TAKEN)
     _log("Training lesson changed", actor, lesson.id)
     return lesson_public(lesson)
+
+
+def _detail(
+    lesson: TrainingLesson, department_name: str, can_set: bool
+) -> TrainingLessonDetail:
+    return TrainingLessonDetail(
+        **lesson_public(lesson).model_dump(),
+        body=lesson.body,
+        department=TrainingLessonDepartment(
+            id=lesson.department_id, name=department_name
+        ),
+        can_set=can_set,
+    )
+
+
+async def _department_name(session: AsyncSession, department_id: str) -> str:
+    return (
+        await session.scalars(
+            select(Department.name).where(Department.id == department_id)
+        )
+    ).one()
+
+
+async def read_lesson(
+    *, session: AsyncSession, actor: User, lesson_id: uuid.UUID
+) -> TrainingLessonDetail:
+    """One lesson with its text, for whoever may open its department's course."""
+    lesson = await session.scalar(
+        select(TrainingLesson).where(
+            TrainingLesson.id == lesson_id, TrainingLesson.ended_at.is_(None)
+        )
+    )
+    if lesson is None:
+        raise NotFoundError("Lesson not found")
+    may_set, may_remove, may_read, may_manage = [
+        await permitted_departments(session, actor, lesson.organisation_id, key)
+        for key in (COURSE_SET_KEY, COURSE_REMOVE_KEY, *READ_KEYS)
+    ]
+    own = await own_department(session, actor.id, lesson.organisation_id)
+    if lesson.department_id != own and lesson.department_id not in (
+        may_set | may_remove | may_read | may_manage
+    ):
+        # The same answer as for a lesson that does not exist.
+        raise NotFoundError("Lesson not found")
+    return _detail(
+        lesson,
+        await _department_name(session, lesson.department_id),
+        lesson.department_id in may_set,
+    )
+
+
+async def write_text(
+    *,
+    session: AsyncSession,
+    actor: User,
+    lesson_id: uuid.UUID,
+    payload: TrainingLessonTextInput,
+) -> TrainingLessonDetail:
+    lesson = await _locked(session, actor, TrainingLesson, lesson_id, COURSE_SET_KEY)
+    lesson.body = payload.body or None
+    lesson.updated_at = utc_now()
+    await session.flush()
+    _log("Training lesson text changed", actor, lesson.id)
+    return _detail(
+        lesson, await _department_name(session, lesson.department_id), can_set=True
+    )
 
 
 def _ids(ids: Iterable[uuid.UUID]) -> list[str]:

@@ -6,6 +6,7 @@ import {
   recordLevel,
   saveLesson,
   savePath,
+  writeLessonText,
 } from "@/lib/hr-lessons";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 import {
@@ -13,6 +14,7 @@ import {
   recordLevelAction,
   saveLessonAction,
   savePathAction,
+  writeLessonTextAction,
 } from "./actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -33,6 +35,7 @@ vi.mock("@/lib/hr-lessons", () => ({
   saveLesson: vi.fn(async () => ({ ok: true, value: null })),
   savePath: vi.fn(async () => ({ ok: true, value: null })),
   withdrawLevel: vi.fn(),
+  writeLessonText: vi.fn(async () => ({ ok: true, value: null })),
 }));
 
 const ONE = "11111111-1111-4111-8111-111111111111";
@@ -65,8 +68,24 @@ beforeEach(() => {
       department: { id: "met", name: "Met" },
       departments: [],
       lessons: [
-        { id: ONE, link_url: null, minutes: null, number: 3, title: "Three" },
-        { id: TWO, link_url: null, minutes: null, number: 20, title: "Twenty" },
+        {
+          id: ONE,
+          has_text: false,
+          recording_url: null,
+          link_url: null,
+          minutes: null,
+          number: 3,
+          title: "Three",
+        },
+        {
+          id: TWO,
+          has_text: false,
+          recording_url: null,
+          link_url: null,
+          minutes: null,
+          number: 20,
+          title: "Twenty",
+        },
       ],
       paths: [
         {
@@ -139,6 +158,24 @@ describe("saving the course", () => {
     );
     expect(state.status).toBe("error");
     expect(saveLesson).not.toHaveBeenCalled();
+  });
+
+  it("stores a lesson text with single line ends, only for a lesson of the course", async () => {
+    await writeLessonTextAction(
+      SETUP_FORM_IDLE,
+      form({ body: "## Steps\r\n1. Open it.", lesson_id: ONE })
+    );
+    expect(writeLessonText).toHaveBeenCalledWith(
+      "tok-1",
+      ONE,
+      "## Steps\n1. Open it."
+    );
+    const state = await writeLessonTextAction(
+      SETUP_FORM_IDLE,
+      form({ body: "Text", lesson_id: ELSEWHERE })
+    );
+    expect(state.status).toBe("error");
+    expect(writeLessonText).toHaveBeenCalledTimes(1);
   });
 
   it("ends a lesson or a path only after the box is ticked", async () => {

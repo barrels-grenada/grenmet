@@ -2,17 +2,20 @@
 
 import type {
   TrainingCoursePublic,
+  TrainingLessonDetail,
   TrainingLessonPublic,
   TrainingPathPublic,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
+import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { ReactNode } from "react";
 import { useId } from "react";
 import {
   endCourseItemAction,
   saveLessonAction,
   savePathAction,
+  writeLessonTextAction,
 } from "@/app/[orgSlug]/training/lessons/actions";
 import {
   CheckboxField,
@@ -110,7 +113,7 @@ export function LessonForm({
       <Field
         hint="An address that starts with https. Check that your colleagues can open it."
         id={`${id}-link`}
-        label="Where the lesson can be read (optional)"
+        label="Where more can be read (optional)"
       >
         <Input
           className="min-h-11"
@@ -122,9 +125,69 @@ export function LessonForm({
           type="url"
         />
       </Field>
+      <Field
+        hint="An address that starts with https, from a place that only your colleagues can open."
+        id={`${id}-recording`}
+        label="Recording (optional)"
+      >
+        <Input
+          className="min-h-11"
+          defaultValue={lesson?.recording_url ?? undefined}
+          id={`${id}-recording`}
+          maxLength={2000}
+          name="recording_url"
+          pattern="https://.*"
+          type="url"
+        />
+      </Field>
       <div>
         <Button className="min-h-11" disabled={pending} type="submit">
           {pending ? "Saving…" : "Save lesson"}
+        </Button>
+      </div>
+      <SetupMessage state={state} />
+    </form>
+  );
+}
+
+/** Write the text of a lesson. What was typed stays when saving fails. */
+export function LessonTextForm({
+  lesson,
+  orgSlug,
+}: {
+  lesson: Pick<TrainingLessonDetail, "body" | "department" | "id" | "title">;
+  orgSlug: string;
+}) {
+  const id = useId();
+  const { form, pending, state } = useKeptForm(writeLessonTextAction);
+  return (
+    <form
+      {...form}
+      aria-label={`Text of ${lesson.title}`}
+      className="grid max-w-2xl gap-4 pt-3 text-sm"
+    >
+      <HiddenFields
+        values={{
+          ...placeFields({ departmentId: lesson.department.id, orgSlug }),
+          lesson_id: lesson.id,
+        }}
+      />
+      <Field
+        hint="Start a heading with ##, a step with 1. and a point with -. Put ** around bold words and * around italic ones. Name no colleagues or passwords."
+        id={`${id}-body`}
+        label="Text"
+      >
+        <Textarea
+          defaultValue={lesson.body ?? ""}
+          id={`${id}-body`}
+          maxLength={20_000}
+          name="body"
+          rows={20}
+        />
+      </Field>
+      <div>
+        <Button className="min-h-11" disabled={pending} type="submit">
+          {pending ? "Saving…" : "Save text"}
         </Button>
       </div>
       <SetupMessage state={state} />

@@ -1,5 +1,5 @@
 import type { TrainingCoursePublic } from "@barrelsgd/api-client";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -176,13 +176,20 @@ function Course({
               <Item
                 detail={[
                   lesson.minutes ? `${lesson.minutes} minutes` : null,
-                  lesson.link_url ? "with a link" : "no link yet",
+                  lesson.has_text ? "with text" : "no text yet",
+                  lesson.recording_url ? "with a recording" : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
                 key={lesson.id}
                 title={lessonTitle(lesson)}
               >
+                <Link
+                  className={LINK_CLASS}
+                  href={`/${orgSlug}/training/lessons/${lesson.id}` as Route}
+                >
+                  {course.can_set ? "Read or write the text" : "Read"}
+                </Link>
                 {course.can_set ? (
                   <More label="Change">
                     <LessonForm lesson={lesson} place={place} />

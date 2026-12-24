@@ -26,6 +26,7 @@ PathName = Annotated[
 Reason = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)
 ]
+LessonText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20_000)]
 HttpsLink = Annotated[
     str,
     StringConstraints(
@@ -41,6 +42,9 @@ class TrainingLessonChange(BaseModel):
     link_url: HttpsLink | None = Field(
         default=None, description="Where the lesson can be read. An https address."
     )
+    recording_url: HttpsLink | None = Field(
+        default=None, description="Where the recording can be seen. An https address."
+    )
 
 
 class TrainingLessonInput(TrainingLessonChange):
@@ -50,6 +54,19 @@ class TrainingLessonInput(TrainingLessonChange):
 
 class TrainingLessonPublic(TrainingLessonChange):
     id: uuid.UUID
+    has_text: bool = Field(description="Whether the lesson can be read in the app.")
+
+
+class TrainingLessonTextInput(BaseModel):
+    body: LessonText | None = Field(
+        description="Plain text with simple marks for headings, lists, bold and italics; never HTML. Empty takes the text away."
+    )
+
+
+class TrainingLessonDetail(TrainingLessonPublic):
+    body: str | None
+    department: TrainingLessonDepartment
+    can_set: bool
 
 
 class TrainingPathChange(BaseModel):

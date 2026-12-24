@@ -1,6 +1,7 @@
 import "server-only";
 import type {
   TrainingCoursePublic,
+  TrainingLessonDetail,
   TrainingProgressPublic,
 } from "@barrelsgd/api-client";
 import {
@@ -15,6 +16,8 @@ import {
   hrCreateTrainingPathStatus201Schema,
   hrGetTrainingCourse,
   hrGetTrainingCourseStatus200Schema,
+  hrGetTrainingLesson,
+  hrGetTrainingLessonStatus200Schema,
   hrGetTrainingProgress,
   hrGetTrainingProgressStatus200Schema,
   hrRemoveTrainingLesson,
@@ -28,6 +31,9 @@ import {
   hrWithdrawTrainingLevel,
   hrWithdrawTrainingLevelBodySchema,
   hrWithdrawTrainingLevelStatus200Schema,
+  hrWriteTrainingLessonText,
+  hrWriteTrainingLessonTextBodySchema,
+  hrWriteTrainingLessonTextStatus200Schema,
 } from "@barrelsgd/api-client";
 import type { HrLoad } from "@/lib/hr-load";
 import { loadHr } from "@/lib/hr-load";
@@ -51,6 +57,19 @@ export function loadCourse(
   return loadHr("hr-training-course", accessToken, async (client) =>
     hrGetTrainingCourseStatus200Schema.parse(
       await hrGetTrainingCourse({ client, query }).unwrap()
+    )
+  );
+}
+
+/** One lesson with its text (`GET /hr/training-lessons/{lesson_id}`). */
+export function loadLesson(
+  accessToken: string,
+  lessonId: string
+): Promise<HrLoad<TrainingLessonDetail>> {
+  const path = { lesson_id: lessonId };
+  return loadHr("hr-training-lesson", accessToken, async (client) =>
+    hrGetTrainingLessonStatus200Schema.parse(
+      await hrGetTrainingLesson({ client, path }).unwrap()
     )
   );
 }
@@ -113,6 +132,27 @@ export async function saveLesson(
   return await sendHr("hr-training-lesson-add", accessToken, async (client) =>
     hrCreateTrainingLessonStatus201Schema.parse(
       await hrCreateTrainingLesson({ body: parsed.data, client }).unwrap()
+    )
+  );
+}
+
+export async function writeLessonText(
+  accessToken: string,
+  lessonId: string,
+  body: string
+): Promise<WriteOutcome<unknown>> {
+  const parsed = hrWriteTrainingLessonTextBodySchema.safeParse({ body });
+  if (!parsed.success) {
+    return INVALID;
+  }
+  const path = { lesson_id: lessonId };
+  return await sendHr("hr-training-lesson-text", accessToken, async (client) =>
+    hrWriteTrainingLessonTextStatus200Schema.parse(
+      await hrWriteTrainingLessonText({
+        body: parsed.data,
+        client,
+        path,
+      }).unwrap()
     )
   );
 }

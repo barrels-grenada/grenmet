@@ -3,6 +3,8 @@ import { leftWords, lessonsByNumber } from "@/lib/lesson-level";
 
 const lesson = (number: number) => ({
   id: `id-${number}`,
+  has_text: false,
+  recording_url: null,
   link_url: null,
   minutes: null,
   number,

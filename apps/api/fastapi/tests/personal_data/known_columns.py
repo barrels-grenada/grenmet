@@ -174,6 +174,7 @@ KNOWN_COLUMNS: tuple[str, ...] = (
     "hr.tax_table.name",
     "hr.tax_table.source_note",
     "hr.timesheet_entry.comments",
+    "hr.training_lesson.body",
     "hr.training_lesson.title",
     "hr.training_level_entry.withdraw_reason",
     "hr.training_path.name",

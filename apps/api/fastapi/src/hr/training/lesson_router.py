@@ -16,8 +16,10 @@ from . import lessons, levels
 from .lesson_schemas import (
     TrainingCoursePublic,
     TrainingLessonChange,
+    TrainingLessonDetail,
     TrainingLessonInput,
     TrainingLessonPublic,
+    TrainingLessonTextInput,
     TrainingLevelInput,
     TrainingLevelPublic,
     TrainingLevelWithdrawInput,
@@ -100,7 +102,7 @@ async def create_training_lesson(
     response_model=TrainingLessonPublic,
     status_code=200,
     summary="Change a lesson",
-    description="Requires hr.training_course.set for the department. Replaces number, title, minutes and link; levels that people reached stay.",
+    description="Requires hr.training_course.set for the department. Replaces number, title, minutes and both links; the text and the levels that people reached stay.",
     responses={**AUTHENTICATED, **NOT_FOUND, **TAKEN},
 )
 async def update_training_lesson(
@@ -112,6 +114,49 @@ async def update_training_lesson(
     _on: CourseOn,
 ) -> Any:
     saved = await lessons.change_lesson(
+        session=session, actor=current_user, lesson_id=lesson_id, payload=payload
+    )
+    await session.commit()
+    return saved
+
+
+@router.get(
+    "/training-lessons/{lesson_id}",
+    response_model=TrainingLessonDetail,
+    status_code=200,
+    summary="Read a lesson with its text",
+    description="For everybody who works in the lesson's department and for whoever may read its training.",
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def read_training_lesson(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    lesson_id: uuid.UUID,
+    _on: CourseOn,
+) -> Any:
+    return await lessons.read_lesson(
+        session=session, actor=current_user, lesson_id=lesson_id
+    )
+
+
+@router.put(
+    "/training-lessons/{lesson_id}/text",
+    response_model=TrainingLessonDetail,
+    status_code=200,
+    summary="Write the text of a lesson",
+    description="Requires hr.training_course.set for the department. Replaces the whole text; the change history keeps the one before it.",
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def write_training_lesson_text(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    lesson_id: uuid.UUID,
+    payload: TrainingLessonTextInput,
+    _on: CourseOn,
+) -> Any:
+    saved = await lessons.write_text(
         session=session, actor=current_user, lesson_id=lesson_id, payload=payload
     )
     await session.commit()

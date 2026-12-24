@@ -256,6 +256,61 @@ async def test_a_link_is_https(office: Office, link: str) -> None:
     await office.lesson(link_url=link, expect=422)
 
 
+async def test_a_lesson_text_is_read_in_the_department_and_written_with_the_key(
+    office: Office,
+) -> None:
+    lesson = await office.lesson(recording_url="https://recordings.example.org/1")
+    assert (lesson["has_text"], lesson["recording_url"]) == (
+        False,
+        "https://recordings.example.org/1",
+    )
+    url = f"/training-lessons/{lesson['id']}"
+    text = {"body": "  ## Steps\n\n1. Open the made-up page.\n"}
+    await office.send("PUT", f"{url}/text", office.trainer, 404, json=text)
+    await office.send("PUT", f"{url}/text", office.manager, 200, json=text)
+
+    read = await office.send("GET", url, office.learner, 200)
+    assert read["body"] == "## Steps\n\n1. Open the made-up page."
+    assert (read["has_text"], read["can_set"]) == (True, False)
+    assert (await office.send("GET", url, office.manager, 200))["can_set"] is True
+    # Another department gets the same answer as for a lesson that does not exist.
+    await office.send("GET", url, office.stranger, 404)
+    await office.send("GET", f"/training-lessons/{uuid.uuid4()}", office.learner, 404)
+
+
+async def test_changing_a_lesson_keeps_its_text(office: Office) -> None:
+    lesson = await office.lesson()
+    url = f"/training-lessons/{lesson['id']}"
+    await office.send(
+        "PUT", f"{url}/text", office.manager, 200, json={"body": "Made-up text"}
+    )
+    changed = await office.send(
+        "PUT", url, office.manager, 200, json={"number": 2, "title": "New title"}
+    )
+    assert changed["has_text"] is True
+    listed = await office.progress(office.learner)
+    assert listed["lessons"][0]["has_text"] is True
+    # The long text is only in the lesson itself, never in a list.
+    assert "body" not in listed["lessons"][0]
+
+    emptied = await office.send(
+        "PUT", f"{url}/text", office.manager, 200, json={"body": "   "}
+    )
+    assert (emptied["body"], emptied["has_text"]) == (None, False)
+
+
+async def test_an_ended_lesson_cannot_be_read_or_written(office: Office) -> None:
+    lesson = await office.lesson()
+    url = f"/training-lessons/{lesson['id']}"
+    await office.send("DELETE", url, office.manager, 204)
+    await office.send("GET", url, office.manager, 404)
+    await office.send("PUT", f"{url}/text", office.manager, 404, json={"body": "Text"})
+
+
+async def test_a_recording_is_an_https_link(office: Office) -> None:
+    await office.lesson(recording_url="javascript:alert(1)", expect=422)
+
+
 async def test_a_path_takes_only_lessons_and_people_of_its_department(
     office: Office,
 ) -> None:

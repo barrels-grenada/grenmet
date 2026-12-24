@@ -19,4 +19,8 @@ export type TrainingLessonChange = {
    * @description Where the lesson can be read. An https address.
    */
   link_url?: string | null;
+  /**
+   * @description Where the recording can be seen. An https address.
+   */
+  recording_url?: string | null;
 };

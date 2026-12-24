@@ -20,7 +20,15 @@ export type TrainingLessonPublic = {
    */
   link_url?: string | null;
   /**
+   * @description Where the recording can be seen. An https address.
+   */
+  recording_url?: string | null;
+  /**
    * Format: `uuid`
    */
   id: string;
+  /**
+   * @description Whether the lesson can be read in the app.
+   */
+  has_text: boolean;
 };

@@ -3,6 +3,8 @@ import type {
   TrainingProgressCell,
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
+import type { Route } from "next";
+import Link from "next/link";
 import { LESSON_LEVEL, lessonTitle } from "@/lib/lesson-level";
 import { shortDate } from "@/lib/training-status";
 
@@ -18,13 +20,52 @@ function detail(
     .join(" · ");
 }
 
+const LINK_CLASS =
+  "inline-flex min-h-11 items-center break-words underline underline-offset-4";
+
+/** Opens the lesson's page, or its address elsewhere when that is all there is. */
+function LessonName({
+  lesson,
+  orgSlug,
+}: {
+  lesson: TrainingLessonPublic;
+  orgSlug: string;
+}) {
+  if (lesson.has_text || lesson.recording_url) {
+    return (
+      <Link
+        className={LINK_CLASS}
+        href={`/${orgSlug}/training/lessons/${lesson.id}` as Route}
+      >
+        {lessonTitle(lesson)}
+      </Link>
+    );
+  }
+  if (lesson.link_url) {
+    return (
+      <a
+        className={LINK_CLASS}
+        href={lesson.link_url}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        {lessonTitle(lesson)}
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+    );
+  }
+  return <p className="break-words">{lessonTitle(lesson)}</p>;
+}
+
 /** One person's lessons in the order of their path, with how far they came. */
 export function LessonList({
   cells,
   lessons,
+  orgSlug,
 }: {
   cells: TrainingProgressCell[];
   lessons: TrainingLessonPublic[];
+  orgSlug: string;
 }) {
   const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
   return (
@@ -42,19 +83,7 @@ export function LessonList({
             key={cell.lesson_id}
           >
             <div className="min-w-0">
-              {lesson.link_url ? (
-                <a
-                  className="inline-flex min-h-11 items-center break-words underline underline-offset-4"
-                  href={lesson.link_url}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  {lessonTitle(lesson)}
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
-              ) : (
-                <p className="break-words">{lessonTitle(lesson)}</p>
-              )}
+              <LessonName lesson={lesson} orgSlug={orgSlug} />
               {more ? (
                 <p className="text-muted-foreground text-xs">{more}</p>
               ) : null}

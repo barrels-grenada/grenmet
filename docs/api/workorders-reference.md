@@ -140,7 +140,8 @@ human requester.
 `inspections.finding`) in the same organisation. The worker copies each into the
 order as a line with `from_source`; who may read the order may read the copy. The
 original keeps its own rule. A line without `file_id` is on its way, or could not
-be copied when `photo_missing` is true. The order opens either way.
+be copied when `photo_missing` is true. The order opens either way. A copy that was
+given up leaves no object: ten minutes later the worker deletes what it may have written.
 
 Opening an order that came from another module, and each later status change,
 publishes the [integration event](integration-events.md) `workorders.order_changed`

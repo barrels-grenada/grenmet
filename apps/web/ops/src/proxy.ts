@@ -16,6 +16,7 @@ import { INSPECTION_PAGE } from "@/lib/inspections/pages";
 import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
 import { REPORT_PAGE } from "@/lib/report-pages";
 import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
+import { WORK_PAGE } from "@/lib/work/pages";
 
 const PUBLIC_PATHS = [
   "/signin",
@@ -99,7 +100,13 @@ const FORM_PAGE =
  */
 function spendFlash(request: NextRequest, response: NextResponse) {
   const { pathname } = request.nextUrl;
-  const pages = [HANDOVER_LIST_PATH, FORM_PAGE, REPORT_PAGE, INSPECTION_PAGE];
+  const pages = [
+    HANDOVER_LIST_PATH,
+    FORM_PAGE,
+    REPORT_PAGE,
+    INSPECTION_PAGE,
+    WORK_PAGE,
+  ];
   if (!pages.some((page) => page.test(pathname))) return;
   // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
   const secure = env.NODE_ENV === "production" ? "; Secure" : "";

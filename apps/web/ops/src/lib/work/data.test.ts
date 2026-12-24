@@ -1,0 +1,179 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const request = vi.hoisted(() => vi.fn());
+const membershipFor = vi.hoisted(() => vi.fn());
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
+  const client = createFetch({
+    baseURL: "https://api.test",
+    transport: async ({ body, headers, method, url }) =>
+      Response.json(
+        await request({
+          body: body === undefined ? undefined : JSON.parse(String(body)),
+          key: headers["Idempotency-Key"],
+          method,
+          path: new URL(url).pathname.replace("/api/v1/workorders/org", ""),
+        })
+      ),
+  });
+  const orgRequest: typeof actual.orgRequest = async (
+    _token,
+    _organisation,
+    _parser,
+    operation
+  ) => (await operation(client)) as never;
+  return { ...actual, orgRequest };
+});
+vi.mock("@/lib/actions", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/lib/actions")>("@/lib/actions");
+  return { ...actual, membershipFor };
+});
+
+import { createFetch } from "@barrelsgd/api-client";
+import { OpsApiError } from "@/lib/api";
+import { WORK_CHANGES, WORK_CONFLICT } from "@/lib/work/data";
+import { WORK_STEPS } from "@/lib/work/inputs";
+import { WORK_PAGE, workFormPage } from "@/lib/work/pages";
+import { holder, isLate } from "@/lib/work/words";
+
+const KEY = "00000000-0000-4000-8000-0000000000aa";
+const PHOTO = "00000000-0000-4000-8000-0000000000bb";
+const ORDER = "wor_1";
+const AT = `/orders/${ORDER}`;
+
+beforeEach(() => {
+  request.mockReset();
+  request.mockResolvedValue({ user_id: "u-me", can: [] });
+  membershipFor.mockResolvedValue({
+    organisation: { id: "org_1", name: "Example Airport" },
+  });
+});
+
+const move = WORK_STEPS.start.parse({ request: KEY, version: "4" });
+
+describe("a step on a work order", () => {
+  it.each([
+    [
+      "start",
+      () => WORK_CHANGES.start(move),
+      { body: { version: 4 }, method: "POST", path: `${AT}/start` },
+    ],
+    [
+      "finish",
+      () => WORK_CHANGES.complete(move),
+      { body: { version: 4 }, method: "POST", path: `${AT}/complete` },
+    ],
+    [
+      "pause",
+      () =>
+        WORK_CHANGES.pause(
+          WORK_STEPS.pause.parse({
+            reason: " A part ",
+            request: KEY,
+            version: "4",
+            waiting_until: "",
+          })
+        ),
+      {
+        body: { reason: "A part", version: 4 },
+        method: "POST",
+        path: `${AT}/pause`,
+      },
+    ],
+    [
+      "tick",
+      () =>
+        WORK_CHANGES.check(
+          WORK_STEPS.check.parse({ check: "chk_1", done: "yes", request: KEY })
+        ),
+      { body: { done: true }, method: "PATCH", path: `${AT}/checks/chk_1` },
+    ],
+    [
+      "photo",
+      () =>
+        WORK_CHANGES.photo(
+          WORK_STEPS.photo.parse({ file_id: PHOTO, request: KEY })
+        ),
+      {
+        body: { file_id: PHOTO },
+        method: "POST",
+        path: `${AT}/attachments`,
+      },
+    ],
+  ])("%s goes under the key of its form", async (_, step, call) => {
+    await expect(step()("tok", "gaa", ORDER)).resolves.toMatchObject({
+      kind: "ok",
+    });
+    expect(request).toHaveBeenCalledWith({ ...call, key: KEY });
+  });
+
+  it("gives an order to the person who takes it, whoever the form names", async () => {
+    await WORK_CHANGES.take(move)("tok", "gaa", ORDER);
+    expect(request).toHaveBeenLastCalledWith({
+      body: { assigned_to: "u-me", version: 4 },
+      key: undefined,
+      method: "PATCH",
+      path: AT,
+    });
+  });
+
+  it.each([
+    ["Work order changed. Reload before editing", WORK_CONFLICT],
+    ["The work order cannot make that change", WORK_CONFLICT],
+    [
+      "Complete the required checklist items first",
+      "Complete the required checklist items first",
+    ],
+  ])("says why it was refused: %s", async (detail, message) => {
+    request.mockRejectedValue(new OpsApiError(409, detail));
+    await expect(
+      WORK_CHANGES.complete(move)("tok", "gaa", ORDER)
+    ).resolves.toEqual({ kind: "conflict", message });
+  });
+
+  it("is not made from an incomplete form", () => {
+    expect(WORK_STEPS.start.safeParse({ version: "4" }).success).toBe(false);
+    expect(WORK_STEPS.start.safeParse({ request: KEY }).success).toBe(false);
+    expect(WORK_STEPS.note.safeParse({ request: KEY, text: " " }).success).toBe(
+      false
+    );
+    expect(
+      WORK_STEPS.pause.safeParse({ reason: "", request: KEY, version: "1" })
+        .success
+    ).toBe(false);
+  });
+});
+
+describe("the words of a work order", () => {
+  const now = Date.parse("2026-12-24T12:00:00Z");
+  const due_at = "2026-12-24T11:00:00Z";
+
+  it("call it late as FastAPI does", () => {
+    expect(isLate({ due_at, status: "waiting" }, now)).toBe(true);
+    expect(isLate({ due_at, status: "done" }, now)).toBe(false);
+    expect(isLate({ due_at: null, status: "open" }, now)).toBe(false);
+    const later = "2026-12-24T13:00:00Z";
+    expect(isLate({ due_at: later, status: "open" }, now)).toBe(false);
+  });
+
+  it("say who has it", () => {
+    const none = { assigned_to: null, team: null };
+    expect(holder({ ...none, assigned_to: "u-me" }, "u-me")).toBe("Yours");
+    expect(
+      holder({ ...none, assigned_to: "u2", assigned_to_name: "Ada" }, "u-me")
+    ).toBe("With Ada");
+    expect(holder({ ...none, team: "Electric" }, "u-me")).toBe("Team Electric");
+    expect(holder(none, "u-me")).toBeNull();
+  });
+});
+
+describe("the page of a form", () => {
+  it("is known for a notice and for sign-in", () => {
+    expect(workFormPage("gaa", "work/wor_1/start")).toBe("/gaa/work/wor_1");
+    expect(workFormPage("gaa", "inspections")).toBeNull();
+    expect(WORK_PAGE.test("/gaa/work/wor_1")).toBe(true);
+    expect(WORK_PAGE.test("/gaa/work/wor_1/start")).toBe(false);
+  });
+});

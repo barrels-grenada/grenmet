@@ -20,7 +20,11 @@ vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-me-employment", () => ({ loadMyEmployment: vi.fn() }));
 vi.mock("@/lib/hr-my-signature", () => ({ loadMySignature: vi.fn() }));
 vi.mock("@/lib/hr-my-shifts", () => ({
-  loadMyShifts: vi.fn(async () => ({ "2026-12-24": "M" })),
+  loadMyShifts: vi.fn(async () => ({
+    byDay: { "2026-12-24": "M" },
+    end: "2027-02-22",
+    start: "2026-11-24",
+  })),
 }));
 vi.mock("./actions", () => ({ fileAbsenteeReportAction: vi.fn() }));
 

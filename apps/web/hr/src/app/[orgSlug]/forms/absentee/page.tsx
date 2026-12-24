@@ -9,7 +9,7 @@ import { portalHref } from "@/lib/advanced-links";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { loadMyShifts } from "@/lib/hr-my-shifts";
 import { loadMySignature } from "@/lib/hr-my-signature";
-import type { ShiftsByDay } from "@/lib/my-shifts";
+import type { MyShifts } from "@/lib/my-shifts";
 import { todayInGrenada } from "@/lib/roster-format";
 
 /** Where the person saves a signature until this app has its own screen. */
@@ -72,7 +72,7 @@ function renderBody(
   employment: Awaited<ReturnType<typeof loadMyEmployment>>,
   signatureLoad: Awaited<ReturnType<typeof loadMySignature>>,
   orgSlug: string,
-  duty: { shifts: ShiftsByDay | null; today: string }
+  duty: { shifts: MyShifts | null; today: string }
 ) {
   if (!employment.ok) {
     if (employment.reason === "not-granted") {

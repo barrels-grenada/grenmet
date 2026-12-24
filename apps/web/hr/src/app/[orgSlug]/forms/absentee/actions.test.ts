@@ -146,9 +146,9 @@ describe("fileAbsenteeReportAction", () => {
       ],
     ];
     for (const [values, message] of cases) {
-      expect(await fileAbsenteeReportAction("gaa", IDLE, form(values))).toEqual(
-        { status: "error", message }
-      );
+      expect(
+        await fileAbsenteeReportAction("gaa", IDLE, form(values))
+      ).toMatchObject({ status: "error", message });
     }
     expect(loadMyEmployment).not.toHaveBeenCalled();
     expect(submitAbsenteeReport).not.toHaveBeenCalled();
@@ -189,9 +189,16 @@ describe("fileAbsenteeReportAction", () => {
       reason: "refused",
       message: "A note is required for this reason",
     });
-    expect(await fileAbsenteeReportAction("gaa", IDLE, form(VALID))).toEqual({
+    expect(
+      await fileAbsenteeReportAction(
+        "gaa",
+        IDLE,
+        form({ ...VALID, expected_shift_code: "N" })
+      )
+    ).toEqual({
       status: "error",
       message: "A note is required for this reason",
+      submitted: { day: "2026-12-15", shift: "N" },
     });
     vi.mocked(submitAbsenteeReport).mockResolvedValue({
       ok: false,

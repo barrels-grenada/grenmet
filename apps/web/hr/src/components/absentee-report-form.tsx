@@ -17,7 +17,7 @@ import {
   checkAbsenteeFields,
   SHIFT_CODE_MAX_LENGTH,
 } from "@/lib/absentee-report-state";
-import type { ShiftsByDay } from "@/lib/my-shifts";
+import type { MyShifts } from "@/lib/my-shifts";
 import type { SignatureChoice } from "./leave-request-form";
 import { SignatureField } from "./leave-request-form";
 import { RosteredShiftFields } from "./rostered-shift-fields";
@@ -42,7 +42,7 @@ export function AbsenteeReportForm({
   departmentName: string;
   orgSlug: string;
   /** The person's own published shifts; null when the roster cannot be read. */
-  shifts: ShiftsByDay | null;
+  shifts: MyShifts | null;
   signature: SignatureChoice;
   /** The portal screen where a signature is saved; absent when not configured. */
   signatureHref?: string;
@@ -103,7 +103,8 @@ export function AbsenteeReportForm({
         dayLabel="Day of the absence"
         dayName="report_date"
         id={id}
-        initialDay={today}
+        initialDay={state.submitted?.day || today}
+        initialShift={state.submitted?.shift}
         maxLength={SHIFT_CODE_MAX_LENGTH}
         shiftLabel="Shift you were due to work (optional)"
         shiftName="expected_shift_code"

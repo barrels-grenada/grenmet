@@ -4,6 +4,8 @@ import { absenceReasonSchema } from "@barrelsgd/api-client";
 export interface AbsenteeReportState {
   message: string;
   status: "idle" | "done" | "error";
+  /** The day and shift of a refused report, so the page shows them again. */
+  submitted?: { day: string; shift: string };
 }
 
 export const ABSENTEE_REPORT_IDLE: AbsenteeReportState = {

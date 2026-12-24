@@ -1,7 +1,12 @@
 import type { RosterCalendarEntry } from "@barrelsgd/api-client";
 
-/** The person's own rostered shift code by day (YYYY-MM-DD). */
-export type ShiftsByDay = Readonly<Record<string, string>>;
+/** The person's own rostered shifts between two days (YYYY-MM-DD), both read. */
+export interface MyShifts {
+  /** The shift code of each day that has exactly one. */
+  byDay: Readonly<Record<string, string>>;
+  end: string;
+  start: string;
+}
 
 /** How far the forms look either side of today; the API allows 92 days in all. */
 export const SHIFTS_BACK_DAYS = 30;
@@ -9,14 +14,18 @@ export const SHIFTS_AHEAD_DAYS = 60;
 
 /**
  * The working shift of each day on the published roster. A day with a draft, a
- * day off or two different shifts is left out: the form then asks.
+ * day off, approved leave or two different shifts is left out: the form asks.
  */
 export function shiftsByDay(
   entries: readonly RosterCalendarEntry[]
-): ShiftsByDay {
+): MyShifts["byDay"] {
   const codes = new Map<string, Set<string>>();
   for (const entry of entries) {
-    if (entry.is_draft || entry.category !== "WORK") {
+    if (
+      entry.is_draft ||
+      entry.category !== "WORK" ||
+      entry.availability === "LEAVE"
+    ) {
       continue;
     }
     const day = codes.get(entry.assignment_date) ?? new Set<string>();

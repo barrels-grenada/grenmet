@@ -10,7 +10,7 @@ import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { loadMyShifts } from "@/lib/hr-my-shifts";
 import { loadMySignature } from "@/lib/hr-my-signature";
-import type { ShiftsByDay } from "@/lib/my-shifts";
+import type { MyShifts } from "@/lib/my-shifts";
 import { todayInGrenada } from "@/lib/roster-format";
 import type { HrSession } from "@/lib/session";
 import { requireSession } from "@/lib/session";
@@ -81,7 +81,7 @@ async function renderBody(
   signatureLoad: Awaited<ReturnType<typeof loadMySignature>>,
   orgSlug: string,
   session: HrSession,
-  shifts: ShiftsByDay | null
+  shifts: MyShifts | null
 ) {
   if (!employment.ok) {
     if (employment.reason === "not-granted") {

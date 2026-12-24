@@ -35,6 +35,24 @@ export async function fileAbsenteeReportAction(
   _previous: AbsenteeReportState,
   data: FormData
 ): Promise<AbsenteeReportState> {
+  const state = await fileReport(orgSlug, data);
+  if (state.status !== "error") {
+    return state;
+  }
+  // With scripts off the page is drawn again: it must not go back to today.
+  return {
+    ...state,
+    submitted: {
+      day: text(data, "report_date"),
+      shift: text(data, "expected_shift_code"),
+    },
+  };
+}
+
+async function fileReport(
+  orgSlug: string,
+  data: FormData
+): Promise<AbsenteeReportState> {
   const session = await requireSession(`/${orgSlug}/forms/absentee`);
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {

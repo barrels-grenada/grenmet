@@ -26,11 +26,12 @@ describe("shiftsByDay", () => {
     ).toEqual({ "2026-12-24": "M", "2026-12-25": "N" });
   });
 
-  it("leaves out drafts, days off and days with two shifts", () => {
+  it("leaves out drafts, days off, leave and days with two shifts", () => {
     expect(
       shiftsByDay([
         entry({ is_draft: true }),
         entry({ assignment_date: "2026-12-25", category: "OFF" }),
+        entry({ assignment_date: "2026-12-27", availability: "LEAVE" }),
         entry({ assignment_date: "2026-12-26" }),
         entry({ assignment_date: "2026-12-26", shift_code: "N" }),
       ])

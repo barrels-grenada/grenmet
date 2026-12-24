@@ -1,13 +1,13 @@
 "use client";
 
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import { useState } from "react";
-import type { ShiftsByDay } from "@/lib/my-shifts";
+import { useState, useSyncExternalStore } from "react";
+import type { MyShifts } from "@/lib/my-shifts";
 
 function hintFor(
   day: string,
   code: string,
-  shifts: ShiftsByDay | null
+  shifts: MyShifts | null
 ): string | null {
   if (shifts === null) {
     return "We could not read the roster just now. Type your shift.";
@@ -15,25 +15,44 @@ function hintFor(
   if (!day) {
     return null;
   }
-  const rostered = shifts[day];
+  if (day < shifts.start || day > shifts.end) {
+    return "We did not look this far on the roster. Type your shift.";
+  }
+  const rostered = shifts.byDay[day];
   if (!rostered) {
-    return "The published roster has no single shift for you on this day.";
+    return "The published roster gives no single working shift for you on this day.";
   }
   return code === rostered
     ? "From the published roster. Change it if it is wrong."
     : `The published roster says ${rostered}.`;
 }
 
+function subscribeToNothing() {
+  return () => {
+    /* nothing to stop */
+  };
+}
+
+/** False in the server's page and with scripts off, true once the page runs. */
+function useRunsInBrowser(): boolean {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false
+  );
+}
+
 /**
  * A day and the person's own shift on it. The shift comes from the published
  * roster and follows the day until the person types one. With scripts off the
- * starting day keeps its shift and both fields are plain inputs.
+ * shift could not follow the day, so it stays empty and both are plain inputs.
  */
 export function RosteredShiftFields({
   dayLabel,
   dayName,
   id,
   initialDay = "",
+  initialShift,
   maxLength,
   required = false,
   shiftLabel,
@@ -44,17 +63,20 @@ export function RosteredShiftFields({
   dayName: string;
   id: string;
   initialDay?: string;
+  /** A shift the person already sent, after a refusal. */
+  initialShift?: string;
   maxLength: number;
   /** Whether the shift must be given; the day always must. */
   required?: boolean;
   shiftLabel: string;
   shiftName: string;
-  shifts: ShiftsByDay | null;
+  shifts: MyShifts | null;
 }) {
   const [day, setDay] = useState(initialDay);
-  const [typed, setTyped] = useState<string | null>(null);
-  const code = typed ?? shifts?.[day] ?? "";
-  const hint = hintFor(day, code, shifts);
+  const [typed, setTyped] = useState<string | null>(initialShift ?? null);
+  const running = useRunsInBrowser();
+  const code = typed ?? (running ? shifts?.byDay[day] : undefined) ?? "";
+  const hint = running ? hintFor(day, code, shifts) : null;
   const hintId = `${id}-shift-hint`;
   return (
     <>
@@ -73,7 +95,7 @@ export function RosteredShiftFields({
         <label className="grid gap-1" htmlFor={`${id}-shift`}>
           {shiftLabel}
           <Input
-            aria-describedby={hint ? hintId : undefined}
+            aria-describedby={hintId}
             id={`${id}-shift`}
             maxLength={maxLength}
             name={shiftName}
@@ -82,11 +104,13 @@ export function RosteredShiftFields({
             value={code}
           />
         </label>
-        {hint ? (
-          <p className="text-muted-foreground text-sm" id={hintId}>
-            {hint}
-          </p>
-        ) : null}
+        <p
+          aria-live="polite"
+          className="text-muted-foreground text-sm"
+          id={hintId}
+        >
+          {hint}
+        </p>
       </div>
     </>
   );

@@ -4,10 +4,18 @@ import { ThemeBootScript } from "@barrelsgd/theme/components/theme-boot";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import type { Metadata } from "next";
-import { Noto_Sans } from "next/font/google";
+import { Cabin, Noto_Sans } from "next/font/google";
 import { headers } from "next/headers";
 import { connection } from "next/server";
 import { DISPLAY_DEFAULTS } from "@/lib/display-defaults";
+
+// GMS heading face (--gm-font-heading in the GMS foundation).
+const cabin = Cabin({
+  display: "swap",
+  subsets: ["latin"],
+  variable: "--font-cabin",
+  fallback: ["system-ui", "sans-serif"],
+});
 
 // The brand font: --brand-font-sans resolves to --font-noto-sans, so without
 // this load every device fell back to its own system font.
@@ -15,6 +23,7 @@ const notoSans = Noto_Sans({
   display: "swap",
   subsets: ["latin"],
   variable: "--font-noto-sans",
+  fallback: ["system-ui", "sans-serif"],
 });
 
 export const metadata: Metadata = {
@@ -51,7 +60,7 @@ export default async function RootLayout({
   // so there is never more than one.
   return (
     <html
-      className={notoSans.variable}
+      className={`${notoSans.variable} ${cabin.variable}`}
       data-content-layout={content_layout}
       data-font={font}
       data-navbar-style={navbar_style}

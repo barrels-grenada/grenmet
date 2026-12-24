@@ -379,10 +379,9 @@ async def read_hr_profile_me(session: SessionDep, current_user: CurrentUser) -> 
         "`profile.phone`: a Grenadian local form (for example 440 1234 or "
         "+1 473 440 1234) or a valid E.164 number is saved to the person's Barrels "
         "account number, the one Account shows, and is normalised to E.164. Any other "
-        "text is accepted and kept as typed, not refused, and is shown in place of the "
-        "account number until a number is saved. Blank removes the number. "
-        "`identity.phone` shows that value. The GMS portal keeps sending "
-        "`profile.phone`. #2732."
+        "text is accepted and kept as typed, not refused, and is shown only while the "
+        "account has no number. Blank removes the number. "
+        "`identity.phone` shows that value. #2732."
     ),
     responses={
         status.HTTP_200_OK: {"description": "Profile updated"},
@@ -412,9 +411,9 @@ async def update_hr_profile_me(
 
 @router.patch(
     "/employment/{user_id}",
-    response_model=UserProfilePublic,
+    response_model=EmploymentRecordPublic,
     summary="Update employment (admin)",
-    description="Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
+    description="Update employment, approval authority and verified service/probation facts with their HR source, and return the employment record. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
     responses={
         status.HTTP_200_OK: {"description": "Employment updated"},
         status.HTTP_400_BAD_REQUEST: {

@@ -1,11 +1,11 @@
 ---
 colors:
-  primary: "#0b132b"
-  primary-accent: "#0b63ee"
+  primary: "#150578"
+  primary-accent: "#1565e6"
   background: "#ffffff"
   foreground: "#111827"
-  muted-foreground: "#6b7280"
-  border: "#d0d5dd"
+  muted-foreground: "#5d6472"
+  border: "#cfe0f3"
   warning: "#ff9900"
   destructive: "#cc0033"
 ---
@@ -22,12 +22,20 @@ shift. It is a GAA/GMS client surface, so it carries the GMS palette
 
 A duty controller or a supervisor with the screen in the corner of their eye. So:
 
-- The picture is read only: it follows the events. Below it sit two small forms for the duty manager, "Add a log entry" and "Open an incident"; each says plainly what happened (added, refused, or saved as a draft) and keeps what was typed on a failure.
-- A warning is never missed: active met warnings sit in a full-width banner at the
-  top, above every section, in the `destructive` tokens (severe) or `warning`
+- The picture follows events as they happen. Below it sit two forms for the duty manager, "Add a log entry" and "Open an incident". Each reports the outcome. With scripts on, a failed submission keeps the fields on screen while the page stays open.
+- Two panels sit at the top, above every section, side by side (one below the
+  other on a phone): "Aviation warnings" and "Public weather warnings". Each says
+  under its title for whom it is, so an empty one never speaks for the other.
+- An aviation warning uses the `destructive` tokens (severe) or `warning`
   tokens (the rest), with the title, the severity word and the time it was issued.
-  Colour is never the only signal: the severity is written out.
-- Calm when nothing is wrong: no banner, then "No active warnings".
+  A public warning uses the words and colours of the weather site
+  (`@barrelsgd/gms/warning-levels`), then what, where and until when; on the desk
+  its title opens the public page. One that starts later stands under "Starts
+  later" with its start. Colour is never the only signal.
+- "No active aviation warnings" and "No public weather warnings in effect" are
+  said only after a good read. A list that cannot be read says so, with what was
+  known last. Practice (exercise or test) is one plain line without a colour.
+- Now and the wall show all times in Grenada time.
 
 ## Shell
 
@@ -39,8 +47,8 @@ at the foot of the sidebar. Colours stay the GMS palette.
 
 ## Screens
 
-1. **Now (`/<org>`):** the warnings banner, then one card per other section (incidents, ops
-   log; the aerodrome and wind shear warnings are the banner) with its open items, newest first.
+1. **Now (`/<org>`):** the two warning panels, then one card per other section (incidents, ops
+   log) with its open items, newest first.
    A section the organisation has not switched on says "Not switched on"; it is
    never shown as empty.
 2. **Home (`/`):** sends a person with one organisation straight to its Now view,
@@ -49,15 +57,24 @@ at the foot of the sidebar. Colours stay the GMS palette.
 
 3. **Wall screen (`/<org>?wall=1`):** the same picture for a screen on the wall,
    read at 3 m on 1080p: body text 30 px and up (`text-3xl`), titles larger, two
-   columns, no forms, header or sign-out, hidden cursor, "Updated HH:MM" always
+   columns, the public warnings in the right half (at most three, with how many more
+   there are above them), no links to them, no forms, header or sign-out, hidden cursor, "Updated HH:MM" always
    shown. Escape or the "Exit wall screen" link returns to the desk view.
 
 4. **Incidents (`/<org>/incidents`, `/<org>/incidents/<id>`):** a list filtered
    Open (default), Drafts, Closed, then one incident with its checklist and
-   shared timeline. An open incident has two plain forms, "Record an action" and
-   "Close the incident"; a refused close (a required checklist item still open)
-   is worded in the notice, never silent. Same card, border and button tokens as
-   the Now view; no wall variant.
+   shared timeline. Drafts are read only here. On an open incident the officer
+   can tick or undo a check, record an action, add a note or close the incident.
+   Completed checks show the date and time in Grenada. Notes are separate and
+   private notes are labelled. The private checkbox warns that a role without
+   access will be refused and the text discarded.
+
+   Notices appear once. A refused close explains outstanding required checks.
+   If the incident closed while an officer was recording an action, the notice
+   says it is locked and the action was not recorded. If a note or action could
+   not be confirmed, the notice asks the officer to check the list below before
+   trying again. A closed incident offers only reopening with a reason recorded
+   on the timeline and in the ops log. Same tokens as the Now view.
 
 5. **Ops log (`/<org>/log`, `/<org>/log/entries/<id>`):** one day's entries of a log,
    newest first, with a day picker, a search box and (for several logs) a log
@@ -75,4 +92,5 @@ The view re-reads the picture every 15 seconds. A failed refresh keeps the last
 picture on screen and says "Could not refresh, showing the picture from
 HH:MM" so a stale screen never passes for a live one. Loading, an ended session
 (back to sign-in) and an organisation the person does not belong to ("not found")
-are separate screens.
+are separate screens. If a session ends during a plain form post, sign-in
+returns the officer to the page that held the form without resubmitting it.

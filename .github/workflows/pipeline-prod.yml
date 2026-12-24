@@ -188,8 +188,7 @@ jobs:
   # failed at external acceptance (core.sh phase `smoke`), it redeploys the previous
   # release production accepted by dispatching Deploy on that release's tag with
   # the digests production accepted for it, at most once per failed release and
-  # only when no migration added in between keeps that release from starting
-  # (scripts/ci/rollback-decision.mjs has the rules). Every other failure,
+  # only when no contract migration was added in between. Every other failure,
   # whatever its phase, opens or updates an `incident` issue and fails. It never
   # moves `latest` or a release image tag: publish-tags still needs a successful
   # deploy, and this job only reads the registry.

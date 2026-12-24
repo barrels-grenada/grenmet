@@ -79,7 +79,7 @@ export default function SubscribePage() {
         <Prose
           paragraphs={[
             "Warnings are published in the Common Alerting Protocol, a structured international standard designed for machine consumption. Any app, broadcaster or agency system can consume the feed directly rather than scraping this website.",
-            "Exercise and test messages are flagged in the feed, so a well-built consumer can suppress or label them automatically.",
+            "Exercise and test messages are left out of the feeds.",
           ]}
         />
       </PageSection>

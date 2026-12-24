@@ -91,6 +91,29 @@ describe("moderation pages", () => {
     expect(screen.getByRole("alert").textContent).toContain("already decided");
   });
 
+  it("lists two people with no name as two rows", async () => {
+    const complaints = vi.spyOn(console, "error").mockReturnValue(undefined);
+    api.getVerificationCase.mockResolvedValue({
+      ...detail,
+      owners: [
+        { name: "Unnamed", role: "admin" },
+        { name: "Unnamed", role: "admin" },
+        { name: "Unnamed", role: "owner" },
+      ],
+    });
+    render(
+      await CasePage({
+        params: Promise.resolve({ id: "org_1" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    expect(screen.getAllByText("Unnamed (admin)")).toHaveLength(2);
+    expect(screen.getByText("Unnamed (owner)")).toBeTruthy();
+    // React reports two rows with one key here.
+    expect(complaints).not.toHaveBeenCalled();
+    complaints.mockRestore();
+  });
+
   it("hides decisions once the case is decided", async () => {
     api.getVerificationCase.mockResolvedValue({
       ...detail,

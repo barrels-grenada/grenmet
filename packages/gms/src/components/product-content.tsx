@@ -12,7 +12,7 @@ const RANGE_FROM = /^(.*), from$/u;
 const EDITOR_HINT = /\s*\((?:leave|optional)[^)]*\)/giu;
 const UP_TO_HINT = /'up to'/u;
 const ZERO = /^0(\.0+)?$/u;
-interface Row {
+export interface ProductRow {
   key: string;
   label: string;
   type?: ProductField["type"];
@@ -27,7 +27,7 @@ function rangeValue(low: string, high: string, upTo: boolean) {
  * reads as one row ("373 to 428"). A lone end reads "up to" or the number.
  */
 function rowsOf(fields: ProductField[], values: Record<string, string>) {
-  const rows: Row[] = [];
+  const rows: ProductRow[] = [];
   const merged = new Set<string>();
   const textOf = (key: string) => values[key]?.trim() ?? "";
   for (const f of fields) {
@@ -51,58 +51,67 @@ function rowsOf(fields: ProductField[], values: Record<string, string>) {
   }
   return rows;
 }
-export function ProductContentView({ content }: { content: ProductContent }) {
+export interface ProductSection {
+  heading: string;
+  rows: ProductRow[];
+}
+/** What an issued product says, section by section, without its empty fields. */
+export function productSections(content: ProductContent): ProductSection[] {
   const fields = presentationFields(content.kind);
-  const sections = [...new Set(fields.map((f) => f.section))];
-  const earlier =
-    content.kind === "climate-bulletin"
-      ? LEGACY_CLIMATE_FIELDS.filter((f) => content.values[f.key]?.trim())
-      : [];
+  const sections = [...new Set(fields.map((f) => f.section))].map(
+    (heading) => ({
+      heading,
+      rows: rowsOf(
+        fields.filter((f) => f.section === heading),
+        content.values
+      ),
+    })
+  );
+  if (content.kind === "climate-bulletin")
+    sections.push({
+      heading: "Earlier format",
+      rows: LEGACY_CLIMATE_FIELDS.flatMap(({ key, label }) => {
+        const value = content.values[key];
+        return value?.trim() ? [{ key, label, type: "textarea", value }] : [];
+      }),
+    });
+  return sections.filter((section) => section.rows.length > 0);
+}
+export function ProductContentView({
+  content,
+  showTitle = true,
+}: {
+  content: ProductContent;
+  showTitle?: boolean;
+}) {
+  const SectionHeading = showTitle ? "h3" : "h2";
   return (
     <article className="space-y-6">
-      <h2 className="text-xl font-semibold">{productTitle(content.kind)}</h2>
-      {sections.map((section) => {
-        const populated = rowsOf(
-          fields.filter((f) => f.section === section),
-          content.values
-        );
-        if (!populated.length) return null;
-        return (
-          <section className="space-y-3" key={section}>
-            <h3 className="border-b pb-2 font-semibold">{section}</h3>
-            <dl className="grid gap-4 sm:grid-cols-2">
-              {populated.map((row) => (
-                <div
-                  className={
-                    row.type === "textarea" ? "sm:col-span-2" : undefined
-                  }
-                  key={row.key}
-                >
-                  <dt className="text-muted-foreground text-sm">{row.label}</dt>
-                  <dd className="break-words whitespace-pre-wrap">
-                    {row.value.replace(DATE_SEPARATOR, "$1 ")}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        );
-      })}
-      {earlier.length ? (
-        <section className="space-y-3">
-          <h3 className="border-b pb-2 font-semibold">Earlier format</h3>
-          <dl className="grid gap-4">
-            {earlier.map((f) => (
-              <div key={f.key}>
-                <dt className="text-muted-foreground text-sm">{f.label}</dt>
+      {showTitle && (
+        <h2 className="text-xl font-semibold">{productTitle(content.kind)}</h2>
+      )}
+      {productSections(content).map(({ heading, rows }) => (
+        <section className="space-y-3" key={heading}>
+          <SectionHeading className="border-b pb-2 font-semibold">
+            {heading}
+          </SectionHeading>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            {rows.map((row) => (
+              <div
+                className={
+                  row.type === "textarea" ? "sm:col-span-2" : undefined
+                }
+                key={row.key}
+              >
+                <dt className="text-muted-foreground text-sm">{row.label}</dt>
                 <dd className="break-words whitespace-pre-wrap">
-                  {content.values[f.key]}
+                  {row.value.replace(DATE_SEPARATOR, "$1 ")}
                 </dd>
               </div>
             ))}
           </dl>
         </section>
-      ) : null}
+      ))}
     </article>
   );
 }

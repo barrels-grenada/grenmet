@@ -11,12 +11,14 @@ from src.hr.constants import (
     ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED,
     ERROR_SHIFT_SWAP_NOT_DRAFT,
 )
-from src.hr.dependencies import get_shift_swap_request_or_404
+from src.hr.dependencies import get_shift_swap_request_or_404, lock_form
 from src.hr.exceptions import (
     HRPermissionDeniedError,
     HRValidationError,
+    ShiftSwapNotFoundError,
 )
 from src.hr.models import EDITABLE_STATUSES, RequestStatus
+from src.hr.organisations import working_in_department
 from src.hr.signatures import service as signature_service
 from src.hr.workflow import transitions as workflow_transitions
 from src.hr.workflow.models import WorkflowInstance, WorkflowStatus, WorkflowType
@@ -51,23 +53,10 @@ def agreement_gate(
 async def validate_coapprovers(
     session: AsyncSession, request: ShiftSwapRequest, colleagues: list[uuid.UUID]
 ) -> list[uuid.UUID]:
-    from src.hr.models import EmploymentRecord, EmploymentStatus
-
     required = agreement_gate(request, colleagues)
-    found = set(
-        (
-            await session.execute(
-                select(EmploymentRecord.user_id).where(
-                    EmploymentRecord.user_id.in_(required),
-                    EmploymentRecord.department_id == request.department_id,
-                    EmploymentRecord.status == EmploymentStatus.ACTIVE,
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-    if found != set(required):
+    if await working_in_department(session, required, request.department_id) != set(
+        required
+    ):
         raise HRValidationError(
             "Co-approvers must be active members of the request department"
         )
@@ -106,10 +95,16 @@ async def preview_shift_swap_pdf(
 async def list_my_shift_swap_requests(
     *, session: AsyncSession, current_user: User, skip: int = 0, limit: int = 100
 ) -> tuple[list[ShiftSwapRequest], int]:
-    """Shift swaps the current user filed or is the counterpart of."""
+    """Shift swaps the current user filed, and those sent to them as the colleague.
+
+    A form its author is still writing (a draft, or returned for changes) is not
+    shown to the colleague it names: it may never be sent, or not to them."""
     base = select(ShiftSwapRequest).where(
         (ShiftSwapRequest.requesting_user_id == current_user.id)
-        | (ShiftSwapRequest.counterpart_user_id == current_user.id)
+        | (
+            (ShiftSwapRequest.counterpart_user_id == current_user.id)
+            & ShiftSwapRequest.status.not_in(EDITABLE_STATUSES)
+        )
     )
     total = await session.scalar(select(func.count()).select_from(base.subquery()))
     result = await session.execute(
@@ -172,6 +167,17 @@ async def create_shift_swap_request(
     return request
 
 
+async def _own_request_to_change(
+    session: AsyncSession, current_user: User, shift_swap_id: uuid.UUID
+) -> ShiftSwapRequest:
+    request = await lock_form(
+        session, ShiftSwapRequest, shift_swap_id, ShiftSwapNotFoundError
+    )
+    if request.requesting_user_id != current_user.id:
+        raise HRPermissionDeniedError(ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED)
+    return request
+
+
 async def submit_shift_swap_request(
     *,
     session: AsyncSession,
@@ -183,11 +189,7 @@ async def submit_shift_swap_request(
     require_permission(
         current_user=current_user, permission_key="shift_swap.request.create.self"
     )
-    request = await get_shift_swap_request_or_404(
-        session=session, shift_swap_id=shift_swap_id
-    )
-    if request.requesting_user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED)
+    request = await _own_request_to_change(session, current_user, shift_swap_id)
     if request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_SHIFT_SWAP_NOT_DRAFT)
 
@@ -252,11 +254,7 @@ async def update_shift_swap_request(
     require_permission(
         current_user=current_user, permission_key="shift_swap.request.create.self"
     )
-    request = await get_shift_swap_request_or_404(
-        session=session, shift_swap_id=shift_swap_id
-    )
-    if request.requesting_user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED)
+    request = await _own_request_to_change(session, current_user, shift_swap_id)
     if request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_SHIFT_SWAP_NOT_DRAFT)
 
@@ -292,11 +290,7 @@ async def delete_shift_swap_request(
     require_permission(
         current_user=current_user, permission_key="shift_swap.request.create.self"
     )
-    request = await get_shift_swap_request_or_404(
-        session=session, shift_swap_id=shift_swap_id
-    )
-    if request.requesting_user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED)
+    request = await _own_request_to_change(session, current_user, shift_swap_id)
     if request.status != RequestStatus.DRAFT:
         raise HRValidationError(ERROR_SHIFT_SWAP_NOT_DRAFT)
 

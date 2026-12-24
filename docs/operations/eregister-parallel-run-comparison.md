@@ -22,9 +22,16 @@ line: hour, element, both values and the reason.
 1. The GMS lead opens the month's workbook at the hourly sheet, once the 19:00 hour in Grenada
    is in it, and uses File, Save a Copy, "CSV UTF-8 (Comma delimited)". Save a **copy**: "Save
    As" turns the open workbook itself into a CSV. This should take about two minutes a day (an
-   estimate, not timed yet). A copy of the whole workbook is fine too; the platform runtime
-   then saves the CSV. Keep it outside the repository (for example `/home/<you>/private/78958/`); never keep station
-   sheets or exports inside the repo, and never commit a real sheet.
+   estimate, not timed yet). The CSV is better than a copy of the whole workbook, because it holds only
+   the hourly sheet. If it is the workbook, the platform runtime saves the CSV and deletes its copy of
+   the workbook at once. Keep the CSV outside the repository (for example
+   `/home/<you>/private/78958/`), in a folder that only you can open; never keep station sheets or
+   exports inside the repo, and never commit a real sheet. See "The copies" below.
+   A cell is compared as Excel shows it. A 10.4 that is shown as 10 is compared as 10.
+   *Once, for the platform runtime, with the first real sheet before 30 December:* look whether the
+   columns with typed values hide decimals. If they do, the format is changed one time in the
+   template, not every day. Look too whether anything stands to the right of the last column
+   (AK, group 909): such a file is refused, and the output names the row and the column.
 2. Save eRegister's accepted hours of the same days: sign in as a user who may export
    and open `/api/v1/eregister/export?station_id=78958&format=json&start=...&end=...`
    (dates in UTC, at most 366 days), then save the answer as a `.json` file.
@@ -47,6 +54,18 @@ The sheet's hours are local standard time (UTC-4); `--utc-offset-hours` changes 
 day is therefore the sheet's hours 20 to 23 of the day before and 0 to 19 of the day itself:
 4 January UTC starts at 20:00 on 3 January in Grenada.
 
+## The copies
+
+- **Remarks.** The hourly sheet has a free text column for remarks, which could hold a name. The
+  comparison does not use it. The platform runtime clears that text in the CSV as soon as it has it, and
+  keeps the column. The GMS lead need not do this: saving a CSV again in Excel can change its values.
+- **Deletion.** After the final go or stop (not an extension), the platform runtime, the reviewer and
+  the GMS lead each delete their own CSV copies, exports and differences files, also from the message
+  they were sent in. The sheet of the test before the run is deleted after the test, also the hours
+  loaded into the local test register.
+- **What stays.** Nobody deletes the workbook or anything in eRegister. The explanations stay in the
+  private log.
+
 ## Reading the result
 
 The first line counts the hours that are in both records out of the hours in the period (24
@@ -60,7 +79,8 @@ N" and fails every day of that month, because nobody can tell which hour it is. 
 row in the CSV copy, never in the workbook, and run again.
 
 A sheet cell that cannot be read shows as `(cannot be read)` and is always listed, also a cloud
-height that no cloud can have. An element that is empty in both records is not listed. What the
+height that no cloud can have, and a typed value with a fraction (a wind speed of 10.4): it is
+never rounded to the value in eRegister. An element that is empty in both records is not listed. What the
 sheet holds is compared even where it is incomplete: weather beside any weather indicator, and
 the type or height of a cloud layer without an amount. Weather typed as 0 counts as nothing
 recorded, unless the indicator says that weather is in the report. A sheet without a weather
@@ -96,4 +116,6 @@ cloud types, the four cloud layers and the 909 group. The sheet has no rainfall,
 station pressure, so those are not compared.
 
 Log each difference with its explanation (plan, section 4.1): a data-entry difference
-is training; one that points to an eRegister fault blocks the go decision (section 4.2).
+is training; one that points to an eRegister fault blocks the go decision (section 4.2). If the
+paper register shows that the report which went out was wrong, tell the GMS lead at once: a corrected
+report is sent the way it is done today (runbook, top of the page).

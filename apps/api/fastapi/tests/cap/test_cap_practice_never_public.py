@@ -344,7 +344,6 @@ async def test_the_worker_sends_no_email_or_push_for_a_message_that_is_not_publi
     alert.status = status
     alert.scope = scope
     await db_async.commit()
-    identifier = alert.identifier
     await _subscriber(db_async)
     await _browser(db_async, "a")
     sent = _fake_webpush(monkeypatch, {})
@@ -359,7 +358,7 @@ async def test_the_worker_sends_no_email_or_push_for_a_message_that_is_not_publi
     mails = (
         await db_async.scalars(
             select(OutboundEmail).where(
-                OutboundEmail.dedupe_key.like(f"cap-alert:{identifier}:%")
+                OutboundEmail.dedupe_key.like(f"cap-mail:{alert.id}:%")
             )
         )
     ).all()

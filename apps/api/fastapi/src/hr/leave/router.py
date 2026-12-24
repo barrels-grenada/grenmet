@@ -212,6 +212,10 @@ async def delete_leave_request(
     responses=with_rule_warnings(
         {
             status.HTTP_200_OK: {"description": "Leave request updated"},
+            status.HTTP_400_BAD_REQUEST: {
+                "model": ApiError,
+                "description": "Not a decision, or the request is not open for one",
+            },
             status.HTTP_403_FORBIDDEN: {
                 "model": ApiError,
                 "description": "Not allowed to action this leave request",

@@ -1,10 +1,18 @@
-import type { CapAlertPublic, CapLifecycleState } from "@barrelsgd/api-client";
+import type {
+  CapAlertPublic,
+  CapInfoPublic,
+  CapLifecycleState,
+} from "@barrelsgd/api-client";
 import type { WarningLevel } from "@barrelsgd/gms/warning-levels";
 import {
-  severityLevel,
   WARNING_LEVEL_COLOUR_NAME,
   WARNING_LEVEL_LABEL,
 } from "@barrelsgd/gms/warning-levels";
+import {
+  hasEnded as partHasEnded,
+  partLevel,
+  partToTell,
+} from "@barrelsgd/gms/warning-parts";
 import type { BoardSection, CardMark } from "./board-filter";
 import { grenadaTime } from "./board-time";
 
@@ -70,11 +78,15 @@ export function endedAlerts(
     .slice(0, ENDED_LIMIT);
 }
 
-/** The Cancel message naming this warning, if it was loaded. */
+/**
+ * The Cancel message that withdrew this warning, if it was loaded. A Cancel also names
+ * the earlier messages of the warning; those were replaced, not cancelled.
+ */
 function cancelOf(
   alert: CapAlertPublic,
   cancels: readonly CapAlertPublic[]
 ): CapAlertPublic | undefined {
+  if (alert.lifecycle_state !== "CANCELLED") return undefined;
   return cancels.find((message) =>
     (message.references ?? []).some(
       (reference) => reference.identifier === alert.identifier
@@ -126,7 +138,8 @@ function withMissing(
  * The Ended stage. A Cancel message is shown on the warning it cancels; one
  * that matches no ended warning is listed here by itself, so it is not lost.
  * Whatever waits for its review has its own card, outside the cap, also when it
- * is older than the lists read for the stages.
+ * is older than the lists read for the stages. A Cancel message that is approved
+ * but not published has withdrawn nothing yet: it stays under Approved.
  */
 function ended(
   lists: readonly (readonly CapAlertPublic[])[],
@@ -135,7 +148,10 @@ function ended(
 ) {
   const cancels = withMissing(
     published,
-    pending.filter((alert) => alert.msg_type === "Cancel")
+    pending.filter(
+      (alert) =>
+        alert.msg_type === "Cancel" && alert.lifecycle_state === "PUBLISHED"
+    )
   );
   const warnings = withMissing(lists.flat(), pending.filter(hasEnded));
   const matched = new Set(
@@ -220,7 +236,12 @@ export function boardSections(
         stage.empty
       );
     } else {
-      shown = unpublished(first, now);
+      // One that waits for its review keeps its card, however many are newer.
+      const waiting = pending.filter(
+        (alert) =>
+          stage.reads[0] === "APPROVED" && alert.lifecycle_state === "APPROVED"
+      );
+      shown = unpublished(withMissing(first, waiting), now);
     }
     return {
       empty: stage.empty,
@@ -238,21 +259,32 @@ export interface CardSeverity {
   readonly words: string;
 }
 
-/** The issued colour and its words for a card; never a colour without words. */
-export function cardSeverity(alert: CapAlertPublic): CardSeverity {
-  return severityWords(alert.info?.[0]?.severity);
+/**
+ * The issued colour and its words for a card; never a colour without words. The card
+ * carries the headline of the first part. When that one is an All Clear, the card also
+ * says that another part still warns: one that is not over, as the public pages tell it.
+ */
+export function cardSeverity(
+  alert: CapAlertPublic,
+  now = new Date()
+): CardSeverity {
+  const parts = alert.info ?? [];
+  const first = levelWords(parts[0]);
+  if (first.level !== "all-clear") return first;
+  const warns = partToTell(
+    parts.filter((part) => !partHasEnded(part, now)),
+    now
+  );
+  if (!warns || partLevel(warns) === "all-clear") return first;
+  const { level, words } = levelWords(warns);
+  return { level, words: `${first.words}; another part: ${words}` };
 }
 
-/** The colour and words for one CAP severity (one part of a warning). */
-export function severityWords(severity: string | undefined): CardSeverity {
-  const level = severityLevel(
-    severity === "Extreme" ||
-      severity === "Severe" ||
-      severity === "Moderate" ||
-      severity === "Minor"
-      ? severity
-      : "Unknown"
-  );
+/** The colour and words for one part of a warning, as the public pages name it. */
+export function levelWords(
+  part: Pick<CapInfoPublic, "response_types" | "severity"> | undefined
+): CardSeverity {
+  const level = partLevel(part ?? {});
   const colour = WARNING_LEVEL_COLOUR_NAME[level];
   const label = WARNING_LEVEL_LABEL[level];
   return { level, words: colour ? `${colour} · ${label}` : label };

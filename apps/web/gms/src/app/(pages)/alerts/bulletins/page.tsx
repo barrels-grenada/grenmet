@@ -1,7 +1,14 @@
 import { BULLETIN_CATEGORIES } from "@barrelsgd/gms/products";
 import { PageHeader } from "@/components/page-header";
-import { PublishedProducts } from "@/components/pages/published-products";
-export const metadata = { title: "GMS alerts" };
+import {
+  PublishedProducts,
+  WARNINGS_ELSEWHERE,
+} from "@/components/pages/published-products";
+export const metadata = {
+  title: "GMS alerts",
+  description:
+    "Alerts issued by the Grenada Meteorological Service, by hazard.",
+};
 export const dynamic = "force-dynamic";
 export default function BulletinProductsPage() {
   return (
@@ -11,6 +18,8 @@ export default function BulletinProductsPage() {
         title="GMS alerts"
       />
       <PublishedProducts
+        emptyHeading="No green alert in effect for"
+        emptyNote={WARNINGS_ELSEWHERE}
         kinds={
           Object.keys(
             BULLETIN_CATEGORIES

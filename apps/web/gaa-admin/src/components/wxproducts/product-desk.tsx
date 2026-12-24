@@ -55,7 +55,6 @@ import {
 } from "@/app/(admin)/wxproducts/product-actions";
 import { DeskLayout } from "@/components/document/desk-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import type { AlmanacFillApply } from "@/components/wxproducts/almanac-fill-button";
 import { AlmanacFillButton } from "@/components/wxproducts/almanac-fill-button";
 import type { PdfPreviewRequest } from "@/components/wxproducts/forecast-pdf-frame";
 import { ProductPdfPreview } from "@/components/wxproducts/product-pdf-preview";
@@ -64,11 +63,19 @@ import {
   ABOVE_GREEN_MESSAGE,
   isAboveGreen,
 } from "@/lib/wxproducts/alert-level";
-import { emptyKeys, fillDate } from "@/lib/wxproducts/almanac-fill";
+import {
+  derivedTideTexts,
+  emptyKeys,
+  emptyTideTexts,
+  fillDate,
+  readableDate,
+  tidePeriod,
+} from "@/lib/wxproducts/almanac-fill";
 import { bulletinExample } from "@/lib/wxproducts/bulletin-examples";
 import { visibleProductFields } from "@/lib/wxproducts/visible-fields";
 import { CapForecastPicker } from "./cap-forecast-picker";
 import { ClimateFigures } from "./climate-figures";
+import type { FillApply } from "./dated-fill-button";
 import { useEregisterCan } from "./eregister-access";
 import { ImpactMatrixPanel } from "./impact-matrix-panel";
 import { NhcGuidanceEditor } from "./nhc-guidance-editor";
@@ -125,6 +132,88 @@ const BULLETIN_COMPUTED_FIELDS = ["validity", "reference"];
 const WAVE_MIN = /^(day\d)?[Ww]aveHeightMin$/u;
 const WAVE_MAX = /^(day\d)?[Ww]aveHeightMax$/u;
 const WEATHER_TYPE = /^(day\d)?[Ww]eatherType$/u;
+/** Tides, sun, moon and the midday reading are true only of their own date. */
+const DATED_VALUE =
+  /^(day\d)?([Tt]ide\d(Type|Time|Height)|[Ss]unrise|[Ss]unset|sunsetToday|sunriseTomorrow|moonrise|moonset|moonPhase|moonPhaseDate|observedTemperature)$/u;
+const DAY_FIELD = /^day([1-4])(.*)$/u;
+/**
+ * Where an earlier issue holds this field for the same date: an outlook day is
+ * found by its date, not its number. Null when that issue did not cover it.
+ */
+function sourceKey(key: string, fresh: ProductValues, source: ProductValues) {
+  const [, day, name] = DAY_FIELD.exec(key) ?? [];
+  if (!day) return key;
+  const date = fresh[`day${day}Date`];
+  const match = [1, 2, 3, 4].find((n) => source[`day${n}Date`] === date);
+  return match ? `day${match}${name}` : null;
+}
+/**
+ * The forecast a new one may start from: the latest by issue time among those
+ * published as they stand, so an unfinished edit is never offered.
+ */
+function lastIssuedForecast(
+  products: readonly StoredProduct[],
+  kind: ProductKind
+) {
+  const issued = products.filter(
+    (product) =>
+      product.kind === kind && product.publishedRevision === product.revision
+  );
+  const issuedAt = (product: StoredProduct) => product.values.issuedAt ?? "";
+  issued.sort((a, b) => issuedAt(b).localeCompare(issuedAt(a)));
+  return issued[0] ?? null;
+}
+/** Names the date: it is not the latest while that one has an unfinished edit. */
+function startLabel(source: StoredProduct) {
+  const issued = formatComputedValue(
+    source.values.issuedAt?.slice(0, 10) ?? "",
+    "date"
+  );
+  return issued
+    ? `Start from issue of ${issued}`
+    : "Start from an earlier issue";
+}
+/** What a copied forecast left empty and how to fill it: three sentences at most. */
+function copyNote(
+  kind: ProductKind,
+  fresh: ProductValues,
+  source: ProductValues
+) {
+  const issuedOn = source.issuedAt?.slice(0, 10) ?? "";
+  const issued = formatComputedValue(issuedOn, "date");
+  const earlierNight =
+    kind === "evening" && issuedOn < (fresh.issuedAt?.slice(0, 10) ?? "");
+  const empty = [1, 2, 3, 4].filter(
+    (n) => sourceKey(`day${n}Weather`, fresh, source) === null
+  );
+  const days =
+    empty.length > 1
+      ? `Days ${empty.slice(0, -1).join(", ")} and ${empty.at(-1)} are`
+      : `Day ${empty[0]} is`;
+  const leftOut = {
+    evening:
+      "Tide and sun times were left out. Tides are filled again where the tide table has them; type the sun times.",
+    midday:
+      "Tide and sun times and the midday temperature were left out. Tides and temperature are filled again where there is a reading; type the sun times.",
+    morning:
+      "Tide and sun times were left out and are filled again where the tables have them.",
+    other:
+      "Tide, sun and moon times were left out and are filled again where the tables have them.",
+  };
+  return [
+    `Copied from the ${PRODUCT_KINDS[kind]}${issued ? ` issued ${issued}` : " issued earlier"}${earlierNight ? ", so Tonight's text was written for an earlier night" : ""}; check every section against current conditions.`,
+    kind === "evening" && empty.length
+      ? `${days} empty and must be written.`
+      : "",
+    leftOut[
+      kind === "evening" || kind === "midday" || kind === "morning"
+        ? kind
+        : "other"
+    ],
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 /** Forecasts always cover the whole state and are issued by the signed-in forecaster; FastAPI enforces the same on save. */
 function withIssuer(
   kind: ProductKind,
@@ -253,6 +342,7 @@ function ProductEditor({
   existingSystems,
   issuedProducts,
   lastIssued,
+  refusals,
 }: {
   /** The newest products, for proposing the next bulletin number; null until loaded. */
   issuedProducts: readonly StoredProduct[] | null;
@@ -268,6 +358,8 @@ function ProductEditor({
   onDirty: (dirty: boolean) => void;
   onBusy: (busy: boolean) => void;
   disabled: boolean;
+  /** How often the desk was refused its products since it was opened. */
+  refusals: number;
 }) {
   const [id] = useState(() => initial?.id ?? crypto.randomUUID());
   const [revision, setRevision] = useState(initial?.revision ?? 0);
@@ -289,24 +381,72 @@ function ProductEditor({
     JSON.stringify(initial?.guidance ?? null)
   );
   const [previewGuidance, setPreviewGuidance] = useState<string | null>(null);
-  const [baseline, setBaseline] = useState(() => JSON.stringify(start));
+  const [baseline, setBaseline] = useState(start);
   const can = useEregisterCan();
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [raiseOpen, setRaiseOpen] = useState(false);
   const canRaise = useCanRaiseToWarning();
   const [raisedKey, setRaisedKey] = useState("");
   const [preview, setPreview] = useState<ProductValues | null>(null);
+  const [previewWarnings, setPreviewWarnings] = useState<string[]>([]);
   const [pdfRequest, setPdfRequest] = useState<PdfPreviewRequest | null>(null);
   const [pdfExpanded, setPdfExpanded] = useState(false);
   const [reviewed, setReviewed] = useState(false);
   const [changeSummary, setChangeSummary] = useState("");
   const [period, setPeriod] = useState("");
   const [message, setMessage] = useState("");
+  // A copy replaces the values, so panels that report on them start again.
+  const [copies, setCopies] = useState(0);
+  const latestCopy = useRef(0);
+  // A new form, or a copy that is not saved yet, fills itself.
+  const automatic = !initial && revision === 0;
+  // A pending read is dropped when one of its own fields was edited, or when a
+  // save or preview is under way. Writing elsewhere does not stop a fill.
+  const edits = useRef(new Map<string, number>());
+  const held = useRef(0);
+  const suggested = useRef(new Map<string, { date: string; value: string }>());
+  // Which date a period's tides were read for, and whether anyone changed them
+  // since. They are one unit: a change of date replaces them all.
+  const tideSource = useRef(
+    new Map<string, { corrected: boolean; date: string }>()
+  );
+  // The date of a corrected tide that a change of date replaced. The form says so for
+  // every following date, until a tide is edited: the date field can pass through
+  // other dates while somebody types.
+  const lostTides = useRef(new Map<string, string>());
+  // The date each dated value belongs to: the one it was filled for, or the one
+  // in force when it was typed ("" when there was none). A key without an entry
+  // belongs to the date the product had when it was opened.
+  const valueDates = useRef(new Map<string, string>());
+  const [openedFor] = useState(() =>
+    Object.fromEntries(
+      PERIOD_PREFIXES.map((prefix) => [
+        prefix,
+        fillDate(start, issueDate, prefix) ?? "",
+      ])
+    )
+  );
+  // Periods whose last tide read failed, was dropped or found nothing.
+  const [tideBad, setTideBad] = useState<Record<string, boolean>>({});
   const [problems, setProblems] = useState<ProductProblem[]>([]);
   const [summaryFocus, setSummaryFocus] = useState(0);
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [pending, startTransition] = useTransition();
+  // After a refusal the history and the previews go, because they came from the API. So does an
+  // answer that is still on its way. What somebody typed stays.
+  const refused = useRef(refusals);
+  useEffect(() => {
+    if (refused.current === refusals) return;
+    refused.current = refusals;
+    setHistory([]);
+    setPreview(null);
+    setPreviewWarnings([]);
+    setPreviewGuidance(null);
+    setPdfRequest(null);
+    setPdfExpanded(false);
+    setReviewed(false);
+  }, [refusals]);
   const [defaultValues, setDefaultValues] = useState(start);
   const [tideRows, setTideRows] = useState<Record<string, number>>(() =>
     Object.fromEntries(
@@ -341,6 +481,8 @@ function ProductEditor({
         )
       : "";
   const lastOffer = useRef({ number: "", issuedAt: "" });
+  const lastWritten = useRef("");
+  const numberTyped = useRef(false);
   useEffect(() => {
     const last = lastOffer.current;
     if (!proposedNumber) return;
@@ -348,19 +490,25 @@ function ProductEditor({
     if (proposedNumber === last.number && issuedAt === last.issuedAt) return;
     lastOffer.current = { number: proposedNumber, issuedAt };
     const current = form.getFieldValue("bulletinNumber") ?? "";
-    // Only an empty or previously offered number is replaced, never a typed one.
-    if (current && current !== last.number) return;
+    // A typed number stays until the forecaster empties the field, also when it
+    // equals an offer. Any other number is replaced only if the desk wrote it.
+    if (current && (numberTyped.current || current !== lastWritten.current))
+      return;
     if (current === proposedNumber) return;
+    lastWritten.current = proposedNumber;
     // Only an untouched new form takes the number as its starting point. In any
     // other the rest of the form stays and the number is an unsaved change.
-    if (revision > 0 || JSON.stringify(form.state.values) !== baseline) {
+    if (
+      revision > 0 ||
+      JSON.stringify(form.state.values) !== JSON.stringify(baseline)
+    ) {
       form.setFieldValue("bulletinNumber", proposedNumber);
       return;
     }
     const next = { ...form.state.values, bulletinNumber: proposedNumber };
     setDefaultValues(next);
     form.reset(next);
-    setBaseline(JSON.stringify(next));
+    setBaseline(next);
   }, [baseline, form, issuedAt, proposedNumber, revision]);
   // A level other than green only appears on an older alert; show it there so
   // it can be changed, otherwise it stays fixed at Green and hidden.
@@ -384,51 +532,167 @@ function ProductEditor({
     }));
     if (open) setPdfExpanded(true);
   }
+  function edited(key: string) {
+    edits.current.set(key, (edits.current.get(key) ?? 0) + 1);
+    suggested.current.delete(key);
+    valueDates.current.set(
+      key,
+      fillDate(
+        form.state.values,
+        issueDate,
+        DAY_KEY_PREFIX.exec(key)?.[1] ?? ""
+      ) ?? ""
+    );
+    const period = tidePeriod(key);
+    const source = period === null ? undefined : tideSource.current.get(period);
+    if (period !== null) lostTides.current.delete(period);
+    if (period !== null && source)
+      tideSource.current.set(period, { ...source, corrected: true });
+  }
   function replaceValues(values: ProductValues) {
     setDefaultValues(values);
     form.reset(values);
     // Problems belonged to the old values.
     setProblems([]);
   }
-  /**
-   * Writes an almanac or tide fill into fields that are still empty at the
-   * moment it lands (a value typed while the table was read is kept). Tide
-   * rows are shown as far as the fill reached.
-   */
-  function applyFill({ patch, prefix, rows }: AlmanacFillApply): string[] {
+  // Change only the suggested keys in the baseline. Parallel reads must not
+  // absorb a forecaster's edits or undo each other's starting values.
+  function writeFill(patch: ProductValues, date: string | null) {
+    const texts = derivedTideTexts(patch, (key) => form.getFieldValue(key));
+    for (const [key, value] of Object.entries({ ...patch, ...texts })) {
+      form.setFieldValue(key, value);
+      if (date && value) valueDates.current.set(key, date);
+      else valueDates.current.delete(key);
+      if (automatic) {
+        if (date && value) suggested.current.set(key, { date, value });
+        else suggested.current.delete(key);
+      }
+    }
+    if (automatic)
+      setBaseline((previous) => ({ ...previous, ...patch, ...texts }));
+  }
+  function beginFill(
+    group: readonly ProductField[],
+    prefix: string,
+    date: string | null
+  ) {
+    const stamp = () =>
+      [
+        held.current,
+        ...group.map(({ key }) => edits.current.get(key) ?? 0),
+      ].join();
+    const before = stamp();
+    const current = () =>
+      before === stamp() &&
+      fillDate(form.state.values, issueDate, prefix) === date;
+    const notes: string[] = [];
+    const tides = group.some(({ fillFrom }) => fillFrom === "tides");
+    if (tides)
+      setTideBad((bad) => (bad[prefix] ? { ...bad, [prefix]: false } : bad));
+    if (automatic && tides) {
+      // The tides of a period are one unit. Only a valid date that differs from
+      // the one they were read for empties them: an empty or half typed date
+      // empties nothing, and typed tides were never read, so they stay.
+      const source = tideSource.current.get(prefix);
+      if (date && source && source.date !== date) {
+        tideSource.current.delete(prefix);
+        const filled = group.some(({ key }) => form.getFieldValue(key));
+        writeFill(Object.fromEntries(group.map(({ key }) => [key, ""])), date);
+        if (filled && source.corrected)
+          lostTides.current.set(prefix, source.date);
+      }
+      const lost = lostTides.current.get(prefix);
+      if (date && lost)
+        notes.push(
+          lost === date
+            ? `Your change to the tides for ${readableDate(lost)} was replaced by the table.`
+            : `Your change to the tides was for ${readableDate(lost)}.`
+        );
+    } else if (automatic) {
+      // A missing or failed read must never leave yesterday's predictions.
+      const stale: ProductValues = {};
+      for (const { key } of group) {
+        const last = suggested.current.get(key);
+        if (
+          last &&
+          last.date !== date &&
+          last.value === form.getFieldValue(key)
+        )
+          stale[key] = "";
+      }
+      if (Object.keys(stale).length) writeFill(stale, date);
+    }
+    const hasSuggestions =
+      automatic && group.some(({ key }) => suggested.current.has(key));
+    return { current, hasSuggestions, notes, values: form.state.values };
+  }
+  function applyFill({
+    patch,
+    prefix,
+    replace = [],
+    rows,
+  }: FillApply): string[] {
+    const keys = [
+      ...new Set([
+        ...emptyKeys(patch, (key) => form.getFieldValue(key)),
+        ...replace.filter((key) => key in patch),
+      ]),
+    ];
+    if (!keys.length) return [];
     if (rows > 0)
       setTideRows((current) => ({
         ...current,
         [prefix]: Math.max(current[prefix] ?? 1, rows),
       }));
-    const keys = emptyKeys(patch, (key) => form.getFieldValue(key));
-    for (const key of keys) form.setFieldValue(key, patch[key] ?? "");
+    const date = fillDate(form.state.values, issueDate, prefix);
+    writeFill(
+      Object.fromEntries(keys.map((key) => [key, patch[key] ?? ""])),
+      date
+    );
+    if (automatic && date && keys.some((key) => tidePeriod(key) !== null))
+      tideSource.current.set(prefix, { corrected: false, date });
     return keys;
   }
   /**
    * Forecast wording usually changes little between issues, so a new forecast
-   * can start from the last published one. Issue time, validity, area and
-   * forecaster are never carried over, and the usual review still gates
-   * publication. Hazard bulletins and outlooks are not offered this: each
-   * must be assessed afresh.
+   * can start from the last published one. Issue time, validity, area,
+   * forecaster and the tide, sun, moon and midday readings are never carried
+   * over. An evening outlook day takes the earlier wording for the same date
+   * only, and stays empty when there is none. The usual review still gates
+   * publication. Hazard bulletins and outlooks are not offered this: each must
+   * be assessed afresh.
    */
   function startFromLastIssued(last: StoredProduct) {
+    // The date at the click: the desk may have stayed open past midnight.
     const fresh = withIssuer(
       kind,
-      emptyProduct(kind, issueDate),
+      emptyProduct(kind, grenadaDate()),
       sessionUser.full_name ?? sessionUser.email
     );
+    // Only what the form shows: a hidden value would still be printed.
     const carried = Object.fromEntries(
-      Object.entries(last.values).filter(
-        ([key]) => key in fresh && !isComputedField(kind, key)
-      )
+      visibleProductFields(kind)
+        .map((field) => field.key)
+        .filter((key) => !(isComputedField(kind, key) || DATED_VALUE.test(key)))
+        .flatMap((key) => {
+          const from = sourceKey(key, fresh, last.values);
+          const value = from === null ? undefined : last.values[from];
+          return value === undefined ? [] : [[key, value]];
+        })
     );
     replaceValues({ ...fresh, ...carried });
+    // The copy starts with its dated fields empty; they are filled again.
+    suggested.current.clear();
+    tideSource.current.clear();
+    lostTides.current.clear();
+    valueDates.current.clear();
+    // A fill cited values that the copy has just replaced.
+    setGuidance(null);
+    latestCopy.current += 1;
+    setCopies(latestCopy.current);
     setReviewed(false);
     setPreview(null);
-    setMessage(
-      `Copied from the last issued ${PRODUCT_KINDS[kind]} (saved ${format(parseISO(last.updatedAt), "d MMM yyyy, HH:mm")}). Issue time, validity, area and forecaster are set for today. Check every section against current conditions before publishing.`
-    );
+    setMessage(copyNote(kind, fresh, last.values));
   }
   const fields = visibleProductFields(kind).filter(
     (f) =>
@@ -476,6 +740,7 @@ function ProductEditor({
     values: ProductValues,
     action: "draft" | "publish" | "withdraw"
   ) {
+    held.current += 1;
     const result = await saveProductAction({
       id,
       expectedRevision: revision,
@@ -487,7 +752,8 @@ function ProductEditor({
       reviewed,
     });
     if (!result.ok) {
-      failWithMessages([result.error]);
+      // FastAPI joins every problem of one refusal into a line each.
+      failWithMessages(result.error.split("\n"));
       return null;
     }
     setProblems([]);
@@ -495,7 +761,7 @@ function ProductEditor({
     setPublishedRevision(result.product.publishedRevision);
     setGuidance(result.product.guidance ?? null);
     setGuidanceBaseline(JSON.stringify(result.product.guidance ?? null));
-    setBaseline(JSON.stringify(result.product.values));
+    setBaseline(result.product.values);
     replaceValues(result.product.values);
     refreshPdf(
       result.product.values,
@@ -571,20 +837,27 @@ function ProductEditor({
     });
   }
   function review(values: ProductValues) {
+    held.current += 1;
     setPreview(null);
     setReviewed(false);
     onBusy(true);
     const submitted = JSON.stringify(values);
+    const asked = refused.current;
     startTransition(async () => {
       try {
         const result = await previewProductAction({
+          id,
           kind,
           values,
           guidance,
           expectedRevision: revision,
           changeSummary,
         });
-        if (JSON.stringify(form.state.values) !== submitted) return;
+        if (
+          asked !== refused.current ||
+          JSON.stringify(form.state.values) !== submitted
+        )
+          return;
         if (!result.ok) {
           failWithMessages([result.error]);
           return;
@@ -597,6 +870,7 @@ function ProductEditor({
         replaceValues(result.preview.values);
         setMessage("");
         setPreview(result.preview.values);
+        setPreviewWarnings(result.preview.warnings);
         const reviewedGuidance = result.preview.guidance ?? guidance;
         setGuidance(reviewedGuidance);
         setPreviewGuidance(JSON.stringify(reviewedGuidance));
@@ -610,7 +884,7 @@ function ProductEditor({
     <form.Subscribe selector={(s) => s.values}>
       {(values) => {
         const dirty =
-          JSON.stringify(values) !== baseline ||
+          JSON.stringify(values) !== JSON.stringify(baseline) ||
           JSON.stringify(guidance) !== guidanceBaseline;
         const previewCurrent =
           preview !== null &&
@@ -634,6 +908,8 @@ function ProductEditor({
           )
             form.setFieldValue(textKey, weatherSentence(next));
         }
+        const isOtherPeriod = (section: string) =>
+          kind === "evening" && sectionParts(section).prefix !== period;
         const renderField = (f: ProductField) => {
           // Minimum and maximum wave height share one line.
           if (WAVE_MAX.test(f.key)) return null;
@@ -665,7 +941,10 @@ function ProductEditor({
                   field={f}
                   kind={kind}
                   onChange={(next) => {
+                    edited(f.key);
                     if (WEATHER_TYPE.test(f.key)) changeWeather(f.key, next);
+                    if (f.key === "bulletinNumber")
+                      numberTyped.current = next !== "";
                     input.handleChange(next);
                   }}
                   value={input.state.value}
@@ -674,15 +953,60 @@ function ProductEditor({
             </form.Field>
           );
         };
+        /** Values of these fields that belong to another date than `date`, with their dates. */
+        function olderDates(
+          group: readonly ProductField[],
+          prefix: string,
+          date: string | null
+        ) {
+          const older: Record<string, string> = {};
+          if (!date) return older;
+          for (const { key } of group) {
+            if (!(values[key] ?? "").trim()) continue;
+            const had = valueDates.current.has(key)
+              ? valueDates.current.get(key)
+              : openedFor[prefix];
+            if (had && had !== date) older[key] = had;
+          }
+          return older;
+        }
+        const tideGroup = (prefix: string) =>
+          fields.filter(
+            (f) => f.fillFrom === "tides" && tidePeriod(f.key) === prefix
+          );
+        // Periods whose tides need a look: nothing could be read for them, or
+        // what stands there belongs to another date.
+        const tidesToCheck = PERIOD_PREFIXES.filter((prefix) => {
+          const group = tideGroup(prefix);
+          const empty = !group.some(({ key }) => (values[key] ?? "").trim());
+          return (
+            group.length > 0 &&
+            ((empty && tideBad[prefix]) ||
+              Object.keys(
+                olderDates(group, prefix, fillDate(values, issueDate, prefix))
+              ).length > 0)
+          );
+        });
         function removeTide(prefix: string, n: number) {
           const key = (slot: number, part: string) =>
             parameterKey(prefix, `tide${slot}${part}`);
           for (let slot = n; slot <= TIDE_SLOTS.length; slot++)
-            for (const part of ["Type", "Time", "Height"])
-              form.setFieldValue(
-                key(slot, part),
-                values[key(slot + 1, part)] ?? ""
-              );
+            for (const part of ["Type", "Time", "Height"]) {
+              const target = key(slot, part);
+              const source = key(slot + 1, part);
+              const moved = suggested.current.get(source);
+              const movedDate = valueDates.current.get(source);
+              edited(target);
+              if (movedDate === undefined) valueDates.current.delete(target);
+              else valueDates.current.set(target, movedDate);
+              if (moved) suggested.current.set(target, moved);
+              form.setFieldValue(target, values[source] ?? "");
+            }
+          // The text FastAPI derives from the tides goes with them.
+          for (const [textKey, text] of Object.entries(
+            emptyTideTexts(prefix, (name) => values[name])
+          ))
+            form.setFieldValue(textKey, text);
           setTideRows((rows) => ({
             ...rows,
             [prefix]: Math.max(1, (rows[prefix] ?? 1) - 1),
@@ -696,6 +1020,16 @@ function ProductEditor({
               editor={
                 <Card className="gap-4 p-4">
                   {controls}
+                  {kind === "evening" ? (
+                    <p
+                      aria-live="polite"
+                      className={tidesToCheck.length ? "text-sm" : "sr-only"}
+                    >
+                      {tidesToCheck.length
+                        ? `Tides to check: ${tidesToCheck.map((prefix) => (prefix ? `Day ${prefix.slice(3)}` : "Tonight")).join(", ")}. Open the day and use Fill again.`
+                        : ""}
+                    </p>
+                  ) : null}
                   {kind === "evening" ? (
                     <Tabs
                       onValueChange={(value) => setPeriod(String(value))}
@@ -719,7 +1053,11 @@ function ProductEditor({
                       </TabsList>
                     </Tabs>
                   ) : null}
-                  <DirtyState dirty={dirty} onDirty={onDirty} />
+                  <DirtyState
+                    // A change note is typed work too, also when nothing else was changed.
+                    dirty={dirty || changeSummary.trim() !== ""}
+                    onDirty={onDirty}
+                  />
                   <ProductWithdrawDialog
                     onConfirm={() => {
                       setWithdrawOpen(false);
@@ -738,7 +1076,7 @@ function ProductEditor({
                           type="button"
                           variant="outline"
                         >
-                          Start from last issued
+                          {startLabel(lastIssued)}
                         </Button>
                       ) : null}
                       {isBulletin(kind) && revision === 0 ? (
@@ -759,6 +1097,8 @@ function ProductEditor({
                         <CapForecastPicker
                           disabled={pending || disabled}
                           onInsert={(target, text) => {
+                            // Asked for before a copy: the values have gone.
+                            if (copies !== latestCopy.current) return;
                             const appended = [values[target], text]
                               .filter(Boolean)
                               .join("\n\n");
@@ -798,7 +1138,6 @@ function ProductEditor({
                       focusRequest={summaryFocus}
                       onFollow={followProblem}
                       problems={problems}
-                      warnings={[]}
                     />
                     <fieldset
                       className="space-y-4"
@@ -826,6 +1165,7 @@ function ProductEditor({
                         <NhcMarineGuidancePanel
                           disabled={pending || disabled}
                           guidance={guidance}
+                          key={copies}
                           kind={kind}
                           onChange={(next, proposedValues) => {
                             setGuidance(next);
@@ -848,12 +1188,30 @@ function ProductEditor({
                       >
                         {sections
                           .filter(
+                            // Keep every day's tide read mounted across tabs.
                             (section) =>
                               kind !== "evening" ||
+                              sectionParts(section).group === "Tides" ||
                               sectionParts(section).prefix === period
+                          )
+                          // Hidden tide reads go last: the first section seen
+                          // then has no rule above it.
+                          .sort(
+                            (a, b) =>
+                              Number(isOtherPeriod(a)) -
+                              Number(isOtherPeriod(b))
                           )
                           .map((section) => {
                             const { group, prefix } = sectionParts(section);
+                            const hidden = isOtherPeriod(section);
+                            const date = fillDate(values, issueDate, prefix);
+                            const fillProps = {
+                              automatic,
+                              beginFill,
+                              date,
+                              onFill: applyFill,
+                            };
+                            const fillKey = `${copies}-${revision}-${date}`;
                             let heading = section;
                             if (kind === "evening" && period)
                               heading = DAY_SECTION.test(section)
@@ -861,7 +1219,7 @@ function ProductEditor({
                                 : group;
                             const k = (name: string) =>
                               parameterKey(prefix, name);
-                            const rows = tideRows[prefix] ?? 1;
+                            const rows = hidden ? 0 : (tideRows[prefix] ?? 1);
                             const sectionFields = fields
                               .filter((f) => f.section === section)
                               .sort(
@@ -873,6 +1231,7 @@ function ProductEditor({
                               <section
                                 aria-label={`${section} fields`}
                                 className="@container space-y-3 border-t pt-4 first:border-t-0 first:pt-0"
+                                hidden={hidden}
                                 key={section}
                               >
                                 <h2 className="text-sm leading-5 font-semibold">
@@ -934,7 +1293,7 @@ function ProductEditor({
                                           </Button>
                                         </div>
                                       ))}
-                                      {rows < TIDE_SLOTS.length ? (
+                                      {rows > 0 && rows < TIDE_SLOTS.length ? (
                                         <Button
                                           className="w-fit"
                                           onClick={() =>
@@ -971,12 +1330,19 @@ function ProductEditor({
                                   (f) => f.fillFrom === "almanac"
                                 ) ? (
                                   <AlmanacFillButton
-                                    date={fillDate(values, issueDate, prefix)}
+                                    {...fillProps}
                                     fields={sectionFields.filter(
                                       (f) => f.fillFrom === "almanac"
                                     )}
+                                    key={`almanac-${fillKey}`}
                                     marine={isMarineKind(kind)}
-                                    onFill={applyFill}
+                                    older={olderDates(
+                                      sectionFields.filter(
+                                        (f) => f.fillFrom === "almanac"
+                                      ),
+                                      prefix,
+                                      date
+                                    )}
                                     prefix={prefix}
                                     source="almanac"
                                     values={values}
@@ -986,23 +1352,43 @@ function ProductEditor({
                                   (f) => f.fillFrom === "register"
                                 ) ? (
                                   <RegisterFillButton
-                                    date={fillDate(values, issueDate, prefix)}
+                                    {...fillProps}
                                     fields={sectionFields.filter(
                                       (f) => f.fillFrom === "register"
                                     )}
-                                    onFill={applyFill}
+                                    key={`register-${fillKey}`}
+                                    older={olderDates(
+                                      sectionFields.filter(
+                                        (f) => f.fillFrom === "register"
+                                      ),
+                                      prefix,
+                                      date
+                                    )}
                                   />
                                 ) : null}
                                 {sectionFields.some(
                                   (f) => f.fillFrom === "tides"
                                 ) ? (
                                   <AlmanacFillButton
-                                    date={fillDate(values, issueDate, prefix)}
+                                    {...fillProps}
                                     fields={sectionFields.filter(
                                       (f) => f.fillFrom === "tides"
                                     )}
+                                    key={`tides-${fillKey}`}
                                     marine={isMarineKind(kind)}
-                                    onFill={applyFill}
+                                    older={olderDates(
+                                      sectionFields.filter(
+                                        (f) => f.fillFrom === "tides"
+                                      ),
+                                      prefix,
+                                      date
+                                    )}
+                                    onOutcome={(period, found) =>
+                                      setTideBad((bad) => ({
+                                        ...bad,
+                                        [period]: !found,
+                                      }))
+                                    }
                                     prefix={prefix}
                                     source="tides"
                                     values={values}
@@ -1174,6 +1560,12 @@ function ProductEditor({
                         Review before publication
                       </p>
                       <ProductContentView content={{ kind, values: preview }} />
+                      <ProductErrorSummary
+                        focusRequest={0}
+                        onFollow={followProblem}
+                        problems={[]}
+                        warnings={previewWarnings}
+                      />
                       <label className="flex items-start gap-3 text-sm">
                         <input
                           checked={reviewed}
@@ -1191,7 +1583,9 @@ function ProductEditor({
                       history={history}
                       onLoad={() =>
                         startTransition(async () => {
+                          const asked = refused.current;
                           const result = await loadProductHistoryAction(id);
+                          if (asked !== refused.current) return;
                           if (result.ok) setHistory(result.history);
                           else setMessage(result.error);
                         })
@@ -1262,6 +1656,7 @@ function ProductEditor({
                   content={{ kind, values, guidance }}
                   dirty={dirty}
                   expanded={pdfExpanded}
+                  key={refusals}
                   onExpandedChange={setPdfExpanded}
                   onPreview={() => refreshPdf(values, revision, true)}
                   request={pdfRequest}
@@ -1322,14 +1717,20 @@ export function ProductDesk({
   const [discard, setDiscard] = useState<(() => void) | null>(null);
   const [products, setProducts] = useState<StoredProduct[]>([]);
   // The newest page, kept while older pages are browsed or a reload fails: the
-  // next alert number and "Start from last issued" must not change with those.
+  // next alert number and the forecast to copy must not change with those.
   const [newest, setNewest] = useState<StoredProduct[] | null>(null);
   const [selected, setSelected] = useState<StoredProduct | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const [dirty, setDirty] = useState(false);
+  // Looked at when an answer arrives, which can be long after it was asked for.
+  const unsaved = useRef(false);
+  useEffect(() => {
+    unsaved.current = dirty;
+  }, [dirty]);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [refusals, setRefusals] = useState(0);
   const [reload, setReload] = useState(0);
   const [archivePage, setArchivePage] = useState(0);
   const deskKinds = kinds.includes(kind) ? kinds : [...kinds, kind];
@@ -1345,8 +1746,20 @@ export function ProductDesk({
         if (result.ok) {
           setProducts(result.products);
           if (archivePage === 0) setNewest(result.products);
-        } else {
+        } else if (result.refused) {
+          // Access has ended: what was read leaves the screen. Only the text of a
+          // product that somebody changed and did not save stays, so that no forecast
+          // is lost when a sign-in ends; the API refuses to save it until they may again.
           setProducts([]);
+          setNewest(null);
+          setRefusals((count) => count + 1);
+          if (!unsaved.current) {
+            setSelected(null);
+            setEditorKey((key) => key + 1);
+          }
+          setLoadError(result.error);
+        } else {
+          // Any other failure keeps what was read, with the warning.
           setLoadError(result.error);
         }
         setLoading(false);
@@ -1410,6 +1823,7 @@ export function ProductDesk({
         controls={
           deskKinds.length > 1 ? (
             <Tabs
+              className="@container"
               onValueChange={(value) => {
                 const next = value as ProductKind;
                 if (next === kind) return;
@@ -1427,7 +1841,7 @@ export function ProductDesk({
                 className={cn(
                   "bg-muted h-8 w-full justify-start overflow-x-auto rounded-lg p-1 sm:justify-center",
                   hasAlertTabs &&
-                    "grid h-auto grid-cols-2 gap-1 overflow-visible group-data-[orientation=horizontal]/tabs:h-auto @sm:grid-cols-3 @2xl:grid-cols-5"
+                    "grid h-auto grid-cols-2 gap-1 overflow-visible group-data-[orientation=horizontal]/tabs:h-auto @sm:grid-cols-3 @lg:grid-cols-4 @2xl:grid-cols-5"
                 )}
               >
                 {deskKinds.map((value) => (
@@ -1459,17 +1873,16 @@ export function ProductDesk({
         issuedProducts={newest}
         key={`${kind}-${editorKey}`}
         kind={kind}
-        lastIssued={
-          newest?.find(
-            (product) => product.kind === kind && product.publishedRevision
-          ) ?? null
-        }
+        lastIssued={lastIssuedForecast(newest ?? [], kind)}
         onBusy={setSaving}
         onDirty={setDirty}
         onSaved={() => {
+          // Out of date until the reload answers, and unknown if it fails.
+          setNewest(null);
           setArchivePage(0);
           setReload((value) => value + 1);
         }}
+        refusals={refusals}
         sourceEditionIds={sourceEditionIds}
       />
     </div>

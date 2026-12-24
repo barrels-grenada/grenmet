@@ -87,12 +87,21 @@ async def test_email_backlog_counts_pending_stale_and_dead_email_rows(
         .where(Outbox.dedupe_key == "c")
         .values(status=OutboxStatus.DEAD.value)
     )
+    await db_async.execute(
+        update(Outbox)
+        .where(Outbox.dedupe_key == "a")
+        .values(
+            last_error="ResendError",
+            created_at=now - timedelta(hours=2),
+            next_attempt_at=now + timedelta(minutes=1),
+        )
+    )
     await db_async.commit()
 
     backlog = await service.email_backlog(db_async, now=utc_now())
 
     assert backlog.pending == 2
-    assert backlog.stale_pending == 1
+    assert backlog.stale_pending == 2
     assert backlog.dead_last_window == 1
 
 

@@ -300,7 +300,7 @@ it("says so, and stops, when the link is refused again after the code", async ()
 
 it("locks the panel while its code is asked for, and unlocks it on cancel", async () => {
   const calls = serveLinkNeedingCode(1);
-  await createLink();
+  expect(await createLink()).toHaveFocus();
   const create = screen.getByRole("button", { name: "Create setup link" });
   expect(screen.getByLabelText(REASON_LABEL)).toBeDisabled();
   expect(screen.getByRole("checkbox")).toBeDisabled();
@@ -309,7 +309,74 @@ it("locks the panel while its code is asked for, and unlocks it on cancel", asyn
   expect(screen.getByLabelText(REASON_LABEL)).toBeEnabled();
   expect(screen.getByRole("checkbox")).toBeEnabled();
   expect(create).toBeEnabled();
+  expect(screen.getByRole("region", { name: "Sign-in setup" })).toHaveFocus();
   expect(calls.count).toBe(1);
+});
+
+it.each([
+  ["Replace setup link", "staff@example.com: Something went wrong. Try again."],
+  ["Revoke link", "staff@example.com: Unable to revoke the link. Try again."],
+])(
+  "says in a toast that %s failed when the dialog was closed before the answer",
+  async (action, words) => {
+    const { unmount } = renderPanel();
+    openPanel();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fillReason();
+    fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+    await screen.findByDisplayValue(LINK);
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const asked = vi.fn();
+    async function fail() {
+      asked();
+      await held;
+      return new HttpResponse(null, { status: 503 });
+    }
+    server.use(http.post(SETUP_URL, fail), http.delete(REVOKE_URL, fail));
+    fireEvent.click(await screen.findByRole("button", { name: action }));
+    await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+    vi.mocked(toast.error).mockClear();
+    unmount();
+    answer();
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(words)
+    );
+  }
+);
+
+it("says that a link was made, but not which, when the dialog was closed before the answer", async () => {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = vi.fn();
+  server.use(
+    http.post(SETUP_URL, async () => {
+      asked();
+      await held;
+      return HttpResponse.json(
+        { activation_url: LINK, expires_at: "2026-10-10T00:00:00Z" },
+        { status: 201 }
+      );
+    })
+  );
+  const { unmount } = renderPanel();
+  openPanel();
+  fireEvent.click(screen.getByRole("checkbox"));
+  fillReason();
+  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  vi.mocked(toast.info).mockClear();
+  unmount();
+  answer();
+  await waitFor(() =>
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+      "A link was made for staff@example.com, but it is not shown any more. Make a new one when you need it."
+    )
+  );
 });
 
 it("cannot revoke a link while its replacement waits for a code", async () => {

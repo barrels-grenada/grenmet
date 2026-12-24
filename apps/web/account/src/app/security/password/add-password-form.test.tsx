@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { RedirectBoundary } from "next/dist/client/components/redirect-boundary";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { reportError } from "@/lib/report-error";
 import { addAccountPassword, sendAddPasswordCodeAction } from "../actions";
 import { AddPasswordForm } from "./add-password-form";
 
@@ -9,6 +13,7 @@ const SENT_NOTICE = /We sent a 6-digit code to me@example.test/u;
 
 const CONFIRM_LABEL = /Confirm/u;
 
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("../actions", () => ({
   addAccountPassword: vi.fn(),
   sendAddPasswordCodeAction: vi.fn(),
@@ -23,7 +28,7 @@ function fillPasswords(value = "a-brand-new-passphrase-01") {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 describe("AddPasswordForm", () => {
@@ -84,6 +89,48 @@ describe("AddPasswordForm", () => {
     );
     expect(await screen.findByText("Password added")).toBeVisible();
   });
+
+  it("keeps the form and says so when the code cannot be sent", async () => {
+    vi.mocked(sendAddPasswordCodeAction).mockRejectedValueOnce(
+      new Error("offline")
+    );
+    render(<AddPasswordForm email="me@example.test" proofFresh={false} />);
+    fillPasswords();
+    fireEvent.click(screen.getByRole("button", { name: CODE_BUTTON }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unable to send a code. Try again."
+    );
+    expect(screen.getByLabelText("New password")).toHaveValue(
+      "a-brand-new-passphrase-01"
+    );
+  });
+
+  it.each([
+    ["asking for a code", false, CODE_BUTTON],
+    ["adding the password", true, "Add password"],
+  ])(
+    "leaves the redirect to sign-in to the framework when the session ended while %s",
+    async (_step, proofFresh, button) => {
+      const toSignIn = async () => redirect("/signin");
+      vi.mocked(sendAddPasswordCodeAction).mockImplementationOnce(toSignIn);
+      vi.mocked(addAccountPassword).mockImplementationOnce(toSignIn);
+      const router = { push: vi.fn(), replace: vi.fn() };
+      render(
+        <AppRouterContext value={router as never}>
+          <RedirectBoundary>
+            <AddPasswordForm email="me@example.test" proofFresh={proofFresh} />
+          </RedirectBoundary>
+        </AppRouterContext>
+      );
+      fillPasswords();
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      await waitFor(() =>
+        expect(router.replace).toHaveBeenCalledWith("/signin", {})
+      );
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(reportError).not.toHaveBeenCalled();
+    }
+  );
 
   it("shows the code step when the proof ran out while the form was open", async () => {
     vi.mocked(addAccountPassword).mockResolvedValue({ status: "needs_code" });

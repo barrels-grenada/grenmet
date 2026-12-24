@@ -13,6 +13,12 @@ const minutes = (hhmm: string) => {
 };
 
 describe("sunTimes for Grenada", () => {
+  it("returns both times on the requested day at the end of the year", () => {
+    const { sunrise, sunset } = sunTimes("2026-12-31");
+    expect(sunrise.toISOString().slice(0, 10)).toBe("2026-12-31");
+    expect(sunset.toISOString().slice(0, 10)).toBe("2026-12-31");
+  });
+
   it("matches the GMS forecast sheet of 29 Sep 2026 within a few minutes", () => {
     const { sunrise, sunset } = sunTimes("2026-09-29");
     // Issued forecast: sunrise 05:58, sunset 17:56 AST.
@@ -48,12 +54,46 @@ describe("moonPhase", () => {
     expect(fresh.name).toBe("New moon");
     expect(fresh.illumination).toBeLessThan(0.02);
   });
-  it("waxes between new and full", () => {
-    expect(moonPhase(new Date("2024-09-26T00:00:00Z")).name).toBe(
-      "Last quarter"
-    );
-    expect(moonPhase(new Date("2024-10-10T12:00:00Z")).name).toBe(
-      "First quarter"
-    );
+  it.each([
+    ["2024-09-24T18:50:00Z", "Last quarter"],
+    ["2024-09-26T00:00:00Z", "Waning crescent"],
+    ["2024-10-10T12:00:00Z", "First quarter"],
+    ["2026-01-03T10:03:00Z", "Full moon"],
+    ["2026-08-28T03:59:59Z", "Waxing gibbous"],
+    ["2026-08-28T04:00:00Z", "Full moon"],
+    ["2026-09-11T03:59:59Z", "New moon"],
+    ["2026-09-11T04:00:00Z", "Waxing crescent"],
+    ["2026-12-23T03:59:59Z", "Waxing gibbous"],
+    ["2026-12-23T04:00:00Z", "Full moon"],
+    ["2026-12-24T01:28:00Z", "Full moon"],
+    ["2026-12-24T04:00:00Z", "Waning gibbous"],
+    ["2026-12-30T12:00:00Z", "Last quarter"],
+    ["2027-01-01T12:00:00Z", "Waning crescent"],
+    ["2027-01-07T12:00:00Z", "New moon"],
+  ])("names the Grenada day at %s", (instant, expected) => {
+    expect(moonPhase(new Date(instant)).name).toBe(expected);
+  });
+
+  it("gives each principal phase one whole Grenada day in 2026 and 2027", () => {
+    const cycle = [
+      ["Full moon", "Waning gibbous"],
+      ["Last quarter", "Waning crescent"],
+      ["New moon", "Waxing crescent"],
+      ["First quarter", "Waxing gibbous"],
+    ] as const;
+    let count = 0;
+    let between = "Waxing gibbous";
+    for (let day = 1; day <= 730; day++) {
+      const start = new Date(Date.UTC(2026, 0, day, 4));
+      const end = new Date(Date.UTC(2026, 0, day + 1, 4) - 1);
+      const { name } = moonPhase(start);
+      expect(moonPhase(end).name).toBe(name);
+      if (name === between) continue;
+      const next = cycle[count % cycle.length];
+      expect(name).toBe(next?.[0]);
+      between = next?.[1] ?? "";
+      count++;
+    }
+    expect(count).toBe(99);
   });
 });

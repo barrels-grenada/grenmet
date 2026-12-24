@@ -9,7 +9,8 @@ import { SITEMAP_ALERT_LIMIT } from "@/lib/sitemap";
 type ListedAlert = Pick<
   AlertView,
   "areas" | "headline" | "identifier" | "sent"
->;
+> &
+  Partial<Pick<AlertView, "effective" | "level" | "startsLater">>;
 
 function alertLinks(siteUrl: string, alerts: readonly ListedAlert[]) {
   return alerts.map((alert) => ({
@@ -18,7 +19,12 @@ function alertLinks(siteUrl: string, alerts: readonly ListedAlert[]) {
       siteUrl,
       `/alerts/${encodeURIComponent(alert.identifier)}`
     ),
-    description: [`Issued ${alert.sent}`, alert.areas.join(", ")]
+    description: [
+      alert.level === "all-clear" ? "All clear: it warns of nothing" : "",
+      `Issued ${alert.sent}`,
+      alert.startsLater ? `Starts ${alert.effective}` : "",
+      alert.areas.join(", "),
+    ]
       .filter(Boolean)
       .join(". "),
   }));
@@ -46,6 +52,8 @@ export function buildLlmsText(
   input: {
     readonly active: readonly ListedAlert[] | null;
     readonly activeStale?: boolean;
+    /** Alerts with a part that has not started; one in force can be here too. */
+    readonly later?: readonly ListedAlert[];
     readonly past: readonly ListedAlert[] | null;
   }
 ): string {
@@ -61,6 +69,10 @@ export function buildLlmsText(
       return true;
     });
   const active = capped(input.active);
+  const inForce = new Set(active.map((alert) => alert.identifier));
+  const later = (input.later ?? []).filter(
+    (alert) => inForce.has(alert.identifier) || capped([alert]).length > 0
+  );
   const past = capped(input.past);
   const unreadable =
     "The alert feed could not be read just now; check the home page before relying on this list.";
@@ -105,6 +117,14 @@ export function buildLlmsText(
         links: alertLinks(siteUrl, active),
         empty: activeEmpty(input),
       },
+      ...(later.length > 0
+        ? [
+            {
+              heading: "Alerts that start later",
+              links: alertLinks(siteUrl, later),
+            },
+          ]
+        : []),
       {
         heading: "Past alerts",
         links: alertLinks(siteUrl, past),

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-23
 
 Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight critical operations (deploy, roll back, restore, rotate a secret, add a permission key, issue and cancel a warning, diagnose CI, add a station) in one place.
 
@@ -30,6 +30,37 @@ journey skipped outside the written list
 incident is open. The request quotes its report and the run link; a failing
 check means no request. For a staging commit made before the skip check reached
 staging, the script on `main` decides, only until the check is released.
+
+## Releases stop after 31 January 2027 unless the skip list is renewed
+
+All four entries in `scripts/ops/accepted-journey-skips.json` have the review date
+2027-01-31 (#4343). The date counts to the end of that day in Grenada. From
+**1 February 2027** the readiness check says NOT READY for every release,
+hotfixes included, while any of those journeys still skips. The failing check is
+"No required journey skipped", with "review date 2027-01-31 passed".
+
+| Journeys | Why they skip | What clears them |
+| --- | --- | --- |
+| Admin console: audit, people, sign-in (3) | The staging admin sign-in secrets are not set | The owner sets the secrets and the journeys pass, or the date is renewed |
+| Events Scanner (`printix`) rehearsal (1) | It is run by hand, never by the release gate | The date is renewed |
+
+So setting the secrets is not enough: the rehearsal entry needs a new date too.
+
+1. Review each entry on #4343: is the reason still true?
+2. Open a pull request into `dev` that changes `reviewBy`. The new date may be at
+   most 120 days after the day of the check; a later date is refused as well.
+   The owner merges it (`docs/testing.md`, "Skips and the release").
+3. Get it onto staging. The check reads the list at the staging commit it judges,
+   so a merge into `dev` alone changes nothing. 31 January is a Sunday and the
+   automatic cuts run on weekdays only: the last one before the date is
+   **Friday 29 January 2027, 17:17 Grenada**. If it misses that cut and nobody
+   starts one by hand (`docs/scrum.md`, Release), the Monday 07:30 summary says
+   NOT READY and the first chance is the 13:30 summary, after a Monday cut and
+   its green Staging Smoke run.
+
+The dates in `scripts/ops/parked-journeys.json` are also 2027-01-31, but no
+script enforces them: when they pass, parked products still only warn. Review
+them at the same time.
 
 ## Daily release approval and the Sunday snapshot
 
@@ -527,15 +558,12 @@ Issue 1097 (production v1.0.3): `ALTER TABLE hr.employment_record ADD
 COLUMN` waited 19 minutes for a read lock held by a session that had been idle in
 a transaction for five days. Every app query on that table queued behind the
 `ALTER`. Three guards now stop a repeat from stalling a deploy silently. They cover
-the main database's Alembic migrations only (the `prestart` upgrade of the main
-history). They do not cover:
+every database whose Alembic history `prestart` runs: the main one and the weather
+(`wxproducts`, `wxwatch`), eRegister, janitorial and transport databases. They do not
+cover the Payload CMS migration (`cms-migrate`, database `gms_cms`): a lock wait there
+can still hang the deploy.
 
-- the Payload CMS migration (`cms-migrate`, database `gms_cms`), or
-- the weather, eRegister, janitorial and transport Alembic histories, which
-  `prestart` also runs. A lock wait in those is not timed out or retried, so it
-  can still hang the deploy as before.
-
-- **Migrations fail fast.** `alembic/env.py` sets `lock_timeout` on the migration
+- **Migrations fail fast.** Each history's `env.py` sets `lock_timeout` on its migration
   connection (`MIGRATION_LOCK_TIMEOUT`, default `10s`; `0` disables). The setting is
   session-level, not transaction-local, so it survives the commits that Alembic's
   `autocommit_block` makes mid-upgrade (three HR and CAP revisions use it). The
@@ -550,7 +578,9 @@ history). They do not cover:
   3) and pauses `MIGRATION_LOCK_RETRY_PAUSE_SECONDS` (default 30) between them. Any
   other failure stops the deploy at once. A rerun is safe because each committed
   step stays committed: Alembic commits at every `autocommit_block` and its version
-  table records what finished, and Payload records each applied migration. The
+  table records what finished, and Payload records each applied migration. `prestart`
+  runs the histories one after the other, so a lock wait in a later one leaves the
+  earlier ones migrated, and the rerun passes over them. The
   previous release keeps serving until the deploy passes `migrations`.
 - **Idle transactions end, for new connections only.** The six async engines (main,
   weather products, weather watch, eRegister, janitorial and transport) pass

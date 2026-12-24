@@ -101,6 +101,28 @@ def test_the_limits_of_a_possible_date(
         assert f"{moment:%Y-%m-%d %H:%M} UTC" in issue.message
 
 
+@pytest.mark.parametrize(
+    ("ago", "shown"),
+    [
+        (timedelta(minutes=-30), None),
+        (timedelta(hours=19, minutes=59), None),
+        # The day before was typed, ten minutes before the hour.
+        (timedelta(hours=23, minutes=50), "1 day ago"),
+        # 0100 was typed at 22:30 on the last day of the month.
+        (timedelta(days=30, hours=22, minutes=30), "31 days ago"),
+    ],
+)
+def test_an_hour_long_past_gets_a_note(ago: timedelta, shown: str | None) -> None:
+    notes = observation_date.long_past(NOW - ago, now=NOW)
+    if shown is None:
+        assert notes == []
+        return
+    [note] = notes
+    assert (note.field, note.severity) == ("day", "warning")
+    assert shown in note.message
+    assert f"{NOW - ago:%Y-%m-%d %H:%M} UTC" in note.message
+
+
 # --- the form and the API -------------------------------------------------------
 
 
@@ -182,6 +204,80 @@ async def test_the_check_before_saving_says_the_same(
     assert CODE in [issue["code"] for issue in result["issues"]]
 
 
+@pytest.mark.parametrize(
+    ("days", "correction", "noted"),
+    [(30, False, True), (30, True, False), (0, False, False)],
+)
+async def test_the_check_before_saving_notes_an_hour_long_past(
+    send_client: Client, days: int, correction: bool, noted: bool
+) -> None:
+    """A note and no refusal: a missed hour is keyed late from paper."""
+    client, _ = send_client
+    moment = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    moment -= timedelta(days=days)
+    response = await client.post(
+        VALIDATE_URL,
+        json={
+            "workbook": {
+                **send_tests.FULL_ROW,
+                "day": f"{moment:%d}",
+                "time_utc": f"{moment:%H}",
+            },
+            "observed_at": _iso(moment),
+            "is_correction": correction,
+        },
+    )
+    assert response.status_code == 200, response.text
+    found = {i["code"]: i["severity"] for i in response.json()["issues"]}
+    assert found.get(observation_date.LONG_PAST) == ("warning" if noted else None)
+
+
+@pytest.mark.parametrize(
+    ("hours", "note"),
+    [
+        (0, None),
+        (19, None),
+        (20, "Entered 1 day after its hour"),
+        (31 * 24, "Entered 31 days after its hour"),
+    ],
+)
+async def test_the_review_list_notes_an_entry_made_long_after_its_hour(
+    send_client: Client, hours: int, note: str | None
+) -> None:
+    """By the time it was entered, so the note does not come while an entry waits."""
+    client, _ = send_client
+    observation = await send_tests.save(client)
+
+    async def noted() -> list[str]:
+        answer = await client.get(send_tests.OBS_URL, params={"kind": "SYNOP"})
+        assert answer.status_code == 200, answer.text
+        [row] = [o for o in answer.json()["observations"] if o["id"] == observation]
+        return [
+            issue["message"]
+            for issue in row["issues"]
+            if (issue["field"], issue["code"], issue["severity"])
+            == ("day", observation_date.LONG_PAST, "warning")
+        ]
+
+    await send_tests.register_exec(
+        "UPDATE register_observations SET created_at = :entered",
+        entered=send_tests.OBSERVED + timedelta(hours=hours),
+    )
+    found = await noted()
+    assert [message.split(",")[0] for message in found] == ([note] if note else [])
+
+    # Nobody decides about the date of an approved entry or of a correction here.
+    await send_tests.set_state(observation, "accepted")
+    assert await noted() == []
+    corrected = await client.post(
+        send_tests.qc_url(observation, "correct"),
+        json={"body": {**send_tests.FULL_ROW, "source": "eregister-workbook"}},
+    )
+    assert corrected.status_code == 201, corrected.text
+    observation = corrected.json()["id"]
+    assert await noted() == []
+
+
 async def test_the_check_before_saving_still_takes_a_time_without_a_zone(
     send_client: Client,
 ) -> None:
@@ -238,6 +334,20 @@ async def test_the_check_before_a_correction_uses_the_archive_limit(
     assert response.status_code == 200, response.text
     codes = [issue["code"] for issue in response.json()["issues"]]
     assert (CODE in codes) is refused
+
+
+def test_the_refusal_of_an_early_hour_says_when_it_can_be_saved() -> None:
+    """The form dates an hour up to 12 hours early, so the date itself can be right."""
+    hour = datetime(2027, 1, 1, tzinfo=UTC)
+    [early] = observation_date.check(hour, now=datetime(2026, 12, 31, 20, tzinfo=UTC))
+    assert "It can be saved from 2026-12-31 23:00 UTC" in early.message
+    assert (
+        observation_date.check(hour, now=datetime(2026, 12, 31, 23, tzinfo=UTC)) == []
+    )
+    [old] = observation_date.check(
+        datetime(1990, 1, 1, tzinfo=UTC), now=datetime(2026, 12, 31, tzinfo=UTC)
+    )
+    assert "It can be saved from" not in old.message
 
 
 @pytest.mark.parametrize(

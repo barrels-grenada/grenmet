@@ -8,4 +8,8 @@ export type QcDecisionRequest = {
    * @description Required to reject or reopen; optional note when accepting.
    */
   reason?: string | null;
+  /**
+   * @description `updated_at` of the record the reviewer opened. When sent and the record changed since, the decision is refused with 409.
+   */
+  updated_at?: string | null;
 };

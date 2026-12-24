@@ -12,14 +12,18 @@ from src.auth.policy import can_act_on_user, require_permission
 from src.hr import organisations
 from src.hr.constants import (
     ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED,
+    ERROR_LEAVE_REQUEST_DECISION,
+    ERROR_LEAVE_REQUEST_IN_WORKFLOW,
     ERROR_LEAVE_REQUEST_NOT_DRAFT,
+    ERROR_LEAVE_REQUEST_NOT_SUBMITTED,
 )
-from src.hr.dependencies import get_leave_request_or_404
+from src.hr.dependencies import get_leave_request_or_404, lock_form
 from src.hr.exceptions import (
     EmploymentNotFoundError,
     HRPermissionDeniedError,
     HRValidationError,
     LeaveOverlapError,
+    LeaveRequestNotFoundError,
 )
 from src.hr.models import (
     EDITABLE_STATUSES,
@@ -358,6 +362,20 @@ async def create_leave_request(
     return leave_request
 
 
+async def _own_request_to_change(
+    session: AsyncSession, current_user: User, leave_request_id: uuid.UUID
+) -> LeaveRequest:
+    # Every write of a person's leave waits on the person: their other requests and
+    # their balance count too. A decision takes the same lock (``ledger``).
+    await lock_person(session, current_user.id)
+    leave_request = await lock_form(
+        session, LeaveRequest, leave_request_id, LeaveRequestNotFoundError
+    )
+    if leave_request.user_id != current_user.id:
+        raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
+    return leave_request
+
+
 async def submit_leave_request(
     *,
     session: AsyncSession,
@@ -369,15 +387,9 @@ async def submit_leave_request(
     require_permission(
         current_user=current_user, permission_key="leave.request.create.self"
     )
-    leave_request = await get_leave_request_or_404(
-        session=session, leave_request_id=leave_request_id
+    leave_request = await _own_request_to_change(
+        session, current_user, leave_request_id
     )
-    if leave_request.user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
-    # Lock, then reload: the status and dates checked below are the committed
-    # ones, not a read taken before a concurrent submit of the same person.
-    await lock_person(session, leave_request.user_id)
-    await session.refresh(leave_request)
     if leave_request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_DRAFT)
 
@@ -471,15 +483,9 @@ async def update_leave_request(
     require_permission(
         current_user=current_user, permission_key="leave.request.create.self"
     )
-    leave_request = await get_leave_request_or_404(
-        session=session, leave_request_id=leave_request_id
+    leave_request = await _own_request_to_change(
+        session, current_user, leave_request_id
     )
-    if leave_request.user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
-    # Lock, then reload: the status and dates checked below are the committed
-    # ones, not a read taken before a concurrent submit of the same person.
-    await lock_person(session, leave_request.user_id)
-    await session.refresh(leave_request)
     if leave_request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_DRAFT)
 
@@ -550,11 +556,9 @@ async def delete_leave_request(
     require_permission(
         current_user=current_user, permission_key="leave.request.create.self"
     )
-    leave_request = await get_leave_request_or_404(
-        session=session, leave_request_id=leave_request_id
+    leave_request = await _own_request_to_change(
+        session, current_user, leave_request_id
     )
-    if leave_request.user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
     if leave_request.status != RequestStatus.DRAFT:
         raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_DRAFT)
 
@@ -575,6 +579,18 @@ async def delete_leave_request(
     await session.commit()
 
 
+async def _require_scope_to_update_leave_request(
+    session: AsyncSession, actor: User, leave_request: LeaveRequest
+) -> None:
+    if not await can_act_on_user(
+        session=session,
+        current_user=actor,
+        target_user_id=leave_request.user_id,
+        permission_key="leave.request.action",
+    ):
+        raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
+
+
 async def action_leave_request(
     *,
     session: AsyncSession,
@@ -587,17 +603,17 @@ async def action_leave_request(
         session=session,
         leave_request_id=leave_request_id,
     )
-    if not await can_act_on_user(
-        session=session,
-        current_user=current_user,
-        target_user_id=leave_request.user_id,
-        permission_key="leave.request.action",
-    ):
-        raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
+    await _require_scope_to_update_leave_request(session, current_user, leave_request)
     if payload.status == RequestStatus.RETURNED:
         raise HRValidationError(
             "Return a form from the approvals inbox, with a reason for its author"
         )
+    if payload.status not in {
+        RequestStatus.APPROVED,
+        RequestStatus.REJECTED,
+        RequestStatus.CANCELLED,
+    }:
+        raise HRValidationError(ERROR_LEAVE_REQUEST_DECISION)
     if leave_request.workflow_instance_id:
         from src.hr.workflow.models import WorkflowAction
         from src.hr.workflow.schemas import WorkflowActionRequest
@@ -608,22 +624,37 @@ async def action_leave_request(
             "REJECTED": WorkflowAction.REJECT,
             "CANCELLED": WorkflowAction.CANCEL,
         }
-        action = actions.get(payload.status.value)
-        if action is None:
-            raise HRValidationError("Unsupported workflow action")
         await apply_workflow_action(
             session=session,
             current_user=current_user,
             workflow_instance_id=leave_request.workflow_instance_id,
             action_in=WorkflowActionRequest(
-                action=action, rule_override_reason=payload.rule_override_reason
+                action=actions[payload.status.value],
+                rule_override_reason=payload.rule_override_reason,
             ),
         )
         await session.refresh(leave_request)
         return leave_request
     await ledger.lock_employee(session, leave_request.user_id)
-    # Re-read under the lock: a concurrent action may have resolved the request.
-    await session.refresh(leave_request, attribute_names=["status"])
+    # Re-read all of it under the lock: its author may have sent, changed or deleted
+    # it, or a concurrent action resolved it, since it was loaded.
+    if (
+        await session.get(LeaveRequest, leave_request_id, populate_existing=True)
+        is None
+    ):
+        raise LeaveRequestNotFoundError()
+    await _require_scope_to_update_leave_request(session, current_user, leave_request)
+    if leave_request.workflow_instance_id:
+        # Sending it started a workflow; from then on only that decides it.
+        raise HRValidationError(ERROR_LEAVE_REQUEST_IN_WORKFLOW)
+    if leave_request.status in EDITABLE_STATUSES:
+        # Its author has not sent it, and sending it is what starts its workflow.
+        raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_SUBMITTED)
+    if (
+        payload.status == RequestStatus.APPROVED
+        and leave_request.user_id == current_user.id
+    ):
+        raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
     if (
         leave_request.status == RequestStatus.CANCELLED
         and payload.status == RequestStatus.CANCELLED

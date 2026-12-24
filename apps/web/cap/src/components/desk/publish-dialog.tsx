@@ -14,13 +14,23 @@ import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useId, useRef, useState } from "react";
 import { grenadaTime } from "@/components/desk/desk-panels";
-import { severityWords } from "@/lib/desk/board";
+import { levelWords } from "@/lib/desk/board";
 import type { PublishStep } from "@/lib/desk/publish-steps";
 
 /** Where the focus goes when a dialog closes. */
 export type FinalFocus = () => HTMLElement | null;
 
 const DRILLS = new Set<CapAlertPublic["status"]>(["Exercise", "Test"]);
+
+/** An Exercise or a Test. */
+export function isPractice(alert: CapAlertPublic): boolean {
+  return DRILLS.has(alert.status);
+}
+
+/** Whether messages about this warning leave the service. */
+export function goesPublic(alert: CapAlertPublic): boolean {
+  return alert.status === "Actual" && alert.scope === "Public";
+}
 
 /**
  * What publishing this warning does, in one line. Only Actual and Public goes
@@ -68,7 +78,7 @@ function ReachBanner({
   readonly emergency?: boolean;
   readonly goesOut: boolean;
 }) {
-  const live = goesOut && alert.status === "Actual" && alert.scope === "Public";
+  const live = goesOut && goesPublic(alert);
   return (
     <AlertDialogDescription
       className={
@@ -82,7 +92,8 @@ function ReachBanner({
   );
 }
 
-function Fact({
+/** One line of a summary. Line breaks of a typed text stay. */
+export function Fact({
   children,
   term,
 }: {
@@ -92,7 +103,7 @@ function Fact({
   return (
     <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-2">
       <dt className="text-muted-foreground font-medium">{term}</dt>
-      <dd className="break-words">{children}</dd>
+      <dd className="break-words whitespace-pre-line">{children}</dd>
     </div>
   );
 }
@@ -101,10 +112,16 @@ function InfoFacts({ info }: { readonly info: CapInfoPublic }) {
   return (
     <>
       <Fact term="Warning">{info.headline}</Fact>
-      <Fact term="Level">{severityWords(info.severity).words}</Fact>
+      <Fact term="Level">{levelWords(info).words}</Fact>
       <Fact term="Areas">
         {(info.areas ?? []).map((area) => area.area_desc).join("; ") || "None"}
       </Fact>
+      <Fact term="Starts">
+        {info.effective ? grenadaTime(info.effective) : "When it is published"}
+      </Fact>
+      {info.onset && info.onset !== info.effective ? (
+        <Fact term="Expected from">{grenadaTime(info.onset)}</Fact>
+      ) : null}
       <Fact term="Expires">{grenadaTime(info.expires)}</Fact>
     </>
   );
@@ -148,6 +165,7 @@ function Summary({
       {(alert.info ?? []).map((info) => (
         <InfoFacts info={info} key={info.id} />
       ))}
+      {alert.note ? <Fact term="Public note">{alert.note}</Fact> : null}
       {goesOut ? (
         <Fact term="Who will get it">{audience(alert, emergency)}</Fact>
       ) : null}
@@ -245,7 +263,7 @@ function Actions({
 }
 
 /** Wide enough for the summary, and it scrolls on a small phone. */
-const CONTENT =
+export const CONTENT =
   "max-h-[calc(100dvh-2rem)] overflow-y-auto data-[size=default]:max-w-[calc(100%-2rem)] data-[size=default]:sm:max-w-lg";
 
 const WORDS: Record<string, { action: string; title: string }> = {
@@ -264,6 +282,53 @@ const WORDS: Record<string, { action: string; title: string }> = {
 function wordsFor(steps: readonly PublishStep[]) {
   const [only] = steps;
   return WORDS[steps.length > 1 ? "chain" : (only ?? "publish")];
+}
+
+type Labels = Partial<Record<CapAlertPublic["msg_type"], string>>;
+
+const PRACTICE_LABEL: Labels = {
+  Alert: "Publish practice warning",
+  Cancel: "Publish practice cancellation",
+  Update: "Publish practice update",
+};
+const REAL_LABEL: Labels = {
+  Alert: "Publish real warning",
+  Cancel: "Publish real cancellation",
+  Update: "Publish real update",
+};
+
+/** The last button names what goes out: practice, or the real thing. */
+function publishLabel(alert: CapAlertPublic): string | undefined {
+  if (isPractice(alert)) return PRACTICE_LABEL[alert.msg_type];
+  return goesPublic(alert) ? REAL_LABEL[alert.msg_type] : undefined;
+}
+
+const PUBLIC_EFFECT: Labels = {
+  Cancel: "It withdraws an earlier warning.",
+  Update: "It replaces an earlier warning.",
+};
+
+function partWords(info: CapInfoPublic): string {
+  const areas = (info.areas ?? []).map((area) => area.area_desc).join(", ");
+  const from = info.effective ? grenadaTime(info.effective) : "now";
+  const until = info.expires ? grenadaTime(info.expires) : "further notice";
+  return `${levelWords(info).words}, ${areas || "no area"}, from ${from} until ${until}`;
+}
+
+/** The facts to stand for before a real warning goes out. */
+function realFacts(alert: CapAlertPublic): string {
+  // A withdrawal names no level here: it would read like a warning that starts.
+  const parts =
+    alert.msg_type === "Cancel"
+      ? ""
+      : (alert.info ?? []).map(partWords).join("; ");
+  return [
+    "This is real.",
+    PUBLIC_EFFECT[alert.msg_type],
+    parts ? `The public gets: ${parts}.` : "The public is told.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /**
@@ -314,12 +379,13 @@ export function StepDialog({
   );
 }
 
-/** A tick is for the version it was given for: a newer one on the page clears it. */
+/** A tick is for the text it was given for: another text on the page clears it. */
 function useTick(alert: CapAlertPublic) {
   const [tickedFor, setTickedFor] = useState<string | null>(null);
+  const version = alert.content_version ?? alert.updated_at;
   return [
-    tickedFor === alert.updated_at,
-    (checked: boolean) => setTickedFor(checked ? alert.updated_at : null),
+    tickedFor === version,
+    (checked: boolean) => setTickedFor(checked ? version : null),
   ] as const;
 }
 
@@ -341,7 +407,9 @@ function StepForm({
   const [checked, setChecked] = useTick(alert);
   const [importChecked, setImportChecked] = useTick(alert);
   const askImport = goesOut && Boolean(alert.import_source);
-  const ready = checked && (importChecked || !askImport);
+  // Practice reaches nobody, so this dialog and its button are enough.
+  const askTick = !(goesOut && isPractice(alert));
+  const ready = (checked || !askTick) && (importChecked || !askImport);
   return (
     <>
       <ReachBanner alert={alert} goesOut={goesOut} />
@@ -352,16 +420,20 @@ function StepForm({
           You are approving your own warning. A colleague reviews it afterwards.
         </p>
       ) : null}
-      <Tick checked={checked} onChange={setChecked}>
-        I have checked this warning
-      </Tick>
+      {askTick ? (
+        <Tick checked={checked} onChange={setChecked}>
+          {goesOut && goesPublic(alert)
+            ? realFacts(alert)
+            : "I have checked this warning"}
+        </Tick>
+      ) : null}
       {askImport ? (
         <ImportTick checked={importChecked} onChange={setImportChecked} />
       ) : null}
       <Actions
-        blocked={ready ? null : tickFirst(askImport)}
+        blocked={ready ? null : tickFirst(askImport && askTick)}
         destructive={goesOut && alert.status === "Actual"}
-        label={action}
+        label={(goesOut ? publishLabel(alert) : undefined) ?? action}
         onConfirm={() => onConfirm(importChecked)}
       />
     </>
@@ -379,6 +451,8 @@ function tickFirst(both: boolean): string {
 export function EmergencyDialog({
   alert,
   finalFocus,
+  notice,
+  note,
   onClose,
   onConfirm,
   onReason,
@@ -388,6 +462,10 @@ export function EmergencyDialog({
 }: {
   readonly alert: CapAlertPublic;
   readonly finalFocus: FinalFocus;
+  /** What to know before the button (`emergencyNotice`); it blocks nothing. */
+  readonly notice: string | null;
+  /** Typed in the review section; this step has only its reason to record. */
+  readonly note: string;
   readonly onClose: () => void;
   readonly onConfirm: (importConfirmed: boolean) => void;
   readonly onReason: (reason: string) => void;
@@ -412,6 +490,8 @@ export function EmergencyDialog({
         {open ? (
           <EmergencyForm
             alert={alert}
+            note={note}
+            notice={notice}
             onConfirm={onConfirm}
             onReason={onReason}
             problems={problems}
@@ -426,6 +506,8 @@ export function EmergencyDialog({
 
 function EmergencyForm({
   alert,
+  notice,
+  note,
   onConfirm,
   onReason,
   problems,
@@ -433,6 +515,8 @@ function EmergencyForm({
   reasonRef,
 }: {
   readonly alert: CapAlertPublic;
+  readonly notice: string | null;
+  readonly note: string;
   readonly onConfirm: (importConfirmed: boolean) => void;
   readonly onReason: (reason: string) => void;
   readonly problems: readonly string[];
@@ -449,6 +533,11 @@ function EmergencyForm({
     <>
       <ReachBanner alert={alert} emergency goesOut />
       <Summary alert={alert} emergency goesOut />
+      {notice ? (
+        <p className="border-warning bg-warning-soft text-warning-soft-foreground text-body-sm rounded-lg border p-3 font-medium">
+          {notice}
+        </p>
+      ) : null}
       <CheckNotes
         notes={problems}
         title="The check found problems, so this may be refused:"
@@ -465,10 +554,24 @@ function EmergencyForm({
           value={reason}
         />
       </div>
+      {note ? (
+        <div className="text-body-sm space-y-1">
+          <p>
+            Your note is not recorded with an emergency publish. Add what
+            matters to the reason.
+          </p>
+          <dl>
+            <Fact term="Your note">{note}</Fact>
+          </dl>
+        </div>
+      ) : null}
       <p className="text-body-sm">
-        The desk first checks whether someone changed this warning. If it cannot
-        read the saved warning within 3 seconds, it publishes without that
-        check.
+        If someone changed this warning after you opened it, it does not go out
+        and you can read the new text. If the desk cannot read the saved warning
+        within 3 seconds, or cannot compare it,{" "}
+        {alert.content_version
+          ? "only the warning service checks this."
+          : "nobody checks this: read the warning once more before you confirm."}
       </p>
       {askImport ? (
         <ImportTick checked={importChecked} onChange={setImportChecked} />

@@ -24350,7 +24350,7 @@
           "hr"
         ],
         "summary": "Update employment (admin)",
-        "description": "Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
+        "description": "Update employment, approval authority and verified service/probation facts with their HR source, and return the employment record. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
         "operationId": "hrUpdateHrEmployment",
         "security": [
           {
@@ -24385,7 +24385,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserProfilePublic"
+                  "$ref": "#/components/schemas/EmploymentRecordPublic"
                 }
               }
             }
@@ -24592,7 +24592,7 @@
           "hr"
         ],
         "summary": "Update my HR profile",
-        "description": "Update the current user's HR profile (identity, address, preferences). `profile.phone`: a Grenadian local form (for example 440 1234 or +1 473 440 1234) or a valid E.164 number is saved to the person's Barrels account number, the one Account shows, and is normalised to E.164. Any other text is accepted and kept as typed, not refused, and is shown in place of the account number until a number is saved. Blank removes the number. `identity.phone` shows that value. The GMS portal keeps sending `profile.phone`. #2732.",
+        "description": "Update the current user's HR profile (identity, address, preferences). `profile.phone`: a Grenadian local form (for example 440 1234 or +1 473 440 1234) or a valid E.164 number is saved to the person's Barrels account number, the one Account shows, and is normalised to E.164. Any other text is accepted and kept as typed, not refused, and is shown only while the account has no number. Blank removes the number. `identity.phone` shows that value. #2732.",
         "operationId": "hrUpdateHrProfileMe",
         "requestBody": {
           "content": {
@@ -25239,7 +25239,7 @@
           "hr-rosters"
         ],
         "summary": "List shift catalog",
-        "description": "Return the shift catalog for roster assignment. Pass include_inactive=true (requires roster.manage) to include deactivated shift types for management screens.",
+        "description": "Return the shift catalog for roster assignment. Pass include_inactive=true (requires roster.manage or roster.shift_types.manage) to include deactivated shift types for management screens.",
         "operationId": "hrListShiftCatalog",
         "security": [
           {
@@ -25306,7 +25306,7 @@
           "hr-rosters"
         ],
         "summary": "Create shift type",
-        "description": "Create a shift catalog entry. Requires roster.manage permission.",
+        "description": "Create a shift catalog entry shared by every organisation. Requires roster.shift_types.manage without a scope.",
         "operationId": "hrCreateShift",
         "security": [
           {
@@ -25383,7 +25383,7 @@
           "hr-rosters"
         ],
         "summary": "Update or deactivate shift type",
-        "description": "Update a shift catalog entry; set is_active=false to deactivate it (historical rosters are preserved). Requires roster.manage permission.",
+        "description": "Update a shift catalog entry; set is_active=false to deactivate it (historical rosters are preserved). Shared by every organisation. Requires roster.shift_types.manage without a scope.",
         "operationId": "hrUpdateShift",
         "security": [
           {
@@ -26548,7 +26548,7 @@
           "hr-rosters"
         ],
         "summary": "Create public holiday",
-        "description": "Add a public holiday. Requires roster.manage permission.",
+        "description": "Add a public holiday shared by every organisation. Requires roster.holidays.manage without a scope.",
         "operationId": "hrCreateHoliday",
         "security": [
           {
@@ -26703,7 +26703,7 @@
           "hr-rosters"
         ],
         "summary": "Update public holiday",
-        "description": "Edit a public holiday's name, date, source or verification flag. Requires global roster.manage permission.",
+        "description": "Edit a public holiday's name, date, source or verification flag. Requires roster.holidays.manage without a scope.",
         "operationId": "hrUpdateHoliday",
         "security": [
           {
@@ -26800,7 +26800,7 @@
           "hr-rosters"
         ],
         "summary": "Delete public holiday",
-        "description": "Remove a public holiday. Requires roster.manage permission.",
+        "description": "Remove a public holiday shared by every organisation. Requires roster.holidays.remove without a scope.",
         "operationId": "hrRemoveHoliday",
         "security": [
           {
@@ -26872,7 +26872,7 @@
           "hr-rosters"
         ],
         "summary": "Load provisional public holidays",
-        "description": "Add the provisional Grenada public holidays for a year, skipping dates that already exist. Rows are marked provisional for GAA HR to verify and edit. Requires global roster.manage permission.",
+        "description": "Add the provisional Grenada public holidays for a year, skipping dates that already exist. Rows are marked provisional for GAA HR to verify and edit. Requires roster.holidays.manage without a scope.",
         "operationId": "hrLoadProvisionalHolidays",
         "requestBody": {
           "content": {
@@ -36079,6 +36079,109 @@
         }
       }
     },
+    "/api/v1/hr/forms/{form_type}/blank-pdf": {
+      "get": {
+        "tags": [
+          "hr-signatures"
+        ],
+        "summary": "Download a blank form for printing",
+        "description": "The empty GAA sheet for a form, to fill in by hand. Requires the permission that files that form, and department_id must be the department you work in. Stores nothing.",
+        "operationId": "hrGetBlankFormPdf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "form_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BlankFormType"
+            }
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Department Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Blank PDF form",
+            "content": {
+              "application/pdf": {}
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `private, no-store`.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "RFC 6266 `filename` and `filename*` for download and print.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always `nosniff`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or department mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Department not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/leave-requests/preview-pdf": {
       "post": {
         "tags": [
@@ -36608,6 +36711,16 @@
               }
             },
             "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "Not a decision, or the request is not open for one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           },
           "403": {
             "description": "Not allowed to action this leave request",
@@ -37520,7 +37633,7 @@
           "hr-exchange"
         ],
         "summary": "List my shift swap requests",
-        "description": "Return shift swap requests created by the current user, newest first.",
+        "description": "Return shift swap requests the current user created and those sent to them as the colleague, newest first. A request still being written (draft or returned) is shown to its author only.",
         "operationId": "hrListMyShiftSwaps",
         "security": [
           {
@@ -38071,7 +38184,7 @@
           "hr-exchange"
         ],
         "summary": "Check a shift exchange against department roster rules",
-        "description": "Return the roster rule breaches this exchange would introduce for the two employees, and short notice for each exchanged date. Final approval of an exchange with breaches needs a rule_override_reason. Available to the two employees and to holders of roster.view in the department scope.",
+        "description": "Return the roster rule breaches this exchange would introduce for the two employees, and short notice for each exchanged date. Final approval of an exchange with breaches needs a rule_override_reason. Available to the two employees and to holders of roster.view in the department scope; while the request is still being written (draft or returned), to its author only.",
         "operationId": "hrCheckShiftSwapRules",
         "security": [
           {
@@ -38150,7 +38263,7 @@
           "hr-dailystatus"
         ],
         "summary": "Get planned shift staffing",
-        "description": "Published or closed roster staff and approved exceptions for the local M/E/N shift start date. Scheduled staffing does not establish actual attendance. Requires scoped status.report.create permission.",
+        "description": "Published or closed roster staff and approved exceptions for the local M/E/N shift start date. Scheduled staffing does not establish actual attendance. Requires scoped status.report.create permission. Recorded arrival, departure and review status (null otherwise) are returned to holders of timesheet.read.department over the department, and to each person for their own shift.",
         "operationId": "hrGetStatusStaffing",
         "security": [
           {
@@ -51528,6 +51641,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The step is not possible in the warning's present state, or the saved warning no longer has the `expected_content_version` that was sent (code `CAP_ALERT_CHANGED`). Nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -52168,6 +52291,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The step is not possible in the warning's present state, or the saved warning no longer has the `expected_content_version` that was sent (code `CAP_ALERT_CHANGED`). Nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -52250,6 +52383,16 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The step is not possible in the warning's present state, or the saved warning no longer has the `expected_content_version` that was sent (code `CAP_ALERT_CHANGED`). Nothing changed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -52346,6 +52489,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The step is not possible in the warning's present state, or the saved warning no longer has the `expected_content_version` that was sent (code `CAP_ALERT_CHANGED`). Nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -52380,7 +52533,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CapAlertAction"
+                "$ref": "#/components/schemas/CapWithdrawAction"
               }
             }
           }
@@ -52469,7 +52622,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CapAlertAction"
+                "$ref": "#/components/schemas/CapWithdrawAction"
               }
             }
           }
@@ -60827,6 +60980,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Weather database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -62006,7 +62169,7 @@
           "eregister"
         ],
         "summary": "Create a register observation",
-        "description": "Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint). Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted.",
+        "description": "Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint), and so is one that is not what `expect_empty` or `updated_at` says you saw, or that was rejected since. Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted.",
         "operationId": "eregisterCreateRegisterObservation",
         "security": [
           {
@@ -62014,6 +62177,39 @@
           },
           {
             "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "expect_empty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Save only when nothing holds the hour yet: any live observation is refused with 409, also your own draft.",
+              "default": false,
+              "title": "Expect Empty"
+            },
+            "description": "Save only when nothing holds the hour yet: any live observation is refused with 409, also your own draft."
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`updated_at` of your own draft, exactly as you received it. When it changed or was rejected since, the save is refused with 409.",
+              "title": "Updated At"
+            },
+            "description": "`updated_at` of your own draft, exactly as you received it. When it changed or was rejected since, the save is refused with 409."
           }
         ],
         "requestBody": {
@@ -62086,7 +62282,7 @@
             }
           },
           "409": {
-            "description": "A live observation for this station and time exists",
+            "description": "A live observation for this station and time exists, or the one you saw no longer stands",
             "content": {
               "application/json": {
                 "schema": {
@@ -62104,7 +62300,7 @@
           "eregister"
         ],
         "summary": "Validate a SYNOP observation",
-        "description": "Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field).",
+        "description": "Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings), and an hour of about a day ago or more gets a note, except for a correction. Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field). A typed wind or temperature that is not possible, or a group before any trend or remark that no report can have, is an error on that field.",
         "operationId": "eregisterValidateSynopObservation",
         "requestBody": {
           "content": {
@@ -62174,7 +62370,7 @@
           "eregister"
         ],
         "summary": "Correct a register observation",
-        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
+        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded, or changed since the `updated_at` you send; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
         "operationId": "eregisterCorrectRegisterObservation",
         "security": [
           {
@@ -62194,6 +62390,25 @@
               "format": "uuid",
               "title": "Observation Id"
             }
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`updated_at` of the observation you chose to replace, exactly as you received it. When it changed since, the correction is refused with 409.",
+              "title": "Updated At"
+            },
+            "description": "`updated_at` of the observation you chose to replace, exactly as you received it. When it changed since, the correction is refused with 409."
           }
         ],
         "requestBody": {
@@ -62266,7 +62481,7 @@
             }
           },
           "409": {
-            "description": "The observation is rejected or already superseded",
+            "description": "The observation is rejected, already superseded or changed since it was opened",
             "content": {
               "application/json": {
                 "schema": {
@@ -62593,7 +62808,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -62689,7 +62904,7 @@
           "eregister"
         ],
         "summary": "Record a review of a register observation",
-        "description": "Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (changes within the same second are not detected). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observations.review`.",
+        "description": "Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (a time in whole seconds, as an older page sends it, is compared to the second). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observations.review`.",
         "operationId": "eregisterReviewRegisterObservation",
         "security": [
           {
@@ -62781,7 +62996,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -62890,7 +63105,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -63000,7 +63215,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -63109,7 +63324,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -65455,7 +65670,7 @@
           "wxwatch"
         ],
         "summary": "Latest public satellite images",
-        "description": "The newest ingested GOES image for each product (or one product), with observation time and NOAA/NESDIS attribution. No authentication. An empty list means nothing has been ingested, never that the sky is clear.",
+        "description": "The newest ingested picture for each product (or one product): GOES satellite images and ECMWF model maps, each with its credit. For a model map, `observed_at` is the time the map is valid for. No authentication. An empty list means nothing has been ingested, never that the sky is clear.",
         "operationId": "wxwatchLatest",
         "parameters": [
           {
@@ -65507,7 +65722,7 @@
           "wxwatch"
         ],
         "summary": "Download a public satellite image",
-        "description": "Image bytes for one GOES image listed by the latest endpoint: the archive file, or a 60-second signed redirect.",
+        "description": "Image bytes for one picture listed by the latest endpoint: the archive file, or a 60-second signed redirect.",
         "operationId": "wxwatchImage",
         "parameters": [
           {
@@ -87975,7 +88190,7 @@
           "staff-setup"
         ],
         "summary": "Complete or update staff onboarding",
-        "description": "Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility or alter role assignments. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+        "description": "Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility. A move to another department ends the person's role assignments in the organisation except their own staff access and the member account; an older console role that is linked to the account itself stays. Nothing else here changes a role. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
         "operationId": "hrUpdateStaffSetup",
         "security": [
           {
@@ -88046,7 +88261,7 @@
             }
           },
           "409": {
-            "description": "Setup conflict",
+            "description": "The person changed after the page was read (expected_version is not the stored one; nothing is written), or the credential was offboarded",
             "content": {
               "application/json": {
                 "schema": {
@@ -89180,7 +89395,7 @@
             }
           },
           "409": {
-            "description": "The account cannot be added as staff, or was added concurrently",
+            "description": "The account cannot be added as staff, was added concurrently, or changed after the page was read (expected_version is not the stored one; nothing is written)",
             "content": {
               "application/json": {
                 "schema": {
@@ -107383,7 +107598,7 @@
           "aviationmet"
         ],
         "summary": "List TAFs",
-        "description": "Newest first, every message (TAF, AMD, CNL) of the archive.",
+        "description": "Newest first, every message (TAF, AMD, CNL) of the archive, each with its `place` among the TAFs of its aerodrome.",
         "operationId": "aviationmetListTafs",
         "security": [
           {
@@ -107440,6 +107655,18 @@
               ],
               "title": "Aerodrome"
             }
+          },
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only the TAFs whose `place` is `in_force`, `next` or `cancelled`, whenever they were drafted.",
+              "default": false,
+              "title": "Current"
+            },
+            "description": "Only the TAFs whose `place` is `in_force`, `next` or `cancelled`, whenever they were drafted."
           },
           {
             "name": "page",
@@ -107760,7 +107987,7 @@
           "aviationmet"
         ],
         "summary": "Read a TAF",
-        "description": "The TAF with its rendered text, authorship and lead time.",
+        "description": "The TAF with its rendered text, authorship and lead time. The TAF in force also carries `report_check`: how it compares with the newest METAR or SPECI, by the limits at which ICAO amends a TAF.",
         "operationId": "aviationmetGetTaf",
         "security": [
           {
@@ -107802,7 +108029,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TafPublic"
+                  "$ref": "#/components/schemas/TafDetail"
                 }
               }
             }
@@ -108232,7 +108459,7 @@
           "aviationmet"
         ],
         "summary": "Issue a checked TAF",
-        "description": "Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta.",
+        "description": "Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta. An AMD is refused (409) once a newer TAF was issued for the same aerodrome and period, or the next TAF has begun.",
         "operationId": "aviationmetIssueTaf",
         "security": [
           {
@@ -108348,7 +108575,7 @@
           "aviationmet"
         ],
         "summary": "Amend an issued TAF (AMD)",
-        "description": "Creates an AMD draft copied from the issued TAF, owned by the caller, with the reason. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued TAF that has not ended.",
+        "description": "Creates an AMD draft from the issued TAF for the hours that are left, owned by the caller, with the reason: a TEMPO or PROB that is over is left out, a BECMG or FM that is complete is part of the base forecast, and a group under way begins with the amendment. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued or cancelled TAF that has not ended and that no newer TAF for the same period or begun next TAF has replaced. The amendment of a cancelled TAF replaces the cancellation, and needs `amends_cancelled` (409 without it).",
         "operationId": "aviationmetAmendTaf",
         "security": [
           {
@@ -108474,7 +108701,7 @@
           "aviationmet"
         ],
         "summary": "Cancel an issued TAF (CNL)",
-        "description": "Withdraws an issued TAF that has not ended. Returns the CNL message, issued at once and archived; the TAF becomes `cancelled`.",
+        "description": "Withdraws an issued TAF that has not ended and that no newer TAF for the same period or begun next TAF has replaced (409). Returns the CNL message, issued at once and archived; the TAF becomes `cancelled`.",
         "operationId": "aviationmetCancelTaf",
         "security": [
           {
@@ -108600,7 +108827,7 @@
           "aviationmet"
         ],
         "summary": "Discard a draft TAF",
-        "description": "Sets a draft aside; the record is kept as `discarded`. Only its drafter may (403), and only while it is a draft (409).",
+        "description": "Sets a draft aside; the record is kept as `discarded`. Only its drafter may (403), and only while it is a draft (409), or a checked amendment that can no longer be issued (`overtaken`).",
         "operationId": "aviationmetDiscardTaf",
         "security": [
           {
@@ -108715,8 +108942,8 @@
         "tags": [
           "aviationmet"
         ],
-        "summary": "Latest issued TAF per aerodrome (GMS Pro)",
-        "description": "The most recently issued TAF or AMD of each aerodrome, issued messages only. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
+        "summary": "TAF in force per aerodrome (GMS Pro)",
+        "description": "The TAF or AMD in force at each aerodrome. One that was issued ahead appears when it begins. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
         "operationId": "aviationmetGmsProLatestTafs",
         "security": [
           {
@@ -109166,7 +109393,7 @@
           "forecast-verification"
         ],
         "summary": "TAF scores at an aerodrome",
-        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. Days are UTC days on which validity began, by default the last 30 that are over, at most 92. Amendments are not scored. A rate is null when there was nothing to count. A period with more than 1000 TAFs, or with 20,000 METARs or 20,000 SPECIs, is refused (422).",
+        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. The period is one whole calendar month by the UTC day on which validity began, by default the last whose TAFs have all ended. Amendments are not scored. A rate is null when there was nothing to count. The scores describe a month and not a single TAF: a month with fewer than 10 TAFs that a report can be held against is refused (422), one start hour is given only in a month with at least 10 TAFs of every start hour that was used, and an element with fewer than 10 TAFs behind it counts as nothing to count, whichever filter is used. More than 1000 TAFs, 20,000 METARs or 20,000 SPECIs are refused too.",
         "operationId": "forecastVerificationOrgTafs",
         "security": [
           {
@@ -109201,10 +109428,10 @@
                   "type": "null"
                 }
               ],
-              "description": "First day; 29 days before the last if left out",
+              "description": "First day of the month; may be left out",
               "title": "Start"
             },
-            "description": "First day; 29 days before the last if left out"
+            "description": "First day of the month; may be left out"
           },
           {
             "name": "end",
@@ -109220,10 +109447,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Last day; yesterday if left out",
+              "description": "Last day of the month; may be left out",
               "title": "End"
             },
-            "description": "Last day; yesterday if left out"
+            "description": "Last day of the month; may be left out"
           },
           {
             "name": "start_hour",
@@ -109316,7 +109543,7 @@
             }
           },
           "429": {
-            "description": "Too many requests; try again later",
+            "description": "Too many requests, or the last score this account asked for is still being worked out; try again later",
             "content": {
               "application/json": {
                 "schema": {
@@ -111432,6 +111659,18 @@
           "session_token"
         ],
         "title": "AccountSessionRequest"
+      },
+      "AccuracyElement": {
+        "type": "string",
+        "enum": [
+          "wind_direction",
+          "wind_speed",
+          "visibility",
+          "precipitation",
+          "cloud_amount",
+          "cloud_height"
+        ],
+        "title": "AccuracyElement"
       },
       "AchievementRule": {
         "type": "string",
@@ -116570,6 +116809,18 @@
         ],
         "title": "BillingPortalSessionPublic",
         "description": "A Stripe Customer Portal session URL. The studio only redirects to it after\nchecking the host is billing.stripe.com. A plain string: the URL is Stripe's own,\nso it is returned exactly as Stripe sent it."
+      },
+      "BlankFormType": {
+        "type": "string",
+        "enum": [
+          "leave_request",
+          "shift_swap",
+          "absentee_report",
+          "status_report",
+          "parking_permit",
+          "timesheet"
+        ],
+        "title": "BlankFormType"
       },
       "Body_authLoginAccessToken": {
         "properties": {
@@ -124052,10 +124303,24 @@
               }
             ],
             "title": "Note"
+          },
+          "expected_content_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Content Version",
+            "description": "The `content_version` that was read with the warning. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared."
           }
         },
         "type": "object",
-        "title": "CapAlertAction"
+        "title": "CapAlertAction",
+        "description": "Submit or approve."
       },
       "CapAlertCreate": {
         "properties": {
@@ -124496,6 +124761,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "content_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Version",
+            "description": "Which text this is: it changes when the warning is edited, not when it is submitted, approved or reviewed. Send it back as `expected_content_version`. Null in lists."
           },
           "references": {
             "items": {
@@ -125590,6 +125867,16 @@
           "status": {
             "$ref": "#/components/schemas/CapDeliveryChannelPublicPropertiesStatusEnum"
           },
+          "recipients": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapDeliveryRecipientsPublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attempts": {
             "type": "integer",
             "title": "Attempts",
@@ -125650,7 +125937,36 @@
           "status"
         ],
         "title": "CapDeliveryChannelPublic",
-        "description": "One delivery channel of one warning. Never carries a provider message,\na URL or a recipient: the last error is its class name only."
+        "description": "One delivery channel of one warning. Only a successful email job has\ncounts. If it queued mail and retention removed all rows, recipients is\nnull and the status stays succeeded. Errors show only the class name."
+      },
+      "CapDeliveryRecipientsPublic": {
+        "properties": {
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          },
+          "accepted": {
+            "type": "integer",
+            "title": "Accepted"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "waiting",
+          "accepted",
+          "failed",
+          "skipped"
+        ],
+        "title": "CapDeliveryRecipientsPublic",
+        "description": "Email counts. Accepted means the mail service accepted the email."
       },
       "CapDeliveryViewPublic": {
         "properties": {
@@ -125836,6 +126152,19 @@
             "type": "boolean",
             "title": "Confirm Imported",
             "default": false
+          },
+          "expected_content_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Content Version",
+            "description": "The `content_version` that was read with the warning. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared."
           }
         },
         "type": "object",
@@ -127633,6 +127962,19 @@
             ],
             "title": "Note"
           },
+          "expected_content_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Content Version",
+            "description": "The `content_version` that was read with the warning. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared."
+          },
           "confirm_imported": {
             "type": "boolean",
             "title": "Confirm Imported",
@@ -128589,6 +128931,25 @@
         "type": "object",
         "title": "CapWebhookUpdate",
         "description": "Disable a webhook with ``status: INACTIVE``. The signing secret is never changed here."
+      },
+      "CapWithdrawAction": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "CapWithdrawAction",
+        "description": "Cancel or expire. A published text cannot be edited, so no version is compared."
       },
       "Captions": {
         "properties": {
@@ -144068,6 +144429,13 @@
             "type": "array",
             "title": "Errors"
           },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
           "checked_at": {
             "type": "string",
             "format": "date-time",
@@ -144097,6 +144465,18 @@
                 "type": "null"
               }
             ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
           },
           "values": {
             "additionalProperties": {
@@ -152439,6 +152819,13 @@
             "type": "array",
             "title": "Errors"
           },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
           "checked_at": {
             "type": "string",
             "format": "date-time",
@@ -152470,6 +152857,18 @@
                 "type": "null"
               }
             ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
           },
           "values": {
             "$ref": "#/components/schemas/OutlookValuesDraft"
@@ -160234,6 +160633,44 @@
             ],
             "title": "Min Temperature C"
           },
+          "max_temperature_provisional": {
+            "type": "boolean",
+            "title": "Max Temperature Provisional",
+            "description": "`max_temperature_c` comes from an hour that is not accepted yet.",
+            "default": false
+          },
+          "min_temperature_provisional": {
+            "type": "boolean",
+            "title": "Min Temperature Provisional",
+            "description": "`min_temperature_c` comes from an hour that is not accepted yet.",
+            "default": false
+          },
+          "max_temperature_due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Temperature Due At",
+            "description": "When the day's first maximum is read, while `observed_at` is before it. `max_temperature_c` is null until then."
+          },
+          "min_temperature_due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Temperature Due At",
+            "description": "When the day's first minimum is read, while `observed_at` is before it. `min_temperature_c` is null until then."
+          },
           "cloud_base_min_m": {
             "anyOf": [
               {
@@ -160469,7 +160906,7 @@
           "attribution"
         ],
         "title": "PublicSatelliteImage",
-        "description": "One ingested GOES image, with only fields that are safe to publish."
+        "description": "One ingested public picture, with only fields that are safe to publish."
       },
       "PublicSatelliteLatest": {
         "properties": {
@@ -160486,7 +160923,7 @@
           "images"
         ],
         "title": "PublicSatelliteLatest",
-        "description": "The newest image per GOES product; empty when nothing has been ingested."
+        "description": "The newest picture per public product; empty when nothing has been ingested."
       },
       "PublicSiteAdmin": {
         "properties": {
@@ -160934,6 +161371,92 @@
         ],
         "title": "PublicWarningGroup"
       },
+      "PublicWarningLater": {
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "title": "Identifier"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "areas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Areas"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/CapSeverity"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CapStatus"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapProfileDraftRequestPropertiesLevelEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicWarningPropertiesColourAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "Name of its hazard group"
+          },
+          "starts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identifier",
+          "event",
+          "headline",
+          "areas",
+          "expires",
+          "severity",
+          "status",
+          "group",
+          "starts"
+        ],
+        "title": "PublicWarningLater"
+      },
       "PublicWarnings": {
         "properties": {
           "as_of": {
@@ -160952,6 +161475,15 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Activecount"
+          },
+          "later": {
+            "items": {
+              "$ref": "#/components/schemas/PublicWarningLater"
+            },
+            "type": "array",
+            "title": "Later",
+            "description": "Warnings with a part that starts later, the next one to start first; that of a warning in effect too. They are not in `activeCount`: show them only with their start.",
+            "default": []
           }
         },
         "type": "object",
@@ -161401,6 +161933,19 @@
             ],
             "title": "Reason",
             "description": "Required to reject or reopen; optional note when accepting."
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At",
+            "description": "`updated_at` of the record the reviewer opened. When sent and the record changed since, the decision is refused with 409."
           }
         },
         "type": "object",
@@ -166288,7 +166833,8 @@
           "snapshot": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Snapshot"
+            "title": "Snapshot",
+            "description": "The roster as this revision left it, with any rule warnings. The reason given for saving despite them is read in the department's override log."
           },
           "created_at": {
             "type": "string",
@@ -171748,6 +172294,19 @@
               }
             ],
             "title": "Last Name"
+          },
+          "expected_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version",
+            "description": "Optional: the version of the person's row the page showed (a known person only). When it has changed since, the answer is 409."
           }
         },
         "type": "object",
@@ -172109,6 +172668,19 @@
               }
             ],
             "title": "Mailbox Ready"
+          },
+          "expected_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version",
+            "description": "Optional: the version of the row the page showed. When the stored state has changed since, nothing is written and the answer is 409."
           }
         },
         "type": "object",
@@ -172429,6 +173001,18 @@
             "type": "string",
             "title": "Status"
           },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Opaque version of the stored state this row shows. Send it back as expected_version; a save made on an older state is refused with 409."
+          },
           "department_name": {
             "anyOf": [
               {
@@ -172662,6 +173246,18 @@
           "status": {
             "type": "string",
             "title": "Status"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Opaque version of the stored state this row shows. Send it back as expected_version; a save made on an older state is refused with 409."
           }
         },
         "type": "object",
@@ -176328,7 +176924,7 @@
               }
             ],
             "title": "Metar Text",
-            "description": "The METAR typed or copied by the observer; each element is compared with the observation (warnings only)."
+            "description": "The METAR typed or copied by the observer. An element that differs from the observation is a warning. A wind or temperature that is not possible, or a group before any trend or remark that no report can have, is an error."
           },
           "observer_initials": {
             "anyOf": [
@@ -176552,6 +177148,41 @@
         ],
         "title": "TableStateUpdate"
       },
+      "TafAccuracy": {
+        "properties": {
+          "element": {
+            "$ref": "#/components/schemas/AccuracyElement"
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "within_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within Rate"
+          },
+          "minimum_rate": {
+            "type": "number",
+            "title": "Minimum Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "hours",
+          "within_rate",
+          "minimum_rate"
+        ],
+        "title": "TafAccuracy",
+        "description": "One element against ICAO's operationally desirable accuracy."
+      },
       "TafAmend": {
         "properties": {
           "reason": {
@@ -176559,6 +177190,12 @@
             "maxLength": 300,
             "minLength": 1,
             "title": "Reason"
+          },
+          "amends_cancelled": {
+            "type": "boolean",
+            "title": "Amends Cancelled",
+            "description": "True to amend a TAF that was cancelled: the amendment then takes the place of the cancellation. Without it that is refused (409), because the TAF may have been cancelled after it was read.",
+            "default": false
           }
         },
         "type": "object",
@@ -176886,6 +177523,266 @@
           "forecast"
         ],
         "title": "TafCreate"
+      },
+      "TafDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "message_type": {
+            "$ref": "#/components/schemas/TafMessageType"
+          },
+          "aerodrome": {
+            "type": "string",
+            "title": "Aerodrome"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid To"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafForecast"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TafStatus"
+          },
+          "supersedes_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedes Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "findings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AviationIssue"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Findings",
+            "description": "What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
+          },
+          "report_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafReportCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force."
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the TAF stands at the time of this answer. `in_force`: the one in force at its aerodrome. `next`: issued, and in force when it begins. `replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, and it can be amended. Null: none of these (a draft, a checked or ended TAF, a superseded one, a cancellation)."
+          },
+          "drafted_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drafted By"
+          },
+          "checked_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "issued_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued By"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
+          },
+          "lead_time_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Time Minutes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "overtaken": {
+            "type": "boolean",
+            "title": "Overtaken",
+            "description": "A draft or checked amendment that can no longer be issued: the TAF it amends was replaced or cancelled, has ended, or a later one has begun. Its drafter can discard it, also after the check."
+          },
+          "changes_taken_in_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes Taken In At",
+            "description": "For an open amendment: BECMG and FM changes that were complete at this time went into its base forecast, and groups that an FM ended were left out, so the forecaster should check both. Null: neither happened, or the TAF is not an open amendment."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "message_type",
+          "aerodrome",
+          "valid_from",
+          "valid_to",
+          "forecast",
+          "status",
+          "supersedes_id",
+          "reason",
+          "delta",
+          "revision",
+          "text",
+          "findings",
+          "report_check",
+          "place",
+          "drafted_by",
+          "checked_by",
+          "checked_at",
+          "issued_by",
+          "issued_at",
+          "lead_time_minutes",
+          "created_at",
+          "overtaken",
+          "changes_taken_in_at"
+        ],
+        "title": "TafDetail"
+      },
+      "TafDifference": {
+        "properties": {
+          "element": {
+            "$ref": "#/components/schemas/TafDifferencePropertiesElementEnum"
+          },
+          "forecast": {
+            "type": "string",
+            "title": "Forecast"
+          },
+          "observed": {
+            "type": "string",
+            "title": "Observed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "forecast",
+          "observed"
+        ],
+        "title": "TafDifference",
+        "description": "One element that is off by a limit at which ICAO amends a TAF."
       },
       "TafEventScore": {
         "properties": {
@@ -177307,6 +178204,17 @@
         ],
         "title": "TafPhenomenon"
       },
+      "TafPlace": {
+        "type": "string",
+        "enum": [
+          "in_force",
+          "next",
+          "replaced",
+          "cancelled"
+        ],
+        "title": "TafPlace",
+        "description": "Where a TAF stands among the others of its aerodrome."
+      },
       "TafProbScore": {
         "properties": {
           "element": {
@@ -177520,7 +178428,30 @@
                 "type": "null"
               }
             ],
-            "title": "Findings"
+            "title": "Findings",
+            "description": "What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
+          },
+          "report_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafReportCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force."
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the TAF stands at the time of this answer. `in_force`: the one in force at its aerodrome. `next`: issued, and in force when it begins. `replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, and it can be amended. Null: none of these (a draft, a checked or ended TAF, a superseded one, a cancellation)."
           },
           "drafted_by": {
             "type": "string",
@@ -177607,6 +178538,8 @@
           "revision",
           "text",
           "findings",
+          "report_check",
+          "place",
           "drafted_by",
           "checked_by",
           "checked_at",
@@ -177616,6 +178549,57 @@
           "created_at"
         ],
         "title": "TafPublic"
+      },
+      "TafReportCheck": {
+        "properties": {
+          "report": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/TafDifference"
+            },
+            "type": "array",
+            "title": "Differences"
+          },
+          "not_compared": {
+            "items": {
+              "$ref": "#/components/schemas/TafDifferencePropertiesElementEnum"
+            },
+            "type": "array",
+            "title": "Not Compared",
+            "description": "Elements that the report or the TAF does not say enough about. The TAF agrees with the report only when this and `differences` are both empty."
+          }
+        },
+        "type": "object",
+        "required": [
+          "report",
+          "observed_at",
+          "differences",
+          "not_compared"
+        ],
+        "title": "TafReportCheck",
+        "description": "The TAF in force against the newest METAR or SPECI of the last 90 minutes."
       },
       "TafScore": {
         "properties": {
@@ -177649,6 +178633,9 @@
             },
             "type": "array",
             "title": "Weather"
+          },
+          "moderate_rain": {
+            "$ref": "#/components/schemas/TafEventScore"
           }
         },
         "type": "object",
@@ -177661,9 +178648,64 @@
           "wind",
           "light_wind",
           "gusts",
-          "weather"
+          "weather",
+          "moderate_rain"
         ],
         "title": "TafScore"
+      },
+      "TafSkill": {
+        "properties": {
+          "element": {
+            "$ref": "#/components/schemas/TafSkillPropertiesElementEnum"
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "taf_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taf Rate"
+          },
+          "persistence_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persistence Rate"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "hours",
+          "taf_rate",
+          "persistence_rate",
+          "skill"
+        ],
+        "title": "TafSkill",
+        "description": "Hours in the right category, against keeping the last report as the forecast."
       },
       "TafStartHour": {
         "type": "integer",
@@ -177859,6 +178901,20 @@
             "type": "array",
             "title": "Projections"
           },
+          "icao_accuracy": {
+            "items": {
+              "$ref": "#/components/schemas/TafAccuracy"
+            },
+            "type": "array",
+            "title": "Icao Accuracy"
+          },
+          "skill": {
+            "items": {
+              "$ref": "#/components/schemas/TafSkill"
+            },
+            "type": "array",
+            "title": "Skill"
+          },
           "tempo": {
             "items": {
               "$ref": "#/components/schemas/TafTempoScore"
@@ -177892,6 +178948,8 @@
           "coverage",
           "overall",
           "projections",
+          "icao_accuracy",
+          "skill",
           "tempo",
           "prob",
           "prob_weather"
@@ -190113,7 +191171,8 @@
           "cimss",
           "trackthetropics",
           "uwyo",
-          "gnca"
+          "gnca",
+          "ecmwf_charts"
         ]
       },
       "ScanJobCreatedPropertiesStateEnum": {
@@ -190254,6 +191313,24 @@
         "enum": [
           "cleaner",
           "public"
+        ]
+      },
+      "TafDifferencePropertiesElementEnum": {
+        "type": "string",
+        "enum": [
+          "wind",
+          "visibility",
+          "weather",
+          "cloud"
+        ]
+      },
+      "TafSkillPropertiesElementEnum": {
+        "type": "string",
+        "enum": [
+          "ceiling",
+          "visibility",
+          "flight_category",
+          "wind"
         ]
       },
       "ThreadDetailPropertiesKindEnum": {

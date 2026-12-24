@@ -17,27 +17,40 @@ import {
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { reportError } from "@/lib/report-error";
 import { AccountActivation } from "./account-activation";
 import { CmsAccessControl } from "./cms-access-control";
+import { OneChangeAtATime } from "./one-change";
 
-export function CreateAccountDialog({
-  onCreated,
-}: {
+interface CreateAccountDialogProps {
+  /** The words of the list button where the new account is, when it is not in the list on screen. */
+  listHint?: string;
   onCreated?: () => void;
-} = {}) {
-  const actor = useSessionUser();
-  return actor?.is_superuser ? <CreateAccount onCreated={onCreated} /> : null;
+  /** The size of the button that opens it, to fit the ones beside it. */
+  size?: "default" | "sm";
 }
-function CreateAccount({ onCreated }: { onCreated?: () => void }) {
+
+export function CreateAccountDialog(props: CreateAccountDialogProps) {
+  const actor = useSessionUser();
+  return actor?.is_superuser ? <CreateAccount {...props} /> : null;
+}
+function CreateAccount({
+  listHint,
+  onCreated,
+  size,
+}: CreateAccountDialogProps) {
   const [open, setOpen] = useState(false);
   const [user, setUser] = useState<UserPublic | null>(null);
   const [error, setError] = useState<string | null>(null);
   const create = useAuthCreateOnboardingAccount();
   const queries = useQueryClient();
+  // Each opening is its own and ends when the dialog closes: an answer that comes
+  // after that only refreshes the list, whether the dialog is open again or not.
+  const opening = useRef(0);
   async function submit(form: FormData) {
     setError(null);
+    const mine = opening.current;
     try {
       const created = await create.mutateAsync({
         body: {
@@ -47,19 +60,22 @@ function CreateAccount({ onCreated }: { onCreated?: () => void }) {
           username: String(form.get("username") ?? "").trim(),
         },
       });
-      setUser(created);
-      await queries.invalidateQueries({ queryKey: authGetUsersQueryKey({}) });
+      // Before the list is read again: until then the form could be sent a second time.
+      if (mine === opening.current) setUser(created);
       onCreated?.();
+      await queries.invalidateQueries({ queryKey: authGetUsersQueryKey({}) });
     } catch (caught) {
       reportError(caught, "account-create");
-      setError(
-        "Unable to create the account. Check whether the email or username is already in use. Use Manage roles & access for an existing account."
-      );
+      if (mine === opening.current)
+        setError(
+          "Unable to create the account. Check whether the email or username is already in use. Use Manage roles & access for an existing account."
+        );
     }
   }
   return (
     <Dialog
       onOpenChange={(value) => {
+        opening.current += 1;
         setOpen(value);
         if (!value) {
           setUser(null);
@@ -68,7 +84,9 @@ function CreateAccount({ onCreated }: { onCreated?: () => void }) {
       }}
       open={open}
     >
-      <DialogTrigger render={<Button type="button" variant="outline" />}>
+      <DialogTrigger
+        render={<Button size={size} type="button" variant="outline" />}
+      >
         New account without email
       </DialogTrigger>
       <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto">
@@ -84,7 +102,12 @@ function CreateAccount({ onCreated }: { onCreated?: () => void }) {
           </DialogDescription>
         </DialogHeader>
         {user ? (
-          <>
+          <OneChangeAtATime>
+            {listHint ? (
+              <p className="text-sm">
+                {user.first_name} is under “{listHint}”.
+              </p>
+            ) : null}
             <AccountActivation open={open} user={user} />
             <CmsAccessControl key={user.id} open={open} user={user} />
             <p className="text-muted-foreground text-sm">
@@ -92,7 +115,7 @@ function CreateAccount({ onCreated }: { onCreated?: () => void }) {
               access. Complete department and employment details there when
               staff workflows are needed.
             </p>
-          </>
+          </OneChangeAtATime>
         ) : (
           <form
             className="space-y-3"

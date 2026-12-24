@@ -6,26 +6,33 @@ filter, review of a day at once, the importer's ``--historical`` save, the one-o
 converter and the public status.
 """
 
+import argparse
+import asyncio
+import json
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
 import httpx
 import pytest
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from scripts import import_cl1_synop
 from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
-from src.eregister import cl1_import, historical, public
+from src.eregister import cl1_import, entries, historical, public
 from src.eregister.dependencies import get_session
 from src.eregister.models import ERegisterSend
+from src.eregister.schemas import RegisterObservationCorrection
 from src.main import app
 from tests import test_eregister_cl1_import as cl1_tests
 from tests import test_eregister_public as public_tests
 from tests import test_eregister_send as send_tests
+from tests import test_eregister_store_order as orders
 from tests.naive_time import naive_utc
 from tests.test_eregister_send import (
     FULL_ROW,
@@ -37,6 +44,7 @@ from tests.test_eregister_send import (
     save,
     set_state,
 )
+from tests.utils.lock_waits import wait_until_blocked
 
 send_client = send_tests.send_client
 incoming = send_tests.incoming
@@ -315,16 +323,23 @@ async def test_review_day_skips_records_changed_since_the_reviewer_loaded_them(
         cl1_tests.cells(c2=1, c3=10),
     )
     await as_staff(db_async, "eregister.days.review")
+    await register_exec(
+        "UPDATE register_observations SET updated_at ="
+        " date_trunc('second', updated_at) + interval '100 milliseconds'"
+    )
     loaded = await register_rows(
         "SELECT id, updated_at FROM register_observations ORDER BY observed_at"
     )
     seen = [
         {"id": str(r["id"]), "updated_at": r["updated_at"].isoformat()} for r in loaded
     ]
-    # One record is saved after the day was loaded; the reviewer never saw its new version.
+    # A page opened before the update sends whole seconds.
+    seen[1]["updated_at"] = loaded[1]["updated_at"].replace(microsecond=0).isoformat()
+    # One record is saved after the day was loaded, within the same second; the reviewer
+    # never saw its new version.
     await register_exec(
-        "UPDATE register_observations SET updated_at = updated_at + interval '5 minutes'"
-        " WHERE id = :id",
+        "UPDATE register_observations SET updated_at ="
+        " updated_at + interval '800 milliseconds' WHERE id = :id",
         id=str(loaded[0]["id"]),
     )
     response = await client.post(
@@ -421,6 +436,50 @@ async def test_importer_saves_historical_with_provenance_and_repeats_safely(
     assert set((await states()).values()) == {"historical"}
 
 
+async def test_a_refresh_names_the_values_it_removed(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    _, importer = send_client
+    first = await import_hours(
+        db_async, importer, cl1_tests.cells(c3=8, c36=30), cl1_tests.cells(c3=9)
+    )
+    assert first.cleared == []
+    again = await import_hours(
+        db_async, importer, cl1_tests.cells(c3=8, c36=0), cl1_tests.cells(c3=9)
+    )
+    assert again.updated == 2
+    assert again.cleared == ["2026-10-01 12:00 UTC (sheet row 2): s3_group_909"]
+
+
+async def test_a_run_that_stops_half_way_has_named_what_it_removed(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, importer = send_client
+    await import_hours(db_async, importer, cl1_tests.cells(c3=8, c36=30))
+    save_one = historical.entries.create
+
+    async def stops_at_nine(**call: Any) -> Any:
+        if call["data"].observed_at.hour == 13:
+            raise ConnectionError
+        return await save_one(**call)
+
+    monkeypatch.setattr(historical.entries, "create", stops_at_nine)
+    named: list[str] = []
+    async with register_session() as register:
+        with pytest.raises(ConnectionError):
+            await historical.save_hours(
+                register=register,
+                app_session=db_async,
+                actor=importer,
+                ready=ready_hours(cl1_tests.cells(c3=8, c36=0), cl1_tests.cells(c3=9)),
+                state="historical",
+                removed=named.append,
+            )
+    assert named == ["2026-10-01 12:00 UTC (sheet row 2): s3_group_909"]
+
+
 async def test_historical_run_turns_the_importers_draft_into_historical(
     send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
 ) -> None:
@@ -430,6 +489,269 @@ async def test_historical_run_turns_the_importers_draft_into_historical(
     outcome = await import_hours(db_async, importer, cl1_tests.cells(c3=8))
     assert outcome.updated == 1
     assert set((await states()).values()) == {"historical"}
+
+
+async def test_the_summary_names_blocked_hours_that_an_earlier_import_still_holds(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A value that the first run rounded stays, because the second run saves nothing."""
+    _, importer = send_client
+    await import_hours(
+        db_async,
+        importer,
+        cl1_tests.cells(c3=8, c36=30),
+        cl1_tests.cells(c3=9),
+        cl1_tests.cells(c3=11),
+        cl1_tests.cells(c3=13),
+        state="draft",
+    )
+    second = cl1_tests.check(
+        [
+            cl1_tests.cells(c3=8, c36="nan"),  # held by the first run
+            cl1_tests.cells(c3=9),  # refreshed
+            cl1_tests.cells(c3=10, c7="10.4"),  # never saved
+            cl1_tests.cells(c3="11.4"),  # the first run took it for 11
+            cl1_tests.cells(c3=13, c12=0, c13=""),  # now an hour nobody observed
+        ]
+    )
+    monkeypatch.setattr(
+        import_cl1_synop.database, "create_session", lambda: register_session()
+    )
+    await import_cl1_synop.show_still_imported(second)
+    shown = capsys.readouterr().out
+    assert "still in the register from an earlier import: 3." in shown
+    assert "2026-10-01 12:00 UTC (sheet row 2, blocked): draft" in shown
+    assert "2026-10-01 15:00 UTC (sheet row 5, unreadable time): draft" in shown
+    assert "2026-10-01 17:00 UTC (sheet row 6, not observed): draft" in shown
+    assert "13:00" not in shown
+    assert "14:00" not in shown
+    # The second run is saved for real: the group that the first run stored is still there.
+    async with register_session() as register:
+        again = await historical.save_hours(
+            register=register,
+            app_session=db_async,
+            actor=importer,
+            ready=[item for r in second if (item := r.saveable()) is not None],
+            state="draft",
+        )
+    assert (again.created, again.updated) == (0, 1)
+    held = await register_rows(
+        "SELECT body->>'s3_group_909' AS spsp FROM register_observations"
+        " WHERE observed_at = '2026-10-01T12:00:00Z'"
+    )
+    assert [r["spsp"] for r in held] == ["90930"]
+    await register_exec("UPDATE register_observations SET state = 'rejected'")
+    await import_cl1_synop.show_still_imported(second)
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("changes", [{"c3": "x"}, {"c2": "x"}, {"c2": 2}])
+async def test_an_earlier_hour_whose_row_has_no_right_date_any_more_is_named(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    changes: dict[str, object],
+) -> None:
+    """Nothing links that row to its hour, so the hours without a row are looked up."""
+    _, importer = send_client
+    eight, nine = cl1_tests.cells(c3=8), cl1_tests.cells(c3=9)
+    await import_hours(db_async, importer, eight, nine, state="draft")
+    monkeypatch.setattr(
+        import_cl1_synop.database, "create_session", lambda: register_session()
+    )
+    wrong = cl1_tests.cells(**{"c3": 8, **changes})
+    await import_cl1_synop.show_still_imported(cl1_tests.check([wrong, nine]))
+    shown = capsys.readouterr().out
+    assert "still in the register from an earlier import: 1." in shown
+    assert "2026-10-01 12:00 UTC (no sheet row has this hour): draft" in shown
+
+
+async def test_an_imported_hour_that_waits_for_its_correction_is_still_named(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    """The public pages show the imported value until the correction is approved."""
+    client, importer = send_client
+    await import_hours(db_async, importer, cl1_tests.cells(c3=8), state="draft")
+    hour = datetime(2026, 10, 1, 12, tzinfo=UTC)
+    [original] = await register_rows("SELECT id, body FROM register_observations")
+    body = {**original["body"], "air_temp": "290"}
+    corrected = await client.post(
+        qc_url(str(original["id"]), "correct"), json={"body": body, "reason": "typo"}
+    )
+    assert corrected.status_code == 201, corrected.text
+    async with register_session() as register:
+        assert await historical.still_imported(register, [hour]) == {
+            hour: historical.WAITS_FOR_CORRECTION
+        }
+    # A correction is a person's work, also when its notes still hold the mark.
+    await register_exec(
+        "UPDATE register_observations SET body = jsonb_set(body, '{notes}', :notes)"
+        " WHERE supersedes_id IS NOT NULL",
+        notes=json.dumps(original["body"]["notes"]),
+    )
+    async with register_session() as register:
+        assert await historical.still_imported(register, [hour]) == {
+            hour: historical.WAITS_FOR_CORRECTION
+        }
+    await set_state(corrected.json()["id"], "accepted")
+    async with register_session() as register:
+        assert await historical.still_imported(register, [hour]) == {}
+
+
+async def test_an_older_draft_with_its_notes_inside_the_workbook_is_named_too(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    """The public pages count such a row as imported, so the list of held hours does."""
+    _, importer = send_client
+    await import_hours(db_async, importer, cl1_tests.cells(c3=8), state="draft")
+    await register_exec(
+        "UPDATE register_observations SET body = jsonb_build_object('workbook', body)"
+    )
+    hour = datetime(2026, 10, 1, 12, tzinfo=UTC)
+    async with register_session() as register:
+        assert await historical.still_imported(register, [hour]) == {hour: "draft"}
+    # A person's notes in the same place are no import mark.
+    await register_exec(
+        "UPDATE register_observations"
+        " SET body = jsonb_set(body, '{workbook,notes}', '\"Keyed by hand\"')"
+    )
+    async with register_session() as register:
+        assert await historical.still_imported(register, [hour]) == {}
+
+
+async def test_an_hour_that_is_not_saved_is_let_go(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    """The run holds the hour while it works on it, and no longer."""
+    _, importer = send_client
+    await import_hours(db_async, importer, cl1_tests.cells(c3=8), state="draft")
+    await register_exec("UPDATE register_observations SET review_outcome = 'reviewed'")
+    [(at, workbook, number)] = ready_hours(cl1_tests.cells(c3=9))
+    wrong_day = workbook.model_copy(update={"day": "02"})
+    for ready, listed in (
+        (ready_hours(cl1_tests.cells(c3=8)), "skipped"),
+        ([(at, wrong_day, number)], "failed"),
+        ([(at.replace(year=1970), workbook, number)], "failed"),
+    ):
+        async with register_session() as register:
+            outcome = await historical.save_hours(
+                register=register,
+                app_session=db_async,
+                actor=importer,
+                ready=ready,
+                state="draft",
+            )
+            assert len(getattr(outcome, listed)) == 1, outcome
+            assert not register.in_transaction()
+
+
+async def test_a_run_never_writes_over_a_correction_saved_at_that_moment(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Also not when the same account made the import and the correction."""
+    _, importer = send_client
+    await import_hours(db_async, importer, cl1_tests.cells(c3=8), state="draft")
+    [original] = await register_rows("SELECT id, body FROM register_observations")
+    correction = RegisterObservationCorrection(
+        body={**original["body"], "air_temp": "290", "notes": "Keyed by hand"},
+        reason="typo",
+    )
+    reached, proceed = asyncio.Event(), asyncio.Event()
+    async with orders._register() as register:
+        commit = register.commit
+
+        async def held() -> None:
+            reached.set()
+            await proceed.wait()
+            await commit()
+
+        monkeypatch.setattr(register, "commit", held)
+        correcting = asyncio.create_task(
+            entries.correct(
+                register=register,
+                observation_id=original["id"],
+                data=correction,
+                user=importer,
+            )
+        )
+        await asyncio.wait_for(reached.wait(), 10)
+        importing = asyncio.create_task(
+            import_hours(db_async, importer, cl1_tests.cells(c3=8), state="draft")
+        )
+        await wait_until_blocked(session_factory=orders._register)
+        proceed.set()
+        _, outcome = await asyncio.wait_for(asyncio.gather(correcting, importing), 20)
+    assert (outcome.updated, outcome.created, len(outcome.skipped)) == (0, 0, 1)
+    [kept] = await register_rows(
+        "SELECT body->>'air_temp' AS air FROM register_observations"
+        " WHERE state <> 'superseded'"
+    )
+    assert kept["air"] == "290"
+
+
+@pytest.mark.parametrize("state", ["draft", "historical"])
+async def test_a_later_run_never_writes_over_a_persons_correction(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    state: Literal["draft", "historical"],
+) -> None:
+    """A correction is a person's work, also when its notes still hold the import's mark."""
+    client, importer = send_client
+    await import_hours(db_async, importer, cl1_tests.cells(c3=8), state=state)
+    [original] = await register_rows("SELECT id, body FROM register_observations")
+    corrected = await client.post(
+        qc_url(str(original["id"]), "correct"),
+        json={"body": {**original["body"], "air_temp": "290"}, "reason": "typo"},
+    )
+    assert corrected.status_code == 201, corrected.text
+    # The screens rewrite the mark; a correction saved without that still has it.
+    await register_exec(
+        "UPDATE register_observations SET body = jsonb_set(body, '{notes}', :notes)"
+        " WHERE supersedes_id IS NOT NULL",
+        notes=json.dumps(original["body"]["notes"]),
+    )
+
+    again = await import_hours(db_async, importer, cl1_tests.cells(c3=8), state=state)
+
+    assert (again.created, again.updated, len(again.skipped)) == (0, 0, 1)
+    assert "a correction" in again.skipped[0]
+    [kept] = await register_rows(
+        "SELECT body->>'air_temp' AS air FROM register_observations"
+        " WHERE state <> 'superseded'"
+    )
+    assert kept["air"] == "290"
+
+
+async def test_the_report_is_written_when_the_register_does_not_answer(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A preview worked without the register before, and still does."""
+    nobody = create_async_engine("postgresql+asyncpg://x:x@127.0.0.1:1/none")
+    monkeypatch.setattr(
+        import_cl1_synop.database, "create_session", lambda: AsyncSession(nobody)
+    )
+    report = tmp_path / "report.csv"
+    args = argparse.Namespace(
+        utc_offset_hours=4, historical=False, report=str(report), apply=False
+    )
+    rows = [(2, cl1_tests.cells(c7="10.4"))]
+    await import_cl1_synop.run(args, rows)
+    shown = capsys.readouterr().out
+    assert "The register did not answer" in shown
+    assert "not known" in shown
+    assert "unreadable_cell" in report.read_text(encoding="utf-8")
+    # Without a register at all the same is said.
+    monkeypatch.setattr(import_cl1_synop.database, "create_session", lambda: None)
+    await import_cl1_synop.run(args, rows)
+    assert "not known" in capsys.readouterr().out
 
 
 async def test_importer_leaves_an_observers_keyed_hour_alone(

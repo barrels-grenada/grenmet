@@ -141,6 +141,32 @@ describe("desk post sharing and placement (owner, 1 Nov 2026)", () => {
     ).toBe("/api/media/file/cover.jpg");
   });
 
+  it("keeps the plain text and adds the formatted text beside it", () => {
+    const body = {
+      root: {
+        children: [
+          {
+            children: [{ format: 1, text: "Rain", type: "text" }],
+            type: "paragraph",
+          },
+        ],
+      },
+    };
+    const article = toArticle("desk-updates", {
+      id: 1,
+      slug: "updates/2026/11/a",
+      title: "A",
+      summary: "s",
+      body,
+      updatedAt: "2026-11-01T12:00:00Z",
+      relatedLinks: [],
+      kind: "announcement",
+      format: "standard",
+    });
+    expect(article.body).toBe("Rain");
+    expect(article.bodyMarkdown).toBe("**Rain**");
+  });
+
   it("exposes pinned only as true; other posts are not pinned", () => {
     const base = {
       id: 1,

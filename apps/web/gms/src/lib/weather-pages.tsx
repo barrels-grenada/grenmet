@@ -4,6 +4,7 @@ import type {
 } from "@barrelsgd/api-client";
 import type { ReactNode } from "react";
 import { Measure } from "@/components/measure";
+import { relativeDay } from "@/lib/clock";
 import { currentConditions, localTime } from "@/lib/current-conditions";
 import type { Condition, ForecastDayData } from "@/lib/forecast-data";
 import { UNAVAILABLE_SOURCE } from "@/lib/forecast-selection";
@@ -24,8 +25,6 @@ const GRENADA_WALL_CLOCK = new Intl.DateTimeFormat("sv-SE", {
 
 /** Placeholder for a value the source did not supply. */
 export const NOT_SUPPLIED = "Not supplied";
-
-const DAY_NAMES = ["Today", "Tomorrow"];
 
 const WIND_SPEED_TILE = /^wind speed|^wind$/iu;
 const WIND_DIRECTION_TILE = /^wind direction/iu;
@@ -68,9 +67,10 @@ function windOf(day: ForecastDayData): ReactNode {
   return [direction, speed?.value].filter(Boolean).join(" ") || NOT_SUPPLIED;
 }
 
-function dayLabel(date: string, index: number) {
+/** "Today", "Tomorrow", else the weekday and date: also for yesterday. */
+function dayLabel(date: string, now: Date) {
   return (
-    DAY_NAMES[index] ??
+    relativeDay(date, now) ??
     new Intl.DateTimeFormat("en-GB", {
       timeZone: "UTC",
       weekday: "short",
@@ -96,10 +96,11 @@ export const FORECAST_TABLE_DAYS = 5;
  */
 export function forecastRows(
   days: readonly ForecastDayData[],
-  count: number = FORECAST_TABLE_DAYS
+  count: number = FORECAST_TABLE_DAYS,
+  now: Date = new Date()
 ): ReactNode[][] {
-  return days.slice(0, count).map((day, index) => {
-    const label = dayLabel(day.date, index);
+  return days.slice(0, count).map((day) => {
+    const label = dayLabel(day.date, now);
     if (!isIssued(day))
       return [label, "No published forecast yet", "—", "—", "—", "—"];
     return [
@@ -266,9 +267,13 @@ const PARAGRAPH_BREAK = /\r?\n\s*\r?\n/u;
  * GMS alerts and CAP warnings in force when the forecast was issued (the
  * `advisories` snapshot FastAPI copies into each forecast). Forecasters no
  * longer type impacts; alerts and CAP are the source. `null` when the
- * forecast predates the snapshot or it cannot be read.
+ * forecast predates the snapshot or it cannot be read. `levels` adds the colour
+ * in words, for a page that shows these lines without the alerts beside them.
  */
-export function importedWatch(raw: string | undefined): string[] | null {
+export function importedWatch(
+  raw: string | undefined,
+  { levels = false } = {}
+): string[] | null {
   if (!raw?.trim()) return null;
   let parsed: unknown;
   try {
@@ -286,22 +291,46 @@ export function importedWatch(raw: string | undefined): string[] | null {
     !!parsed &&
     typeof parsed === "object" &&
     (parsed as { complete?: unknown }).complete !== false;
-  const entries = items.flatMap(watchEntry);
+  const entries = items.flatMap((item) => watchEntry(item, levels));
   // An All clear is information, not an alert in force (owner decision, 30 Oct
   // 2026): it follows the alerts as "All clear: <title>", as on the alerts page.
   const listed = [
     ...entries.filter((entry) => !entry.allClear),
     ...entries.filter((entry) => entry.allClear),
   ].map((entry) => entry.line);
-  // A source that could not be read is not "nothing in force": say so.
-  return complete ? listed : [...listed, ALERTS_UNCONFIRMED];
+  // A source or an item that could not be read is not "nothing in force": say so.
+  return complete && entries.length >= items.length
+    ? listed
+    : [...listed, ALERTS_UNCONFIRMED];
 }
 
 const text = (value: unknown) =>
   typeof value === "string" ? value.trim() : "";
 
+/**
+ * What was in force when this forecast was issued, for the forecast's own page: the
+ * snapshot with its levels, else the words that an older issue had typed. When neither
+ * can be read it says so: an empty list would read as "nothing was in force".
+ */
+export function watchWhenIssued(values: Record<string, string>): string[] {
+  const lines = importedWatch(values.advisories, { levels: true });
+  if (lines) return [...new Set(lines)];
+  const typed = typedWatch(values);
+  return typed.length > 0 ? typed : [ALERTS_UNCONFIRMED];
+}
+
+function typedWatch(values: Record<string, string>): string[] {
+  const lines = LEGACY_WATCH_KEYS.map((key) => values[key]?.trim());
+  return [...new Set(lines.filter((line): line is string => Boolean(line)))];
+}
+
+const LEVELS = new Set(["green", "yellow", "orange", "red"]);
+
 /** One snapshot item as a "What to watch" line, or nothing when it has no words. */
-function watchEntry(item: unknown): { allClear: boolean; line: string }[] {
+function watchEntry(
+  item: unknown,
+  levels: boolean
+): { allClear: boolean; line: string }[] {
   if (!item || typeof item !== "object") return [];
   const { colour, impacts, noticeType, title } = item as Record<
     string,
@@ -316,7 +345,12 @@ function watchEntry(item: unknown): { allClear: boolean; line: string }[] {
     return [{ allClear: true, line: `All clear: ${name}` }];
   }
   if (!name) return detail ? [{ allClear: false, line: detail }] : [];
-  return [{ allClear: false, line: detail ? `${name}: ${detail}` : name }];
+  const level = text(colour).toLowerCase();
+  const heading =
+    levels && LEVELS.has(level) ? `${name} (${level} level)` : name;
+  return [
+    { allClear: false, line: detail ? `${heading}: ${detail}` : heading },
+  ];
 }
 
 function paragraphsOf(text: string | undefined) {
@@ -339,11 +373,7 @@ export function latestSynopsis(
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0];
   if (!latest) return null;
   const v = latest.values;
-  const watch =
-    importedWatch(v.advisories) ??
-    LEGACY_WATCH_KEYS.map((key) => v[key]?.trim()).filter(
-      (text): text is string => Boolean(text)
-    );
+  const watch = importedWatch(v.advisories) ?? typedWatch(v);
   return {
     id: latest.id,
     // Products store issuedAt as Grenada wall-clock; publishedAt is UTC, so

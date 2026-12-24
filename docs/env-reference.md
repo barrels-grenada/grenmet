@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-391 variables.
+392 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -142,7 +142,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `EMAIL_RENDER_URL` | api: email_config | no | no | unset |
 | `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | api: email_config | no | no | `48` |
 | `EMAIL_TEST_USER` | api: email_config | no | no | `"test@example.com"` |
-| `ENVIRONMENT` | api: auth, janitorial/migrations/env, settings, transport/migrations/env, wxproducts/migrations/env, wxwatch/migrations/env | no | no | api auth, api settings: `"local"`; api janitorial/migrations/env, api transport/migrations/env, api wxproducts/migrations/env, api wxwatch/migrations/env: unset |
+| `ENVIRONMENT` | api: auth, janitorial/migrations/env, operations/histories, settings, transport/migrations/env, wxproducts/migrations/env, wxwatch/migrations/env | no | no | api auth, api settings: `"local"`; api janitorial/migrations/env, api operations/histories, api transport/migrations/env, api wxproducts/migrations/env, api wxwatch/migrations/env: unset |
 | `ENVIRONMENT_FORECAST_HOURS` | api: environmental | no | no | `120` |
 | `ENVIRONMENT_REQUEST_TIMEOUT_SECONDS` | api: environmental | no | no | `600` |
 | `ENVIRONMENT_STALE_AFTER_HOURS` | api: environmental | no | no | `12` |
@@ -183,7 +183,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `GMS_APP_URL` | web: auth | no | no | unset |
 | `GMS_DATA_REQUEST_RECIPIENT` | api: contact_forms | no | no | unset |
 | `GMS_PREVIEW_URL` | web: cms | no | no | unset |
-| `GMS_SITE_URL` | web: cap, cms | no | no | web cap: `"https://weather.barrels.gd"`; web cms: unset |
+| `GMS_SITE_URL` | web: cap, cms, ops | no | no | web cap: `"https://weather.barrels.gd"`; web cms: unset; web ops: `PUBLIC_SITE` |
 | `GOOGLE_CLIENT_ID` | api: auth | no | no | `""` |
 | `GOOGLE_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
 | `GOOGLE_REDIRECT_URI` | api: auth | no | no | `""` |
@@ -312,6 +312,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `PUBLIC_CLIENT_EMAIL_CODE_ENABLED` | api: auth | no | no | `true` |
 | `REDIS_URL` | api: redis_config | no | no | unset |
 | `RESEND_API_KEY` | api: email_config; web: cms, gaa-admin | yes | always (web: gaa-admin); deploy (render-env.py) | hidden (secret) |
+| `RESEND_SENDS_PER_SECOND` | api: email_config | no | no | `5` |
 | `RESEND_WEBHOOK_SECRET` | api: email_config | yes | no | hidden (secret) |
 | `REWARDS_GIFTING_ENABLED` | api: rewards | no | no | `false` |
 | `REWARDS_GIFT_DAILY_CAP_PER_SENDER` | api: rewards | no | no | `3` |

@@ -8,8 +8,8 @@ allowed-tools: Bash(git *), Bash(pnpm *), Bash(gh *), Bash(node scripts/agents/*
 
 One pass: intake → claim → route → build → commit → merge → notify. The rules
 are in `docs/agents/routines.md` (Shared rules for every routine) and
-`docs/agents/factory.md` (Intake); read both first. This skill only fixes the
-order. It never merges into `staging` or `main`, never spends money and never
+`docs/agents/factory.md` (Intake); read both first. It never merges into
+`staging` or `main`, never spends money and never
 deletes anything.
 
 ## 1. Intake
@@ -41,8 +41,8 @@ It puts an `incident` first, then the current sprint milestone, then the rest;
 inside each group failures (staging smoke, red CI on `dev`, Sentry errors,
 security fixes), then friction, then the backlog in the order of
 `docs/exec-plans/backlog-queue.md` (owner, 29 Nov 2026). It prints a `reason`
-for each pick: copy them into the run record, because an issue outside the
-sprint needs its reason there. Sentry errors and red CI have no label of their
+for each pick: copy them into the run record. Sentry errors
+and red CI have no label of their
 own: they come to the picker as `incident`, `staging-smoke` or `bug` issues.
 Take **at most 2**. Done when the list is written down with the reason each issue was kept or
 skipped. If it is empty, report "nothing ready" and stop.
@@ -67,7 +67,8 @@ comment (written to a file, posted with `--body-file`):
 gh api repos/barrels-grenada/grenmet/issues/<n> --jq '.title + "\n" + .body' | sha256sum
 ```
 
-Recompute it before opening the PR and again before merging. If it changed,
+The role that opens the PR recomputes it right before: put the hash and this
+command in its brief. Recompute it again before merging. If it changed,
 stop: relabel the issue `ready-for-human`, say why, release the claim.
 
 ## 3. Build

@@ -2,23 +2,34 @@
 import type {
   GradeSetup,
   PolicyPublic,
+  ResponseError,
   StaffSetup,
 } from "@barrelsgd/api-client";
+import { authGetOnboardingStatusQueryKey } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { OrganisationChart } from "@/components/hr/setup/organisation-chart";
 import { AccountActivation } from "@/components/users/account-activation";
 import { CreateAccountDialog } from "@/components/users/create-account-dialog";
+import { RetryNotice } from "@/components/users/pages-notice";
 import {
   isStepUpRequired,
   STEP_UP_AGAIN_MESSAGE,
 } from "@/components/users/superuser-action-error";
+import {
+  ONLY_ON_SCREEN,
+  onceMoreUnlessRefused,
+  refusalOf,
+} from "@/components/users/use-all-pages";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
+import { invalidateKeys } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
-import { AddStaffForm } from "./add-staff-form";
+import { AddStaffForm, isConflict } from "./add-staff-form";
 import { CatalogueSetup } from "./catalogue-setup";
 import { CreateGrade } from "./create-grade";
 import {
@@ -36,25 +47,64 @@ function StaffEditor({
   staff,
   grades,
   colleagues,
-  onAdded,
   onSaved,
   organisationId,
+  outOfDate,
+  readAt,
 }: {
   staff: StaffSetup;
-  onAdded: (message: string) => void;
   organisationId?: string;
   grades: GradeSetup[];
   colleagues: StaffSetup[];
-  onSaved: () => void;
+  /** Reads the page again. True when that worked. */
+  onSaved: () => Promise<boolean>;
+  /** The last read failed, so a field can show something older than what is stored. */
+  outOfDate: boolean;
+  /** When the page was read last. A read that fails does not change it. */
+  readAt: number;
 }) {
   const fieldId = useId();
+  // After a save the form starts anew with the read that follows. When that read fails, it
+  // keeps what was typed, because that is what is stored now.
+  const [revision, setRevision] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmOffboard, setConfirmOffboard] = useState(false);
-  const [selectedDepartment, setSelectedDepartment] = useState(
-    staff.department_id
-  );
+  // The grade that is stored now, for both forms and for the words about a move. A save and an
+  // approval are stored also when the page cannot be read after them, so they count until the
+  // next good read.
+  const [stored, setStored] = useState<{
+    department: string;
+    grade: string;
+    readAt: number;
+  } | null>(null);
+  const now =
+    stored?.readAt === readAt
+      ? stored
+      : { department: staff.department_id, grade: staff.grade_id };
+  // Looked at when an answer arrives: a read can end while a save is under way.
+  const lastRead = useRef(readAt);
+  useEffect(() => {
+    lastRead.current = readAt;
+  }, [readAt]);
+  const remember = (department: string, grade: string) =>
+    setStored({ department, grade, readAt: lastRead.current });
+  // A grade chosen here decides who can be the supervisor, until another grade is stored.
+  const [chosen, setChosen] = useState<{
+    department: string;
+    over: string;
+  } | null>(null);
+  const selectedDepartment =
+    chosen?.over === now.grade ? chosen.department : now.department;
+  const queryClient = useQueryClient();
+  // The activation panel has a status of its own, so the person's status is read again too.
+  const readPerson = () => {
+    void invalidateKeys(queryClient, [
+      authGetOnboardingStatusQueryKey({ path: { user_id: staff.user_id } }),
+    ]);
+    return onSaved();
+  };
   return (
     <details
       className="border-border rounded-lg border p-4"
@@ -76,7 +126,7 @@ function StaffEditor({
         open={expanded}
         user={{ id: staff.user_id, email: staff.email }}
       />
-      <Button onClick={onSaved} type="button" variant="outline">
+      <Button onClick={() => void readPerson()} type="button" variant="outline">
         Refresh onboarding status
       </Button>
       {staff.registration_pending && (
@@ -93,21 +143,39 @@ function StaffEditor({
             </p>
           )}
           <AddStaffForm
-            defaultGradeId={staff.grade_id}
+            checkIn="HR Setup"
+            defaultGradeId={now.grade}
             email={staff.email}
             expectedUserId={staff.user_id}
+            expectedVersion={staff.version}
             grades={grades}
+            key={now.grade}
             onDone={(result) => {
-              onAdded(result.message);
-              onSaved();
+              toast.success(`${staff.name}: ${result.message}`);
+              remember(result.department_id, result.grade_id);
+              void readPerson();
+            }}
+            onNotKnown={(text) => {
+              toast.error(text);
+              void readPerson();
+            }}
+            onStale={(text) => {
+              toast.error(text);
+              void readPerson();
             }}
             organisationId={organisationId}
             submitLabel="Approve staff access"
+            waits={outOfDate ? APPROVAL_WAITS : undefined}
           />
         </div>
       )}
+      {/* React gives a field its first value only. The stored value is therefore the key of its
+          field: when an approval or a colleague changes it, that field starts anew, and what is
+          typed in the others stays. An old grade on the screen would undo the move. The form for
+          approval above has the grade that is stored now as its key for the same reason. */}
       <form
         className="grid gap-4 md:grid-cols-2"
+        key={revision}
         onSubmit={async (event) => {
           event.preventDefault();
           setBusy(true);
@@ -119,6 +187,9 @@ function StaffEditor({
             setBusy(false);
             return;
           }
+          // The API ends the other roles of someone moved to another department.
+          const moved =
+            Boolean(now.department) && now.department !== grade.department_id;
           try {
             await saveStaff(staff.user_id, {
               organisation_id: organisationId,
@@ -139,11 +210,23 @@ function StaffEditor({
                 String(form.get("service_details_source") || "").trim() || null,
               supervisor_id: String(form.get("supervisor_id") || "") || null,
               mailbox_ready: form.get("mailbox_ready") === "on",
+              expected_version: staff.version,
             });
-            setMessage("Saved. Role assignments are unchanged.");
-            onSaved();
+            toast.success(
+              moved
+                ? `${staff.name}: saved. The department was changed. Roles in this organisation end with a move, except ordinary staff access.`
+                : `${staff.name}: saved.`
+            );
+            remember(grade.department_id, grade.id);
+            if (await onSaved()) {
+              setChosen(null);
+              setRevision((current) => current + 1);
+            }
           } catch (error) {
             setMessage(hrApiErrorMessage(error));
+            // Somebody changed the person after this page was read: read it again.
+            // What is typed stays, because each field has its stored value as its key.
+            if (isConflict(error)) void readPerson();
           } finally {
             setBusy(false);
           }
@@ -153,14 +236,17 @@ function StaffEditor({
           Grade
           <select
             className="border-border bg-background block w-full rounded border p-2"
-            defaultValue={staff.grade_id}
+            defaultValue={now.grade}
             id={`${fieldId}-grade_id`}
+            key={now.grade}
             name="grade_id"
             onChange={(event) =>
-              setSelectedDepartment(
-                grades.find((grade) => grade.id === event.target.value)
-                  ?.department_id ?? ""
-              )
+              setChosen({
+                department:
+                  grades.find((grade) => grade.id === event.target.value)
+                    ?.department_id ?? "",
+                over: now.grade,
+              })
             }
           >
             <option value="">Choose a grade</option>
@@ -178,6 +264,7 @@ function StaffEditor({
           <Input
             defaultValue={staff.employee_number ?? ""}
             id={`${fieldId}-employee_number`}
+            key={staff.employee_number ?? ""}
             name="employee_number"
           />
         </label>
@@ -187,6 +274,7 @@ function StaffEditor({
             className="border-border bg-background block w-full rounded border p-2"
             defaultValue={staff.employment_type ?? ""}
             id={`${fieldId}-employment_type`}
+            key={staff.employment_type ?? ""}
             name="employment_type"
           >
             <option value="">Not yet verified</option>
@@ -201,6 +289,7 @@ function StaffEditor({
             className="border-border bg-background block w-full rounded border p-2"
             defaultValue={staff.supervisor_id ?? ""}
             id={`${fieldId}-supervisor_id`}
+            key={staff.supervisor_id ?? ""}
             name="supervisor_id"
           >
             <option value="">Not assigned</option>
@@ -225,6 +314,7 @@ function StaffEditor({
           <Input
             defaultValue={staff.start_date ?? ""}
             id={`${fieldId}-start_date`}
+            key={staff.start_date ?? ""}
             name="start_date"
             type="date"
           />
@@ -234,6 +324,7 @@ function StaffEditor({
           <Input
             defaultValue={staff.continuous_service_date ?? ""}
             id={`${fieldId}-continuous_service_date`}
+            key={staff.continuous_service_date ?? ""}
             name="continuous_service_date"
             type="date"
           />
@@ -243,6 +334,7 @@ function StaffEditor({
           <Input
             defaultValue={staff.probation_end_date ?? ""}
             id={`${fieldId}-probation_end_date`}
+            key={staff.probation_end_date ?? ""}
             name="probation_end_date"
             type="date"
           />
@@ -252,6 +344,7 @@ function StaffEditor({
           <Input
             defaultValue={staff.probation_completed_date ?? ""}
             id={`${fieldId}-probation_completed_date`}
+            key={staff.probation_completed_date ?? ""}
             name="probation_completed_date"
             type="date"
           />
@@ -261,6 +354,7 @@ function StaffEditor({
           <Input
             defaultValue={staff.service_details_source ?? ""}
             id={`${fieldId}-service_details_source`}
+            key={staff.service_details_source ?? ""}
             maxLength={500}
             name="service_details_source"
           />
@@ -277,6 +371,7 @@ function StaffEditor({
           <input
             defaultChecked={staff.mailbox_ready}
             id={`${fieldId}-mailbox_ready`}
+            key={String(staff.mailbox_ready)}
             name="mailbox_ready"
             type="checkbox"
           />
@@ -288,9 +383,15 @@ function StaffEditor({
           you have verified. HR requests require an employee number, employment
           type, and start date. Blank personnel fields preserve existing values.
         </p>
+        {outOfDate && (
+          <p className="text-sm md:col-span-2" role="note">
+            {SAVE_WAITS}
+          </p>
+        )}
         <Button
           disabled={
             busy ||
+            outOfDate ||
             staff.status === "inactive" ||
             !grades.some((grade) => grade.is_active)
           }
@@ -324,8 +425,10 @@ function StaffEditor({
           setBusy(true);
           try {
             const result = await offboardStaff(staff.user_id);
-            setMessage(result.message ?? "Staff access ended");
-            onSaved();
+            toast.success(
+              `${staff.name}: ${result.message ?? "Staff access ended"}`
+            );
+            void readPerson();
           } catch (error) {
             setMessage(hrApiErrorMessage(error));
           } finally {
@@ -350,6 +453,7 @@ function BalanceEditor({ userId }: { userId: string }) {
       onSubmit={async (event) => {
         event.preventDefault();
         setBusy(true);
+        setMessage("");
         const form = new FormData(event.currentTarget);
         try {
           const result = await recordBalance(userId, {
@@ -439,18 +543,20 @@ function GradeEditor({
       onSubmit={async (event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
+        setMessage("");
         try {
-          await saveGrade(grade.id, {
+          const saved = await saveGrade(grade.id, {
             ...grade,
             label: data.get("label"),
             rank: Number(data.get("rank")),
           });
-          setMessage("Saved");
+          // Labels repeat across departments, so the department comes with it.
+          toast.success(
+            `${saved.department_id} — ${saved.label}: grade saved.`
+          );
           onSaved();
         } catch (error) {
-          setMessage(
-            error instanceof Error ? error.message : "Unable to save grade"
-          );
+          setMessage(hrApiErrorMessage(error));
         }
       }}
     >
@@ -480,6 +586,12 @@ function GradeEditor({
   );
 }
 
+function policyName({ key }: PolicyPublic): string {
+  return key === "cap"
+    ? "CAP alerts"
+    : key.replaceAll(":", " · ").replaceAll("_", " ");
+}
+
 function PolicyEditor({
   policy,
   onSaved,
@@ -503,13 +615,10 @@ function PolicyEditor({
         allow_self_approval: data.get("self") === "on",
         require_distinct_approvers: data.get("distinct") === "on",
       });
-      setMessage("Saved for future submissions");
+      toast.success(`${policyName(policy)}: saved for future submissions.`);
       onSaved();
     } catch (error) {
-      if (!isStepUpRequired(error))
-        setMessage(
-          error instanceof Error ? error.message : "Unable to save policy"
-        );
+      if (!isStepUpRequired(error)) setMessage(hrApiErrorMessage(error));
       else if (afterCode) setMessage(STEP_UP_AGAIN_MESSAGE);
       else stepUp.ask(() => void save(true));
     }
@@ -526,11 +635,7 @@ function PolicyEditor({
         }}
         ref={form}
       >
-        <p className="font-medium">
-          {policy.key === "cap"
-            ? "CAP alerts"
-            : policy.key.replaceAll(":", " · ").replaceAll("_", " ")}
-        </p>
+        <p className="font-medium">{policyName(policy)}</p>
         <label className="flex gap-2" htmlFor={`${fieldId}-self`}>
           <input
             defaultChecked={policy.allow_self_approval}
@@ -559,64 +664,131 @@ function PolicyEditor({
   );
 }
 
+interface Setup {
+  colleagues: StaffSetup[];
+  grades: GradeSetup[];
+  policies: PolicyPublic[];
+  staff: StaffSetup[];
+}
+
+const SETUP_KEY = ["hr-staff-setup"] as const;
+const LIST_HINT = "Show accounts awaiting employer assignment";
+const APPROVAL_WAITS =
+  "Approval waits until the page was read again, so that nobody is moved back. Select Try again above.";
+const SAVE_WAITS =
+  "Saving waits until the page was read again, so that nothing older is stored. Select Try again above; what you typed stays.";
+
+/** One employer's staff, or the accounts that have none yet, with what their forms need. */
+async function readSetup(
+  organisationId: string | undefined,
+  unassigned: boolean
+): Promise<Setup> {
+  const people = readStaff(organisationId, unassigned);
+  const reads = [
+    people,
+    readGrades(organisationId),
+    readPolicies(organisationId),
+    unassigned && organisationId ? readStaff(organisationId) : people,
+  ] as const;
+  // A refusal ends the screen at once, also when another read never answers. Any other
+  // failure waits for the rest, so that it does not hide a refusal behind it.
+  const orRefusal = <T,>(read: Promise<T>): Promise<T> =>
+    read.catch(async (reason: unknown) => {
+      if (refusalOf(reason)) return Promise.reject(reason);
+      const failures = (await Promise.allSettled(reads)).flatMap(
+        (result): unknown[] =>
+          result.status === "rejected" ? [result.reason] : []
+      );
+      return Promise.reject(failures.find(refusalOf) ?? reason);
+    });
+  const [staff, grades, policies, colleagues] = await Promise.all([
+    orRefusal(reads[0]),
+    orRefusal(reads[1]),
+    orRefusal(reads[2]),
+    orRefusal(reads[3]),
+  ]);
+  return { colleagues, grades, policies, staff };
+}
+
+const ONBOARDING_URL = "/api/v1/auth/onboarding/:user_id";
+const ACCESS_ENDED = "Your account cannot see the staff list any more.";
+
+/** What the screen keeps: the staff list and each person's onboarding status. */
+function isScreenQuery(queryKey: readonly unknown[]): boolean {
+  const [first] = queryKey;
+  return (
+    first === SETUP_KEY[0] ||
+    (typeof first === "object" &&
+      first !== null &&
+      "url" in first &&
+      first.url === ONBOARDING_URL)
+  );
+}
+
+/**
+ * The page is read again in the background after each change. A field of a person starts
+ * anew when its stored value has changed, a grade or a policy when anything of it has; what
+ * is typed elsewhere stays. A change can end after the other list was chosen: then that one
+ * is read. After a failed read the details of a person can be typed but not saved, and nobody
+ * can be approved, until a read succeeds. One refusal (401 or 403) of any read of the screen removes what it kept, the
+ * dialog of a new account too, and says that access has ended; it shows again only after a
+ * read succeeds.
+ */
 export function StaffSetupManager({
   organisationId,
 }: {
   organisationId?: string;
 }) {
+  const queryClient = useQueryClient();
   const [unassigned, setUnassigned] = useState(false);
-  const requestGeneration = useRef(0);
-  const [staff, setStaff] = useState<StaffSetup[]>([]);
-  const [colleagues, setColleagues] = useState<StaffSetup[]>([]);
-  const [grades, setGrades] = useState<GradeSetup[]>([]);
-  const [policies, setPolicies] = useState<PolicyPublic[]>([]);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  // Kept here: the list reloads after Add staff and its form unmounts.
-  const [added, setAdded] = useState("");
-  const load = useCallback(async () => {
-    const generation = ++requestGeneration.current;
-    setLoading(true);
-    try {
-      const peopleRequest = readStaff(organisationId, unassigned);
-      const colleaguesRequest =
-        unassigned && organisationId
-          ? readStaff(organisationId)
-          : peopleRequest;
-      const [people, bands, rules, employerStaff] = await Promise.all([
-        peopleRequest,
-        readGrades(organisationId),
-        readPolicies(organisationId),
-        colleaguesRequest,
-      ]);
-      if (generation !== requestGeneration.current) return;
-      setStaff(people);
-      setColleagues(employerStaff);
-      setGrades(bands);
-      setPolicies(rules);
-      setError("");
-    } catch (reason) {
-      if (generation !== requestGeneration.current) return;
-      reportError(reason, "hr-staff-setup");
-      setError(
-        reason instanceof Error ? reason.message : "Unable to load setup"
-      );
-    } finally {
-      if (generation === requestGeneration.current) setLoading(false);
-    }
-  }, [organisationId, unassigned]);
+  const [ended, setEnded] = useState(false);
+  const endedNow = useRef(false);
+  const setup = useQuery<Setup, ResponseError>({
+    ...ONLY_ON_SCREEN,
+    queryKey: [...SETUP_KEY, organisationId ?? null, unassigned],
+    queryFn: () => readSetup(organisationId, unassigned),
+    retry: onceMoreUnlessRefused,
+  });
   useEffect(() => {
-    // load() catches, reports and shows its own errors.
-    void load();
-    return () => {
-      requestGeneration.current++;
-    };
-  }, [load]);
-  if (loading) return <p role="status">Loading staff setup…</p>;
-  if (error) return <p role="alert">{error}</p>;
+    if (setup.error && !refusalOf(setup.error))
+      reportError(setup.error, "hr-staff-setup");
+  }, [setup.error]);
+  useEffect(() => {
+    if (setup.isSuccess && endedNow.current) {
+      endedNow.current = false;
+      setEnded(false);
+    }
+  }, [setup.isSuccess]);
+  // The first refusal ends the screen; the read that follows it is not shown.
+  useEffect(
+    () =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (
+          event.type !== "updated" ||
+          event.action.type !== "error" ||
+          endedNow.current ||
+          !refusalOf(event.action.error) ||
+          !isScreenQuery(event.query.queryKey)
+        )
+          return;
+        endedNow.current = true;
+        queryClient.removeQueries({
+          predicate: (query) => isScreenQuery(query.queryKey),
+        });
+        setEnded(true);
+      }),
+    [queryClient]
+  );
+  const readAgain = async () => {
+    await invalidateKeys(queryClient, [SETUP_KEY]);
+    // A read that the next one cut short keeps the success of the one before, but is out of date.
+    return queryClient
+      .getQueryCache()
+      .findAll({ queryKey: SETUP_KEY, type: "active" })
+      .every(({ state }) => state.status === "success" && !state.isInvalidated);
+  };
   return (
     <div className="space-y-6">
-      {added && <p role="status">Done. {added}</p>}
       <p>
         Complete verified staff details here.{" "}
         <Link className="underline" href="/users">
@@ -624,12 +796,12 @@ export function StaffSetupManager({
         </Link>
         .
       </p>
-      <CreateAccountDialog
-        onCreated={async () => {
-          if (unassigned || !organisationId) await load();
-          else setUnassigned(true);
-        }}
-      />
+      {!ended && (
+        <CreateAccountDialog
+          listHint={organisationId && !unassigned ? LIST_HINT : undefined}
+          onCreated={() => void readAgain()}
+        />
+      )}
       {organisationId && (
         <Button onClick={() => setUnassigned(!unassigned)} variant="outline">
           {unassigned
@@ -644,8 +816,51 @@ export function StaffSetupManager({
           not.
         </p>
       )}
+      {ended && <RetryNotice busy={false} message={ACCESS_ENDED} />}
+      {!ended && setup.isPending && <p role="status">Loading staff setup…</p>}
+      {!ended && setup.isError && (
+        <RetryNotice
+          busy={setup.isFetching}
+          message={
+            setup.data
+              ? "The staff could not be read again, so this page may be out of date."
+              : hrApiErrorMessage(setup.error, { reading: true })
+          }
+          onRetry={() => setup.refetch()}
+        />
+      )}
+      {!ended && setup.data && (
+        <SetupForms
+          {...setup.data}
+          onSaved={readAgain}
+          organisationId={organisationId}
+          outOfDate={setup.isError}
+          readAt={setup.dataUpdatedAt}
+        />
+      )}
+    </div>
+  );
+}
+
+function SetupForms({
+  colleagues,
+  grades,
+  onSaved,
+  organisationId,
+  outOfDate,
+  policies,
+  readAt,
+  staff,
+}: Setup & {
+  onSaved: () => Promise<boolean>;
+  organisationId?: string;
+  outOfDate: boolean;
+  readAt: number;
+}) {
+  return (
+    <>
       <OrganisationChart staff={staff} />
-      <CatalogueSetup onSaved={load} organisationId={organisationId} />
+      <CatalogueSetup onSaved={onSaved} organisationId={organisationId} />
       {grades.length === 0 && (
         <p role="alert">
           No grades are configured. Preview and import the missing reference
@@ -669,10 +884,11 @@ export function StaffSetupManager({
           <StaffEditor
             colleagues={colleagues}
             grades={grades}
-            key={JSON.stringify(person)}
-            onAdded={setAdded}
-            onSaved={load}
+            key={person.user_id}
+            onSaved={onSaved}
             organisationId={organisationId}
+            outOfDate={outOfDate}
+            readAt={readAt}
             staff={person}
           />
         ))}
@@ -681,9 +897,13 @@ export function StaffSetupManager({
         )}
       </div>
       <h2 className="text-xl font-semibold">Grades</h2>
-      <CreateGrade onSaved={load} organisationId={organisationId} />
+      <CreateGrade onSaved={onSaved} organisationId={organisationId} />
       {grades.map((grade) => (
-        <GradeEditor grade={grade} key={grade.id} onSaved={load} />
+        <GradeEditor
+          grade={grade}
+          key={JSON.stringify(grade)}
+          onSaved={onSaved}
+        />
       ))}
       <h2 className="text-xl font-semibold">Approval policies</h2>
       <p className="text-muted-foreground">
@@ -691,8 +911,12 @@ export function StaffSetupManager({
         their original policy.
       </p>
       {policies.map((policy) => (
-        <PolicyEditor key={policy.key} onSaved={load} policy={policy} />
+        <PolicyEditor
+          key={JSON.stringify(policy)}
+          onSaved={onSaved}
+          policy={policy}
+        />
       ))}
-    </div>
+    </>
   );
 }

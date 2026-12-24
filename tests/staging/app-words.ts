@@ -116,14 +116,13 @@ export const HUB_TITLE = /grenada weather alerts/iu;
 export const VALIDATION_PASSED = "Validation passed.";
 export const APPROVE_AND_PUBLISH_BUTTON = "Approve and publish";
 export const PRACTICE_NOTICE = "Practice: nobody is notified";
-export const CHECKED_TICK = "I have checked this warning";
-export const CONFIRM_PUBLISH_BUTTON = "Approve and publish now";
+export const CONFIRM_PUBLISH_BUTTON = "Publish practice warning";
 export const PUBLISHED_MESSAGE = "Published.";
 export const REVIEW_PENDING = "Self-approved — review pending";
 export const CANCEL_ALERT_BUTTON = "Cancel alert";
 export const CANCEL_REASON = "Cancellation reason";
 export const CONFIRM_CANCEL_BUTTON = "Confirm cancellation";
-export const CANCELLED_MESSAGE = "Cancelled. A public CAP Cancel message";
+export const CANCELLED_MESSAGE = "Cancelled. A CAP Cancel message";
 
 // Headings of the other sites (tests/staging/sites.ts).
 export const DOCS_HOME = /barrels documentation/iu;
@@ -222,7 +221,11 @@ export const APP_WORDS: AppWord[] = [
     // an account"; the password screen says "Sign in to ...".
     name: "SIGN_IN_PREFIX",
     pattern: SIGN_IN_PREFIX,
-    sources: [at(AUTH_PAGE, 'return "Sign in or create an account";')],
+    sources: [
+      at(AUTH_PAGE, 'return "Sign in or create an account";'),
+      // The account app is named "Barrels account", so a return from it gets this one.
+      at(AUTH_PAGE, 'return "Sign in or create a Barrels account";'),
+    ],
   },
   {
     name: "SIGN_IN_OR_CREATE",
@@ -247,7 +250,9 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "SIGN_OUT_THIS_DEVICE",
     pattern: SIGN_OUT_THIS_DEVICE,
-    sources: [at(AUTH_SIGNED_OUT, "Sign out of Barrels on this phone <")],
+    sources: [
+      at(AUTH_SIGNED_OUT, 'type="submit"> Sign out of Barrels on this phone <'),
+    ],
   },
   {
     name: "SIGNED_OUT_THIS_PHONE",
@@ -448,7 +453,7 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "NEW_WARNING",
     pattern: NEW_WARNING,
-    sources: [at(CAP_DESK, "New warning <")],
+    sources: [at(CAP_DESK, "> New warning <")],
   },
   {
     name: "EXERCISE_NOTICE",
@@ -487,14 +492,9 @@ export const APP_WORDS: AppWord[] = [
     sources: [at(CAP_DIALOG, '"Practice: nobody is notified"')],
   },
   {
-    name: "CHECKED_TICK",
-    pattern: CHECKED_TICK,
-    sources: [at(CAP_DIALOG, "I have checked this warning </Tick>")],
-  },
-  {
     name: "CONFIRM_PUBLISH_BUTTON",
     pattern: CONFIRM_PUBLISH_BUTTON,
-    sources: [at(CAP_DIALOG, 'action: "Approve and publish now"')],
+    sources: [at(CAP_DIALOG, 'Alert: "Publish practice warning"')],
   },
   {
     name: "PUBLISHED_MESSAGE",
@@ -524,7 +524,7 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "CANCELLED_MESSAGE",
     pattern: CANCELLED_MESSAGE,
-    sources: [at(CAP_ACTIONS, '"Cancelled. A public CAP Cancel message')],
+    sources: [at(CAP_ACTIONS, '"Cancelled. A CAP Cancel message')],
   },
   {
     name: "DOCS_HOME",

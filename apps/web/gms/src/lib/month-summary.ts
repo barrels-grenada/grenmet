@@ -6,6 +6,8 @@ export interface MonthStat {
   label: string;
   /** The number behind `value` (WMO unit), so the card follows the unit switch. */
   measure?: { quantity: Quantity; value: number | null };
+  /** Days are missing behind the figure; its detail must stay in view. */
+  partial?: boolean;
   unit: string;
   /** null when the register has not reported it; shown as "Not reported yet", never 0. */
   value: string | null;
@@ -16,7 +18,9 @@ export type MonthGroupKey = "rain" | "temperature" | "wind" | "dry";
 export interface MonthGroup {
   key: MonthGroupKey;
   name: string;
-  stats: [MonthStat, MonthStat];
+  /** Why the card shows no figures; `stats` is empty then. */
+  notice?: string;
+  stats: [MonthStat, MonthStat] | [];
 }
 
 export interface MonthStats {
@@ -73,7 +77,10 @@ function spellRange(
 ): string {
   if (!(start && end)) return "Not reported yet";
   if (start === end) return calendarDay(start);
-  return `${calendarDay(start)} to ${calendarDay(end)}`;
+  const [first, last] = [calendarDay(start), calendarDay(end)];
+  // One month is named once: "17 to 23 December".
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  return `${sameMonth ? first.split(" ")[0] : first} to ${last}`;
 }
 
 function windDirection(point: string | null | undefined): string {
@@ -90,6 +97,74 @@ function currentSpellDetail(
 }
 
 /**
+ * Rain days that may be missing before the dry spells are withheld. A finished
+ * month follows the monthly limit of the climate indices
+ * (`eregister/climate_indices.py`), which is meant for a whole month: in a
+ * month of five days it would accept two reports. A running month may lack one
+ * day, because the total of today arrives in the morning.
+ */
+const MAX_MISSING_FINAL = 3;
+const MAX_MISSING_RUNNING = 1;
+
+/**
+ * Days of the month so far. The API counts one day too many once the month is
+ * over (31 in September), so the calendar is the limit.
+ */
+function daysElapsed(summary: PublicMonthSummary): number {
+  const [year = 0, month = 0] = summary.month.split("-").map(Number);
+  const inMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return Math.min(summary.days_elapsed, inMonth);
+}
+
+function drySpells(
+  summary: PublicMonthSummary,
+  final: boolean,
+  reported: string
+): MonthGroup {
+  const group = { key: "dry", name: "Dry spells" } as const;
+  const missing = daysElapsed(summary) - summary.rain_report_days;
+  const allowed = final ? MAX_MISSING_FINAL : MAX_MISSING_RUNNING;
+  if (summary.rain_report_days === 0 || missing > allowed) {
+    return {
+      ...group,
+      notice: `Too few rain reports to show spells. ${reported}.`,
+      stats: [],
+    };
+  }
+  const longest = summary.longest_dry_spell_days ?? null;
+  const current = summary.current_dry_spell_days ?? null;
+  // A day without a report ends a spell, so the real one may be longer.
+  const rests = (detail: string) =>
+    missing > 0 ? `${detail}; ${reported}` : detail;
+  return {
+    ...group,
+    stats: [
+      {
+        label: "Longest dry spell",
+        value: count(longest),
+        unit: days(longest),
+        detail: rests(
+          spellRange(
+            summary.longest_dry_spell_start,
+            summary.longest_dry_spell_end
+          )
+        ),
+        partial: missing > 0,
+      },
+      {
+        label: final ? "Dry spell at month end" : "Current dry spell",
+        value: count(current),
+        unit: days(current),
+        detail: rests(
+          currentSpellDetail(current, summary.dry_day_threshold_mm)
+        ),
+        partial: missing > 0,
+      },
+    ],
+  };
+}
+
+/**
  * Month figures for the homepage as four cards, one per weather parameter
  * (owner, 1 Nov 2026): rainfall, temperature, wind and dry spells, straight
  * from the register summary. Unreported figures stay null so the card says
@@ -101,12 +176,7 @@ export function monthStats(
   /** A finished month (shown until the 5th): no "so far" or "current". */
   final = false
 ): MonthStats {
-  const longest = summary.longest_dry_spell_days ?? null;
-  const spell = spellRange(
-    summary.longest_dry_spell_start,
-    summary.longest_dry_spell_end
-  );
-  const current = summary.current_dry_spell_days ?? null;
+  const reported = `${summary.rain_report_days} of ${daysElapsed(summary)} days reported`;
   return {
     station: summary.station_name || "MBIA",
     lastObservationAt: summary.last_observation_at,
@@ -122,7 +192,8 @@ export function monthStats(
             value:
               summary.rainfall_mm == null ? null : String(summary.rainfall_mm),
             unit: "mm",
-            detail: `${summary.rain_report_days} of ${summary.days_elapsed} days reported`,
+            detail: reported,
+            partial: summary.rain_report_days < daysElapsed(summary),
           },
           {
             label: "Heavy rain days",
@@ -178,24 +249,7 @@ export function monthStats(
           },
         ],
       },
-      {
-        key: "dry",
-        name: "Dry spells",
-        stats: [
-          {
-            label: "Longest dry spell",
-            value: count(longest),
-            unit: days(longest),
-            detail: spell,
-          },
-          {
-            label: final ? "Dry spell at month end" : "Current dry spell",
-            value: count(current),
-            unit: days(current),
-            detail: currentSpellDetail(current, summary.dry_day_threshold_mm),
-          },
-        ],
-      },
+      drySpells(summary, final, reported),
     ],
   };
 }

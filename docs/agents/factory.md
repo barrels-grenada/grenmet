@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-22
 
 How agent work in this repository is defined, run, measured and improved. Each
 layer is a file or a command in this repository, so the factory itself is
@@ -214,10 +214,8 @@ Not built yet; each needs its own change:
 - Connect the Claude cloud scheduled tasks from the prompts in
   [routines.md](routines.md) (nightly intake, daily signal sweep, red-`dev`
   trigger); until then no routine runs.
-- Connect the Codex GitHub app to this repository (today `@codex review` answers
-  "create a Codex account and connect to github", #1991) and confirm its review
-  comment names the head commit. Then the agent-rules lane can go back to two
-  reviewers.
+- The Codex GitHub app now posts reviews here (#1991); they are extra, not the opposing
+  review. Confirm that its comment names the full head commit before relying on it.
 - Find out why new pull requests are born as drafts (#1990): nothing in the
   repository passes `--draft`, so it looks like a repository or account default
   only the owner can see. `gh pr ready` is the workaround, and a cloud sandbox
@@ -233,10 +231,6 @@ Not built yet; each needs its own change:
   instead of a skill step.
 - Make the security review a required GitHub status from a pinned App, so the
   agent-rules lane does not rest on the agent's own statement.
-- The vendored `to-prd`, `to-issues` and `implement` skills cannot be edited
-  here (see [skill-standard.md](skill-standard.md)); the label trust rule and
-  the heavy-command rule for them live in [triage-labels.md](triage-labels.md)
-  and [tool-usage.md](tool-usage.md).
 
 ## Hook and review gaps still open
 

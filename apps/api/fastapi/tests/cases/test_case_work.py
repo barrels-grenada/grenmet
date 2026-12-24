@@ -1,12 +1,14 @@
 """Checks nobody can turn around, the urgent order over pages, and what waits for whom."""
 
 import asyncio
+import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import MappingProxyType
 
 import httpx
 import pytest
-from sqlalchemy import event, select, update
+from sqlalchemy import event, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -636,3 +638,63 @@ async def test_a_newer_rating_before_measures_keeps_the_case_open(
             async_client, world, world.manager, case_id, status="closed"
         )
         assert closed.status_code == 200, closed.text
+
+
+async def test_an_acceptable_rating_before_measures_hides_no_acceptance(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Closing still needs the acceptance, so it still waits for the manager."""
+    world = await _world(db_async)
+    case_id = str((await _case(async_client, world))["id"])
+    await _status(async_client, world, world.officer, case_id, status="assessing")
+    await _assess(async_client, world, case_id, "residual", 3, "C")
+    await _assess(async_client, world, case_id, "initial", 1, "E")
+    refused = await _status(
+        async_client, world, world.manager, case_id, status="closed"
+    )
+    assert "must be accepted" in refused.json()["detail"]
+    assert _counts(await _work(async_client, world, world.manager)) == {"accept": 1}
+    # Above acceptable, the residual risk has to be rated again first.
+    await _assess(async_client, world, case_id, "initial", 3, "C")
+    assert _counts(await _work(async_client, world, world.manager)) == {}
+
+
+def _who_did_it_statement() -> str:
+    """The migration's own words, so that the test cannot drift from them."""
+    source = Path("alembic/versions/2027-01-14_cases_action_done_by.py").read_text()
+    [statement] = re.findall(r'"(UPDATE cases\.action .*?)"\s+"(.*?)"', source, re.S)
+    return "".join(statement)
+
+
+async def test_the_migration_keeps_the_owner_of_what_was_done(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Done before the upgrade, opened again and handed on: the old owner did it."""
+    world = await _world(db_async)
+    case_id = (await _case(async_client, world))["id"]
+    path = await _action(async_client, world, case_id, world.manager)
+    await _mark(async_client, world, world.manager, path, "done")
+    action_id = path.rsplit("/", 1)[1]
+    await db_async.execute(
+        update(CaseAction)
+        .where(CaseAction.id == action_id)
+        .values(done_by=None, doer_ids=[])
+    )
+    await db_async.execute(text(_who_did_it_statement()))
+    await db_async.commit()
+    await _mark(async_client, world, world.manager, path, "open")
+    await _give(async_client, world, path, world.officer)
+    await _mark(async_client, world, world.officer, path, "done")
+    assert (
+        await _mark(async_client, world, world.manager, path, "verified")
+    ).status_code == 403
+
+
+async def test_text_the_database_cannot_keep_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    refused = await async_client.post(
+        f"{API}/cases", headers=world.h(world.officer), json={"title": "Bad\x00text"}
+    )
+    assert refused.status_code == 422

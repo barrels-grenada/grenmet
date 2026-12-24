@@ -673,7 +673,18 @@ async def _airports(session: AsyncSession, organisation_id: str) -> list[str | N
         )
         .distinct()
     )
-    return sorted({*logs, *named}, key=lambda airport: (airport is None, airport or ""))
+    found: set[str | None] = {*logs, *named}
+    # An incident at an airport that no log is set to would stand in no report at all.
+    entitled = await grants.entitled_products(session, organisation_id)
+    recorded: set[str | None] = set()
+    for section in day_sections.sections():
+        if section.named_airports is not None and section.product in entitled:
+            recorded |= await section.named_airports(session, organisation_id)
+    found |= recorded - {None}
+    # A record without an airport stands in the report of every airport.
+    if not found:
+        found = recorded
+    return sorted(found, key=lambda airport: (airport is None, airport or ""))
 
 
 async def list_reports(
@@ -712,13 +723,31 @@ async def list_reports(
 
 
 async def _entries_since(
-    session: AsyncSession, at: Day, since: datetime, membership: Membership
+    session: AsyncSession,
+    at: Day,
+    since: datetime,
+    membership: Membership,
+    sent: StoredContent,
 ) -> int:
-    """How many entries of the day, of those this reader may see, came later."""
+    """How many entries of the day, of those this reader may see, came or changed
+    later, and how many in the report were moved to another day since."""
     held = await grants.effective_keys(session, membership=membership)
+    reported = [
+        line.id
+        for part in sent.parts
+        if part.key == "log"
+        for line in part.lines
+        if line.id is not None
+    ]
+    of_the_day = sa.and_(*_day_entries(at))
     where = (
-        *_day_entries(at),
-        sa.or_(OpsLogEntry.created_at > since, OpsLogEntry.edited_at > since),
+        sa.or_(
+            sa.and_(
+                of_the_day,
+                sa.or_(OpsLogEntry.created_at > since, OpsLogEntry.edited_at > since),
+            ),
+            sa.and_(sa.not_(of_the_day), OpsLogEntry.id.in_(reported)),
+        ),
     )
     scope = await _scope(session, at, held, where)
     found = await session.scalar(
@@ -763,15 +792,14 @@ async def get_report(
     )
     if version is None or row is None:
         raise OpsLogReportNotFoundError()
+    stored = StoredContent.model_validate(row.content)
     return OpsLogReportPublic(
         **summary.model_dump(),
         version=version,
-        content=await _content(
-            session, StoredContent.model_validate(row.content), membership
-        ),
+        content=await _content(session, stored, membership),
         versions=versions,
         entries_since=await _entries_since(
-            session, _day_of(report, utc_now()), row.submitted_at, membership
+            session, _day_of(report, utc_now()), row.submitted_at, membership, stored
         ),
     )
 
@@ -869,7 +897,7 @@ async def create_report(
     if day < EARLIEST_DAY:
         raise AppValidationError(f"The earliest day is {EARLIEST_DAY:%d %B %Y}")
     if airport not in await _airports(session, organisation_id):
-        raise AppValidationError("No log or project is set to this airport")
+        raise AppValidationError("No log, project or record is set to this airport")
     same_day = select(OpsLogDailyReport).where(
         OpsLogDailyReport.organisation_id == organisation_id,
         OpsLogDailyReport.airport.is_(None)

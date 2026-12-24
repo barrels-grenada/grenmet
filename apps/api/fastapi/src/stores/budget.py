@@ -175,9 +175,7 @@ async def read_access_flags(session: AsyncSession, ctx: Context) -> dict[str, ob
         if reach.step_departments[rule.step] or rule.step in reach.wide_steps
     ]
     return {
-        "can_read_budget_requests": has_permission(
-            current_user=ctx.user, permission_key=access.BUDGET_READ
-        ),
+        "can_read_budget_requests": access.may_open_budget_requests(ctx.user),
         "can_write_budget_requests": has_permission(
             current_user=ctx.user, permission_key=access.BUDGET_WRITE
         ),
@@ -219,7 +217,7 @@ async def get_deputy(session: AsyncSession, ctx: Context) -> BudgetDeputyPublic:
 async def _read_key_held(
     session: AsyncSession, organisation_id: str, user_id: uuid.UUID
 ) -> bool:
-    """The person holds the budget read key in this organisation, through a role
+    """The person holds a key that opens budget requests in this organisation, through a role
     assignment in effect now (any scope: reading only needs a role to open the request)."""
     person = await session.get(User, user_id)
     if person is None or not person.is_active:
@@ -239,7 +237,7 @@ async def _read_key_held(
         .options(selectinload(Role.permissions))
     )
     return any(
-        permission.key.lower() == access.BUDGET_READ
+        permission.key.lower() in (access.BUDGET_READ, access.BUDGET_READ_AS_DEPUTY)
         for role in roles.all()
         for permission in role.permissions
     )
@@ -370,7 +368,7 @@ async def _read_request(
     *,
     lock: bool = False,
 ) -> tuple[BudgetRequest, Reach]:
-    access.require(ctx, access.BUDGET_READ)
+    access.require_budget_reading(ctx)
     # The organisation is in the query that takes the lock: a request of another
     # organisation is never locked, so it cannot be told from a missing one.
     statement = select(BudgetRequest).where(
@@ -401,7 +399,7 @@ async def read_visibility(
         ctx = await access.context_for(session, actor)
     except StoresPermissionError:
         return False
-    if not has_permission(current_user=actor, permission_key=access.BUDGET_READ):
+    if not access.may_open_budget_requests(actor):
         return False
     req = await session.get(BudgetRequest, request_id)
     if req is None:
@@ -1012,7 +1010,7 @@ async def list_requests(
     skip: int,
     limit: int,
 ) -> tuple[list[BudgetRequest], int]:
-    access.require(ctx, access.BUDGET_READ)
+    access.require_budget_reading(ctx)
     reach = await read_reach(session, ctx)
     visible = (
         BudgetRequest.requester_user_id == ctx.user.id if mine else _visible(ctx, reach)

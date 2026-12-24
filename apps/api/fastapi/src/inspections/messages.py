@@ -8,6 +8,7 @@ an answer to another one is ignored.
 """
 
 import uuid
+from datetime import date
 from typing import Self
 
 from pydantic import Field, model_validator
@@ -21,6 +22,11 @@ FINDING_SOLVED_EVENT = "inspections.finding_solved"
 #: The product that has to be on for a request to be sent.
 WORK_ORDERS_APP = "workorders"
 FINDING_KIND = "inspections.finding"
+#: What work orders take with one request (``WorkOrderOpenPayload``). A finding stays
+#: inside it, or its request would be refused for good while it says "work ordered".
+MAX_PHOTOS = 50
+#: The first day that is too late for ``solve_before``.
+SOLVE_BEFORE_END = date(2200, 1, 1)
 #: Work order statuses that mean the job is reported done.
 DONE_STATUSES = frozenset({"done", "closed"})
 #: No work order was made: the product is off or would not take it.
@@ -46,6 +52,9 @@ class WorkOrderOpen(BaseModel):
     photo_ids: list[str]
     latitude: float | None = None
     longitude: float | None = None
+    #: Why the last repair did not solve it. An order still waiting to be closed goes
+    #: back to work with these words.
+    reason: str | None = None
 
 
 class WorkOrderChanged(BaseModel):

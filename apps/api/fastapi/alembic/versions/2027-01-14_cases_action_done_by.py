@@ -6,7 +6,9 @@ them may check the action. The audit trail cannot answer this: it loses the acto
 when an account is deleted.
 
 Additive. Rows that are already done keep an empty ``done_by``, so they are opened and
-marked done again before anybody checks them.
+marked done again before anybody checks them. Their owner goes into ``doer_ids`` here:
+once opened again the action can be handed on, and nothing else would still say whose
+work it was.
 
 Revision ID: casesactiondoneby20270114
 Revises: opslogdailyreport20270114
@@ -36,6 +38,10 @@ def upgrade() -> None:
             server_default="[]",
         ),
         schema="cases",
+    )
+    op.execute(
+        "UPDATE cases.action SET doer_ids = jsonb_build_array(owner_user_id::text) "
+        "WHERE status IN ('done', 'verified')"
     )
 
 

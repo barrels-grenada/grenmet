@@ -596,3 +596,47 @@ describe("a new issue", () => {
     expect(writes).toEqual([]);
   });
 });
+
+describe("a decision about a report that changed", () => {
+  const before = () =>
+    anIssue({
+      description: "A loose sign",
+      investigation: anInvestigation(),
+      status: "investigating",
+    });
+
+  it.each([
+    ["close", "stage", { no_risk: "yes", reason: "Nothing was found" }],
+    ["approve", "review", {}],
+    ["accept", "risk", { assessment: "car_1", note: "Watched" }],
+  ] as const)("refuses %s", async (name, part, body) => {
+    const seen = seenPrint(before(), part);
+    issue = { ...before(), description: "The sign fell on a person" };
+    const response = await send(name, { ...body, seen }, true);
+    expect(response.status).toBe(409);
+    expect(writes).toEqual([]);
+  });
+
+  it("does not take a corrected title for a change of the time", async () => {
+    issue = { ...issue, occurred_at: "2026-12-19T14:05:37Z" };
+    const seen = seenPrint(issue, "details");
+    await send("details", {
+      description: "x",
+      location: "",
+      occurred: "2026-12-19T10:05",
+      seen,
+      title: "Corrected",
+    });
+    expect(writes[0]?.body).not.toHaveProperty("occurred_at");
+    await send("details", {
+      description: "x",
+      location: "",
+      occurred: "2026-12-19T10:06",
+      seen,
+      title: "Corrected",
+    });
+    expect(writes[1]?.body).toMatchObject({
+      occurred_at: expect.stringContaining("2026-12-19T14:06"),
+    });
+  });
+});

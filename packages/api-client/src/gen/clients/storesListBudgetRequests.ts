@@ -24,7 +24,7 @@ type StoresListBudgetRequestsResponses = {
 
 /**
  * `GET /api/v1/stores/budget-requests`
- * @description The caller's own budget requests plus the non-draft ones of departments in scope. Requires stores.budget_request.read.
+ * @description The caller's own budget requests plus the non-draft ones of departments in scope. Requires stores.budget_request.read, or stores.budget_request.read_as_deputy for only what waits for you as the named deputy.
  * @summary List budget requests
  */
 export function storesListBudgetRequests<ThrowOnError extends boolean = true>(

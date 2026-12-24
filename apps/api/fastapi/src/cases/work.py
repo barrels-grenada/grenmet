@@ -128,20 +128,27 @@ def _waiting(viewer: service.Viewer, is_open: ColumnElement[bool]) -> list[Selec
         )
     if "risk.accept" in viewer.keys:
         # Only a rating that still stands: rated again, or opened again since, means
-        # that accepting the older one would not help the case to close.
+        # that accepting the older one would not help the case to close. A newer
+        # rating before the measures replaces it only when it is above acceptable
+        # (service._check_may_close).
         newest = service.newest_assessment()
+        left = service.newest_assessment(CaseRiskKind.RESIDUAL)
         found.append(
             _on_case(CaseWaitingKind.ACCEPT)
+            .join(left, true())
             .join(newest, true())
             .where(
                 is_open,
-                newest.c.kind == CaseRiskKind.RESIDUAL.value,
-                newest.c.band == CaseRiskBand.TOLERABLE.value,
-                newest.c.accepted_at.is_(None),
-                newest.c.assessed_by != me,
+                or_(
+                    newest.c.id == left.c.id,
+                    newest.c.band == CaseRiskBand.ACCEPTABLE.value,
+                ),
+                left.c.band == CaseRiskBand.TOLERABLE.value,
+                left.c.accepted_at.is_(None),
+                left.c.assessed_by != me,
                 or_(
                     Case.reopened_at.is_(None),
-                    newest.c.created_at >= Case.reopened_at,
+                    left.c.created_at >= Case.reopened_at,
                 ),
             )
         )

@@ -59,6 +59,11 @@ import type { Part } from "@/lib/safety/seen";
 import { seenPrint } from "@/lib/safety/seen";
 import { standing } from "@/lib/safety/standing";
 
+function sameMinute(before: string | null, typed?: string | null): boolean {
+  const minute = (at: string) => Math.floor(Date.parse(at) / 60_000);
+  return Boolean(before && typed && minute(before) === minute(typed));
+}
+
 /** One kind of change: its form, the part it may overwrite, and the API call. */
 interface Change<S extends z.ZodType = z.ZodType> {
   /** Why this change is not possible now, read just before it is made. */
@@ -149,7 +154,10 @@ export const CHANGES = {
         ...issueVersion(issue),
         description,
         location,
-        occurred_at: occurred,
+        // The form shows whole minutes: the same minute is not a change of the time.
+        ...(sameMinute(issue.occurred_at, occurred)
+          ? {}
+          : { occurred_at: occurred }),
         title,
       }),
     schema: detailsSchema,

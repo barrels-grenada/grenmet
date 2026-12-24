@@ -116,4 +116,25 @@ describe("KeptForm", () => {
     fireEvent.click(save);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
+
+  it("stays when something was typed while the save was on its way", async () => {
+    goTo.mockClear();
+    let finish: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          })
+      )
+    );
+    const field = draw();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(field, { target: { value: "A long day and a night" } });
+    finish(new Response(JSON.stringify({ kind: "ok" }), { status: 201 }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("is not saved");
+    expect(goTo).not.toHaveBeenCalled();
+    expect(field.value).toBe("A long day and a night");
+  });
 });

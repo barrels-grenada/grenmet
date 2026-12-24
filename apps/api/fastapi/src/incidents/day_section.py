@@ -115,12 +115,24 @@ async def _airports(
     return dict(rows.tuples().all())
 
 
+async def _named_airports(
+    session: AsyncSession, organisation_id: str
+) -> set[str | None]:
+    rows = await session.scalars(
+        sa.select(Incident.airport)
+        .where(Incident.organisation_id == organisation_id)
+        .distinct()
+    )
+    return set(rows)
+
+
 SECTION = day_sections.DaySection(
     product="incidents",
     title="Incidents",
     read_key=READ_KEY,
     source=_source,
     expected=True,
+    named_airports=_named_airports,
 )
 ENTRIES = day_sections.EntrySource(
     kind=KIND, title="Incidents", read_key=READ_KEY, airports=_airports

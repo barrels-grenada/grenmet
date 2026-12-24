@@ -1,6 +1,6 @@
 """Compute driving advice at read time. Lock the vehicle before any change."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -265,18 +265,21 @@ async def move(
                 )
             # A work order can name the repairer before the workshop
             # records the repair here, or arrive later as a separate update.
-            repaired = or_(
-                Defect.repaired_by == actor, Defect.work_order_repaired_by == actor
+            # Everybody it named counts, also before the work was sent back.
+            since = vehicle.released_at
+            named = Defect.work_order_repairs.contains([{"by": str(actor)}])
+            repaired = or_(Defect.repaired_by == actor, named)
+            if since is not None:
+                repaired = and_(Defect.repaired_at > since, repaired)
+            repairs = await session.scalars(
+                defects.with_only_columns(Defect.work_order_repairs).where(named)
             )
-            if vehicle.released_at is not None:
-                repaired = or_(
-                    and_(Defect.repaired_at > vehicle.released_at, repaired),
-                    and_(
-                        Defect.work_order_repaired_at > vehicle.released_at,
-                        Defect.work_order_repaired_by == actor,
-                    ),
-                )
-            if await session.scalar(defects.where(repaired)):
+            if await session.scalar(defects.where(repaired)) or any(
+                repair["by"] == str(actor)
+                and (since is None or datetime.fromisoformat(repair["at"]) > since)
+                for repairs_of_one in repairs
+                for repair in repairs_of_one
+            ):
                 raise Conflict(
                     "You repaired this vehicle. Somebody else has to release it."
                 )

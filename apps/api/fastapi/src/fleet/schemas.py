@@ -14,7 +14,7 @@ from pydantic import (
 )
 from pydantic.json_schema import SkipJsonSchema
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, TextInput, UtcDateTime
 
 type KeyStatus = Literal["in", "out", "lost", "retired"]
 type VehicleStatus = Literal["in_service", "blocked", "retired"]
@@ -72,7 +72,7 @@ Timestamp = Annotated[UtcDateTime, AfterValidator(naive)]
 ClientTime = Annotated[Timestamp, AfterValidator(phone_time)]
 
 
-class Input(BaseModel):
+class Input(TextInput):
     model_config = ConfigDict(extra="forbid")
 
 

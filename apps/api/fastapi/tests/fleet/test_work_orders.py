@@ -150,3 +150,39 @@ async def test_cancelled_retry_and_external_repairer(
     await w.call(path + "/release", await w.release(path), by=w.manager)
     await w.call(path + "/block", phone(reason="Hold"))
     await w.call(path + "/release", await w.release(path))
+
+
+async def test_everybody_who_repaired_is_kept_from_releasing(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The order is sent back after the first repair and done again by another."""
+    monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=True
+    )
+    await w.db.commit()
+    path = await w.vehicle()
+    await w.call(path + "/block", phone(reason="Hold"))
+    defect = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    route = "/defects/" + defect["id"]
+    asked = await w.call(route + "/work-order", {})
+    await reply(w, asked, 2, "done", repaired_by=w.owner.id)
+    await reply(w, asked, 3, "in_progress")
+    row = (await w.call("/defects"))["data"][0]
+    assert row["work_order_repaired_by"] is None
+    await reply(w, asked, 4, "done", repaired_by=w.driver.id)
+    # The same news again with a later version is not another repair.
+    await reply(w, asked, 5, "closed", repaired_by=w.driver.id)
+    await w.grant(w.driver, "workshop")
+    await w.call(route + "/repair", {"note": "Fixed"}, by=w.driver)
+    refused = await w.call(path + "/release", await w.release(path), code=409)
+    assert "You repaired this vehicle" in refused["detail"]
+    await w.call(path + "/release", await w.release(path), by=w.manager)
+    # A repair from before the last release does not count for the next one.
+    await w.call(path + "/block", phone(reason="Hold"))
+    await w.call(path + "/release", await w.release(path))
+
+
+async def test_text_the_database_cannot_keep_is_refused(w: World) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/defects", phone(safety=False, note="Bad\x00"), code=422)

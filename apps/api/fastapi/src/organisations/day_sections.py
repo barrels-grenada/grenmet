@@ -43,6 +43,10 @@ class DayPart:
     lines: list[DayLine] = field(default_factory=list)
 
 
+#: ``(session, organisation_id)`` to every airport the module's records name. ``None``
+#: in it stands for records that name none.
+NamedAirports = Callable[[AsyncSession, str], Awaitable[set[str | None]]]
+
 #: ``(session, organisation_id, airport, start, stop)``: naive UTC, ``stop`` excluded.
 Source = Callable[
     [AsyncSession, str, str | None, datetime, datetime], Awaitable[DayPart]
@@ -61,6 +65,9 @@ class DaySection:
     #: Shown as "not reported" while the product is off. A section that is not
     #: expected is left out of the report until its product is switched on.
     expected: bool = False
+    #: The airports that need a report for this section, also when no log or project is
+    #: set to them. ``None``: the section never adds an airport.
+    named_airports: NamedAirports | None = None
 
 
 #: ``(session, organisation_id, ids)`` to the airport of each record by id; ``None``

@@ -3461,7 +3461,8 @@ employment record, never from the client. A request is decided in three steps
 in a fixed order (department manager, director, general manager), then the
 accounts office receives it. All under `/stores`.
 
-- `GET /stores/budget-requests` (`stores.budget_request.read`): own requests plus the
+- `GET /stores/budget-requests` (`stores.budget_request.read`, or
+  `stores.budget_request.read_as_deputy`, which opens no department): own requests plus the
   non-draft ones of departments in scope. Filters: `status`, `department_id`,
   `mine`, `waiting_for_me` (exactly the requests the caller can decide now, worked
   out in the query before paging). A request outside the caller's reach, and another
@@ -3492,8 +3493,8 @@ accounts office receives it. All under `/stores`.
   accounts office takes over an approved request; optional `note` up to 100 characters.
 - `GET` and `PUT /stores/budget-deputy` (`stores.budget_deputy.manage`, whole
   organisation): read and set the deputy, an active employee of the organisation who
-  already holds a role with `stores.budget_request.read` (the seeded role
-  `stores-budget-deputy`), else 422 with that role named. Nobody names themselves (422).
+  already holds a role with `stores.budget_request.read_as_deputy` (the seeded role
+  `stores-budget-deputy`) or `stores.budget_request.read`, else 422 with that role named. Nobody names themselves (422).
   A deputy named by the person who asks does not count for that person's own requests
   (submit answers 409; another administrator names the person again). A request keeps the deputy it reached the last step
   with while that person can still sign; with none who can sign it says

@@ -2232,14 +2232,6 @@
       "audit_reads": false,
       "description": "Inspections: read failed results by criterion"
     },
-    "inspections.templates.publish": {
-      "binding": "organisation",
-      "entitlement": "inspections",
-      "risk": "standard",
-      "grant_only": false,
-      "audit_reads": false,
-      "description": "Inspections: publish a template version"
-    },
     "inspections.team.manage": {
       "binding": "organisation",
       "entitlement": "inspections",
@@ -2247,6 +2239,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Inspections: give members roles you hold yourself"
+    },
+    "inspections.templates.publish": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: publish a template version"
     },
     "inspections.templates.read": {
       "binding": "organisation",
@@ -3335,6 +3335,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Read own budget requests and those of departments in scope"
+    },
+    "stores.budget_request.read_as_deputy": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read only the budget requests that wait for you as the named deputy, or that you decided on"
     },
     "stores.budget_request.receive": {
       "binding": "global",
@@ -4922,7 +4930,7 @@
     "stores-budget-deputy": {
       "description": "Deputy who signs the last budget step when its holder asks",
       "keys": [
-        "stores.budget_request.read"
+        "stores.budget_request.read_as_deputy"
       ]
     },
     "stores-budget-deputy-admin": {

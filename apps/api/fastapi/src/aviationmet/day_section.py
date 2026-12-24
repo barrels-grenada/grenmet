@@ -96,12 +96,27 @@ async def _airports(
     return airports
 
 
+async def _named_airports(
+    session: AsyncSession, organisation_id: str
+) -> set[str | None]:
+    rows = await session.scalars(
+        sa.select(AviationWarning.aerodrome)
+        .where(
+            AviationWarning.organisation_id == organisation_id,
+            AviationWarning.issued_at.is_not(None),
+        )
+        .distinct()
+    )
+    return set(rows)
+
+
 SECTION = day_sections.DaySection(
     product="aviationmet",
     title="Weather warnings",
     read_key=None,
     source=_source,
     expected=True,
+    named_airports=_named_airports,
 )
 ENTRIES = day_sections.EntrySource(
     kind=KIND, title="Weather warnings", read_key=None, airports=_airports

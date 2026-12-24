@@ -31,7 +31,7 @@ from src.organisations.models import Membership, MembershipStatus
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from . import service
+from . import report_scope, service
 from .events import publish_entry_posted
 from .exceptions import OpsLogConflictError
 from .models import OpsLog, OpsLogEntry, OpsLogEntrySource
@@ -154,6 +154,7 @@ async def _public(
             if entry.source_kind and entry.source_id
         ],
     )
+    airports = await report_scope.airports_of(session, membership.organisation_id, rows)
     today = local_today()
     found = []
     for entry, log in rows:
@@ -174,7 +175,7 @@ async def _public(
                 id=entry.id,
                 log_id=log.id,
                 log_name=log.name,
-                airport=log.airport,
+                airport=airports[entry.id],
                 text=entry.text,
                 location=entry.location,
                 private=entry.private,
@@ -222,10 +223,14 @@ async def list_actions(
     ]
     if not can_read_private:
         scope.append(OpsLogEntry.private.is_(False))
-    if airport is not None:
-        scope.append(OpsLog.airport == airport)
     if owner_id is not None:
         scope.append(OpsLogEntry.follow_up_owner_id == owner_id)
+    if airport is not None:
+        scope.append(
+            await report_scope.about_airport(
+                session, membership.organisation_id, airport, scope
+            )
+        )
     is_open = OpsLogEntry.follow_up_closed_at.is_(None)
     unfinished, late, finished = (
         (

@@ -41,6 +41,8 @@ class WorkOrderOpenPayload(WorkOrderInput):
     longitude: float | None = Field(default=None, ge=-180, le=180)
     #: A Grenada day; the order is due at its end.
     solve_before: date | None = Field(default=None, lt=date(2200, 1, 1))
+    #: Why the last repair did not solve it, when the source was checked.
+    reason: str | None = Field(default=None, max_length=2000)
 
 
 @outbox.handler(messages.OPEN_TOPIC)
@@ -62,7 +64,9 @@ async def open_order(session: AsyncSession, message: outbox.OutboxMessage) -> No
         )
         if unfinished is not None:
             _remember(session, body, unfinished)
-            await service.answer_again(session, unfinished, body.request_id)
+            await service.answer_again(
+                session, unfinished, body.request_id, reason=body.reason
+            )
             return
     if not await organisations.is_app_enabled(
         session, organisation_id=org, app_key="workorders"

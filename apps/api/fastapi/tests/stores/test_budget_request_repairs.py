@@ -28,6 +28,7 @@ from tests.stores.budget_support import (
     SUBMIT,
     WRITE,
     act,
+    ask,
     asked,
     auth,
     director,
@@ -37,6 +38,7 @@ from tests.stores.budget_support import (
     person,
     read,
     requester,
+    with_role,
 )
 
 
@@ -380,3 +382,40 @@ def test_a_decision_body_requires_the_step_and_the_round(name: str) -> None:
     ref = operation["requestBody"]["content"]["application/json"]["schema"]["$ref"]
     schema = app.openapi()["components"]["schemas"][ref.rsplit("/", 1)[-1]]
     assert {"step", "round"} <= set(schema["required"])
+
+
+# --- The deputy role opens no department ---------------------------------------------
+
+
+async def test_the_deputy_role_does_not_open_the_own_department(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The seeded role with a department scope, in the department that asks."""
+    deputy = await with_role(
+        db_async,
+        await person(db_async, "dept_a"),
+        "stores-budget-deputy",
+        department="dept_a",
+    )
+    await name_deputy(db_async, async_client, deputy)
+    colleague = await requester(db_async, "dept_a")
+    theirs = await asked(async_client, colleague, submit=True)
+    boss = await person(
+        db_async, "dept_a", READ, WRITE, GENERAL, MANAGER, DIRECTOR, scope=ALL
+    )
+    waiting = await asked(async_client, boss, submit=True)
+    assert (await read(async_client, deputy, theirs["id"])).status_code == 404
+    listed = await async_client.get(f"{API}/budget-requests", headers=auth(deputy))
+    assert [row["id"] for row in listed.json()["data"]] == [waiting["id"]]
+    assert (
+        await act(async_client, deputy, waiting["id"], "approve")
+    ).status_code == 200
+    assert (await read(async_client, deputy, waiting["id"])).status_code == 200
+
+
+async def test_text_the_database_cannot_keep_is_refused(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    user = await requester(db_async, "dept_a")
+    refused = await ask(async_client, user, details="Bad\x00text")
+    assert refused.status_code == 422

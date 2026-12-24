@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import Date, Select, cast, func, or_, select
+from sqlalchemy import ColumnElement, Date, Select, cast, func, or_, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +19,7 @@ from src.utils.timezones import DEFAULT_TIMEZONE, GRENADA, local_to_utc
 
 from . import findings, service
 from .exceptions import InspectionConflictError, InspectionNotFoundError
+from .messages import MAX_PHOTOS
 from .models import (
     Answer,
     Correction,
@@ -463,7 +464,9 @@ def _add_finding(
 
 
 def _add_photos(finding: Finding, photo_ids: list[str]) -> None:
-    finding.photo_ids = list(dict.fromkeys([*finding.photo_ids, *photo_ids]))
+    # Every answer keeps its own photos; the finding shows the first ones.
+    merged = dict.fromkeys([*finding.photo_ids, *photo_ids])
+    finding.photo_ids = list(merged)[:MAX_PHOTOS]
 
 
 async def _raise_at_once(
@@ -750,18 +753,33 @@ async def detail(
         replaced_answers=[answer_public(a, replaced=True) for a in replaced],
         findings=[findings.public(f) for f in raised],
         corrections=[correction_public(c) for c in corrections],
-        open_findings=await _open_findings(session, inspection),
+        open_findings=await _open_findings(
+            session, inspection, viewer_id=viewer_id, sees_persons=sees_persons
+        ),
     )
 
 
 async def _open_findings(
-    session: AsyncSession, inspection: Inspection
+    session: AsyncSession,
+    inspection: Inspection,
+    *,
+    viewer_id: uuid.UUID,
+    sees_persons: bool,
 ) -> list[OpenFinding]:
+    # Whose work was inspected: the faults of earlier rounds are of that person too,
+    # so they follow the same rule as the subject.
+    whose: ColumnElement[bool] = true()
+    if not sees_persons:
+        whose = or_(
+            Inspection.subject_kind.is_distinct_from(SubjectKind.PERSON_WORK.value),
+            Inspection.started_by == viewer_id,
+        )
     rows = await session.scalars(
         select(Finding)
         .join(Inspection, Inspection.id == Finding.inspection_id)
         .where(
             Finding.organisation_id == inspection.organisation_id,
+            whose,
             Finding.status.in_(findings.UNSOLVED),
             Finding.criterion_key.is_not(None),
             Inspection.template_id == inspection.template_id,

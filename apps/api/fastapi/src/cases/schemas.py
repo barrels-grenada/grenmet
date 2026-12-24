@@ -7,7 +7,7 @@ from typing import Annotated
 
 from pydantic import Field, PlainSerializer, field_validator
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, TextInput, UtcDateTime
 
 from .models import (
     CaseActionStatus,
@@ -33,7 +33,7 @@ CaseTimestamp = Annotated[
 ]
 
 
-class CaseVersion(BaseModel):
+class CaseVersion(TextInput):
     expected_updated_at: CaseTimestamp | None = Field(
         default=None,
         description="Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.",
@@ -71,12 +71,12 @@ class CaseMemberListPublic(BaseModel):
 # --- risk grid ----------------------------------------------------------------------
 
 
-class CaseRiskLikelihood(BaseModel):
+class CaseRiskLikelihood(TextInput):
     value: int = Field(ge=1, le=9)
     label: str = Field(min_length=1, max_length=60)
 
 
-class CaseRiskSeverity(BaseModel):
+class CaseRiskSeverity(TextInput):
     code: str = Field(pattern=r"^[A-Z]$")
     label: str = Field(min_length=1, max_length=60)
 
@@ -153,7 +153,7 @@ class CaseWorkPublic(BaseModel):
     waiting_groups: list[CaseWaitingGroup]
 
 
-class CaseRecordRef(BaseModel):
+class CaseRecordRef(TextInput):
     """The record a case came from, for example ``incidents.incident``."""
 
     kind: str = Field(min_length=1, max_length=60, pattern=r"^[a-z_]+\.[a-z_]+$")
@@ -167,7 +167,7 @@ class CaseSourcePublic(BaseModel):
     available: bool = False
 
 
-class CaseCreate(BaseModel):
+class CaseCreate(TextInput):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=20000)
     location: str | None = Field(default=None, max_length=200)
@@ -236,7 +236,7 @@ class CasePage(BaseModel):
     total_pages: int
 
 
-class CaseRiskAssessmentCreate(BaseModel):
+class CaseRiskAssessmentCreate(TextInput):
     kind: CaseRiskKind
     likelihood: int = Field(ge=1, le=9)
     severity: str = Field(pattern=r"^[A-Z]$")
@@ -274,7 +274,7 @@ class CaseRiskAssessmentPublic(BaseModel):
     created_at: UtcDateTime
 
 
-class CaseActionCreate(BaseModel):
+class CaseActionCreate(TextInput):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=10000)
     #: An active member of the organisation.
@@ -324,7 +324,7 @@ class CaseActionPublic(BaseModel):
 # --- investigation -----------------------------------------------------------------
 
 
-class ContributingFactorCreate(BaseModel):
+class ContributingFactorCreate(TextInput):
     category: FactorCategory
     name: str = Field(min_length=1, max_length=120)
 
@@ -351,7 +351,7 @@ class ContributingFactorPublic(BaseModel):
     updated_at: CaseTimestamp | None
 
 
-class WhyStep(BaseModel):
+class WhyStep(TextInput):
     """One step of the "5 whys". ``answer`` may be empty while the investigation
     is a draft; submitting needs every step answered."""
 

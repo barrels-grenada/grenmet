@@ -558,3 +558,43 @@ async def test_projects_are_archived_and_refuse_a_week_to_come(
     assert listed.json()["data"] == []
     closed = await async_client.post(f"{url}/notes", headers=owner, json=note)
     assert closed.status_code == 409
+
+
+async def test_an_airport_only_an_incident_names_has_a_report(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async, apps=("opslog", "incidents"))
+    await _log(async_client, world, airport="TGPY")
+    made = await async_client.post(
+        INCIDENTS,
+        headers=world.h(world.owner),
+        json={"title": "Fuel spill", "airport": "TGPZ", "occurred_at": NOON},
+    )
+    assert made.status_code == 201, made.text
+    listed = await async_client.get(REPORTS, headers=world.h(world.owner))
+    assert listed.json()["airports"] == ["TGPY", "TGPZ"]
+    draft = await _start(async_client, world, airport="TGPZ")
+    [line] = _part(draft, "incidents")["lines"]
+    assert "Fuel spill" in line["text"]
+
+
+async def test_an_entry_moved_to_another_day_asks_for_a_new_version(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    made = await _entry(
+        async_client, world, log_id, world.writer, text="First", occurred_at=NOON
+    )
+    draft = await _start(async_client, world)
+    await _send(async_client, world, draft)
+    await db_async.execute(
+        update(OpsLogEntry)
+        .where(OpsLogEntry.id == made.json()["id"])
+        .values(occurred_at=OpsLogEntry.occurred_at + timedelta(days=1))
+    )
+    await db_async.commit()
+    read = await async_client.get(
+        f"{REPORTS}/{draft['id']}", headers=world.h(world.owner)
+    )
+    assert read.json()["entries_since"] == 1

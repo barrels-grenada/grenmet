@@ -339,6 +339,8 @@ class Finding(Base):
         _parent("inspection_id", "inspection"),
         _one_of("status", FindingStatus),
         _one_of("severity", Severity),
+        #: The words of another module, so the shape is checked and not the list.
+        sa.CheckConstraint("work_order_status ~ '^[a-z_]+$'", name="work_order_status"),
         sa.UniqueConstraint("id", "organisation_id"),
         sa.UniqueConstraint("inspection_id", "criterion_key"),
         sa.UniqueConstraint("organisation_id", "client_key"),

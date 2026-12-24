@@ -68,7 +68,8 @@ TWO_STEP_PERMISSION_KEYS: tuple[str, ...] = tuple(
 # route then limits it to the department, the organisation or the person
 # (``permitted_departments``, ``require_organisation_permission``,
 # ``can_act_on_user``, the HR access modules, ``require_setup_organisation``,
-# ``require_organisation_wide``, stores ``scoped_departments``). Every other key is
+# ``require_organisation_wide``, stores ``scoped_departments``; the budget deputy's key
+# opens only requests that name the person). Every other key is
 # organisation-wide: a scoped assignment of it grants nothing through
 # ``has_permission`` / ``require_permission`` / ``can``. An explicit list on purpose:
 # ``tests/auth/test_scoped_grants_strict.py`` pins it, so a new entry is a deliberate
@@ -132,6 +133,7 @@ SCOPE_BOUNDED_KEYS: frozenset[str] = frozenset(
         "stores.budget_request.approve_director",
         "stores.budget_request.approve_manager",
         "stores.budget_request.read",
+        "stores.budget_request.read_as_deputy",
         "stores.budget_request.submit",
         "stores.budget_request.write",
         "stores.manage",
@@ -746,7 +748,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "stores-budget-deputy": (
         "Deputy who signs the last budget step when its holder asks",
-        ("stores.budget_request.read",),
+        ("stores.budget_request.read_as_deputy",),
     ),
     "stores-budget-deputy-admin": (
         "Names the budget deputy of the organisation",

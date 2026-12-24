@@ -24,6 +24,8 @@ MANAGE = "stores.manage"
 
 # Budget requests (one action each).
 BUDGET_READ = "stores.budget_request.read"
+#: Opens only what is asked of the named deputy, never a department's requests.
+BUDGET_READ_AS_DEPUTY = "stores.budget_request.read_as_deputy"
 BUDGET_WRITE = "stores.budget_request.write"
 BUDGET_SUBMIT = "stores.budget_request.submit"
 BUDGET_APPROVE_MANAGER = "stores.budget_request.approve_manager"
@@ -51,6 +53,20 @@ async def context_for(session: AsyncSession, user: User) -> Context:
 
 def require(ctx: Context, key: str) -> None:
     if not has_permission(current_user=ctx.user, permission_key=key):
+        raise StoresPermissionError("Insufficient permission")
+
+
+def may_open_budget_requests(user: User) -> bool:
+    """Holds one of the two reading keys. What they may then see is another question
+    (``budget.read_reach``)."""
+    return any(
+        has_permission(current_user=user, permission_key=key)
+        for key in (BUDGET_READ, BUDGET_READ_AS_DEPUTY)
+    )
+
+
+def require_budget_reading(ctx: Context) -> None:
+    if not may_open_budget_requests(ctx.user):
         raise StoresPermissionError("Insufficient permission")
 
 

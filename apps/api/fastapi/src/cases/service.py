@@ -384,10 +384,12 @@ class CaseSummary:
     investigation_status: str | None
 
 
-def newest_assessment() -> FromClause:
-    """The risk of a case now: its newest assessment of either kind."""
+def newest_assessment(kind: CaseRiskKind | None = None) -> FromClause:
+    """The risk of a case now: its newest assessment of either kind, or of ``kind``."""
+    of_kind = true() if kind is None else CaseRiskAssessment.kind == kind.value
     return (
         select(
+            CaseRiskAssessment.id,
             CaseRiskAssessment.band,
             func.concat(
                 CaseRiskAssessment.likelihood, CaseRiskAssessment.severity
@@ -397,11 +399,11 @@ def newest_assessment() -> FromClause:
             CaseRiskAssessment.accepted_at,
             CaseRiskAssessment.created_at,
         )
-        .where(CaseRiskAssessment.case_id == Case.id)
+        .where(CaseRiskAssessment.case_id == Case.id, of_kind)
         .order_by(CaseRiskAssessment.created_at.desc(), CaseRiskAssessment.id.desc())
         .limit(1)
         .correlate(Case)
-        .lateral("risk_now")
+        .lateral("risk_now" if kind is None else f"risk_{kind.value}")
     )
 
 

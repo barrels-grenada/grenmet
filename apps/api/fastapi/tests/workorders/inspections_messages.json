@@ -11,7 +11,8 @@
     "photo_ids": ["00000000-0000-4000-8000-000000000002"],
     "latitude": 12.0042,
     "longitude": -61.7862,
-    "solve_before": "2027-01-31"
+    "solve_before": "2027-01-31",
+    "reason": null
   },
   "done": {
     "organisation_id": "org_example",

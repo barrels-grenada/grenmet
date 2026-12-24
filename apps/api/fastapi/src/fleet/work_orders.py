@@ -132,12 +132,18 @@ async def receive(session: AsyncSession, event: IntegrationEvent) -> None:
         row.work_order_version is not None and row.work_order_version >= reply.version
     ):
         return
-    if (
-        reply.repaired_by is not None
-        and reply.repaired_by != row.work_order_repaired_by
-    ):
+    # An order sent back to work names nobody until it is done again; the list keeps
+    # everybody who was named before.
+    if reply.repaired_by != row.work_order_repaired_by:
         row.work_order_repaired_by = reply.repaired_by
-        row.work_order_repaired_at = schemas.naive(event.occurred_at)
+        row.work_order_repaired_at = None
+        if reply.repaired_by is not None:
+            at = schemas.naive(event.occurred_at)
+            row.work_order_repaired_at = at
+            row.work_order_repairs = [
+                *row.work_order_repairs,
+                {"by": str(reply.repaired_by), "at": at.isoformat()},
+            ]
     row.work_order_id = reply.order_id
     row.work_order_number = (
         str(reply.order_number) if reply.order_number is not None else None

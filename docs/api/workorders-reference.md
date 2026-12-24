@@ -125,7 +125,8 @@ The organisation audit retains actor ids and status changes, excluding free text
 Enqueue the outbox message `workorders.open`, which only this module reads, with the organisation id on the envelope and
 `organisation_id`, `source_kind`, `source_id`, `request_id`, `title`,
 `description`, `place`, `priority` and optional `solve_before` (a Grenada day; the
-order is due at its end), `latitude`, `longitude` and `photo_ids` in the payload. `place` may be empty or null (the order then says
+order is due at its end), `latitude`, `longitude`, `photo_ids` and `reason` in the payload. A new request for an order that is
+done but not closed sends it back to work, with `reason` in its history. `place` may be empty or null (the order then says
 "Not given"). Unknown fields are ignored. A mismatched organisation or invalid payload is
 dead-lettered. Repeat deliveries use the
 same organisation, kind and id as a single source. Automatic orders have no

@@ -80,7 +80,7 @@ times already missed stay missed.
 `workorders.open` once: `organisation_id`, `source_kind`
 `inspections.finding`, `source_id`, `request_id` (new for every request),
 `title`, `description`, `place`, `priority` (`low`, `normal`, `high`, `urgent`)
-and `solve_before` (date). Until an answer comes,
+`solve_before` (date) and `reason` (why the last repair did not help, else null). Until an answer comes,
 `work_order_number` is null: asked, not ordered.
 
 The integration event `workorders.order_changed` carries `organisation_id`, `source_kind`, `source_id`,
@@ -136,7 +136,12 @@ with a section; a reason for a missed inspection; vehicles on a plan.
 - Publishing needs `severity` and `fault_label` on every point that can fail.
 - `client_started_at` and `client_finished_at` judge `missed` and `overdue` when
   plausible; `received_late` marks a round that arrived after `late_after`.
-- `POST /findings/{id}/not-solved` with a `note` opens an ordered finding again.
+- An ordered finding is solved only after its work order is reported done (409
+  before that), and not by the person who repaired it (403).
+- `POST /findings/{id}/not-solved` with a `note` opens an ordered finding again, once
+  the work is reported done or while no order was heard of. Asking for a work order
+  again sends the note along: an order still waiting to be closed goes back to work.
+- A finding holds at most 50 photos; `solve_before` is before the year 2200.
 - Solving publishes `inspections.finding_solved`.
 - Every 409 of a change carries `code` where the phone must act:
   `already_started`, `still_needed`, `answers_changed`, `finished`,

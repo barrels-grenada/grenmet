@@ -7,8 +7,9 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, TextInput, UtcDateTime
 
+from .messages import SOLVE_BEFORE_END
 from .models import (
     FindingStatus,
     InspectionStatus,
@@ -73,12 +74,12 @@ class AnswerResult(str, Enum):
     NOT_CHECKED = "not_checked"
 
 
-class Choice(BaseModel):
+class Choice(TextInput):
     value: str = Field(min_length=1, max_length=80)
     fails: bool = False
 
 
-class Criterion(BaseModel):
+class Criterion(TextInput):
     key: Key
     label: Title
     guidance: LongText = ""
@@ -120,7 +121,7 @@ class Criterion(BaseModel):
         return self
 
 
-class Section(BaseModel):
+class Section(TextInput):
     key: Key
     title: Title
     criteria: list[Criterion] = Field(min_length=1, max_length=100)
@@ -141,13 +142,13 @@ Sections = Annotated[
 ]
 
 
-class TemplateCreate(BaseModel):
+class TemplateCreate(TextInput):
     name: Name
     description: LongText = ""
     sections: Sections
 
 
-class TemplateDraftUpdate(BaseModel):
+class TemplateDraftUpdate(TextInput):
     name: Name | None = None
     description: LongText | None = None
     sections: Sections
@@ -191,7 +192,7 @@ def _different_times(times: list[str]) -> list[str]:
     return times
 
 
-class PlanCreate(BaseModel):
+class PlanCreate(TextInput):
     template_id: str = Field(max_length=40)
     name: Name
     location: Place | None = None
@@ -208,7 +209,7 @@ class PlanCreate(BaseModel):
     close_minutes: int = Field(default=240, ge=1, le=MAX_CLOSE_MINUTES)
 
 
-class PlanUpdate(BaseModel):
+class PlanUpdate(TextInput):
     """Only the fields sent change. ``active`` false pauses the plan."""
 
     name: Name | None = None
@@ -247,7 +248,7 @@ class PlanList(BaseModel):
     count: int
 
 
-class Subject(BaseModel):
+class Subject(TextInput):
     """What was inspected. For ``person_work`` keep only a work reference (for
     example a staff number) and a name; readers without ``inspections.persons.read``
     who did not start the inspection see the kind alone."""
@@ -257,7 +258,7 @@ class Subject(BaseModel):
     name: str | None = Field(default=None, max_length=120)
 
 
-class InspectionStart(BaseModel):
+class InspectionStart(TextInput):
     #: The phone's key for this start; sending it again returns the same inspection.
     client_key: ClientKey
     template_id: str = Field(max_length=40)
@@ -279,7 +280,7 @@ class InspectionStart(BaseModel):
         return self
 
 
-class AnswerSend(BaseModel):
+class AnswerSend(TextInput):
     #: The idempotency key of this one answer.
     client_key: ClientKey
     criterion_key: Key
@@ -334,7 +335,7 @@ class PauseChange(BaseModel):
     paused: bool
 
 
-class FinishInspection(BaseModel):
+class FinishInspection(TextInput):
     #: The name the inspector types to sign.
     signature_name: Name
     #: ``client_key`` of every current answer the signer saw.
@@ -342,7 +343,7 @@ class FinishInspection(BaseModel):
     client_finished_at: InputTime | None = None
 
 
-class CorrectionCreate(BaseModel):
+class CorrectionCreate(TextInput):
     client_key: ClientKey
     criterion_key: Key | None = None
     text: Reason
@@ -356,11 +357,11 @@ class CorrectionPublic(BaseModel):
     created_at: UtcDateTime
 
 
-class SolveBefore(BaseModel):
+class SolveBefore(TextInput):
     """1, 7 or 30 days from the day it was raised, or a date. Neither keeps the
     default of the severity."""
 
-    solve_before: date | None = None
+    solve_before: date | None = Field(default=None, lt=SOLVE_BEFORE_END)
     solve_within_days: Literal[1, 7, 30] | None = None
 
     @model_validator(mode="after")
@@ -398,15 +399,15 @@ class FindingUpdate(SolveBefore):
     immediate_action: LongText | None = None
 
 
-class FindingNotSolved(BaseModel):
+class FindingNotSolved(TextInput):
     note: Reason
 
 
-class FindingSolve(BaseModel):
+class FindingSolve(TextInput):
     note: Reason
 
 
-class FindingAccept(BaseModel):
+class FindingAccept(TextInput):
     reason: Reason
 
 

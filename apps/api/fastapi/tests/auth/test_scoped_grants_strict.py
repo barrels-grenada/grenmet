@@ -144,6 +144,7 @@ PINNED_SCOPE_BOUNDED_KEYS = [
     "stores.budget_request.approve_director",
     "stores.budget_request.approve_manager",
     "stores.budget_request.read",
+    "stores.budget_request.read_as_deputy",
     "stores.budget_request.submit",
     "stores.budget_request.write",
     "stores.manage",

@@ -39,6 +39,9 @@ from .models import (
 
 logger = logging.getLogger(__name__)
 
+#: The reason in the history when the asking module gives none.
+ASKED_AGAIN = "Asked for again: the fault is still there"
+
 
 async def by_id[T: WorkOrderRow](
     session: AsyncSession,
@@ -460,10 +463,29 @@ async def unfinished_for(
 
 
 async def answer_again(
-    session: AsyncSession, order: WorkOrder, request_id: str
+    session: AsyncSession,
+    order: WorkOrder,
+    request_id: str,
+    *,
+    reason: str | None = None,
 ) -> None:
-    """A newer request for a source whose order is unfinished gets that order."""
+    """A newer request for a source whose order is unfinished gets that order.
+
+    Asking again about work reported done says that it did not help: the order goes
+    back to work. Answering "done" again would show an unrepaired fault as repaired."""
     order.request_id = request_id
+    if order.status == WorkOrderStatus.DONE.value:
+        at = await history.moment(session, order, None)
+        transitions.move_order(order, WorkOrderStatus.IN_PROGRESS, actor_id=None, at=at)
+        history.record(
+            session,
+            order,
+            WorkOrderStep.SENT_BACK,
+            None,
+            at=at,
+            reason=reason or ASKED_AGAIN,
+        )
+        order.version += 1
     await _announce(session, order, answering=request_id)
     await session.flush()
 

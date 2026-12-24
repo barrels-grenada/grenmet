@@ -19,9 +19,14 @@ TRANSITIONS: dict[str, frozenset[str]] = {
 
 
 def move_order(
-    order: WorkOrder, target: WorkOrderStatus, *, actor_id: uuid.UUID, at: datetime
+    order: WorkOrder,
+    target: WorkOrderStatus,
+    *,
+    actor_id: uuid.UUID | None,
+    at: datetime,
 ) -> None:
-    """Move ``order`` and stamp what the move implies, at the time that counts."""
+    """Move ``order`` and stamp what the move implies, at the time that counts.
+    ``actor_id`` is ``None`` only when the asking module sends the work back."""
     if target.value not in TRANSITIONS[order.status]:
         raise WorkOrderConflictError("The work order cannot make that change")
     order.waiting_reason = None

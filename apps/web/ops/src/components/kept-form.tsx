@@ -29,7 +29,11 @@ export function KeptForm({
     sending.current = true;
     setBusy(true);
     setMessage(null);
-    const data = new FormData(event.currentTarget, event.nativeEvent.submitter);
+    const form = event.currentTarget;
+    const { submitter } = event.nativeEvent;
+    const typed = () => JSON.stringify([...new FormData(form, submitter)]);
+    const data = new FormData(form, submitter);
+    const sent = typed();
     try {
       const response = await fetch(action, {
         body: JSON.stringify(Object.fromEntries(data)),
@@ -41,6 +45,15 @@ export function KeptForm({
         message?: string;
         to?: string;
       } | null;
+      if (body?.kind === "ok" && typed() !== sent) {
+        setSaved(true);
+        setMessage(
+          "Saved as it was when you pressed the button. What you typed after that is not saved: copy it, then read the page again."
+        );
+        sending.current = false;
+        setBusy(false);
+        return;
+      }
       if (body?.kind === "ok") {
         goTo(nextPage(body.to, window.location.href));
         return;

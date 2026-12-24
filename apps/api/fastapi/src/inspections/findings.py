@@ -27,6 +27,7 @@ from .messages import (
     DONE_STATUSES,
     FINDING_KIND,
     FINDING_SOLVED_EVENT,
+    MAX_PHOTOS,
     PRIORITIES,
     REFUSED_STATUS,
     WORK_ORDER_OPEN_TOPIC,
@@ -45,6 +46,7 @@ from .schemas import (
 from .transitions import move_finding
 
 PHOTO_PURPOSE = "inspection-photo"
+NOT_SOLVED_STATUS = "not_solved"
 UNSOLVED = (FindingStatus.OPEN.value, FindingStatus.WORK_ORDERED.value)
 #: ``Severity`` is declared mildest first; the list shows the worst first.
 _RANK = case(
@@ -224,7 +226,10 @@ async def update(
         raise InspectionConflictError(f"A {finding.status} finding cannot change")
     if body.photo_ids:
         added = await keep_photos(session, organisation_id, body.photo_ids)
-        finding.photo_ids = list(dict.fromkeys([*finding.photo_ids, *added]))
+        merged = list(dict.fromkeys([*finding.photo_ids, *added]))
+        if len(merged) > MAX_PHOTOS:
+            raise AppValidationError(f"A finding holds at most {MAX_PHOTOS} photos")
+        finding.photo_ids = merged
     if body.severity is not None:
         _lower(finding, body.severity, user_id, body.severity_reason)
     changes = body.model_dump(
@@ -254,6 +259,11 @@ async def order_work(
         finding.work_order_reason = "Work orders are not on for this organisation"
         await session.flush()
         return finding
+    not_solved_note = (
+        finding.work_order_reason
+        if finding.work_order_status == NOT_SOLVED_STATUS
+        else None
+    )
     move_finding(finding, FindingStatus.WORK_ORDERED)
     # A new request: nothing said about an earlier one counts any more.
     request_id = new_id("wor")
@@ -284,6 +294,7 @@ async def order_work(
             photo_ids=finding.photo_ids,
             latitude=finding.latitude,
             longitude=finding.longitude,
+            reason=not_solved_note,
         ).model_dump(),
     )
     await session.flush()
@@ -299,8 +310,18 @@ async def close(
     note: str,
 ) -> Finding:
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
-    if target is FindingStatus.SOLVED and user_id == finding.work_order_repaired_by:
-        raise InspectionRepairerError()
+    if target is FindingStatus.SOLVED:
+        # Before the work is reported done nobody knows who did it, so the person who
+        # repairs could check their own repair in that gap.
+        if (
+            finding.status == FindingStatus.WORK_ORDERED.value
+            and finding.work_order_status not in DONE_STATUSES
+        ):
+            raise InspectionConflictError(
+                "The work order is not reported done yet. Check it after that"
+            )
+        if user_id == finding.work_order_repaired_by:
+            raise InspectionRepairerError()
     if target is FindingStatus.ACCEPTED and user_id == finding.raised_by:
         raise InspectionRaiserError()
     move_finding(finding, target)
@@ -333,13 +354,19 @@ async def not_solved(
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if finding.status != FindingStatus.WORK_ORDERED.value:
         raise InspectionConflictError("Only an ordered finding can be not solved")
+    # With no order heard of there is nothing to wait for: this is the way out.
+    if (
+        finding.work_order_id is not None
+        and finding.work_order_status not in DONE_STATUSES
+    ):
+        raise InspectionConflictError("The work order is not reported done yet")
     move_finding(finding, FindingStatus.OPEN)
     # Nothing more about the old request counts.
     finding.work_order_request_id = None
     finding.work_order_id = None
     finding.work_order_number = None
     finding.work_order_version = None
-    finding.work_order_status = "not_solved"
+    finding.work_order_status = NOT_SOLVED_STATUS
     finding.work_order_reason = note
     await session.flush()
     return finding

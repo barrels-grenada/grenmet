@@ -76,6 +76,11 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "valid_from <= valid_to", name=op.f("access_pass_date_order_check")
         ),
+        sa.CheckConstraint(
+            "status IN ('submitted', 'changes_requested', 'approved', 'refused', 'issued', "
+            "'expired', 'lost', 'revoked', 'returned', 'replaced')",
+            name=op.f("access_pass_status_check"),
+        ),
         schema="passes",
     )
     op.create_index(

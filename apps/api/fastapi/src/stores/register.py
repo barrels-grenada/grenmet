@@ -32,6 +32,10 @@ DOMAIN = Domain(
             "Read own budget requests and those of departments in scope",
         ),
         PermissionDef(
+            "stores.budget_request.read_as_deputy",
+            "Read only the budget requests that wait for you as the named deputy, or that you decided on",
+        ),
+        PermissionDef(
             "stores.budget_request.write",
             "Ask for a budget item and change own draft",
         ),

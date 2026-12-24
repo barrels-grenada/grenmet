@@ -315,6 +315,12 @@ def upgrade() -> None:
         sa.Column("work_order_version", sa.BigInteger(), nullable=True),
         sa.Column("work_order_repaired_by", sa.Uuid(), nullable=True),
         sa.Column("work_order_repaired_at", sa.DateTime(), nullable=True),
+        sa.Column(
+            "work_order_repairs",
+            JSONB(),
+            server_default=sa.text("'[]'::jsonb"),
+            nullable=False,
+        ),
         sa.Column("work_order_reason", sa.Text(), nullable=True),
         sa.ForeignKeyConstraint(
             ["organisation_id", "vehicle_id"],

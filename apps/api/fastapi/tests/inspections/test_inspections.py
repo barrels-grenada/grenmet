@@ -18,6 +18,8 @@ from src.organisations.models import Membership, MembershipRole, OrganisationApp
 from src.storage import uploads
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc, utc_to_local
+from src.workorders import service as work_orders
+from src.workorders.models import WorkOrder, WorkOrderStatus
 from tests.factories import make_user
 from tests.inspections.support import OrderChanged, grant, upload
 from tests.organisations.support import headers_for, make_org
@@ -1377,3 +1379,126 @@ async def test_solving_publishes_and_the_order_carries_the_photos(
     assert event["data"].finding_id == finding
     assert event["data"].order_id == "wo_1"
     assert event["data"].solved_by == org.owner.id
+
+
+async def test_open_faults_of_a_persons_work_need_the_persons_key(org: Org) -> None:
+    subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
+    template = await org.template()
+    first = await org.start(template, subject=subject)
+    await org.answer(
+        first, "surface", result="fail", photo_ids=[await org.photo()], note="Skipped"
+    )
+    await org.answer(first, "depth", number=1)
+    known = (await org.finish(first))["findings"][0]["id"]
+    path = f"/inspections/{await org.start(template, subject=subject)}"
+    assert (await org.call("GET", path, by=org.viewer))["open_findings"] == []
+    for reader in (org.inspector, org.owner):
+        shown = (await org.call("GET", path, by=reader))["open_findings"]
+        assert [f["finding_id"] for f in shown] == [known]
+
+
+async def test_solving_waits_until_the_work_is_reported_done(org: Org) -> None:
+    finding, path = await _asked(org)
+    note = {"note": "Looks fine"}
+    await org.call("POST", f"{path}/solve", note, status=409)
+    await _hear(org, finding, "in_progress", 3)
+    for step in ("solve", "not-solved"):
+        refused = await org.call("POST", f"{path}/{step}", note, status=409)
+        assert "not reported done" in refused["detail"]
+    await _hear(org, finding, "done", 4, repaired_by=org.owner.id)
+    await org.call("POST", f"{path}/solve", note, status=403)
+
+
+async def test_late_news_still_says_who_repaired_it(org: Org) -> None:
+    """The way out while no order was heard of must not hide the repairer."""
+    finding, path = await _asked(org)
+    old = await _request_id(org, finding)
+    note = {"note": "No answer"}
+    assert (await org.call("POST", f"{path}/not-solved", note))["status"] == "open"
+    await _hear(org, finding, "done", 4, request_id=old, repaired_by=org.owner.id)
+    told = await org.call("GET", path)
+    assert (told["status"], told["work_order_id"]) == ("open", None)
+    await org.call("POST", f"{path}/solve", note, status=403)
+
+
+async def test_a_finding_stays_inside_what_work_orders_take(org: Org) -> None:
+    finding = await org.failed_finding()
+    path = f"/findings/{finding}"
+    full = [str(uuid.uuid4()) for _ in range(50)]
+    await org.db.execute(
+        update(Finding).where(Finding.id == finding).values(photo_ids=full)
+    )
+    await org.db.commit()
+    photo = str(await upload(org.db, org.id, org.owner))
+    refused = await org.call("PATCH", path, {"photo_ids": [photo]}, status=422)
+    assert "at most 50" in refused["detail"]
+    await org.call("PATCH", path, {"solve_before": "2200-01-01"}, status=422)
+    await org.call("PATCH", path, {"solve_before": "2199-12-31"})
+    # An answer is never refused for it: the photo stays on the answer.
+    row = Finding(photo_ids=full)
+    execution._add_photos(row, [photo])
+    assert row.photo_ids == full
+
+
+async def test_text_the_database_cannot_keep_is_refused(org: Org) -> None:
+    body = {"client_key": "nul", "title": "Bad\x00text", "severity": "low"}
+    await org.call("POST", "/findings", body, status=422)
+
+
+async def test_a_repair_that_did_not_help_goes_back_to_work(org: Org) -> None:
+    """Through both modules: the same order, and the finding waits for new work."""
+
+    async def deliver() -> None:
+        await outbox.drain(
+            org.db,
+            only_topics={"workorders.open", f"event:inspections:{EVENT}"},
+        )
+
+    async def order() -> WorkOrder:
+        [row] = await org.db.scalars(
+            select(WorkOrder)
+            .where(WorkOrder.source_id == finding)
+            .execution_options(populate_existing=True)
+        )
+        return row
+
+    async def finish() -> None:
+        row = await order()
+        for target in (WorkOrderStatus.IN_PROGRESS, WorkOrderStatus.DONE):
+            if row.status != target.value:
+                await work_orders.change_status(
+                    org.db, org.id, row.id, row.version, target, actor_id=org.plain.id
+                )
+        await org.db.commit()
+        await deliver()
+
+    finding, path = await _asked(org)
+    await deliver()
+    await deliver()
+    await org.db.execute(
+        update(WorkOrder)
+        .where(WorkOrder.source_id == finding)
+        .values(status="assigned", team="Electrical")
+    )
+    await org.db.commit()
+    await finish()
+    assert (await org.call("GET", path))["awaiting_check"] is True
+
+    await org.call("POST", f"{path}/not-solved", {"note": "Still broken"})
+    await org.call("POST", f"{path}/work-order")
+    await deliver()
+    await deliver()
+    row = await order()
+    assert (row.status, row.completed_by) == ("in_progress", None)
+    _, _, steps = await work_orders.details(org.db, row)
+    assert (steps[-1].what, steps[-1].reason) == ("sent_back", "Still broken")
+    told = await org.call("GET", path)
+    assert (told["status"], told["work_order_status"]) == (
+        "work_ordered",
+        "in_progress",
+    )
+    assert told["awaiting_check"] is False
+    await org.call("POST", f"{path}/solve", {"note": "Checked"}, status=409)
+    await finish()
+    done = await org.call("POST", f"{path}/solve", {"note": "Checked"})
+    assert done["status"] == "solved"

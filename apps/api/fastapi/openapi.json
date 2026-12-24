@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Barrels Grenada",
+    "title": "x",
     "description": "The Barrels Grenada API for authenticated administration, human resources, weather products, CAP alerts, and observation registration.",
     "contact": {
       "name": "Barrels Grenada maintainers"
@@ -42508,7 +42508,7 @@
           "stores"
         ],
         "summary": "List budget requests",
-        "description": "The caller's own budget requests plus the non-draft ones of departments in scope. Requires stores.budget_request.read.",
+        "description": "The caller's own budget requests plus the non-draft ones of departments in scope. Requires stores.budget_request.read, or stores.budget_request.read_as_deputy for only what waits for you as the named deputy.",
         "operationId": "storesListBudgetRequests",
         "security": [
           {

@@ -564,7 +564,7 @@ async def _budget_public(
     operation_id="storesListBudgetRequests",
     response_model=BudgetRequestListPublic,
     summary="List budget requests",
-    description="The caller's own budget requests plus the non-draft ones of departments in scope. Requires stores.budget_request.read.",
+    description="The caller's own budget requests plus the non-draft ones of departments in scope. Requires stores.budget_request.read, or stores.budget_request.read_as_deputy for only what waits for you as the named deputy.",
     responses=AUTHENTICATED,
 )
 async def list_budget_requests(

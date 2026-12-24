@@ -5,7 +5,7 @@ from typing import Annotated, Self
 
 from pydantic import Field, field_validator, model_validator
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, TextInput, UtcDateTime
 
 from .models import (
     MAX_BUDGET_AMOUNT_MINOR,
@@ -285,7 +285,7 @@ Amount = Annotated[int, Field(ge=0, le=MAX_BUDGET_AMOUNT_MINOR)]
 RequestedAmount = Annotated[int, Field(gt=0, le=MAX_BUDGET_AMOUNT_MINOR)]
 
 
-class BudgetRequestFields(BaseModel):
+class BudgetRequestFields(TextInput):
     """What a person writes on a budget request. The organisation and department are
     never sent: they come from the employment record of the person who asks."""
 
@@ -337,7 +337,7 @@ class BudgetRequestUpdate(BudgetRequestFields):
     """Replaces the content of a draft."""
 
 
-class BudgetNote(BaseModel):
+class BudgetNote(TextInput):
     #: The step and round the caller was looking at. A decision is taken on what the
     #: caller saw: if the request has moved on, the answer is 409.
     step: BudgetStep
@@ -347,7 +347,7 @@ class BudgetNote(BaseModel):
     _strip = field_validator("note")(_clean)
 
 
-class BudgetApprove(BaseModel):
+class BudgetApprove(TextInput):
     step: BudgetStep
     round: int = Field(ge=1)
     note: str | None = Field(default=None, max_length=500)
@@ -358,7 +358,7 @@ class BudgetApprove(BaseModel):
         return (value or "").strip() or None
 
 
-class BudgetReceive(BaseModel):
+class BudgetReceive(TextInput):
     note: str | None = Field(
         default=None,
         max_length=100,

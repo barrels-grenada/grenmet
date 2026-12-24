@@ -62,6 +62,7 @@ BUDGET_RECEIVERS = events.Audience(
         "stores.budget_request.approve_general",
         "stores.budget_request.receive",
         "stores.budget_request.read",
+        "stores.budget_request.read_as_deputy",
     ),
 )
 BUDGET_LINK = "/salesbus/budget-requests"

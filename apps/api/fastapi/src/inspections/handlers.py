@@ -45,6 +45,10 @@ async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> 
     if finding is None:
         raise outbox.TerminalFailure("work order news names no finding here")
     if payload.request_id != finding.work_order_request_id:
+        # Late news of an earlier request changes nothing but who did that repair, and
+        # only until the present order is heard of.
+        if payload.repaired_by is not None and finding.work_order_version is None:
+            finding.work_order_repaired_by = payload.repaired_by
         return
     if payload.status == REFUSED_STATUS:
         _refused(finding, payload.reason)

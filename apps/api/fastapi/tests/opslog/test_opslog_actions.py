@@ -6,12 +6,13 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.opslog import actions
+from src.opslog.models import OpsLogEntry
 from src.organisations import grants
 from src.organisations.models import Membership, MembershipRole
 from src.utils.timezones import local_today
@@ -380,3 +381,33 @@ async def test_the_team_is_not_written_to_the_history(
     ).all()
     assert rows
     assert all("Team in words" not in str(row.changes) for row in rows)
+
+
+async def test_an_automatic_action_is_at_the_airport_of_its_record(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The incident is at one airport, the log its entry landed in at another."""
+    world = await _world(db_async, apps=("opslog", "incidents"))
+    log_id = (await _log(async_client, world, airport="TGPY"))["id"]
+    incident = await async_client.post(
+        "/api/v1/incidents/org/incidents",
+        headers=world.h(world.owner),
+        json={"title": "Fuel spill", "airport": "TGPZ"},
+    )
+    assert incident.status_code == 201, incident.text
+    action = await _action(async_client, world, log_id, "Clean the stand")
+    await db_async.execute(
+        update(OpsLogEntry)
+        .where(OpsLogEntry.id == action["id"])
+        .values(
+            source="automatic",
+            source_kind="incidents.incident",
+            source_id=incident.json()["id"],
+        )
+    )
+    await db_async.commit()
+    page = await _list(async_client, world, world.owner, airport="TGPZ")
+    assert _texts(page) == ["Clean the stand"]
+    assert (page["data"][0]["airport"], page["unfinished"]) == ("TGPZ", 1)
+    other = await _list(async_client, world, world.owner, airport="TGPY")
+    assert (_texts(other), other["unfinished"]) == ([], 0)

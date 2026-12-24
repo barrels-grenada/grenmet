@@ -23,6 +23,26 @@ const NO_INVESTIGATION = {
   why_steps: [],
 } satisfies Partial<InvestigationPublic>;
 
+/** What was reported. Every decision is about it, so each of their prints has it. */
+const reported = (issue: CaseDetail) => [
+  issue.title,
+  issue.description,
+  issue.location,
+  issue.occurred_at,
+];
+
+const investigated = (
+  inv: Pick<InvestigationPublic, keyof typeof NO_INVESTIGATION>
+) => [
+  inv.status,
+  inv.what_happened,
+  inv.unsafe_acts,
+  inv.unsafe_conditions,
+  inv.why_steps.map((s) => [s.question, s.answer]),
+  inv.root_cause,
+  inv.contributing_factors.map((f) => [f.id, f.name]),
+];
+
 function contents(issue: CaseDetail, part: Part, actionId?: string): unknown {
   // The first save creates the investigation. An empty draft must print the same,
   // or that save would look like a colleague's change to the other forms.
@@ -42,13 +62,7 @@ function contents(issue: CaseDetail, part: Part, actionId?: string): unknown {
         : null;
     }
     case "details":
-      return [
-        issue.title,
-        issue.description,
-        issue.location,
-        issue.occurred_at,
-        issue.status,
-      ];
+      return [...reported(issue), issue.status];
     case "factors":
       return [inv.status, inv.contributing_factors.map((f) => f.id)];
     case "happened":
@@ -65,27 +79,28 @@ function contents(issue: CaseDetail, part: Part, actionId?: string): unknown {
         inv.root_cause,
       ];
     case "review":
-      return [
-        inv.status,
-        inv.what_happened,
-        inv.unsafe_acts,
-        inv.unsafe_conditions,
-        inv.why_steps.map((s) => [s.question, s.answer]),
-        inv.root_cause,
-        inv.contributing_factors.map((f) => [f.id, f.name]),
-      ];
+      return [reported(issue), investigated(inv)];
     case "risk":
       return [
         latestRisk(issue, "initial")?.id,
         latestRisk(issue, "residual")?.id,
         latestRisk(issue, "residual")?.accepted_at,
         issue.status,
+        reported(issue),
       ];
     default:
       return [
         issue.status,
-        inv.status,
-        issue.actions.map((a) => [a.id, a.status]),
+        reported(issue),
+        investigated(inv),
+        issue.actions.map((a) => [
+          a.id,
+          a.status,
+          a.title,
+          a.description,
+          a.owner_user_id,
+          a.due_date,
+        ]),
         latestRisk(issue, "initial")?.id,
         latestRisk(issue, "residual")?.id,
         latestRisk(issue, "residual")?.accepted_at,

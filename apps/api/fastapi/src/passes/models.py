@@ -81,6 +81,10 @@ class AccessPass(Base):
             postgresql_where=sa.text("issued_at IS NOT NULL"),
         ),
         sa.CheckConstraint("valid_from <= valid_to", name="date_order"),
+        sa.CheckConstraint(
+            f"status IN ({', '.join(repr(s.value) for s in PassStatus)})",
+            name="status",
+        ),
         {"schema": "passes"},
     )
 

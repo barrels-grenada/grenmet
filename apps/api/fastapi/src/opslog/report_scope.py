@@ -111,6 +111,63 @@ async def entries_in_scope(
     )
 
 
+async def airports_of(
+    session: AsyncSession,
+    organisation_id: str,
+    rows: Sequence[tuple[OpsLogEntry, OpsLog]],
+) -> dict[str, str | None]:
+    """The airport each entry is about, by entry id: that of its record when a module
+    posted it, else that of its log."""
+    automatic = OpsLogEntrySource.AUTOMATIC.value
+    named = await _record_airports(
+        session,
+        organisation_id,
+        {(e.source_kind, e.source_id) for e, _ in rows if e.source == automatic},
+    )
+    return {
+        entry.id: (
+            named.get((entry.source_kind or "", entry.source_id or ""))
+            if entry.source == automatic
+            else None
+        )
+        or log.airport
+        for entry, log in rows
+    }
+
+
+async def about_airport(
+    session: AsyncSession,
+    organisation_id: str,
+    airport: str,
+    where: Sequence[sa.ColumnElement[bool]],
+) -> sa.ColumnElement[bool]:
+    """Narrows ``where`` to the entries about one airport, by the rule of the report.
+    The query must join ``OpsLog``."""
+    automatic = OpsLogEntry.source == OpsLogEntrySource.AUTOMATIC.value
+    rows = (
+        (
+            await session.execute(
+                select(OpsLogEntry, OpsLog)
+                .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
+                .where(automatic, *where)
+            )
+        )
+        .tuples()
+        .all()
+    )
+    airports = await airports_of(session, organisation_id, rows)
+    found = [entry_id for entry_id, about in airports.items() if about == airport]
+    # A record about every airport, such as a national warning, is about this one too.
+    for entry, _ in rows:
+        source = day_sections.entry_source(entry.source_kind)
+        if source is not None and source.airports is None:
+            found.append(entry.id)
+    return sa.or_(
+        sa.and_(sa.not_(automatic), OpsLog.airport == airport),
+        OpsLogEntry.id.in_(found),
+    )
+
+
 async def _record_airports(
     session: AsyncSession,
     organisation_id: str,

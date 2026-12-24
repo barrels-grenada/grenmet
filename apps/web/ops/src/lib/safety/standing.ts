@@ -147,6 +147,8 @@ function entries(
       ];
     case "risk":
       return [
+        { label: "Short title", text: issue.title },
+        { label: "What was reported", text: issue.description ?? "" },
         {
           label: "Before the measures",
           text: rating(latestRisk(issue, "initial")),

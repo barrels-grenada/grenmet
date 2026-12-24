@@ -444,6 +444,10 @@ def upgrade() -> None:
             "severity IN ('low', 'medium', 'high', 'critical')",
             name=op.f("finding_severity_check"),
         ),
+        sa.CheckConstraint(
+            "work_order_status ~ '^[a-z_]+$'",
+            name=op.f("finding_work_order_status_check"),
+        ),
         sa.UniqueConstraint("id", "organisation_id", name="finding_id_key"),
         sa.UniqueConstraint(
             "inspection_id", "criterion_key", name="finding_inspection_id_key"

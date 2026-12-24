@@ -111,6 +111,12 @@ export default async function LogPage({
         >
           Shift handover
         </a>
+        <a
+          className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+          href={`${base}/log/airports`}
+        >
+          Airports of the logs
+        </a>
       </div>
       {result.kind === "ok" ? (
         <>

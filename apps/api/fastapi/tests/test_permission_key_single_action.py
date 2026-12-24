@@ -114,6 +114,8 @@ POST_VERBS: dict[str, str] = {
     "erase": "delete",
     "solve": "approve",  # a person's check that a finding is solved
     "not-solved": "approve",  # the same check, with the other answer
+    "hand-over": "close",  # give a found item to its owner: final (#1892)
+    "dispose": "close",  # end the storage of a found item: final (#1892)
     "deliver": "close",  # mark a requisition delivered: a lifecycle step
     "receive": "close",  # the accounts office takes over an approved budget request
     "submission": "publish",  # payroll submission
@@ -137,7 +139,6 @@ POST_VERBS: dict[str, str] = {
     "wipay-refunds": "refund",
     "payouts": "refund",
     "sign-out": "write",
-    "hand-over": "write",
     "checks": "write",
     "defects": "write",
     "work-order": "write",
@@ -300,6 +301,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "sending",
             "settings",
             "summary-subscription",
+            "assignment",
             "username",
             "weather",
         ),
@@ -342,6 +344,8 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "photos",
             "post-event-reviews",
             "prices",
+            "reminders",
+            "requests",
             "resources",
             "reviews",
             "risk-assessments",
@@ -377,6 +381,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "import",
             "manual-deposit",
             "manual-payments",
+            "match",
             "merge",
             "platform-fee",
             "postpone",
@@ -389,9 +394,11 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "table-state-refresh",
             "test",
             "till",
+            "unmatch",
             "unverify",
             "validate",
             "verify",
+            "wait",
         ),
         "verb outside the taxonomy, reviewed as a write of the item",
     ),
@@ -440,8 +447,12 @@ def classify(method: str, path: str) -> str:
         return READ
     if method == "DELETE":
         return "delete"
-    # A holder can recall their own offer until custody changes.
-    if method == "POST" and path == "/fleet/org/keys/{key_id}/withdraw":
+    # A key in custody goes round: a hand-over is not final, and a holder can recall
+    # their own offer until custody changes.
+    if method == "POST" and path in {
+        "/fleet/org/keys/{key_id}/hand-over",
+        "/fleet/org/keys/{key_id}/withdraw",
+    }:
         return "write"
     last = [segment for segment in path.split("/") if segment][-1]
     return POST_VERBS.get(last, "write")

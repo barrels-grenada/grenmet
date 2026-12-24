@@ -256,6 +256,15 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   (`subscriptionsSubscribeToSite`) are the site-keyed forms. Both return 404 for an
   unknown site, a suspended owner, or a form the site does not accept.
 
+- Public requests (additive, #1892): `GET /api/v1/requests/public/{site_key}/forms`,
+  `POST /api/v1/requests/public/{site_key}/requests` and `POST /api/v1/requests/public/{site_key}/status`,
+  with the staff inbox under `/api/v1/requests/org/`. Sending answers 503 with `Retry-After`
+  when too many people send at once. A stored request still answers its reference to the same
+  `request_key` after the form closes or a date in it passes. Routes, keys and states: [requests reference](./requests-reference.md).
+  The export and erase routes need an account session with two-step sign-in.
+  No route of this group was released before `request_key` and `retention_days` became
+  required and a found item's `description` could be null, so no caller has to change.
+
 - "Now open" mail for a launched app (additive, #2495): `POST /api/v1/subscriptions/admin/app-open/{app_id}`
   (`subscriptionsSendAppOpen`, body `{dry_run}` default true, 200 `{app_id, dry_run, to_send, already_sent, suppressed, queued}`).
   Needs `app_waitlists.app_open.send` (every superuser holds it) and a step-up (ADR-0070). Mails each confirmed, unsuppressed address on the app's notify list once, through the
@@ -1894,7 +1903,8 @@ worker jobs) and to how they signed in: `actor_session` (`account` or `app`) and
 
 HR `entity_type` values: `employee` (user id; profile, address, employment, approval
 authority), `leave_request`, `absentee_report`, `shift_swap`, `status_report`,
-`timesheet` (incl. entries), `parking_permit`, `training_record`, `employee_document`,
+`timesheet` (incl. entries), `parking_permit`, `training_record`, `training_requirement`,
+`read_sign_document` (incl. versions and confirmations), `employee_document`,
 `department`, `grade`, `workflow_template` (incl. steps), `calendar_event`,
 `public_holiday`.
 
@@ -2618,7 +2628,26 @@ separately, with no shared transaction.
 
 Employees read their own history. `hr.training.read.department` allows scoped department reads; `hr.training.manage` also permits reads. SELF grants do not become department access. Expired/revoked assignments confer no authority. HR administrators receive management in the default permission bundles; supervisors and management receive read access. Existing seeding applies these keys to role bundles without creating new scoped assignments.
 
-The single feature is training history, not a course catalogue, competency assessment, skills matrix or reminder system. Certificate files remain in Employee Documents; this record does not grant document access or certify operational competence. Migration `c1d2e3f4a5b6` adds only `hr.training_record`; no workflow enum changes are needed because this is an HR-maintained register rather than an approval request.
+Certificate files remain in Employee Documents; a record does not grant document access or certify operational competence.
+
+- `GET /api/v1/hr/training-matrix`: people employed now against the training they need (`organisation_id`, optional `department_id`, `search`, `needs_action`, `own_only`, `page`, `size`). Rows cover the caller's training scope and always the caller; without a scope only the caller. `courses` are the columns; each person has one cell per course: `valid`, `ends_soon` (60 days or fewer), `ended`, `missing` or `not_needed`, with `ends_on` when it ends. `totals` cover the whole selection, not one page. `reminder_days` are the organisation's own, longest first.
+- `GET /api/v1/hr/training-requirements`: requirements in force in the caller's scope, and `departments` (with the positions held there) the caller may set training for.
+- `POST /api/v1/hr/training-requirements`: requires `hr.training_requirements.set` for the department (403 otherwise, also for an unknown one). Sending a course already required for the same department and position changes `valid_months` (1 to 120, or null).
+- `DELETE /api/v1/hr/training-requirements/{requirement_id}`: requires `hr.training_requirements.remove`; ends the requirement and keeps the row. 404 outside the scope.
+
+### HR read and sign
+
+A document has versions; each version has a file, a date to confirm by and an audience (`everyone`, or departments). The audience is compared with live employment on every read. A document outside the caller's reach answers 404.
+
+- `GET /api/v1/hr/read-sign-documents`: newest version per document in the caller's scope with `needed` and `confirmed` counted in the departments where the caller holds `hr.read_sign.read` (null when it reaches none of them) (`organisation_id`, `include_withdrawn`, `page`, `size`). 403 without any of the four keys.
+- `POST /api/v1/hr/read-sign-documents` (multipart: `file`, `organisation_id`, `title`, `due_on`, `everyone`, repeated `department_ids`, `change_note`) and `POST .../{document_id}/versions` (the same without organisation and title): require `hr.read_sign.publish` for every department asked, organisation-wide for everyone, and for a new version also for the audience it had. PDF or picture, 25 MB. The audience is told at once. 400 for a rejected file, a past date, no audience, or everyone together with departments; 409 when withdrawn; 503 without storage.
+- `GET .../{document_id}`: that document as the list shows it, for a holder of any of the four keys whose scope it reaches; the counts are null without `hr.read_sign.read`.
+- `POST .../{document_id}/withdraw`: `hr.read_sign.withdraw`; confirmations stay.
+- `GET .../{document_id}/readers`: `hr.read_sign.read`; who opened and confirmed the newest version (`waiting_only`).
+- `GET .../{document_id}/confirmations`: `hr.read_sign.read`; name, time and department at that time for the newest version or `version_number`, also of people who moved or left, with `user_id` and `account_name` (the name on the account now, null when it has none) and, for each version, the count and `file_sha256`. Only confirmations given in the caller's departments.
+- `POST .../{document_id}/reminders`: `hr.read_sign.remind`; tells the people in the caller's scope who have not confirmed, each at most once in 20 hours for one version. Answers `waiting` and `reminded`.
+- `GET .../{document_id}/download`: 307 to a short-lived link for the people above; audited, and not counted as opening it to confirm.
+- `GET /api/v1/hr/me/read-sign`, `GET /api/v1/hr/me/read-sign/{version_id}/download` (307; records the first opening) and `POST /api/v1/hr/me/read-sign/{version_id}/confirm`: the caller's own documents. Confirm records the account name and the time, is idempotent, and answers 409 when the document was not opened, has a newer version, or the account has no name.
 
 ### HR saved signatures and signed submissions
 

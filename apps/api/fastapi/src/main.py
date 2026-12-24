@@ -154,6 +154,10 @@ OPENAPI_TAGS = [
         "description": "Airport units, tenants, tenancy agreements and handovers for explicitly assigned members.",
     },
     {
+        "name": "requests",
+        "description": "Public requests: typed forms on an organisation's site, a state lookup, and the staff inbox with found items (requests entitlement, organisation-bound keys).",
+    },
+    {
         "name": "incidents",
         "description": "Incidents: draft, open and closed incidents with a shared response timeline, notes and category checklists for an organisation (incidents entitlement, organisation-bound keys).",
     },

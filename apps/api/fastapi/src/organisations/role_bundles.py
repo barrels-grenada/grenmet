@@ -440,6 +440,57 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "inspections.findings.read",
             }
         ),
+        # Requests (#1892). The desk works the inbox; assistance, approval and one
+        # person's data are separate roles, so nobody gets them by accident.
+        "requests-officer": frozenset(
+            {
+                "requests.requests.read",
+                "requests.requests.progress",
+                "requests.requests.assign",
+                "requests.requests.complete",
+                "requests.requests.decline",
+                "requests.notes.write",
+                "requests.found_items.read",
+                "requests.found_items.write",
+                "requests.found_items.match",
+                "requests.found_items.release",
+                "requests.settings.read",
+            }
+        ),
+        "requests-assistance": frozenset(
+            {
+                "requests.requests.read",
+                "requests.assistance.read",
+                "requests.requests.progress",
+                "requests.requests.assign",
+                "requests.requests.complete",
+                "requests.requests.decline",
+                "requests.notes.write",
+            }
+        ),
+        "requests-approver": frozenset(
+            {
+                "requests.requests.read",
+                "requests.requests.approve",
+                "requests.notes.write",
+            }
+        ),
+        "requests-manager": frozenset(
+            {
+                "requests.requests.read",
+                "requests.requests.assign",
+                "requests.requests.reopen",
+                "requests.notes.write",
+                "requests.found_items.read",
+                "requests.found_items.dispose",
+                "requests.settings.read",
+                "requests.settings.manage",
+            }
+        ),
+        "requests-privacy": frozenset(
+            {"requests.people.export", "requests.people.erase"}
+        ),
+        "requests-team": frozenset({"requests.team.manage"}),
         # Aviation met (ADR-0079). Forecasters draft, issue, cancel and amend; checkers give the
         # second-person check and cannot issue what they checked.
         "aviationmet-forecaster": frozenset(
@@ -884,6 +935,30 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "inspections-viewer": (
             "Inspection viewer",
             "Read checklists, plans, inspections and findings.",
+        ),
+        "requests-officer": (
+            "Requests officer",
+            "Work the requests inbox and look after found items.",
+        ),
+        "requests-assistance": (
+            "Passenger assistance",
+            "See, assign and handle passenger assistance requests.",
+        ),
+        "requests-approver": (
+            "Requests approver",
+            "Decide on filming, late opening and cold storage requests.",
+        ),
+        "requests-manager": (
+            "Requests manager",
+            "Open forms, assign and reopen requests and dispose of found items.",
+        ),
+        "requests-privacy": (
+            "Requests privacy officer",
+            "Export or erase what is held about one sender.",
+        ),
+        "requests-team": (
+            "Requests team manager",
+            "Give members requests roles they hold themselves.",
         ),
         "aviationmet-forecaster": (
             "Met forecaster",

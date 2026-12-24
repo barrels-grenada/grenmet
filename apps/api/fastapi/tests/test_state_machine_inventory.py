@@ -176,6 +176,8 @@ INVENTORY: dict[str, Decision] = {
         "src/inspections/transitions.py"
     ),
     "src/tenancies/models.py:Tenancy.status": _table("src/tenancies/transitions.py"),
+    "src/requests/models.py:SenderRequest.state": _table("src/requests/transitions.py"),
+    "src/requests/models.py:FoundItem.state": _table("src/requests/transitions.py"),
     "src/cases/models.py:Case.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseAction.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseInvestigation.status": _table("src/cases/transitions.py"),

@@ -54,6 +54,7 @@ ON_THE_PAGE: dict[str, tuple[str, ...]] = {
         "hr.employee_document.object_key",
         "hr.employee_document.issuing_authority",
         "hr.employee_document.reference_number",
+        "hr.read_sign_receipt.signer_name",
         "audit: employee_document",
     ),
     "Your date of birth and the addresses in them are kept with them for six years": (

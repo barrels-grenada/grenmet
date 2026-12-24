@@ -513,6 +513,7 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
     from src.inspections import account_deletion as inspections_deletion
     from src.opslog import account_deletion as opslog_deletion
     from src.passes import account_deletion as passes_deletion
+    from src.requests import privacy as requests_privacy
     from src.rewards_social import account_deletion as rewards_social_deletion
     from src.stores import account_deletion as stores_deletion
     from src.tenancies import privacy as tenancies_privacy
@@ -539,6 +540,7 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
         stores_deletion.on_account_deleted,
         transport_deletion.on_account_deleted,
         wxproducts_deletion.on_account_deleted,
+        requests_privacy.on_account_deleted,
     ]
 
 

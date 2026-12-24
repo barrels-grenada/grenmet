@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from resend.exceptions import ResendError
-from sqlalchemy import String, cast, exists, or_, select
+from sqlalchemy import ColumnElement, String, and_, cast, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
@@ -535,11 +535,34 @@ async def drop_unsent_by_key(
     """Settle the unsent mail queued under one dedupe key as skipped (``drop_unsent``)
     and return how many changed. Rows are locked, so a concurrent send waits. The
     caller commits."""
+    return await _drop_unsent_where(
+        session, OutboundEmail.dedupe_key == dedupe_key, reason
+    )
+
+
+async def drop_unsent_by_key_prefix(
+    session: AsyncSession, *, organisation_id: str, key_prefix: str, reason: str
+) -> int:
+    """``drop_unsent_by_key`` for every key of one organisation that starts with
+    ``key_prefix``, matched literally: all the mail about one record, for example."""
+    return await _drop_unsent_where(
+        session,
+        and_(
+            OutboundEmail.organisation_id == organisation_id,
+            OutboundEmail.dedupe_key.startswith(key_prefix, autoescape=True),
+        ),
+        reason,
+    )
+
+
+async def _drop_unsent_where(
+    session: AsyncSession, chosen: ColumnElement[bool], reason: str
+) -> int:
     mails = (
         await session.scalars(
             select(OutboundEmail)
             .where(
-                OutboundEmail.dedupe_key == dedupe_key,
+                chosen,
                 or_(
                     OutboundEmail.status == OutboundEmailStatus.PENDING.value,
                     (OutboundEmail.status == OutboundEmailStatus.FAILED.value)

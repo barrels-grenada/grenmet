@@ -94,6 +94,9 @@ PERSON: dict[str, tuple[str, ...]] = {
     "events.reports": ("subject_type", "subject_id", "reason"),
     "events.suggestions": ("title", "parish", "notes"),
     "events.orders": ("buyer_name", "buyer_phone"),
+    "requests.request": ("name", "email", "sender_hash", "phone", "details"),
+    "requests.request_event": ("text",),
+    "requests.found_item": ("description", "handed_over_to", "disposal_note"),
     "rewards.leaderboard_opt_in": ("display_alias",),
     "hr.user_profile": (
         "phone",
@@ -107,6 +110,7 @@ PERSON: dict[str, tuple[str, ...]] = {
     "hr.user_address": ("line_1", "line_2", "city", "parish", "postal_code"),
     "hr.saved_signature": ("image",),
     "hr.signed_document": ("signer_name", "snapshot", "pdf"),
+    "hr.read_sign_receipt": ("signer_name",),
     "hr.leave_request": (
         "reason",
         "contact_phone",
@@ -210,6 +214,8 @@ ORGANISATION = frozenset(
         "hr.pay_line",
         "hr.payslip",
         "hr.public_holiday",
+        "hr.read_sign_document",
+        "hr.read_sign_version",
         "hr.roster_assignment",
         "hr.roster_import_job",
         "hr.roster_import_row",
@@ -222,6 +228,7 @@ ORGANISATION = frozenset(
         "hr.tax_table",
         "hr.timesheet_entry",
         "hr.training_record",
+        "hr.training_requirement",
         "hr.workflow_step_instance",
         "hr.workflow_template",
         "incidents.attachment",
@@ -358,6 +365,8 @@ FIXED_CHOICE: dict[str, str] = {
     "the organisation's record",
     "inspections.inspection.subject_name": "what was inspected, not who signed: the "
     "organisation's record",
+    "requests.request.sender_hash": "keyed hash of the sender's address, cleared with it "
+    "(tests/requests/test_privacy.py)",
     "email_suppression.email_hash": "keyed hash of a suppressed address (UNDECIDED with "
     "`email_suppression.email`)",
 }
@@ -504,6 +513,26 @@ NOT_PERSONAL: dict[str, tuple[str, ...]] = {
         "channel",
         "payment_method",
         "idempotency_key",
+    ),
+    "requests.request": (
+        "id",
+        "reference",
+        "site_key",
+        "kind",
+        "state",
+        "airport",
+        "team",
+    ),
+    "requests.request_event": ("action",),
+    "requests.found_item": (
+        "id",
+        "reference",
+        "category",
+        "found_on",
+        "place_found",
+        "airport",
+        "storage_place",
+        "state",
     ),
     "rewards.leaderboard_opt_in": ("scope_kind", "scope_id"),
     "hr.signed_document": ("entity_type", "sha256"),

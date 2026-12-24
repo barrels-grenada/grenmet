@@ -3232,6 +3232,11 @@ export {
   useHrConfirmMyDeduction,
 } from "./useHrConfirmMyDeduction.js";
 export {
+  hrConfirmMyReadSignDocumentMutationKey,
+  hrConfirmMyReadSignDocumentMutationOptions,
+  useHrConfirmMyReadSignDocument,
+} from "./useHrConfirmMyReadSignDocument.js";
+export {
   hrCreateAbsenteeReportMutationKey,
   hrCreateAbsenteeReportMutationOptions,
   useHrCreateAbsenteeReport,
@@ -3322,6 +3327,21 @@ export {
   useHrCreatePeriod,
 } from "./useHrCreatePeriod.js";
 export {
+  hrCreateReadSignDocumentMutationKey,
+  hrCreateReadSignDocumentMutationOptions,
+  useHrCreateReadSignDocument,
+} from "./useHrCreateReadSignDocument.js";
+export {
+  hrCreateReadSignRemindersMutationKey,
+  hrCreateReadSignRemindersMutationOptions,
+  useHrCreateReadSignReminders,
+} from "./useHrCreateReadSignReminders.js";
+export {
+  hrCreateReadSignVersionMutationKey,
+  hrCreateReadSignVersionMutationOptions,
+  useHrCreateReadSignVersion,
+} from "./useHrCreateReadSignVersion.js";
+export {
   hrCreateShiftMutationKey,
   hrCreateShiftMutationOptions,
   useHrCreateShift,
@@ -3366,6 +3386,11 @@ export {
   hrCreateTrainingRecordMutationOptions,
   useHrCreateTrainingRecord,
 } from "./useHrCreateTrainingRecord.js";
+export {
+  hrCreateTrainingRequirementMutationKey,
+  hrCreateTrainingRequirementMutationOptions,
+  useHrCreateTrainingRequirement,
+} from "./useHrCreateTrainingRequirement.js";
 export {
   hrDeleteAbsenteeReportMutationKey,
   hrDeleteAbsenteeReportMutationOptions,
@@ -3412,6 +3437,18 @@ export {
   hrDownloadDocumentQueryOptions,
   useHrDownloadDocument,
 } from "./useHrDownloadDocument.js";
+export type { HrDownloadMyReadSignDocumentQueryKey } from "./useHrDownloadMyReadSignDocument.js";
+export {
+  hrDownloadMyReadSignDocumentQueryKey,
+  hrDownloadMyReadSignDocumentQueryOptions,
+  useHrDownloadMyReadSignDocument,
+} from "./useHrDownloadMyReadSignDocument.js";
+export type { HrDownloadReadSignDocumentQueryKey } from "./useHrDownloadReadSignDocument.js";
+export {
+  hrDownloadReadSignDocumentQueryKey,
+  hrDownloadReadSignDocumentQueryOptions,
+  useHrDownloadReadSignDocument,
+} from "./useHrDownloadReadSignDocument.js";
 export type { HrDownloadSignedDocumentQueryKey } from "./useHrDownloadSignedDocument.js";
 export {
   hrDownloadSignedDocumentQueryKey,
@@ -3547,6 +3584,12 @@ export {
   hrGetMyOrganisationsQueryOptions,
   useHrGetMyOrganisations,
 } from "./useHrGetMyOrganisations.js";
+export type { HrGetMyReadSignDocumentsQueryKey } from "./useHrGetMyReadSignDocuments.js";
+export {
+  hrGetMyReadSignDocumentsQueryKey,
+  hrGetMyReadSignDocumentsQueryOptions,
+  useHrGetMyReadSignDocuments,
+} from "./useHrGetMyReadSignDocuments.js";
 export type { HrGetMySignatureQueryKey } from "./useHrGetMySignature.js";
 export {
   hrGetMySignatureQueryKey,
@@ -3649,6 +3692,30 @@ export {
   hrGetProductPoliciesQueryOptions,
   useHrGetProductPolicies,
 } from "./useHrGetProductPolicies.js";
+export type { HrGetReadSignConfirmationsQueryKey } from "./useHrGetReadSignConfirmations.js";
+export {
+  hrGetReadSignConfirmationsQueryKey,
+  hrGetReadSignConfirmationsQueryOptions,
+  useHrGetReadSignConfirmations,
+} from "./useHrGetReadSignConfirmations.js";
+export type { HrGetReadSignDocumentQueryKey } from "./useHrGetReadSignDocument.js";
+export {
+  hrGetReadSignDocumentQueryKey,
+  hrGetReadSignDocumentQueryOptions,
+  useHrGetReadSignDocument,
+} from "./useHrGetReadSignDocument.js";
+export type { HrGetReadSignDocumentsQueryKey } from "./useHrGetReadSignDocuments.js";
+export {
+  hrGetReadSignDocumentsQueryKey,
+  hrGetReadSignDocumentsQueryOptions,
+  useHrGetReadSignDocuments,
+} from "./useHrGetReadSignDocuments.js";
+export type { HrGetReadSignReadersQueryKey } from "./useHrGetReadSignReaders.js";
+export {
+  hrGetReadSignReadersQueryKey,
+  hrGetReadSignReadersQueryOptions,
+  useHrGetReadSignReaders,
+} from "./useHrGetReadSignReaders.js";
 export type { HrGetRoleConfigurationQueryKey } from "./useHrGetRoleConfiguration.js";
 export {
   hrGetRoleConfigurationQueryKey,
@@ -3733,12 +3800,24 @@ export {
   hrGetTrainingEmployeesQueryOptions,
   useHrGetTrainingEmployees,
 } from "./useHrGetTrainingEmployees.js";
+export type { HrGetTrainingMatrixQueryKey } from "./useHrGetTrainingMatrix.js";
+export {
+  hrGetTrainingMatrixQueryKey,
+  hrGetTrainingMatrixQueryOptions,
+  useHrGetTrainingMatrix,
+} from "./useHrGetTrainingMatrix.js";
 export type { HrGetTrainingRecordsQueryKey } from "./useHrGetTrainingRecords.js";
 export {
   hrGetTrainingRecordsQueryKey,
   hrGetTrainingRecordsQueryOptions,
   useHrGetTrainingRecords,
 } from "./useHrGetTrainingRecords.js";
+export type { HrGetTrainingRequirementsQueryKey } from "./useHrGetTrainingRequirements.js";
+export {
+  hrGetTrainingRequirementsQueryKey,
+  hrGetTrainingRequirementsQueryOptions,
+  useHrGetTrainingRequirements,
+} from "./useHrGetTrainingRequirements.js";
 export type { HrGetWorkflowConfigurationQueryKey } from "./useHrGetWorkflowConfiguration.js";
 export {
   hrGetWorkflowConfigurationQueryKey,
@@ -4057,6 +4136,11 @@ export {
   useHrRemoveTerminalUser,
 } from "./useHrRemoveTerminalUser.js";
 export {
+  hrRemoveTrainingRequirementMutationKey,
+  hrRemoveTrainingRequirementMutationOptions,
+  useHrRemoveTrainingRequirement,
+} from "./useHrRemoveTrainingRequirement.js";
+export {
   hrRenameOrganisationMutationKey,
   hrRenameOrganisationMutationOptions,
   useHrRenameOrganisation,
@@ -4261,6 +4345,11 @@ export {
   hrValidateGridMutationOptions,
   useHrValidateGrid,
 } from "./useHrValidateGrid.js";
+export {
+  hrWithdrawReadSignDocumentMutationKey,
+  hrWithdrawReadSignDocumentMutationOptions,
+  useHrWithdrawReadSignDocument,
+} from "./useHrWithdrawReadSignDocument.js";
 export {
   incidentsCloseIncidentMutationKey,
   incidentsCloseIncidentMutationOptions,
@@ -5619,6 +5708,148 @@ export {
   pushVapidPublicKeyQueryOptions,
   usePushVapidPublicKey,
 } from "./usePushVapidPublicKey.js";
+export {
+  requestsApproveRequestMutationKey,
+  requestsApproveRequestMutationOptions,
+  useRequestsApproveRequest,
+} from "./useRequestsApproveRequest.js";
+export {
+  requestsAssignRequestMutationKey,
+  requestsAssignRequestMutationOptions,
+  useRequestsAssignRequest,
+} from "./useRequestsAssignRequest.js";
+export {
+  requestsCompleteRequestMutationKey,
+  requestsCompleteRequestMutationOptions,
+  useRequestsCompleteRequest,
+} from "./useRequestsCompleteRequest.js";
+export {
+  requestsCreateFoundItemMutationKey,
+  requestsCreateFoundItemMutationOptions,
+  useRequestsCreateFoundItem,
+} from "./useRequestsCreateFoundItem.js";
+export {
+  requestsCreateRequestNoteMutationKey,
+  requestsCreateRequestNoteMutationOptions,
+  useRequestsCreateRequestNote,
+} from "./useRequestsCreateRequestNote.js";
+export {
+  requestsDeclineRequestMutationKey,
+  requestsDeclineRequestMutationOptions,
+  useRequestsDeclineRequest,
+} from "./useRequestsDeclineRequest.js";
+export {
+  requestsDisposeFoundItemMutationKey,
+  requestsDisposeFoundItemMutationOptions,
+  useRequestsDisposeFoundItem,
+} from "./useRequestsDisposeFoundItem.js";
+export {
+  requestsEraseRequestPersonMutationKey,
+  requestsEraseRequestPersonMutationOptions,
+  useRequestsEraseRequestPerson,
+} from "./useRequestsEraseRequestPerson.js";
+export {
+  requestsExportRequestPersonMutationKey,
+  requestsExportRequestPersonMutationOptions,
+  useRequestsExportRequestPerson,
+} from "./useRequestsExportRequestPerson.js";
+export type { RequestsGetFoundItemQueryKey } from "./useRequestsGetFoundItem.js";
+export {
+  requestsGetFoundItemQueryKey,
+  requestsGetFoundItemQueryOptions,
+  useRequestsGetFoundItem,
+} from "./useRequestsGetFoundItem.js";
+export type { RequestsGetRequestQueryKey } from "./useRequestsGetRequest.js";
+export {
+  requestsGetRequestQueryKey,
+  requestsGetRequestQueryOptions,
+  useRequestsGetRequest,
+} from "./useRequestsGetRequest.js";
+export type { RequestsGetRequestFormsQueryKey } from "./useRequestsGetRequestForms.js";
+export {
+  requestsGetRequestFormsQueryKey,
+  requestsGetRequestFormsQueryOptions,
+  useRequestsGetRequestForms,
+} from "./useRequestsGetRequestForms.js";
+export type { RequestsGetRequestSettingsQueryKey } from "./useRequestsGetRequestSettings.js";
+export {
+  requestsGetRequestSettingsQueryKey,
+  requestsGetRequestSettingsQueryOptions,
+  useRequestsGetRequestSettings,
+} from "./useRequestsGetRequestSettings.js";
+export {
+  requestsHandOverFoundItemMutationKey,
+  requestsHandOverFoundItemMutationOptions,
+  useRequestsHandOverFoundItem,
+} from "./useRequestsHandOverFoundItem.js";
+export type { RequestsListFoundItemsQueryKey } from "./useRequestsListFoundItems.js";
+export {
+  requestsListFoundItemsQueryKey,
+  requestsListFoundItemsQueryOptions,
+  useRequestsListFoundItems,
+} from "./useRequestsListFoundItems.js";
+export type { RequestsListRequestAssigneesQueryKey } from "./useRequestsListRequestAssignees.js";
+export {
+  requestsListRequestAssigneesQueryKey,
+  requestsListRequestAssigneesQueryOptions,
+  useRequestsListRequestAssignees,
+} from "./useRequestsListRequestAssignees.js";
+export type { RequestsListRequestsQueryKey } from "./useRequestsListRequests.js";
+export {
+  requestsListRequestsQueryKey,
+  requestsListRequestsQueryOptions,
+  useRequestsListRequests,
+} from "./useRequestsListRequests.js";
+export {
+  requestsLookUpRequestStatusMutationKey,
+  requestsLookUpRequestStatusMutationOptions,
+  useRequestsLookUpRequestStatus,
+} from "./useRequestsLookUpRequestStatus.js";
+export {
+  requestsMatchFoundItemMutationKey,
+  requestsMatchFoundItemMutationOptions,
+  useRequestsMatchFoundItem,
+} from "./useRequestsMatchFoundItem.js";
+export {
+  requestsRejectRequestMutationKey,
+  requestsRejectRequestMutationOptions,
+  useRequestsRejectRequest,
+} from "./useRequestsRejectRequest.js";
+export {
+  requestsReopenRequestMutationKey,
+  requestsReopenRequestMutationOptions,
+  useRequestsReopenRequest,
+} from "./useRequestsReopenRequest.js";
+export {
+  requestsSaveRequestSettingsMutationKey,
+  requestsSaveRequestSettingsMutationOptions,
+  useRequestsSaveRequestSettings,
+} from "./useRequestsSaveRequestSettings.js";
+export {
+  requestsSendRequestMutationKey,
+  requestsSendRequestMutationOptions,
+  useRequestsSendRequest,
+} from "./useRequestsSendRequest.js";
+export {
+  requestsStartRequestMutationKey,
+  requestsStartRequestMutationOptions,
+  useRequestsStartRequest,
+} from "./useRequestsStartRequest.js";
+export {
+  requestsUnmatchFoundItemMutationKey,
+  requestsUnmatchFoundItemMutationOptions,
+  useRequestsUnmatchFoundItem,
+} from "./useRequestsUnmatchFoundItem.js";
+export {
+  requestsUpdateFoundItemMutationKey,
+  requestsUpdateFoundItemMutationOptions,
+  useRequestsUpdateFoundItem,
+} from "./useRequestsUpdateFoundItem.js";
+export {
+  requestsWaitForRequestSenderMutationKey,
+  requestsWaitForRequestSenderMutationOptions,
+  useRequestsWaitForRequestSender,
+} from "./useRequestsWaitForRequestSender.js";
 export {
   rewardsAdminAdjustMutationKey,
   rewardsAdminAdjustMutationOptions,

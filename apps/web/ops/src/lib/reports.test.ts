@@ -6,7 +6,25 @@ const membershipFor = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
-  return { ...actual, orgRequest: request, setLogEntryFollowUp };
+  // The operation runs on a client that hands its call to `request`.
+  const client = createFetch({
+    baseURL: "https://api.test",
+    transport: async ({ method, url, body }) =>
+      Response.json(
+        await request({
+          method,
+          path: new URL(url).pathname.replace("/api/v1", ""),
+          body: body === undefined ? undefined : JSON.parse(String(body)),
+        })
+      ),
+  });
+  const orgRequest: typeof actual.orgRequest = async (
+    _token,
+    _organisation,
+    _parser,
+    operation
+  ) => (await operation(client)) as never;
+  return { ...actual, orgRequest, setLogEntryFollowUp };
 });
 vi.mock("@/lib/actions", async () => {
   const actual =
@@ -14,6 +32,7 @@ vi.mock("@/lib/actions", async () => {
   return { ...actual, membershipFor };
 });
 
+import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
 import { dayToReport } from "@/lib/report-format";
@@ -34,12 +53,7 @@ import {
 const REPORT = "/opslog/org/daily-reports/olr_1";
 const form = (extra: Record<string, unknown>) =>
   saveReportSchema.parse({ intent: "send", revision: "3", ...extra });
-const calls = () =>
-  request.mock.calls.map(([method, path, , , , body]) => ({
-    method,
-    path,
-    body,
-  }));
+const calls = () => request.mock.calls.map(([call]) => call);
 
 beforeEach(() => {
   vi.resetAllMocks();

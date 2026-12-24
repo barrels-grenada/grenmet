@@ -9,6 +9,23 @@ import {
   opsLogReportDraftSchema,
   opsLogReportListSchema,
   opsLogReportPublicSchema,
+  opslogCreateAction,
+  opslogCreateDailyReport,
+  opslogCreateProject,
+  opslogCreateProjectNote,
+  opslogDropAction,
+  opslogGetDailyReport,
+  opslogGetDailyReportDraft,
+  opslogGetDailyReportPdf,
+  opslogListActions,
+  opslogListDailyReports,
+  opslogListPeople,
+  opslogListProjects,
+  opslogStartAction,
+  opslogSubmitDailyReport,
+  opslogUpdateAction,
+  opslogUpdateDailyReport,
+  opslogUpdateProject,
 } from "@barrelsgd/api-client";
 import type { ActionResult } from "@/lib/actions";
 import { failure, loadFailure, membershipFor } from "@/lib/actions";
@@ -16,10 +33,11 @@ import {
   listLogs,
   OpsApiError,
   orgRequest,
+  PDF_TIMEOUT_MS,
   safeId,
+  send,
   setLogEntryFollowUp,
 } from "@/lib/api";
-import { getAuthConfig } from "@/lib/auth-config";
 import type {
   ChangeAction,
   ChangeProject,
@@ -27,7 +45,6 @@ import type {
   SaveReport,
 } from "@/lib/report-inputs";
 
-const PDF_TIMEOUT_MS = 30_000;
 export const ACTIONS_ON_PAGE = 50;
 export const REPORTS_ON_PAGE = 31;
 
@@ -96,18 +113,15 @@ async function write(
   }
 }
 
-const REPORTS = "/opslog/org/daily-reports";
-
 // --- the daily report ---------------------------------------------------------
 
 export function loadReports(token: string, slug: string, skip = 0) {
   return load(token, slug, (orgId) =>
-    orgRequest(
-      "GET",
-      `${REPORTS}?skip=${skip}&limit=${REPORTS_ON_PAGE}`,
-      opsLogReportListSchema,
-      token,
-      orgId
+    orgRequest(token, orgId, opsLogReportListSchema, (client) =>
+      opslogListDailyReports({
+        client,
+        query: { skip, limit: REPORTS_ON_PAGE },
+      }).unwrap()
     )
   );
 }
@@ -118,28 +132,22 @@ export function loadReport(
   id: string,
   version?: number
 ) {
-  const query = version ? `?version=${version}` : "";
-  return load(token, slug, (orgId) =>
-    orgRequest(
-      "GET",
-      `${REPORTS}/${safeId(id)}${query}`,
-      opsLogReportPublicSchema,
-      token,
-      orgId
-    )
-  );
+  return load(token, slug, (orgId) => {
+    const path = { report_id: safeId(id) };
+    const query = { version: version || undefined };
+    return orgRequest(token, orgId, opsLogReportPublicSchema, (client) =>
+      opslogGetDailyReport({ client, path, query }).unwrap()
+    );
+  });
 }
 
 export function loadDraft(token: string, slug: string, id: string) {
-  return load(token, slug, (orgId) =>
-    orgRequest(
-      "GET",
-      `${REPORTS}/${safeId(id)}/draft`,
-      opsLogReportDraftSchema,
-      token,
-      orgId
-    )
-  );
+  return load(token, slug, (orgId) => {
+    const path = { report_id: safeId(id) };
+    return orgRequest(token, orgId, opsLogReportDraftSchema, (client) =>
+      opslogGetDailyReportDraft({ client, path }).unwrap()
+    );
+  });
 }
 
 export function startReport(
@@ -149,12 +157,10 @@ export function startReport(
 ) {
   return write(token, slug, REPORT_CONFLICTS.report, async (orgId) => {
     const draft = await orgRequest(
-      "POST",
-      REPORTS,
-      opsLogReportDraftSchema,
       token,
       orgId,
-      input
+      opsLogReportDraftSchema,
+      (client) => opslogCreateDailyReport({ client, body: input }).unwrap()
     );
     const to = `/${encodeURIComponent(slug)}/daily/${encodeURIComponent(draft.id)}/edit`;
     return { kind: "ok", message: "The report is open.", to };
@@ -169,26 +175,21 @@ export function saveReport(
   { intent, reason, ...fields }: SaveReport
 ) {
   return write(token, slug, REPORT_CONFLICTS.report, async (orgId) => {
-    const path = `${REPORTS}/${safeId(id)}`;
+    const path = { report_id: safeId(id) };
     const saved = await orgRequest(
-      "PATCH",
-      path,
-      opsLogReportDraftSchema,
       token,
       orgId,
-      fields
+      opsLogReportDraftSchema,
+      (client) =>
+        opslogUpdateDailyReport({ client, path, body: fields }).unwrap()
     );
     if (intent === "save") {
       return { kind: "ok", message: "The report is saved." };
     }
     try {
-      await orgRequest(
-        "POST",
-        `${path}/submit`,
-        opsLogReportPublicSchema,
-        token,
-        orgId,
-        { revision: saved.revision, reason }
+      const body = { revision: saved.revision, reason };
+      await orgRequest(token, orgId, opsLogReportPublicSchema, (client) =>
+        opslogSubmitDailyReport({ client, path, body }).unwrap()
       );
     } catch (error) {
       if (!wasRefused(error)) {
@@ -216,20 +217,16 @@ export async function fetchReportPdf(
   try {
     const membership = await membershipFor(token, slug);
     if (!membership) return 404;
-    const config = getAuthConfig();
-    const query = version ? `?version=${version}` : "";
-    const response = await fetch(
-      `${config.authApiBaseUrl}${config.authApiPrefix}${REPORTS}/${safeId(id)}/pdf${query}`,
-      {
-        cache: "no-store",
-        headers: {
-          authorization: `Bearer ${token}`,
-          "x-barrels-organisation": membership.organisation.id,
-        },
-        signal: AbortSignal.timeout(PDF_TIMEOUT_MS),
-      }
+    const path = { report_id: safeId(id) };
+    const query = { version: version || undefined };
+    const { response } = await send(
+      token,
+      membership.organisation.id,
+      (client) =>
+        opslogGetDailyReportPdf({ client, path, query, parseAs: "stream" }),
+      PDF_TIMEOUT_MS
     );
-    return response.ok ? response : response.status;
+    return response;
   } catch (error) {
     return error instanceof OpsApiError ? error.status : 502;
   }
@@ -240,12 +237,8 @@ export async function fetchReportPdf(
 /** Null when the person may not give actions to others: the forms stay away. */
 async function peopleOrNull(token: string, orgId: string) {
   try {
-    return await orgRequest(
-      "GET",
-      "/opslog/org/people",
-      opsLogPeopleSchema,
-      token,
-      orgId
+    return await orgRequest(token, orgId, opsLogPeopleSchema, (client) =>
+      opslogListPeople({ client }).unwrap()
     );
   } catch (error) {
     if (error instanceof OpsApiError && error.status === 403) return null;
@@ -258,20 +251,16 @@ export function loadActions(
   slug: string,
   filters: { finished: boolean; mine: boolean; skip: number }
 ) {
-  const query = new URLSearchParams({
-    show: filters.finished ? "finished" : "unfinished",
-    mine: String(filters.mine),
-    skip: String(filters.skip),
-    limit: String(ACTIONS_ON_PAGE),
-  });
+  const query = {
+    show: filters.finished ? ("finished" as const) : ("unfinished" as const),
+    mine: filters.mine,
+    skip: filters.skip,
+    limit: ACTIONS_ON_PAGE,
+  };
   return load(token, slug, async (orgId) => {
     const [page, people, logs] = await Promise.all([
-      orgRequest(
-        "GET",
-        `/opslog/org/actions?${query.toString()}`,
-        opsLogActionPageSchema,
-        token,
-        orgId
+      orgRequest(token, orgId, opsLogActionPageSchema, (client) =>
+        opslogListActions({ client, query }).unwrap()
       ),
       peopleOrNull(token, orgId),
       listLogs(token, orgId),
@@ -288,15 +277,17 @@ export function loadActions(
 export function addAction(token: string, slug: string, input: NewAction) {
   const { log_id, source_kind, source_id, ...body } = input;
   return write(token, slug, REPORT_CONFLICTS.action, async (orgId) => {
+    const path = { log_id: safeId(log_id) };
+    const source =
+      source_kind && source_id
+        ? { kind: source_kind, id: source_id }
+        : undefined;
     const made = await orgRequest(
-      "POST",
-      `/opslog/org/logs/${safeId(log_id)}/actions`,
-      opsLogActionPublicSchema,
       token,
       orgId,
-      source_kind && source_id
-        ? { ...body, source: { kind: source_kind, id: source_id } }
-        : body
+      opsLogActionPublicSchema,
+      (client) =>
+        opslogCreateAction({ client, path, body: { ...body, source } }).unwrap()
     );
     const at = encodeURIComponent(made.id);
     // The whole list with the new action marked, not the form it came from.
@@ -312,18 +303,23 @@ export function changeAction(
   input: ChangeAction
 ) {
   return write(token, slug, REPORT_CONFLICTS.action, async (orgId) => {
-    const path = `/opslog/org/actions/${safeId(id)}`;
-    const send = (method: "POST" | "PATCH", to: string, body?: unknown) =>
-      orgRequest(method, to, opsLogActionPublicSchema, token, orgId, body);
+    const path = { entry_id: safeId(id) };
+    const change = (operation: Parameters<typeof orgRequest>[3]) =>
+      orgRequest(token, orgId, opsLogActionPublicSchema, operation);
     if (input.change === "done" || input.change === "reopen") {
       await setLogEntryFollowUp(token, orgId, id, input.change === "reopen");
     } else if (input.change === "start") {
-      await send("POST", `${path}/start`);
+      await change((client) => opslogStartAction({ client, path }).unwrap());
     } else if (input.change === "drop") {
-      await send("POST", `${path}/drop`, { reason: input.reason });
+      const body = { reason: input.reason };
+      await change((client) =>
+        opslogDropAction({ client, path, body }).unwrap()
+      );
     } else {
       const { change: _change, ...body } = input;
-      await send("PATCH", path, body);
+      await change((client) =>
+        opslogUpdateAction({ client, path, body }).unwrap()
+      );
     }
     return { kind: "ok", message: "The action is changed." };
   });
@@ -334,19 +330,11 @@ export function changeAction(
 export function loadProjects(token: string, slug: string) {
   return load(token, slug, async (orgId) => {
     const [projects, reports] = await Promise.all([
-      orgRequest(
-        "GET",
-        "/opslog/org/projects",
-        opsLogProjectListSchema,
-        token,
-        orgId
+      orgRequest(token, orgId, opsLogProjectListSchema, (client) =>
+        opslogListProjects({ client }).unwrap()
       ),
-      orgRequest(
-        "GET",
-        `${REPORTS}?limit=1`,
-        opsLogReportListSchema,
-        token,
-        orgId
+      orgRequest(token, orgId, opsLogReportListSchema, (client) =>
+        opslogListDailyReports({ client, query: { limit: 1 } }).unwrap()
       ),
     ]);
     return { projects: projects.data, airports: reports.airports };
@@ -359,13 +347,8 @@ export function addProject(
   input: { name: string; airport: string | null }
 ) {
   return write(token, slug, REPORT_CONFLICTS.project, async (orgId) => {
-    await orgRequest(
-      "POST",
-      "/opslog/org/projects",
-      opsLogProjectPublicSchema,
-      token,
-      orgId,
-      input
+    await orgRequest(token, orgId, opsLogProjectPublicSchema, (client) =>
+      opslogCreateProject({ client, body: input }).unwrap()
     );
     return { kind: "ok", message: "The project is in the list." };
   });
@@ -378,21 +361,16 @@ export function changeProject(
   input: ChangeProject
 ) {
   return write(token, slug, REPORT_CONFLICTS.project, async (orgId) => {
-    const path = `/opslog/org/projects/${safeId(id)}`;
+    const path = { project_id: safeId(id) };
     if (input.change === "archive") {
-      await orgRequest("PATCH", path, opsLogProjectPublicSchema, token, orgId, {
-        archived: true,
-      });
+      await orgRequest(token, orgId, opsLogProjectPublicSchema, (client) =>
+        opslogUpdateProject({ client, path, body: { archived: true } }).unwrap()
+      );
       return { kind: "ok", message: "The project left the report." };
     }
     const { change: _change, ...note } = input;
-    await orgRequest(
-      "POST",
-      `${path}/notes`,
-      opsLogProjectPublicSchema,
-      token,
-      orgId,
-      note
+    await orgRequest(token, orgId, opsLogProjectPublicSchema, (client) =>
+      opslogCreateProjectNote({ client, path, body: note }).unwrap()
     );
     return { kind: "ok", message: "The note of this week is saved." };
   });

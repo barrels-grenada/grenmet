@@ -1,10 +1,26 @@
 import "server-only";
-
+import type {
+  ClientInstance,
+  IncidentCheckUpdate,
+  IncidentNoteCreate,
+  IncidentReopen,
+} from "@barrelsgd/api-client";
 import {
-  createClient,
   incidentCategoryListSchema,
+  incidentCheckPublicSchema,
   incidentDetailSchema,
+  incidentNotePublicSchema,
   incidentPageSchema,
+  incidentsCloseIncident,
+  incidentsCreateIncident,
+  incidentsCreateNote,
+  incidentsCreateTimelineEntry,
+  incidentsGetIncident,
+  incidentsListCategories,
+  incidentsListIncidents,
+  incidentsOpenIncident,
+  incidentsReopenIncident,
+  incidentsUpdateCheck,
   incidentTimelinePublicSchema,
   myMembershipPublicSchema,
   opsLogCommentPublicSchema,
@@ -14,12 +30,30 @@ import {
   opsLogHandoverListSchema,
   opsLogHandoverPublicSchema,
   opsLogListSchema,
+  opslogAcknowledgeHandover,
+  opslogCreateComment,
+  opslogCreateEntry,
+  opslogCreateHandover,
+  opslogGetEntry,
+  opslogGetHandover,
+  opslogGetHandoverPdf,
+  opslogListEntries,
+  opslogListHandovers,
+  opslogListLogs,
+  opslogSetEntryFollowUp,
+  opslogTakeBackHandover,
   opsPictureSchema,
+  opspictureGetPicture,
+  organisationsListMine,
 } from "@barrelsgd/api-client";
+import { isAuthApiError } from "@barrelsgd/auth";
+import { requestApiClient } from "@barrelsgd/auth/server";
 import { z } from "zod";
 import { getAuthConfig } from "@/lib/auth-config";
 
 const TIMEOUT_MS = 10_000;
+/** A PDF takes longer to make than a page takes to read. */
+export const PDF_TIMEOUT_MS = TIMEOUT_MS * 3;
 
 export class OpsApiError extends Error {
   readonly status: number;
@@ -48,98 +82,62 @@ export function safeId(id: string): string {
   return encodeURIComponent(id);
 }
 
-const API_PREFIX = /\/api\/v1(?=\/|$)/u;
-
-/** Keep the generated client's bearer token and organisation local to this request. */
-export function incidentClient(accessToken: string, organisationId: string) {
-  const config = getAuthConfig();
-  const client = createClient({
-    baseURL: config.authApiBaseUrl,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "X-Barrels-Organisation": organisationId,
-    },
-    options: { cache: "no-store" },
-  });
-  client.interceptors.request.use((request) => ({
-    ...request,
-    url: request.url.replace(API_PREFIX, config.authApiPrefix),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  }));
-  return client;
-}
-
-async function detailOf(response: Response): Promise<string | undefined> {
-  const body = (await response.json().catch(() => null)) as {
-    detail?: unknown;
-  } | null;
-  return typeof body?.detail === "string"
-    ? body.detail.slice(0, 300)
-    : undefined;
+/** An API refusal as this app's error, with the API's sentence when it sent one. */
+function refusal(error: unknown): unknown {
+  if (!isAuthApiError(error)) return error;
+  const detail = (error.body as { detail?: unknown } | undefined)?.detail;
+  return new OpsApiError(
+    error.status,
+    typeof detail === "string" ? detail.slice(0, 300) : undefined
+  );
 }
 
 /**
- * A server-side call with the person's token. The shared `authApiFetch` cannot add
- * the `X-Barrels-Organisation` header the picture route needs, so this is the
- * one place that does.
+ * Run one generated operation with a client made for this request only, which
+ * carries the person's token and, on org routes, `X-Barrels-Organisation`.
  */
-export async function orgRequest<T>(
-  method: "GET" | "PATCH" | "POST" | "PUT",
-  path: string,
-  parser: { parse: (payload: unknown) => T },
+export async function send<T>(
   accessToken: string,
-  organisationId?: string,
-  body?: unknown
+  organisationId: string | undefined,
+  operation: (client: ClientInstance) => Promise<T>,
+  timeoutMs = TIMEOUT_MS
 ): Promise<T> {
-  const config = getAuthConfig();
-  const headers = new Headers({
-    accept: "application/json",
-    authorization: `Bearer ${accessToken}`,
+  const client = await requestApiClient(getAuthConfig(), {
+    accessToken,
+    organisationId,
+    timeoutMs,
   });
-  if (organisationId) headers.set("x-barrels-organisation", organisationId);
-  if (body !== undefined) headers.set("content-type", "application/json");
-  const response = await fetch(
-    `${config.authApiBaseUrl}${config.authApiPrefix}${path}`,
-    {
-      body: body === undefined ? undefined : JSON.stringify(body),
-      cache: "no-store",
-      headers,
-      method,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    }
-  );
-  if (!response.ok) {
-    throw new OpsApiError(response.status, await detailOf(response));
+  try {
+    return await operation(client);
+  } catch (error) {
+    throw refusal(error);
   }
-  return parser.parse(await response.json());
 }
 
-function get<T>(
-  path: string,
-  parser: { parse: (payload: unknown) => T },
+/** One generated operation for an organisation, its answer checked with Zod. */
+export async function orgRequest<T>(
   accessToken: string,
-  organisationId?: string
-) {
-  return orgRequest("GET", path, parser, accessToken, organisationId);
+  organisationId: string,
+  parser: { parse: (payload: unknown) => T },
+  operation: (client: ClientInstance) => Promise<unknown>
+): Promise<T> {
+  return parser.parse(await send(accessToken, organisationId, operation));
 }
 
 /** The person's active organisation memberships (`GET /organisations/mine`). */
-export function listMyMemberships(accessToken: string) {
-  return get(
-    "/organisations/mine",
-    z.array(myMembershipPublicSchema),
-    accessToken
+export async function listMyMemberships(accessToken: string) {
+  const answer = await send(accessToken, undefined, (client) =>
+    organisationsListMine({ client }).unwrap()
   );
+  return z.array(myMembershipPublicSchema).parse(answer);
 }
 
 /** The organisation's operations picture (`GET /opspicture/org/picture`). */
-export function getPicture(accessToken: string, organisationId: string) {
-  return get(
-    "/opspicture/org/picture",
-    opsPictureSchema,
-    accessToken,
-    organisationId
+export async function getPicture(accessToken: string, organisationId: string) {
+  const answer = await send(accessToken, organisationId, (client) =>
+    opspictureGetPicture({ client }).unwrap()
   );
+  return opsPictureSchema.parse(answer);
 }
 
 /** The organisation's ops logs (`GET /opslog/org/logs`); archived ones are hidden by the caller. */
@@ -148,32 +146,27 @@ export async function listLogs(
   organisationId: string,
   includeArchived = false
 ) {
-  const query = includeArchived ? "?include_archived=true" : "";
-  return (
-    await get(
-      `/opslog/org/logs${query}`,
-      opsLogListSchema,
-      accessToken,
-      organisationId
-    )
-  ).data;
+  const answer = await send(accessToken, organisationId, (client) =>
+    opslogListLogs({
+      client,
+      query: { include_archived: includeArchived || undefined },
+    }).unwrap()
+  );
+  return opsLogListSchema.parse(answer).data;
 }
 
 /** Write an entry (`POST /opslog/org/logs/{id}/entries`). */
-export function createLogEntry(
+export async function createLogEntry(
   accessToken: string,
   organisationId: string,
   logId: string,
   body: { text: string; location?: string }
 ) {
-  return orgRequest(
-    "POST",
-    `/opslog/org/logs/${safeId(logId)}/entries`,
-    opsLogEntryPublicSchema,
-    accessToken,
-    organisationId,
-    body
+  const path = { log_id: safeId(logId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    opslogCreateEntry({ client, path, body }).unwrap()
   );
+  return opsLogEntryPublicSchema.parse(answer);
 }
 
 /** Incident categories (`GET /incidents/org/categories`). */
@@ -181,18 +174,14 @@ export async function listIncidentCategories(
   accessToken: string,
   organisationId: string
 ) {
-  return (
-    await get(
-      "/incidents/org/categories",
-      incidentCategoryListSchema,
-      accessToken,
-      organisationId
-    )
-  ).data;
+  const answer = await send(accessToken, organisationId, (client) =>
+    incidentsListCategories({ client }).unwrap()
+  );
+  return incidentCategoryListSchema.parse(answer).data;
 }
 
 /** Report a draft incident (`POST /incidents/org/incidents`). */
-export function createIncident(
+export async function createIncident(
   accessToken: string,
   organisationId: string,
   body: {
@@ -203,234 +192,249 @@ export function createIncident(
     exercise?: boolean;
   }
 ) {
-  return orgRequest(
-    "POST",
-    "/incidents/org/incidents",
-    incidentDetailSchema,
-    accessToken,
-    organisationId,
-    body
+  const answer = await send(accessToken, organisationId, (client) =>
+    incidentsCreateIncident({ client, body }).unwrap()
   );
+  return incidentDetailSchema.parse(answer);
 }
 
 /** Open a draft (`POST /incidents/org/incidents/{id}/open`). */
-export function openIncident(
+export async function openIncident(
   accessToken: string,
   organisationId: string,
   incidentId: string
 ) {
-  return orgRequest(
-    "POST",
-    `/incidents/org/incidents/${safeId(incidentId)}/open`,
-    incidentDetailSchema,
-    accessToken,
-    organisationId
+  const path = { incident_id: safeId(incidentId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    incidentsOpenIncident({ client, path }).unwrap()
   );
+  return incidentDetailSchema.parse(answer);
 }
 
 /** Incidents, newest first (`GET /incidents/org/incidents`), optionally one status. */
-export function listIncidents(
+export async function listIncidents(
   accessToken: string,
   organisationId: string,
   status?: "draft" | "open" | "closed"
 ) {
-  const query = new URLSearchParams({ size: "50" });
-  if (status) query.set("status", status);
-  return get(
-    `/incidents/org/incidents?${query.toString()}`,
-    incidentPageSchema,
-    accessToken,
-    organisationId
+  const answer = await send(accessToken, organisationId, (client) =>
+    incidentsListIncidents({ client, query: { size: 50, status } }).unwrap()
   );
+  return incidentPageSchema.parse(answer);
 }
 
 /** One incident with its checks, timeline and notes (`GET /incidents/org/incidents/{id}`). */
-export function getIncident(
+export async function getIncident(
   accessToken: string,
   organisationId: string,
   incidentId: string
 ) {
-  return get(
-    `/incidents/org/incidents/${safeId(incidentId)}`,
-    incidentDetailSchema,
-    accessToken,
-    organisationId
+  const path = { incident_id: safeId(incidentId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    incidentsGetIncident({ client, path }).unwrap()
   );
+  return incidentDetailSchema.parse(answer);
 }
 
 /** Record a response action on the timeline (`POST .../{id}/timeline`). */
-export function createTimelineEntry(
+export async function createTimelineEntry(
   accessToken: string,
   organisationId: string,
   incidentId: string,
   body: { text: string }
 ) {
-  return orgRequest(
-    "POST",
-    `/incidents/org/incidents/${safeId(incidentId)}/timeline`,
-    incidentTimelinePublicSchema,
-    accessToken,
-    organisationId,
-    body
+  const path = { incident_id: safeId(incidentId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    incidentsCreateTimelineEntry({ client, path, body }).unwrap()
   );
+  return incidentTimelinePublicSchema.parse(answer);
+}
+
+/** Tick or untick a checklist item (`PATCH .../{id}/checks/{check_id}`). */
+export async function updateIncidentCheck(
+  accessToken: string,
+  organisationId: string,
+  incidentId: string,
+  checkId: string,
+  body: IncidentCheckUpdate
+) {
+  const path = {
+    incident_id: safeId(incidentId),
+    check_id: safeId(checkId),
+  };
+  const answer = await send(accessToken, organisationId, (client) =>
+    incidentsUpdateCheck({ client, path, body }).unwrap()
+  );
+  return incidentCheckPublicSchema.parse(answer);
+}
+
+/** Add a note to an incident (`POST .../{id}/notes`). */
+export async function createIncidentNote(
+  accessToken: string,
+  organisationId: string,
+  incidentId: string,
+  body: IncidentNoteCreate
+) {
+  const path = { incident_id: safeId(incidentId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    incidentsCreateNote({ client, path, body }).unwrap()
+  );
+  return incidentNotePublicSchema.parse(answer);
+}
+
+/** Reopen a closed incident (`POST .../{id}/reopen`). */
+export async function reopenIncident(
+  accessToken: string,
+  organisationId: string,
+  incidentId: string,
+  body: IncidentReopen
+) {
+  const path = { incident_id: safeId(incidentId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    incidentsReopenIncident({ client, path, body }).unwrap()
+  );
+  return incidentDetailSchema.parse(answer);
 }
 
 /** Close an incident (`POST .../{id}/close`); 409 while a required check is open. */
-export function closeIncident(
+export async function closeIncident(
   accessToken: string,
   organisationId: string,
   incidentId: string
 ) {
-  return orgRequest(
-    "POST",
-    `/incidents/org/incidents/${safeId(incidentId)}/close`,
-    incidentDetailSchema,
-    accessToken,
-    organisationId
+  const path = { incident_id: safeId(incidentId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    incidentsCloseIncident({ client, path }).unwrap()
   );
+  return incidentDetailSchema.parse(answer);
 }
 
 /** A log's entries, newest first (`GET /opslog/org/logs/{id}/entries`), with optional day window and search. */
-export function listLogEntries(
+export async function listLogEntries(
   accessToken: string,
   organisationId: string,
   logId: string,
   filters: { from?: string; to?: string; q?: string }
 ) {
-  const query = new URLSearchParams({ limit: "100" });
-  if (filters.from) query.set("occurred_from", filters.from);
-  if (filters.to) query.set("occurred_to", filters.to);
-  if (filters.q) query.set("q", filters.q);
-  return get(
-    `/opslog/org/logs/${safeId(logId)}/entries?${query.toString()}`,
-    opsLogEntryPageSchema,
-    accessToken,
-    organisationId
+  const path = { log_id: safeId(logId) };
+  const query = {
+    limit: 100,
+    occurred_from: filters.from || undefined,
+    occurred_to: filters.to || undefined,
+    q: filters.q || undefined,
+  };
+  const answer = await send(accessToken, organisationId, (client) =>
+    opslogListEntries({ client, path, query }).unwrap()
   );
+  return opsLogEntryPageSchema.parse(answer);
 }
 
 /** One entry with its comments (`GET /opslog/org/entries/{id}`). */
-export function getLogEntry(
+export async function getLogEntry(
   accessToken: string,
   organisationId: string,
   entryId: string
 ) {
-  return get(
-    `/opslog/org/entries/${safeId(entryId)}`,
-    opsLogEntryDetailSchema,
-    accessToken,
-    organisationId
+  const path = { entry_id: safeId(entryId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    opslogGetEntry({ client, path }).unwrap()
   );
+  return opsLogEntryDetailSchema.parse(answer);
 }
 
 /** Add an update to an entry (`POST /opslog/org/entries/{id}/comments`). */
-export function createLogComment(
+export async function createLogComment(
   accessToken: string,
   organisationId: string,
   entryId: string,
   body: { text: string }
 ) {
-  return orgRequest(
-    "POST",
-    `/opslog/org/entries/${safeId(entryId)}/comments`,
-    opsLogCommentPublicSchema,
-    accessToken,
-    organisationId,
-    body
+  const path = { entry_id: safeId(entryId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    opslogCreateComment({ client, path, body }).unwrap()
   );
+  return opsLogCommentPublicSchema.parse(answer);
 }
 
 /** Mark an entry as an open item, or close it (`PUT .../entries/{id}/follow-up`). */
-export function setLogEntryFollowUp(
+export async function setLogEntryFollowUp(
   accessToken: string,
   organisationId: string,
   entryId: string,
   open: boolean
 ) {
-  return orgRequest(
-    "PUT",
-    `/opslog/org/entries/${safeId(entryId)}/follow-up`,
-    opsLogEntryPublicSchema,
-    accessToken,
-    organisationId,
-    { open }
+  const path = { entry_id: safeId(entryId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    opslogSetEntryFollowUp({ client, path, body: { open } }).unwrap()
   );
+  return opsLogEntryPublicSchema.parse(answer);
 }
 
 /** A log's shift handovers, newest first (`GET /opslog/org/logs/{id}/handovers`). */
-export function listHandovers(
+export async function listHandovers(
   accessToken: string,
   organisationId: string,
   logId: string,
   skip = 0
 ) {
-  return get(
-    `/opslog/org/logs/${safeId(logId)}/handovers?skip=${skip}`,
-    opsLogHandoverListSchema,
-    accessToken,
-    organisationId
+  const path = { log_id: safeId(logId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    opslogListHandovers({ client, path, query: { skip } }).unwrap()
   );
+  return opsLogHandoverListSchema.parse(answer);
 }
 
 /** Hand over a shift (`POST /opslog/org/logs/{id}/handovers`). */
-export function createHandover(
+export async function createHandover(
   accessToken: string,
   organisationId: string,
   logId: string,
   body: { period_from: string; period_to: string; note?: string }
 ) {
-  return orgRequest(
-    "POST",
-    `/opslog/org/logs/${safeId(logId)}/handovers`,
-    opsLogHandoverPublicSchema,
-    accessToken,
-    organisationId,
-    body
+  const path = { log_id: safeId(logId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    opslogCreateHandover({ client, path, body }).unwrap()
   );
+  return opsLogHandoverPublicSchema.parse(answer);
 }
 
 /** One handover with its items (`GET /opslog/org/handovers/{id}`). */
-export function getHandover(
+export async function getHandover(
   accessToken: string,
   organisationId: string,
   handoverId: string
 ) {
-  return get(
-    `/opslog/org/handovers/${safeId(handoverId)}`,
-    opsLogHandoverPublicSchema,
-    accessToken,
-    organisationId
+  const path = { handover_id: safeId(handoverId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    opslogGetHandover({ client, path }).unwrap()
   );
+  return opsLogHandoverPublicSchema.parse(answer);
 }
 
 /** Take over (`POST /opslog/org/handovers/{id}/acknowledge`). */
-export function acknowledgeHandover(
+export async function acknowledgeHandover(
   accessToken: string,
   organisationId: string,
   handoverId: string
 ) {
-  return orgRequest(
-    "POST",
-    `/opslog/org/handovers/${safeId(handoverId)}/acknowledge`,
-    opsLogHandoverPublicSchema,
-    accessToken,
-    organisationId
+  const path = { handover_id: safeId(handoverId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    opslogAcknowledgeHandover({ client, path }).unwrap()
   );
+  return opsLogHandoverPublicSchema.parse(answer);
 }
 
 /** Withdraw your own unacknowledged handover. */
-export function takeBackHandover(
+export async function takeBackHandover(
   accessToken: string,
   organisationId: string,
   handoverId: string
 ) {
-  return orgRequest(
-    "POST",
-    `/opslog/org/handovers/${safeId(handoverId)}/take-back`,
-    opsLogHandoverPublicSchema,
-    accessToken,
-    organisationId
+  const path = { handover_id: safeId(handoverId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    opslogTakeBackHandover({ client, path }).unwrap()
   );
+  return opsLogHandoverPublicSchema.parse(answer);
 }
 
 /** The handover as a PDF (`GET /opslog/org/handovers/{id}/pdf`), body unread. */
@@ -439,18 +443,12 @@ export async function getHandoverPdf(
   organisationId: string,
   handoverId: string
 ) {
-  const config = getAuthConfig();
-  const response = await fetch(
-    `${config.authApiBaseUrl}${config.authApiPrefix}/opslog/org/handovers/${safeId(handoverId)}/pdf`,
-    {
-      cache: "no-store",
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-        "x-barrels-organisation": organisationId,
-      },
-      signal: AbortSignal.timeout(TIMEOUT_MS * 3),
-    }
+  const path = { handover_id: safeId(handoverId) };
+  const { response } = await send(
+    accessToken,
+    organisationId,
+    (client) => opslogGetHandoverPdf({ client, path, parseAs: "stream" }),
+    PDF_TIMEOUT_MS
   );
-  if (!response.ok) throw new OpsApiError(response.status);
   return response;
 }

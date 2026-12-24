@@ -15,6 +15,7 @@ import {
   createAction,
   createCase,
   decideInvestigation,
+  decideWithReason,
   getCase,
   getRiskGrid,
   updateAction,
@@ -245,7 +246,7 @@ export const CHANGES = {
     form: "issue-return",
     part: "review",
     run: (s, issue, { reason }) =>
-      decideInvestigation(s, issue.id, "return", {
+      decideWithReason(s, issue.id, "return", {
         ...investigationVersion(issue),
         reason,
       }),
@@ -255,7 +256,7 @@ export const CHANGES = {
     form: "issue-waive",
     part: "review",
     run: (s, issue, { reason }) =>
-      decideInvestigation(s, issue.id, "waiver", {
+      decideWithReason(s, issue.id, "waiver", {
         ...investigationVersion(issue),
         reason,
       }),

@@ -13,6 +13,7 @@ import type {
   CaseStatusChange,
   CaseUpdate,
   CaseVersion,
+  ClientInstance,
   InvestigationReturn,
   InvestigationUpdate,
 } from "@barrelsgd/api-client";
@@ -24,6 +25,26 @@ import {
   casePageSchema,
   caseRiskAssessmentPublicSchema,
   caseRiskGridPublicSchema,
+  casesAcceptRisk,
+  casesApproveInvestigation,
+  casesChangeActionStatus,
+  casesChangeCaseStatus,
+  casesCreateAction,
+  casesCreateCase,
+  casesCreateRiskAssessment,
+  casesGetCase,
+  casesGetMyAccess,
+  casesGetMyWork,
+  casesGetRiskGrid,
+  casesListCases,
+  casesListContributingFactors,
+  casesListMembers,
+  casesReturnInvestigation,
+  casesSubmitInvestigation,
+  casesUpdateAction,
+  casesUpdateCase,
+  casesUpdateInvestigation,
+  casesWaiveInvestigation,
   caseWorkPublicSchema,
   contributingFactorPublicSchema,
   investigationPublicSchema,
@@ -39,35 +60,33 @@ export interface SafetyScope {
   programme: string;
 }
 
-type Method = Parameters<typeof orgRequest>[0];
-
+/** Run a generated operation of the programme; `path` holds its address part. */
 function call<T>(
   scope: SafetyScope,
-  method: Method,
-  path: string,
   parser: { parse: (payload: unknown) => T },
-  body?: unknown
+  operation: (
+    client: ClientInstance,
+    path: { programme: string }
+  ) => Promise<unknown>
 ): Promise<T> {
-  return orgRequest(
-    method,
-    `/cases/org/${safeId(scope.programme)}${path}`,
-    parser,
-    scope.accessToken,
-    scope.organisationId,
-    body
+  const path = { programme: safeId(scope.programme) };
+  return orgRequest(scope.accessToken, scope.organisationId, parser, (client) =>
+    operation(client, path)
   );
 }
 
-const at = (caseId: string) => `/cases/${safeId(caseId)}`;
-
 /** The keys the person holds; refused when they may not read the programme. */
 export function getAccess(scope: SafetyScope) {
-  return call(scope, "GET", "/me", caseAccessSchema);
+  return call(scope, caseAccessSchema, (client, path) =>
+    casesGetMyAccess({ client, path }).unwrap()
+  );
 }
 
 /** What waits for the person, counted over all open issues. */
 export function getWork(scope: SafetyScope) {
-  return call(scope, "GET", "/work", caseWorkPublicSchema);
+  return call(scope, caseWorkPublicSchema, (client, path) =>
+    casesGetMyWork({ client, path }).unwrap()
+  );
 }
 
 /** The most FastAPI gives at once. */
@@ -75,16 +94,15 @@ const MEMBERS = 1000;
 
 /** The people an action can be given to. */
 export function listMembers(scope: SafetyScope) {
-  return call(
-    scope,
-    "GET",
-    `/members?size=${MEMBERS}`,
-    caseMemberListPublicSchema
+  return call(scope, caseMemberListPublicSchema, (client, path) =>
+    casesListMembers({ client, path, query: { size: MEMBERS } }).unwrap()
   );
 }
 
 export function getRiskGrid(scope: SafetyScope) {
-  return call(scope, "GET", "/risk-grid", caseRiskGridPublicSchema);
+  return call(scope, caseRiskGridPublicSchema, (client, path) =>
+    casesGetRiskGrid({ client, path }).unwrap()
+  );
 }
 
 export function listCases(
@@ -99,27 +117,32 @@ export function listCases(
     status?: CaseStatus;
   }
 ) {
-  const query = new URLSearchParams({
-    page: String(filter.page ?? 1),
-    size: String(filter.size ?? 100),
-  });
-  if (filter.status) query.set("status", filter.status);
-  if (filter.openOnly) query.set("open_only", "true");
-  if (filter.order) query.set("order", filter.order);
-  if (filter.risk) query.set("risk", filter.risk);
-  if (filter.source) {
-    query.set("source_kind", filter.source.kind);
-    query.set("source_id", filter.source.id);
-  }
-  return call(scope, "GET", `/cases?${query}`, casePageSchema);
+  const query = {
+    page: filter.page ?? 1,
+    size: filter.size ?? 100,
+    status: filter.status,
+    open_only: filter.openOnly || undefined,
+    order: filter.order,
+    risk: filter.risk,
+    source_kind: filter.source?.kind,
+    source_id: filter.source?.id,
+  };
+  return call(scope, casePageSchema, (client, path) =>
+    casesListCases({ client, path, query }).unwrap()
+  );
 }
 
 export function getCase(scope: SafetyScope, caseId: string) {
-  return call(scope, "GET", at(caseId), caseDetailSchema);
+  const ids = { case_id: safeId(caseId) };
+  return call(scope, caseDetailSchema, (client, path) =>
+    casesGetCase({ client, path: { ...path, ...ids } }).unwrap()
+  );
 }
 
 export function createCase(scope: SafetyScope, body: CaseCreate) {
-  return call(scope, "POST", "/cases", caseDetailSchema, body);
+  return call(scope, caseDetailSchema, (client, path) =>
+    casesCreateCase({ client, path, body }).unwrap()
+  );
 }
 
 export function updateCase(
@@ -127,7 +150,10 @@ export function updateCase(
   caseId: string,
   body: CaseUpdate
 ) {
-  return call(scope, "PATCH", at(caseId), caseDetailSchema, body);
+  const ids = { case_id: safeId(caseId) };
+  return call(scope, caseDetailSchema, (client, path) =>
+    casesUpdateCase({ client, path: { ...path, ...ids }, body }).unwrap()
+  );
 }
 
 export function changeCaseStatus(
@@ -135,7 +161,10 @@ export function changeCaseStatus(
   caseId: string,
   body: CaseStatusChange
 ) {
-  return call(scope, "POST", `${at(caseId)}/status`, caseDetailSchema, body);
+  const ids = { case_id: safeId(caseId) };
+  return call(scope, caseDetailSchema, (client, path) =>
+    casesChangeCaseStatus({ client, path: { ...path, ...ids }, body }).unwrap()
+  );
 }
 
 export function assessRisk(
@@ -143,12 +172,13 @@ export function assessRisk(
   caseId: string,
   body: CaseRiskAssessmentCreate
 ) {
-  return call(
-    scope,
-    "POST",
-    `${at(caseId)}/risk-assessments`,
-    caseRiskAssessmentPublicSchema,
-    body
+  const ids = { case_id: safeId(caseId) };
+  return call(scope, caseRiskAssessmentPublicSchema, (client, path) =>
+    casesCreateRiskAssessment({
+      client,
+      path: { ...path, ...ids },
+      body,
+    }).unwrap()
   );
 }
 
@@ -158,12 +188,9 @@ export function acceptRisk(
   assessmentId: string,
   body: CaseRiskAcceptance
 ) {
-  return call(
-    scope,
-    "POST",
-    `${at(caseId)}/risk-assessments/${safeId(assessmentId)}/acceptance`,
-    caseRiskAssessmentPublicSchema,
-    body
+  const ids = { case_id: safeId(caseId), assessment_id: safeId(assessmentId) };
+  return call(scope, caseRiskAssessmentPublicSchema, (client, path) =>
+    casesAcceptRisk({ client, path: { ...path, ...ids }, body }).unwrap()
   );
 }
 
@@ -172,12 +199,9 @@ export function createAction(
   caseId: string,
   body: CaseActionCreate
 ) {
-  return call(
-    scope,
-    "POST",
-    `${at(caseId)}/actions`,
-    caseActionPublicSchema,
-    body
+  const ids = { case_id: safeId(caseId) };
+  return call(scope, caseActionPublicSchema, (client, path) =>
+    casesCreateAction({ client, path: { ...path, ...ids }, body }).unwrap()
   );
 }
 
@@ -187,12 +211,9 @@ export function updateAction(
   actionId: string,
   body: CaseActionUpdate
 ) {
-  return call(
-    scope,
-    "PATCH",
-    `${at(caseId)}/actions/${safeId(actionId)}`,
-    caseActionPublicSchema,
-    body
+  const ids = { case_id: safeId(caseId), action_id: safeId(actionId) };
+  return call(scope, caseActionPublicSchema, (client, path) =>
+    casesUpdateAction({ client, path: { ...path, ...ids }, body }).unwrap()
   );
 }
 
@@ -202,21 +223,19 @@ export function changeActionStatus(
   actionId: string,
   body: CaseActionStatusChange
 ) {
-  return call(
-    scope,
-    "POST",
-    `${at(caseId)}/actions/${safeId(actionId)}/status`,
-    caseActionPublicSchema,
-    body
+  const ids = { case_id: safeId(caseId), action_id: safeId(actionId) };
+  return call(scope, caseActionPublicSchema, (client, path) =>
+    casesChangeActionStatus({
+      client,
+      path: { ...path, ...ids },
+      body,
+    }).unwrap()
   );
 }
 
 export function listFactors(scope: SafetyScope) {
-  return call(
-    scope,
-    "GET",
-    "/contributing-factors",
-    z.array(contributingFactorPublicSchema)
+  return call(scope, z.array(contributingFactorPublicSchema), (client, path) =>
+    casesListContributingFactors({ client, path }).unwrap()
   );
 }
 
@@ -225,27 +244,48 @@ export function writeInvestigation(
   caseId: string,
   body: InvestigationUpdate
 ) {
-  return call(
-    scope,
-    "PATCH",
-    `${at(caseId)}/investigation`,
-    investigationPublicSchema,
-    body
+  const ids = { case_id: safeId(caseId) };
+  return call(scope, investigationPublicSchema, (client, path) =>
+    casesUpdateInvestigation({
+      client,
+      path: { ...path, ...ids },
+      body,
+    }).unwrap()
   );
 }
 
-/** Return and waiver need a reason; submit and approve only the version. */
+const DECISIONS = {
+  approve: casesApproveInvestigation,
+  submit: casesSubmitInvestigation,
+};
+
+const REASONED = {
+  return: casesReturnInvestigation,
+  waiver: casesWaiveInvestigation,
+};
+
+/** Submit or approve: only the version the person saw. */
 export function decideInvestigation(
   scope: SafetyScope,
   caseId: string,
-  step: "approve" | "return" | "submit" | "waiver",
-  body: CaseVersion | InvestigationReturn
+  step: keyof typeof DECISIONS,
+  body: CaseVersion
 ) {
-  return call(
-    scope,
-    "POST",
-    `${at(caseId)}/investigation/${step}`,
-    investigationPublicSchema,
-    body
+  const ids = { case_id: safeId(caseId) };
+  return call(scope, investigationPublicSchema, (client, path) =>
+    DECISIONS[step]({ client, path: { ...path, ...ids }, body }).unwrap()
+  );
+}
+
+/** Return or waive: these need a reason too. */
+export function decideWithReason(
+  scope: SafetyScope,
+  caseId: string,
+  step: keyof typeof REASONED,
+  body: InvestigationReturn
+) {
+  const ids = { case_id: safeId(caseId) };
+  return call(scope, investigationPublicSchema, (client, path) =>
+    REASONED[step]({ client, path: { ...path, ...ids }, body }).unwrap()
   );
 }

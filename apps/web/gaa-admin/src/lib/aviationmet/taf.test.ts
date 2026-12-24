@@ -4,6 +4,7 @@ import type { TafFormValues } from "./taf";
 import {
   amendRule,
   cancelRule,
+  canDiscard,
   changedText,
   checkRule,
   EMPTY_TAF_FORM,
@@ -64,6 +65,7 @@ function taf(over: Partial<TafPublic> = {}): TafPublic {
     message_type: "TAF",
     place: null,
     reason: null,
+    report_check: null,
     revision: 2,
     status: "draft",
     supersedes_id: null,
@@ -391,6 +393,20 @@ describe("rules", () => {
       "Check it first."
     );
   });
+  it("only the drafter discards, and a checked TAF only when it is overtaken", () => {
+    expect(canDiscard(taf(), "alice")).toBe(true);
+    expect(canDiscard(taf(), "bob")).toBe(false);
+    const checked = taf({ status: "checked" });
+    // Undefined: the API of before a release does not say it.
+    expect(canDiscard(checked, "alice")).toBe(false);
+    expect(canDiscard({ ...checked, overtaken: false }, "alice")).toBe(false);
+    expect(canDiscard({ ...checked, overtaken: true }, "alice")).toBe(true);
+    expect(canDiscard({ ...checked, overtaken: true }, "bob")).toBe(false);
+    expect(canDiscard({ ...checked, overtaken: true }, null)).toBe(false);
+    const issued = { ...taf({ status: "issued" }), overtaken: true };
+    expect(canDiscard(issued, "alice")).toBe(false);
+  });
+
   it("amend and cancel follow the place the API gives", () => {
     const rules = (over: Partial<TafPublic>) => {
       const one = taf(over);

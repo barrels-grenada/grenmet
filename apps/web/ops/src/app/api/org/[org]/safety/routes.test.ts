@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSession = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/session", () => ({ getSession }));
+vi.mock("next/headers", () => ({
+  headers: () => Promise.resolve(new Headers()),
+}));
 
 import { seenPrint } from "@/lib/safety/seen";
 import {

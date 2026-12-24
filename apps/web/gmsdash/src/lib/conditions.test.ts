@@ -26,13 +26,16 @@ describe("conditions", () => {
     expect(visibilityText(4000)).toBe("4 km");
     expect(visibilityText(800)).toBe("800 m");
     expect(visibilityText(null)).toBe("No value");
-    expect(ceilingText(1500)).toBe("1,500 ft");
-    expect(ceilingText(null)).toBe("No ceiling");
+    expect(ceilingText({ ceiling_ft: 1500 })).toBe("1,500 ft");
+    expect(ceilingText({ ceiling_ft: null })).toBe("No ceiling");
   });
 
   it("describes flight categories and flags only IFR and LIFR", () => {
     expect(categoryText("VFR")).toBe("Visual conditions");
     expect(categoryText(null)).toBeUndefined();
+    expect(categoryText("IFR", true)).toBe("Instrument conditions or worse");
+    expect(categoryText("LIFR", true)).toBe("Low instrument conditions");
+    expect(categoryText(null, true)).toBeUndefined();
     expect(needsAttention("IFR")).toBe(true);
     expect(needsAttention("LIFR")).toBe(true);
     expect(needsAttention("MVFR")).toBe(false);
@@ -85,10 +88,19 @@ describe("conditions at the edges", () => {
   });
 
   it("keeps a zero ceiling as a measurement, not as no ceiling", () => {
-    expect(ceilingText(0)).toBe("0 ft");
-    expect(ceilingText(100)).toBe("100 ft");
-    expect(ceilingText(undefined)).toBe("No ceiling");
+    expect(ceilingText({ ceiling_ft: 0 })).toBe("0 ft");
+    expect(ceilingText({ ceiling_ft: 100 })).toBe("100 ft");
+    expect(ceilingText({})).toBe("No ceiling");
     expect(visibilityText(undefined)).toBe("No value");
+  });
+
+  it("never writes a ceiling that was not observed as no ceiling", () => {
+    expect(ceilingText({ ceiling_ft: null, ceiling_unknown: true })).toBe(
+      "Not known"
+    );
+    expect(ceilingText({ ceiling_ft: 1000, ceiling_unknown: true })).toBe(
+      "1,000 ft or lower"
+    );
   });
 
   it("switches from minutes to hours at exactly one hour", () => {

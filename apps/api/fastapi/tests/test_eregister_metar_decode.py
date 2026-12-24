@@ -129,3 +129,114 @@ def test_overcast_below_a_few_layers_takes_the_lowest_ceiling_layer() -> None:
     result = decode("METAR TGPY 191200Z 09005KT 9999 SCT008 OVC012 27/24 Q1012")
     assert result.ceiling_ft == 1200
     assert result.flight_category == "MVFR"
+
+
+@pytest.mark.parametrize(
+    ("groups", "ceiling", "category"),
+    [
+        # The height was not observed.
+        ("9999 BKN///", None, None),
+        ("9999 OVC///CB", None, None),
+        ("9999 FEW020 BKN///", None, None),
+        # IFR already: it stands, a lower ceiling could only make it worse.
+        ("3000 BR VV///", None, "IFR"),
+        ("2000 +TSRA //////CB", None, "IFR"),
+        ("9999 BKN008 //////CB", 800, "IFR"),
+        # MVFR and VFR would claim too much.
+        ("6000 BKN///", None, None),
+        # The amount was not observed: the layer can be a ceiling.
+        ("9999 //////", None, None),
+        ("9999 ///015", None, None),
+        ("9999 FEW020 //////CB", None, None),
+        # No cloud group at all, and one that cannot be read.
+        ("9999", None, None),
+        ("9999 FEW020 BKN0I5", None, None),
+        ("9999 FEW020 OVC", None, None),
+        ("9999 FEW020 VV02", None, None),
+        ("9999 FEW020 VV0O2", None, None),
+        ("9999 FEW020 ///", None, None),
+        ("9999 FEW020 ///CB", None, None),
+        ("9999 FEW020 ///015///", None, None),
+        ("9999 FEW020 /////////", None, None),
+        # A stated layer stays the highest the ceiling can be.
+        ("9999 BKN/// OVC010", 1000, None),
+        # LIFR already: nothing is worse.
+        ("0400 FG VV///", None, "LIFR"),
+        ("9999 BKN003 //////CB", 300, "LIFR"),
+    ],
+)
+def test_a_ceiling_that_was_not_observed_is_unknown_not_absent(
+    groups: str, ceiling: int | None, category: str | None
+) -> None:
+    result = decode(f"METAR TGPY 221400Z 07015KT {groups} 27/23 Q1014")
+    assert result.ceiling_unknown
+    assert (result.ceiling_ft, result.flight_category) == (ceiling, category)
+
+
+@pytest.mark.parametrize(
+    "groups",
+    [
+        "CAVOK",
+        "9999 NSC",
+        "9999 NCD",
+        "9999 SKC",
+        "9999 CLR",
+        "9999 FEW020",
+        "9999 SCT///",  # not a ceiling at any height
+    ],
+)
+def test_a_sky_without_a_ceiling_is_known(groups: str) -> None:
+    result = decode(f"METAR TGPY 221400Z 07015KT {groups} 27/23 Q1014 TEMPO BKN///")
+    assert (result.ceiling_ft, result.ceiling_unknown) == (None, False)
+    assert result.flight_category == "VFR"
+
+
+def test_a_measured_ceiling_is_known() -> None:
+    for groups in ("BKN025", "OVC004///", "VV002", "VV000"):
+        result = decode(f"METAR TGPY 221400Z 07015KT 9999 {groups} 27/23 Q1014")
+        assert result.ceiling_ft is not None
+        assert not result.ceiling_unknown
+
+
+@pytest.mark.parametrize("cloud", ["NSC", "FEW020", "BKN020"])
+@pytest.mark.parametrize(
+    "report",
+    [
+        # One element at a time that was not observed; VVTS is an aerodrome.
+        "METAR VVTS 221400Z 07015KT 9999 {} 27/23 Q1014",
+        "METAR TGPY 221400Z /////KT 9999 {} 27/23 Q1014",
+        "METAR TGPY 221400Z //////KT 9999 {} 27/23 Q1014",
+        "METAR TGPY 221400Z ///15KT 9999 {} 27/23 Q1014",
+        "METAR TGPY 221400Z ///100KT 9999 {} 27/23 Q1014",
+        "METAR TGPY 221400Z /////G//KT 9999 {} 27/23 Q1014",
+        "METAR TGPY 221400Z /////MPS 9999 {} 27/23 Q1014",
+        "METAR TGPY 221400Z 07015KT //// {} 27/23 Q1014",
+        "METAR TGPY 221400Z 07015KT ////NDV {} 27/23 Q1014",
+        "METAR TGPY 221400Z 07015KT ////SM {} 27/23 Q1014",
+        "METAR TGPY 221400Z 07015KT 9999 // {} 27/23 Q1014",
+        "METAR TGPY 221400Z 07015KT 9999 {} ///21 Q1013",
+        "METAR TGPY 221400Z 07015KT 9999 {} ///M01 Q1013",
+        "METAR TGPY 221400Z 07015KT 9999 {} ///// Q1013",
+        "METAR TGPY 221400Z 07015KT 9999 {} 27/// Q1013",
+        "METAR TGPY 221400Z 07015KT 9999 {} 27/23 Q////",
+        "METAR TGPY 221400Z 07015KT 9999 {} 27/23 Q1013 RE// W///S/",
+        "METAR TGPY 221400Z 07015KT 9999 R10/////// {} 27/23 Q1013",
+    ],
+)
+def test_another_element_that_was_not_observed_is_not_an_unknown_ceiling(
+    report: str, cloud: str
+) -> None:
+    result = decode(report.format(cloud))
+    assert not result.ceiling_unknown
+    assert result.ceiling_ft == (2000 if cloud == "BKN020" else None)
+    if result.visibility_m is not None:
+        assert result.flight_category == ("MVFR" if cloud == "BKN020" else "VFR")
+
+
+def test_an_unknown_ceiling_stays_unknown_beside_a_missing_temperature() -> None:
+    for cloud in ("BKN///", "VV///", "//////", "///015"):
+        for temperature in ("///21", "/////"):
+            result = decode(
+                f"METAR TGPY 221400Z 07015KT 9999 {cloud} {temperature} Q1013"
+            )
+            assert (result.ceiling_unknown, result.flight_category) == (True, None)

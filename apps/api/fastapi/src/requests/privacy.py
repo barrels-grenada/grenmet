@@ -96,13 +96,17 @@ async def export_person(
     shown = [request for request in rows if request.kind in kinds]
     records = []
     for request in shown:
-        items = await session.scalars(
-            select(FoundItem.description).where(
-                FoundItem.request_id == request.id,
-                FoundItem.organisation_id == organisation_id,
-                FoundItem.handed_over_to.is_not(None),
+        collected = (
+            await session.execute(
+                select(FoundItem.description, FoundItem.handed_over_to)
+                .where(
+                    FoundItem.request_id == request.id,
+                    FoundItem.organisation_id == organisation_id,
+                    FoundItem.handed_over_to.is_not(None),
+                )
+                .order_by(FoundItem.released_at, FoundItem.id)
             )
-        )
+        ).all()
         records.append(
             RequestPersonRecord.model_validate(
                 {
@@ -121,7 +125,10 @@ async def export_person(
                         for event in await service.events_of(session, request.id)
                         if event.text
                     ],
-                    "collected_items": [item for item in items if item],
+                    "collected_items": [
+                        row.description for row in collected if row.description
+                    ],
+                    "collected_by": [row.handed_over_to for row in collected],
                 }
             )
         )

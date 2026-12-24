@@ -29,6 +29,8 @@ vi.mock("../actions", () => ({
 
 const ID = "44444444-4444-4444-8444-444444444444";
 const EVERYBODY = "Everybody has confirmed it.";
+const VERSION_ONE = /^Version 1, put out/u;
+const VERSION_TWO = /^Version 2, put out/u;
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
@@ -123,6 +125,14 @@ describe("One document to sign (/<orgSlug>/read-and-sign/<id>)", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Who has confirmed")).not.toBeInTheDocument();
     expect(loadReadSignReaders).not.toHaveBeenCalled();
+  });
+
+  it("shows the version that the readers are of, when a new one came out", async () => {
+    const document = mockDocument({ version_number: 1 });
+    mockReaders(3, { ...document, confirmed: 4, version_number: 2 });
+    await show();
+    expect(screen.getByText(VERSION_TWO)).toBeInTheDocument();
+    expect(screen.queryByText(VERSION_ONE)).not.toBeInTheDocument();
   });
 
   it("keeps the document on the page when the readers do not load", async () => {

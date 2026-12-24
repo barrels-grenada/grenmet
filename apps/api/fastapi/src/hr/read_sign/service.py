@@ -24,10 +24,11 @@ from src.audit.service import stage_entry
 from src.auth import access as auth_access
 from src.auth import placeholders, shown_names
 from src.auth import service as auth_service
+from src.auth.constants import ERROR_INACTIVE_USER
 from src.auth.models import User
 from src.auth.organisation_scope import holds_organisation_wide
 from src.auth.policy import require_permission
-from src.exceptions import AppException, NotFoundError
+from src.exceptions import AppException, AuthorizationError, NotFoundError
 from src.hr import notifications as hr_notifications
 from src.hr.documents import service as documents_service
 from src.hr.documents.models import EmployeeDocument
@@ -88,7 +89,10 @@ def _account_name(user: User) -> str | None:
 
 async def _reload_permissions(session: AsyncSession, actor: User) -> None:
     """What the actor may do now, not when the request began: storing a file takes a
-    while, and a role or one of its keys can be taken away meanwhile."""
+    while, and the account, a role or one of its keys can be taken away meanwhile."""
+    await session.refresh(actor, ["is_active", "is_superuser"])
+    if not actor.is_active:
+        raise AuthorizationError(ERROR_INACTIVE_USER)
     for role in actor.roles:
         session.expire(role, ["permissions"])
     await auth_access.load_effective_roles(session, actor)

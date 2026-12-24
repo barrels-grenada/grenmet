@@ -587,8 +587,9 @@ async def dispose_found_item(
         "Every request sent with the email in the body, internal notes included. "
         "Without `requests.assistance.read` it leaves assistance requests out and says "
         "how many. Anybody can type an address, so requests others sent with it are in "
-        "it too. Check that the person asking owns the address first. It is audited and "
-        "needs an account session with two-step sign-in."
+        "it too. Check that the person asking owns the address first. `collected_by` can "
+        "name somebody else, who came for the item: decide on that name before you pass "
+        "the export on. It is audited and needs an account session with two-step sign-in."
     ),
     responses=READ_ERRORS,
 )

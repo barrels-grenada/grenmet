@@ -38,7 +38,7 @@ A daily notification sweep (`sweep_training_expiry` in `hr/notifications.py`) re
 the employee, their working supervisor and the HR roles before training ends, at the
 lead times set for the `training.expiring` event (60, 30 and 7 days by default). Each
 reminder goes out once per record, end date and lead time, also when the job runs twice
-or missed a day. People who left get none.
+or missed a day. People who left, and people whose first day is still to come, get none.
 
 ## Required training and the matrix (#1890)
 
@@ -68,6 +68,7 @@ The **matrix** compares everybody employed today with what they need:
   suggests the names of the required courses.
 - HR sees the organisation, a manager the departments in their scope, everybody else
   only themselves. People who left drop out of the matrix and keep their records.
+  New people are in it from their first day.
 - Medical checks are not training and do not belong here.
 
 The matrix does not certify competency and does not stop anybody from being rostered.

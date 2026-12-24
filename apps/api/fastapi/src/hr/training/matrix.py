@@ -15,7 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.hr import notifications as hr_notifications
-from src.hr.models import Department, EmploymentRecord, live_employment_clause
+from src.hr.models import Department, EmploymentRecord
+from src.hr.read_sign.audience import works_here_now
 from src.utils.timezones import local_today
 
 from . import service
@@ -103,7 +104,7 @@ async def read_matrix(
         .join(Department, Department.id == EmploymentRecord.department_id)
         .where(
             EmploymentRecord.organisation_id == access.organisation_id,
-            live_employment_clause(today),
+            works_here_now(today),
             or_(User.id == actor.id, EmploymentRecord.department_id.in_(readable)),
         )
         .order_by(User.last_name, User.first_name, User.id)

@@ -88,4 +88,8 @@ export const requestPersonRecordSchema = z.object({
    * Collected Items
    */
   collected_items: z.array(z.string()),
+  /**
+   * Collected By
+   */
+  collected_by: z.array(z.string()),
 });

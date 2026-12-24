@@ -3,18 +3,26 @@ import "server-only";
 import {
   answerPublicSchema,
   inspectionDetailSchema,
+  inspectionMeSchema,
+  inspectionsFinishInspection,
   inspectionsGetInspection,
+  inspectionsGetMe,
   inspectionsGetToday,
+  inspectionsListPlaces,
   inspectionsListTemplates,
   inspectionsSendAnswer,
   inspectionsStartInspection,
+  placeListSchema,
   templateListSchema,
   todaySchema,
 } from "@barrelsgd/api-client";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 import type { AnswerForm } from "@/lib/inspections/answer";
 import { answerBody, answerProblem } from "@/lib/inspections/answer";
-import type { StartInspection } from "@/lib/inspections/inputs";
+import type {
+  FinishInspection,
+  StartInspection,
+} from "@/lib/inspections/inputs";
 import { SAVED_ALREADY, STALE_FORM } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 
@@ -25,10 +33,33 @@ export const START_CONFLICT =
 /** The most checklists FastAPI gives at once. */
 const TEMPLATES = 100;
 
-/** Today's rounds, and the published checklists by id. */
+/** The keys of this product that the person holds; FastAPI checks each again. */
+async function keysOf(token: string, orgId: string) {
+  const { can } = await orgRequest(token, orgId, inspectionMeSchema, (client) =>
+    inspectionsGetMe({ client }).unwrap()
+  );
+  return {
+    finish: can.includes("inspections.inspections.finish"),
+    write: can.includes("inspections.inspections.write"),
+  };
+}
+
+/** Suggestions only: the page works without them. */
+async function placesOf(token: string, orgId: string): Promise<string[]> {
+  try {
+    const places = await orgRequest(token, orgId, placeListSchema, (client) =>
+      inspectionsListPlaces({ client }).unwrap()
+    );
+    return places.data;
+  } catch {
+    return [];
+  }
+}
+
+/** Today's rounds, the published checklists and the places used before. */
 export function loadToday(token: string, slug: string) {
   return load(token, slug, async (orgId) => {
-    const [today, templates] = await Promise.all([
+    const [today, templates, may, places] = await Promise.all([
       orgRequest(token, orgId, todaySchema, (client) =>
         inspectionsGetToday({ client }).unwrap()
       ),
@@ -38,17 +69,23 @@ export function loadToday(token: string, slug: string) {
           query: { size: TEMPLATES },
         }).unwrap()
       ),
+      keysOf(token, orgId),
+      placesOf(token, orgId),
     ]);
-    return { templates: templates.data, today };
+    return { may, places, templates: templates.data, today };
   });
 }
 
 export function loadInspection(token: string, slug: string, id: string) {
-  return load(token, slug, (orgId) => {
+  return load(token, slug, async (orgId) => {
     const path = { inspection_id: safeId(id) };
-    return orgRequest(token, orgId, inspectionDetailSchema, (client) =>
-      inspectionsGetInspection({ client, path }).unwrap()
-    );
+    const [inspection, may] = await Promise.all([
+      orgRequest(token, orgId, inspectionDetailSchema, (client) =>
+        inspectionsGetInspection({ client, path }).unwrap()
+      ),
+      keysOf(token, orgId),
+    ]);
+    return { inspection, may };
   });
 }
 
@@ -119,5 +156,41 @@ export function recordAnswer(
       }
       throw error;
     }
+  });
+}
+
+/** FastAPI's words for a finish that it refuses (`execution.py`), and ours. */
+const ANSWERS_CHANGED = "The answers are not the ones that were seen";
+const STILL_NEEDED = "Still needed";
+export const FINISH_CONFLICT =
+  "An answer was added or changed since you opened this page. Read it again before you sign.";
+const NEEDS_MORE =
+  "Some points still need an answer, a note or a photo. Read this page again to see which.";
+
+export function finishInspection(
+  token: string,
+  slug: string,
+  id: string,
+  body: FinishInspection
+) {
+  return write(token, slug, FINISH_CONFLICT, async (orgId) => {
+    const path = { inspection_id: safeId(id) };
+    try {
+      // Finishing a finished inspection again changes nothing.
+      await orgRequest(token, orgId, inspectionDetailSchema, (client) =>
+        inspectionsFinishInspection({ body, client, path }).unwrap()
+      );
+    } catch (error) {
+      const said = error instanceof OpsApiError ? (error.detail ?? "") : "";
+      if (said === ANSWERS_CHANGED) {
+        return { kind: "conflict", message: FINISH_CONFLICT };
+      }
+      if (said.startsWith(STILL_NEEDED)) {
+        return { kind: "conflict", message: NEEDS_MORE };
+      }
+      throw error;
+    }
+    const to = `/${encodeURIComponent(slug)}/inspections/${encodeURIComponent(id)}`;
+    return { kind: "ok", message: "The inspection is finished.", to };
   });
 }

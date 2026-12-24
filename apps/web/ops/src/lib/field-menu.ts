@@ -1,9 +1,9 @@
 import "server-only";
 
-import { inspectionsListTemplates } from "@barrelsgd/api-client";
+import { inspectionMeSchema, inspectionsGetMe } from "@barrelsgd/api-client";
 import { cache } from "react";
 import { membershipFor } from "@/lib/actions";
-import { send } from "@/lib/api";
+import { orgRequest } from "@/lib/api";
 import { getSession } from "@/lib/session";
 
 /** The parts of Ops for work outside that this person may read. */
@@ -21,10 +21,13 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
     const { accessToken } = session;
     const membership = await membershipFor(accessToken, slug);
     if (!membership) return NO_FIELD_WORK;
-    await send(accessToken, membership.organisation.id, (client) =>
-      inspectionsListTemplates({ client, query: { size: 1 } }).unwrap()
+    const { can } = await orgRequest(
+      accessToken,
+      membership.organisation.id,
+      inspectionMeSchema,
+      (client) => inspectionsGetMe({ client }).unwrap()
     );
-    return { inspections: true };
+    return { inspections: can.includes("inspections.inspections.read") };
   } catch {
     return NO_FIELD_WORK;
   }

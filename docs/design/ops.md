@@ -174,6 +174,9 @@ it waits for text that is not saved yet.
      open faults of earlier rounds. Every point saves by itself, under a key and time
      that stay the same when the same answer goes again; a wrong device clock is put
      right with the server's.
+   - *Finishing (`/finish`):* first what is still needed, then faults, points not checked,
+     and the rest, each a link to its point. The signature is never filled in. It covers
+     the answers that were on the page: a newer one refuses it.
 
 ## States
 

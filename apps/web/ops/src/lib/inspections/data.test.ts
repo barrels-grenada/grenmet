@@ -33,8 +33,16 @@ vi.mock("@/lib/actions", async () => {
 import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import { answerSchema } from "@/lib/inspections/answer";
-import { recordAnswer, startInspection } from "@/lib/inspections/data";
-import { startInspectionSchema } from "@/lib/inspections/inputs";
+import {
+  FINISH_CONFLICT,
+  finishInspection,
+  recordAnswer,
+  startInspection,
+} from "@/lib/inspections/data";
+import {
+  finishInspectionSchema,
+  startInspectionSchema,
+} from "@/lib/inspections/inputs";
 import { INSPECTION_PAGE, inspectionFormPage } from "@/lib/inspections/pages";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
 import { SAVED_ALREADY } from "@/lib/once";
@@ -158,6 +166,44 @@ describe("recording an answer", () => {
   });
 });
 
+describe("finishing an inspection", () => {
+  const signed = finishInspectionSchema.parse({
+    answer_keys: '["a","b"]',
+    signature_name: " Example Person ",
+  });
+
+  it("signs the answers that were seen", async () => {
+    request.mockResolvedValue({});
+    await expect(
+      finishInspection("tok", "gaa", "ins_1", signed)
+    ).resolves.toMatchObject({ kind: "ok", to: "/gaa/inspections/ins_1" });
+    expect(request.mock.calls[0]?.[0].body).toEqual({
+      answer_keys: ["a", "b"],
+      signature_name: "Example Person",
+    });
+  });
+
+  it.each([
+    ["The answers are not the ones that were seen", FINISH_CONFLICT],
+    ["Still needed: lights (photo)", expect.stringContaining("still need")],
+  ])("says in words why not: %s", async (detail, message) => {
+    request.mockRejectedValue(new OpsApiError(409, detail));
+    await expect(
+      finishInspection("tok", "gaa", "ins_1", signed)
+    ).resolves.toEqual({ kind: "conflict", message });
+  });
+
+  it("is refused without a signature or with a broken list", () => {
+    for (const form of [
+      { answer_keys: "[]", signature_name: " " },
+      { answer_keys: "[", signature_name: "A" },
+      { answer_keys: "{}", signature_name: "A" },
+    ]) {
+      expect(finishInspectionSchema.safeParse(form).success).toBe(false);
+    }
+  });
+});
+
 describe("the pages of a form", () => {
   it("are known for a notice and for sign-in", () => {
     expect(inspectionFormPage("gaa", "inspections")).toBe("/gaa/inspections");
@@ -166,6 +212,10 @@ describe("the pages of a form", () => {
     );
     expect(inspectionFormPage("gaa", "other")).toBeNull();
     expect(INSPECTION_PAGE.test("/gaa/inspections/ins_1")).toBe(true);
+    expect(inspectionFormPage("gaa", "inspections/ins_1/finish")).toBe(
+      "/gaa/inspections/ins_1/finish"
+    );
+    expect(INSPECTION_PAGE.test("/gaa/inspections/ins_1/finish")).toBe(true);
     expect(INSPECTION_PAGE.test("/gaa/inspections/ins_1/x")).toBe(false);
     expect(noticeFromFlash(flashValue("ok", "inspection-start"))).toMatchObject(
       { good: true }

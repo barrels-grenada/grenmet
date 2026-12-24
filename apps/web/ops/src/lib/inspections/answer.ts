@@ -165,3 +165,38 @@ export function answerOf(shown: Shown): string {
   if (shown.choice !== null) return `${CHOICE}${shown.choice}`;
   return shown.number !== null || shown.text !== null ? VALUE : shown.result;
 }
+
+export type Needs = "answer" | "note" | "photo";
+
+interface Need {
+  criterion: Criterion;
+  needs: Needs;
+}
+
+/** What each point still needs before FastAPI lets the inspection be finished. */
+export function stillNeeded(
+  criteria: Criterion[],
+  answers: Pick<
+    AnswerPublic,
+    "criterion_key" | "note" | "photo_ids" | "result"
+  >[]
+): Need[] {
+  const given = new Map(answers.map((a) => [a.criterion_key, a]));
+  return criteria.flatMap((criterion): Need[] => {
+    const answer = given.get(criterion.key);
+    if (!answer) {
+      return criterion.required === false
+        ? []
+        : [{ criterion, needs: "answer" }];
+    }
+    if (UNJUDGED.has(answer.result)) return [];
+    const asked = (when: Criterion["require_note"]) =>
+      when === "always" || (when === "on_fail" && answer.result === "fail");
+    const photo = asked(criterion.require_photo) && !answer.photo_ids.length;
+    const note = asked(criterion.require_note) && !answer.note;
+    return [
+      ...(photo ? [{ criterion, needs: "photo" as const }] : []),
+      ...(note ? [{ criterion, needs: "note" as const }] : []),
+    ];
+  });
+}

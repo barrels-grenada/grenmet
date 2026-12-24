@@ -3,7 +3,7 @@ import type { InspectionDetail } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { AnswerSheet } from "@/components/inspections/answer-sheet";
 import { Answered, Findings, Outcome } from "@/components/inspections/record";
-import { LINK, ReportFrame } from "@/components/report-frame";
+import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
 import { ANSWER_CONFLICT, loadInspection } from "@/lib/inspections/data";
 import { when } from "@/lib/report-format";
 
@@ -82,8 +82,8 @@ export default async function InspectionPage({
       what="The inspection"
       words={{ "inspection-answer": { conflict: ANSWER_CONFLICT } }}
     >
-      {(inspection) => {
-        const finished = inspection.status === "finished";
+      {({ inspection, may }) => {
+        const filling = inspection.status !== "finished" && may.write;
         return (
           <>
             <a className={LINK} href={base}>
@@ -98,15 +98,28 @@ export default async function InspectionPage({
               ) : null}
               <p className="text-muted-foreground">
                 Started {when(inspection.started_at)}
+                {inspection.started_by_name
+                  ? ` by ${inspection.started_by_name}`
+                  : ""}
                 {inspection.due_at ? `, due ${when(inspection.due_at)}` : ""}
               </p>
             </header>
-            {finished ? (
+            {inspection.status === "finished" ? (
               <Outcome inspection={inspection} />
+            ) : null}
+            {filling ? (
+              <>
+                <Sheet inspection={inspection} org={org} />
+                <a
+                  className={BUTTON}
+                  href={`${base}/${encodeURIComponent(id)}/finish`}
+                >
+                  Look it over and finish
+                </a>
+              </>
             ) : (
-              <Sheet inspection={inspection} org={org} />
+              <Points inspection={inspection} />
             )}
-            {finished ? <Points inspection={inspection} /> : null}
             <Findings findings={inspection.findings} />
           </>
         );

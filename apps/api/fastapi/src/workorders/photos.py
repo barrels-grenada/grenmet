@@ -23,6 +23,8 @@ DISCARD_TOPIC = "workorders.discard_photo_copy"
 PURPOSE = "workorder-photo"
 #: A storage call that was given up may still finish in its thread, so wait for it.
 DISCARD_AFTER = timedelta(minutes=10)
+#: Storage that refused every try is asked again the next day.
+DISCARD_AGAIN_AFTER = timedelta(days=1)
 
 
 async def request_copies(
@@ -82,36 +84,59 @@ async def _mark_missing(
     if line is not None and line.hidden_at is None:
         line.photo_missing = True
         await session.flush()
+    await _discard_later(session, message, str(message.id), DISCARD_AFTER)
+
+
+async def _discard_later(
+    session: AsyncSession,
+    message: outbox.OutboxMessage,
+    copy_id: str,
+    after: timedelta,
+) -> None:
     now = utc_now()
     await outbox.enqueue(
         session,
         topic=DISCARD_TOPIC,
         organisation_id=message.organisation_id,
         # An operator may start the copy again, and it may be given up again.
-        dedupe_key=f"{message.id}:{now.isoformat()}",
-        payload={"copy_id": str(message.id)},
-        run_at=now + DISCARD_AFTER,
+        dedupe_key=f"{copy_id}:{now.isoformat()}",
+        payload={"copy_id": copy_id},
+        run_at=now + after,
     )
 
 
-@outbox.handler(DISCARD_TOPIC)
+async def _discard_tomorrow(
+    session: AsyncSession, message: outbox.OutboxMessage, _error: Exception
+) -> None:
+    await _discard_later(
+        session, message, message.payload["copy_id"], DISCARD_AGAIN_AFTER
+    )
+
+
+@outbox.handler(DISCARD_TOPIC, on_dead=_discard_tomorrow)
 async def discard_copy(session: AsyncSession, message: outbox.OutboxMessage) -> None:
-    """Remove what a copy that was given up may have left in storage. The lock on the
-    copy's own message keeps an operator from starting it again meanwhile."""
-    copy = await session.scalar(
-        select(outbox.Outbox)
-        .where(
-            outbox.Outbox.id == uuid.UUID(message.payload["copy_id"]),
-            outbox.Outbox.organisation_id == message.organisation_id,
-            outbox.Outbox.topic == COPY_TOPIC,
-            outbox.Outbox.status == outbox.OutboxStatus.DEAD.value,
-        )
+    """Remove what a copy that ended without a file may have left in storage. The lock
+    on the copy's own message keeps an operator from starting it again meanwhile."""
+    copy_id = uuid.UUID(message.payload["copy_id"])
+    if message.organisation_id is None:
+        return
+    of_the_copy = (
+        outbox.Outbox.id == copy_id,
+        outbox.Outbox.topic == COPY_TOPIC,
+    )
+    ended = await session.scalar(
+        select(outbox.Outbox.id)
+        .where(*of_the_copy, outbox.Outbox.status != outbox.OutboxStatus.PENDING.value)
         .with_for_update(skip_locked=True)
     )
-    if copy is None or message.organisation_id is None:
+    # Waiting or running again: its own end asks for this again. A message that
+    # retention has deleted can't start again.
+    if ended is None and await session.scalar(
+        select(outbox.Outbox.id).where(*of_the_copy)
+    ):
         return
     await uploads.discard_copy(
-        session, copy.id, organisation_id=message.organisation_id, purpose=PURPOSE
+        session, copy_id, organisation_id=message.organisation_id, purpose=PURPOSE
     )
 
 
@@ -121,6 +146,8 @@ async def copy_photo(session: AsyncSession, message: outbox.OutboxMessage) -> No
     people work on the order meanwhile."""
     line = await session.scalar(_waiting(message))
     if line is None or line.hidden_at is not None or line.source_file_id is None:
+        # An earlier try may have written the object and then been lost.
+        await _discard_later(session, message, str(message.id), DISCARD_AFTER)
         return
     copied = await uploads.copy_to_purpose(
         session,
@@ -130,6 +157,8 @@ async def copy_photo(session: AsyncSession, message: outbox.OutboxMessage) -> No
         from_app=message.payload["app"],
         purpose=PURPOSE,
     )
+    if copied is None:
+        await _discard_later(session, message, str(message.id), DISCARD_AFTER)
     line = await session.scalar(_waiting(message).with_for_update())
     if line is None:
         return

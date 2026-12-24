@@ -65,6 +65,10 @@ NOT_EXPORTED: dict[str, str] = {
     "bookings.customer_note_version": "the business's private notes (ADR-0033 amendment 3); the person asks the business",
     "events.reports.subject_id": "may name another person",
     "events.orders": "old cash-order columns with no link to the account (the owner drops them, #1986); orders the account holds are in the file without them",
+    "requests.request": "a request form is the record of the organisation asked, and a form does not prove who typed the address; the file names request forms as left out and says whom to ask",
+    "requests.request_event": "the history of a request is the organisation's own record; the file names request forms as left out and says whom to ask",
+    "requests.found_item": "an item found at an airport is the organisation's own record; the file names request forms as left out and says whom to ask",
+    "hr.read_sign_receipt": _EMPLOYER,
     "hr.user_profile": _EMPLOYER,
     "hr.user_address": _EMPLOYER,
     "hr.saved_signature": _EMPLOYER,
@@ -94,6 +98,7 @@ NAMED_IN_THE_FILE: dict[str, tuple[str, ...]] = {
         "staff_credential",
     ),
     "private notes about you as its customer": ("bookings.customer_note_version",),
+    "request forms such as lost property or assistance": ("requests",),
     "its sales routes": ("commerce.salesbus_route_stop",),
     "its own list of its staff": ("bookings.provider",),
     "The payments themselves": (

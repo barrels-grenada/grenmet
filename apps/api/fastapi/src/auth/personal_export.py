@@ -60,8 +60,13 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "Ask the business.",
     },
     {
-        "what": "Messages and data requests sent through a contact form",
-        "why": "A form does not prove who typed the address.",
+        "what": "Messages and data requests sent through a contact form, and request forms such as lost property or assistance",
+        "why": "A form does not prove who typed the address, and a request is the record of the organisation asked.",
+        "ask": "Ask Barrels Grenada, or the organisation you wrote to.",
+    },
+    {
+        "what": "Your saved stop, your check-ins and your undone check-ins on the staff bus",
+        "why": "The staff bus keeps them in its own database, which this download does not read yet.",
         "ask": "Ask Barrels Grenada.",
     },
     {

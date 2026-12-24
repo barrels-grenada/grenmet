@@ -9,14 +9,19 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import outbox, recipients
 from src.bookings import reminders
+from src.email_config import email_settings
+from src.notifications import outbox_handlers
 from tests.bookings.test_public_bookings import (
     API,
     Studio,
+    _book,
     _booked,
     _booking_for,
     _emails,
     _reminder_rows,
+    _slots,
     _studio,
 )
 
@@ -165,3 +170,44 @@ async def test_a_longer_lead_time_reminds_a_booking_not_yet_reminded_once(
         len(_reminder_rows(await _emails(db_async, studio.org_id), str(booking.id)))
         == 1
     )
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+async def test_staging_reminds_no_invented_customer(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    outbound_email_calls: list[dict[str, str]],
+    environment: str,
+) -> None:
+    """The demo on staging (``scripts/seed_staging_demo.py``) books for made-up people at
+    example.com. A reminder goes past the do-not-mail list, so only the list of testers
+    stops it, and the job runs every hour."""
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.org")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "tester@team.test")
+    customer = "demo-ca@example.com"
+    topics = [outbox_handlers.EMAIL_SEND]
+    studio = await _studio(db_async, async_client)
+    first_slot = (await _slots(async_client, studio))[0]
+    made = await _book(async_client, studio, first_slot, customer_email=customer)
+    assert made.status_code == 201, made.text
+    booking = await _booking_for(db_async, made.json()["booking"]["id"])
+    moment = booking.starts_at - timedelta(hours=1)
+    # The confirmation: the customer asked for that one.
+    await outbox.drain(db_async, only_topics=topics)
+    outbound_email_calls.clear()
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", environment)
+
+    for hour in range(2):
+        await reminders.enqueue_due_reminders(
+            db_async,
+            now=moment + timedelta(minutes=hour * 30),
+            organisation_id=studio.org_id,
+        )
+        await db_async.commit()
+        await outbox.drain(db_async, only_topics=topics)
+
+    reminded = [call["email_to"] for call in outbound_email_calls]
+    assert reminded == ([customer] if environment == "production" else [])

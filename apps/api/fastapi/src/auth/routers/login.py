@@ -687,6 +687,7 @@ async def _deliver_reset_email(*, email_to: str, email: str, token: str) -> None
         )
         await run_send(
             send_email,
+            kind="requested",
             email_to=email_to,
             subject=email_data.subject,
             html_content=email_data.html_content,

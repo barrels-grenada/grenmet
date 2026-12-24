@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -28,6 +28,18 @@ const REDIS_IMAGE_LINE_RE = /image: redis:7-alpine@sha256:[0-9a-f]{64}/u;
 const NHC_MEM_LINE_RE = /^ {4}mem_limit: 640m.*\n/mu;
 const SERVICE_HEADER = /^ {2}([a-z][a-z0-9-]*):$/u;
 const TOP_LEVEL = /^[a-z]/u;
+const DATABASE_FIELD = /^ +DATABASE_URL\s*:/mu;
+const ENV_PREFIX = /env_prefix\s*=\s*["']([A-Z0-9_]+)["']/u;
+const WORKER_HOOK = /^ +(?:jobs|worker_modules|notification_sweeps)\s*=/mu;
+
+// Database settings a worker module reads that the worker is deliberately not
+// given. Each entry says why.
+const WORKER_DATABASES_LEFT_OUT = new Map([
+  [
+    "JANITORIAL_DATABASE_URL",
+    "the photo sweep deletes uploads and has never run on the servers; switching it on is the owner's decision",
+  ],
+]);
 
 // Backend services that must exist in both. The deploy `db` is `postgres` in
 // the local infra compose.
@@ -139,6 +151,7 @@ const DEPLOY_ONLY_ENV = new Set([
   "VISITOR_IP_PROXY_HOPS",
   "WEB_CONCURRENCY",
   "WXPRODUCTS_DB_NAME",
+  "WXWATCH_FEED_IGNORED_SOURCES",
 ]);
 
 // Env keys local sets for the API that production leaves at the app default.
@@ -332,6 +345,58 @@ test("every backend service is present in both composes", () => {
   for (const name of BACKEND) {
     assert.ok(real.deploy.has(name), `deploy has ${name}`);
     assert.ok(real.local.has(LOCAL_NAME[name] ?? name), `local has ${name}`);
+  }
+});
+
+test("deployed workers get the API runtime URLs for their databases", () => {
+  // The main worker loads jobs, outbox handlers and sweeps from manifests.
+  // The separate NHC queue reads the WxWatch archive directly.
+  const required = new Set();
+  const src = "apps/api/fastapi/src";
+  for (const path of globSync(`${src}/*/config.py`, {
+    cwd: fileURLToPath(new URL("../../", import.meta.url)),
+  })) {
+    const config = read(path);
+    if (!DATABASE_FIELD.test(config)) {
+      continue;
+    }
+    const prefix = ENV_PREFIX.exec(config)?.[1];
+    assert.ok(prefix, `Missing database settings prefix in ${path}`);
+    if (WORKER_HOOK.test(read(path.replace("config.py", "register.py")))) {
+      required.add(`${prefix}DATABASE_URL`);
+    }
+  }
+  assert.ok(required.has("WXPRODUCTS_DATABASE_URL"));
+  for (const [name, reason] of WORKER_DATABASES_LEFT_OUT) {
+    assert.ok(required.delete(name), `stale exception ${name}: ${reason}`);
+  }
+  const api = real.deploy.get("api").split("\n");
+  for (const [service, names] of [
+    ["worker", required],
+    ["nhc-worker", new Set(["WXWATCH_DATABASE_URL"])],
+  ]) {
+    const body = real.deploy.get(service);
+    const keys = [...envKeys(body)].filter((key) =>
+      key.endsWith("_DATABASE_URL")
+    );
+    assert.deepEqual(new Set(keys), names, `${service} database settings`);
+    const lines = body.split("\n");
+    for (const name of names) {
+      const line = api.find((entry) => entry.startsWith(`      ${name}:`));
+      assert.ok(line?.includes(":?"), `api must require ${name}`);
+      assert.ok(
+        lines.includes(line),
+        `${service} must use the API runtime setting for ${name}`
+      );
+    }
+  }
+});
+
+test("API and worker accept the same optional list of paused collectors", () => {
+  const name = "WXWATCH_FEED_IGNORED_SOURCES";
+  for (const service of ["api", "worker"]) {
+    const lines = real.deploy.get(service).split("\n");
+    assert.ok(lines.includes(`      ${name}: \${${name}:-}`), service);
   }
 });
 

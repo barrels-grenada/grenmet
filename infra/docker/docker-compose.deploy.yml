@@ -170,6 +170,7 @@ services:
       WXWATCH_LOCAL_ASSET_ROOTS: '{"nhc-local":"/app/nhc-archive"}'
       WXWATCH_INGEST_TOKEN: ${WXWATCH_INGEST_TOKEN:-}
       WXWATCH_RECEIVER_TOKEN: ${WXWATCH_RECEIVER_TOKEN:-}
+      WXWATCH_FEED_IGNORED_SOURCES: ${WXWATCH_FEED_IGNORED_SOURCES:-}
       # Better Stack freshness probe (#1718); unset or short, the probe answers 404.
       MONITORING_PROBE_TOKEN: ${MONITORING_PROBE_TOKEN:-}
       # Runtime login without ownership (#3420); prestart above keeps the owner URL for migrations.
@@ -202,9 +203,10 @@ services:
       ORG_SECRET_ENCRYPTION_KEYS: ${ORG_SECRET_ENCRYPTION_KEYS:-[]}
       FIRST_SUPERUSER: ${FIRST_SUPERUSER}
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD}
-      ENVIRONMENT: ${ENVIRONMENT}
+      ENVIRONMENT: ${ENVIRONMENT:?ENVIRONMENT required}
       DOMAIN: ${DOMAIN}
       SENTRY_DSN: ${SENTRY_DSN_API:-}
+      NON_PRODUCTION_RECIPIENTS: ${NON_PRODUCTION_RECIPIENTS:-}
       API_BASE_URL: https://api.${BASE_DOMAIN}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
       BILLING_STRIPE_SECRET_KEY: ${BILLING_STRIPE_SECRET_KEY:-}
@@ -478,6 +480,15 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${FASTAPI_DB_USER:?FASTAPI_DB_USER required}
       POSTGRES_PASSWORD: ${FASTAPI_DB_PASSWORD:?FASTAPI_DB_PASSWORD required}
+      # GMS sweeps, forecast scoring and draft cleanup use the API runtime login.
+      WXPRODUCTS_DATABASE_URL: ${WXPRODUCTS_RUNTIME_DB_URL:?WXPRODUCTS_RUNTIME_DB_URL required}
+      WXWATCH_DATABASE_URL: ${WXWATCH_DB_URL:?WXWATCH_DB_URL required}
+      WXWATCH_FEED_IGNORED_SOURCES: ${WXWATCH_FEED_IGNORED_SOURCES:-}
+      # Small weather pools: a few short jobs use them (docs/env.md connection budget).
+      WXPRODUCTS_DATABASE_POOL_SIZE: "2"
+      WXPRODUCTS_DATABASE_MAX_OVERFLOW: "2"
+      WXWATCH_DATABASE_POOL_SIZE: "2"
+      WXWATCH_DATABASE_MAX_OVERFLOW: "2"
       # The WIS2 publisher reads each station's sending switch in the register (#4261).
       EREGISTER_DATABASE_URL: ${EREGISTER_DATABASE_URL:?EREGISTER_DATABASE_URL required}
       # Staff bus: a deleted account's saved stop and check-ins, and the nightly deletion
@@ -499,6 +510,7 @@ services:
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD}
       ENVIRONMENT: ${ENVIRONMENT}
       SENTRY_DSN: ${SENTRY_DSN_WORKER:-}
+      NON_PRODUCTION_RECIPIENTS: ${NON_PRODUCTION_RECIPIENTS:-}
       API_BASE_URL: https://api.${BASE_DOMAIN}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
       # Seat sync job (#2898): the same Stripe settings as the api, no values here.
@@ -552,6 +564,10 @@ services:
       EMAIL_RENDER_URL: ${EMAIL_RENDER_URL:-}
       EMAIL_RENDER_SECRET: ${EMAIL_RENDER_SECRET:-}
       NOTIFICATIONS_WEB_BASE_URL: https://gms.${BASE_DOMAIN}
+      # Booking invitations, rebooking links and event tickets in worker emails.
+      AUTH_FRONTEND_URL: https://auth.${BASE_DOMAIN}
+      BOOKINGS_APP_URL: https://bookings.${BASE_DOMAIN}
+      EVENTS_APP_URL: https://events.${BASE_DOMAIN}
       # Notification emails keep a link only to the portal or a registered app
       # (notifications/dispatch.py link_url); without this, an HR app link (flag
       # hr-app-notification-links) is dropped from the email (#4265).
@@ -614,6 +630,7 @@ services:
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD}
       ENVIRONMENT: ${ENVIRONMENT}
       SENTRY_DSN: ${SENTRY_DSN_WORKER:-}
+      NON_PRODUCTION_RECIPIENTS: ${NON_PRODUCTION_RECIPIENTS:-}
       API_BASE_URL: https://api.${BASE_DOMAIN}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
       PROJECT_NAME: ${PROJECT_NAME}

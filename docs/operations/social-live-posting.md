@@ -9,7 +9,7 @@ account automatically. WhatsApp is not automated: an editor copies the stored ca
 by hand. Until the owner finishes the steps below, nothing reaches Facebook or
 Instagram. Each post is recorded as a dry run and the staff list says why.
 
-Two things must both be true before a post goes live:
+Only production may publish a live post. It also requires both conditions below.
 
 1. the feature flag `social-live-posting` is on for that environment, and
 2. the Meta settings (page id, Instagram account id and the page access token) are set.
@@ -121,15 +121,9 @@ Flags take up to 30 seconds to reach the worker.
 2. Create the flag as in step 3, with the audience set to `staging` only.
 3. In the CMS on staging, approve one test story for social. Use a Facebook and an
    Instagram platform, with an image (Instagram needs one).
-4. In the staff list (`GET /api/v1/content-distribution/admin/posts`, with the social
-   permission), the rows should show `posted` with an `external_id`. Check the Facebook
-   Page and the Instagram account. Look at the wording, link and image.
-5. If a row shows `dead` or `skipped`, read its `error` or `reason`, then fix the
-   cause (see the table below). Do not post by hand until you know why.
-6. Repeat once more with a text-only Facebook story.
-
-If you would rather not put test content on the real GMS Page, use a Meta test Page
-and a test Instagram account for staging, and set the staging values to those.
+4. Check the staff list (`GET /api/v1/content-distribution/admin/posts`).
+   Expect `skipped` with “Held: test environment” and no external id.
+5. Repeat with a text-only Facebook story.
 
 ## 5. Production, only with your go-ahead
 
@@ -145,7 +139,7 @@ and a test Instagram account for staging, and set the staging values to those.
 | `dry_run_sent` with reason "switched off" | The flag is off. Not sent. | Switch the flag on if you want posts to go out. |
 | `dry_run_sent` with reason "not configured" | The flag is on, but a Meta value or the token is missing. Not sent. | Check the three values in the environment. |
 | `dry_run_sent` with reason "does not look like a token" | The token is set but is not one unbroken value (for example it has a space or a line break). It is never shown in the reason. Not sent. | Paste the token again as one line, without spaces. |
-| `skipped` | Not sent. Instagram needs an image and this post has none. Saving the post again does not change a skipped row. | Post by hand, or ask engineering to look at the row. |
+| `skipped` | A test hold or a missing Instagram image. | Read the reason. A test hold needs no action. |
 | `failed` (shown while retrying) | Meta was busy or unreachable. The system tries again, up to five times, with waits. | Nothing, unless it stays failed. |
 | `dead` with a Meta message | Meta refused the post. The message says why (for example a wrong page id, a missing permission, or an image Instagram cannot read). Not retried. | Fix the cause. Post by hand if the story is still needed. |
 | `dead` with "Outcome unknown" | The request reached Meta and no reply came back. The post may be live. It was not sent again, on purpose. | **Check the Facebook page and the Instagram account first.** If it is not there, post by hand. |
@@ -169,8 +163,7 @@ look at the row after you have checked the page.
   text under the photo.
 - The Graph API version is pinned in the code (`v24.0`). Check Meta's version list
   before going live; Meta retires each version after about two years.
-- The first live post has not been tested against Meta. The tests use a stand-in for
-  Meta. Expect to fix something on the first staging run.
+- A held post cannot verify delivery to Meta. Check the first approved live post.
 - A server error (HTTP 5xx) on the publish call is **not retried**. The post shows as
   "Outcome unknown" and was sent once. Meta may have published it before failing, so
   check the page before posting the story by hand, otherwise it may appear twice.

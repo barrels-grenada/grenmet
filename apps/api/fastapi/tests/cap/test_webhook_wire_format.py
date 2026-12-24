@@ -22,6 +22,8 @@ from src.utils import secret_box
 from src.utils.signing import sign_timestamped_event
 from src.webhooks_out import ssrf
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 KEY = "fake-golden-cap-key"  # test-only, not a credential
 URL = "https://hooks.test:8443/cap/receive?partner=gms"
 ADDRESS = "93.184.216.34"

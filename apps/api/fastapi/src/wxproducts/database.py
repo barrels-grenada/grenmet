@@ -19,6 +19,8 @@ def get_engine() -> AsyncEngine | None:
             hide_parameters=True,
             connect_args={"timeout": 3, "command_timeout": 3},
             **db_timeouts.async_pool_options(),
+            pool_size=wxproducts_settings.DATABASE_POOL_SIZE,
+            max_overflow=wxproducts_settings.DATABASE_MAX_OVERFLOW,
         )
         db_timeouts.install_asyncpg_settings(_engine, include_idle_in_transaction=True)
     return _engine

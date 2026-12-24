@@ -229,6 +229,24 @@ describe("one work order", () => {
     expect(post).toHaveBeenCalledTimes(3);
   });
 
+  it("offers nothing for a photo that is still going on the order", async () => {
+    await open(mine);
+    const post = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: "f1" }))
+      .mockReturnValue(new Promise(() => undefined));
+    vi.stubGlobal("fetch", post);
+    fireEvent.change(screen.getByLabelText("Add a photo"), {
+      target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+    });
+    await screen.findByText("Putting the photo on the work order…");
+    expect(screen.queryByRole("button", { name: "Leave it out" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: FINISH }));
+    expect(await screen.findByText(PHOTO_WAITS)).toBeVisible();
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
   it("does not wait for an optional check", async () => {
     await open({ ...mine, checks: [check({ required: false })] });
     expect(screen.getByRole("button", { name: FINISH })).toBeVisible();

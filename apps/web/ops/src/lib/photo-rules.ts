@@ -26,7 +26,7 @@ export const PHOTO_FAILED =
   "The photo could not be saved. Check your connection and try again.";
 
 export const PHOTO_OTHER_PERSON =
-  "Somebody else signed in on this browser after the page was opened, so the photo was not saved.";
+  "Somebody else signed in on this browser after the page was opened, so the photo was not saved. Sign in again as yourself in a new tab, then send it again.";
 
 /** Names who opened the page, as the field `writer` of a form does. */
 export const PHOTO_WRITER_HEADER = "x-ops-writer";

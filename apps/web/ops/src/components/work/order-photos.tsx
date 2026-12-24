@@ -8,6 +8,9 @@ import { useWriter } from "@/components/writer";
 import { PHOTO_FAILED } from "@/lib/photo-rules";
 import { useSameSend } from "@/lib/same-send";
 
+/** While it is on its way nothing else can be done with the photo: it must end. */
+const ATTACH_TIMEOUT_MS = 30_000;
+
 /** Photos of the work: taken, sent and put on the order in one go. */
 export function OrderPhotos({
   action,
@@ -41,6 +44,7 @@ export function OrderPhotos({
         body: JSON.stringify({ file_id: id, request: send.for(id).id, writer }),
         headers: { "content-type": "application/json" },
         method: "POST",
+        signal: AbortSignal.timeout(ATTACH_TIMEOUT_MS),
       });
       const said = (await response.json()) as {
         kind?: string;

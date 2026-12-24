@@ -94,11 +94,21 @@ function Filter({
 }
 
 /** An empty list: nothing open here, or only a page that is no longer there. */
-function Nothing({ count, hasPlaces }: { count: number; hasPlaces: boolean }) {
+function Nothing({
+  count,
+  hasPlaces,
+  whole,
+}: {
+  count: number;
+  hasPlaces: boolean;
+  whole: boolean;
+}) {
   if (count > 0) {
     return <p>The list became shorter. Go to the page before.</p>;
   }
-  return hasPlaces ? <p>Nothing is open here now.</p> : null;
+  return hasPlaces ? (
+    <p>Nothing is open here now{whole ? "" : " that you may read"}.</p>
+  ) : null;
 }
 
 function Links({
@@ -252,14 +262,18 @@ export default async function FindingsPage({
             {reads.persons ? null : (
               <p>
                 Findings about the work of one person are left out, here and in
-                the counts, unless you raised them yourself. Your role may not
-                read them.
+                the counts, unless you raised them or started the inspection
+                yourself. Your role may not read them.
               </p>
             )}
           </header>
           <Filter base={base} place={place} places={by_place} />
           {data.length === 0 ? (
-            <Nothing count={count} hasPlaces={by_place.length > 0} />
+            <Nothing
+              count={count}
+              hasPlaces={by_place.length > 0}
+              whole={reads.persons}
+            />
           ) : null}
           <ol className="divide-y">
             {data.map((finding) => (

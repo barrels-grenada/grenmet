@@ -126,6 +126,8 @@ export function PhotoField({
         ready.photo,
         writer
       );
+      // Before `onChange`: what the photo is for may start work of its own there.
+      onBusy(false);
       if ("problem" in sent) {
         setProblem(sent.problem);
       } else {
@@ -133,9 +135,9 @@ export function PhotoField({
         onChange([...ids, sent.id]);
       }
     } else {
+      onBusy(false);
       setProblem(ready.problem);
     }
-    onBusy(false);
   }
 
   return (

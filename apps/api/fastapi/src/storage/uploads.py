@@ -35,10 +35,11 @@ answers 422.
 import functools
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 
+import anyio.to_thread
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import status
 from fastapi.concurrency import run_in_threadpool
@@ -253,9 +254,14 @@ def _require_configured() -> None:
 
 
 def object_key(
-    organisation_id: str, app: str, purpose: str, ext: str
+    organisation_id: str,
+    app: str,
+    purpose: str,
+    ext: str,
+    *,
+    upload_id: uuid.UUID | None = None,
 ) -> tuple[uuid.UUID, str]:
-    upload_id = uuid.uuid4()
+    upload_id = upload_id or uuid.uuid4()
     return upload_id, f"org/{organisation_id}/{app}/{purpose}/{upload_id}.{ext}"
 
 
@@ -705,10 +711,23 @@ async def lock_usable(
     return found is not None
 
 
+#: The longest one storage call of a copy may take, its own retries included. Two of
+#: them stay well under the 300 seconds a transaction may wait.
+COPY_CALL_SECONDS = 90
+
+
+async def _copy_call[T](call: Callable[[], T]) -> T:
+    """One storage call with a fixed end. A call given up may still finish in its
+    thread; it then writes the object that the next try writes again."""
+    with anyio.fail_after(COPY_CALL_SECONDS):
+        return await anyio.to_thread.run_sync(call, abandon_on_cancel=True)
+
+
 async def copy_to_purpose(
     session: AsyncSession,
     file_id: uuid.UUID,
     *,
+    copy_id: uuid.UUID,
     organisation_id: str,
     from_app: str,
     purpose: str,
@@ -719,9 +738,10 @@ async def copy_to_purpose(
     product the file must belong to; a file of another product, another organisation or
     one that is not finished gives ``None``, as does an image the new purpose refuses.
     The original is only read. The bytes go through the new purpose's metadata step. A
-    storage failure raises, so the caller's outbox tries again; if the caller's
-    transaction then fails, an object nothing names is left behind. Never call it with
-    a file id from a client."""
+    storage failure or a call over ``COPY_CALL_SECONDS`` raises, so the caller's outbox
+    tries again. ``copy_id`` becomes the id of the copy: give the same one on every try
+    (the id of the outbox message), so that a repeat replaces the object. Only for an
+    outbox handler that holds no other row; never with a file id from a client."""
     _require_configured()
     target = PURPOSES[purpose]
     source = await session.scalar(
@@ -734,7 +754,9 @@ async def copy_to_purpose(
     )
     if source is None or source.purpose not in PURPOSES:
         return None
-    raw = await run_in_threadpool(storage.storage_service.get_object, source.object_key)
+    raw = await _copy_call(
+        functools.partial(storage.storage_service.get_object, source.object_key)
+    )
     if raw is None:
         return None
     try:
@@ -743,10 +765,14 @@ async def copy_to_purpose(
         return None
     if len(clean) > target.max_bytes:
         return None
-    copy_id, key = object_key(
-        organisation_id, target.app, purpose, IMAGE_TYPES[source.content_type]
+    _, key = object_key(
+        organisation_id,
+        target.app,
+        purpose,
+        IMAGE_TYPES[source.content_type],
+        upload_id=copy_id,
     )
-    await run_in_threadpool(
+    await _copy_call(
         functools.partial(
             storage.storage_service.put_object,
             key,

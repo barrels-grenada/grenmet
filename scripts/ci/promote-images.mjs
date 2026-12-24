@@ -16,10 +16,10 @@
 //   promote-images.mjs list-legacy-verified  read-only: old tags on trees never released
 //   promote-images.mjs publish-release   production: move latest and the release tag
 //   promote-images.mjs retag <repo> <digest> <tag...>  one image; the commands above start it
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import {
   requiredChecks,
   sourceCommit,
@@ -178,19 +178,18 @@ export function retag(
 /** Images retagged at the same time. Each one waits on the registry, not the CPU. */
 export const RETAG_PARALLEL = 5;
 
-/** Runs `retag` for one image in its own process, and shows its output. */
+/** Runs `retag` for one image in its own process, writing to this job's log. */
 async function retagProcess({ repo, digest, tags }) {
-  const args = [fileURLToPath(import.meta.url), "retag", repo, digest, ...tags];
-  try {
-    const { stdout } = await promisify(execFile)(process.execPath, args, {
-      encoding: "utf8",
-    });
-    process.stdout.write(stdout);
-  } catch (error) {
-    process.stdout.write(error.stdout ?? "");
-    process.stderr.write(error.stderr ?? "");
-    throw new Error(`Retagging ${repo}@${digest} failed`);
-  }
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(import.meta.url), "retag", repo, digest, ...tags],
+    { stdio: ["ignore", "inherit", "inherit"] }
+  );
+  const [code, signal] = await once(child, "exit");
+  if (code !== 0)
+    throw new Error(
+      `Retagging ${repo}@${digest} failed (${signal ?? `exit ${code}`})`
+    );
 }
 
 /**
@@ -742,7 +741,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       ]);
     } else {
       throw new Error(
-        "Usage: promote-images.mjs plan|reuse|promote <target>|verified|publish-release"
+        "Usage: promote-images.mjs plan|reuse|promote <target>|verified|publish-release|retag"
       );
     }
   } catch (error) {

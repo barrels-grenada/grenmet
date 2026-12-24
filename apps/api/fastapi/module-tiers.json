@@ -39,6 +39,7 @@
   "opslog": "high",
   "opspicture": "high",
   "organisations": "high",
+  "passes": "high",
   "payments": "high",
   "profile_images": "high",
   "push": "high",

@@ -153,6 +153,10 @@ OPENAPI_TAGS = [
         "description": "Forecast verification: published forecasts scored against approved MBIA observations, daily rows and a summary (gaa-admin entitlement, organisation-bound key).",
     },
     {
+        "name": "passes",
+        "description": "Organisation access passes, visitor returns and security desk checks.",
+    },
+    {
         "name": "opslog",
         "description": "Operations log: named logbooks, categories, time-stamped entries and comments for an organisation (opslog entitlement, organisation-bound keys).",
     },

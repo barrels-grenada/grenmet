@@ -1386,7 +1386,9 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   `team.manage` key (owner and admin implicitly); the grant rules (hold the bundle,
   no self-grant and no revoking one's own grant, both 403; expiry cap 422; duplicate
   or lost race 409) live in
-  `grants.py`. Responses carry display names, never emails. Removing a member also
+  `grants.py`. For grant-only bundles an organisation owner with a two-step
+  account session can grant or revoke the bundle without holding it. This gives
+  the owner no access to pass records. Responses carry display names, never emails. Removing a member also
   revokes live grants they issued, transitively, and so does a demotion (#527). Revoking
   a grant ends the downstream grants that lose support from an owner or admin, and the
   response's `cascaded_revocations` counts them (409 above 200 roles, nothing ended).
@@ -4078,6 +4080,15 @@ explicit membership grants (given by an owner with a two-step session) and priva
 `tenancies.documents.attach` to start and complete one and `tenancies.documents.read`
 to fetch its link. Contacts have their own routes and keys, and a hand-over is confirmed by an account that did not record it last. `POST /leases/{tenancy_id}/end` always takes a JSON
 body: `reason` is needed while items are out, otherwise send `{}`.
+
+## Airport passes (ADR-0067, issue #1888)
+
+[Pass applications, security checks and visitors](passes-reference.md) use
+`/api/v1/passes/org/`, an account session, the organisation header and the
+`passes` entitlement. Owners and administrators can apply; the work of the desk and the
+manager requires an explicit role grant.
+`GET /visitors` lists every visitor pass that is out; `overdue=true` keeps those
+past their time.
 
 ## Operations log (ADR-0067, issue #1874)
 

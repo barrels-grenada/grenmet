@@ -1649,6 +1649,7 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/opslog/record_links.py", "_read_reports", "opslog.reports.read"): READ_ONLY,
     ("src/opslog/summary.py", "_readers", "opslog.entries.read"): GUARD,
     ("src/organisations/team.py", "my_capabilities", "events.door.scan"): READ_ONLY,
+    ("src/passes/audit.py", "_may_read", "passes.history.read"): GUARD,
     ("src/rewards/audit.py", "_program_manager", "rewards.manage"): GUARD,
     ("src/rewards/audit.py", "_rewards_manager", "rewards.manage"): GUARD,
     ("src/rewards/dependencies.py", "get_rewards_manager", "rewards.manage"): GUARD,

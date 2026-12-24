@@ -6,7 +6,8 @@ organisation-bound permission keys, which each product declares in its manifest
 bundles below are the product's to edit. A registry test requires every key to
 exist with ``binding="organisation"``.
 
-Owners and admins hold entitled organisation keys except grant-only keys.
+Owners and admins need explicit grants for grant-only keys (see
+``grants.effective_keys``).
 """
 
 from types import MappingProxyType
@@ -292,7 +293,39 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "tenancies.people.export",
             }
         ),
-        # Incidents (ADR-0067). Responders report and work an incident; managers
+        # Passes (#1888). Applying is ordinary. The security team's roles are grant-only.
+        "passes-applicant": frozenset(
+            {
+                "passes.levels.read",
+                "passes.applications.submit",
+                "passes.applications.resubmit",
+                "passes.applications.export",
+            }
+        ),
+        "passes-security-manager": frozenset(
+            {
+                "passes.levels.save",
+                "passes.applications.read",
+                "passes.applications.approve",
+                "passes.applications.return",
+                "passes.applications.refuse",
+                "passes.cards.revoke",
+                "passes.history.read",
+            }
+        ),
+        "passes-security-desk": frozenset(
+            {
+                "passes.applications.read",
+                "passes.cards.issue",
+                "passes.cards.lost",
+                "passes.cards.check",
+                "passes.cards.return",
+                "passes.visitors.issue",
+                "passes.visitors.return",
+                "passes.visitors.read",
+            }
+        ),
+        # Incidents (ADR-0067). Responders report and work an incident. Managers
         # also close, reopen, read private notes and set up categories.
         "incidents-responder": frozenset(
             {"incidents.incidents.read", "incidents.incidents.write"}
@@ -736,6 +769,18 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "tenancies-person-export": (
             "Personal data export",
             "Export what is held about one person. Needs two-step sign-in.",
+        ),
+        "passes-applicant": (
+            "Pass applicant",
+            "Apply, correct and export your own applications.",
+        ),
+        "passes-security-manager": (
+            "Security manager",
+            "Review applications, manage levels and revoke passes.",
+        ),
+        "passes-security-desk": (
+            "Security desk",
+            "Issue, check and receive passes and record losses and visits.",
         ),
         "incidents-responder": (
             "Responder",

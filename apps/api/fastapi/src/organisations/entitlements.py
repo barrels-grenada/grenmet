@@ -19,6 +19,7 @@ PRODUCTS: dict[str, str] = {
     "payments": "Barrels Payments",
     "webhooks": "Barrels Webhooks",
     "opslog": "Barrels Operations Log",
+    "passes": "Barrels Passes",
     "incidents": "Barrels Incidents",
     "workorders": "Barrels Work Orders",
     "inspections": "Barrels Inspections",
@@ -46,6 +47,7 @@ NO_API_KEY_PRODUCTS: frozenset[str] = frozenset(
         "workorders",
         "inspections",
         "tenancies",
+        "passes",
     }
 )
 

@@ -16,6 +16,7 @@ from src.auth.policy import require_any_permission, require_permission
 from src.cap import catalogue, webhook_secrets
 from src.cap.common import _record_audit
 from src.cap.exceptions import (
+    CapOfficesChangedError,
     CapPredefinedAreaInUseError,
     CapPredefinedAreaNameTakenError,
     CapPredefinedAreaNotFoundError,
@@ -110,8 +111,16 @@ async def update_settings(
 ) -> CapSettingsPublic:
     require_permission(current_user=current_user, permission_key="cap.settings.manage")
     settings = await get_or_create_settings(session=session)
+    values = payload.model_dump(exclude_unset=True)
+    before = values.pop("offices_to_tell_before", None)
+    if "offices_to_tell" in values:
+        # Row lock: two saves from the same list run one after the other, so the
+        # second sees the first and is refused.
+        await session.refresh(settings, with_for_update=True)
+        if settings.offices_to_tell != before:
+            raise CapOfficesChangedError()
     changes: list[dict[str, Any]] = []
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    for key, value in values.items():
         old = getattr(settings, key)
         if old == value:
             continue

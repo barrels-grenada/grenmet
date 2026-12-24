@@ -93,7 +93,13 @@ describe("the offices to tell", () => {
   it("fills in the office and its usual channel, says so, and leaves the time to the person", async () => {
     renderForm([TOWER, AGENCY]);
     const time = screen.getByLabelText("Time (Grenada time)");
+    const note = screen.getByLabelText("Note (optional)");
     fireEvent.change(time, { target: { value: "2026-12-21T09:00" } });
+    fireEvent.change(note, { target: { value: "For another office" } });
+    const heard: (string | null)[] = [];
+    time.addEventListener("focus", () =>
+      heard.push(time.getAttribute("aria-describedby"))
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "Fill in Airport tower" })
     );
@@ -102,7 +108,9 @@ describe("the offices to tell", () => {
       "Airport tower"
     );
     expect(time).toHaveValue("");
+    expect(note).toHaveValue("");
     expect(time).toHaveFocus();
+    expect(heard).toEqual([expect.any(String)]);
     expect(time).toHaveAccessibleDescription(FILLED_IN);
     expect(action.recordDissemination).not.toHaveBeenCalled();
 

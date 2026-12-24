@@ -12,6 +12,7 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { Loader2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { recordDissemination } from "@/app/desk/alerts/[id]/dissemination-actions";
 import { OfficesToTell } from "@/components/desk/offices-to-tell";
 import {
@@ -62,6 +63,7 @@ export function DisseminationForm({
   const router = useRouter();
   const idPrefix = useId();
   const channelRef = useRef<HTMLSelectElement>(null);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
   const recipientRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
@@ -74,9 +76,11 @@ export function DisseminationForm({
   function choose(office: CapOfficeToTell) {
     if (channelRef.current) channelRef.current.value = office.channel;
     if (recipientRef.current) recipientRef.current.value = office.name;
-    // A time typed for another office must not go with this one.
+    // A time or note typed for another office must not go with this one.
     if (timeRef.current) timeRef.current.value = "";
-    setFilledIn(office);
+    if (noteRef.current) noteRef.current.value = "";
+    // Shown before the focus moves, so a screen reader reads it with the time.
+    flushSync(() => setFilledIn(office));
     timeRef.current?.focus();
   }
 
@@ -208,6 +212,7 @@ export function DisseminationForm({
             id={`${idPrefix}-note`}
             maxLength={2000}
             name="note"
+            ref={noteRef}
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">

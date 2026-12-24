@@ -612,8 +612,21 @@ class CapSettingsUpdate(BaseModel):
     offices_to_tell: list[CapOfficeToTell] | None = Field(
         default=None,
         max_length=50,
-        description="Replaces the whole list. An empty list clears it; null is refused.",
+        description="Replaces the whole list. An empty list clears it; null is refused. "
+        "Needs `offices_to_tell_before`.",
     )
+    offices_to_tell_before: list[CapOfficeToTell] | None = Field(
+        default=None,
+        max_length=50,
+        description="The list as it was read before the change. The save is refused "
+        "(409) when the stored list is another one by now.",
+    )
+
+    @model_validator(mode="after")
+    def _offices_with_the_list_they_replace(self) -> CapSettingsUpdate:
+        if self.offices_to_tell is not None and self.offices_to_tell_before is None:
+            raise ValueError("Send the list of offices as it was before the change.")
+        return self
 
     @field_validator("offices_to_tell")
     @classmethod

@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({ getSettings: vi.fn() }));
 const settings = vi.hoisted(() => ({ saveCapSettings: vi.fn() }));
 vi.mock("@/lib/desk/gate", () => gate);
 vi.mock("@/lib/desk/api", () => api);
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/app/desk/settings/actions", () => settings);
 
@@ -50,13 +51,34 @@ describe("/desk/settings/offices", () => {
 
   it("sends only the offices, and never a missing list as nothing to change", async () => {
     settings.saveCapSettings.mockResolvedValue({ data: {}, ok: true });
-    await saveOfficesToTell([]);
+    await saveOfficesToTell([], []);
     expect(settings.saveCapSettings).toHaveBeenLastCalledWith({
       offices_to_tell: [],
+      offices_to_tell_before: [],
     });
-    await saveOfficesToTell(undefined);
+    await saveOfficesToTell(undefined, undefined);
     expect(settings.saveCapSettings).toHaveBeenLastCalledWith({
       offices_to_tell: "missing",
+      offices_to_tell_before: "missing",
+    });
+  });
+
+  it("speaks of the list, not of an alert, when someone else changed it", async () => {
+    settings.saveCapSettings.mockResolvedValue({
+      error: {
+        items: ["The list was changed."],
+        kind: "state",
+        status: 409,
+        title: "The alert is no longer in a state that allows this.",
+      },
+      ok: false,
+    });
+    expect(await saveOfficesToTell([], [])).toMatchObject({
+      error: {
+        items: ["The list was changed."],
+        title: "The list could not be saved.",
+      },
+      ok: false,
     });
   });
 });

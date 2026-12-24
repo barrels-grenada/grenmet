@@ -751,7 +751,13 @@ async def read_cap_settings(
     response_model=CapSettingsPublic,
     summary="Update CAP settings",
     description="Updates CAP publication and workflow settings for the current user's organisation. Needs `cap.settings.manage`.",
-    responses={**AUTHENTICATED},
+    responses={
+        **AUTHENTICATED,
+        409: {
+            "model": ApiError,
+            "description": "The list of offices was changed since it was read",
+        },
+    },
 )
 async def update_cap_settings(
     *, session: SessionDep, current_user: CurrentUser, payload: CapSettingsUpdate

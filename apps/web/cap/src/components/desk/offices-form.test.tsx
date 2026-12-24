@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const actions = vi.hoisted(() => ({ saveOfficesToTell: vi.fn() }));
 vi.mock("@/app/desk/settings/offices/actions", () => actions);
 
@@ -12,7 +14,10 @@ const SAVE = { name: "Save the list" };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  actions.saveOfficesToTell.mockResolvedValue({ data: {}, ok: true });
+  actions.saveOfficesToTell.mockImplementation(async (offices) => ({
+    data: { offices_to_tell: offices },
+    ok: true,
+  }));
 });
 
 describe("OfficesForm", () => {
@@ -36,10 +41,19 @@ describe("OfficesForm", () => {
     });
     fireEvent.click(screen.getByRole("button", SAVE));
     expect(await screen.findByText("The list is saved.")).toBeInTheDocument();
-    expect(actions.saveOfficesToTell).toHaveBeenCalledWith([
+    const saved = [AGENCY, { channel: "radio", name: "Coast guard" }];
+    expect(actions.saveOfficesToTell).toHaveBeenLastCalledWith(saved, [
+      TOWER,
       AGENCY,
-      { channel: "radio", name: "Coast guard" },
     ]);
+    expect(router.refresh).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.getByRole("button", SAVE)).toHaveFocus());
+
+    // The next save starts from what the server stored, not from the first list.
+    fireEvent.click(screen.getByRole("button", SAVE));
+    await waitFor(() =>
+      expect(actions.saveOfficesToTell).toHaveBeenLastCalledWith(saved, saved)
+    );
   });
 
   it("keeps what was typed when the connection is lost", async () => {

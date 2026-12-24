@@ -24,7 +24,11 @@ export type CapSettingsUpdate = {
   signing_enabled?: boolean | null;
   signing_certificate_ref?: string | null;
   /**
-   * @description Replaces the whole list. An empty list clears it; null is refused.
+   * @description Replaces the whole list. An empty list clears it; null is refused. Needs `offices_to_tell_before`.
    */
   offices_to_tell?: CapOfficeToTell[] | null;
+  /**
+   * @description The list as it was read before the change. The save is refused (409) when the stored list is another one by now.
+   */
+  offices_to_tell_before?: CapOfficeToTell[] | null;
 };

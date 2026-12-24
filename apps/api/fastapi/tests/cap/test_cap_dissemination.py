@@ -554,7 +554,7 @@ async def test_the_log_carries_the_offices_to_tell(
     saved = await async_client.patch(
         "/api/v1/cap/settings",
         headers=superuser_token_headers_async,
-        json={"offices_to_tell": offices},
+        json={"offices_to_tell": offices, "offices_to_tell_before": []},
     )
     assert saved.status_code == 200, saved.text
     expected = [
@@ -573,6 +573,36 @@ async def test_the_log_carries_the_offices_to_tell(
     assert after.json()["offices_to_tell"] == expected
     assert after.json()["entries"] == []
 
+    # A second page still holds the empty list: its save would drop both offices.
+    stale = await async_client.patch(
+        "/api/v1/cap/settings",
+        headers=superuser_token_headers_async,
+        json={"offices_to_tell": [], "offices_to_tell_before": []},
+    )
+    assert stale.status_code == 409, stale.text
+    assert "changed after you opened it" in stale.json()["detail"]
+    final = await async_client.get(log_url, headers=superuser_token_headers_async)
+    assert final.json()["offices_to_tell"] == expected
+
+    events = (
+        (
+            await db_async.execute(
+                select(CapAuditEvent).where(CapAuditEvent.action == "settings.update")
+            )
+        )
+        .scalars()
+        .all()
+    )
+    listed = [
+        change
+        for event in events
+        for change in (event.payload or {})["changes"]
+        if change["field"].startswith("offices_to_tell")
+    ]
+    assert listed == [
+        {"field": "offices_to_tell", "old": [], "new": expected, "sensitive": False}
+    ]
+
 
 @pytest.mark.parametrize(
     "offices",
@@ -587,4 +617,11 @@ async def test_the_log_carries_the_offices_to_tell(
 )
 def test_a_list_of_offices_that_cannot_be_right_is_refused(offices: Any) -> None:
     with pytest.raises(ValidationError):
-        CapSettingsUpdate.model_validate({"offices_to_tell": offices})
+        CapSettingsUpdate.model_validate(
+            {"offices_to_tell": offices, "offices_to_tell_before": []}
+        )
+
+
+def test_a_list_of_offices_needs_the_list_it_replaces() -> None:
+    with pytest.raises(ValidationError, match="as it was before the change"):
+        CapSettingsUpdate.model_validate({"offices_to_tell": []})

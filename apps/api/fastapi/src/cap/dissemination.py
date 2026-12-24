@@ -136,7 +136,9 @@ async def get_log(
         .all()
     )
     # A read never creates the settings row, so none yet means an empty list.
-    offices = await session.scalar(select(CapSettings.offices_to_tell).limit(1))
+    offices = await session.scalar(
+        select(CapSettings.offices_to_tell).order_by(CapSettings.created_at).limit(1)
+    )
     recorders = {entry.recorded_by_user_id for entry in entries}
     recorders |= {review.recorded_by_user_id for review in reviews}
     names = await shown_names.names_of(

@@ -4478,6 +4478,7 @@ export {
   capUpdateCapSettingsStatus200Schema,
   capUpdateCapSettingsStatus401Schema,
   capUpdateCapSettingsStatus403Schema,
+  capUpdateCapSettingsStatus409Schema,
   capUpdateCapSettingsStatus422Schema,
 } from "./capUpdateCapSettingsSchema.js";
 export {

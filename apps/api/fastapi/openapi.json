@@ -55680,6 +55680,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The list of offices was changed since it was read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -158397,7 +158407,23 @@
               }
             ],
             "title": "Offices To Tell",
-            "description": "Replaces the whole list. An empty list clears it; null is refused."
+            "description": "Replaces the whole list. An empty list clears it; null is refused. Needs `offices_to_tell_before`."
+          },
+          "offices_to_tell_before": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CapOfficeToTell"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offices To Tell Before",
+            "description": "The list as it was read before the change. The save is refused (409) when the stored list is another one by now."
           }
         },
         "type": "object",

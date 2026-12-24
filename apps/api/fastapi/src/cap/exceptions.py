@@ -184,6 +184,17 @@ class CapPredefinedAreaNameTakenError(AppException):
         super().__init__("Another predefined area already has this name", 409)
 
 
+class CapOfficesChangedError(AppException):
+    """A save made from an older list would drop what someone else added (409)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The list of offices was changed after you opened it. Open the page "
+            "again in a new tab, and make your change there.",
+            409,
+        )
+
+
 class CapFeedNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("CAP feed not found")

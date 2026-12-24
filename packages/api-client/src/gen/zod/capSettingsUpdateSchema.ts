@@ -53,9 +53,16 @@ export const capSettingsUpdateSchema = z.object({
     .optional(),
   /**
    * Offices To Tell
-   * Replaces the whole list. An empty list clears it; null is refused.
+   * Replaces the whole list. An empty list clears it; null is refused. Needs `offices_to_tell_before`.
    */
   offices_to_tell: z
+    .union([z.array(capOfficeToTellSchema).max(50), z.null().nullable()])
+    .optional(),
+  /**
+   * Offices To Tell Before
+   * The list as it was read before the change. The save is refused (409) when the stored list is another one by now.
+   */
+  offices_to_tell_before: z
     .union([z.array(capOfficeToTellSchema).max(50), z.null().nullable()])
     .optional(),
 });

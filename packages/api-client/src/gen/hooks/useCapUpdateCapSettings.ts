@@ -37,7 +37,9 @@ export function capUpdateCapSettingsMutationOptions<TContext = unknown>(
   const mutationKey = capUpdateCapSettingsMutationKey();
   return mutationOptions<
     CapSettingsPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     CapUpdateCapSettingsOptions,
     TContext
   >({
@@ -61,7 +63,9 @@ export function useCapUpdateCapSettings<TContext>(
   options: {
     mutation?: UseMutationOptions<
       CapSettingsPublic,
-      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+      ResponseErrorConfig<
+        ApiError | ApiError | ApiError | ValidationErrorResponse
+      >,
       CapUpdateCapSettingsOptions,
       TContext
     > & { client?: QueryClient };
@@ -88,14 +92,18 @@ export function useCapUpdateCapSettings<TContext>(
     config
   ) as UseMutationOptions<
     CapSettingsPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     CapUpdateCapSettingsOptions,
     TContext
   >;
 
   return useMutation<
     CapSettingsPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     CapUpdateCapSettingsOptions,
     TContext
   >(
@@ -107,7 +115,9 @@ export function useCapUpdateCapSettings<TContext>(
     queryClient
   ) as UseMutationResult<
     CapSettingsPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     CapUpdateCapSettingsOptions,
     TContext
   >;

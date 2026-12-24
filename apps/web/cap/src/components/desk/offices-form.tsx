@@ -8,7 +8,8 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
-import { useId, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { saveOfficesToTell } from "@/app/desk/settings/offices/actions";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import { DISSEMINATION_CHANNEL_LABELS } from "@/lib/desk/dissemination";
@@ -41,8 +42,13 @@ export function OfficesForm({
 }: {
   initial: readonly CapOfficeToTell[];
 }) {
+  const router = useRouter();
   const idPrefix = useId();
   const nextId = useRef(initial.length);
+  // The list this change started from. The server refuses a save from an older one.
+  const before = useRef(initial);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  const focusSave = useRef(false);
   const addRef = useRef<HTMLButtonElement>(null);
   const [rows, setRows] = useState<Row[]>(() =>
     initial.map((office, id) => ({ ...office, id }))
@@ -50,6 +56,13 @@ export function OfficesForm({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<DeskError | null>(null);
   const [message, setMessage] = useState("");
+
+  // The fieldset is disabled while saving, which drops keyboard focus.
+  useEffect(() => {
+    if (pending || !focusSave.current) return;
+    focusSave.current = false;
+    saveRef.current?.focus();
+  }, [pending]);
 
   function edit(next: Row[]) {
     setMessage("");
@@ -63,12 +76,20 @@ export function OfficesForm({
   function save() {
     setError(null);
     setMessage("");
+    focusSave.current = true;
     startTransition(async () => {
       const result = await saveOfficesToTell(
-        rows.map(({ channel, name }) => ({ channel, name }))
+        rows.map(({ channel, name }) => ({ channel, name })),
+        before.current
       ).catch(() => ({ error: NOT_REACHED, ok: false }) as const);
-      if (result.ok) setMessage("The list is saved.");
-      else setError(result.error);
+      if (result.ok) {
+        before.current = result.data.offices_to_tell;
+        setMessage("The list is saved.");
+        // Otherwise Back and Forward could bring the older list up again.
+        router.refresh();
+      } else {
+        setError(result.error);
+      }
     });
   }
 
@@ -159,7 +180,7 @@ export function OfficesForm({
           >
             Add an office
           </Button>
-          <Button className="min-h-11" type="submit">
+          <Button className="min-h-11" ref={saveRef} type="submit">
             {pending ? "Saving…" : "Save the list"}
           </Button>
         </div>

@@ -274,6 +274,31 @@ function StartUnplanned({
   );
 }
 
+/** For the people who set up the rounds; others do not need the way there. */
+function SetUp({
+  base,
+  may,
+}: {
+  base: string;
+  may: { checklists: boolean; plans: boolean };
+}) {
+  if (!(may.checklists || may.plans)) return null;
+  return (
+    <nav aria-label="Set up the rounds" className="flex flex-wrap gap-3">
+      {may.checklists ? (
+        <a className={LINK} href={`${base}/inspections/checklists`}>
+          Checklists
+        </a>
+      ) : null}
+      {may.plans ? (
+        <a className={LINK} href={`${base}/inspections/plans`}>
+          Plans of the rounds
+        </a>
+      ) : null}
+    </nav>
+  );
+}
+
 export default async function InspectionsPage({
   params,
 }: {
@@ -331,6 +356,7 @@ export default async function InspectionsPage({
             {may.write ? (
               <StartUnplanned api={api} places={places} templates={templates} />
             ) : null}
+            <SetUp base={base} may={may} />
           </>
         );
       }}

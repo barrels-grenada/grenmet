@@ -38,8 +38,14 @@ async function keysOf(token: string, orgId: string) {
   const { can } = await orgRequest(token, orgId, inspectionMeSchema, (client) =>
     inspectionsGetMe({ client }).unwrap()
   );
+  const oneOf = (...keys: string[]) => keys.some((key) => can.includes(key));
   return {
+    checklists: oneOf(
+      "inspections.templates.write",
+      "inspections.templates.publish"
+    ),
     finish: can.includes("inspections.inspections.finish"),
+    plans: can.includes("inspections.plans.write"),
     write: can.includes("inspections.inspections.write"),
   };
 }

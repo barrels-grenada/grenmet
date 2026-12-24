@@ -182,6 +182,17 @@ it waits for text that is not saved yet.
    - *Finishing (`/finish`):* first what is still needed, then faults, points not checked,
      and the rest, each a link to its point. The signature is never filled in. It covers
      the answers that were on the page: a newer one refuses it.
+   - *Checklists (`/checklists`, `.../<id>`, `.../points/<key>`):* for the people who set
+     up the rounds. A change goes to the draft of the next version; the version in use never
+     changes. Each point is one form on its own page, saved by itself; a print of what was
+     shown (`drafts.ts`) refuses a save over a change of somebody else to the same point. The
+     level of a fault starts empty and must be there before publishing, which also asks for a
+     tick that the airport approved the checklist. The ready drafts (`starters.ts`) say that
+     nobody approved them.
+   - *Plans (`/plans`):* which checklist, where, on which days and times, and when a round is
+     late or missed. A plan is for whoever is on duty: FastAPI has no list of people to pick
+     from for this product. FastAPI takes no key for a new checklist or plan, so a second
+     send is known by its name.
 
 12. **Work orders (`/<org>/work`, `.../<id>`):** in the menu only for a person who may
    read them. The list opens with "Yours" and "Nobody has these yet", late ones first;

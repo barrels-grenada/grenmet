@@ -1,5 +1,6 @@
 import type {
   AnswerResult,
+  Criterion,
   OccurrenceState,
   Severity,
 } from "@barrelsgd/api-client";
@@ -26,3 +27,16 @@ export const SEVERITY_WORDS: Record<Severity, string> = {
   high: "High",
   critical: "Critical",
 };
+
+export const KIND_WORDS: Record<Criterion["kind"], string> = {
+  choice: "Choose one of your own answers",
+  number: "A number",
+  pass_fail: "In order, or a fault",
+  text: "Words",
+};
+
+export const EVIDENCE_WORDS = {
+  always: "Always",
+  never: "Not needed",
+  on_fail: "With a fault",
+} as const;

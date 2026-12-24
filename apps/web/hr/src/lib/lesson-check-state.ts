@@ -5,6 +5,8 @@ import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 export interface CheckState extends SetupFormState {
   /** What was right, with the answers; only after every question is answered. */
   checked?: CheckedAnswers;
+  /** What was chosen, by question: with scripts off the page is drawn again. */
+  chosen?: Record<string, number>;
 }
 
 export interface CourseFileState extends SetupFormState {

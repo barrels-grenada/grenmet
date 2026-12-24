@@ -6,6 +6,7 @@ import type {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
+import type { ReactNode } from "react";
 import { useId } from "react";
 import {
   recordLevelAction,
@@ -17,6 +18,7 @@ import {
   SetupMessage,
 } from "@/components/setup-field";
 import { LESSON_LEVEL, lessonTitle } from "@/lib/lesson-level";
+import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 import { useKeptForm } from "@/lib/use-kept-form";
 
@@ -25,14 +27,71 @@ export interface Colleague {
   name: string;
 }
 
+type Kept = ReturnType<typeof useKeptForm<SetupFormState>>;
+
+/**
+ * One person as a row that opens. With scripts off the page is drawn again after
+ * saving: the row is open then, so that the answer can be seen.
+ */
+export function PersonRow({
+  children,
+  entries,
+  lessons,
+  orgSlug,
+  person,
+  summary,
+  today,
+  trainers,
+}: {
+  children: ReactNode;
+  entries: { id: string; label: string }[];
+  lessons: TrainingLessonPublic[];
+  orgSlug: string;
+  person: TrainingProgressPerson;
+  summary: ReactNode;
+  today: string;
+  trainers: Colleague[];
+}) {
+  const recorded = useKeptForm(recordLevelAction, SETUP_FORM_IDLE);
+  const withdrawn = useKeptForm(withdrawLevelAction, SETUP_FORM_IDLE);
+  const answered =
+    recorded.state.status !== "idle" || withdrawn.state.status !== "idle";
+  return (
+    <details open={answered || undefined}>
+      <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        {summary}
+      </summary>
+      <div className="space-y-6 pt-2 pb-4">
+        {children}
+        <RecordLevel
+          kept={recorded}
+          lessons={lessons}
+          orgSlug={orgSlug}
+          person={person}
+          today={today}
+          trainers={trainers}
+        />
+        <WithdrawLevel
+          entries={entries}
+          kept={withdrawn}
+          orgSlug={orgSlug}
+          personName={person.name}
+        />
+      </div>
+    </details>
+  );
+}
+
 /** Record how far one colleague came. A plain form, so it works with scripts off. */
-export function RecordLevel({
+function RecordLevel({
+  kept: { form, pending, state },
   lessons,
   orgSlug,
   person,
   today,
   trainers,
 }: {
+  kept: Kept;
   lessons: TrainingLessonPublic[];
   orgSlug: string;
   person: TrainingProgressPerson;
@@ -41,10 +100,6 @@ export function RecordLevel({
   trainers: Colleague[];
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm(
-    recordLevelAction,
-    SETUP_FORM_IDLE
-  );
   const open = new Map(
     person.cells.flatMap((cell) =>
       cell.may_give.length > 0 ? [[cell.lesson_id, cell] as const] : []
@@ -142,7 +197,12 @@ export function RecordLevel({
         </label>
       ) : null}
       <div className="sm:col-span-2">
-        <Button className="min-h-11" disabled={pending} type="submit">
+        <Button
+          className="min-h-11"
+          disabled={pending}
+          focusableWhenDisabled
+          type="submit"
+        >
           {pending ? "Saving…" : "Record"}
         </Button>
         <SetupMessage state={state} />
@@ -152,20 +212,18 @@ export function RecordLevel({
 }
 
 /** Take back a level that was recorded by mistake. */
-export function WithdrawLevel({
+function WithdrawLevel({
   entries,
+  kept: { form, pending, state },
   orgSlug,
   personName,
 }: {
   entries: { id: string; label: string }[];
+  kept: Kept;
   orgSlug: string;
   personName: string;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm(
-    withdrawLevelAction,
-    SETUP_FORM_IDLE
-  );
   // The answer stays on the page when it was the last one.
   if (entries.length === 0) {
     return (
@@ -175,7 +233,7 @@ export function WithdrawLevel({
     );
   }
   return (
-    <details>
+    <details open={state.status !== "idle" || undefined}>
       <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4">
         Withdraw a level
       </summary>
@@ -219,6 +277,7 @@ export function WithdrawLevel({
           <Button
             className="min-h-11"
             disabled={pending}
+            focusableWhenDisabled
             type="submit"
             variant="outline"
           >

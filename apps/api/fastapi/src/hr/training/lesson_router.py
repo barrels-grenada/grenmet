@@ -12,12 +12,13 @@ from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, NOT_FOUND
 from src.pagination import PaginationDep
 
-from . import checks, course_file, lessons, levels
+from . import checks, course_file, lesson_record, lessons, levels
 from .lesson_schemas import (
     CheckAnswersInput,
     CheckedAnswers,
     CourseFileInput,
     CourseFileReport,
+    LessonRecordPublic,
     TrainingCoursePublic,
     TrainingLessonChange,
     TrainingLessonDetail,
@@ -328,6 +329,32 @@ async def read_training_progress(
         own_only=own_only,
         page=pagination.page,
         size=pagination.size,
+    )
+
+
+@router.get(
+    "/training-lesson-record",
+    response_model=LessonRecordPublic,
+    status_code=200,
+    summary="Read everything recorded about one person's lessons",
+    description="For an audit: every level with who taught and who signed it off, ended lessons and withdrawn entries too, and the newest check results. For the person, and for a holder of hr.training.read.department or hr.training.manage within the lesson's department; not for trainers.",
+    responses={**REFUSED, **NOT_FOUND},
+)
+async def read_lesson_record(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    organisation_id: OrganisationId,
+    user_id: Annotated[
+        uuid.UUID | None, Query(description="Left out, the caller.")
+    ] = None,
+    _on: CourseOn,
+) -> Any:
+    return await lesson_record.read_record(
+        session=session,
+        actor=current_user,
+        organisation_id=organisation_id,
+        user_id=user_id,
     )
 
 

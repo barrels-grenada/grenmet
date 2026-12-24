@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 from enum import Enum
 from typing import Annotated, Self
 
@@ -279,6 +279,9 @@ class TrainingProgressPerson(BaseModel):
     paths: list[str]
     left: int = Field(description="Lessons shown here that are not yet done alone.")
     cells: list[TrainingProgressCell]
+    can_open_record: bool = Field(
+        description="Whether the caller may open this person's lesson record."
+    )
 
 
 class TrainingProgressPublic(BaseModel):
@@ -289,3 +292,46 @@ class TrainingProgressPublic(BaseModel):
     count: int
     page: int
     size: int
+
+
+class LessonRecordEntry(BaseModel):
+    id: uuid.UUID
+    level: TrainingLevel
+    taught_on: date
+    trained_by_name: str
+    recorded_by_name: str = Field(description="Who signed the level off.")
+    recorded_at: datetime
+    withdrawn_at: datetime | None
+    withdrawn_by_name: str | None
+
+
+class LessonRecordLesson(BaseModel):
+    lesson_id: uuid.UUID
+    number: int
+    title: str = Field(description="As the lesson is called now.")
+    department_name: str
+    ended: bool
+    needed: bool = Field(description="On a path of this person today.")
+    level: TrainingLevel | None = Field(
+        description="What counts now. Null: nothing recorded, or withdrawn."
+    )
+    check: CheckResult | None = Field(description="The newest result.")
+    entries: list[LessonRecordEntry] = Field(
+        description="Every level ever recorded, oldest first, withdrawn ones too."
+    )
+
+
+class LessonRecordPublic(BaseModel):
+    user_id: uuid.UUID
+    name: str
+    department_name: str | None = Field(
+        description="Null outside the departments the caller may read."
+    )
+    position: str | None
+    works_here: bool
+    covers: list[str] | None = Field(
+        description="The departments whose lessons are in it. Null: all of them."
+    )
+    made_at: datetime
+    made_by_name: str
+    lessons: list[LessonRecordLesson]

@@ -9092,6 +9092,18 @@ export {
   hrGetInstanceStatus422Schema,
 } from "./hrGetInstanceSchema.js";
 export {
+  hrGetLessonRecordErrorSchema,
+  hrGetLessonRecordQueryOrganisationIdSchema,
+  hrGetLessonRecordQuerySchema,
+  hrGetLessonRecordQueryUserIdSchema,
+  hrGetLessonRecordResponseSchema,
+  hrGetLessonRecordStatus200Schema,
+  hrGetLessonRecordStatus401Schema,
+  hrGetLessonRecordStatus403Schema,
+  hrGetLessonRecordStatus404Schema,
+  hrGetLessonRecordStatus422Schema,
+} from "./hrGetLessonRecordSchema.js";
+export {
   hrGetMyEmploymentErrorSchema,
   hrGetMyEmploymentQueryOrganisationIdSchema,
   hrGetMyEmploymentQuerySchema,
@@ -12415,6 +12427,9 @@ export { legacyProductPreviewSchema } from "./legacyProductPreviewSchema.js";
 export { legacyProductWritePropertiesActionEnumSchema } from "./legacyProductWritePropertiesActionEnumSchema.js";
 export { legacyProductWriteSchema } from "./legacyProductWriteSchema.js";
 export { legacyStoredProductSchema } from "./legacyStoredProductSchema.js";
+export { lessonRecordEntrySchema } from "./lessonRecordEntrySchema.js";
+export { lessonRecordLessonSchema } from "./lessonRecordLessonSchema.js";
+export { lessonRecordPublicSchema } from "./lessonRecordPublicSchema.js";
 export { listingCardListSchema } from "./listingCardListSchema.js";
 export { listingCardPropertiesAccessTypeEnumSchema } from "./listingCardPropertiesAccessTypeEnumSchema.js";
 export { listingCardPropertiesAdmissionEnumSchema } from "./listingCardPropertiesAdmissionEnumSchema.js";

@@ -37,6 +37,7 @@ beforeEach(() => {
       count: 1,
       data: [
         {
+          can_open_record: true,
           cells: [
             {
               can_withdraw: false,
@@ -139,6 +140,9 @@ describe("My training (/<orgSlug>/me/training)", () => {
     expect(
       screen.getByText("5 Jan 2027, taught by Grace Hopper · 5 minutes")
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "My lesson record to print" })
+    ).toHaveAttribute("href", "/gaa/training/lessons/record");
     expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
     expect(
       screen.getByText(

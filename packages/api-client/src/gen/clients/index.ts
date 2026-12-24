@@ -664,6 +664,7 @@ export { hrGetHrEmployment } from "./hrGetHrEmployment.js";
 export { hrGetHrProfileMe } from "./hrGetHrProfileMe.js";
 export { hrGetInbox } from "./hrGetInbox.js";
 export { hrGetInstance } from "./hrGetInstance.js";
+export { hrGetLessonRecord } from "./hrGetLessonRecord.js";
 export { hrGetMyEmployment } from "./hrGetMyEmployment.js";
 export { hrGetMyLeaveRequests } from "./hrGetMyLeaveRequests.js";
 export { hrGetMyOrganisations } from "./hrGetMyOrganisations.js";

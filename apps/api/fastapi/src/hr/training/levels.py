@@ -46,6 +46,13 @@ LEVEL_WITHDRAW_KEY = "hr.training_levels.withdraw"
 #: Somebody at one of these no longer needs a trainer.
 DONE = frozenset({TrainingLevel.ALONE, TrainingLevel.CAN_TEACH})
 
+#: The last one that is not withdrawn counts.
+OLDEST_FIRST = (
+    TrainingLevelEntry.taught_on,
+    TrainingLevelEntry.recorded_at,
+    TrainingLevelEntry.id,
+)
+
 type Levels = defaultdict[uuid.UUID, dict[uuid.UUID, TrainingLevelEntry]]
 
 
@@ -65,11 +72,7 @@ async def current_levels(
             TrainingLevelEntry.lesson_id.in_(lesson_ids),
             TrainingLevelEntry.withdrawn_at.is_(None),
         )
-        .order_by(
-            TrainingLevelEntry.taught_on,
-            TrainingLevelEntry.recorded_at,
-            TrainingLevelEntry.id,
-        )
+        .order_by(*OLDEST_FIRST)
     )
     if hold:
         query = query.with_for_update(read=True)
@@ -282,7 +285,7 @@ async def read_progress(
         else set()
     )
     sees_all = department.id in readable
-    trainers = await _names(
+    trainers = await names(
         session, {entry.trained_by for by in levels.values() for entry in by.values()}
     )
 
@@ -326,6 +329,7 @@ async def read_progress(
                 user_id=person.id,
                 name=lessons.person_name(person),
                 paths=paths if is_own or sees_all else [],
+                can_open_record=is_own or department.id in access.readable,
                 left=left,
                 cells=cells,
             )
@@ -336,7 +340,7 @@ async def read_progress(
     return result
 
 
-async def _names(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+async def names(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
     if not ids:
         return {}
     return {

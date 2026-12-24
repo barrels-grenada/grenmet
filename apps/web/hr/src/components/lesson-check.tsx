@@ -48,6 +48,7 @@ export function LessonCheck({
                     key={option}
                   >
                     <input
+                      defaultChecked={state.chosen?.[question.id] === index}
                       name={`${ANSWER_PREFIX}${question.id}`}
                       required
                       type="radio"
@@ -72,7 +73,12 @@ export function LessonCheck({
       </ol>
       {lesson.can_answer ? (
         <div className="space-y-2 pt-4">
-          <Button className="min-h-11" disabled={pending} type="submit">
+          <Button
+            className="min-h-11"
+            disabled={pending}
+            focusableWhenDisabled
+            type="submit"
+          >
             {pending ? "Checking…" : "Check my answers"}
           </Button>
           <SetupMessage state={state} />

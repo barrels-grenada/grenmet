@@ -107,6 +107,13 @@ is on ([how that works](../agents/landing-switched-off.md)). Off, its addresses 
 - **Who sees it:** everybody their own lessons; a trainer the colleagues who need the
   lessons they teach; HR, managers and supervisors the whole department, furthest behind
   first.
+- **Lesson record:** one person's lessons to print or save as PDF for an audit: every
+  level with the day, who taught and who signed it off (recorded it with their own
+  account), withdrawn ones marked, ended lessons too, and the newest quick check. For the
+  person, and for whoever may read the training of the lesson's department (supervisors,
+  managers, HR), not for trainers. It names the departments it covers. It also opens for
+  somebody who moved or left, from Training, Records. A copy on paper or as a file is
+  outside the app: keep and destroy it like the rest of the personnel file.
 - Somebody who changes department keeps their levels. A chosen path of the old
   department no longer applies to them.
 - No period is set for keeping levels and results, as for training records.

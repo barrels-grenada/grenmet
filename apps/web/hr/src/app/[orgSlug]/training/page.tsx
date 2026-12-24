@@ -81,6 +81,7 @@ export default async function TrainingPage({
     ? [...new Set(required.value.data.map((item) => item.course_name))].sort()
     : [];
 
+  const lessons = await lessonsOn();
   return (
     <OrganisationPage>
       <MyScreenHeader
@@ -95,7 +96,7 @@ export default async function TrainingPage({
       </MyScreenHeader>
       <TrainingTabs
         current="records"
-        lessons={await lessonsOn()}
+        lessons={lessons}
         orgSlug={organisation.slug}
       />
       {people.ok ? (
@@ -138,6 +139,7 @@ export default async function TrainingPage({
                   ?.can_create ?? false
               }
               courses={courses}
+              lessons={lessons}
               personId={personId}
               personName={
                 people.value.data.find((p) => p.user_id === personId)?.name
@@ -249,6 +251,7 @@ function History({
   archived,
   canCreate,
   courses,
+  lessons,
   personId,
   personName,
   portal,
@@ -259,6 +262,7 @@ function History({
   archived: boolean;
   canCreate: boolean;
   courses: string[];
+  lessons: boolean;
   personId: string;
   personName: string | undefined;
   portal: string | undefined;
@@ -278,6 +282,14 @@ function History({
       >
         {archived ? "Hide archived records" : "Include archived records"}
       </Link>
+      {lessons ? (
+        <Link
+          className="ml-6 inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+          href={`/${slug}/training/lessons/record?person=${personId}` as Route}
+        >
+          Lesson record to print
+        </Link>
+      ) : null}
       {records.ok ? (
         <>
           {records.value.data.length === 0 ? (

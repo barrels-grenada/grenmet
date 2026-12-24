@@ -2,6 +2,7 @@ import "server-only";
 import type {
   CheckedAnswers,
   CourseFileReport,
+  LessonRecordPublic,
   TrainingCoursePublic,
   TrainingLessonDetail,
   TrainingProgressPublic,
@@ -19,6 +20,8 @@ import {
   hrCreateTrainingPath,
   hrCreateTrainingPathBodySchema,
   hrCreateTrainingPathStatus201Schema,
+  hrGetLessonRecord,
+  hrGetLessonRecordStatus200Schema,
   hrGetTrainingCourse,
   hrGetTrainingCourseStatus200Schema,
   hrGetTrainingLesson,
@@ -42,6 +45,7 @@ import {
   hrWriteTrainingLessonTextBodySchema,
   hrWriteTrainingLessonTextStatus200Schema,
 } from "@barrelsgd/api-client";
+import { courseFileProblem } from "@/lib/course-file-problem";
 import type { HrLoad } from "@/lib/hr-load";
 import { loadHr } from "@/lib/hr-load";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
@@ -103,6 +107,21 @@ export function loadProgress(
   return loadHr("hr-training-progress", accessToken, async (client) =>
     hrGetTrainingProgressStatus200Schema.parse(
       await hrGetTrainingProgress({ client, query }).unwrap()
+    )
+  );
+}
+
+/** One person's lessons for an audit (`GET /hr/training-lesson-record`); left out, the
+ * caller's own. */
+export function loadLessonRecord(
+  accessToken: string,
+  organisationId: string,
+  userId?: string
+): Promise<HrLoad<LessonRecordPublic>> {
+  const query = { organisation_id: organisationId, user_id: userId };
+  return loadHr("hr-training-lesson-record", accessToken, async (client) =>
+    hrGetLessonRecordStatus200Schema.parse(
+      await hrGetLessonRecord({ client, query }).unwrap()
     )
   );
 }
@@ -199,7 +218,7 @@ export async function loadCourseFile(
       ok: false,
       wrong: parsed.error.issues
         .slice(0, 5)
-        .map((issue) => `${placeWords(issue.path)}: ${issue.message}`),
+        .map((issue) => courseFileProblem(input, issue)),
     };
   }
   return await sendHr("hr-training-course-load", accessToken, async (client) =>
@@ -207,14 +226,6 @@ export async function loadCourseFile(
       await hrLoadTrainingCourse({ body: parsed.data, client }).unwrap()
     )
   );
-}
-
-/** "questions 5, correct_index": lists are counted from 1, as people do. */
-function placeWords(path: readonly PropertyKey[]): string {
-  const [list, place, ...field] = path;
-  return typeof place === "number"
-    ? [`${String(list)} ${place + 1}`, ...field.map(String)].join(", ")
-    : String(list);
 }
 
 export function endLesson(

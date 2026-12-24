@@ -145,7 +145,12 @@ export function LessonForm({
         />
       </Field>
       <div>
-        <Button className="min-h-11" disabled={pending} type="submit">
+        <Button
+          className="min-h-11"
+          disabled={pending}
+          focusableWhenDisabled
+          type="submit"
+        >
           {pending ? "Saving…" : "Save lesson"}
         </Button>
       </div>
@@ -193,7 +198,12 @@ export function LessonTextForm({
         />
       </Field>
       <div>
-        <Button className="min-h-11" disabled={pending} type="submit">
+        <Button
+          className="min-h-11"
+          disabled={pending}
+          focusableWhenDisabled
+          type="submit"
+        >
           {pending ? "Saving…" : "Save text"}
         </Button>
       </div>
@@ -291,7 +301,12 @@ export function PathForm({
         </div>
       </fieldset>
       <div>
-        <Button className="min-h-11" disabled={pending} type="submit">
+        <Button
+          className="min-h-11"
+          disabled={pending}
+          focusableWhenDisabled
+          type="submit"
+        >
           {pending ? "Saving…" : "Save path"}
         </Button>
       </div>
@@ -325,6 +340,7 @@ export function EndCourseItem({
         aria-label={`End ${name}`}
         className="min-h-11"
         disabled={pending}
+        focusableWhenDisabled
         type="submit"
         variant="outline"
       >

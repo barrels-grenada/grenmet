@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
 import { LessonList } from "@/components/lesson-list";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
@@ -127,6 +128,12 @@ function Lessons({
         {leftWords(mine.left, mine.cells.length)}. A colleague who can teach a
         lesson records how far you came.
       </p>
+      <Link
+        className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+        href={`/${orgSlug}/training/lessons/record` as Route}
+      >
+        My lesson record to print
+      </Link>
       <LessonList
         cells={mine.cells}
         lessons={progress.value.lessons}

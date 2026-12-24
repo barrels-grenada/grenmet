@@ -37,6 +37,10 @@ export function useKeptForm<State extends FormState>(
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (pending) {
+      // The button keeps the focus while it saves, so it can be pressed again.
+      return;
+    }
     const data = new FormData(event.currentTarget);
     // The button that was pressed, which FormData leaves out.
     const { submitter } = event.nativeEvent as SubmitEvent;

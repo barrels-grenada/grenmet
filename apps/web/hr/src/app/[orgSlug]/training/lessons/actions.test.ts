@@ -168,6 +168,18 @@ describe("saving the course", () => {
     expect(saveLesson).not.toHaveBeenCalled();
   });
 
+  it("names the address that is not an https one", async () => {
+    const state = await saveLessonAction(
+      SETUP_FORM_IDLE,
+      form({ number: "3", recording_url: "http://example.org/3", title: "New" })
+    );
+    expect(state).toEqual({
+      message: "Recording: write the whole address, starting with https://.",
+      status: "error",
+    });
+    expect(saveLesson).not.toHaveBeenCalled();
+  });
+
   it("stores a lesson text with single line ends, only for a lesson of the course", async () => {
     await writeLessonTextAction(
       SETUP_FORM_IDLE,
@@ -237,6 +249,7 @@ describe("answering the questions", () => {
     });
     expect(state).toEqual({
       checked,
+      chosen: { "L01-Q1": 0, "L01-Q2": 2 },
       message: "1 of 2 right.",
       status: "done",
     });

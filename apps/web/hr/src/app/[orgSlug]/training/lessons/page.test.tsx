@@ -49,12 +49,16 @@ const LESSON = {
 const ADA = { name: "Ada Lovelace", user_id: "a" };
 const GRACE = { name: "Grace Hopper", user_id: "g" };
 
+const RECORD_LINK = "Lesson record to print";
+
 function progress(mayGive: TrainingLevel[]): TrainingProgressPublic {
   return {
     count: 1,
     data: [
       {
         ...ADA,
+        // Only a manager here may also give "can teach".
+        can_open_record: mayGive.includes("can_teach"),
         cells: [
           {
             can_withdraw: false,
@@ -138,6 +142,12 @@ describe("Lessons (/<orgSlug>/training/lessons)", () => {
     expect(
       screen.getByRole("link", { name: "Set up lessons and paths" })
     ).toHaveAttribute("href", "/gaa/training/lessons/setup?department=met");
+    expect(
+      screen.getByRole("link", { hidden: true, name: RECORD_LINK })
+    ).toHaveAttribute(
+      "href",
+      `/gaa/training/lessons/record?person=${ADA.user_id}`
+    );
   });
 
   it("offers a trainer the three levels and only their own teaching", async () => {
@@ -149,6 +159,9 @@ describe("Lessons (/<orgSlug>/training/lessons)", () => {
       "Done alone",
     ]);
     expect(screen.queryByLabelText("Taught by")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { hidden: true, name: RECORD_LINK })
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "Set up lessons and paths" })
     ).not.toBeInTheDocument();

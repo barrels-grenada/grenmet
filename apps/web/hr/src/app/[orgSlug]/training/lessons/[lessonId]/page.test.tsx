@@ -128,6 +128,30 @@ describe("Lesson (/<orgSlug>/training/lessons/<lessonId>)", () => {
     expect(sent?.get("questions_version")).toBe("v1");
   });
 
+  it("keeps the focus on the button while it checks", async () => {
+    vi.mocked(answerLessonAction).mockReset();
+    let finish = (_state: { status: "error"; message: string }) => {
+      /* set below */
+    };
+    vi.mocked(answerLessonAction).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    await open();
+    fireEvent.click(screen.getByLabelText("No"));
+    const button = screen.getByRole("button", { name: "Check my answers" });
+    button.focus();
+    fireEvent.click(button);
+    expect(await screen.findByText("Checking…")).toHaveFocus();
+    // Pressed again while it checks: one answer is sent.
+    fireEvent.submit(button.closest("form") as HTMLFormElement);
+    finish({ message: "Try again.", status: "error" });
+    expect(await screen.findByText("Try again.")).toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(answerLessonAction).toHaveBeenCalledOnce();
+  });
+
   it("does not let somebody of another department answer", async () => {
     await open({ can_answer: false });
     expect(screen.getByLabelText("Yes")).toBeDisabled();

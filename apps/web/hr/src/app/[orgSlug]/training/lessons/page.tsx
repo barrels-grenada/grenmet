@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Colleague } from "@/components/lesson-level-forms";
-import { RecordLevel, WithdrawLevel } from "@/components/lesson-level-forms";
+import { PersonRow } from "@/components/lesson-level-forms";
 import { LessonList } from "@/components/lesson-list";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
@@ -213,29 +213,12 @@ function People({
     <ul className="divide-border divide-y rounded-lg border">
       {progress.data.map((person) => (
         <li className="px-4 py-2" key={person.user_id}>
-          <details>
-            <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <span className="min-w-0">
-                <span className="block font-medium break-words">
-                  {person.name}
-                </span>
-                {person.paths.length > 0 ? (
-                  <span className="text-muted-foreground block text-sm">
-                    {person.paths.join(", ")}
-                  </span>
-                ) : null}
-              </span>
-              <span className="text-sm tabular-nums">
-                {leftWords(person.left, person.cells.length)}
-              </span>
-            </summary>
-            <Person
-              lessons={progress.lessons}
-              orgSlug={orgSlug}
-              person={person}
-              trainers={trainers}
-            />
-          </details>
+          <Person
+            lessons={progress.lessons}
+            orgSlug={orgSlug}
+            person={person}
+            trainers={trainers}
+          />
         </li>
       ))}
     </ul>
@@ -269,7 +252,39 @@ function Person({
       : [];
   });
   return (
-    <div className="space-y-6 pt-2 pb-4">
+    <PersonRow
+      entries={entries}
+      lessons={lessons}
+      orgSlug={orgSlug}
+      person={person}
+      summary={
+        <>
+          <span className="min-w-0">
+            <span className="block font-medium break-words">{person.name}</span>
+            {person.paths.length > 0 ? (
+              <span className="text-muted-foreground block text-sm">
+                {person.paths.join(", ")}
+              </span>
+            ) : null}
+          </span>
+          <span className="text-sm tabular-nums">
+            {leftWords(person.left, person.cells.length)}
+          </span>
+        </>
+      }
+      today={grenadaToday()}
+      trainers={namesTrainers ? trainers : []}
+    >
+      {person.can_open_record ? (
+        <Link
+          className={LINK_CLASS}
+          href={hrefWith(`/${orgSlug}/training/lessons/record`, {
+            person: person.user_id,
+          })}
+        >
+          Lesson record to print
+        </Link>
+      ) : null}
       {person.cells.length > 0 ? (
         <LessonList cells={person.cells} lessons={lessons} orgSlug={orgSlug} />
       ) : (
@@ -277,18 +292,6 @@ function Person({
           Not on a path with lessons yet.
         </p>
       )}
-      <RecordLevel
-        lessons={lessons}
-        orgSlug={orgSlug}
-        person={person}
-        today={grenadaToday()}
-        trainers={namesTrainers ? trainers : []}
-      />
-      <WithdrawLevel
-        entries={entries}
-        orgSlug={orgSlug}
-        personName={person.name}
-      />
-    </div>
+    </PersonRow>
   );
 }

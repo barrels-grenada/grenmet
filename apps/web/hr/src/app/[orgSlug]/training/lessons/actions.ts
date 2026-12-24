@@ -1,6 +1,7 @@
 "use server";
 
 import type { TrainingCoursePublic } from "@barrelsgd/api-client";
+import { trainingLessonChangeSchema } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { formText } from "@/lib/form-text";
 import {
@@ -28,6 +29,20 @@ import type { SetupFormState } from "@/lib/setup-form-state";
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 const FILE_LIMIT_BYTES = 2_000_000;
 const NO_ACCESS = "You cannot change lessons in this organisation.";
+
+// The API's own rule for an address, checked first to name the field.
+const LINKS = [
+  {
+    label: "Where more can be read",
+    name: "link_url",
+    schema: trainingLessonChangeSchema.shape.link_url,
+  },
+  {
+    label: "Recording",
+    name: "recording_url",
+    schema: trainingLessonChangeSchema.shape.recording_url,
+  },
+] as const;
 
 const failed = (message: string): SetupFormState => ({
   message,
@@ -110,6 +125,15 @@ export async function saveLessonAction(
   if (lessonId && !open.course.lessons.some((item) => item.id === lessonId)) {
     return failed("This lesson is no longer there. Refresh the page.");
   }
+  const wrongLink = LINKS.find(({ name, schema }) => {
+    const address = formText(data, name);
+    return address && !schema.safeParse(address).success;
+  });
+  if (wrongLink) {
+    return failed(
+      `${wrongLink.label}: write the whole address, starting with https://.`
+    );
+  }
   const title = formText(data, "title");
   const outcome = await saveLesson(
     open.accessToken,
@@ -177,17 +201,24 @@ export async function answerLessonAction(
     answers,
     questions_version: formText(data, "questions_version"),
   });
+  const chosen = Object.fromEntries(
+    answers.map((answer) => [answer.question_id, answer.option])
+  );
   if (!outcome.ok) {
-    return failed(
-      outcome.reason === "invalid"
-        ? "Answer every question first."
-        : writeFailureMessage(outcome, "answer")
-    );
+    return {
+      ...failed(
+        outcome.reason === "invalid"
+          ? "Answer every question first."
+          : writeFailureMessage(outcome, "answer")
+      ),
+      chosen,
+    };
   }
   const { correct, total } = outcome.value.result;
   return {
     ...finish(orgSlug, outcome, "answer", `${correct} of ${total} right.`),
     checked: outcome.value,
+    chosen,
   };
 }
 
@@ -235,7 +266,7 @@ export async function loadCourseFileAction(
   if (!outcome.ok) {
     return failed(
       "wrong" in outcome
-        ? `Nothing is loaded. ${outcome.wrong.join("; ")}`
+        ? `Nothing is loaded. ${outcome.wrong.join(" ")}`
         : writeFailureMessage(outcome, "course file")
     );
   }

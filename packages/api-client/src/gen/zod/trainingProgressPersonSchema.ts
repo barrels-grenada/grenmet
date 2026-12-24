@@ -31,4 +31,9 @@ export const trainingProgressPersonSchema = z.object({
    * Cells
    */
   cells: z.array(trainingProgressCellSchema),
+  /**
+   * Can Open Record
+   * Whether the caller may open this person's lesson record.
+   */
+  can_open_record: z.boolean(),
 });

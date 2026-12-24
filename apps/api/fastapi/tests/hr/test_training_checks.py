@@ -268,7 +268,10 @@ async def test_the_change_history_does_not_give_the_answers_away(
         )
     )
     assert entries
-    assert "It is made up." not in str([entry.changes for entry in entries])
+    # Neither the answers nor the reasons, whoever may read the history.
+    kept = str([entry.changes for entry in entries])
+    for part in ("It is made up.", "correct_index", "Maybe", "Made-up question"):
+        assert part not in kept
 
 
 async def test_a_character_that_cannot_be_stored_is_refused(office: Office) -> None:

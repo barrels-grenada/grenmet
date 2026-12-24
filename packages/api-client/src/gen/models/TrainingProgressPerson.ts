@@ -17,4 +17,8 @@ export type TrainingProgressPerson = {
    */
   left: number;
   cells: TrainingProgressCell[];
+  /**
+   * @description Whether the caller may open this person's lesson record.
+   */
+  can_open_record: boolean;
 };

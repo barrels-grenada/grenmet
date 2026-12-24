@@ -50,6 +50,7 @@ export function CourseFileForm({
         <Button
           className="min-h-11"
           disabled={pending}
+          focusableWhenDisabled
           name="intent"
           type="submit"
           value="check"
@@ -60,6 +61,7 @@ export function CourseFileForm({
         <Button
           className="min-h-11"
           disabled={pending}
+          focusableWhenDisabled
           name="intent"
           type="submit"
           value="save"

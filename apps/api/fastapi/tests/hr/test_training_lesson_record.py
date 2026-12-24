@@ -1,0 +1,166 @@
+"""The record of one person's lessons that an audit asks for (#1890)."""
+
+import uuid
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models import RoleAssignmentScope, User
+from src.hr.models import EmploymentRecord
+from src.utils.timezones import local_today
+from tests.factories import assign_role, make_role_with_permission, make_user
+from tests.hr.test_training_lessons import Office, office
+
+__all__ = ["office"]
+
+TODAY = local_today()
+YESTERDAY = (TODAY - timedelta(days=1)).isoformat()
+
+
+async def record(
+    office: Office, by: User, about: User | None = None, *, expect: int = 200
+) -> Any:
+    params = {"organisation_id": "gaa"}
+    if about:
+        params["user_id"] = str(about.id)
+    return await office.send(
+        "GET", "/training-lesson-record", by, expect, params=params
+    )
+
+
+async def move(db: AsyncSession, user: User, department_id: str) -> None:
+    employment = await db.scalar(
+        select(EmploymentRecord).where(EmploymentRecord.user_id == user.id)
+    )
+    assert employment
+    employment.department_id = department_id
+    await db.commit()
+
+
+async def supervisor_of(db: AsyncSession, department_id: str) -> User:
+    user = await make_user(db)
+    role, _ = await make_role_with_permission(db, "hr.training.read.department")
+    await assign_role(
+        db,
+        user=user,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=department_id,
+    )
+    return user
+
+
+async def test_it_keeps_every_level_and_who_signed_it_off(office: Office) -> None:
+    one, two = [(await office.lesson(n))["id"] for n in (1, 2)]
+    await office.path(lesson_ids=[one, two])
+    await office.level(
+        office.manager,
+        office.learner,
+        one,
+        "with_help",
+        taught_on=YESTERDAY,
+        trained_by=str(office.trainer.id),
+    )
+    wrong = await office.level(office.manager, office.learner, one, "can_teach")
+    await office.send(
+        "POST",
+        f"/training-levels/{wrong['id']}/withdraw",
+        office.manager,
+        200,
+        json={"reason": "Wrong person, said a colleague"},
+    )
+    await office.send("DELETE", f"/training-lessons/{one}", office.manager, 204)
+
+    mine = await record(office, office.learner)
+    assert mine == {
+        **(await record(office, office.manager, office.learner)),
+        "covers": None,
+        "made_at": mine["made_at"],
+        "made_by_name": mine["name"],
+    }
+    first, second = mine["lessons"]
+    # An ended lesson stays, and what was withdrawn does not count.
+    assert (first["ended"], first["needed"], first["level"]) == (
+        True,
+        False,
+        "with_help",
+    )
+    assert [entry["level"] for entry in first["entries"]] == ["with_help", "can_teach"]
+    helped, withdrawn = first["entries"]
+    names = [
+        f"{user.first_name} {user.last_name}"
+        for user in (office.trainer, office.manager)
+    ]
+    assert [helped["trained_by_name"], helped["recorded_by_name"]] == names
+    assert helped["withdrawn_at"] is None
+    assert withdrawn["withdrawn_by_name"] == names[1]
+    assert "Wrong person" not in str(mine)
+    assert (second["needed"], second["level"], second["entries"]) == (True, None, [])
+
+
+async def test_only_the_person_and_who_reads_their_training(
+    office: Office, db_async: AsyncSession
+) -> None:
+    lesson = (await office.lesson())["id"]
+    await office.path(lesson_ids=[lesson])
+    await office.level(office.manager, office.trainer, lesson, "can_teach")
+    await office.level(office.trainer, office.learner, lesson, "seen")
+    supervisor = await supervisor_of(db_async, office.department.id)
+    other = await supervisor_of(db_async, office.elsewhere.id)
+    nobody = User(id=uuid.uuid4())
+
+    assert len((await record(office, supervisor, office.learner))["lessons"]) == 1
+    for by, about in (
+        (office.trainer, office.learner),
+        (office.colleague, office.learner),
+        (other, office.learner),
+        (office.manager, office.stranger),
+        (office.manager, nobody),
+    ):
+        await record(office, by, about, expect=403)
+
+    # The trainer sees the learner's level in the list, but cannot open the record.
+    shown = (await office.progress(office.trainer))["data"]
+    assert {
+        person["user_id"]: person["can_open_record"]
+        for person in shown
+        if person["user_id"] != str(office.colleague.id)
+    } == {
+        str(office.trainer.id): True,
+        str(office.learner.id): False,
+        str(office.manager.id): False,
+    }
+
+
+@pytest.mark.parametrize("leaves", [False, True])
+async def test_somebody_who_moved_or_left_keeps_the_record(
+    office: Office, db_async: AsyncSession, leaves: bool
+) -> None:
+    lesson = (await office.lesson())["id"]
+    await office.level(office.manager, office.learner, lesson, "alone")
+    if leaves:
+        employment = await db_async.scalar(
+            select(EmploymentRecord).where(
+                EmploymentRecord.user_id == office.learner.id
+            )
+        )
+        assert employment
+        employment.end_date = TODAY - timedelta(days=1)
+        await db_async.commit()
+    else:
+        await move(db_async, office.learner, office.elsewhere.id)
+    kept = await record(office, office.manager, office.learner)
+    assert [item["level"] for item in kept["lessons"]] == ["alone"]
+    assert kept["works_here"] is not leaves
+    # The new department is outside what this manager may read.
+    assert kept["department_name"] == (office.department.name if leaves else None)
+    assert kept["covers"] == [office.department.name]
+    assert len((await record(office, office.learner))["lessons"]) == 1
+
+    new = await supervisor_of(db_async, office.elsewhere.id)
+    if not leaves:
+        # Their new supervisor may open the record; the old department is not in it.
+        assert (await record(office, new, office.learner))["lessons"] == []

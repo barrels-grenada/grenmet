@@ -3586,6 +3586,12 @@ export {
   hrGetInstanceQueryOptions,
   useHrGetInstance,
 } from "./useHrGetInstance.js";
+export type { HrGetLessonRecordQueryKey } from "./useHrGetLessonRecord.js";
+export {
+  hrGetLessonRecordQueryKey,
+  hrGetLessonRecordQueryOptions,
+  useHrGetLessonRecord,
+} from "./useHrGetLessonRecord.js";
 export type { HrGetMyEmploymentQueryKey } from "./useHrGetMyEmployment.js";
 export {
   hrGetMyEmploymentQueryKey,

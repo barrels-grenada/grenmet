@@ -677,6 +677,7 @@ export { hrGetHrEmployment } from "./clients/hrGetHrEmployment.js";
 export { hrGetHrProfileMe } from "./clients/hrGetHrProfileMe.js";
 export { hrGetInbox } from "./clients/hrGetInbox.js";
 export { hrGetInstance } from "./clients/hrGetInstance.js";
+export { hrGetLessonRecord } from "./clients/hrGetLessonRecord.js";
 export { hrGetMyEmployment } from "./clients/hrGetMyEmployment.js";
 export { hrGetMyLeaveRequests } from "./clients/hrGetMyLeaveRequests.js";
 export { hrGetMyOrganisations } from "./clients/hrGetMyOrganisations.js";
@@ -4979,6 +4980,12 @@ export {
   hrGetInstanceQueryOptions,
   useHrGetInstance,
 } from "./hooks/useHrGetInstance.js";
+export type { HrGetLessonRecordQueryKey } from "./hooks/useHrGetLessonRecord.js";
+export {
+  hrGetLessonRecordQueryKey,
+  hrGetLessonRecordQueryOptions,
+  useHrGetLessonRecord,
+} from "./hooks/useHrGetLessonRecord.js";
 export type { HrGetMyEmploymentQueryKey } from "./hooks/useHrGetMyEmployment.js";
 export {
   hrGetMyEmploymentQueryKey,
@@ -9957,6 +9964,9 @@ export type { LegacyProductWrite } from "./models/LegacyProductWrite.js";
 export type { LegacyProductWritePropertiesActionEnum } from "./models/LegacyProductWritePropertiesActionEnum.js";
 export { legacyProductWritePropertiesActionEnum } from "./models/LegacyProductWritePropertiesActionEnum.js";
 export type { LegacyStoredProduct } from "./models/LegacyStoredProduct.js";
+export type { LessonRecordEntry } from "./models/LessonRecordEntry.js";
+export type { LessonRecordLesson } from "./models/LessonRecordLesson.js";
+export type { LessonRecordPublic } from "./models/LessonRecordPublic.js";
 export type { ListingCard } from "./models/ListingCard.js";
 export type { ListingCardList } from "./models/ListingCardList.js";
 export type { ListingCardPropertiesAccessTypeEnum } from "./models/ListingCardPropertiesAccessTypeEnum.js";
@@ -20546,6 +20556,18 @@ export {
   hrGetInstanceStatus422Schema,
 } from "./zod/hrGetInstanceSchema.js";
 export {
+  hrGetLessonRecordErrorSchema,
+  hrGetLessonRecordQueryOrganisationIdSchema,
+  hrGetLessonRecordQuerySchema,
+  hrGetLessonRecordQueryUserIdSchema,
+  hrGetLessonRecordResponseSchema,
+  hrGetLessonRecordStatus200Schema,
+  hrGetLessonRecordStatus401Schema,
+  hrGetLessonRecordStatus403Schema,
+  hrGetLessonRecordStatus404Schema,
+  hrGetLessonRecordStatus422Schema,
+} from "./zod/hrGetLessonRecordSchema.js";
+export {
   hrGetMyEmploymentErrorSchema,
   hrGetMyEmploymentQueryOrganisationIdSchema,
   hrGetMyEmploymentQuerySchema,
@@ -23869,6 +23891,9 @@ export { legacyProductPreviewSchema } from "./zod/legacyProductPreviewSchema.js"
 export { legacyProductWritePropertiesActionEnumSchema } from "./zod/legacyProductWritePropertiesActionEnumSchema.js";
 export { legacyProductWriteSchema } from "./zod/legacyProductWriteSchema.js";
 export { legacyStoredProductSchema } from "./zod/legacyStoredProductSchema.js";
+export { lessonRecordEntrySchema } from "./zod/lessonRecordEntrySchema.js";
+export { lessonRecordLessonSchema } from "./zod/lessonRecordLessonSchema.js";
+export { lessonRecordPublicSchema } from "./zod/lessonRecordPublicSchema.js";
 export { listingCardListSchema } from "./zod/listingCardListSchema.js";
 export { listingCardPropertiesAccessTypeEnumSchema } from "./zod/listingCardPropertiesAccessTypeEnumSchema.js";
 export { listingCardPropertiesAdmissionEnumSchema } from "./zod/listingCardPropertiesAdmissionEnumSchema.js";

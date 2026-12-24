@@ -36415,6 +36415,105 @@
         }
       }
     },
+    "/api/v1/hr/training-lesson-record": {
+      "get": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Read everything recorded about one person's lessons",
+        "description": "For an audit: every level with who taught and who signed it off, ended lessons and withdrawn entries too, and the newest check results. For the person, and for a holder of hr.training.read.department or hr.training.manage within the lesson's department; not for trainers.",
+        "operationId": "hrGetLessonRecord",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Left out, the caller.",
+              "title": "User Id"
+            },
+            "description": "Left out, the caller."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonRecordPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Department access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/training-levels": {
       "post": {
         "tags": [
@@ -181131,6 +181230,230 @@
         ],
         "title": "LegacyStoredProduct"
       },
+      "LessonRecordEntry": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "level": {
+            "$ref": "#/components/schemas/TrainingLevel"
+          },
+          "taught_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Taught On"
+          },
+          "trained_by_name": {
+            "type": "string",
+            "title": "Trained By Name"
+          },
+          "recorded_by_name": {
+            "type": "string",
+            "title": "Recorded By Name",
+            "description": "Who signed the level off."
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "withdrawn_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn By Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "level",
+          "taught_on",
+          "trained_by_name",
+          "recorded_by_name",
+          "recorded_at",
+          "withdrawn_at",
+          "withdrawn_by_name"
+        ],
+        "title": "LessonRecordEntry"
+      },
+      "LessonRecordLesson": {
+        "properties": {
+          "lesson_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lesson Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "As the lesson is called now."
+          },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          },
+          "ended": {
+            "type": "boolean",
+            "title": "Ended"
+          },
+          "needed": {
+            "type": "boolean",
+            "title": "Needed",
+            "description": "On a path of this person today."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainingLevel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What counts now. Null: nothing recorded, or withdrawn."
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest result."
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/LessonRecordEntry"
+            },
+            "type": "array",
+            "title": "Entries",
+            "description": "Every level ever recorded, oldest first, withdrawn ones too."
+          }
+        },
+        "type": "object",
+        "required": [
+          "lesson_id",
+          "number",
+          "title",
+          "department_name",
+          "ended",
+          "needed",
+          "level",
+          "check",
+          "entries"
+        ],
+        "title": "LessonRecordLesson"
+      },
+      "LessonRecordPublic": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "department_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Name",
+            "description": "Null outside the departments the caller may read."
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "works_here": {
+            "type": "boolean",
+            "title": "Works Here"
+          },
+          "covers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covers",
+            "description": "The departments whose lessons are in it. Null: all of them."
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Made At"
+          },
+          "made_by_name": {
+            "type": "string",
+            "title": "Made By Name"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/LessonRecordLesson"
+            },
+            "type": "array",
+            "title": "Lessons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "department_name",
+          "position",
+          "works_here",
+          "covers",
+          "made_at",
+          "made_by_name",
+          "lessons"
+        ],
+        "title": "LessonRecordPublic"
+      },
       "ListingCard": {
         "properties": {
           "id": {
@@ -229847,6 +230170,11 @@
             },
             "type": "array",
             "title": "Cells"
+          },
+          "can_open_record": {
+            "type": "boolean",
+            "title": "Can Open Record",
+            "description": "Whether the caller may open this person's lesson record."
           }
         },
         "type": "object",
@@ -229855,7 +230183,8 @@
           "name",
           "paths",
           "left",
-          "cells"
+          "cells",
+          "can_open_record"
         ],
         "title": "TrainingProgressPerson"
       },

@@ -116,6 +116,11 @@ const reportVersion = (issue: CaseDetail) => ({
   expected_case_updated_at: issue.updated_at,
 });
 
+/** The newest rating of either kind; null says that there is none. */
+const latestRating = (issue: CaseDetail) => ({
+  expected_latest_id: issue.risk_assessments.at(-1)?.id ?? null,
+});
+
 /** Once an action is done it says what its checker will check, so it stays as it is. */
 function mustBeOpen(issue: CaseDetail, { action }: { action: string }) {
   return actionIn(issue, action)?.status === "open" ? undefined : ACTION_LOCKED;
@@ -139,6 +144,7 @@ export const CHANGES = {
     run: (s, issue, input) =>
       changeCaseStatus(s, issue.id, {
         ...issueVersion(issue),
+        ...latestRating(issue),
         no_risk: input.no_risk === "yes",
         reason: input.reason,
         status: "closed",
@@ -185,7 +191,7 @@ export const CHANGES = {
           ...reportVersion(issue),
           expected_band: risk.band,
           ...(grid === undefined ? {} : { expected_grid_updated_at: grid }),
-          expected_latest_id: issue.risk_assessments.at(-1)?.id ?? null,
+          ...latestRating(issue),
           kind,
           likelihood: risk.likelihood,
           rationale,

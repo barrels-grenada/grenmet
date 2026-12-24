@@ -28,7 +28,7 @@ type CasesChangeCaseStatusResponses = {
 
 /**
  * `POST /api/v1/cases/org/{programme}/cases/{case_id}/status`
- * @description Reported, assessing, investigating, actions, monitoring, closed. Closing and reopening need the close key. A case closes only when every corrective action is verified and its latest residual risk is acceptable, or tolerable and accepted; an intolerable risk blocks closing. `no_risk` with a `reason` closes a report in which no hazard was found.
+ * @description Reported, assessing, investigating, actions, monitoring, closed. Closing and reopening need the close key. A case closes only when every corrective action is verified and its latest residual risk is acceptable, or tolerable and accepted; an intolerable risk blocks closing. `no_risk` with a `reason` closes a report in which no hazard was found. `expected_latest_id` refuses (409) when another assessment is the newest by now.
  * @summary Move a case to another stage
  */
 export function casesChangeCaseStatus<ThrowOnError extends boolean = true>(

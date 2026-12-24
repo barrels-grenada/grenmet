@@ -139,3 +139,41 @@ async def test_a_rating_on_a_grid_with_other_words_is_refused(
     made = await async_client.post(path, headers=headers, json=rating)
     assert made.status_code == 201, made.text
     assert made.json()["severity_label"] == "Serious"
+
+
+async def test_closing_names_the_latest_assessment(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    case = f"{API}/cases/{await _case(async_client, world)}"
+
+    async def rate(square: str) -> str:
+        made = await async_client.post(
+            f"{case}/risk-assessments",
+            headers=world.h(world.officer),
+            json={
+                "kind": "residual",
+                "likelihood": int(square[0]),
+                "severity": square[1],
+            },
+        )
+        assert made.status_code == 201, made.text
+        assert made.json()["band"] == "acceptable"
+        return str(made.json()["id"])
+
+    async def close(**seen: str | None) -> httpx.Response:
+        return await async_client.post(
+            f"{case}/status",
+            headers=world.h(world.manager),
+            json={"status": "closed", "reason": "Repaired", **seen},
+        )
+
+    shown = await rate("1E")
+    newest = await rate("1D")
+    for seen in (shown, None):
+        refused = await close(expected_latest_id=seen)
+        assert refused.status_code == 409, refused.text
+        assert "Read it again" in refused.json()["detail"]
+    closed = await close(expected_latest_id=newest)
+    assert closed.status_code == 200, closed.text
+    assert closed.json()["status"] == "closed"

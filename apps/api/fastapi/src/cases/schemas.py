@@ -197,6 +197,15 @@ class CaseUpdate(CaseVersion):
     occurred_at: UtcDateTime | None = None
 
 
+LatestAssessmentId = Annotated[
+    str | None,
+    Field(
+        max_length=100,
+        description="The newest assessment of either kind the page showed; null expects none. 409 when there is another by now. Omit to skip the check.",
+    ),
+]
+
+
 class CaseStatusChange(CaseVersion):
     """``no_risk`` closes a case in which no hazard was found; it needs ``reason``.
     Reopening a closed case (to ``assessing``) needs ``reason`` too."""
@@ -204,6 +213,7 @@ class CaseStatusChange(CaseVersion):
     status: CaseStatus
     no_risk: bool = False
     reason: str | None = Field(default=None, max_length=1000)
+    expected_latest_id: LatestAssessmentId = None
 
 
 class CaseCurrentRisk(BaseModel):
@@ -262,11 +272,7 @@ class CaseRiskAssessmentCreate(CaseSeen):
         default=None,
         description="Echo the updated_at of the grid the page showed; null is the example grid. 409 when the grid changed since. Omit to skip the check.",
     )
-    expected_latest_id: str | None = Field(
-        default=None,
-        max_length=100,
-        description="The newest assessment of either kind the page showed; null expects none. 409 when there is another by now. Omit to skip the check.",
-    )
+    expected_latest_id: LatestAssessmentId = None
 
 
 class CaseRiskAcceptance(CaseDecisionVersion):

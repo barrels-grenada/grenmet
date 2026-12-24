@@ -6,11 +6,12 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import AppValidationError
+from src.organisations import grants
 from src.organisations.dependencies import OrgContext
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from . import service
+from . import service, steps
 from .exceptions import RequestConflictError, RequestNotFoundError
 from .models import (
     FoundItem,
@@ -19,12 +20,38 @@ from .models import (
     RequestKind,
     SenderRequest,
 )
-from .schemas import FoundItemCreate, FoundItemPublic, FoundItemUpdate
+from .schemas import FoundItemCreate, FoundItemPage, FoundItemPublic, FoundItemUpdate
 from .transitions import is_closed, move_found_item
 
+ADD_KEY = "requests.found_items.write"
 
-def to_public(item: FoundItem) -> FoundItemPublic:
-    return FoundItemPublic.model_validate(item, from_attributes=True)
+
+def _shown(item: FoundItem, held: frozenset[str]) -> FoundItemPublic:
+    return FoundItemPublic(
+        id=item.id,
+        reference=item.reference,
+        category=PropertyCategory(item.category),
+        description=item.description,
+        found_on=item.found_on,
+        place_found=item.place_found,
+        airport=item.airport,
+        storage_place=item.storage_place,
+        state=FoundItemState(item.state),
+        request_id=item.request_id,
+        handed_over_to=item.handed_over_to,
+        identity_checked=item.identity_checked,
+        disposal_note=item.disposal_note,
+        released_at=item.released_at,
+        created_at=item.created_at,
+        steps=steps.allowed_on_item(item, held),
+    )
+
+
+async def to_public(
+    session: AsyncSession, context: OrgContext, item: FoundItem
+) -> FoundItemPublic:
+    held = await grants.effective_keys(session, membership=context.membership)
+    return _shown(item, held)
 
 
 async def find(
@@ -46,15 +73,15 @@ async def find(
 
 async def list_items(
     session: AsyncSession,
-    organisation_id: str,
+    context: OrgContext,
     *,
     state: FoundItemState | None,
     category: PropertyCategory | None,
     found_from: date | None,
     skip: int,
     limit: int,
-) -> tuple[list[FoundItemPublic], int]:
-    where = [FoundItem.organisation_id == organisation_id]
+) -> FoundItemPage:
+    where = [FoundItem.organisation_id == context.organisation_id]
     if state is not None:
         where.append(FoundItem.state == state.value)
     if category is not None:
@@ -71,7 +98,12 @@ async def list_items(
         .offset(skip)
         .limit(limit)
     )
-    return [to_public(row) for row in rows], count or 0
+    held = await grants.effective_keys(session, membership=context.membership)
+    return FoundItemPage(
+        data=[_shown(row, held) for row in rows],
+        count=count or 0,
+        can_add=ADD_KEY in held,
+    )
 
 
 async def create(

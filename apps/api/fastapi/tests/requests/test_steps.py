@@ -8,7 +8,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.requests.models import SenderRequest
-from src.requests.steps import RequestStep
+from src.requests.steps import FoundItemStep, RequestStep
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 from tests.organisations.support import headers_for
@@ -25,6 +25,7 @@ BODIES: dict[RequestStep, dict[str, Any] | None] = {
     RequestStep.APPROVE: ANSWER,
     RequestStep.REJECT: ANSWER,
     RequestStep.REOPEN: {"reason": "The sender wrote again"},
+    RequestStep.MATCH: None,
 }
 #: How each state is reached, and with which kind.
 WAYS: dict[str, tuple[str, tuple[RequestStep, ...]]] = {
@@ -34,6 +35,8 @@ WAYS: dict[str, tuple[str, tuple[RequestStep, ...]]] = {
     "done": ("feedback", (RequestStep.COMPLETE,)),
     "new, to approve": ("filming", ()),
     "refused": ("filming", (RequestStep.REJECT,)),
+    "lost, new": ("lost_property", ()),
+    "lost, closed": ("lost_property", (RequestStep.DECLINE,)),
 }
 
 
@@ -42,6 +45,12 @@ async def _take(
 ) -> int:
     base = f"{API}/org/requests/{request_id}"
     body = BODIES[step]
+    if step is RequestStep.MATCH:
+        item_id = await desk.item_id()
+        matched = await desk.post(
+            f"/found-items/{item_id}/match", headers, {"request_id": request_id}
+        )
+        return matched.status_code
     if step is RequestStep.ASSIGN:
         return (
             await desk.client.put(f"{base}/assignment", headers=headers, json=body)
@@ -146,3 +155,51 @@ async def test_staff_are_named_and_never_by_their_address(
         listed = await async_client.get(url, headers=headers)
         assert [row["assignee_name"] for row in listed.json()["data"]] == [name]
     assert given.json()["history"][0]["actor_name"] is None
+
+
+async def _take_on_item(
+    desk: Desk, headers: dict[str, str], item_id: str, step: FoundItemStep
+) -> int:
+    path = f"/found-items/{item_id}"
+    if step is FoundItemStep.EDIT:
+        edited = await desk.client.patch(
+            f"{API}/org{path}", headers=headers, json={"storage_place": "Safe"}
+        )
+        return edited.status_code
+    bodies: dict[FoundItemStep, dict[str, Any] | None] = {
+        FoundItemStep.MATCH: {"request_id": await desk.request_id()},
+        FoundItemStep.HAND_OVER: {
+            "handed_over_to": "Jane Reader",
+            "identity_checked": True,
+        },
+        FoundItemStep.DISPOSE: {"note": "Given to charity"},
+    }
+    name = step.value.replace("_", "-")
+    return (await desk.post(f"{path}/{name}", headers, bodies.get(step))).status_code
+
+
+@pytest.mark.parametrize(
+    "way", [None, FoundItemStep.MATCH, FoundItemStep.HAND_OVER, FoundItemStep.DISPOSE]
+)
+@pytest.mark.parametrize("role", ["requests-officer", "requests-manager", "owner"])
+async def test_a_found_item_offers_exactly_what_works(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    way: FoundItemStep | None,
+    role: str,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    owner = desk.owner_headers
+    headers = owner if role == "owner" else await desk.member(role)
+    for step in FoundItemStep:
+        item_id = await desk.item_id()
+        if way:
+            assert await _take_on_item(desk, owner, item_id, way) == 200
+        listed = await async_client.get(f"{API}/org/found-items", headers=headers)
+        assert listed.json()["can_add"] is (role != "requests-manager")
+        offered = next(
+            row["steps"] for row in listed.json()["data"] if row["id"] == item_id
+        )
+        status = await _take_on_item(desk, headers, item_id, step)
+        wanted = {200} if step.value in offered else {403, 409}
+        assert status in wanted, (step, status, offered)

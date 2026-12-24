@@ -18,4 +18,5 @@ export const requestStepSchema = z.enum([
   "approve",
   "reject",
   "reopen",
+  "match",
 ]);

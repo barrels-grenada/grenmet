@@ -20,7 +20,7 @@ from .models import (
     RequestKind,
     RequestState,
 )
-from .steps import RequestStep
+from .steps import FoundItemStep, RequestStep
 
 Token = Annotated[str, Field(max_length=2048)]
 
@@ -99,11 +99,16 @@ class RequestSettingsUpdate(FormModel):
     retention_days: int = Field(ge=MIN_RETENTION_DAYS, le=MAX_RETENTION_DAYS)
 
 
-class RequestSettingsPublic(BaseModel):
+class RequestSettingsState(BaseModel):
     open_kinds: list[RequestKind]
     airports: list[str]
     teams: list[str]
     retention_days: int
+
+
+class RequestSettingsPublic(RequestSettingsState):
+    #: The reader may save the settings.
+    can_change: bool
 
 
 class SenderRequestSummary(BaseModel):
@@ -260,11 +265,15 @@ class FoundItemPublic(BaseModel):
     disposal_note: str | None
     released_at: UtcDateTime | None
     created_at: UtcDateTime
+    #: What the reader may do with the item now.
+    steps: list[FoundItemStep]
 
 
 class FoundItemPage(BaseModel):
     data: list[FoundItemPublic]
     count: int
+    #: The reader may record an item.
+    can_add: bool
 
 
 class RequestPersonLookup(FormModel):

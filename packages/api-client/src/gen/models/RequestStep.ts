@@ -13,6 +13,7 @@ export const requestStep = {
   approve: "approve",
   reject: "reject",
   reopen: "reopen",
+  match: "match",
 } as const;
 
 export type RequestStep = (typeof requestStep)[keyof typeof requestStep];

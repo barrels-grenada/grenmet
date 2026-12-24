@@ -863,6 +863,8 @@ export type { FoundItemPage } from "./FoundItemPage.js";
 export type { FoundItemPublic } from "./FoundItemPublic.js";
 export type { FoundItemState } from "./FoundItemState.js";
 export { foundItemState } from "./FoundItemState.js";
+export type { FoundItemStep } from "./FoundItemStep.js";
+export { foundItemStep } from "./FoundItemStep.js";
 export type { FoundItemUpdate } from "./FoundItemUpdate.js";
 export type { Frequency } from "./Frequency.js";
 export type { FreshnessReport } from "./FreshnessReport.js";

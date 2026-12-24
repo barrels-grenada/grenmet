@@ -12,22 +12,9 @@ from src.audit.models import AuditEntry
 from src.notifications.models import Notification, OutboundEmail
 from tests.factories import make_user
 from tests.organisations.support import headers_for
-from tests.requests.support import API, PAST, Desk, open_desk
+from tests.requests.support import API, ITEM, PAST, Desk, open_desk
 
 REASON = {"answer": "Because of the example rule."}
-ITEM = {
-    "category": "bag",
-    "description": "Blue backpack",
-    "found_on": PAST,
-    "place_found": "Gate 2",
-    "storage_place": "Shelf 4",
-}
-
-
-async def _item(desk: Desk) -> str:
-    made = await desk.post("/found-items", desk.owner_headers, ITEM)
-    assert made.status_code == 201, made.text
-    return str(made.json()["id"])
 
 
 async def test_a_member_without_a_role_reaches_nothing(
@@ -76,10 +63,10 @@ async def test_lists_and_people_routes_show_one_organisation_only(
     theirs = await open_desk(db_async, async_client)
     address = "shared-sender@example.com"
     await ours.send("feedback", email=address)
-    await _item(ours)
+    await ours.item_id()
     for path in ("/requests", "/found-items"):
         seen = await async_client.get(f"{API}/org{path}", headers=theirs.owner_headers)
-        assert seen.json() == {"data": [], "count": 0}
+        assert (seen.json()["data"], seen.json()["count"]) == ([], 0)
     exported = await theirs.post(
         "/people/export", await theirs.keeper(), {"email": address}
     )
@@ -340,7 +327,9 @@ async def test_settings_open_the_forms(
     url = f"{API}/org/settings"
     assert (await async_client.put(url, headers=officer, json=body)).status_code == 403
     saved = await async_client.put(url, headers=manager, json=body)
-    assert saved.json() == body
+    assert saved.json() == {**body, "can_change": True}
+    read = await async_client.get(url, headers=officer)
+    assert read.json() == {**body, "can_change": False}
     offered = await async_client.get(f"{API}/public/{desk.site_key}/forms")
     assert offered.json() == {
         "kinds": ["filming"],
@@ -360,7 +349,7 @@ async def test_a_found_item_is_matched_and_handed_over(
     manager = await desk.member("requests-manager")
     request_id = await desk.request_id()
     feedback_id = await desk.request_id("feedback")
-    item = f"/found-items/{await _item(desk)}"
+    item = f"/found-items/{await desk.item_id()}"
     read = await async_client.get(f"{API}/org{item}", headers=officer)
     assert read.json()["reference"].startswith("FND-")
     moved = await async_client.patch(
@@ -397,7 +386,7 @@ async def test_disposal_has_its_own_key(
     desk = await open_desk(db_async, async_client)
     officer = await desk.member("requests-officer")
     manager = await desk.member("requests-manager")
-    item = f"/found-items/{await _item(desk)}"
+    item = f"/found-items/{await desk.item_id()}"
     note = {"note": "Given to charity"}
     assert (await desk.post(f"{item}/dispose", officer, note)).status_code == 403
     gone = await desk.post(f"{item}/dispose", manager, note)
@@ -418,7 +407,7 @@ async def test_the_audit_trail_names_no_sender(
     owner = desk.owner_headers
     await desk.post(f"/requests/{request_id}/notes", owner, {"text": "Call Jane back"})
     await desk.post(f"/requests/{request_id}/complete", owner, REASON)
-    item = f"/found-items/{await _item(desk)}"
+    item = f"/found-items/{await desk.item_id()}"
     person = {"handed_over_to": "Jane Reader", "identity_checked": True}
     await desk.post(f"{item}/hand-over", owner, person)
     rows = await db_async.scalars(

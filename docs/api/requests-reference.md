@@ -88,8 +88,10 @@ It is null when the step sent no mail, or the log holds nothing about it any mor
 `sent_to_sender` only says that the text was put into a mail.
 
 `steps` of a request lists what the reader may do with it now (`start`, `wait`, `assign`,
-`note`, `complete`, `decline`, `approve`, `reject`, `reopen`), from their keys, the state and
-whose request it is. A screen offers those; each route still decides. `assignee_name` and
+`note`, `complete`, `decline`, `approve`, `reject`, `reopen`, `match` a found item), from their keys, the state and
+whose request it is. A found item has its own `steps` (`edit`, `match`, `unmatch`,
+`hand_over`, `dispose`), the list of items `can_add` and the settings `can_change`. A screen
+offers those; each route still decides. `assignee_name` and
 `actor_name` are names only, never an address, and null for an account without a name.
 
 Notices to staff (the site's inbox, the bell) and the organisation's history never name the

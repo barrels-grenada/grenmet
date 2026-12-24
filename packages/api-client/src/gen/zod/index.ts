@@ -8017,6 +8017,7 @@ export { foundItemMatchSchema } from "./foundItemMatchSchema.js";
 export { foundItemPageSchema } from "./foundItemPageSchema.js";
 export { foundItemPublicSchema } from "./foundItemPublicSchema.js";
 export { foundItemStateSchema } from "./foundItemStateSchema.js";
+export { foundItemStepSchema } from "./foundItemStepSchema.js";
 export { foundItemUpdateSchema } from "./foundItemUpdateSchema.js";
 export { frequencySchema } from "./frequencySchema.js";
 export { freshnessReportSchema } from "./freshnessReportSchema.js";

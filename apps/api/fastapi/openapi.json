@@ -170167,12 +170167,17 @@
           "count": {
             "type": "integer",
             "title": "Count"
+          },
+          "can_add": {
+            "type": "boolean",
+            "title": "Can Add"
           }
         },
         "type": "object",
         "required": [
           "data",
-          "count"
+          "count",
+          "can_add"
         ],
         "title": "FoundItemPage"
       },
@@ -170280,6 +170285,13 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/FoundItemStep"
+            },
+            "type": "array",
+            "title": "Steps"
           }
         },
         "type": "object",
@@ -170298,7 +170310,8 @@
           "identity_checked",
           "disposal_note",
           "released_at",
-          "created_at"
+          "created_at",
+          "steps"
         ],
         "title": "FoundItemPublic"
       },
@@ -170311,6 +170324,17 @@
           "disposed"
         ],
         "title": "FoundItemState"
+      },
+      "FoundItemStep": {
+        "type": "string",
+        "enum": [
+          "edit",
+          "match",
+          "unmatch",
+          "hand_over",
+          "dispose"
+        ],
+        "title": "FoundItemStep"
       },
       "FoundItemUpdate": {
         "properties": {
@@ -203668,6 +203692,10 @@
           "retention_days": {
             "type": "integer",
             "title": "Retention Days"
+          },
+          "can_change": {
+            "type": "boolean",
+            "title": "Can Change"
           }
         },
         "type": "object",
@@ -203675,7 +203703,8 @@
           "open_kinds",
           "airports",
           "teams",
-          "retention_days"
+          "retention_days",
+          "can_change"
         ],
         "title": "RequestSettingsPublic"
       },
@@ -203825,7 +203854,8 @@
           "decline",
           "approve",
           "reject",
-          "reopen"
+          "reopen",
+          "match"
         ],
         "title": "RequestStep"
       },

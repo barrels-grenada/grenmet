@@ -8,4 +8,5 @@ import type { FoundItemPublic } from "./FoundItemPublic.js";
 export type FoundItemPage = {
   data: FoundItemPublic[];
   count: number;
+  can_add: boolean;
 };

@@ -44,6 +44,7 @@ from .schemas import (
     RequestAssignment,
     RequestHistoryEntry,
     RequestSettingsPublic,
+    RequestSettingsState,
     RequestSettingsUpdate,
     SenderRequestDetail,
     SenderRequestSummary,
@@ -52,6 +53,7 @@ from .transitions import is_closed, move_request
 
 READ_KEY = "requests.requests.read"
 ASSISTANCE_KEY = "requests.assistance.read"
+MANAGE_KEY = "requests.settings.manage"
 ANSWERED_FIRST = "Answered before the confirmation was sent"
 OVERTAKEN = "A later answer took its place"
 _APPROVAL_VALUES = frozenset(kind.value for kind in APPROVAL_KINDS)
@@ -62,16 +64,24 @@ _APPROVAL_VALUES = frozenset(kind.value for kind in APPROVAL_KINDS)
 
 async def get_settings(
     session: AsyncSession, organisation_id: str
-) -> RequestSettingsPublic:
+) -> RequestSettingsState:
     row = await session.get(RequestSettings, organisation_id)
     if row is None:
-        return RequestSettingsPublic(
+        return RequestSettingsState(
             open_kinds=[],
             airports=[],
             teams=[],
             retention_days=DEFAULT_RETENTION_DAYS,
         )
-    return RequestSettingsPublic.model_validate(row, from_attributes=True)
+    return RequestSettingsState.model_validate(row, from_attributes=True)
+
+
+async def settings_for(
+    session: AsyncSession, context: OrgContext
+) -> RequestSettingsPublic:
+    settings = await get_settings(session, context.organisation_id)
+    held = await grants.effective_keys(session, membership=context.membership)
+    return RequestSettingsPublic(**settings.model_dump(), can_change=MANAGE_KEY in held)
 
 
 async def update_settings(

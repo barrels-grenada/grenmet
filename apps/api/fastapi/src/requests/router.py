@@ -121,7 +121,7 @@ WRITE_ERRORS: dict[int | str, dict[str, Any]] = {**ITEM_ERRORS, **CONFLICT}
 async def read_request_settings(
     *, session: SessionDep, context: SettingsReader
 ) -> RequestSettingsPublic:
-    return await service.get_settings(session, context.organisation_id)
+    return await service.settings_for(session, context)
 
 
 @router.put(
@@ -137,7 +137,7 @@ async def save_request_settings(
 ) -> RequestSettingsPublic:
     await service.update_settings(session, context.organisation_id, body)
     await session.commit()
-    return await service.get_settings(session, context.organisation_id)
+    return await service.settings_for(session, context)
 
 
 # The inbox
@@ -436,16 +436,15 @@ async def list_found_items(
     category: PropertyCategory | None = None,
     found_from: date | None = None,
 ) -> FoundItemPage:
-    data, count = await found_items.list_items(
+    return await found_items.list_items(
         session,
-        context.organisation_id,
+        context,
         state=state,
         category=category,
         found_from=found_from,
         skip=page.skip,
         limit=page.size,
     )
-    return FoundItemPage(data=data, count=count)
 
 
 @router.post(
@@ -461,7 +460,7 @@ async def create_found_item(
 ) -> FoundItemPublic:
     item = await found_items.create(session, context, body)
     await session.commit()
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 @router.get(
@@ -476,7 +475,7 @@ async def read_found_item(
     *, session: SessionDep, context: ItemReader, item_id: ItemId
 ) -> FoundItemPublic:
     item = await found_items.find(session, context.organisation_id, item_id)
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 @router.patch(
@@ -496,7 +495,7 @@ async def update_found_item(
 ) -> FoundItemPublic:
     item = await found_items.update(session, context.organisation_id, item_id, body)
     await session.commit()
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 @router.post(
@@ -516,7 +515,7 @@ async def match_found_item(
 ) -> FoundItemPublic:
     item = await found_items.match(session, context, item_id, body.request_id)
     await session.commit()
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 @router.post(
@@ -532,7 +531,7 @@ async def unmatch_found_item(
 ) -> FoundItemPublic:
     item = await found_items.unmatch(session, context.organisation_id, item_id)
     await session.commit()
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 @router.post(
@@ -552,7 +551,7 @@ async def hand_over_found_item(
 ) -> FoundItemPublic:
     item = await found_items.hand_over(session, context, item_id, body.handed_over_to)
     await session.commit()
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 @router.post(
@@ -572,7 +571,7 @@ async def dispose_found_item(
 ) -> FoundItemPublic:
     item = await found_items.dispose(session, context, item_id, body.note)
     await session.commit()
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 # One person's data

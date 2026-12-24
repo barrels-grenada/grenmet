@@ -321,13 +321,16 @@ def _schedule(plan: Plan) -> dict[str, object]:
     }
 
 
-async def _check_plan(session: AsyncSession, plan: Plan) -> None:
+def _check_plan(plan: Plan) -> None:
     if plan.frequency == PlanFrequency.WEEKLY.value and not plan.weekdays:
         raise AppValidationError("A weekly plan needs weekdays")
     if plan.frequency == PlanFrequency.MONTHLY.value and plan.month_day is None:
         raise AppValidationError("A monthly plan needs month_day")
     if plan.close_minutes < plan.grace_minutes:
         raise AppValidationError("close_minutes cannot be less than grace_minutes")
+
+
+async def _check_assignee(session: AsyncSession, plan: Plan) -> None:
     if plan.assignee_user_id is None:
         return
     member = await session.scalar(
@@ -362,7 +365,8 @@ async def create_plan(
         active=True,
         created_at=now,
     )
-    await _check_plan(session, plan)
+    _check_plan(plan)
+    await _check_assignee(session, plan)
     session.add(plan)
     await session.flush()
     session.add(
@@ -388,12 +392,16 @@ async def update_plan(
     if plan is None:
         raise InspectionNotFoundError("Plan")
     before = (_schedule(plan), plan.active)
+    assignee = plan.assignee_user_id
     nullable = {"location", "assignee_user_id", "month_day"}
     for field, value in body.model_dump(exclude_unset=True).items():
         if value is None and field not in nullable:
             continue
         setattr(plan, field, value.value if isinstance(value, PlanFrequency) else value)
-    await _check_plan(session, plan)
+    _check_plan(plan)
+    # Whoever was named may have left since: that stops no other change, a pause least.
+    if plan.assignee_user_id != assignee:
+        await _check_assignee(session, plan)
     if (_schedule(plan), plan.active) != before:
         now = utc_now()
         period = await session.scalar(

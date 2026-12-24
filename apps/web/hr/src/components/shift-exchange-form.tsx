@@ -8,6 +8,7 @@ import type { FormEvent } from "react";
 import { useActionState, useId, useState } from "react";
 import { fileShiftExchangeAction } from "@/app/[orgSlug]/forms/shift-exchange/actions";
 import type { CoApproverChoice } from "@/lib/hr-co-approvers";
+import type { ShiftsByDay } from "@/lib/my-shifts";
 import type { ShiftExchangeState } from "@/lib/shift-exchange-state";
 import {
   checkShiftExchangeFields,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/shift-exchange-state";
 import type { SignatureChoice } from "./leave-request-form";
 import { SignatureField } from "./leave-request-form";
+import { RosteredShiftFields } from "./rostered-shift-fields";
 
 const FIELD_CLASS =
   "border-input bg-background block min-h-11 w-full rounded-md border px-3";
@@ -32,12 +34,15 @@ export function ShiftExchangeForm({
   colleagues,
   departmentName,
   orgSlug,
+  shifts,
   signature,
   signatureHref,
 }: {
   colleagues: CoApproverChoice[];
   departmentName: string;
   orgSlug: string;
+  /** The person's own published shifts; null when the roster cannot be read. */
+  shifts: ShiftsByDay | null;
   signature: SignatureChoice;
   /** The portal screen where a signature is saved; absent when not configured. */
   signatureHref?: string;
@@ -118,24 +123,16 @@ export function ShiftExchangeForm({
       </label>
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-1 text-sm font-medium">Your duty</legend>
-        <label className="grid gap-1" htmlFor={`${id}-source-date`}>
-          Day
-          <Input
-            id={`${id}-source-date`}
-            name="source_date"
-            required
-            type="date"
-          />
-        </label>
-        <label className="grid gap-1" htmlFor={`${id}-source-shift`}>
-          Shift code
-          <Input
-            id={`${id}-source-shift`}
-            maxLength={SHIFT_CODE_MAX_LENGTH}
-            name="source_shift_code"
-            required
-          />
-        </label>
+        <RosteredShiftFields
+          dayLabel="Day"
+          dayName="source_date"
+          id={`${id}-source`}
+          maxLength={SHIFT_CODE_MAX_LENGTH}
+          required
+          shiftLabel="Shift code"
+          shiftName="source_shift_code"
+          shifts={shifts}
+        />
       </fieldset>
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-1 text-sm font-medium">

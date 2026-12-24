@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { loadMyShifts } from "@/lib/hr-my-shifts";
 import { loadMySignature } from "@/lib/hr-my-signature";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import AbsenteeReportPage from "./page";
@@ -18,6 +19,9 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-me-employment", () => ({ loadMyEmployment: vi.fn() }));
 vi.mock("@/lib/hr-my-signature", () => ({ loadMySignature: vi.fn() }));
+vi.mock("@/lib/hr-my-shifts", () => ({
+  loadMyShifts: vi.fn(async () => ({ "2026-12-24": "M" })),
+}));
 vi.mock("./actions", () => ({ fileAbsenteeReportAction: vi.fn() }));
 
 const GAA = {
@@ -77,6 +81,20 @@ describe("absentee report (/<orgSlug>/forms/absentee)", () => {
     expect(
       screen.getByRole("link", { name: "Back to HR forms" })
     ).toHaveAttribute("href", "/gaa/forms");
+  });
+
+  it("starts on today in Grenada with the person's own rostered shift", async () => {
+    vi.setSystemTime(new Date("2026-12-25T02:00:00Z"));
+    vi.mocked(loadMyEmployment).mockResolvedValue(employment("dept-1"));
+    render(await AbsenteeReportPage(params("gaa")));
+    expect(loadMyShifts).toHaveBeenCalledWith("tok-1", "2026-12-24");
+    expect(screen.getByLabelText("Day of the absence")).toHaveValue(
+      "2026-12-24"
+    );
+    expect(
+      screen.getByLabelText("Shift you were due to work (optional)")
+    ).toHaveValue("M");
+    vi.useRealTimers();
   });
 
   it("refuses a slug outside the person's organisations without reading anything", async () => {

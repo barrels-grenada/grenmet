@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
@@ -19,6 +19,9 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-me-employment", () => ({ loadMyEmployment: vi.fn() }));
 vi.mock("@/lib/hr-my-signature", () => ({ loadMySignature: vi.fn() }));
+vi.mock("@/lib/hr-my-shifts", () => ({
+  loadMyShifts: vi.fn(async () => ({ "2026-12-24": "M" })),
+}));
 vi.mock("@/lib/hr-co-approvers", () => ({ loadCoApproverChoices: vi.fn() }));
 vi.mock("./actions", () => ({ fileShiftExchangeAction: vi.fn() }));
 
@@ -95,6 +98,19 @@ describe("shift exchange (/<orgSlug>/forms/shift-exchange)", () => {
     expect(
       screen.getByRole("link", { name: "Back to HR forms" })
     ).toHaveAttribute("href", "/gaa/forms");
+  });
+
+  it("fills the person's own shift for the day they choose, never the colleague's", async () => {
+    vi.mocked(loadMyEmployment).mockResolvedValue(employment("dept-1"));
+    render(await ShiftExchangePage(params("gaa")));
+    const [own, colleague] = screen.getAllByLabelText("Day");
+    const [ownShift, colleagueShift] = screen.getAllByLabelText("Shift code");
+    fireEvent.change(own as HTMLElement, { target: { value: "2026-12-24" } });
+    fireEvent.change(colleague as HTMLElement, {
+      target: { value: "2026-12-24" },
+    });
+    expect(ownShift).toHaveValue("M");
+    expect(colleagueShift).toHaveValue("");
   });
 
   it("refuses a slug outside the person's organisations without reading anything", async () => {

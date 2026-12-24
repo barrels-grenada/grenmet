@@ -7,7 +7,10 @@ import { OrganisationPage } from "@/components/organisation-page";
 import { env } from "@/env";
 import { portalHref } from "@/lib/advanced-links";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { loadMyShifts } from "@/lib/hr-my-shifts";
 import { loadMySignature } from "@/lib/hr-my-signature";
+import type { ShiftsByDay } from "@/lib/my-shifts";
+import { todayInGrenada } from "@/lib/roster-format";
 
 /** Where the person saves a signature until this app has its own screen. */
 const SIGNATURE_PORTAL_PATH = "/profile?tab=signature";
@@ -36,9 +39,11 @@ export default async function AbsenteeReportPage({ params }: Props) {
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
-  const [employment, signatureLoad] = await Promise.all([
+  const today = todayInGrenada();
+  const [employment, signatureLoad, shifts] = await Promise.all([
     loadMyEmployment(accessToken, organisation.id),
     loadMySignature(accessToken),
+    loadMyShifts(accessToken, today),
   ]);
 
   return (
@@ -55,7 +60,10 @@ export default async function AbsenteeReportPage({ params }: Props) {
           Back to HR forms
         </Link>
       </MyScreenHeader>
-      {renderBody(employment, signatureLoad, organisation.slug)}
+      {renderBody(employment, signatureLoad, organisation.slug, {
+        shifts,
+        today,
+      })}
     </OrganisationPage>
   );
 }
@@ -63,7 +71,8 @@ export default async function AbsenteeReportPage({ params }: Props) {
 function renderBody(
   employment: Awaited<ReturnType<typeof loadMyEmployment>>,
   signatureLoad: Awaited<ReturnType<typeof loadMySignature>>,
-  orgSlug: string
+  orgSlug: string,
+  duty: { shifts: ShiftsByDay | null; today: string }
 ) {
   if (!employment.ok) {
     if (employment.reason === "not-granted") {
@@ -100,8 +109,10 @@ function renderBody(
     <AbsenteeReportForm
       departmentName={employment.employment.department_name}
       orgSlug={orgSlug}
+      shifts={duty.shifts}
       signature={signatureChoice(signatureLoad)}
       signatureHref={portalHref(env.GAA_ADMIN_APP_URL, SIGNATURE_PORTAL_PATH)}
+      today={duty.today}
     />
   );
 }

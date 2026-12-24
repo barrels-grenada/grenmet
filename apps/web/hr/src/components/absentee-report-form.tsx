@@ -17,8 +17,10 @@ import {
   checkAbsenteeFields,
   SHIFT_CODE_MAX_LENGTH,
 } from "@/lib/absentee-report-state";
+import type { ShiftsByDay } from "@/lib/my-shifts";
 import type { SignatureChoice } from "./leave-request-form";
 import { SignatureField } from "./leave-request-form";
+import { RosteredShiftFields } from "./rostered-shift-fields";
 
 const FIELD_CLASS =
   "border-input bg-background block min-h-11 w-full rounded-md border px-3";
@@ -32,14 +34,20 @@ const FIELD_CLASS =
 export function AbsenteeReportForm({
   departmentName,
   orgSlug,
+  shifts,
   signature,
   signatureHref,
+  today,
 }: {
   departmentName: string;
   orgSlug: string;
+  /** The person's own published shifts; null when the roster cannot be read. */
+  shifts: ShiftsByDay | null;
   signature: SignatureChoice;
   /** The portal screen where a signature is saved; absent when not configured. */
   signatureHref?: string;
+  /** Today in Grenada: the day the form starts on. */
+  today: string;
 }) {
   const id = useId();
   const [state, action, pending] = useActionState<
@@ -91,10 +99,16 @@ export function AbsenteeReportForm({
         <p className="text-sm font-medium">Department</p>
         <p>{departmentName}</p>
       </div>
-      <label className="grid gap-1" htmlFor={`${id}-date`}>
-        Day of the absence
-        <Input id={`${id}-date`} name="report_date" required type="date" />
-      </label>
+      <RosteredShiftFields
+        dayLabel="Day of the absence"
+        dayName="report_date"
+        id={id}
+        initialDay={today}
+        maxLength={SHIFT_CODE_MAX_LENGTH}
+        shiftLabel="Shift you were due to work (optional)"
+        shiftName="expected_shift_code"
+        shifts={shifts}
+      />
       <label className="grid gap-1" htmlFor={`${id}-reason`}>
         Reason
         <select
@@ -122,14 +136,6 @@ export function AbsenteeReportForm({
           <Input id={`${id}-end`} name="end_time" type="time" />
         </label>
       </div>
-      <label className="grid gap-1" htmlFor={`${id}-shift`}>
-        Shift you were due to work (optional)
-        <Input
-          id={`${id}-shift`}
-          maxLength={SHIFT_CODE_MAX_LENGTH}
-          name="expected_shift_code"
-        />
-      </label>
       <label className="grid gap-1" htmlFor={`${id}-notes`}>
         Notes
         <textarea

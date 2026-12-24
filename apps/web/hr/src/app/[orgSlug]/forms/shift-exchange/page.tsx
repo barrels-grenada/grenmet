@@ -8,7 +8,10 @@ import { env } from "@/env";
 import { portalHref } from "@/lib/advanced-links";
 import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { loadMyShifts } from "@/lib/hr-my-shifts";
 import { loadMySignature } from "@/lib/hr-my-signature";
+import type { ShiftsByDay } from "@/lib/my-shifts";
+import { todayInGrenada } from "@/lib/roster-format";
 import type { HrSession } from "@/lib/session";
 import { requireSession } from "@/lib/session";
 
@@ -39,10 +42,11 @@ export default async function ShiftExchangePage({ params }: Props) {
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
-  const [session, employment, signatureLoad] = await Promise.all([
+  const [session, employment, signatureLoad, shifts] = await Promise.all([
     requireSession(`/${orgSlug}/forms/shift-exchange`),
     loadMyEmployment(accessToken, organisation.id),
     loadMySignature(accessToken),
+    loadMyShifts(accessToken, todayInGrenada()),
   ]);
 
   return (
@@ -59,7 +63,15 @@ export default async function ShiftExchangePage({ params }: Props) {
           Back to HR forms
         </Link>
       </MyScreenHeader>
-      {await renderBody(employment, signatureLoad, organisation.slug, session)}
+      {
+        await renderBody(
+          employment,
+          signatureLoad,
+          organisation.slug,
+          session,
+          shifts
+        )
+      }
     </OrganisationPage>
   );
 }
@@ -68,7 +80,8 @@ async function renderBody(
   employment: Awaited<ReturnType<typeof loadMyEmployment>>,
   signatureLoad: Awaited<ReturnType<typeof loadMySignature>>,
   orgSlug: string,
-  session: HrSession
+  session: HrSession,
+  shifts: ShiftsByDay | null
 ) {
   if (!employment.ok) {
     if (employment.reason === "not-granted") {
@@ -124,6 +137,7 @@ async function renderBody(
       colleagues={colleagues.choices}
       departmentName={employment.employment.department_name}
       orgSlug={orgSlug}
+      shifts={shifts}
       signature={signatureChoice(signatureLoad)}
       signatureHref={portalHref(env.GAA_ADMIN_APP_URL, SIGNATURE_PORTAL_PATH)}
     />

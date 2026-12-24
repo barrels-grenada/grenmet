@@ -64,7 +64,8 @@ function must(cwd, args) {
   return r.out;
 }
 
-function resolve(cwd, name, fetch) {
+/** A pull request number or a ref, as a label and a commit. */
+export function resolve(cwd, name, fetch) {
   const number = PULL_NUMBER.exec(name)?.groups.number;
   if (!number)
     return {

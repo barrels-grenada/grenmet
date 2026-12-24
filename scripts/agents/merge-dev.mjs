@@ -69,18 +69,25 @@ export function defaultRunner(cmd, args, { cwd }) {
   return r.status ?? 1;
 }
 
+// The step id and the parents of one migration file, or null for another file.
+export function readStep(text) {
+  const rev = REVISION.exec(text)?.[1];
+  if (!rev) return null;
+  const down = [...(DOWN.exec(text)?.[1] ?? "None").matchAll(QUOTED)].map(
+    (m) => m[1]
+  );
+  return { down, rev };
+}
+
 // Alembic heads per versions directory from [{file, text}] (no database).
 export function headsFromFiles(files) {
   const dirs = new Map();
   for (const { file, text } of files) {
     const dir = file.slice(0, file.lastIndexOf("/"));
-    const rev = REVISION.exec(text)?.[1];
-    if (!rev) continue;
-    const down = [...(DOWN.exec(text)?.[1] ?? "None").matchAll(QUOTED)].map(
-      (m) => m[1]
-    );
+    const step = readStep(text);
+    if (!step) continue;
     if (!dirs.has(dir)) dirs.set(dir, []);
-    dirs.get(dir).push({ down, file, rev });
+    dirs.get(dir).push({ ...step, file });
   }
   const result = [];
   for (const [dir, entries] of dirs) {

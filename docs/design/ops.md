@@ -118,6 +118,9 @@ without them.
 - `request` (`once={randomUUID()}`): one id for each shown form that makes a record, sent
   as `Idempotency-Key`, so a second send makes no second record.
 
+A safety step that locks other forms (`submit`, `waive`, `close`) sets `afterOthers`, so
+it waits for text that is not saved yet.
+
 10. **Safety (`/<org>/safety`, `/new`, `/<programme>/<id>`):** the screens of the
    `cases` module, for safety staff on a laptop and for reporters and action
    owners on a phone. In the menu, on Now and on an incident only for a person

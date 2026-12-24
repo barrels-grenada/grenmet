@@ -978,6 +978,7 @@ export { opslogCreateLog } from "./clients/opslogCreateLog.js";
 export { opslogCreateProject } from "./clients/opslogCreateProject.js";
 export { opslogCreateProjectNote } from "./clients/opslogCreateProjectNote.js";
 export { opslogDropAction } from "./clients/opslogDropAction.js";
+export { opslogGetCategoryFollow } from "./clients/opslogGetCategoryFollow.js";
 export { opslogGetDailyReport } from "./clients/opslogGetDailyReport.js";
 export { opslogGetDailyReportDraft } from "./clients/opslogGetDailyReportDraft.js";
 export { opslogGetDailyReportPdf } from "./clients/opslogGetDailyReportPdf.js";
@@ -993,6 +994,7 @@ export { opslogListHandovers } from "./clients/opslogListHandovers.js";
 export { opslogListLogs } from "./clients/opslogListLogs.js";
 export { opslogListPeople } from "./clients/opslogListPeople.js";
 export { opslogListProjects } from "./clients/opslogListProjects.js";
+export { opslogSetCategoryFollow } from "./clients/opslogSetCategoryFollow.js";
 export { opslogSetEntryFollowUp } from "./clients/opslogSetEntryFollowUp.js";
 export { opslogSetSummarySubscription } from "./clients/opslogSetSummarySubscription.js";
 export { opslogStartAction } from "./clients/opslogStartAction.js";
@@ -6628,6 +6630,12 @@ export {
   opslogDropActionMutationOptions,
   useOpslogDropAction,
 } from "./hooks/useOpslogDropAction.js";
+export type { OpslogGetCategoryFollowQueryKey } from "./hooks/useOpslogGetCategoryFollow.js";
+export {
+  opslogGetCategoryFollowQueryKey,
+  opslogGetCategoryFollowQueryOptions,
+  useOpslogGetCategoryFollow,
+} from "./hooks/useOpslogGetCategoryFollow.js";
 export type { OpslogGetDailyReportQueryKey } from "./hooks/useOpslogGetDailyReport.js";
 export {
   opslogGetDailyReportQueryKey,
@@ -6718,6 +6726,11 @@ export {
   opslogListProjectsQueryOptions,
   useOpslogListProjects,
 } from "./hooks/useOpslogListProjects.js";
+export {
+  opslogSetCategoryFollowMutationKey,
+  opslogSetCategoryFollowMutationOptions,
+  useOpslogSetCategoryFollow,
+} from "./hooks/useOpslogSetCategoryFollow.js";
 export {
   opslogSetEntryFollowUpMutationKey,
   opslogSetEntryFollowUpMutationOptions,
@@ -10274,6 +10287,7 @@ export type { OpsLogActionUpdate } from "./models/OpsLogActionUpdate.js";
 export type { OpsLogAttachmentCreate } from "./models/OpsLogAttachmentCreate.js";
 export type { OpsLogAttachmentPublic } from "./models/OpsLogAttachmentPublic.js";
 export type { OpsLogCategoryCreate } from "./models/OpsLogCategoryCreate.js";
+export type { OpsLogCategoryFollow } from "./models/OpsLogCategoryFollow.js";
 export type { OpsLogCategoryList } from "./models/OpsLogCategoryList.js";
 export type { OpsLogCategoryPublic } from "./models/OpsLogCategoryPublic.js";
 export type { OpsLogCategoryUpdate } from "./models/OpsLogCategoryUpdate.js";
@@ -24797,6 +24811,7 @@ export { opsLogActionUpdateSchema } from "./zod/opsLogActionUpdateSchema.js";
 export { opsLogAttachmentCreateSchema } from "./zod/opsLogAttachmentCreateSchema.js";
 export { opsLogAttachmentPublicSchema } from "./zod/opsLogAttachmentPublicSchema.js";
 export { opsLogCategoryCreateSchema } from "./zod/opsLogCategoryCreateSchema.js";
+export { opsLogCategoryFollowSchema } from "./zod/opsLogCategoryFollowSchema.js";
 export { opsLogCategoryListSchema } from "./zod/opsLogCategoryListSchema.js";
 export { opsLogCategoryPublicSchema } from "./zod/opsLogCategoryPublicSchema.js";
 export { opsLogCategoryUpdateSchema } from "./zod/opsLogCategoryUpdateSchema.js";
@@ -25031,6 +25046,20 @@ export {
   opslogDropActionStatus422Schema,
 } from "./zod/opslogDropActionSchema.js";
 export {
+  opslogGetCategoryFollowErrorSchema,
+  opslogGetCategoryFollowHeadersSchema,
+  opslogGetCategoryFollowHeaderXBarrelsOrganisationSchema,
+  opslogGetCategoryFollowPathCategoryIdSchema,
+  opslogGetCategoryFollowPathSchema,
+  opslogGetCategoryFollowResponseSchema,
+  opslogGetCategoryFollowStatus200Schema,
+  opslogGetCategoryFollowStatus400Schema,
+  opslogGetCategoryFollowStatus401Schema,
+  opslogGetCategoryFollowStatus403Schema,
+  opslogGetCategoryFollowStatus404Schema,
+  opslogGetCategoryFollowStatus422Schema,
+} from "./zod/opslogGetCategoryFollowSchema.js";
+export {
   opslogGetDailyReportDraftErrorSchema,
   opslogGetDailyReportDraftHeadersSchema,
   opslogGetDailyReportDraftHeaderXBarrelsOrganisationSchema,
@@ -25261,6 +25290,22 @@ export {
   opslogListProjectsStatus404Schema,
   opslogListProjectsStatus422Schema,
 } from "./zod/opslogListProjectsSchema.js";
+export {
+  opslogSetCategoryFollowBodySchema,
+  opslogSetCategoryFollowErrorSchema,
+  opslogSetCategoryFollowHeadersSchema,
+  opslogSetCategoryFollowHeaderXBarrelsOrganisationSchema,
+  opslogSetCategoryFollowPathCategoryIdSchema,
+  opslogSetCategoryFollowPathSchema,
+  opslogSetCategoryFollowResponseSchema,
+  opslogSetCategoryFollowStatus200Schema,
+  opslogSetCategoryFollowStatus400Schema,
+  opslogSetCategoryFollowStatus401Schema,
+  opslogSetCategoryFollowStatus403Schema,
+  opslogSetCategoryFollowStatus404Schema,
+  opslogSetCategoryFollowStatus409Schema,
+  opslogSetCategoryFollowStatus422Schema,
+} from "./zod/opslogSetCategoryFollowSchema.js";
 export {
   opslogSetEntryFollowUpBodySchema,
   opslogSetEntryFollowUpErrorSchema,

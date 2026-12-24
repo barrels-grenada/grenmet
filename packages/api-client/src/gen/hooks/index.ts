@@ -5217,6 +5217,12 @@ export {
   opslogDropActionMutationOptions,
   useOpslogDropAction,
 } from "./useOpslogDropAction.js";
+export type { OpslogGetCategoryFollowQueryKey } from "./useOpslogGetCategoryFollow.js";
+export {
+  opslogGetCategoryFollowQueryKey,
+  opslogGetCategoryFollowQueryOptions,
+  useOpslogGetCategoryFollow,
+} from "./useOpslogGetCategoryFollow.js";
 export type { OpslogGetDailyReportQueryKey } from "./useOpslogGetDailyReport.js";
 export {
   opslogGetDailyReportQueryKey,
@@ -5307,6 +5313,11 @@ export {
   opslogListProjectsQueryOptions,
   useOpslogListProjects,
 } from "./useOpslogListProjects.js";
+export {
+  opslogSetCategoryFollowMutationKey,
+  opslogSetCategoryFollowMutationOptions,
+  useOpslogSetCategoryFollow,
+} from "./useOpslogSetCategoryFollow.js";
 export {
   opslogSetEntryFollowUpMutationKey,
   opslogSetEntryFollowUpMutationOptions,

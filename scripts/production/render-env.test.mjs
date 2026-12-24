@@ -454,6 +454,10 @@ test("staging and production pass integrations to the intended services", () => 
         `https://hr.${baseDomain}`
       );
       assert.equal(
+        model.services.worker.environment.OPS_APP_URL,
+        `https://ops.${baseDomain}`
+      );
+      assert.equal(
         api.BARRELS_ADMIN_SSO_CLIENT_SECRET,
         model.services["web-admin"].environment.BARRELS_ADMIN_SSO_CLIENT_SECRET
       );

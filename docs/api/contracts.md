@@ -4438,6 +4438,21 @@ close it. Nothing of this product was released before these rules.
   (`opslog.daily_summary`), how many entries were written in the last 24 hours, the
   busiest categories and the latest lines. Private entries are never included; a log
   with no new entries sends nothing.
+- `GET|PUT /opslog/org/categories/{category_id}/follow` reads or sets your own
+  choice (`{"following": true}` or `{"following": false}`). Both need
+  `opslog.entries.read`. Missing categories and those in another organisation
+  return 404. Repeating a choice changes nothing. Following a category covers
+  its subcategories. After a new entry commits, `opslog.category_entry` checks
+  the read key again and uses each follower's bell and email choices. Only
+  followers are told, not the roles added in the notification settings. Repeats
+  share one unread notification per person and entry category; with the bell
+  off and mail on, a follower gets one mail for each entry. A follow stays when
+  somebody leaves the organisation or loses the read key, and counts again when
+  they return with the key; account deletion removes it. Private entries
+  tell nobody. Authors get no notice of their own entries. Moving an entry or
+  making a private entry visible sends nothing.
+  `GET /opslog/org/logs/{log_id}/categories` also returns `following`: the ids of
+  the listed categories that you follow directly.
 
 ## Case engine, safety programme (ADR-0069, issue #1877)
 

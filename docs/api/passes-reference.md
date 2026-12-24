@@ -60,6 +60,7 @@ organisation.
 | approved | issued, or refused while there is no card |
 | issued | returned, lost, revoked, replaced, expired |
 | replaced | returned, when the old card is handed in |
+| expired | returned, when the card is handed in; it can still be renewed |
 
 All other states are final. A return for correction, refusal, loss or
 revocation requires a nonblank `reason`. Nobody decides on
@@ -93,7 +94,8 @@ the applicant; the desk gets null. The applicant never sees who issued the card.
   begun and an unknown number. Foreign and unknown numbers give the same answer. The
   check applies midnight in Grenada itself.
 - A pass counts as not valid (`left`) as soon as the holder is no longer an active
-  member. `to_collect: true` in the search lists those cards until they are returned.
+  member. `to_collect: true` in the search lists those cards until they are returned,
+  also when their last day has passed.
   Membership is read live: somebody who joins again before that has a valid pass again.
 - Search accepts `status`, `q` (literal name, company or number),
   `expiring_days`, `to_collect` and `waiting`. Waiting selects other applicants' submissions

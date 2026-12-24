@@ -253,6 +253,18 @@ async def test_somebody_else_confirms_and_reopening_clears_the_ticks(
         for change in entry.changes
     )
 
+    # A phone without signal sends the tick it made before the order was closed.
+    assert (row["opening"], opened["opening"]) == (1, 2)
+    path = f"{url}/checks/{check['id']}"
+    officer = w.headers(w.officer)
+    late = await tick(async_client, path, headers=officer, opening=1)
+    assert late.status_code == 409
+    now = await _ok(await tick(async_client, path, headers=officer, opening=2))
+    assert now["checks"][0]["done_by"] == str(w.officer.id)
+    # Setting what is set already changes nothing, whichever opening it names.
+    again = await _ok(await tick(async_client, path, headers=officer, opening=1))
+    assert again["checks"] == now["checks"]
+
 
 async def test_done_work_goes_back_with_the_close_key_and_a_reason(
     async_client: httpx.AsyncClient, db_async: AsyncSession

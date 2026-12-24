@@ -58,6 +58,10 @@ it over at the desk or answering or withdrawing an offer. Send null for a loss
 from storage. A different loan returns 409. A holder can also include the loan
 ID when making an offer.
 
+A return also sends the `custody_id` the key showed: the movement that gave it to
+its present holder. When the key passed to somebody else within the same loan the
+return answers 409.
+
 - `GET /keys` filters by `status`, `vehicle_id`, `overdue`, `left` and a literal
   number search in `q`. `left=true` includes outstanding keys of former members,
   including deleted accounts. Account holders are identified by user ID alone.

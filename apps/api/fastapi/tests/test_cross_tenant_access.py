@@ -1627,7 +1627,11 @@ async def fleet_out(w: World) -> Params:
         f"/fleet/org/keys/{params['key_id']}/sign-out",
         fleet_phone(holder_user_id=str(w.a.owner.id)),
     )
-    return params | {"loan_id": entry["loan_id"]}
+    return params | {"loan_id": entry["loan_id"], "custody_id": entry["id"]}
+
+
+def fleet_take_back(params: Params) -> dict[str, Any]:
+    return fleet_phone(loan_id=params["loan_id"], custody_id=params["custody_id"])
 
 
 async def fleet_offer(w: World, *, incoming: bool = True) -> Params:
@@ -2640,7 +2644,7 @@ CASES: list[Case] = [
     Case("POST", "/fleet/org/keys/{key_id}/accept", fleet_offer, fleet_answer),
     Case("POST", "/fleet/org/keys/{key_id}/decline", fleet_offer, fleet_answer),
     Case("POST", "/fleet/org/keys/{key_id}/withdraw", fleet_outgoing, fleet_answer),
-    Case("POST", "/fleet/org/keys/{key_id}/take-back", fleet_out, fleet_loan),
+    Case("POST", "/fleet/org/keys/{key_id}/take-back", fleet_out, fleet_take_back),
     Case(
         "POST",
         "/fleet/org/keys/{key_id}/lost",

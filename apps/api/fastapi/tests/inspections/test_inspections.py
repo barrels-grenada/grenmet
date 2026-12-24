@@ -182,10 +182,12 @@ class Org:
     async def photo(self) -> str:
         return str(await upload(self.db, self.id, self.inspector))
 
-    async def failed_finding(self) -> str:
+    async def failed_finding(self, **where: Any) -> str:
         inspection = await self.start(await self.template())
         photos = [await self.photo()]
-        await self.answer(inspection, "surface", result="fail", photo_ids=photos)
+        await self.answer(
+            inspection, "surface", result="fail", photo_ids=photos, **where
+        )
         await self.answer(inspection, "depth", number=1)
         done = await self.finish(inspection)
         return str(done["findings"][0]["id"])
@@ -1371,7 +1373,10 @@ async def test_solving_publishes_and_the_order_carries_the_photos(
         return uuid.uuid4()
 
     monkeypatch.setattr(integration_events, "publish", publish)
-    finding, path = await _asked(org)
+    where = {"location": "Gate 4", "latitude": 12.0, "longitude": -61.7}
+    finding = await org.failed_finding(**where)
+    path = f"/findings/{finding}"
+    await org.call("POST", f"{path}/work-order")
     sent = await org.db.scalar(
         select(outbox.Outbox.payload).where(
             outbox.Outbox.topic == "workorders.open",
@@ -1380,6 +1385,11 @@ async def test_solving_publishes_and_the_order_carries_the_photos(
     )
     assert sent is not None
     assert len(sent["photo_ids"]) == 1
+    assert (sent["place"], sent["latitude"], sent["longitude"]) == (
+        "Gate 4",
+        12.0,
+        -61.7,
+    )
     await _hear(org, finding, "done", 1)
     await org.call("POST", f"{path}/solve", {"note": "Checked"})
     (event,) = published
@@ -1692,18 +1702,33 @@ async def test_a_round_begun_before_the_plan_changed_is_taken(
     assert told["plan_id"] == plan["id"]
 
 
-async def test_open_findings_follow_the_rule_of_the_subject(org: Org) -> None:
+@pytest.mark.parametrize(
+    ("before", "now", "found"),
+    [
+        ({"kind": "asset", "reference": "S-104"}, {"reference": "S-104"}, 1),
+        ({"kind": "asset", "reference": "S-104"}, {"reference": "S-105"}, 0),
+        ({"kind": "asset", "reference": "S-104"}, {"kind": "person_work"}, 0),
+        ({"kind": "vehicle"}, {}, 0),
+        ({"kind": "vehicle", "name": "Mower"}, {}, 0),
+        ({"kind": "place"}, {}, 1),
+        ({"kind": "place"}, None, 0),
+        (None, None, 1),
+    ],
+)
+async def test_an_earlier_fault_is_of_the_same_subject(
+    org: Org, before: dict[str, str] | None, now: dict[str, str] | None, found: int
+) -> None:
+    """``now`` changes ``before``. The same words for another kind of thing, or no
+    reference at all, are about something else."""
     template = await org.template()
-    asset = {"kind": "asset", "reference": "S-104", "name": "Mower"}
-    first = await org.start(template, subject=asset)
+    first = await org.start(template, subject=before)
     await org.answer(first, "surface", result="fail", photo_ids=[await org.photo()])
     await org.answer(first, "depth", number=1)
-    await org.finish(first)
-    subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
-    path = f"/inspections/{await org.start(template, subject=subject)}"
-    assert (await org.call("GET", path, by=org.viewer))["open_findings"] == []
-    for reader in (org.inspector, org.owner):
-        assert len((await org.call("GET", path, by=reader))["open_findings"]) == 1
+    known = (await org.finish(first))["findings"][0]["id"]
+    subject = None if now is None else {**(before or {}), **now}
+    second = await org.start(template, subject=subject)
+    shown = (await org.call("GET", f"/inspections/{second}"))["open_findings"]
+    assert [f["finding_id"] for f in shown] == [known][:found]
 
 
 async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
@@ -1774,8 +1799,14 @@ async def test_a_work_order_for_a_persons_work_says_what_the_checklist_says(
     subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
     inspection = await org.start(await org.template(), subject=subject)
     photos = [await org.photo()]
+    where: dict[str, Any] = {"location": "Room 4", "latitude": 12.0, "longitude": -61.7}
     await org.answer(
-        inspection, "surface", result="fail", note="J. Example", photo_ids=photos
+        inspection,
+        "surface",
+        result="fail",
+        note="J. Example",
+        photo_ids=photos,
+        **where,
     )
     await org.answer(inspection, "depth", number=1)
     (finding,) = (await org.finish(inspection))["findings"]
@@ -1791,6 +1822,7 @@ async def test_a_work_order_for_a_persons_work_says_what_the_checklist_says(
     assert sent is not None
     assert sent["title"] == "Surface damaged"
     assert sent["photo_ids"] == []
+    assert [sent[name] for name in ("place", "latitude", "longitude")] == [None] * 3
     assert "J. Example" not in json.dumps(sent)
 
 

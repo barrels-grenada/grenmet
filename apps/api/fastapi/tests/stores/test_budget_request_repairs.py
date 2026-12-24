@@ -38,6 +38,7 @@ from tests.stores.budget_support import (
     ask,
     asked,
     auth,
+    change,
     director,
     general_manager,
     manager,
@@ -162,10 +163,11 @@ async def test_a_draft_from_the_old_department_cannot_be_changed_or_sent(
     )
     await db_async.commit()
 
-    changed = await async_client.patch(
-        f"{API}/budget-requests/{draft['id']}",
-        headers=auth(user),
-        json={
+    changed = await change(
+        async_client,
+        user,
+        draft["id"],
+        {
             "budget_year": 2027,
             "item": "Chairs",
             "basis": "budgeted",
@@ -478,7 +480,6 @@ async def test_an_old_submit_does_not_start_the_next_round(
     asker, boss = await requester(db_async), await manager(db_async)
     draft = await asked(async_client, asker)
     first = seen_draft(draft)
-    path = f"{API}/budget-requests/{draft['id']}"
     sent = await act(async_client, asker, draft["id"], "submit", **first)
     assert sent.status_code == 200, sent.text
     back = await act(async_client, boss, draft["id"], "return", note="Which room?")
@@ -489,8 +490,8 @@ async def test_an_old_submit_does_not_start_the_next_round(
     assert (now["status"], now["round"]) == ("draft", 2)
     # A change after the page was read: what is sent is not what was seen.
     before_change = seen_draft(now)
-    changed = await async_client.patch(
-        path, headers=auth(asker), json={**BODY, "requested_amount_minor": 1_00}
+    changed = await change(
+        async_client, asker, draft["id"], {**BODY, "requested_amount_minor": 1_00}
     )
     assert changed.json()["revision"] > now["revision"]
     stale = await act(async_client, asker, draft["id"], "submit", **before_change)
@@ -499,6 +500,34 @@ async def test_an_old_submit_does_not_start_the_next_round(
         async_client, asker, draft["id"], "submit", **seen_draft(changed.json())
     )
     assert right.status_code == 200, right.text
+
+
+async def test_an_old_change_or_cancel_does_not_touch_the_newer_draft(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    asker, boss = await requester(db_async), await manager(db_async)
+    draft = await asked(async_client, asker)
+    old = seen_draft(draft)
+    first = {**BODY, **old, "item": "Chairs"}
+    newer = await change(async_client, asker, draft["id"], first)
+    assert newer.status_code == 200, newer.text
+
+    # The same change sent again, and a cancel of what is no longer there.
+    assert (await change(async_client, asker, draft["id"], first)).status_code == 409
+    stale = await act(async_client, asker, draft["id"], "cancel", **old)
+    assert stale.status_code == 409
+
+    # A cancel from before the request came back does not end the next round.
+    sent = await act(async_client, asker, draft["id"], "submit")
+    waiting = seen_draft(sent.json())
+    back = await act(async_client, boss, draft["id"], "return", note="Which room?")
+    assert back.status_code == 200, back.text
+    stale = await act(async_client, asker, draft["id"], "cancel", **waiting)
+    assert stale.status_code == 409
+    now = (await read(async_client, asker, draft["id"])).json()
+    assert (now["status"], now["round"], now["item"]) == ("draft", 2, "Chairs")
+    right = await act(async_client, asker, draft["id"], "cancel", **seen_draft(now))
+    assert right.json()["status"] == "cancelled"
 
 
 async def test_a_request_changed_after_a_signature_is_signed_again(
@@ -516,10 +545,8 @@ async def test_a_request_changed_after_a_signature_is_signed_again(
 
     # The body names no currency: the draft keeps its own and still counts as changed.
     body = {key: value for key, value in BODY.items() if key != "currency"}
-    changed = await async_client.patch(
-        f"{API}/budget-requests/{request_id}",
-        headers=auth(asker),
-        json={**body, "requested_amount_minor": 1_00},
+    changed = await change(
+        async_client, asker, request_id, {**body, "requested_amount_minor": 1_00}
     )
     assert changed.status_code == 200, changed.text
     assert changed.json()["currency"] == "USD"

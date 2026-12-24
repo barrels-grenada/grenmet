@@ -327,6 +327,14 @@ export default async function InspectionsPage({
             <header>
               <h1 className="text-2xl font-semibold">Inspections</h1>
               <p>{longDay(today.day)}</p>
+              {may.findings ? (
+                <a
+                  className={`${LINK} mt-3`}
+                  href={`${base}/inspections/findings`}
+                >
+                  Open findings
+                </a>
+              ) : null}
             </header>
             {rounds.length === 0 ? <p>Nothing is planned for today.</p> : null}
             {PARTS.map(({ states, title }) => {

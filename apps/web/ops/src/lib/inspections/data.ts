@@ -44,6 +44,7 @@ async function keysOf(token: string, orgId: string) {
       "inspections.templates.write",
       "inspections.templates.publish"
     ),
+    findings: can.includes("inspections.findings.read"),
     finish: can.includes("inspections.inspections.finish"),
     plans: can.includes("inspections.plans.write"),
     write: can.includes("inspections.inspections.write"),

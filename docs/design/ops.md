@@ -197,6 +197,13 @@ it waits for text that is not saved yet.
      late or missed. A plan is for whoever is on duty, or for one person from FastAPI's
      list of members who may do a round. FastAPI takes no key for a new checklist or plan, so a second
      send is known by its name.
+   - *Open findings (`/<org>/inspections/findings`):* every finding that is not solved
+     or accepted, the worst first and then the oldest, 50 at a time: what, where, how
+     serious, who has it, how many days it is open and the day to solve it by. The place
+     filter is a plain form, so the address can be kept; its choices are the places that
+     have an open finding. FastAPI leaves out what the person may not read, and names who
+     has the work order only to somebody who may read work orders. The page changes
+     nothing. The link on Inspections shows for a person who may read findings.
 
 12. **Work orders (`/<org>/work`, `.../<id>`):** in the menu only for a person who may
    read them. The list opens with "Yours" and "Nobody has these yet", late ones first;

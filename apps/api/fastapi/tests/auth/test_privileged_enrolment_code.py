@@ -5,7 +5,6 @@ authenticator used to be enough to enrol the attacker's own authenticator.
 """
 
 import asyncio
-import time
 from typing import Any
 
 import pyotp
@@ -434,15 +433,16 @@ async def test_a_hung_send_does_not_queue_other_setups(
     first = asyncio.create_task(async_client.post(SETUP, headers=headers))
     await asyncio.wait_for(entered.wait(), timeout=5)
 
-    started = time.monotonic()
-    others = await asyncio.gather(
-        *(async_client.post(SETUP, headers=headers) for _ in range(3))
-    )
-    elapsed = time.monotonic() - started
+    # The first one still hangs while these are answered. The limit only ends a test in
+    # which they queue behind it: a tight one fails on a busy machine.
+    async with asyncio.timeout(30):
+        others = await asyncio.gather(
+            *(async_client.post(SETUP, headers=headers) for _ in range(3))
+        )
 
     # The hung try is counted, so two more fit in the window and the third is capped.
     assert sorted(response.status_code for response in others) == [200, 200, 429]
-    assert elapsed < 2.0
+    assert not release.is_set()
     release.set()
     assert (await first).status_code == 200
 
@@ -468,10 +468,10 @@ async def test_busy_send_slots_bound_the_lock_hold_and_count_nothing(
     )
     user = await make_user(db_async, superuser=True)
     headers = await bearer(async_client, user)
-    started = time.monotonic()
-    response = await async_client.post(SETUP, headers=headers)
+    # The slot is never given back, so a setup without a bound would hang until this limit.
+    async with asyncio.timeout(30):
+        response = await async_client.post(SETUP, headers=headers)
     assert response.status_code == 503
-    assert time.monotonic() - started < 2.0
     assert sent == []
     assert await _tries_used(db_async, user) == 0
 

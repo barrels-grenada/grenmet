@@ -74,6 +74,7 @@ export { authDeleteRoleAssignment } from "./clients/authDeleteRoleAssignment.js"
 export { authDeleteUser } from "./clients/authDeleteUser.js";
 export { authDeleteUserMe } from "./clients/authDeleteUserMe.js";
 export { authDescribeStepUp } from "./clients/authDescribeStepUp.js";
+export { authDownloadMyData } from "./clients/authDownloadMyData.js";
 export { authEmailConfirm } from "./clients/authEmailConfirm.js";
 export { authEmailRequest } from "./clients/authEmailRequest.js";
 export { authExchangeSessionForAccessToken } from "./clients/authExchangeSessionForAccessToken.js";
@@ -981,6 +982,7 @@ export { opslogCreateLog } from "./clients/opslogCreateLog.js";
 export { opslogCreateProject } from "./clients/opslogCreateProject.js";
 export { opslogCreateProjectNote } from "./clients/opslogCreateProjectNote.js";
 export { opslogDropAction } from "./clients/opslogDropAction.js";
+export { opslogGetCategoryFollow } from "./clients/opslogGetCategoryFollow.js";
 export { opslogGetDailyReport } from "./clients/opslogGetDailyReport.js";
 export { opslogGetDailyReportDraft } from "./clients/opslogGetDailyReportDraft.js";
 export { opslogGetDailyReportPdf } from "./clients/opslogGetDailyReportPdf.js";
@@ -996,6 +998,7 @@ export { opslogListHandovers } from "./clients/opslogListHandovers.js";
 export { opslogListLogs } from "./clients/opslogListLogs.js";
 export { opslogListPeople } from "./clients/opslogListPeople.js";
 export { opslogListProjects } from "./clients/opslogListProjects.js";
+export { opslogSetCategoryFollow } from "./clients/opslogSetCategoryFollow.js";
 export { opslogSetEntryFollowUp } from "./clients/opslogSetEntryFollowUp.js";
 export { opslogSetSummarySubscription } from "./clients/opslogSetSummarySubscription.js";
 export { opslogStartAction } from "./clients/opslogStartAction.js";
@@ -1745,6 +1748,11 @@ export {
   authDescribeStepUpMutationOptions,
   useAuthDescribeStepUp,
 } from "./hooks/useAuthDescribeStepUp.js";
+export {
+  authDownloadMyDataMutationKey,
+  authDownloadMyDataMutationOptions,
+  useAuthDownloadMyData,
+} from "./hooks/useAuthDownloadMyData.js";
 export {
   authEmailConfirmMutationKey,
   authEmailConfirmMutationOptions,
@@ -6650,6 +6658,12 @@ export {
   opslogDropActionMutationOptions,
   useOpslogDropAction,
 } from "./hooks/useOpslogDropAction.js";
+export type { OpslogGetCategoryFollowQueryKey } from "./hooks/useOpslogGetCategoryFollow.js";
+export {
+  opslogGetCategoryFollowQueryKey,
+  opslogGetCategoryFollowQueryOptions,
+  useOpslogGetCategoryFollow,
+} from "./hooks/useOpslogGetCategoryFollow.js";
 export type { OpslogGetDailyReportQueryKey } from "./hooks/useOpslogGetDailyReport.js";
 export {
   opslogGetDailyReportQueryKey,
@@ -6740,6 +6754,11 @@ export {
   opslogListProjectsQueryOptions,
   useOpslogListProjects,
 } from "./hooks/useOpslogListProjects.js";
+export {
+  opslogSetCategoryFollowMutationKey,
+  opslogSetCategoryFollowMutationOptions,
+  useOpslogSetCategoryFollow,
+} from "./hooks/useOpslogSetCategoryFollow.js";
 export {
   opslogSetEntryFollowUpMutationKey,
   opslogSetEntryFollowUpMutationOptions,
@@ -10305,6 +10324,7 @@ export type { OpsLogActionUpdate } from "./models/OpsLogActionUpdate.js";
 export type { OpsLogAttachmentCreate } from "./models/OpsLogAttachmentCreate.js";
 export type { OpsLogAttachmentPublic } from "./models/OpsLogAttachmentPublic.js";
 export type { OpsLogCategoryCreate } from "./models/OpsLogCategoryCreate.js";
+export type { OpsLogCategoryFollow } from "./models/OpsLogCategoryFollow.js";
 export type { OpsLogCategoryList } from "./models/OpsLogCategoryList.js";
 export type { OpsLogCategoryPublic } from "./models/OpsLogCategoryPublic.js";
 export type { OpsLogCategoryUpdate } from "./models/OpsLogCategoryUpdate.js";
@@ -10562,6 +10582,12 @@ export type { PendingApprovalPublic } from "./models/PendingApprovalPublic.js";
 export type { PeopleReportPublic } from "./models/PeopleReportPublic.js";
 export type { PermissionCreate } from "./models/PermissionCreate.js";
 export type { PermissionPublic } from "./models/PermissionPublic.js";
+export type { PersonalExportFile } from "./models/PersonalExportFile.js";
+export type { PersonalExportNotIncluded } from "./models/PersonalExportNotIncluded.js";
+export type { PersonalExportRequest } from "./models/PersonalExportRequest.js";
+export type { PersonalExportRequestPropertiesFormatEnum } from "./models/PersonalExportRequestPropertiesFormatEnum.js";
+export { personalExportRequestPropertiesFormatEnum } from "./models/PersonalExportRequestPropertiesFormatEnum.js";
+export type { PersonalExportSection } from "./models/PersonalExportSection.js";
 export type { PersonChip } from "./models/PersonChip.js";
 export type { PersonnelStatus } from "./models/PersonnelStatus.js";
 export { personnelStatus } from "./models/PersonnelStatus.js";
@@ -12504,6 +12530,7 @@ export {
   authDeleteUserMeStatus401Schema,
   authDeleteUserMeStatus403Schema,
   authDeleteUserMeStatus422Schema,
+  authDeleteUserMeStatus503Schema,
 } from "./zod/authDeleteUserMeSchema.js";
 export {
   authDeleteUserErrorSchema,
@@ -12516,6 +12543,7 @@ export {
   authDeleteUserStatus404Schema,
   authDeleteUserStatus409Schema,
   authDeleteUserStatus422Schema,
+  authDeleteUserStatus503Schema,
 } from "./zod/authDeleteUserSchema.js";
 export {
   authDescribeStepUpBodySchema,
@@ -12529,6 +12557,19 @@ export {
   authDescribeStepUpStatus422Schema,
   authDescribeStepUpStatus429Schema,
 } from "./zod/authDescribeStepUpSchema.js";
+export {
+  authDownloadMyDataBodySchema,
+  authDownloadMyDataErrorSchema,
+  authDownloadMyDataResponseSchema,
+  authDownloadMyDataStatus200Schema,
+  authDownloadMyDataStatus200SchemaHtml,
+  authDownloadMyDataStatus200SchemaJson,
+  authDownloadMyDataStatus401Schema,
+  authDownloadMyDataStatus403Schema,
+  authDownloadMyDataStatus404Schema,
+  authDownloadMyDataStatus422Schema,
+  authDownloadMyDataStatus429Schema,
+} from "./zod/authDownloadMyDataSchema.js";
 export {
   authEmailConfirmBodySchema,
   authEmailConfirmErrorSchema,
@@ -24872,6 +24913,7 @@ export { opsLogActionUpdateSchema } from "./zod/opsLogActionUpdateSchema.js";
 export { opsLogAttachmentCreateSchema } from "./zod/opsLogAttachmentCreateSchema.js";
 export { opsLogAttachmentPublicSchema } from "./zod/opsLogAttachmentPublicSchema.js";
 export { opsLogCategoryCreateSchema } from "./zod/opsLogCategoryCreateSchema.js";
+export { opsLogCategoryFollowSchema } from "./zod/opsLogCategoryFollowSchema.js";
 export { opsLogCategoryListSchema } from "./zod/opsLogCategoryListSchema.js";
 export { opsLogCategoryPublicSchema } from "./zod/opsLogCategoryPublicSchema.js";
 export { opsLogCategoryUpdateSchema } from "./zod/opsLogCategoryUpdateSchema.js";
@@ -25106,6 +25148,20 @@ export {
   opslogDropActionStatus422Schema,
 } from "./zod/opslogDropActionSchema.js";
 export {
+  opslogGetCategoryFollowErrorSchema,
+  opslogGetCategoryFollowHeadersSchema,
+  opslogGetCategoryFollowHeaderXBarrelsOrganisationSchema,
+  opslogGetCategoryFollowPathCategoryIdSchema,
+  opslogGetCategoryFollowPathSchema,
+  opslogGetCategoryFollowResponseSchema,
+  opslogGetCategoryFollowStatus200Schema,
+  opslogGetCategoryFollowStatus400Schema,
+  opslogGetCategoryFollowStatus401Schema,
+  opslogGetCategoryFollowStatus403Schema,
+  opslogGetCategoryFollowStatus404Schema,
+  opslogGetCategoryFollowStatus422Schema,
+} from "./zod/opslogGetCategoryFollowSchema.js";
+export {
   opslogGetDailyReportDraftErrorSchema,
   opslogGetDailyReportDraftHeadersSchema,
   opslogGetDailyReportDraftHeaderXBarrelsOrganisationSchema,
@@ -25336,6 +25392,22 @@ export {
   opslogListProjectsStatus404Schema,
   opslogListProjectsStatus422Schema,
 } from "./zod/opslogListProjectsSchema.js";
+export {
+  opslogSetCategoryFollowBodySchema,
+  opslogSetCategoryFollowErrorSchema,
+  opslogSetCategoryFollowHeadersSchema,
+  opslogSetCategoryFollowHeaderXBarrelsOrganisationSchema,
+  opslogSetCategoryFollowPathCategoryIdSchema,
+  opslogSetCategoryFollowPathSchema,
+  opslogSetCategoryFollowResponseSchema,
+  opslogSetCategoryFollowStatus200Schema,
+  opslogSetCategoryFollowStatus400Schema,
+  opslogSetCategoryFollowStatus401Schema,
+  opslogSetCategoryFollowStatus403Schema,
+  opslogSetCategoryFollowStatus404Schema,
+  opslogSetCategoryFollowStatus409Schema,
+  opslogSetCategoryFollowStatus422Schema,
+} from "./zod/opslogSetCategoryFollowSchema.js";
 export {
   opslogSetEntryFollowUpBodySchema,
   opslogSetEntryFollowUpErrorSchema,
@@ -26858,6 +26930,11 @@ export { pendingApprovalPublicSchema } from "./zod/pendingApprovalPublicSchema.j
 export { peopleReportPublicSchema } from "./zod/peopleReportPublicSchema.js";
 export { permissionCreateSchema } from "./zod/permissionCreateSchema.js";
 export { permissionPublicSchema } from "./zod/permissionPublicSchema.js";
+export { personalExportFileSchema } from "./zod/personalExportFileSchema.js";
+export { personalExportNotIncludedSchema } from "./zod/personalExportNotIncludedSchema.js";
+export { personalExportRequestPropertiesFormatEnumSchema } from "./zod/personalExportRequestPropertiesFormatEnumSchema.js";
+export { personalExportRequestSchema } from "./zod/personalExportRequestSchema.js";
+export { personalExportSectionSchema } from "./zod/personalExportSectionSchema.js";
 export { personChipSchema } from "./zod/personChipSchema.js";
 export { personnelStatusSchema } from "./zod/personnelStatusSchema.js";
 export { personSuggestionSchema } from "./zod/personSuggestionSchema.js";
@@ -30203,6 +30280,7 @@ export {
   transportAddCheckInStatus404Schema,
   transportAddCheckInStatus409Schema,
   transportAddCheckInStatus422Schema,
+  transportAddCheckInStatus429Schema,
   transportAddCheckInStatus503Schema,
 } from "./zod/transportAddCheckInSchema.js";
 export {
@@ -30493,6 +30571,7 @@ export {
   transportSetCheckInOffStatus404Schema,
   transportSetCheckInOffStatus409Schema,
   transportSetCheckInOffStatus422Schema,
+  transportSetCheckInOffStatus429Schema,
   transportSetCheckInOffStatus503Schema,
 } from "./zod/transportSetCheckInOffSchema.js";
 export {
@@ -30529,6 +30608,7 @@ export {
   transportSetSavedStopStatus404Schema,
   transportSetSavedStopStatus409Schema,
   transportSetSavedStopStatus422Schema,
+  transportSetSavedStopStatus429Schema,
   transportSetSavedStopStatus503Schema,
 } from "./zod/transportSetSavedStopSchema.js";
 export { transportShiftSchema } from "./zod/transportShiftSchema.js";

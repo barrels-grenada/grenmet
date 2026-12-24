@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { savedStopInputSchema } from "./savedStopInputSchema.js";
 import { savedStopSchema } from "./savedStopSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -46,6 +47,14 @@ export const transportSetSavedStopStatus422Schema =
   validationErrorResponseSchema;
 
 /**
+ * Response 429 Transportsetsavedstop
+ */
+export const transportSetSavedStopStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
+/**
  * ApiError
  * Stable error envelope for documented API failures.
  */
@@ -60,6 +69,7 @@ export const transportSetSavedStopErrorSchema = z.union([
   transportSetSavedStopStatus404Schema,
   transportSetSavedStopStatus409Schema,
   transportSetSavedStopStatus422Schema,
+  transportSetSavedStopStatus429Schema,
   transportSetSavedStopStatus503Schema,
 ]);
 

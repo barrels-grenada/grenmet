@@ -4,13 +4,14 @@ clears."""
 
 import asyncio
 import uuid
-from collections.abc import Awaitable
-from datetime import timedelta
+from collections.abc import Awaitable, Callable
+from datetime import date, timedelta
 from types import ModuleType
 from typing import Any
 
+import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
@@ -29,14 +30,19 @@ from src.hr.models import RequestStatus
 from src.hr.parking import service as parking
 from src.hr.parking.models import ParkingPermit
 from src.hr.parking.schemas import ParkingPermitIssue
+from src.hr.payroll import access as payroll_access
+from src.hr.payroll import service as payroll
+from src.hr.payroll.models import PayPeriod
 from src.hr.workflow import service as workflow
 from src.hr.workflow.models import (
+    ApprovalActionLog,
     WorkflowAction,
     WorkflowStepTemplate,
     WorkflowTemplate,
 )
 from src.hr.workflow.schemas import WorkflowActionRequest
 from src.notifications import events, named_people, scheduler
+from src.notifications import service as notification_service
 from src.notifications.models import Notification
 from src.notifications.named_people import ABOUT_DELETED
 from src.organisations import grants
@@ -49,6 +55,7 @@ from tests.factories import (
     make_role_with_permission,
     make_user,
 )
+from tests.hr import payroll_setup
 from tests.hr.test_form_locks import NAMES, _draft, _saved
 from tests.utils.lock_waits import wait_until_blocked
 
@@ -84,6 +91,27 @@ async def _start_deletion(user_id: uuid.UUID) -> asyncio.Task[None]:
     return deletion
 
 
+async def _approver_in(db: AsyncSession, department_id: str) -> User:
+    """Holds the role of the department's approval step. Never a superuser here: every
+    deletion locks the superusers, so it would wait for one who decides anyway."""
+    role = await db.scalar(
+        select(Role)
+        .join(WorkflowStepTemplate, WorkflowStepTemplate.required_role_id == Role.id)
+        .join(
+            WorkflowTemplate,
+            WorkflowTemplate.id == WorkflowStepTemplate.workflow_template_id,
+        )
+        .where(WorkflowTemplate.department_id == department_id)
+    )
+    assert role is not None
+    sees_requests, _ = await make_role_with_permission(db, "workflow.instance.view")
+    approver = await make_user(db)
+    await make_employee(db, user=approver, department_id=department_id)
+    for held in (role, sees_requests):
+        await assign_role(db, user=approver, role=held, scope=RoleAssignmentScope.ALL)
+    return approver
+
+
 async def _draft_of_maria(
     db: AsyncSession, name: str
 ) -> tuple[User, uuid.UUID, Any, User]:
@@ -95,22 +123,7 @@ async def _draft_of_maria(
     if name in PHONE_FIELD:
         payload = payload.model_copy(update={PHONE_FIELD[name]: NUMBER})
         await form.changes["edit"](db, user, form_id, payload)
-    role = await db.scalar(
-        select(Role)
-        .join(WorkflowStepTemplate, WorkflowStepTemplate.required_role_id == Role.id)
-        .join(
-            WorkflowTemplate,
-            WorkflowTemplate.id == WorkflowStepTemplate.workflow_template_id,
-        )
-        .where(WorkflowTemplate.department_id == payload.department_id)
-    )
-    assert role is not None
-    sees_requests, _ = await make_role_with_permission(db, "workflow.instance.view")
-    approver = await make_user(db)
-    await make_employee(db, user=approver, department_id=payload.department_id)
-    for held in (role, sees_requests):
-        await assign_role(db, user=approver, role=held, scope=RoleAssignmentScope.ALL)
-    return user, form_id, payload, approver
+    return user, form_id, payload, await _approver_in(db, payload.department_id)
 
 
 async def _told(user_id: uuid.UUID) -> list[str]:
@@ -240,10 +253,9 @@ async def test_a_decision_and_the_deletion_of_whoever_asked_take_turns(
 ) -> None:
     """A rejection changes the form, then tells the person. The deletion starts between."""
     form = NAMES[name]
-    user, form_id, _, _ = await _draft_of_maria(db_async, name)
+    user, form_id, _, decider = await _draft_of_maria(db_async, name)
     user_id = user.id
     await form.changes["send"](db_async, user, form_id, None)
-    decider = await make_user(db_async, superuser=True)
     sent = await _saved(form, form_id)
     deletions: list[asyncio.Task[None]] = []
     tell = hr_notifications.workflow_transitioned
@@ -474,28 +486,38 @@ async def _sweep() -> int:
 async def test_a_reminder_that_is_being_written_is_cleared_by_the_deletion(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    user_id, officer = await _insured_until_soon(db_async)
+    """The approver is reminded of a request that waits for three days. Nothing is written
+    for the sender, so only the lock of the sweep makes the deletion wait."""
+    user, form_id, _, approver = await _draft_of_maria(db_async, "leave")
+    user_id = user.id
+    await NAMES["leave"].changes["send"](db_async, user, form_id, None)
+    await db_async.execute(
+        update(ApprovalActionLog).values(created_at=utc_now() - timedelta(days=3))
+    )
+    await db_async.commit()
     deletions: list[asyncio.Task[None]] = []
 
     async def write_then_wait(session: AsyncSession) -> int:
-        written = await hr_notifications.sweep_parking_insurance(session)
+        written = await hr_notifications.sweep_overdue_approvals(session)
         await session.flush()
-        texts = await session.scalars(
-            select(Notification.body).where(
-                Notification.recipient_user_id == officer.id
+        words = await session.execute(
+            select(Notification.title, Notification.body).where(
+                Notification.recipient_user_id == approver.id,
+                Notification.event_key == "workflow.step_overdue",
             )
         )
-        assert "Maria Joseph" in "".join(texts)
+        assert "Maria Joseph" in str(words.all())
         deletions.append(await _start_deletion(user_id))
         return written
 
     monkeypatch.setattr(events, "sweeps", lambda: [write_then_wait])
-    assert await _sweep() >= 1
+    assert await _sweep() == 1
     await asyncio.wait_for(deletions[0], 20)
 
-    [told] = await _told(officer.id)
-    assert ABOUT_DELETED in told
-    assert "Maria" not in told
+    told = await _told(approver.id)
+    assert len(told) == 2  # when it was sent, and the reminder
+    assert all(ABOUT_DELETED in text for text in told)
+    assert "Maria" not in "".join(told)
 
 
 async def test_a_sweep_that_comes_second_reads_the_new_name(
@@ -555,3 +577,130 @@ async def test_the_deletion_waits_for_a_sweep_only_for_a_short_time(
         # The limit was for that one wait.
         await named_people.wait_for_sweeps(session)
         assert await session.scalar(select(func.current_setting("lock_timeout"))) == "0"
+
+
+async def _sent_pay_period(
+    db: AsyncSession, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> tuple[User, str, Callable[[], Awaitable[object]]]:
+    ops, _, accounts = await payroll_setup.departments(db)
+    await payroll_setup.approval_setup(db, accounts.id)
+    preparer = await payroll_setup.payroll_user(
+        db, "hr.payroll.prepare", department_id=ops.id
+    )
+    headers = await payroll_setup.headers_for(db, preparer)
+    _, period_id = await payroll_setup.calendar_and_period(
+        client, headers, accounts.id, date(2026, 9, 1)
+    )
+    sent = await client.post(
+        f"{payroll_setup.API}/periods/{period_id}/submission", headers=headers
+    )
+    assert sent.status_code == 200, sent.text
+
+    async def second_step_passed(*_args: object) -> None:
+        return None
+
+    monkeypatch.setattr(payroll_access, "require_mfa", second_step_passed)
+    decider = await _approver_in(db, accounts.id)
+
+    async def approve() -> object:
+        return await payroll.approve(
+            db, decider, uuid.UUID(period_id), comments=None, token="any"
+        )
+
+    return preparer, accounts.id, approve
+
+
+async def _sent_attendance(
+    db: AsyncSession,
+) -> tuple[User, str, Callable[[], Awaitable[object]]]:
+    department = await make_department(db)
+    employee = await payroll_setup.employee_in(db, department)
+    record = await payroll_setup.worked_shift(
+        db,
+        employee,
+        department,
+        day=date(2026, 9, 21),
+        arrive="2026-09-21T08:00:00-04:00",
+        depart="2026-09-21T16:00:00-04:00",
+        approve=False,
+    )
+    instance_id = record.workflow_instance_id
+    assert instance_id is not None
+    decider = await _approver_in(db, department.id)
+
+    async def approve() -> object:
+        return await workflow.apply_workflow_action(
+            session=db,
+            current_user=decider,
+            workflow_instance_id=instance_id,
+            action_in=WorkflowActionRequest(
+                action=WorkflowAction.APPROVE, rule_override_reason="Synthetic shift"
+            ),
+        )
+
+    return employee, department.id, approve
+
+
+@pytest.mark.parametrize("what", ["a pay period", "attendance"])
+async def test_an_approval_and_the_deletion_of_the_sender_take_turns(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    what: str,
+) -> None:
+    """HR gets a notice of each final approval. The deletion starts when the name is read
+    and nobody is told yet, and leaves the notice without it."""
+    sender, department_id, approve = (
+        await _sent_pay_period(db_async, async_client, monkeypatch)
+        if what == "a pay period"
+        else await _sent_attendance(db_async)
+    )
+    sender.first_name, sender.last_name = "Maria", "Joseph"
+    await db_async.commit()
+    sender_id = sender.id
+    officer = await _officer(db_async, department_id)
+    deletions: list[asyncio.Task[None]] = []
+    notify = notification_service.notify
+
+    async def start_then_tell(session: AsyncSession, **told: Any) -> int:
+        if not deletions:
+            deletions.append(await _start_deletion(sender_id))
+        return await notify(session, **told)
+
+    monkeypatch.setattr(notification_service, "notify", start_then_tell)
+    await approve()
+    await asyncio.wait_for(deletions[0], 20)
+
+    [told] = await _told(officer.id)
+    assert ABOUT_DELETED in told
+    assert "Maria" not in told
+
+
+async def test_a_pay_period_that_was_sent_again_meanwhile_is_not_decided(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The decision held the account of the sender it knew. Another one sent the period
+    while it waited."""
+    sender, _, approve = await _sent_pay_period(db_async, async_client, monkeypatch)
+    another = await make_user(db_async)
+    hold = grants.hold_accounts
+
+    async def sent_again_meanwhile(session: AsyncSession, *ids: uuid.UUID) -> None:
+        monkeypatch.setattr(grants, "hold_accounts", hold)
+        async with async_session_factory() as other:
+            await other.execute(
+                update(PayPeriod)
+                .where(PayPeriod.submitted_by_user_id == sender.id)
+                .values(submitted_by_user_id=another.id)
+            )
+            await other.commit()
+        await hold(session, *ids)
+
+    monkeypatch.setattr(grants, "hold_accounts", sent_again_meanwhile)
+    with pytest.raises(AppException) as refused:
+        await approve()
+
+    assert refused.value.status_code == 409
+    assert "sent again" in refused.value.message

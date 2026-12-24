@@ -331,6 +331,11 @@ export {
   useAuthDescribeStepUp,
 } from "./useAuthDescribeStepUp.js";
 export {
+  authDownloadMyDataMutationKey,
+  authDownloadMyDataMutationOptions,
+  useAuthDownloadMyData,
+} from "./useAuthDownloadMyData.js";
+export {
   authEmailConfirmMutationKey,
   authEmailConfirmMutationOptions,
   useAuthEmailConfirm,
@@ -5235,6 +5240,12 @@ export {
   opslogDropActionMutationOptions,
   useOpslogDropAction,
 } from "./useOpslogDropAction.js";
+export type { OpslogGetCategoryFollowQueryKey } from "./useOpslogGetCategoryFollow.js";
+export {
+  opslogGetCategoryFollowQueryKey,
+  opslogGetCategoryFollowQueryOptions,
+  useOpslogGetCategoryFollow,
+} from "./useOpslogGetCategoryFollow.js";
 export type { OpslogGetDailyReportQueryKey } from "./useOpslogGetDailyReport.js";
 export {
   opslogGetDailyReportQueryKey,
@@ -5325,6 +5336,11 @@ export {
   opslogListProjectsQueryOptions,
   useOpslogListProjects,
 } from "./useOpslogListProjects.js";
+export {
+  opslogSetCategoryFollowMutationKey,
+  opslogSetCategoryFollowMutationOptions,
+  useOpslogSetCategoryFollow,
+} from "./useOpslogSetCategoryFollow.js";
 export {
   opslogSetEntryFollowUpMutationKey,
   opslogSetEntryFollowUpMutationOptions,

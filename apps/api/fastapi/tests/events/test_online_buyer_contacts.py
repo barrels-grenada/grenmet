@@ -307,3 +307,25 @@ async def test_the_creation_row_names_no_actor_when_the_buyer_claims(
     ).all()
     assert "create" in {row.action for row in rows}
     assert all(row.actor_user_id is None for row in rows)
+
+
+@pytest.mark.asyncio
+async def test_a_buyer_starts_a_contact_of_their_own(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    await _free(events_db, shop)
+    buyer = await make_verified_user(db_async)
+    earlier = await contacts_service.upsert_contact(
+        db_async, shop.organisation_id, email=buyer.email, source="bookings"
+    )
+    earlier.former_user_id = uuid.uuid4()
+    await db_async.commit()
+
+    response = await claim(buyer, shop, 1, key=_idem("own"))
+    assert response.status_code == 201, response.text
+
+    contact_id = await _contact_of(events_db, response.json()["id"])
+    assert contact_id not in (None, earlier.id)
+    own = await db_async.get_one(Contact, contact_id)
+    assert (own.user_id, own.mail_address) == (buyer.id, buyer.email)

@@ -7,4 +7,8 @@ import type { OpsLogCategoryPublic } from "./OpsLogCategoryPublic.js";
 
 export type OpsLogCategoryList = {
   data: OpsLogCategoryPublic[];
+  /**
+   * @description Ids of the listed categories that you follow directly.
+   */
+  following: string[];
 };

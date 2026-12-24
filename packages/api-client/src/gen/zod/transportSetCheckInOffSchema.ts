@@ -7,6 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { checkInUndoInputSchema } from "./checkInUndoInputSchema.js";
 import { checkInUndoViewSchema } from "./checkInUndoViewSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -46,6 +47,14 @@ export const transportSetCheckInOffStatus422Schema =
   validationErrorResponseSchema;
 
 /**
+ * Response 429 Transportsetcheckinoff
+ */
+export const transportSetCheckInOffStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
+/**
  * ApiError
  * Stable error envelope for documented API failures.
  */
@@ -60,6 +69,7 @@ export const transportSetCheckInOffErrorSchema = z.union([
   transportSetCheckInOffStatus404Schema,
   transportSetCheckInOffStatus409Schema,
   transportSetCheckInOffStatus422Schema,
+  transportSetCheckInOffStatus429Schema,
   transportSetCheckInOffStatus503Schema,
 ]);
 

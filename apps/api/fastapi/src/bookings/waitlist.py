@@ -361,6 +361,7 @@ async def join(
             name=name,
             email=email,
             phone=phone,
+            payer=payer,
             now=moment,
         )
     except BaseException:
@@ -381,8 +382,17 @@ async def _join_entry(
     name: str,
     email: str,
     phone: str | None,
+    payer: User | None,
     now: datetime,
 ) -> WaitlistEntry:
+    if payer is not None:
+        # The account, then the contact, as when a booking is made.
+        await contacts_service.start_own_record(
+            session,
+            profile.organisation_id,
+            account=await contacts_service.lock_account(session, payer.id),
+            email=email,
+        )
     contact = await contacts_service.upsert_contact(
         session,
         profile.organisation_id,
@@ -755,6 +765,7 @@ async def _notify_service_day(
             WaitlistEntry.service_id.in_(offered),
             WaitlistEntry.window_from < to_min,
             WaitlistEntry.window_to > from_min,
+            Contact.email_hash.is_not(None),
             Contact.email.is_not(None),
             ~notified,
         )
@@ -766,13 +777,13 @@ async def _notify_service_day(
     )
     queued = 0
     for entry, contact, svc in (await session.execute(query)).all():
-        if not contact.email:
+        if not contact.mail_address:
             continue
         sent = await _queue_notice(
             session,
             profile,
             entry=entry,
-            contact_email=contact.email,
+            contact_email=contact.mail_address,
             svc=svc,
             day=day,
             digest=digest,

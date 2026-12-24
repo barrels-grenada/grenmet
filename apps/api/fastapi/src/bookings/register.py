@@ -10,6 +10,7 @@ from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="bookings",
+    personal_data="src.bookings.personal_data:about",
     # Account deletion step (src/auth/account_deletion.py): A business whose last owner leaves closes online booking (ADR-0066 item 7).
     account_deletion=("src.bookings.owner_leaves:on_account_deleted",),
     mounts=(

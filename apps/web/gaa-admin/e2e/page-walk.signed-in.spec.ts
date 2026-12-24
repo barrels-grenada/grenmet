@@ -174,20 +174,23 @@ async function watch(page: Page, forwards: boolean): Promise<Watch> {
   let leaving = false;
   let lastMove = Date.now();
   let quiet = QUIET_MS;
+  const opensPage = (request: Request) =>
+    request.isNavigationRequest() && request.frame() === page.mainFrame();
   page.on("pageerror", (error) =>
     faults.push(`page error: ${error.name}: ${error.message}`)
   );
   page.on("request", (request) => {
     // The first document can still ask for files until the next one arrives.
     if (leaving) leftBehind.add(request);
-    if (forwards && arrived && request.isNavigationRequest()) {
+    if (forwards && arrived && opensPage(request)) {
       leaving = true;
       for (const old of open) leftBehind.add(old);
     }
     open.add(request);
     lastMove = Date.now();
   });
-  page.on("framenavigated", () => {
+  page.on("framenavigated", (frame) => {
+    if (frame !== page.mainFrame()) return;
     arrived = true;
     leaving = false;
   });
@@ -385,27 +388,52 @@ test.describe("every staff page opens", {
       const forwards = { lands: RESOURCES, path: "/coming-soon" };
       const slow = "/_next/static/planted-slow.js";
       const missing = "/_next/static/planted-missing.js";
-      // Asked for by the first document only, and never answered: it is still on its
-      // way when the browser goes to the next address.
+      const sheet = "/_next/static/planted-landing.css";
+      // The first document asks for two files: one that never answers, so it is still
+      // on its way when the browser leaves, and one that is not there. The next
+      // document waits for that refusal, and misses a style sheet of its own.
       await page.route(`**${slow}`, () => undefined);
+      const refused = page.waitForResponse(`**${missing}`);
+      await page.route(
+        ({ pathname }) => RESOURCES.test(pathname),
+        async (route) => {
+          if (route.request().isNavigationRequest()) await refused;
+          await route.continue();
+        }
+      );
       await page.addInitScript(
-        ([from, ...files]) => {
-          if (window.location.pathname !== from) return;
+        ({ from, missingScript, missingSheet, slowScript }) => {
+          const first = window.location.pathname === from;
           document.addEventListener("DOMContentLoaded", () => {
-            for (const file of files) {
+            for (const source of first ? [slowScript, missingScript] : []) {
               const script = document.createElement("script");
-              script.src = file;
+              script.src = source;
               document.body.append(script);
             }
+            if (first) return;
+            const link = document.createElement("link");
+            link.rel = "stylesheet";
+            link.href = missingSheet;
+            document.body.append(link);
           });
         },
-        [forwards.path, slow, missing]
+        {
+          from: forwards.path,
+          missingScript: missing,
+          missingSheet: sheet,
+          slowScript: slow,
+        }
       );
       const asked = page.waitForRequest(`**${slow}`);
       const { faults } = await open(page, forwards);
       expect((await asked).failure()?.errorText).toBe(CANCELLED);
       expect(faults).toContain(`file failed: ${ORIGIN}${missing} (404)`);
-      expect(faults.filter((fault) => !fault.includes(missing))).toEqual([]);
+      expect(faults).toContain(`file failed: ${ORIGIN}${sheet} (${CANCELLED})`);
+      expect(
+        faults.filter(
+          (fault) => !(fault.includes(missing) || fault.includes(sheet))
+        )
+      ).toEqual([]);
     }));
 
   test("a page whose read fails does not pass", () =>

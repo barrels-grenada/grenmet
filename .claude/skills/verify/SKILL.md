@@ -14,19 +14,24 @@ Local addresses only, never staging or production. Submit, send, issue or
 publish only on the stack that `scripts/verification/e2e-api.sh` starts, because
 it refuses real email. On any other running stack, only read.
 
-That script does not reset every setting, so before `prepare`, `serve` or a
-journey, in each terminal you use, print the names (never the values) of what
-could point elsewhere:
+That script and the web apps keep settings they find, which could point at a
+shared or remote service. So for the journeys' stack:
 
-```bash
-compgen -e | grep -Ei '_DATABASE_URL$|^E2E_|^STAGING_E2E_|^FIRST_SUPERUSER'
-ls apps/api/fastapi/.env.local
-```
+- Start `prepare`, `serve` and the journey each from an emptied environment, in
+  one command, adding only what `docs/web/development.md`, "Browser journeys",
+  names for that journey:
 
-Go on only when the first prints nothing and the file does not exist. Otherwise
-`unset` the names in that terminal; with an `.env.local`, use a checkout without
-one. The weather databases then stay unconfigured: report weather writes as not
-checked, unless you set their addresses to empty databases made for this walk.
+  ```bash
+  env -i HOME="$HOME" PATH="$PATH" POSTGRES_PORT=5433 POSTGRES_DB=grenmet_e2e scripts/verification/e2e-api.sh prepare
+  env -i HOME="$HOME" PATH="$PATH" pnpm --filter @barrelsgd/web-bookings run test:e2e
+  ```
+
+- Use a checkout where `ls apps/api/fastapi/.env* apps/web/<app>/.env*` shows
+  only `.example` files.
+- Let the journey start the app itself: nothing may answer on its port before.
+
+If one of these is not possible, report the walk as not checked. The weather
+databases are not set up this way: report weather writes as not checked.
 
 ## Steps
 
@@ -57,7 +62,8 @@ checked, unless you set their addresses to empty databases made for this walk.
    ~/.local/bin/heavy pnpm exec playwright screenshot --viewport-size=390,844 --color-scheme=dark http://localhost:3003 /tmp/verify-390-dark.png
    ```
 
-4. **For an API change** call the real route with valid parameters and compare
+4. **For an API change** call the real route (a route that writes: only on the
+   journeys' stack, see Limits) with valid parameters and compare
    with the access the route declares. A `public` route needs no sign-in, but
    still refuses a missing or wrong token or signature where it takes one. A `me`
    route answers 401 signed out. An `org` or `admin` route answers 401 signed

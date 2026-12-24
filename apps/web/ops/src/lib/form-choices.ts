@@ -64,6 +64,34 @@ export function categoryChoices(
   return choices.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Every category by id, with the ones it stands under: old entries keep theirs. */
+export function categoryNames(
+  categories: Pick<OpsLogCategoryPublic, "id" | "name" | "parent_id">[]
+): Record<string, string> {
+  const byId = new Map(categories.map((one) => [one.id, one]));
+  const found: Record<string, string> = {};
+  for (const { id } of categories) {
+    const names: string[] = [];
+    let at = byId.get(id);
+    // The length stops a loop.
+    while (at && names.length < categories.length) {
+      names.unshift(at.name);
+      at = at.parent_id ? byId.get(at.parent_id) : undefined;
+    }
+    found[id] = names.join(" / ");
+  }
+  return found;
+}
+
+/** The category of an entry in words; empty when it has none. */
+export function entryCategory(
+  entry: Pick<OpsLogEntryPublic, "category_id">,
+  names: Record<string, string>
+): string {
+  if (!entry.category_id) return "";
+  return names[entry.category_id] ?? "category not known just now";
+}
+
 const PLACES = 30;
 
 /** Places written on earlier entries, the most used first. Never of a private one. */

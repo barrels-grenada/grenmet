@@ -34,6 +34,7 @@ import {
 import type { Choice } from "@/lib/form-choices";
 import {
   categoryChoices,
+  categoryNames,
   incidentAirports,
   usedPlaces,
 } from "@/lib/form-choices";
@@ -117,6 +118,17 @@ function orNothing<T>(extra: Promise<T[]>): Promise<T[]> {
 
 /** Each log takes two reads, so only the first logs get more than a name. */
 const LOGS_WITH_EXTRAS = 10;
+
+/** The names of a log's categories, archived ones too; none when the read fails. */
+async function namesOfCategories(
+  accessToken: string,
+  orgId: string,
+  logId: string
+) {
+  return categoryNames(
+    await orNothing(listLogCategories(accessToken, orgId, logId, true))
+  );
+}
 
 /** A log with its own categories, and the places its last month names. */
 async function logExtras(accessToken: string, orgId: string, log: Choice) {
@@ -424,6 +436,7 @@ export type LogLoad =
       logs: { id: string; name: string }[];
       logId: string | null;
       page: OpsLogEntryPage | null;
+      categories: Record<string, string>;
     }
   | { kind: "signed-out" }
   | { kind: "not-found" }
@@ -431,7 +444,12 @@ export type LogLoad =
   | { kind: "unavailable" };
 
 export type LogEntryLoad =
-  | { kind: "ok"; organisationName: string; entry: OpsLogEntryDetail }
+  | {
+      kind: "ok";
+      organisationName: string;
+      entry: OpsLogEntryDetail;
+      categories: Record<string, string>;
+    }
   | { kind: "signed-out" }
   | { kind: "not-found" }
   | { kind: "no-access" }
@@ -457,12 +475,17 @@ export async function loadLogScreen(
     const page = log
       ? await listLogEntries(accessToken, orgId, log.id, filters)
       : null;
+    const categories =
+      log && page?.data.some((entry) => entry.category_id)
+        ? await namesOfCategories(accessToken, orgId, log.id)
+        : {};
     return {
       kind: "ok",
       organisationName: membership.organisation.name,
       logs,
       logId: log?.id ?? null,
       page,
+      categories,
     };
   } catch (error) {
     return loadFailure(error);
@@ -478,15 +501,16 @@ export async function loadLogEntry(
   try {
     const membership = await membershipFor(accessToken, slug);
     if (!membership) return { kind: "not-found" };
-    const entry = await getLogEntry(
-      accessToken,
-      membership.organisation.id,
-      entryId
-    );
+    const orgId = membership.organisation.id;
+    const entry = await getLogEntry(accessToken, orgId, entryId);
+    const categories = entry.category_id
+      ? await namesOfCategories(accessToken, orgId, entry.log_id)
+      : {};
     return {
       kind: "ok",
       organisationName: membership.organisation.name,
       entry,
+      categories,
     };
   } catch (error) {
     return loadFailure(error);

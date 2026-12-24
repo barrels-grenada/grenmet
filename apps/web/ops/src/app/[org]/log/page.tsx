@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Shell } from "@/components/shell";
 import { loadLogScreen } from "@/lib/actions";
+import { entryCategory } from "@/lib/form-choices";
 import { mayChangeLogs } from "@/lib/log-airports";
 import { dayWindow, grenadaToday } from "@/lib/log-day";
 import { hasSafety } from "@/lib/safety/load";
@@ -22,7 +23,15 @@ function time(iso: string) {
   });
 }
 
-function Entries({ base, page }: { base: string; page: OpsLogEntryPage }) {
+function Entries({
+  base,
+  categories,
+  page,
+}: {
+  base: string;
+  categories: Record<string, string>;
+  page: OpsLogEntryPage;
+}) {
   if (page.data.length === 0) {
     return <p className="text-muted-foreground">No entries match.</p>;
   }
@@ -45,6 +54,7 @@ function Entries({ base, page }: { base: string; page: OpsLogEntryPage }) {
           </p>
           <p className="text-muted-foreground text-xs">
             {entry.author_name ?? entry.source}
+            {entry.category_id ? `, ${entryCategory(entry, categories)}` : ""}
             {entry.location ? `, ${entry.location}` : ""}
             {entry.private ? ", private" : ""}
             {entry.follow_up_at && !entry.follow_up_closed_at
@@ -171,7 +181,11 @@ export default async function LogPage({
             </button>
           </form>
           {result.page ? (
-            <Entries base={base} page={result.page} />
+            <Entries
+              base={base}
+              categories={result.categories}
+              page={result.page}
+            />
           ) : (
             <p className="text-muted-foreground">
               There is no ops log yet. Ask an administrator.

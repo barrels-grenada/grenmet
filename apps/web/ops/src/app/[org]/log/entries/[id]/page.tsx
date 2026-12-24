@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { FlashNotice } from "@/components/flash-notice";
 import { Shell } from "@/components/shell";
 import { loadLogEntry } from "@/lib/actions";
+import { entryCategory } from "@/lib/form-choices";
 import { HANDOVER_CONFLICTS } from "@/lib/handover";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { hasSafety } from "@/lib/safety/load";
@@ -62,7 +63,7 @@ export default async function LogEntryPage({
       </Shell>
     );
   }
-  const { entry } = result;
+  const { categories, entry } = result;
   const isOpenItem = Boolean(entry.follow_up_at && !entry.follow_up_closed_at);
 
   return (
@@ -87,6 +88,7 @@ export default async function LogEntryPage({
         <p className="whitespace-pre-wrap">{entry.text}</p>
         <p className="text-muted-foreground text-sm">
           {when(entry.occurred_at)}, {entry.author_name ?? entry.source}
+          {entry.category_id ? `, ${entryCategory(entry, categories)}` : ""}
           {entry.location ? `, ${entry.location}` : ""}
           {entry.private ? ", private" : ""}
           {entry.edited_at ? `, edited ${when(entry.edited_at)}` : ""}

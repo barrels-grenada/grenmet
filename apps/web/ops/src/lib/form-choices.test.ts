@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   categoryChoices,
+  categoryNames,
   incidentAirports,
   usedPlaces,
 } from "@/lib/form-choices";
@@ -49,6 +50,18 @@ describe("categoryChoices", () => {
       { id: "a", name: "A" },
       { id: "b", name: "A / B" },
     ]);
+  });
+});
+
+describe("categoryNames", () => {
+  it("names every category with its parents, and survives a loop", () => {
+    const names = categoryNames([
+      { id: "a", name: "A", parent_id: null },
+      { id: "b", name: "B", parent_id: "a" },
+      { id: "x", name: "X", parent_id: "x" },
+    ]);
+    expect(names).toMatchObject({ a: "A", b: "A / B" });
+    expect(names.x).toContain("X");
   });
 });
 

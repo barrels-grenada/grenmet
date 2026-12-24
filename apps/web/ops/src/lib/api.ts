@@ -182,11 +182,13 @@ export async function createLogEntry(
 export async function listLogCategories(
   accessToken: string,
   organisationId: string,
-  logId: string
+  logId: string,
+  includeArchived = false
 ) {
   const path = { log_id: safeId(logId) };
+  const query = { include_archived: includeArchived || undefined };
   const answer = await send(accessToken, organisationId, (client) =>
-    opslogListCategories({ client, path }).unwrap()
+    opslogListCategories({ client, path, query }).unwrap()
   );
   return opsLogCategoryListSchema.parse(answer).data;
 }

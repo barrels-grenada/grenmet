@@ -307,6 +307,32 @@ describe("ops log screens", () => {
     );
   });
 
+  it("names the categories of what it shows, and does without when that fails", async () => {
+    api.listLogs.mockResolvedValue([log]);
+    api.listLogEntries.mockResolvedValue({ data: [{ category_id: "k2" }] });
+    api.getLogEntry.mockResolvedValue({ category_id: "k2", log_id: "log-1" });
+    api.listLogCategories.mockResolvedValue([
+      { archived_at: null, id: "k1", name: "Airfield", parent_id: null },
+      { archived_at: "2026-12-01", id: "k2", name: "Lamps", parent_id: "k1" },
+    ]);
+    const categories = { k1: "Airfield", k2: "Airfield / Lamps" };
+    expect(await loadLogScreen("tok", "gaa", {})).toMatchObject({ categories });
+    expect(await loadLogEntry("tok", "gaa", "e-1")).toMatchObject({
+      categories,
+    });
+    expect(api.listLogCategories).toHaveBeenLastCalledWith(
+      "tok",
+      "org-1",
+      "log-1",
+      true
+    );
+    api.listLogCategories.mockRejectedValue(new OpsApiError(500));
+    expect(await loadLogEntry("tok", "gaa", "e-1")).toMatchObject({
+      categories: {},
+      kind: "ok",
+    });
+  });
+
   it("ignores a log id that is not one of the organisation's open logs", async () => {
     api.listLogs.mockResolvedValue([log]);
     api.listLogEntries.mockResolvedValue({ data: [], next_cursor: null });

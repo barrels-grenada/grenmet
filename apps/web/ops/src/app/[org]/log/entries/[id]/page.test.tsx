@@ -20,12 +20,17 @@ vi.mock("@/lib/handover", () => ({ HANDOVER_CONFLICTS: { followUp: "No." } }));
 import { followUpFormSchema } from "@/lib/inputs";
 import LogEntryPage from "./page";
 
+const RE_CATEGORY = /Ana Duty, Airfield \/ Lamps$/u;
+
 it("closes the open item in the version that was read", async () => {
   const version = "2026-12-23T10:00:00.123456Z";
   loadLogEntry.mockResolvedValue({
     kind: "ok",
     organisationName: "Example Airport",
+    categories: { k2: "Airfield / Lamps" },
     entry: {
+      author_name: "Ana Duty",
+      category_id: "k2",
       comments: [],
       follow_up_at: version,
       occurred_at: version,
@@ -35,6 +40,7 @@ it("closes the open item in the version that was read", async () => {
   });
   const params = Promise.resolve({ id: "ole_1", org: "gaa" });
   render(await LogEntryPage({ params }));
+  expect(screen.getByText(RE_CATEGORY)).toBeVisible();
   const button = screen.getByRole<HTMLButtonElement>("button", {
     name: "Close open item",
   });

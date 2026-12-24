@@ -135,6 +135,10 @@ SHOW_DOCS_ENVIRONMENTS = ("local", "staging")
 
 OPENAPI_TAGS = [
     {
+        "name": "carpark",
+        "description": "Barrels Parking: an organisation's own records (carpark entitlement, organisation-bound keys).",
+    },
+    {
         "name": "fleet",
         "description": "Organisation keys, vehicle checks and repairs.",
     },

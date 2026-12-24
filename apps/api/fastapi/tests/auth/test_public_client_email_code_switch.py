@@ -23,6 +23,7 @@ PHONE_APPS = (
 # Phone apps with no sign-in method of their own: only auth.barrels.gd signs people in.
 FRONT_DOOR_APPS: tuple[str, ...] = (
     # One key per line.
+    "carpark",
 )
 CODE = "424242"
 

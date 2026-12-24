@@ -356,6 +356,8 @@ export { capUpdateFeed } from "./clients/capUpdateFeed.js";
 export { capUpdatePredefinedArea } from "./clients/capUpdatePredefinedArea.js";
 export { capUpdateWebhook } from "./clients/capUpdateWebhook.js";
 export { capValidateAlert } from "./clients/capValidateAlert.js";
+export { carparkGetOverview } from "./clients/carparkGetOverview.js";
+export { carparkListMyOrganisations } from "./clients/carparkListMyOrganisations.js";
 export { casesAcceptRisk } from "./clients/casesAcceptRisk.js";
 export { casesApproveInvestigation } from "./clients/casesApproveInvestigation.js";
 export { casesChangeActionStatus } from "./clients/casesChangeActionStatus.js";
@@ -3264,6 +3266,18 @@ export {
   capValidateAlertMutationOptions,
   useCapValidateAlert,
 } from "./hooks/useCapValidateAlert.js";
+export type { CarparkGetOverviewQueryKey } from "./hooks/useCarparkGetOverview.js";
+export {
+  carparkGetOverviewQueryKey,
+  carparkGetOverviewQueryOptions,
+  useCarparkGetOverview,
+} from "./hooks/useCarparkGetOverview.js";
+export type { CarparkListMyOrganisationsQueryKey } from "./hooks/useCarparkListMyOrganisations.js";
+export {
+  carparkListMyOrganisationsQueryKey,
+  carparkListMyOrganisationsQueryOptions,
+  useCarparkListMyOrganisations,
+} from "./hooks/useCarparkListMyOrganisations.js";
 export {
   casesAcceptRiskMutationKey,
   casesAcceptRiskMutationOptions,
@@ -9502,6 +9516,8 @@ export type { CapWebhookRotate } from "./models/CapWebhookRotate.js";
 export type { CapWebhookRotated } from "./models/CapWebhookRotated.js";
 export type { CapWebhookUpdate } from "./models/CapWebhookUpdate.js";
 export type { CapWithdrawAction } from "./models/CapWithdrawAction.js";
+export type { CarparkMyOrganisation } from "./models/CarparkMyOrganisation.js";
+export type { CarparkOverview } from "./models/CarparkOverview.js";
 export type { CaseAccess } from "./models/CaseAccess.js";
 export type { CaseActionCreate } from "./models/CaseActionCreate.js";
 export type { CaseActionPublic } from "./models/CaseActionPublic.js";
@@ -16132,6 +16148,28 @@ export { capWebhookRotatedSchema } from "./zod/capWebhookRotatedSchema.js";
 export { capWebhookRotateSchema } from "./zod/capWebhookRotateSchema.js";
 export { capWebhookUpdateSchema } from "./zod/capWebhookUpdateSchema.js";
 export { capWithdrawActionSchema } from "./zod/capWithdrawActionSchema.js";
+export {
+  carparkGetOverviewErrorSchema,
+  carparkGetOverviewHeadersSchema,
+  carparkGetOverviewHeaderXBarrelsOrganisationSchema,
+  carparkGetOverviewResponseSchema,
+  carparkGetOverviewStatus200Schema,
+  carparkGetOverviewStatus400Schema,
+  carparkGetOverviewStatus401Schema,
+  carparkGetOverviewStatus403Schema,
+  carparkGetOverviewStatus404Schema,
+  carparkGetOverviewStatus422Schema,
+} from "./zod/carparkGetOverviewSchema.js";
+export {
+  carparkListMyOrganisationsErrorSchema,
+  carparkListMyOrganisationsResponseSchema,
+  carparkListMyOrganisationsStatus200Schema,
+  carparkListMyOrganisationsStatus401Schema,
+  carparkListMyOrganisationsStatus403Schema,
+  carparkListMyOrganisationsStatus422Schema,
+} from "./zod/carparkListMyOrganisationsSchema.js";
+export { carparkMyOrganisationSchema } from "./zod/carparkMyOrganisationSchema.js";
+export { carparkOverviewSchema } from "./zod/carparkOverviewSchema.js";
 export { caseAccessSchema } from "./zod/caseAccessSchema.js";
 export { caseActionCreateSchema } from "./zod/caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./zod/caseActionPublicSchema.js";

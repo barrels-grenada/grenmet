@@ -56,6 +56,14 @@
       "audit_reads": false,
       "description": "Sign in to the Bus app"
     },
+    "app.carpark.access": {
+      "binding": "global",
+      "entitlement": "app",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign in to the Barrels Parking app"
+    },
     "app.docs.access": {
       "binding": "global",
       "entitlement": "app",
@@ -1007,6 +1015,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Register, change and disable CAP webhooks"
+    },
+    "carpark.records.read": {
+      "binding": "organisation",
+      "entitlement": "carpark",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Barrels Parking: read the organisation's records"
     },
     "cms.access.assign": {
       "binding": "global",
@@ -4695,6 +4711,12 @@
         "cap.alert.read",
         "cap.dissemination.record",
         "cap.postevent.record"
+      ]
+    },
+    "carpark-member": {
+      "description": "Barrels Parking: sign in to the app; organisation roles are separate",
+      "keys": [
+        "app.carpark.access"
       ]
     },
     "console-admin": {

@@ -530,6 +530,8 @@ export type { CapWebhookRotate } from "./CapWebhookRotate.js";
 export type { CapWebhookRotated } from "./CapWebhookRotated.js";
 export type { CapWebhookUpdate } from "./CapWebhookUpdate.js";
 export type { CapWithdrawAction } from "./CapWithdrawAction.js";
+export type { CarparkMyOrganisation } from "./CarparkMyOrganisation.js";
+export type { CarparkOverview } from "./CarparkOverview.js";
 export type { CaseAccess } from "./CaseAccess.js";
 export type { CaseActionCreate } from "./CaseActionCreate.js";
 export type { CaseActionPublic } from "./CaseActionPublic.js";

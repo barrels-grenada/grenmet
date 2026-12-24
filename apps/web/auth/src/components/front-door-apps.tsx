@@ -78,6 +78,13 @@ export const FRONT_DOOR_APPS = {
     label: "Bus",
     listed: false,
   },
+  carpark: {
+    colour: "bg-info text-info-foreground",
+    continueAs: true,
+    icon: Sparkles,
+    label: "Barrels Parking",
+    listed: false,
+  },
   ticketing: {
     colour: "bg-success text-success-foreground",
     continueAs: false,

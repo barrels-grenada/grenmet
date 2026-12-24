@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-404 variables.
+405 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -105,6 +105,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `CAP_SIGNING_KEY` | api: cap | yes | no | hidden (secret) |
 | `CAP_SIGNING_KEY_REF` | api: cap | no | no | `"cap-signing-key"` |
 | `CAP_SSO_CLIENT_SECRET` | api: auth; web: cap | yes | no | hidden (secret) |
+| `CARPARK_APP_URL` | api: auth | no | no | `"https://park.barrels.gd"` |
 | `CDSAPI_KEY` | api: environmental | yes | no | hidden (secret) |
 | `CDSAPI_URL` | api: environmental | no | no | `"https://ads.atmosphere.copernicus.eu/api"` |
 | `CMS_API_URL` | web: gms | no | no | unset |
@@ -238,10 +239,10 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEWSLETTER_DIGEST_ENABLED` | api: subscriptions | no | no | `false` |
 | `NEWSLETTER_POSTS_FEED_URL` | api: subscriptions | no | no | unset |
 | `NEXT_PHASE` | web: account | no | no | unset |
-| `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin, mbia, signal; pwa: bus, janitor, salesbus, shopkeeper | no | no | web docs, web mbia, web signal: `"http://localhost:8000"`; web gaa-admin: `""`; pwa bus: see `apps/pwa/bus/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
+| `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin, mbia, signal; pwa: bus, carpark, janitor, salesbus, shopkeeper | no | no | web docs, web mbia, web signal: `"http://localhost:8000"`; web gaa-admin: `""`; pwa bus: see `apps/pwa/bus/src/env.ts`; pwa carpark: see `apps/pwa/carpark/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
 | `NEXT_PUBLIC_AUTH_APP_URL` | web: games | no | no | see `apps/web/games/src/env.ts` |
 | `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY` | web: auth | no | no | `""` |
-| `NEXT_PUBLIC_AUTH_URL` | pwa: bus, janitor, salesbus, shopkeeper | no | no | pwa bus: see `apps/pwa/bus/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
+| `NEXT_PUBLIC_AUTH_URL` | pwa: bus, carpark, janitor, salesbus, shopkeeper | no | no | pwa bus: see `apps/pwa/bus/src/env.ts`; pwa carpark: see `apps/pwa/carpark/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | web: gms | no | no | `""` |
 | `NEXT_PUBLIC_GMS_APP_URL` | web: gmsdash | no | no | unset |
 | `NEXT_PUBLIC_POSTHOG_HOST` | web: auth, docs, gaa-admin, gms | no | no | `"https://us.i.posthog.com"` |

@@ -79,7 +79,7 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3036 | `@barrelsgd/web-automotive` (`automotive.barrels.gd`) | Reserved (sector product, not built) |
 | 3037 | `@barrelsgd/web-delivery` (`delivery.barrels.gd`) | Reserved (sector product, not built) |
 | 3038 | `@barrelsgd/web-bus` (`bus.barrels.gd`) | Reserved (sector product, not built); ADR-0079 gives the host to the Bus PWA (3062) |
-| 3039 | `@barrelsgd/web-park` (`park.barrels.gd`) | Reserved (sector product, not built) |
+| 3039 | `@barrelsgd/pwa-carpark` (Barrels Parking PWA, `apps/pwa/carpark`) | Built, dev only; not deployed |
 | 3040 | `@barrelsgd/web-taxi` (`taxi.barrels.gd`) | Reserved (sector product, not built) |
 | 3041 | `@barrelsgd/web-homegrown` (`homegrown.barrels.gd`) | Reserved (sector product, not built) |
 | 3042 | `@barrelsgd/web-health` (Barrels Health, ADR-0062) | Reserved (product, not built; the host and reserved-name move land with ADR-0062 build step 1) |

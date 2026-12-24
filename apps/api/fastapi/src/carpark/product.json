@@ -1,0 +1,15 @@
+{
+  "name": "carpark",
+  "port": 3039,
+  "title": "Barrels Parking",
+  "short": "Parking",
+  "accent": "#1d4ed8",
+  "site": "https://park.barrels.gd",
+  "revision": "carparkschema20270115",
+  "migration": "apps/api/fastapi/alembic/versions/2027-01-15_carpark_schema.py",
+  "reservedRow": "| 3039 | `@barrelsgd/web-park` (`park.barrels.gd`) | Reserved (sector product, not built) |",
+  "skipped": [
+    "reserved-name",
+    "reserved-name-doc"
+  ]
+}

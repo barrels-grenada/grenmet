@@ -343,6 +343,8 @@ export { capUpdateFeed } from "./capUpdateFeed.js";
 export { capUpdatePredefinedArea } from "./capUpdatePredefinedArea.js";
 export { capUpdateWebhook } from "./capUpdateWebhook.js";
 export { capValidateAlert } from "./capValidateAlert.js";
+export { carparkGetOverview } from "./carparkGetOverview.js";
+export { carparkListMyOrganisations } from "./carparkListMyOrganisations.js";
 export { casesAcceptRisk } from "./casesAcceptRisk.js";
 export { casesApproveInvestigation } from "./casesApproveInvestigation.js";
 export { casesChangeActionStatus } from "./casesChangeActionStatus.js";

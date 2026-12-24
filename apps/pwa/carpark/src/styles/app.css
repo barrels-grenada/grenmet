@@ -1,0 +1,20 @@
+@import "tailwindcss";
+@import "@barrelsgd/ui/styles/app-feel";
+@import "@barrelsgd/pwa-kit/styles/base";
+
+/*
+ * Barrels Parking's look. The shared parts (packages/pwa-kit) colour themselves only
+ * with the --color-pwa-* names; set them here. Never use --gm-* tokens.
+ */
+@theme {
+  --color-pwa-background: #ffffff;
+  --color-pwa-accent: #1d4ed8;
+  --color-pwa-on-accent: #ffffff;
+
+  --font-sans: system-ui, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+}

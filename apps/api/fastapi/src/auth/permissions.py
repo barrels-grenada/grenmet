@@ -657,6 +657,11 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "Bus app member: sign in to the Bus app; transport roles are separate",
         ("app.bus.access",),
     ),
+    # Barrels Parking access. Not self-service; sign-in only.
+    "carpark-member": (
+        "Barrels Parking: sign in to the app; organisation roles are separate",
+        ("app.carpark.access",),
+    ),
     "bookings-member": (
         "Barrels Bookings member: granted on first sign-in",
         ("app.bookings.access",),

@@ -459,6 +459,14 @@
     },
     "skip": [
       {
+        "path": "/api/v1/carpark/me/organisations",
+        "reason": "new product, not reviewed for the nightly sweep yet"
+      },
+      {
+        "path": "/api/v1/carpark/org/overview",
+        "reason": "new product, not reviewed for the nightly sweep yet"
+      },
+      {
         "path": "/api/v1/inspections/org/occurrences",
         "reason": "needs date_from and date_to, which the sweep does not send"
       },

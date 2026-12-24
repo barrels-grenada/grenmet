@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { MyShifts } from "@/lib/my-shifts";
@@ -122,6 +123,17 @@ describe("RosteredShiftFields", () => {
     }
     render(page, { container, hydrate: true });
     expect(screen.getByLabelText("Day")).toHaveValue("2026-12-25");
+    expect(screen.getByLabelText("Shift")).toHaveValue("N");
+  });
+
+  it("still follows the day after the page ran twice, and in strict mode", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const page = <StrictMode>{fields(SHIFTS, "2026-12-24")}</StrictMode>;
+    container.innerHTML = renderToString(page);
+    render(page, { container, hydrate: true });
+    expect(screen.getByLabelText("Shift")).toHaveValue("M");
+    change("Day", "2026-12-25");
     expect(screen.getByLabelText("Shift")).toHaveValue("N");
   });
 

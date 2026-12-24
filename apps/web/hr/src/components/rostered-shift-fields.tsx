@@ -67,7 +67,11 @@ export function RosteredShiftFields({
   // does not know those values and would write its own over them.
   useLayoutEffect(() => {
     setDay(dayRef.current?.value ?? "");
-    setTyped((current) => shiftRef.current?.value || current);
+    const shift = shiftRef.current;
+    // Only what differs from the page as it was sent was typed by a person.
+    if (shift && shift.value !== shift.defaultValue) {
+      setTyped(shift.value);
+    }
     setRunning(true);
   }, []);
   const code = typed ?? (running ? shifts?.byDay[day] : undefined) ?? "";

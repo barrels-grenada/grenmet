@@ -27,6 +27,7 @@ const KINDS = [
   "marine-forecast",
   "outlook",
 ] as const satisfies readonly ShiftDuty["kind"][];
+const YEAR_DAY = /^\d{2}-\d{2}$/u;
 /** High enough for a finger. */
 const TOUCH = "h-11";
 const TOUCH_SELECT = "[&_select]:h-11";
@@ -81,20 +82,73 @@ interface Row extends ShiftDuty {
   id: number;
 }
 
+const DAY = 24 * 60;
+const minutes = (time: string) =>
+  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** Minutes between two times of day, also over midnight. */
+function apart(one: string, other: string): number {
+  const gap = Math.abs(minutes(one) - minutes(other));
+  return Math.min(gap, DAY - gap);
+}
+
+/** Whether the calendar has this day in a leap year. An unfinished one is the browser's to refuse. */
+function exists(day: string | null | undefined): boolean {
+  if (!(day && YEAR_DAY.test(day))) return true;
+  const at = new Date(`2000-${day}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(5, 10) === day;
+}
+
+interface Problems {
+  kind?: string;
+  seasonFrom?: string;
+  seasonTo?: string;
+  time?: string;
+}
+
+/** What the server would refuse in this row, said where it stands. */
+function problemsOf(
+  row: Row,
+  rows: readonly Row[],
+  hours: Record<ShiftDuty["shift"], ShiftHours>
+): Problems {
+  const same = rows.filter((one) => one.id !== row.id && one.kind === row.kind);
+  const found: Problems = {};
+  if (row.kind !== "outlook" && same.length > 0) {
+    found.kind = `${productTitle(row.kind)} stands in the list more than once. Only outlooks may repeat.`;
+  }
+  if (row.time !== "") {
+    const { end, start } = hours[row.shift];
+    const near =
+      row.kind === "outlook"
+        ? same.find(
+            (one) => one.time !== "" && apart(one.time, row.time) < 6 * 60
+          )
+        : undefined;
+    if (!inShift(row.time, hours[row.shift])) {
+      found.time = `The ${shiftTitle(row.shift).toLowerCase()} works from ${start} to ${end}.`;
+    } else if (near) {
+      found.time = `Another outlook is due at ${near.time}. Outlooks are at least six hours apart.`;
+    }
+  }
+  const NO_DAY = "This day does not exist. Write the month, then the day.";
+  if (!exists(row.season_from)) found.seasonFrom = NO_DAY;
+  if (!exists(row.season_to)) found.seasonTo = NO_DAY;
+  return found;
+}
+
 function DutyFields({
-  hours,
   onChange,
   onRemove,
+  problems,
   row,
 }: {
-  hours: Record<ShiftDuty["shift"], ShiftHours>;
   onChange: (change: Partial<ShiftDuty>) => void;
   onRemove: () => void;
+  problems: Problems;
   row: Row;
 }) {
   const id = useId();
-  const outside = row.time !== "" && !inShift(row.time, hours[row.shift]);
-  const { end, start } = hours[row.shift];
   const name = `${productTitle(row.kind)} at ${row.time || "no time"}`;
   return (
     <fieldset className="space-y-3 border-t pt-4 first:border-t-0 first:pt-0">
@@ -103,6 +157,8 @@ function DutyFields({
         <Field>
           <FieldLabel htmlFor={`${id}-kind`}>Forecast</FieldLabel>
           <NativeSelect
+            aria-describedby={problems.kind ? `${id}-kind-error` : undefined}
+            aria-invalid={Boolean(problems.kind)}
             className={TOUCH_SELECT}
             id={`${id}-kind`}
             onChange={(event) =>
@@ -116,6 +172,9 @@ function DutyFields({
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          {problems.kind ? (
+            <FieldError id={`${id}-kind-error`}>{problems.kind}</FieldError>
+          ) : null}
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-shift`}>Shift</FieldLabel>
@@ -137,8 +196,8 @@ function DutyFields({
         <Field>
           <FieldLabel htmlFor={`${id}-time`}>Due at</FieldLabel>
           <Input
-            aria-describedby={outside ? `${id}-outside` : undefined}
-            aria-invalid={outside}
+            aria-describedby={problems.time ? `${id}-time-error` : undefined}
+            aria-invalid={Boolean(problems.time)}
             className={TOUCH}
             id={`${id}-time`}
             onChange={(event) => onChange({ time: event.target.value })}
@@ -146,11 +205,8 @@ function DutyFields({
             type="time"
             value={row.time}
           />
-          {outside ? (
-            <FieldError id={`${id}-outside`}>
-              The {shiftTitle(row.shift).toLowerCase()} works from {start} to{" "}
-              {end}.
-            </FieldError>
+          {problems.time ? (
+            <FieldError id={`${id}-time-error`}>{problems.time}</FieldError>
           ) : null}
         </Field>
         <Field>
@@ -176,7 +232,8 @@ function DutyFields({
         <Field>
           <FieldLabel htmlFor={`${id}-from`}>Season from (optional)</FieldLabel>
           <Input
-            aria-describedby={`${id}-season`}
+            aria-describedby={`${id}-season${problems.seasonFrom ? ` ${id}-from-error` : ""}`}
+            aria-invalid={Boolean(problems.seasonFrom)}
             className={TOUCH}
             id={`${id}-from`}
             onChange={(event) =>
@@ -187,6 +244,11 @@ function DutyFields({
             required={Boolean(row.season_to)}
             value={row.season_from ?? ""}
           />
+          {problems.seasonFrom ? (
+            <FieldError id={`${id}-from-error`}>
+              {problems.seasonFrom}
+            </FieldError>
+          ) : null}
           <FieldDescription id={`${id}-season`}>
             Month and day. Empty: all year
           </FieldDescription>
@@ -194,7 +256,8 @@ function DutyFields({
         <Field>
           <FieldLabel htmlFor={`${id}-to`}>Season to (optional)</FieldLabel>
           <Input
-            aria-describedby={`${id}-season`}
+            aria-describedby={`${id}-season${problems.seasonTo ? ` ${id}-to-error` : ""}`}
+            aria-invalid={Boolean(problems.seasonTo)}
             className={TOUCH}
             id={`${id}-to`}
             onChange={(event) =>
@@ -205,6 +268,9 @@ function DutyFields({
             required={Boolean(row.season_from)}
             value={row.season_to ?? ""}
           />
+          {problems.seasonTo ? (
+            <FieldError id={`${id}-to-error`}>{problems.seasonTo}</FieldError>
+          ) : null}
         </Field>
       </div>
       <Button
@@ -242,8 +308,8 @@ export function DutiesForm({
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
   const add = useRef<HTMLButtonElement>(null);
-  const outside = rows.some(
-    (row) => row.time !== "" && !inShift(row.time, hours[row.shift])
+  const problems = new Map(
+    rows.map((row) => [row.id, problemsOf(row, rows, hours)])
   );
 
   function edit(next: Row[]) {
@@ -278,10 +344,11 @@ export function DutiesForm({
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (outside) {
-          setError(
-            "A time lies outside its shift. Change the time or the shift."
-          );
+        if ([...problems.values()].some((of) => Object.keys(of).length > 0)) {
+          setError("Not saved. Look at what is marked in red above.");
+          event.currentTarget
+            .querySelector<HTMLElement>('[aria-invalid="true"]')
+            ?.focus();
           return;
         }
         save(rows.map(({ id: _, ...duty }) => duty));
@@ -301,7 +368,6 @@ export function DutiesForm({
         ) : null}
         {rows.map((row) => (
           <DutyFields
-            hours={hours}
             key={row.id}
             onChange={(change) =>
               edit(
@@ -314,6 +380,7 @@ export function DutiesForm({
               edit(rows.filter((one) => one.id !== row.id));
               add.current?.focus();
             }}
+            problems={problems.get(row.id) ?? {}}
             row={row}
           />
         ))}

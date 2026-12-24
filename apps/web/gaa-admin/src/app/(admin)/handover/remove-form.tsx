@@ -125,7 +125,12 @@ export function RemoveForm({ handoverId }: { handoverId: string }) {
           I checked the words. This cannot be undone, and my name is recorded.
         </label>
         {error ? <FieldError>{error}</FieldError> : null}
-        <Button disabled={pending} type="submit" variant="destructive">
+        <Button
+          className="min-h-11"
+          disabled={pending}
+          type="submit"
+          variant="destructive"
+        >
           {pending ? "Removing…" : "Remove these words"}
         </Button>
         <div aria-live="polite" className="text-sm">

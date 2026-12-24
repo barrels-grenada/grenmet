@@ -48,7 +48,7 @@ export function AcceptForm({ handoverId }: { handoverId: string }) {
         </FieldDescription>
       </Field>
       {error ? <FieldError>{error}</FieldError> : null}
-      <Button disabled={pending} type="submit">
+      <Button className="min-h-11" disabled={pending} type="submit">
         {pending ? "Signing…" : "Sign and take over"}
       </Button>
     </form>

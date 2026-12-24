@@ -15,6 +15,7 @@ import { DutiesForm, DutiesTable } from "./duties-form";
 
 const OUTSIDE = /morning shift works from 05:30 to 14:00/u;
 const LATE = /Morning shift, 1 June to 30 November, late after 15 min/u;
+const MARKED = /^Not saved\. Look at/u;
 const DUTY = {
   grace_minutes: 15,
   kind: "morning" as const,
@@ -116,4 +117,88 @@ it("takes no change while it saves, and an empty number is not zero", async () =
   await waitFor(() => expect(late.matches(":disabled")).toBe(true));
   done({ ok: true });
   await waitFor(() => expect(screen.getByText("Saved.")).toBeTruthy());
+});
+
+it.each([
+  [
+    "a second morning forecast",
+    [DUTY, { ...DUTY, time: "08:00" }],
+    /more than once/u,
+  ],
+  [
+    "outlooks that are too close, also over midnight",
+    [
+      {
+        ...DUTY,
+        kind: "outlook" as const,
+        shift: "night" as const,
+        time: "23:00",
+      },
+      {
+        ...DUTY,
+        kind: "outlook" as const,
+        shift: "night" as const,
+        time: "03:00",
+      },
+    ],
+    /at least six hours apart/u,
+  ],
+  [
+    "30 February",
+    [{ ...DUTY, season_from: "02-01", season_to: "02-30" }],
+    /This day does not exist/u,
+  ],
+])(
+  "says at the row itself what is wrong with %s, and saves nothing",
+  (_, duties, text) => {
+    render(
+      <DutiesForm
+        duties={duties}
+        hours={FALLBACK_HOURS}
+        hoursKnown
+        usual={false}
+      />
+    );
+    fireEvent.change(
+      screen.getAllByLabelText("Late after (minutes)")[0] as HTMLElement,
+      {
+        target: { value: "20" },
+      }
+    );
+    const [said] = screen.getAllByText(text);
+    press("Save");
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(screen.getByText(MARKED)).toBeTruthy();
+    const wrong = document.activeElement;
+    expect(wrong?.getAttribute("aria-invalid")).toBe("true");
+    expect(wrong?.getAttribute("aria-describedby")).toContain(said?.id);
+  }
+);
+
+it("takes outlooks six hours apart and 29 February", async () => {
+  render(
+    <DutiesForm
+      duties={[
+        { ...DUTY, kind: "outlook", time: "07:00" },
+        {
+          ...DUTY,
+          kind: "outlook",
+          season_from: "02-01",
+          season_to: "02-29",
+          time: "13:00",
+        },
+      ]}
+      hours={FALLBACK_HOURS}
+      hoursKnown
+      usual={false}
+    />
+  );
+  fireEvent.change(
+    screen.getAllByLabelText("Late after (minutes)")[0] as HTMLElement,
+    {
+      target: { value: "20" },
+    }
+  );
+  press("Save");
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
 });

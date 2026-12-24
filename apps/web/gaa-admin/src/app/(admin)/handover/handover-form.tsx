@@ -261,6 +261,7 @@ export function HandoverForm({
                 <div className="flex items-center justify-between gap-3">
                   <h4 className="text-sm font-medium">{title}</h4>
                   <Button
+                    className="min-h-11"
                     onClick={() =>
                       setItems((all) => all.filter((one) => one.id !== item.id))
                     }
@@ -305,6 +306,7 @@ export function HandoverForm({
         <div className="flex flex-wrap gap-2">
           {(["fault", "action"] as const).map((kind) => (
             <Button
+              className="min-h-11"
               key={kind}
               onClick={() => add(kind)}
               size="sm"
@@ -353,7 +355,7 @@ export function HandoverForm({
           a new one.
         </p>
         {error ? <FieldError>{error}</FieldError> : null}
-        <Button disabled={pending} type="submit">
+        <Button className="min-h-11" disabled={pending} type="submit">
           {pending ? "Signing…" : "Sign and hand over"}
         </Button>
       </div>

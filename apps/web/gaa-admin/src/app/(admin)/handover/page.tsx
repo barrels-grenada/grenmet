@@ -117,6 +117,7 @@ function NewestPanel({
         <HandoverView handover={newest} />
         {canWrite && newest.created_by_me ? (
           <Button
+            className="min-h-11"
             render={<a href="/handover?correct=1" />}
             size="sm"
             variant="outline"
@@ -212,6 +213,7 @@ function Pages({ page, total_pages }: HandoverPage) {
     <nav aria-label="Older and newer handovers" className="flex gap-3">
       {page > 1 ? (
         <Button
+          className="min-h-11"
           render={<a href={`/handover?page=${page - 1}`} />}
           size="sm"
           variant="outline"
@@ -221,6 +223,7 @@ function Pages({ page, total_pages }: HandoverPage) {
       ) : null}
       {page < total_pages ? (
         <Button
+          className="min-h-11"
           render={<a href={`/handover?page=${page + 1}`} />}
           size="sm"
           variant="outline"
@@ -334,6 +337,7 @@ export default async function ShiftHandoverPage({
       <PageHeader
         actions={
           <Button
+            className="min-h-11"
             nativeButton={false}
             render={<Link href="/handover/duties" />}
             variant="outline"

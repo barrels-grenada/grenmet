@@ -61,7 +61,7 @@ check_api_secrets(settings, auth_settings)
 
 
 def _database_of(product: str) -> ModuleType | None:
-    """A product's own database module, or None when it is not installed (#2873)."""
+    """A product's own database module, or None when it was taken out (#2873)."""
     return import_module(f"src.{product}.database") if installed(product) else None
 
 

@@ -11,6 +11,8 @@ import ast
 import json
 import sys
 from importlib import import_module
+from importlib.machinery import ModuleSpec
+from importlib.util import find_spec
 from pathlib import Path
 from types import ModuleType
 
@@ -25,7 +27,8 @@ from src.domains import (
     DOMAINS,
     MOUNT_ORDER,
     NOTIFICATION_CATALOGUE_ORDER,
-    installed,
+    ProductPackagesError,
+    check_products,
     job_schedule,
     ordered_mounts,
     run_registrations,
@@ -107,10 +110,10 @@ def test_a_mount_order_key_with_no_router_fails() -> None:
         ordered_mounts(tuple(d for d in DOMAINS if d.name != "auth"))
 
 
-def test_a_product_that_is_not_installed_is_passed_over(
+def test_a_product_named_as_removed_is_passed_over(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setitem(sys.modules, "src.hr", None)
+    monkeypatch.setattr("src.domains.REMOVED_PRODUCTS", frozenset({"hr"}))
     mounts = ordered_mounts(tuple(d for d in DOMAINS if d.name != "hr"))
     assert [m.key for m in mounts] == [
         key for key in MOUNT_ORDER if not key.startswith("hr.")
@@ -123,9 +126,37 @@ def test_a_typo_in_mount_order_still_fails(monkeypatch: pytest.MonkeyPatch) -> N
         ordered_mounts()
 
 
-def test_only_a_product_may_be_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setitem(sys.modules, "src.auth", None)
-    assert installed("auth"), "a platform module is never passed over"
+def test_a_missing_product_is_refused_until_it_is_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    check_products()
+    monkeypatch.setitem(sys.modules, "src.hr", None)
+    with pytest.raises(ProductPackagesError, match=r"missing: \['hr'\]"):
+        check_products()
+    monkeypatch.setattr("src.domains.REMOVED_PRODUCTS", frozenset({"hr"}))
+    check_products()
+
+
+def test_a_product_folder_left_without_code_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    empty = ModuleSpec("src.hr", None, is_package=True)
+    monkeypatch.setattr(
+        "src.domains.find_spec",
+        lambda name: empty if name == "src.hr" else find_spec(name),
+    )
+    with pytest.raises(ProductPackagesError, match=r"missing: \['hr'\]"):
+        check_products()
+
+
+def test_a_removed_name_must_match_the_folders(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("src.domains.REMOVED_PRODUCTS", frozenset({"hr", "auth"}))
+    with pytest.raises(ProductPackagesError) as caught:
+        check_products()
+    assert "names no product module: ['auth']" in str(caught.value)
+    assert "still there: ['hr']" in str(caught.value)
 
 
 def test_a_mount_must_carry_its_domain_name() -> None:

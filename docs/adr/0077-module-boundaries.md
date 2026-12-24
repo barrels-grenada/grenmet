@@ -91,13 +91,16 @@ Every package under `src/` is in exactly one layer, recorded in
 **The goal, as a test (owner, 7 Dec):** "we can delete a module and everything
 else should operate properly."
 
-- Deleting any product module, meaning its package and its one registration
-  line, leaves the app starting and every other module's tests passing.
+- Deleting any product module, meaning its package, and naming it in
+  `REMOVED_PRODUCTS` (`src/module_layers.py`), leaves the app starting and every
+  other module's tests passing.
 - A platform module is a foundation. It can be deleted once no product uses it.
 - `tests/test_product_removal.py` starts the app and loads the worker without
-  each product in turn; the products that cannot go yet are listed, with the
-  reason, in `tests/snapshots/product_removal_blocked.json`. A missing product
-  package is passed over at start-up; a missing platform module still fails.
+  each product in turn, and proves the rule below with production settings.
+- Only a product named in `REMOVED_PRODUCTS` is passed over at start-up. A product
+  or platform folder that is missing without being named stops the API, the workers
+  and Alembic in every environment, so a packaging mistake cannot run with routes
+  missing. A name whose folder is still there stops the start too.
 - Running every other module's tests without the product is a later slice of
   #2873. Until then, the import ratchet below is the other guard.
 

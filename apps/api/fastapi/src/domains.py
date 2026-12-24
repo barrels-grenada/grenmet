@@ -49,7 +49,7 @@ from src.feature_flags.register import DOMAIN as FEATURE_FLAGS
 from src.feedback.register import DOMAIN as FEEDBACK
 from src.flights.register import DOMAIN as FLIGHTS
 from src.hazard_library.register import DOMAIN as HAZARD_LIBRARY
-from src.module_layers import PRODUCT_MODULES
+from src.module_layers import PRODUCT_MODULES, REMOVED_PRODUCTS
 from src.monitoring.register import DOMAIN as MONITORING
 from src.notifications.register import DOMAIN as NOTIFICATIONS
 from src.operations.register import DOMAIN as OPERATIONS
@@ -67,22 +67,68 @@ from src.webhooks.register import DOMAIN as WEBHOOKS
 from src.webhooks_out.register import DOMAIN as WEBHOOKS_OUT
 
 
+class ProductPackagesError(RuntimeError):
+    """The product folders and ``REMOVED_PRODUCTS`` disagree."""
+
+
 def installed(module: str) -> bool:
-    """False only for a product module whose package is not there (#2873)."""
-    return module not in PRODUCT_MODULES or find_spec(f"src.{module}") is not None
+    """False only for a product named in ``REMOVED_PRODUCTS`` (#2873)."""
+    return module not in REMOVED_PRODUCTS
 
 
-def _product(name: str) -> tuple[Domain, ...]:
-    """A product's manifest, or nothing when the product is not installed.
+def _has_package(product: str) -> bool:
+    """Whether the product's code is there; a folder left with no code is not."""
+    spec = find_spec(f"src.{product}")
+    return spec is not None and spec.origin is not None
+
+
+def check_products() -> None:
+    """Refuse to start when a product is missing and nobody named its removal.
+
+    Runs in every environment, so a bad image fails before production. A name
+    whose folder is still there fails too: left behind, it would hide the day
+    that folder goes missing by accident.
+    """
+    problems: list[str] = []
+    unknown = sorted(REMOVED_PRODUCTS - PRODUCT_MODULES)
+    if unknown:
+        problems.append(f"REMOVED_PRODUCTS names no product module: {unknown}")
+    missing = sorted(
+        name for name in PRODUCT_MODULES - REMOVED_PRODUCTS if not _has_package(name)
+    )
+    if missing:
+        problems.append(f"product folders are missing: {missing}")
+    present = sorted(
+        name for name in REMOVED_PRODUCTS & PRODUCT_MODULES if _has_package(name)
+    )
+    if present:
+        problems.append(f"named in REMOVED_PRODUCTS but still there: {present}")
+    if problems:
+        raise ProductPackagesError(
+            "Refusing to start: "
+            + "; ".join(problems)
+            + ". A product is taken out by deleting its folder and naming it in "
+            "REMOVED_PRODUCTS (src/module_layers.py) in the same change."
+        )
+
+
+# Before any manifest loads: the API, the workers and Alembic all import this file.
+check_products()
+
+
+def _product(manifest: str) -> tuple[Domain, ...]:
+    """A product's manifest, or nothing when the product was taken out.
 
     A platform module is imported above and must be there; a product that is
-    there but broken still fails here.
+    there but broken still fails here. The path is written in full because
+    ``tests/test_deploy_compose_env.py`` follows it to find what a worker loads.
     """
+    name = manifest.split(".")[1]
     if name not in PRODUCT_MODULES:
         raise ValueError(f"{name!r} is not a product module (src/module_layers.py)")
     if not installed(name):
         return ()
-    return (import_module(f"src.{name}.register").DOMAIN,)
+    return (import_module(manifest).DOMAIN,)
 
 
 # Registered manifests, one line per domain. Leaving a line out drops everything
@@ -93,22 +139,22 @@ DOMAINS: tuple[Domain, ...] = (
     CONTACTS,
     FLIGHTS,
     PROFILE_IMAGES,
-    *_product("ticketing"),
+    *_product("src.ticketing.register"),
     MONITORING,
-    *_product("opslog"),
+    *_product("src.opslog.register"),
     ANALYTICS,
-    *_product("incidents"),
-    *_product("aviationmet"),
-    *_product("aviation_reports"),
-    *_product("climate_bulletins"),
-    *_product("tropical_systems"),
-    *_product("forecasts"),
-    *_product("forecast_verification"),
+    *_product("src.incidents.register"),
+    *_product("src.aviationmet.register"),
+    *_product("src.aviation_reports.register"),
+    *_product("src.climate_bulletins.register"),
+    *_product("src.tropical_systems.register"),
+    *_product("src.forecasts.register"),
+    *_product("src.forecast_verification.register"),
     OPSPICTURE,
     APPROVALS,
     CASES,
     COMMERCE,
-    *_product("salesbus"),
+    *_product("src.salesbus.register"),
     ORGANISATIONS,
     OPERATIONS,
     STORAGE,
@@ -118,32 +164,32 @@ DOMAINS: tuple[Domain, ...] = (
     FEEDBACK,
     CONTENT_DISTRIBUTION,
     ENVIRONMENTAL,
-    *_product("almanac"),
-    *_product("wxwatch"),
-    *_product("nhc"),
+    *_product("src.almanac.register"),
+    *_product("src.wxwatch.register"),
+    *_product("src.nhc.register"),
     AUTH,
     AUDIT,
     BASELINE,
     BILLING,
-    *_product("bookings"),
-    *_product("cap"),
+    *_product("src.bookings.register"),
+    *_product("src.cap.register"),
     HAZARD_LIBRARY,
-    *_product("eregister"),
-    *_product("events"),
+    *_product("src.eregister.register"),
+    *_product("src.events.register"),
     FEATURE_FLAGS,
-    *_product("hr"),
-    *_product("janitorial"),
-    *_product("models_guidance"),
+    *_product("src.hr.register"),
+    *_product("src.janitorial.register"),
+    *_product("src.models_guidance.register"),
     NOTIFICATIONS,
     PAYMENTS,
     REWARDS,
     REWARDS_GAMIFICATION,
     REWARDS_SOCIAL,
-    *_product("stores"),
+    *_product("src.stores.register"),
     SUBSCRIPTIONS,
-    *_product("app_waitlists"),
-    *_product("transport"),
-    *_product("wxproducts"),
+    *_product("src.app_waitlists.register"),
+    *_product("src.transport.register"),
+    *_product("src.wxproducts.register"),
 )
 
 if TYPE_CHECKING:
@@ -273,7 +319,7 @@ MOUNT_ORDER: tuple[str, ...] = (
 def ordered_mounts(domains: Iterable[Domain] = DOMAINS) -> list[Mount]:
     """Every mount in ``MOUNT_ORDER``; fails on a gap, a duplicate or a stray key.
 
-    The keys of a product that is not installed are passed over.
+    The keys of a product that was taken out are passed over.
     """
     by_key: dict[str, Mount] = {}
     names: set[str] = set()

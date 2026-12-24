@@ -6,10 +6,11 @@ Run by ``tests/test_product_removal.py`` in a fresh interpreter:
 
 It forks one child with every product present (``all``), loads the third-party
 libraries that child used, then forks one child per product from that, and
-writes one JSON object to standard output. A child sets
-``sys.modules["src.<product>"]`` to None before its first ``src`` import, so
-every import of that package fails as it does when the folder is deleted.
-Only ``src.module_layers``, which imports nothing, is read before the fork.
+writes one JSON object to standard output. A child names the product in
+``REMOVED_PRODUCTS`` and sets ``sys.modules["src.<product>"]`` to None before any
+other ``src`` import, so every import of that package fails as it does when the
+folder is deleted. Only ``src.module_layers``, which imports nothing, is read
+before the fork.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ import traceback
 from importlib import import_module
 from pathlib import Path
 
-from src.module_layers import PRODUCT_MODULES
+from src import module_layers
 
 EVERY_PRODUCT = "all"
 # Never loaded before a fork: a child must import these itself.
@@ -40,6 +41,7 @@ async def _start_and_stop() -> None:
 
 def _report(product: str) -> dict[str, object]:
     if product != EVERY_PRODUCT:
+        module_layers.REMOVED_PRODUCTS = frozenset({product})
         sys.modules[f"src.{product}"] = None  # type: ignore[assignment]
 
     from fastapi.routing import iter_route_contexts
@@ -134,7 +136,7 @@ def _boot_each(out: Path, products: list[str]) -> None:
 def main() -> None:
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder)
-        _boot_each(out, sorted(PRODUCT_MODULES))
+        _boot_each(out, sorted(module_layers.PRODUCT_MODULES))
         results = {p.stem: json.loads(p.read_text()) for p in out.glob("*.json")}
     sys.stdout.write(json.dumps(results))
 

@@ -67,6 +67,8 @@ if TYPE_CHECKING:
 
 #: Fixed, so the same item has the same id on every run and every machine.
 NAMESPACE: Final = UUID("5e1a2f0c-7d1b-4c57-9a3e-0d6a5b7c1e24")
+#: The account the weather samples are signed by.
+FORECASTER: Final = ("forecast-desk", "Sample", "Forecaster")
 MARK: Final = f"{SAMPLE_MARK}, not real weather."
 READING_NOTE: Final = "SAMPLE DATA: made-up values, not an observation."
 #: What ``seed_products`` publishes; the rest are drafts.
@@ -151,9 +153,7 @@ def sample_id(name: str) -> UUID:
 
 
 async def _author(session: AsyncSession, result: SeedResult) -> User:
-    return acting_as(
-        await sample_user(session, "forecast-desk", "Sample", "Forecaster", result)
-    )
+    return acting_as(await sample_user(session, *FORECASTER, result))
 
 
 async def seed(session: AsyncSession, result: SeedResult) -> None:
@@ -335,6 +335,14 @@ def _drafts(now: datetime) -> dict[str, dict[str, str]]:
             "consecutiveDays": "3",
         },
     }
+
+
+def decode_evening(content: bytes) -> str:
+    """Refuse a damaged file: a replacement character would be published for good."""
+    try:
+        return content.decode("utf-8")
+    except UnicodeDecodeError:
+        raise SampleSeedRefusedError("The evening file is not UTF-8 text") from None
 
 
 def read_evening(raw: str) -> dict[str, str]:

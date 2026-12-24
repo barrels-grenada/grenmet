@@ -7,14 +7,16 @@ follows the home address: kept with the employment record, removed by the six-ye
 with its audit copies. Plate, dates, reasons and signed documents are not touched.
 """
 
+import uuid
 from datetime import date
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth import service
+from src.auth.models import User
 from src.hr import retention
 from src.hr.leave.models import LeaveRequest
 from src.hr.models import EmploymentRecord
@@ -394,3 +396,86 @@ async def test_a_moved_permit_keeps_only_what_its_holder_of_today_wrote(
     assert FIRST not in trail
     assert "Maria Joseph" not in trail
     assert (SECOND in trail) is second_writes
+
+
+async def _moved_permit(
+    db: AsyncSession, **typed: str
+) -> tuple[ParkingPermit, User, User]:
+    """Filed for the first person with ``typed`` on it, then handed over as it was."""
+    first = await make_user(db)
+    second = await make_user(db)
+    second.first_name, second.last_name = "Kim", "Charles"
+    department = await make_department(db)
+    permit = ParkingPermit(
+        user_id=first.id,
+        department_id=department.id,
+        submitted_by_user_id=first.id,
+        vehicle_registration_no="PLATE8",
+        **typed,
+    )
+    db.add(permit)
+    await db.commit()
+    permit.user_id = second.id
+    await db.commit()
+    return permit, first, second
+
+
+async def test_the_person_of_today_does_not_take_an_earlier_number_along(
+    db_async: AsyncSession,
+) -> None:
+    """The number on the permit is still the first person's when the second one leaves."""
+    permit, _first, second = await _moved_permit(db_async, phone=FIRST)
+    permit_id = permit.id
+
+    await service.delete_user(session=db_async, user=second)
+    db_async.expire_all()
+
+    row = await db_async.get_one(ParkingPermit, permit_id)
+    assert row.phone == FIRST
+    assert FIRST in await _audit_text(db_async, "parking_permit", str(permit_id))
+
+
+async def test_the_own_name_of_the_person_of_today_goes_whenever_it_was_typed(
+    db_async: AsyncSession,
+) -> None:
+    """The officer typed who collected the decal first, and then for whom the permit is."""
+    permit, _first, second = await _moved_permit(db_async, received_by="Kim Charles")
+    permit_id = permit.id
+    assert "Kim Charles" in await _audit_text(
+        db_async, "parking_permit", str(permit_id)
+    )
+
+    await service.delete_user(session=db_async, user=second)
+    db_async.expire_all()
+
+    row = await db_async.get_one(ParkingPermit, permit_id)
+    assert row.received_by is None
+    assert "Kim Charles" not in await _audit_text(
+        db_async, "parking_permit", str(permit_id)
+    )
+
+
+async def test_a_permit_without_a_trail_loses_the_number_of_its_holder(
+    db_async: AsyncSession,
+) -> None:
+    """Older than the audit trail, so no row says who wrote the number."""
+    user = await make_user(db_async)
+    department = await make_department(db_async)
+    permit_id = uuid.uuid4()
+    await db_async.execute(
+        insert(ParkingPermit).values(
+            id=permit_id,
+            user_id=user.id,
+            department_id=department.id,
+            submitted_by_user_id=user.id,
+            vehicle_registration_no="PLATE10",
+            phone=PERMIT_PHONE,
+        )
+    )
+    await db_async.commit()
+    assert await _audit_text(db_async, "parking_permit", str(permit_id)) == ""
+
+    await service.delete_user(session=db_async, user=user)
+    db_async.expire_all()
+
+    assert (await db_async.get_one(ParkingPermit, permit_id)).phone is None

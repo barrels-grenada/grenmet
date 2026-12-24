@@ -35,6 +35,7 @@ from src.hr.signatures import service as signature_service
 from src.hr.workflow import transitions as workflow_transitions
 from src.hr.workflow.models import WorkflowInstance, WorkflowStatus, WorkflowType
 from src.hr.workflow.service import start_workflow_for_entity, submit_draft_workflow
+from src.organisations import grants
 from src.utils.datetime import utc_now
 
 from .models import ABSENCE_REASONS_REQUIRING_NOTES, AbsenceReason, AbsenteeReport
@@ -184,6 +185,7 @@ async def create_absentee_report(
     require_permission(
         current_user=current_user, permission_key="absentee.report.create"
     )
+    await grants.refuse_deleted_account(session, current_user.id)
     await validate_absentee_report(
         session=session,
         current_user=current_user,
@@ -245,6 +247,7 @@ async def create_absentee_report(
 async def _own_report_to_change(
     session: AsyncSession, current_user: User, report_id: uuid.UUID
 ) -> AbsenteeReport:
+    await grants.refuse_deleted_account(session, current_user.id)
     report = await lock_form(
         session, AbsenteeReport, report_id, AbsenteeReportNotFoundError
     )

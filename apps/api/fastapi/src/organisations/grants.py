@@ -375,18 +375,30 @@ async def _take_account_lock(session: AsyncSession, user_id: uuid.UUID) -> None:
     )
 
 
-async def refuse_deleted_account(session: AsyncSession, user_id: uuid.UUID) -> None:
+async def hold_accounts(session: AsyncSession, *user_ids: uuid.UUID) -> None:
+    """Take the account lock of each of these people, in id order. A deletion that runs is
+    waited for, and one that comes later waits for this transaction. For a write that
+    reads a person's name or changes a record of theirs: before any row lock, because the
+    deletion takes the account first and the person's records after it."""
+    for user_id in sorted(set(user_ids)):
+        await _take_account_lock(session, user_id)
+
+
+async def refuse_deleted_account(session: AsyncSession, *user_ids: uuid.UUID) -> None:
     """For something a person saves about themselves (a photo, a signature, a name on a
-    leaderboard, a profile): wait for a deletion of the account that is running, and
-    refuse when it went through. Unlike ``lock_user`` it reads nothing else and leaves
-    the loaded user and its roles alone."""
+    leaderboard, a profile, a form): wait for a deletion of the account that is running,
+    and refuse when it went through. The same for a form that somebody files for another
+    person: name both. Unlike ``lock_user`` it reads nothing else and leaves the loaded
+    user and its roles alone."""
     from src.auth.utils import ANONYMISED_PASSWORD_MARKER
 
-    await _take_account_lock(session, user_id)
+    await hold_accounts(session, *user_ids)
     deleted = await session.scalar(
-        select(User.id).where(
-            User.id == user_id, User.hashed_password == ANONYMISED_PASSWORD_MARKER
+        select(User.id)
+        .where(
+            User.id.in_(user_ids), User.hashed_password == ANONYMISED_PASSWORD_MARKER
         )
+        .limit(1)
     )
     if deleted is not None:
         raise AppException("This account has been deleted", 409)

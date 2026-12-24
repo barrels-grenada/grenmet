@@ -9,12 +9,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth.models import RoleAssignmentScope, User
+from src.exceptions import AppException
+from src.notifications import notices
 from src.notifications.models import (
     Notification,
     NotificationPreference,
     NotificationSetting,
     NotificationSnooze,
 )
+from src.notifications.schemas import NoticeCreate
 from src.rate_limit import limiter
 from src.staff.models import Organisation
 from src.utils.datetime import utc_now
@@ -586,3 +589,39 @@ async def test_a_member_of_several_organisations_must_name_one(
 
     assert response.status_code == 400, response.text
     assert "Select an organisation" in response.text
+
+
+async def test_a_notice_that_waited_for_the_deletion_of_its_sender_is_refused(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sender was let in, and the account is deleted before the words are stored."""
+    from src.auth import organisation_scope, service
+    from src.database import async_session_factory
+
+    sender = await _sender(db_async)
+    department = await make_department(db_async)
+    colleague = await make_user(db_async)
+    await make_employee(db_async, user=colleague, department_id=department.id)
+
+    async def deleted_meanwhile(*_args: object) -> None:
+        async with async_session_factory() as other:
+            gone = await other.get_one(User, sender.id)
+            await service.delete_user(session=other, user=gone)
+
+    monkeypatch.setattr(
+        organisation_scope, "require_organisation_permission", deleted_meanwhile
+    )
+    with pytest.raises(AppException) as refused:
+        await notices.send_notice(
+            session=db_async,
+            actor=sender,
+            organisation_id="gaa",
+            payload=NoticeCreate(
+                title="Late", message="Too late", department_id=department.id
+            ),
+        )
+
+    assert refused.value.status_code == 409
+    await db_async.rollback()
+    await db_async.refresh(colleague)
+    assert await _inbox(db_async, colleague) == []

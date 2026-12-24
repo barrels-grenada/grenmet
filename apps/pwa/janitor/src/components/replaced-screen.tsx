@@ -1,67 +1,38 @@
-import { useEffect, useState } from "react";
+import {
+  useCounted,
+  workWords,
+} from "@barrelsgd/pwa-kit/components/shared-phone";
+import { countedFor } from "@/lib/counted";
 import type { Person } from "@/lib/session";
-import { workStore } from "@/lib/work-queue";
+import type { CountedJob } from "@/lib/work-queue";
 
 const nameOf = (person: Person) => person.fullName || person.email;
 
-/** The keys of this person's work that waits on this phone. */
-function waitingOf(person: Person): readonly string[] {
-  return workStore(person.id)
-    .load()
-    .filter((job) => job.status === "pending")
-    .map((job) => job.key);
-}
-
 /**
  * Somebody else signed in on this phone in another window, so this window holds
- * their session too. Going on as them deletes what the first person still had to
- * send (`use-work-queue.ts`), and signing them out deletes what they had to send.
- * Each says how much. Another window may have added work since, so a press looks
- * again: when there is more than the screen said, it says so and waits for a new press.
+ * their session too. Going on as them deletes the work of everybody else on the
+ * phone, and signing them out deletes theirs. Each says how much, and deletes just
+ * that: when another window added more since, a press says so and waits for a new one.
  */
 export function ReplacedScreen(props: {
   readonly before: Person;
   readonly busy: boolean;
-  readonly onGoOn: () => void;
-  readonly onSignOut: () => void;
+  readonly onGoOn: (counted: readonly CountedJob[]) => unknown;
+  readonly onSignOut: (counted: readonly CountedJob[]) => unknown;
   readonly person: Person;
 }) {
-  // Not read on each paint: signing out deletes one of the two while the screen is
-  // still here. A browser tells this window of what the others store.
-  const [mine, setMine] = useState(() => waitingOf(props.before));
-  const [theirs, setTheirs] = useState(() => waitingOf(props.person));
-
   const { before, person } = props;
-  useEffect(() => {
-    const read = () => {
-      setMine(waitingOf(before));
-      setTheirs(waitingOf(person));
-    };
-    window.addEventListener("storage", read);
-    return () => window.removeEventListener("storage", read);
-  }, [before, person]);
-
-  function goOn() {
-    const now = waitingOf(props.before);
-    if (now.every((key) => mine.includes(key))) {
-      props.onGoOn();
-    } else {
-      setMine(now);
-    }
-  }
-
-  function signOut() {
-    const now = waitingOf(props.person);
-    if (now.every((key) => theirs.includes(key))) {
-      props.onSignOut();
-    } else {
-      setTheirs(now);
-    }
-  }
-
-  const name = nameOf(props.person);
+  const people = [before, person];
+  const others = useCounted(() =>
+    countedFor((owner) => owner !== person.id, people)
+  );
+  const theirs = useCounted(() =>
+    countedFor((owner) => owner === person.id, people)
+  );
+  const name = nameOf(person);
   const button =
     "min-h-14 rounded-xl px-5 py-2 text-lg font-semibold break-words disabled:opacity-60";
+  const busy = props.busy || others.busy || theirs.busy;
   return (
     <section className="flex flex-col gap-3">
       <div
@@ -69,32 +40,30 @@ export function ReplacedScreen(props: {
         role="alert"
       >
         <p>{name} signed in on this phone.</p>
-        {mine.length > 0 ? (
+        {others.shown.length > 0 ? (
           <p className="text-pwa-bad font-semibold">
-            {mine.length} waiting to send for {nameOf(props.before)}. Going on
-            as {name} deletes it. To keep it, sign {name} out and sign in again
-            as {nameOf(props.before)}.
+            {workWords(others.shown)} Going on as {name} deletes it. To keep it,
+            sign {name} out and sign in again as {nameOf(before)}.
           </p>
         ) : null}
-        {theirs.length > 0 ? (
+        {theirs.shown.length > 0 ? (
           <p className="text-pwa-bad font-semibold">
-            {theirs.length} waiting to send for {name}. Signing {name} out
-            deletes it.
+            {workWords(theirs.shown)} Signing {name} out deletes it.
           </p>
         ) : null}
       </div>
       <button
         className={`bg-pwa-accent text-pwa-on-accent ${button}`}
-        disabled={props.busy}
-        onClick={goOn}
+        disabled={busy}
+        onClick={() => void others.press(props.onGoOn)}
         type="button"
       >
         Go on as {name}
       </button>
       <button
         className={`border-pwa-muted border-2 ${button}`}
-        disabled={props.busy}
-        onClick={signOut}
+        disabled={busy}
+        onClick={() => void theirs.press(props.onSignOut)}
         type="button"
       >
         Sign {name} out

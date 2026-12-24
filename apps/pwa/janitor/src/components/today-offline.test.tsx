@@ -12,12 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CleanerWork } from "@/components/cleaner-work";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import type { WorkPayload } from "@/lib/work-queue";
-import {
-  clearOthersWork,
-  clearWorkOf,
-  workSender,
-  workStore,
-} from "@/lib/work-queue";
+import { deleteJobs, workSender, workStore } from "@/lib/work-queue";
 import {
   countCalls,
   json,
@@ -311,21 +306,29 @@ describe("Today with no signal", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
-  it("wipes the person's waiting jobs on sign-out, and nobody else's", () => {
-    window.localStorage.setItem("janitor.work.person-a", "[]");
-    window.localStorage.setItem(`janitor.work.${OWNER}`, "[]");
+  it("deletes only the counted jobs, and keeps one that came in later", () => {
+    const job = (key: string, ownerId: string) => ({
+      key,
+      kind: "scan",
+      ownerId,
+      payload: { qrToken: "x", type: "scan" },
+      status: "pending",
+      storedAt: new Date().toISOString(),
+    });
+    const mine = `janitor.work.${OWNER}`;
+    window.localStorage.setItem(
+      mine,
+      JSON.stringify([job("a", OWNER), job("later", OWNER)])
+    );
+    window.localStorage.setItem(
+      "janitor.work.person-a",
+      JSON.stringify([job("a", "person-a")])
+    );
     window.localStorage.setItem("pwa-kit.install.janitor", "x");
-    clearWorkOf(OWNER);
-    expect(window.localStorage.getItem(`janitor.work.${OWNER}`)).toBeNull();
-    expect(window.localStorage.getItem("janitor.work.person-a")).toBe("[]");
+    deleteJobs([{ key: "a", ownerId: OWNER, refused: false }]);
+    const left = JSON.parse(window.localStorage.getItem(mine) ?? "[]");
+    expect(left.map((row: { key: string }) => row.key)).toEqual(["later"]);
+    expect(window.localStorage.getItem("janitor.work.person-a")).toContain("a");
     expect(window.localStorage.getItem("pwa-kit.install.janitor")).toBe("x");
-  });
-
-  it("keeps only the signed-in person's waiting work when someone else signs in", () => {
-    window.localStorage.setItem("janitor.work.person-a", "[]");
-    window.localStorage.setItem(`janitor.work.${OWNER}`, "[]");
-    clearOthersWork(OWNER);
-    expect(window.localStorage.getItem("janitor.work.person-a")).toBeNull();
-    expect(window.localStorage.getItem(`janitor.work.${OWNER}`)).toBe("[]");
   });
 });

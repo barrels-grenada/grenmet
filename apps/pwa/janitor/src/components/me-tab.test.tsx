@@ -2,6 +2,8 @@
 
 import type { PunchOutbox } from "@barrelsgd/pwa-kit/lib/punch-outbox";
 import { createPunchOutbox } from "@barrelsgd/pwa-kit/lib/punch-outbox";
+import type { WorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
+import { createWorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import {
   cleanup,
   fireEvent,
@@ -15,6 +17,8 @@ import { MeTab } from "@/components/me-tab";
 import { punchSender, shiftTimes } from "@/lib/me-source";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import { usePunchOutbox } from "@/lib/use-punch-outbox";
+import type { WorkPayload } from "@/lib/work-queue";
+import { workSender, workStore } from "@/lib/work-queue";
 import {
   countCalls,
   json,
@@ -85,18 +89,35 @@ function outboxFor(active: JanitorSession): PunchOutbox {
 
 const RE_SYSTEM_PING = /Internal ping/u;
 const RE_DRAFT_TEXT = /Unsent text/u;
-const RE_WAITING_WARNING = /2 waiting to send. Signing out deletes it/u;
+const WARNING =
+  "2 waiting to send for Test Cleaner. 1 not accepted for Test Cleaner. Signing out deletes it. Wait for signal first.";
 const RE_WAITING = /waiting to send/u;
 
-function renderMe(active: JanitorSession, onSignOut = vi.fn(), waiting = 0) {
+/** A Storage that holds nothing yet. */
+function memoryStorage(): Storage {
+  return {
+    clear: () => undefined,
+    getItem: () => null,
+    key: () => null,
+    length: 0,
+    removeItem: () => undefined,
+    setItem: () => undefined,
+  };
+}
+
+function renderMe(
+  active: JanitorSession,
+  onSignOut = vi.fn(),
+  queue: WorkOutbox<WorkPayload> | null = null
+) {
   render(
     <MeTab
       busy={false}
       onSignOut={onSignOut}
       outbox={outboxFor(active)}
       person={PERSON}
+      queue={queue}
       session={active}
-      waiting={waiting}
     />
   );
   return onSignOut;
@@ -165,10 +186,58 @@ describe("Me tab in Janitor", () => {
     expect(screen.queryByText(RE_DRAFT_TEXT)).toBeNull();
   });
 
-  it("warns before sign-out when work is still waiting to send", () => {
+  it("warns before sign-out what it deletes, and hands over just that", () => {
     routeFetch(allRoutes);
-    renderMe(session(), vi.fn(), 2);
-    expect(screen.getByText(RE_WAITING_WARNING)).toBeInTheDocument();
+    const jobs = ["a", "b", "c"].map((key) => ({
+      key,
+      kind: "scan",
+      ownerId: USER_ID,
+      payload: { qrToken: "x", type: "scan" },
+      status: key === "c" ? "rejected" : "pending",
+      storedAt: new Date().toISOString(),
+    }));
+    window.localStorage.setItem(
+      `janitor.work.${USER_ID}`,
+      JSON.stringify(jobs)
+    );
+    const onSignOut = renderMe(session());
+    expect(screen.getByText(WARNING)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(
+      onSignOut.mock.calls[0]?.[0].map((job: { key: string }) => job.key)
+    ).toEqual(["a", "b", "c"]);
+  });
+
+  it("counts work the phone could not store, and each piece once", async () => {
+    routeFetch(allRoutes);
+    const active = session();
+    const full = {
+      ...memoryStorage(),
+      setItem: () => {
+        throw new Error("full");
+      },
+    };
+    const queue = createWorkOutbox<WorkPayload>({
+      isOnline: () => false,
+      ownerId: USER_ID,
+      send: workSender(active),
+      store: workStore(USER_ID, full),
+    });
+    const scan = { qrToken: "x", type: "scan" } as const;
+    await queue.enqueue("scan", scan, "a");
+    await queue.enqueue("scan", scan, "b");
+    window.localStorage.setItem(
+      `janitor.work.${USER_ID}`,
+      JSON.stringify(queue.list().slice(0, 1))
+    );
+    const onSignOut = renderMe(active, vi.fn(), queue);
+    expect(screen.getByText(RE_WAITING)).toHaveTextContent(
+      "2 waiting to send for Test Cleaner. Signing out deletes it."
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(
+      onSignOut.mock.calls[0]?.[0].map((job: { key: string }) => job.key)
+    ).toEqual(["a", "b"]);
   });
 
   it("says nothing about waiting work when there is none", () => {
@@ -266,16 +335,14 @@ describe("Me tab in Janitor", () => {
     expect(screen.queryByLabelText("Clock point code")).toBeNull();
   });
 
-  it("signs out through the host and wipes this person's queued punches", () => {
+  it("leaves what a sign-out deletes to the host, which first checks who is here", () => {
     routeFetch(allRoutes);
-    window.localStorage.setItem(`pwa-kit.punches.${USER_ID}`, "[]");
+    const punches = `pwa-kit.punches.${USER_ID}`;
+    window.localStorage.setItem(punches, "[]");
     const onSignOut = renderMe(session());
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(onSignOut).toHaveBeenCalledTimes(1);
-    expect(
-      window.localStorage.getItem(`pwa-kit.punches.${USER_ID}`)
-    ).toBeNull();
-    expect(window.localStorage.length).toBe(0);
+    expect(window.localStorage.getItem(punches)).toBe("[]");
   });
 });
 

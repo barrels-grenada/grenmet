@@ -1,20 +1,29 @@
 "use client";
 
+import type { CountedWork } from "@barrelsgd/pwa-kit/components/shared-phone";
+import {
+  SignOutQuestion,
+  StillSignedIn,
+} from "@barrelsgd/pwa-kit/components/shared-phone";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
-  cleanCallbackUrl,
-  PENDING_KEY,
-  readCallback,
+  readSignIn,
+  signInFinished,
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
+import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import { BusinessPicker } from "@/components/business-picker";
 import { SignInScreen } from "@/components/sign-in-screen";
 import { Till } from "@/components/till";
 import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
-import { sweepExpiredAttempts } from "@/lib/sale-attempt";
-import type { EndReason } from "@/lib/session";
+import {
+  deleteRecords,
+  sweepExpiredAttempts,
+  unsettledRecords,
+} from "@/lib/sale-attempt";
+import type { EndReason, SignedIn } from "@/lib/session";
 import {
   browserLocalStorage,
   browserSessionStorage,
@@ -36,6 +45,12 @@ type Screen =
       readonly name: "sign-in";
       readonly notice: string | null;
       readonly problem?: Problem | null;
+      /** Set when a sign-in failed while this person's session is on the phone. */
+      readonly still?: {
+        /** After a sign-out that found somebody else, no sign-in failed. */
+        readonly afterSignOut?: boolean;
+        readonly person: SignedIn | null;
+      };
     }
   | {
       readonly name: "businesses";
@@ -45,6 +60,8 @@ type Screen =
   | { readonly name: "till"; readonly business: BusinessChoice };
 
 const NOT_FINISHED_NOTICE = "That sign-in did not finish. Try again.";
+const NOT_CHECKED_NOTICE =
+  "No answer, so this phone cannot check who is signed in. Nobody was signed out. Try again when the signal is back.";
 
 /** This tab's sessionStorage (the sign-in attempt lives only for the round trip). */
 function attemptStorage(): PendingStorage | null {
@@ -66,16 +83,18 @@ const NO_STORAGE: PendingStorage = {
   setItem: () => undefined,
 };
 
-/** Whether the address carries a sign-in return (`code` or `error`). */
-function hasReturnParams(): boolean {
-  const params = new URL(window.location.href).searchParams;
-  return params.has("code") || params.has("error");
-}
-
 const ENDED_NOTICE: Record<EndReason, string> = {
   expired: "Your Shop Keeper session has ended. Sign in again.",
   dropped: "You were signed out because the connection dropped. Sign in again.",
+  replaced: "Someone else signed in on this phone. Sign in again to go on.",
 };
+
+/** Why the session ended, with the email of the person who signed in since. */
+function endedNotice(reason: EndReason, by?: string): string {
+  return reason === "replaced" && by
+    ? `Someone else signed in on this phone: ${by}. Sign in again to go on.`
+    : ENDED_NOTICE[reason];
+}
 
 /**
  * Shop Keeper: sign in at auth.barrels.gd (ADR-0086), pick a business, then the
@@ -95,7 +114,10 @@ export function ShopApp({
   const sessionRef = useRef<ShopSession | null>(null);
   // True while a sale may exist on the server: signing out waits until it is settled.
   const [salePending, setSalePending] = useState(false);
+  /** Set while the app asks before a sign-out that deletes something. */
+  const [leaving, setLeaving] = useState<SignedIn | null>(null);
   const returnHandled = useRef(false);
+  const [notSignedOut, setNotSignedOut] = useState(false);
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -111,38 +133,38 @@ export function ShopApp({
       storage: browserLocalStorage(),
     });
     const next = sessionRef.current;
-    // Records a forced session end left behind: expired ones go at app start (#3881).
+    // Records a forced session end left behind: expired ones go when the app is opened
+    // (#3881). A home-screen app is mostly shown again without a new start.
+    const sweepOld = () => {
+      if (document.visibilityState === "visible") {
+        sweepExpiredAttempts(browserLocalStorage());
+      }
+    };
     sweepExpiredAttempts(browserLocalStorage());
+    document.addEventListener("visibilitychange", sweepOld);
     setSession(next);
-    const stopEnded = next.onEnded((reason) =>
-      setScreen({ name: "sign-in", notice: ENDED_NOTICE[reason] })
+    const stopEnded = next.onEnded((reason, by) =>
+      setScreen({ name: "sign-in", notice: endedNotice(reason, by) })
     );
     const stopWatching = next.watchStorage(window);
     const stop = () => {
       stopEnded();
       stopWatching();
+      document.removeEventListener("visibilitychange", sweepOld);
     };
     // A return from auth.barrels.gd is read once, even where React runs this
     // effect twice. The address is cleaned inside readCallback, before any request.
+    // With a session stored, only a return this window started counts. A window
+    // reloaded while it finished one says so (`readSignIn`).
     const handledBefore = returnHandled.current;
     const attempt = attemptStorage();
-    // A pasted or stale `?code=` or `?error=` while signed in is ignored: the
-    // session stays, the address is cleaned, the attempt (if any) is dropped.
-    if (!handledBefore && next.hasSession() && hasReturnParams()) {
-      returnHandled.current = true;
-      window.history.replaceState(
-        null,
-        "",
-        cleanCallbackUrl(window.location.href)
-      );
-      attempt?.removeItem(PENDING_KEY);
-      void openBusinesses(next, setScreen, true);
-      return stop;
-    }
     const returned = handledBefore
       ? { kind: "none" as const }
-      : readCallback(window.location.href, attempt ?? NO_STORAGE, (url) =>
-          window.history.replaceState(null, "", url)
+      : readSignIn(
+          window.location.href,
+          attempt ?? NO_STORAGE,
+          (url) => window.history.replaceState(null, "", url),
+          next.hasSession()
         );
     if (returned.kind !== "none") {
       returnHandled.current = true;
@@ -154,11 +176,11 @@ export function ShopApp({
       setScreen({ name: "checking" });
       void redeemSignIn(next, origin, env.AUTH_URL, returned).then(
         (outcome) => {
+          signInFinished(attempt);
           if (outcome.ok) {
             void openBusinesses(next, setScreen, true);
           } else {
-            setScreen({
-              name: "sign-in",
+            void showFailedSignIn(next, setScreen, {
               notice: null,
               problem: outcome.problem,
             });
@@ -166,7 +188,7 @@ export function ShopApp({
         }
       );
     } else if (returned.kind === "invalid") {
-      setScreen({ name: "sign-in", notice: NOT_FINISHED_NOTICE });
+      void showFailedSignIn(next, setScreen, { notice: NOT_FINISHED_NOTICE });
     } else if (next.hasSession()) {
       void openBusinesses(next, setScreen, true);
     } else {
@@ -200,19 +222,42 @@ export function ShopApp({
     setScreen({ name: "till", business });
   }
 
-  async function signOut() {
-    if (session) {
-      await session.signOut();
+  /**
+   * Signs `leaving` out and deletes the records the screen counted, nothing else.
+   * When somebody else is signed in by now it does neither, and says who that is.
+   */
+  async function signOut(
+    leaving: SignedIn | null,
+    counted: readonly CountedWork[]
+  ) {
+    if (!session) {
+      return;
     }
+    setNotSignedOut(false);
+    const result = await session.signOut(leaving?.id ?? null, () =>
+      deleteRecords(browserLocalStorage(), counted)
+    );
+    if (result !== "signed-out") {
+      setNotSignedOut(result === "not-checked");
+      const person = session.person();
+      if (result === "somebody-else" && person) {
+        setScreen({
+          name: "sign-in",
+          notice: null,
+          still: { afterSignOut: true, person },
+        });
+      }
+      return;
+    }
+    // The signed-in view goes first, so a Back from the next page cannot show it.
+    setScreen({ name: "sign-in", notice: null });
     // Online, go on to auth.barrels.gd, which offers to end this browser's Barrels
     // account session too (ADR-0086): otherwise the next person on a shared phone
     // would still find the account signed in. Offline, the fresh-credential flag
     // set by `signOut` makes the next sign-in ask for one.
     if (navigator.onLine) {
       navigate(signedOutAddress(env.AUTH_URL));
-      return;
     }
-    setScreen({ name: "sign-in", notice: null });
   }
 
   return (
@@ -223,13 +268,29 @@ export function ShopApp({
           <button
             className="text-pwa-accent min-h-11 font-semibold disabled:opacity-60"
             disabled={salePending}
-            onClick={signOut}
+            onClick={() => {
+              const person = session?.person() ?? null;
+              if (recordsOf(person).length > 0) {
+                setLeaving(person);
+              } else {
+                void signOut(person, []);
+              }
+            }}
             type="button"
           >
             Sign out
           </button>
         ) : null}
       </header>
+
+      {notSignedOut ? (
+        <p
+          className="bg-pwa-surface text-pwa-bad rounded-xl p-4 text-lg font-semibold"
+          role="alert"
+        >
+          {NOT_CHECKED_NOTICE}
+        </p>
+      ) : null}
 
       {screen.name === "checking" ? (
         <p className="text-pwa-muted text-base" role="status">
@@ -244,11 +305,38 @@ export function ShopApp({
         </p>
       ) : null}
 
+      {screen.name === "sign-in" && screen.still && session ? (
+        <StillSignedIn
+          failed={!screen.still.afterSignOut}
+          key={screen.still.person?.id}
+          name={screen.still.person?.email ?? null}
+          onSignOut={(counted) =>
+            signOut(screen.still?.person ?? null, counted)
+          }
+          waitingWords="not confirmed"
+          work={() => recordsOf(screen.still?.person ?? null)}
+        />
+      ) : null}
+
       {screen.name === "sign-in" && session ? (
         <SignInScreen
           notice={screen.notice}
           onStart={beginSignIn}
           problem={screen.problem}
+        />
+      ) : null}
+
+      {leaving &&
+      !salePending &&
+      (screen.name === "businesses" || screen.name === "till") ? (
+        <SignOutQuestion
+          onSignOut={async (counted) => {
+            await signOut(leaving, counted);
+            setLeaving(null);
+          }}
+          onStay={() => setLeaving(null)}
+          waitingWords="not confirmed"
+          work={() => recordsOf(leaving)}
         />
       ) : null}
 
@@ -276,7 +364,44 @@ export function ShopApp({
   );
 }
 
-type Setter = (screen: Screen) => void;
+/** The sales and voids a sign-out would delete: none while nobody can be named. */
+function recordsOf(person: SignedIn | null): CountedWork[] {
+  return person
+    ? unsettledRecords(browserLocalStorage(), person.id).map((key) => ({
+        key,
+        name: person.email,
+      }))
+    : [];
+}
+
+type Setter = Dispatch<SetStateAction<Screen>>;
+
+/** Sign-in after an ended session. A screen that already says why keeps its words. */
+function endedScreen(now: Screen): Screen {
+  return now.name === "sign-in"
+    ? now
+    : { name: "sign-in", notice: ENDED_NOTICE.expired };
+}
+
+/**
+ * A sign-in that failed signs nobody out, so where a session is still on the phone
+ * the screen says whose it is.
+ */
+async function showFailedSignIn(
+  session: ShopSession,
+  setScreen: Setter,
+  why: { readonly notice: string | null; readonly problem?: Problem }
+): Promise<void> {
+  if (session.hasSession()) {
+    setScreen({ name: "sign-in", ...why, still: { person: null } });
+    const person = await session.whoIsSignedIn();
+    if (session.hasSession()) {
+      setScreen({ name: "sign-in", ...why, still: { person } });
+      return;
+    }
+  }
+  setScreen({ name: "sign-in", ...why });
+}
 
 /**
  * Loads the businesses. On a fresh load (`resume`) a business chosen earlier opens straight away. Any ended session returns to sign-in.
@@ -287,12 +412,16 @@ async function openBusinesses(
   resume: boolean
 ): Promise<void> {
   setScreen({ name: "businesses", businesses: null, problem: null });
+  const before = session.person();
   const outcome = await listBusinesses(session);
+  if (!outcome.ok && outcome.problem.kind === "session-ended") {
+    setScreen(endedScreen);
+    return;
+  }
+  if (!session.hasSession() || (before && session.person()?.id !== before.id)) {
+    return; // Too late: that person's screens have closed.
+  }
   if (!outcome.ok) {
-    if (outcome.problem.kind === "session-ended") {
-      setScreen({ name: "sign-in", notice: ENDED_NOTICE.expired });
-      return;
-    }
     setScreen({
       name: "businesses",
       businesses: null,

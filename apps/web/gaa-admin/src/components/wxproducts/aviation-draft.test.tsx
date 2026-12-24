@@ -226,3 +226,61 @@ it("opens on the message type its link asks for, METAR otherwise", () => {
     "true"
   );
 });
+
+const OBSERVED = "Observation time (UTC)";
+const FROM_MESSAGE = /Read from the message/u;
+const AGED = /This observation is \d+ days old/u;
+
+it("reads the times from a new message and says so, until a person changes one", () => {
+  vi.setSystemTime(new Date("2026-12-24T11:55:00Z"));
+  render(<AviationDraft />);
+  typeMessage("METAR TGPY 241200Z 09012KT=");
+  expect(screen.getByLabelText(OBSERVED)).toHaveValue("2026-12-24T12:00");
+  expect(screen.getAllByText(FROM_MESSAGE)).toHaveLength(1);
+  typeMessage("METAR TGPY 241100Z 09012KT=");
+  expect(screen.getByLabelText(OBSERVED)).toHaveValue("2026-12-24T11:00");
+  typeMessage("METAR TGPY 24");
+  expect(screen.getByLabelText(OBSERVED)).toHaveValue("");
+
+  fireEvent.change(screen.getByLabelText(OBSERVED), {
+    target: { value: "2026-12-24T10:58" },
+  });
+  typeMessage("METAR TGPY 241200Z=");
+  expect(screen.getByLabelText(OBSERVED)).toHaveValue("2026-12-24T10:58");
+  expect(screen.queryByText(FROM_MESSAGE)).toBeNull();
+  vi.useRealTimers();
+});
+
+it("fills the issue time and validity of a TAF", () => {
+  vi.setSystemTime(new Date("2026-12-24T15:50:00Z"));
+  render(<AviationDraft initialKind="TAF" />);
+  typeMessage("TAF TGPY 241600Z 2418/2518 09012KT 9999 SCT020=");
+  expect(screen.getByLabelText("Intended issue time (UTC)")).toHaveValue(
+    "2026-12-24T16:00"
+  );
+  expect(screen.getByLabelText("Validity start (UTC)")).toHaveValue(
+    "2026-12-24T18:00"
+  );
+  expect(screen.getByLabelText("Validity end (UTC)")).toHaveValue(
+    "2026-12-25T18:00"
+  );
+  expect(screen.getByLabelText(OBSERVED)).toHaveValue("");
+  vi.useRealTimers();
+});
+
+it("says how old an old observation is", () => {
+  vi.setSystemTime(new Date("2026-12-24T11:55:00Z"));
+  render(<AviationDraft />);
+  typeMessage("METAR TGPY 201200Z=");
+  expect(screen.getByText(AGED)).toBeInTheDocument();
+  vi.useRealTimers();
+});
+
+it("gives no time to an imported message, whose month nobody knows", async () => {
+  localStorage.setItem("gms-aviation-draft:METAR:TGPY", "METAR TGPY 101200Z=");
+  render(<AviationDraft />);
+  fireEvent.click(screen.getByText("Import browser draft"));
+  await screen.findByText(IMPORTED);
+  typeMessage("METAR TGPY 101200Z 09012KT=");
+  expect(screen.getByLabelText(OBSERVED)).toHaveValue("");
+});

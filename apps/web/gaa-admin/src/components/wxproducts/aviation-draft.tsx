@@ -22,6 +22,12 @@ import { CodingFindings } from "@/components/aviationmet/coding-findings";
 import { useEregisterCan } from "@/components/wxproducts/eregister-access";
 import { SectionCard } from "@/components/wxproducts/eregister-ui";
 import { ProductDiscardDialog } from "@/components/wxproducts/product-discard-dialog";
+import type { MessageTimes, TimeKey } from "@/lib/aviationmet/message-times";
+import {
+  observationAge,
+  TIME_KEYS,
+  timesFromMessage,
+} from "@/lib/aviationmet/message-times";
 
 type AviationKind = AviationDraftRead["kind"];
 
@@ -63,6 +69,42 @@ function utcInput(value: string | null | undefined) {
   return value ? new Date(value).toISOString().slice(0, -1) : "";
 }
 
+/**
+ * The times that follow the message while it is typed. Only a draft begun here
+ * follows: a saved or imported message can be from another month, which its text
+ * does not say. A time that a person changed or emptied is theirs from then on.
+ */
+function useFollowedTimes(kind: AviationKind) {
+  const [follows, setFollows] = useState(true);
+  const [filled, setFilled] = useState<MessageTimes>({});
+  const [own, setOwn] = useState<ReadonlySet<TimeKey>>(new Set<TimeKey>());
+  return {
+    isFilled: (key: TimeKey) => filled[key] !== undefined,
+    restart(next: boolean) {
+      setFollows(next);
+      setFilled({});
+      setOwn(new Set<TimeKey>());
+    },
+    takeOver(key: TimeKey) {
+      setFilled((current) => ({ ...current, [key]: undefined }));
+      setOwn((current) => new Set<TimeKey>(current).add(key));
+    },
+    withMessage(form: typeof EMPTY, message: string): typeof EMPTY {
+      const next = { ...form, message };
+      if (!follows) return next;
+      const read = timesFromMessage(kind, message, new Date());
+      const now: MessageTimes = {};
+      for (const key of TIME_KEYS) {
+        if (own.has(key)) continue;
+        next[key] = read[key] ?? "";
+        now[key] = read[key];
+      }
+      setFilled(now);
+      return next;
+    },
+  };
+}
+
 export function AviationDraft({
   initialKind = "METAR",
 }: {
@@ -85,6 +127,7 @@ export function AviationDraft({
     issues: AviationIssue[];
     key: string;
   } | null>(null);
+  const times = useFollowedTimes(kind);
   const draftKey = JSON.stringify({ kind, station, form });
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
   let draftState = "New draft";
@@ -106,6 +149,7 @@ export function AviationDraft({
     };
     setForm(values);
     setBaseline(values);
+    times.restart(false);
     setId(draft.id);
     setRevision(draft.revision);
     setSaved(draft);
@@ -122,6 +166,7 @@ export function AviationDraft({
     setSaved(null);
     setForm(EMPTY);
     setBaseline(EMPTY);
+    times.restart(true);
     setHistory([]);
     setStatus("");
     if (nextKind !== kind) setDrafts([]);
@@ -228,6 +273,7 @@ export function AviationDraft({
       setSaved(null);
       setHistory([]);
       setForm({ ...EMPTY, message });
+      times.restart(false);
       setBaseline(EMPTY);
       setStatus(
         "Browser draft loaded as a new unsaved draft. Check its UTC times, then save. The browser copy is retained."
@@ -256,6 +302,7 @@ export function AviationDraft({
         onConfirm={() => {
           setDiscardOpen(false);
           setForm(baseline);
+          times.restart(revision === 0);
           setStatus("Unsaved changes discarded.");
         }}
         onOpenChange={setDiscardOpen}
@@ -368,7 +415,7 @@ export function AviationDraft({
                 id="aviation-message"
                 maxLength={6000}
                 onChange={(event) =>
-                  setForm({ ...form, message: event.target.value })
+                  setForm(times.withMessage(form, event.target.value))
                 }
                 rows={8}
                 value={form.message}
@@ -379,20 +426,36 @@ export function AviationDraft({
                 <Field key={key}>
                   <FieldLabel htmlFor={`aviation-${key}`}>{label}</FieldLabel>
                   <Input
-                    id={`aviation-${key}`}
-                    onChange={(event) =>
-                      setForm({ ...form, [key]: event.target.value })
+                    aria-describedby={
+                      times.isFilled(key) ? `aviation-${key}-source` : undefined
                     }
+                    id={`aviation-${key}`}
+                    onChange={(event) => {
+                      times.takeOver(key);
+                      setForm({ ...form, [key]: event.target.value });
+                    }}
                     step="any"
                     type="datetime-local"
                     value={form[key]}
                   />
+                  {times.isFilled(key) ? (
+                    <p
+                      className="text-muted-foreground text-xs"
+                      id={`aviation-${key}-source`}
+                    >
+                      Read from the message. Check the date.{" "}
+                      {key === "observed_at"
+                        ? observationAge(form[key], new Date())
+                        : null}
+                    </p>
+                  ) : null}
                 </Field>
               ))}
             </div>
             <p className="text-muted-foreground text-xs">
-              Leave unknown times blank. Save time is recorded separately and
-              does not establish an observation or issue time.
+              The times in a new message fill themselves in as you type and stay
+              yours to change. Leave unknown times blank. Save time is recorded
+              separately and does not establish an observation or issue time.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button

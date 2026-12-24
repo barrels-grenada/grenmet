@@ -11,6 +11,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
+from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.domain_manifest import Domain, EventConsumer, EventDef
 from src.inspections import execution, handlers, service
@@ -1811,3 +1812,22 @@ async def test_a_new_request_takes_the_place_of_one_nobody_answered(org: Org) ->
     await org.call("POST", f"{path}/work-order")
     await _hear(org, finding, "done", 2)
     assert (await org.call("POST", f"{path}/solve", note))["status"] == "solved"
+
+
+async def test_the_change_history_names_the_account_that_signed(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    await org.answer(inspection, "surface", result="pass")
+    await org.answer(inspection, "depth", number=1)
+    assert (await org.finish(inspection))["signature_name"] == "A. Inspector"
+    kept = await org.db.scalars(
+        select(AuditEntry.changes).where(
+            AuditEntry.organisation_id == org.id,
+            AuditEntry.record_type == "inspection",
+            AuditEntry.record_id == inspection,
+        )
+    )
+    text = json.dumps(list(kept))
+    assert str(org.inspector.id) in text
+    assert "finished_by" in text
+    assert "signature_name" not in text
+    assert "A. Inspector" not in text

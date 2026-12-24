@@ -40,10 +40,16 @@ const RUN_STOP_FIRST = /Run stop first/u;
 const ROWS_DIFFER = /wxwatch: the number of rows differs from the dump/u;
 const OWNER_DIFFERS = /eregister belongs to postgres, not to eregister/u;
 const NO_REVISION = /transport has no migration revision/u;
-const NOT_ONE_RUN = /not of one backup run: they are 720 minutes apart/u;
+const NOT_ONE_RUN = /not of one backup run: they are 45 minutes apart/u;
 const NOT_OURS = /was not made by this script/u;
 const NO_CHECKED_COPY = /no copy that passed its checks/u;
 const NEEDS_CONSENT = /run back with --accept-data-loss\. Nothing was changed/u;
+const STOP_TIME = /^stop_time=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)$/mu;
+const MADE = /^ {2}wxwatch: made 2026-12-24 02:00:05 UTC$/mu;
+const NOT_COUNTED =
+  /^ {2}eRegister hours for WIS2 \(eregister_send\): could not be counted/mu;
+const WAITING = /^ {4}waiting \S+ "[^"]+" "([^"]+)"/gmu;
+const SPACES = /\s+/gu;
 const NO_WAY_BACK = /nothing to go back from/u;
 const NO_DEPLOY_NEEDED = /No deploy is needed/u;
 const NOT_DEPLOYED_YET = /That deploy has not run yet/u;
@@ -55,6 +61,7 @@ const ROLE_WITHOUT_LOGIN = /WARNING: .*no login.*grenmet_monitor/u;
 const UNEXPECTED =
   /^STOPPED: the step restore ended unexpectedly \(restore-live\.sh, line \d+, exit code 1\)\..*Run the same command again, or go back/mu;
 const STOPPED_LINE = /^STOPPED: /gmu;
+const REMOVES = /^(rm|volume rm|network rm) /u;
 const HELD_TOPICS = /topic IN \(([^)]+)\)/u;
 const UPDATES = /^UPDATE [^;]+;/gmu;
 const RUN_DEPLOY = /NEXT, by the owner: run the deploy/u;
@@ -65,7 +72,7 @@ const DOCKER_STUB = `#!/bin/bash
 state=$TEST_STATE
 args="$*"
 printf 'docker %s\\n' "$args" >> "$state/log"
-created() { if [[ "$1" == wxwatch && -n "$TEST_OTHER_RUN" ]]; then echo "2026-12-24 14:00:05 UTC"; else echo "2026-12-24 02:00:05 UTC"; fi; }
+created() { if [[ "$1" == wxwatch && -n "$TEST_OTHER_RUN" ]]; then echo "2026-12-24 02:45:05 UTC"; else echo "2026-12-24 02:00:05 UTC"; fi; }
 owner() { case "$1" in app_prod) echo app ;; *) echo "$1" ;; esac; }
 last=\${args##* }
 case "$args" in
@@ -119,6 +126,7 @@ case "$args" in
   "exec "*string_agg*) echo head1 ;;
   "exec "*to_regclass*) echo t ;;
   "exec "*"FROM platform.outbox WHERE"*) printf 'email.deliver\\t3\\nsocial.post.facebook\\t1\\n' ;;
+  "exec "*"FROM public.eregister_send WHERE"*) [[ -z "$TEST_COUNT_FAILS" ]] || exit 1 ;;
   "exec "*"FROM cap.job_event WHERE"*) printf 'publish.email\\t2\\n' ;;
 esac
 exit 0
@@ -331,6 +339,11 @@ withWorld("restore, switch and the deploy that must follow", (place) => {
   const restore = place.restore();
   assert.equal(restore.status, 0, restore.stderr);
   assert.match(restore.stdout, PASSED);
+  assert.match(restore.stdout, MADE);
+  // Due when the site stopped, not when somebody looks: the later ones still go out.
+  const [, stopTime] = restore.stdout.match(STOP_TIME);
+  assert.ok(place.log().includes(`next_attempt_at <= '${stopTime}'`));
+  assert.ok(restore.stdout.includes(`-v stop_time="${stopTime}"`));
   // What would go out again, by kind; also what is not mail.
   for (const line of [
     "messages (platform.outbox), email.deliver: 3",
@@ -445,6 +458,39 @@ withWorld(
   }
 );
 
+withWorld("the time of the stop stays the first one", (place) => {
+  place.run("stop");
+  const run = readdirSync(join(place.root, "work")).find((name) =>
+    name.startsWith("live-restore-")
+  );
+  const file = join(place.root, "work", run, "stop-time");
+  writeFileSync(file, "2026-12-24 01:02:03\n");
+  assert.equal(place.run("stop").status, 0);
+  assert.ok(place.restore().stdout.includes("stop_time=2026-12-24 01:02:03"));
+});
+
+withWorld("a count that fails does not stop a good restore", (place) => {
+  place.run("stop");
+  const result = place.restore({ TEST_COUNT_FAILS: "1" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, NOT_COUNTED);
+  assert.match(result.stdout, PASSED);
+});
+
+withWorld("back leaves a volume that is not ours, and goes on", (place) => {
+  place.run("stop");
+  writeFileSync(place.state("volumes/other"), "");
+  writeFileSync(
+    place.file("in-progress"),
+    place.marker().replace("\nvolume=\n", "\nvolume=other\n")
+  );
+  const result = place.run("back");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, NOT_OURS);
+  assert.match(result.stdout, NO_DEPLOY_NEEDED);
+  assert.ok(place.volumes().includes("other"));
+});
+
 withWorld("back before the switch starts the services again", (place) => {
   place.run("stop");
   place.restore({ TEST_ROWS_LOST: "wxwatch" });
@@ -464,6 +510,11 @@ withWorld(
     place.restore();
     place.run("switch");
     const [copy] = place.volumes().filter((name) => name !== OLD);
+    // Without a db container nobody can tell whether a deploy ran.
+    const unknown = place.run("back");
+    assert.equal(unknown.status, 1);
+    assert.match(unknown.stderr, NEEDS_CONSENT);
+    assert.equal(place.marker(), "");
     // The deploy ran.
     writeFileSync(place.state("db"), "c-db\n");
     writeFileSync(place.state("mounted"), copy);
@@ -555,6 +606,19 @@ test("the page holds back only topics that the API has, and dates every change",
     );
     assert.equal(found.status, 0, topic);
   }
+  // The numbers and the statements must be about the same rows.
+  const page = PAGE.replaceAll(SPACES, " ");
+  const script = readFileSync(
+    new URL("./restore-live.sh", import.meta.url),
+    "utf8"
+  );
+  const conditions = [...script.matchAll(WAITING)];
+  assert.equal(conditions.length, 6);
+  for (const [, condition] of conditions)
+    assert.ok(
+      page.includes(condition.replaceAll("'$stop_time'", ":'stop_time'")),
+      condition
+    );
   // outbound_email is the one table without the column.
   for (const [update] of PAGE.matchAll(UPDATES))
     assert.ok(
@@ -562,6 +626,61 @@ test("the page holds back only topics that the API has, and dates every change",
         update.startsWith("UPDATE public.outbound_email"),
       update
     );
+});
+
+test("clean of the rehearsal removes only what the rehearsal made", () => {
+  const root = mkdtempSync(join(tmpdir(), "restore-live-clean-"));
+  try {
+    mkdirSync(join(root, "bin"));
+    writeFileSync(
+      join(root, "bin/docker"),
+      `#!/bin/bash
+echo "$*" >> "${root}/log"
+case "$*" in
+  "ps -a "*) printf 'grenmet-rehearsal-db-1\\ngrenmet-rehearsal-of-somebody\\n' ;;
+  "volume ls "*) printf 'grenmet-rehearsal_pgdata_r1\\ngrenmet-rehearsal-old\\n' ;;
+  "network ls "*) echo grenmet-rehearsal_default ;;
+  "container inspect "*db-1 | "network inspect "*) echo "grenmet-rehearsal " ;;
+  "volume inspect "*_r1) echo " grenmet-rehearsal" ;;
+  *" inspect "*) echo "another " ;;
+esac
+`,
+      { mode: 0o700 }
+    );
+    const result = spawnSync(
+      "bash",
+      [
+        fileURLToPath(new URL("./restore-live-rehearsal.sh", import.meta.url)),
+        "clean",
+      ],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${join(root, "bin")}:${process.env.PATH}`,
+          REHEARSAL_BESIDE_A_RUNNER: "1",
+        },
+      }
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const removed = readFileSync(join(root, "log"), "utf8")
+      .split("\n")
+      .filter((line) => REMOVES.test(line));
+    assert.deepEqual(removed, [
+      "rm -f grenmet-rehearsal-db-1",
+      "volume rm grenmet-rehearsal_pgdata_r1",
+      "network rm grenmet-rehearsal_default",
+    ]);
+    for (const left of [
+      "container grenmet-rehearsal-of-somebody",
+      "volume grenmet-rehearsal-old",
+    ])
+      assert.ok(
+        result.stdout.includes(`Left alone, not made by the rehearsal: ${left}`)
+      );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 // ── The owner's side ────────────────────────────────────────────────────────────────

@@ -116,6 +116,10 @@ volume_of() {
     awk '$2 == "/var/lib/postgresql/data" || $2 == "/var/lib/postgresql" {print $1; exit}'
 }
 volume_exists() { docker volume inspect "$1" >/dev/null 2>&1; }
+# Only a volume that restore made may be removed, and never the one with the old data.
+may_remove() {
+  [[ "$1" != "$old_volume" && "$(docker volume inspect --format "{{index .Labels \"$label\"}}" "$1")" == "$project" ]]
+}
 # No -i: callers read lists on stdin, which an attached exec would swallow.
 sql() {
   docker exec "$1" sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$1" -tA -F "	" -c "$2"' sh "$2" "$3"
@@ -180,9 +184,13 @@ restore_policies() {
 # waiting <table> <name for the reader> <condition> [<column to count by>]: what the worker
 # would send from the copy as soon as it runs.
 waiting() {
-  local counts
-  [[ "$(sql "$copy" "$main" "SELECT to_regclass('$1') IS NOT NULL")" == t ]] || return 0
-  counts=$(sql "$copy" "$main" "SELECT ${4:-'all'}, count(*) FROM $1 WHERE $3 GROUP BY 1 ORDER BY 1")
+  local there counts=""
+  if ! there=$(sql "$copy" "$main" "SELECT to_regclass('$1') IS NOT NULL" 2>/dev/null) ||
+    { [[ "$there" == t ]] && ! counts=$(sql "$copy" "$main" "SELECT ${4:-'all'}, count(*) FROM $1 WHERE $3 GROUP BY 1 ORDER BY 1" 2>/dev/null); }; then
+    echo "  $2: could not be counted. Treat it as not 0."
+    return 0
+  fi
+  [[ "$there" == t ]] || return 0
   if [[ -z "$counts" ]]; then echo "  $2: 0"; else awk -F '\t' -v name="$2" '{ print "  " name ", " $1 ": " $2 }' <<<"$counts"; fi
 }
 # A deploy makes a new db container only when there is none: Compose does not have to
@@ -248,6 +256,8 @@ case "$step" in
       old_volume=$(volume_of "$db")
       [[ -n "$old_volume" ]] || fail "The db container has no data volume. Nothing was changed."
       run_dir=$(mktemp -d "$work_root/live-restore-$environment-$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")
+      # What falls due from here on is not sent by anybody, so it must still go out later.
+      date -u +'%Y-%m-%d %H:%M:%S' > "$run_dir/stop-time"
     fi
     write_marker stopping
     stop_services
@@ -266,7 +276,7 @@ case "$step" in
     # What an earlier attempt left. It was never used, and the dumps are still here.
     remove_copy_container
     if [[ -n "$new_volume" ]] && volume_exists "$new_volume"; then
-      [[ "$new_volume" != "$old_volume" && "$(docker volume inspect --format "{{index .Labels \"$label\"}}" "$new_volume")" == "$project" ]] ||
+      may_remove "$new_volume" ||
         fail "The volume $new_volume was not made by this script. Nothing was changed."
       docker volume rm "$new_volume" >/dev/null
       echo "Removed the unfinished copy $new_volume of the last attempt."
@@ -311,6 +321,7 @@ case "$step" in
     # The dumps: complete, of the right databases, and of one backup run. The main database
     # records how far the others are, so dumps of different runs do not fit together.
     first="" last=""
+    echo "The dumps, which must all be of one backup run:"
     while read -r database owner; do
       [[ -s "$dumps/$database.dump" ]] || fail "$dumps/$database.dump is missing or empty. All seven are needed. Send it, then run this again, or run back."
       [[ "$(head -c 5 "$dumps/$database.dump" | tr -d '\0')" == PGDMP ]] || fail "$database.dump is not a decrypted dump. Send it again, then run this again."
@@ -318,6 +329,7 @@ case "$step" in
       [[ "$(sed -n 's/^; *dbname: //p' "$run_dir/list.$database")" == "$database" ]] || fail "$database.dump is a dump of another database. Send the right one, then run this again."
       made=$(sed -n 's/^; Archive created at //p' "$run_dir/list.$database")
       seconds=$(date -ud "$made" +%s) || fail "$database.dump does not say when it was made."
+      echo "  $database: made $(date -ud "@$seconds" +'%Y-%m-%d %H:%M:%S') UTC"
       [[ -n "$first" ]] && ((first <= seconds)) || first=$seconds
       [[ -n "$last" ]] && ((last >= seconds)) || last=$seconds
       # Reads the whole dump, without printing any of it: rows per table, and every role it names.
@@ -334,7 +346,8 @@ case "$step" in
           END { if (rows_follow) exit 1 }' ||
         fail "$database.dump is cut off. Send it again, then run this again."
     done < "$run_dir/databases"
-    ((last - first <= 3600)) || fail "The dumps are not of one backup run: they are $(((last - first) / 60)) minutes apart. Send seven of the same run, then run this again."
+    # The backup job is ended after 30 minutes (timeout-minutes in backup-database.yml).
+    ((last - first <= 1800)) || fail "The dumps are not of one backup run: they are $(((last - first) / 60)) minutes apart. Send seven of the same run, then run this again."
     echo "Backup of $(date -ud "@$first" +'%Y-%m-%d %H:%M') UTC. What was entered after that is not in it."
 
     # Roles first: the dumps give every table to its owner and name the rights of others.
@@ -424,20 +437,22 @@ SQL
     done < "$run_dir/databases"
     ((problems == 0)) || fail "The copy is not equal to the dumps (above; the files are in $run_dir). Nothing uses it. Run this again, or run back."
     # What was due when the backup was made has gone out since; it would go out again. Only
-    # what is due by now: a reminder for next week must still go. The page has the same
-    # conditions in its UPDATEs. 5 is the number of attempts of the worker.
+    # what was due before the stop: later mail was sent by nobody and must still go. The page
+    # has the same conditions in its UPDATEs. 5 is the number of attempts of the worker.
+    stop_time=$(cat "$run_dir/stop-time")
     echo
-    echo "Waiting in the copy, and probably sent already. For what is not 0: docs/operations/restore-live.md, step 5."
-    waiting platform.outbox "messages (platform.outbox)" "status = 'pending' AND next_attempt_at <= now()" topic
-    waiting public.outbound_email "mail (outbound_email)" "(status = 'pending' OR (status = 'failed' AND next_retry_at IS NOT NULL AND attempts < 5)) AND NOT EXISTS (SELECT FROM platform.outbox o WHERE o.topic = 'email.deliver' AND o.dedupe_key = outbound_email.id::text AND o.status = 'pending')"
-    waiting public.notification_delivery "mail (notification_delivery)" "status = 'pending' OR (status = 'failed' AND next_retry_at IS NOT NULL AND attempts < 5)"
+    echo "Waiting in the copy and due before the site stopped, so probably sent already. For what is not 0: docs/operations/restore-live.md, step 5."
+    echo "stop_time=$stop_time"
+    waiting platform.outbox "messages (platform.outbox)" "status = 'pending' AND next_attempt_at <= '$stop_time'" topic
+    waiting public.outbound_email "mail (outbound_email)" "(status = 'pending' OR (status = 'failed' AND next_retry_at <= '$stop_time' AND attempts < 5)) AND NOT EXISTS (SELECT FROM platform.outbox o WHERE o.topic = 'email.deliver' AND o.dedupe_key = outbound_email.id::text AND o.status = 'pending')"
+    waiting public.notification_delivery "mail (notification_delivery)" "status = 'pending' OR (status = 'failed' AND next_retry_at <= '$stop_time' AND attempts < 5)"
     waiting cap.job_event "warnings (cap.job_event)" "kind IN ('publish.email', 'publish.push', 'publish.webhooks', 'publish.wis2box') AND (status IN ('QUEUED', 'RUNNING') OR (status = 'FAILED' AND attempts < 5))" kind
-    waiting public.eregister_send "eRegister hours for WIS2 (eregister_send)" "target = 'wis2' AND status = 'queued' AND (next_retry_at IS NULL OR next_retry_at <= now())"
-    waiting public.content_distribution_delivery "social posts (content_distribution_delivery)" "platform <> 'whatsapp' AND (status = 'scheduled' OR (status = 'pending' AND publish_at <= now()))" platform
+    waiting public.eregister_send "eRegister hours for WIS2 (eregister_send)" "target = 'wis2' AND status = 'queued' AND (next_retry_at IS NULL OR next_retry_at <= '$stop_time')"
+    waiting public.content_distribution_delivery "social posts (content_distribution_delivery)" "platform <> 'whatsapp' AND (status = 'scheduled' OR (status = 'pending' AND publish_at <= '$stop_time'))" platform
     write_marker verified
     echo
     echo "PASSED: seven databases, every row and every owner as in the dumps, and the checks of a deploy."
-    echo "Nothing uses the copy yet. Look at it: docker exec -it $copy sh -c 'psql -U \"\$POSTGRES_USER\" \"\$POSTGRES_DB\"'"
+    echo "Nothing uses the copy yet. Look at it: docker exec -it $copy sh -c 'psql -v stop_time=\"$stop_time\" -U \"\$POSTGRES_USER\" \"\$POSTGRES_DB\"'"
     echo "NEXT: switch. To give up: back." ;;
 
   switch)
@@ -469,7 +484,13 @@ SQL
       volume_exists "$old_volume" || fail "The volume $old_volume is gone. Change nothing and ask for help."
       remove_copy_container
       if [[ -n "$new_volume" ]] && volume_exists "$new_volume"; then
-        if [[ "$phase" == verified || "$phase" == restarting ]]; then echo "The copy that passed its checks stays in the volume $new_volume."; else docker volume rm "$new_volume" >/dev/null; fi
+        if ! may_remove "$new_volume"; then
+          echo "The volume $new_volume was not made by this script, so it stays. Ask for help before anybody removes it."
+        elif [[ "$phase" == verified || "$phase" == restarting ]]; then
+          echo "The copy that passed its checks stays in the volume $new_volume."
+        else
+          docker volume rm "$new_volume" >/dev/null
+        fi
       fi
       # From here on people may enter data again, so no switch may follow.
       write_marker restarting
@@ -486,7 +507,7 @@ SQL
       rm -f "$marker"
       if [[ -n "$deploy_reason" ]]; then
         echo "$deploy_reason. The data is untouched in $old_volume, and deploys are possible again."
-        echo "NEXT, by the owner: run the deploy of the release that was live; it makes the containers new. Leave CORE_PGDATA_VOLUME as it is: the volume is $old_volume."
+        echo "NEXT, by the owner: run the deploy of the release that was live; it starts or replaces the containers. Leave CORE_PGDATA_VOLUME as it is: the volume is $old_volume."
         exit 0
       fi
       echo "Back: the services run on $old_volume as before. No deploy is needed. Check the site."
@@ -496,9 +517,9 @@ SQL
       [[ "$(value_of "$pin" state)" == restored ]] || fail "No restored copy is in use here, so there is nothing to go back from. Run status. Nothing was changed."
       new_volume=$(value_of "$pin" volume) old_volume=$(value_of "$pin" previous)
       volume_exists "$old_volume" || fail "The volume $old_volume is gone, so there is no way back. Nothing was changed."
-      # A db container on the new volume means a deploy ran, and people may have entered data.
-      if [[ -n "$(db_containers)" ]] && ! $accept_data_loss; then
-        fail "The services already ran on $new_volume. What was entered there is not in $old_volume. If the owner agrees to leave it behind, run back with --accept-data-loss. Nothing was changed."
+      # Without a db container it is still possible that a deploy ran and somebody removed it.
+      if ! $accept_data_loss; then
+        fail "The services may have run on $new_volume. What was entered there is not in $old_volume. If the owner agrees to leave it behind, run back with --accept-data-loss. Nothing was changed."
       fi
       run_dir=$(mktemp -d "$work_root/live-restore-$environment-$(date -u +%Y%m%dT%H%M%SZ)-back.XXXXXX")
     fi

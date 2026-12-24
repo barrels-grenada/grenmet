@@ -67,8 +67,12 @@ Nothing has changed yet. Leave this window open: steps 3 to 6 are typed in it.
 1. Without the key: open <https://cloud.digitalocean.com/spaces>, **Buckets**, `grenmet-backups`,
    **Files**, `production`, year, month and day. Download the seven files of **one** run into a new,
    empty folder: `app_prod`, `wxwatch`, `wxproducts`, `eregister`, `janitorial`, `transport` and
-   `gms_cms`, each ending in `.dump.age`. The time in the names is UTC, and the files of one run are
-   minutes apart.
+   `gms_cms`, each ending in `.dump.age`. **All seven must be of the same run.** The names carry no run
+   number, only the time (UTC) at which each dump began. A run makes them one after another, in the order
+   `app_prod`, `wxwatch`, `wxproducts`, `janitorial`, `transport`, `eregister`, `gms_cms`, within 30 minutes.
+   If two runs are close together, open the run in
+   [Database Backup](https://github.com/barrels-grenada/grenmet/actions/workflows/backup-database.yml):
+   its log names its seven files. Step 4 prints the time of each dump and refuses more than 30 minutes between them.
 2. Get the script, and close everything else, as in steps 3 and 4 of the
    [manual decrypt test](restore-drill.md#encrypted-backups):
 
@@ -162,9 +166,11 @@ reason to stop: such a login was made by hand (the one for
 Look with the command that step 4 printed. Compare the table with what you expect: is the time of
 the backup right, is what was damaged whole here?
 
-**What would go out twice.** Step 4 prints what was waiting to be sent when the backup was made.
-Most of it went out a minute later, and would go out again after the deploy. Lines with 0 need
-nothing. For every other line, do this before step 6, in the copy, with the command of step 4:
+**What would go out twice.** Step 4 prints what was waiting to be sent when the backup was made, and was
+due before you stopped the site. Most of it went out a minute later, and would go out again after the deploy.
+What fell due while the site was down was sent by nobody: it still goes out. Lines with 0 need
+nothing. For every other line, also `could not be counted`, do this before step 6, in the copy, with the
+command of step 4. That command knows the time of the stop, which the statements call `:'stop_time'`:
 
 - **Mail:** the topics `email.send`, `email.deliver`, `events.notify`, `bookings.slot_opened` and
   `subscriptions.app_open`, `outbound_email` and `notification_delivery`. Hold it back, with these three
@@ -172,14 +178,14 @@ nothing. For every other line, do this before step 6, in the copy, with the comm
 
   ```sql
   UPDATE platform.outbox SET status = 'dead', last_error = 'held back at the restore', updated_at = now()
-    WHERE status = 'pending' AND next_attempt_at <= now()
+    WHERE status = 'pending' AND next_attempt_at <= :'stop_time'
     AND topic IN ('email.send', 'email.deliver', 'events.notify', 'bookings.slot_opened', 'subscriptions.app_open');
   UPDATE public.outbound_email SET status = 'skipped', last_error = 'held back at the restore', next_retry_at = NULL
-    WHERE (status = 'pending' OR (status = 'failed' AND next_retry_at IS NOT NULL AND attempts < 5))
+    WHERE (status = 'pending' OR (status = 'failed' AND next_retry_at <= :'stop_time' AND attempts < 5))
     AND NOT EXISTS (SELECT FROM platform.outbox o
       WHERE o.topic = 'email.deliver' AND o.dedupe_key = outbound_email.id::text AND o.status = 'pending');
   UPDATE public.notification_delivery SET status = 'skipped', last_error = 'held back at the restore', next_retry_at = NULL, updated_at = now()
-    WHERE status = 'pending' OR (status = 'failed' AND next_retry_at IS NOT NULL AND attempts < 5);
+    WHERE status = 'pending' OR (status = 'failed' AND next_retry_at <= :'stop_time' AND attempts < 5);
   ```
 
 - **Warnings** (`cap.job_event`): ask the forecaster on duty whether these warnings went out. If they did,
@@ -191,13 +197,24 @@ nothing. For every other line, do this before step 6, in the copy, with the comm
     AND (status IN ('QUEUED', 'RUNNING') OR (status = 'FAILED' AND attempts < 5));
   ```
 
+  If only some went out, look at the list first. Then run the statement above with one more line before the
+  `;`, with the ids of those that did: `AND id IN ('<id>', '<id>')`.
+
+  ```sql
+  SELECT id, kind, status, (SELECT identifier FROM cap.alert WHERE alert.id = job_event.alert_id) AS alert,
+      (SELECT headline FROM cap.info WHERE info.alert_id = job_event.alert_id ORDER BY sequence LIMIT 1) AS headline
+    FROM cap.job_event
+    WHERE kind IN ('publish.email', 'publish.push', 'publish.webhooks', 'publish.wis2box')
+    AND (status IN ('QUEUED', 'RUNNING') OR (status = 'FAILED' AND attempts < 5)) ORDER BY 4, 2;
+  ```
+
 - **eRegister hours for WIS2** (`eregister_send`): ask the observer on duty whether one of these hours was
   corrected after the backup. If not, leave them: the same file goes out once more. If so, or if
   nobody knows, hold them back. The observer sends them again in step 8.
 
   ```sql
   UPDATE public.eregister_send SET status = 'failed', last_error = 'held back at the restore', next_retry_at = NULL, updated_at = now()
-    WHERE target = 'wis2' AND status = 'queued' AND (next_retry_at IS NULL OR next_retry_at <= now());
+    WHERE target = 'wis2' AND status = 'queued' AND (next_retry_at IS NULL OR next_retry_at <= :'stop_time');
   ```
 
 - **Social posts** (`content_distribution_delivery`, and the topics `social.post.…`): look at our
@@ -205,7 +222,16 @@ nothing. For every other line, do this before step 6, in the copy, with the comm
 
   ```sql
   UPDATE public.content_distribution_delivery SET status = 'skipped', reason = 'held back at the restore', updated_at = now()
-    WHERE platform <> 'whatsapp' AND (status = 'scheduled' OR (status = 'pending' AND publish_at <= now()));
+    WHERE platform <> 'whatsapp' AND (status = 'scheduled' OR (status = 'pending' AND publish_at <= :'stop_time'));
+  ```
+
+  If only some are there, take their ids from this list, and add the same line `AND id IN (...)` as for
+  the warnings:
+
+  ```sql
+  SELECT id, platform, status, publish_at, title, url FROM public.content_distribution_delivery
+    WHERE platform <> 'whatsapp' AND (status = 'scheduled' OR (status = 'pending' AND publish_at <= :'stop_time'))
+    ORDER BY publish_at;
   ```
 
 - **Any other topic** is not mail. Do not hold it back: it is work that the copy still has to do. Ask
@@ -298,10 +324,10 @@ bash scripts/production/restore-live.sh back --environment production --confirm 
   variable. Good is `Back: the services run on <old volume> as before.` If the services do not start
   twice in a row, or the db container is gone, it says `NEXT, by the owner: run the deploy`: do that and
   leave the variable as it is.
-- **After step 6:** it prints the old name for `CORE_PGDATA_VOLUME`. Do step 7 with that name, then step 8.
-- **After the deploy of step 7:** it refuses, because people may have entered data that the old
-  volume does not have. If the owner agrees to leave that behind, add `--accept-data-loss`. The
-  restored volume is kept.
+- **After step 6:** it refuses at first, whether the deploy of step 7 ran or not, because people may have
+  entered data that the old volume does not have. If no deploy ran, nothing is lost. If one did, the owner must
+  agree to leave that data behind. Then add `--accept-data-loss`. It prints the old name for
+  `CORE_PGDATA_VOLUME`: do step 7 with that name, then step 8. The restored volume is kept.
 
 Then clean up:
 

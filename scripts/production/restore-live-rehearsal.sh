@@ -11,7 +11,7 @@
 # and summary.txt says per step whether it answered as expected.
 #
 # Everything it makes is called grenmet-rehearsal*. It stops when such a name is taken, it
-# publishes no port, and "clean" removes only these names. The deploy is a stand-in (Compose
+# publishes no port, and "clean" removes only these names with the label of this rehearsal. The deploy is a stand-in (Compose
 # with the same provisioning scripts), because the real one needs the secrets of a server.
 set -euo pipefail
 name=grenmet-rehearsal
@@ -37,11 +37,18 @@ others() {
   stop_here "a GitHub runner works on this computer, so it may be a server. If you are sure that it serves nobody, set REHEARSAL_BESIDE_A_RUNNER=1."
 
 if [[ "${1:-}" == clean ]]; then
-  ours
+  # Compose labels its containers and network, restore-live.sh its copies, seed_live its volume.
   while read -r kind thing; do
+    labels=.Labels
+    [[ "$kind" != container ]] || labels=.Config.Labels
+    found=$(docker "$kind" inspect --format "{{index $labels \"com.docker.compose.project\"}} {{index $labels \"gd.barrels.live-restore\"}}" "$thing" </dev/null) || found=""
+    if [[ " $found " != *" $name "* ]]; then
+      echo "Left alone, not made by the rehearsal: $kind $thing"
+      continue
+    fi
     case "$kind" in container) docker rm -f "$thing" >/dev/null ;; volume) docker volume rm "$thing" >/dev/null ;; network) docker network rm "$thing" >/dev/null ;; esac
+    echo "Removed: $kind $thing"
   done < <(ours)
-  echo "Removed what is listed above."
   exit 0
 fi
 [[ "${1:-}" == run && $# == 3 ]] || stop_here "usage: restore-live-rehearsal.sh run <folder with dumps> <folder for the output> | clean"
@@ -174,7 +181,7 @@ deploy() {
   echo "deployed on $volume"
 }
 seed_live() {
-  docker volume create "${name}_pgdata"
+  docker volume create --label "gd.barrels.live-restore=$name" "${name}_pgdata"
   deploy "${name}_pgdata" first || return 1
   query postgres "CREATE ROLE app_runtime LOGIN PASSWORD 'invented-7'" || return 1
   query postgres "CREATE ROLE grenmet_monitor LOGIN NOINHERIT CONNECTION LIMIT 2 PASSWORD 'invented-8'; ALTER ROLE grenmet_monitor SET statement_timeout = '5s'; CREATE ROLE reporting NOLOGIN; GRANT reporting TO grenmet_monitor" || return 1

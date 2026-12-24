@@ -1,0 +1,299 @@
+import type { FindingPage, FindingPublic } from "@barrelsgd/api-client";
+import { TriangleAlert } from "lucide-react";
+import type { Metadata } from "next";
+import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
+import type { PlaceAsked } from "@/lib/inspections/finding-words";
+import {
+  isOverdue,
+  openFor,
+  placeAsked,
+  placeValue,
+  whoHasIt,
+} from "@/lib/inspections/finding-words";
+import { FINDINGS_ON_PAGE, loadFindings } from "@/lib/inspections/findings";
+import { SEVERITY_WORDS } from "@/lib/inspections/words";
+import { shortDay, when } from "@/lib/report-format";
+import { requireSession } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Open findings" };
+
+/** The worst first, as the list itself. */
+const LEVELS = ["critical", "high", "medium", "low"] as const;
+
+const PAGE = /^[1-9]\d{0,3}$/u;
+
+function Totals({
+  counts,
+  whole,
+}: {
+  counts: FindingPage["by_severity"];
+  /** Whether this person may read every finding. */
+  whole: boolean;
+}) {
+  const all = LEVELS.reduce((sum, level) => sum + (counts[level] ?? 0), 0);
+  if (all === 0) {
+    return (
+      <p>There are no open findings{whole ? "" : " that you may read"}.</p>
+    );
+  }
+  return (
+    <p>
+      {all === 1 ? "1 open finding" : `${all} open findings`} in all places:{" "}
+      {LEVELS.filter((level) => counts[level])
+        .map((level) => `${counts[level]} ${SEVERITY_WORDS[level]}`)
+        .join(", ")}
+      .
+    </p>
+  );
+}
+
+/** A plain form, so that it works without scripts and the address can be kept. */
+function Filter({
+  base,
+  place,
+  places,
+}: {
+  base: string;
+  place: PlaceAsked;
+  places: FindingPage["by_place"];
+}) {
+  const now = placeValue(place);
+  const choices = places.map(({ count, location }) => ({
+    count,
+    name: location ?? "No place given",
+    value: placeValue(
+      location === null ? { kind: "none" } : { kind: "at", name: location }
+    ),
+  }));
+  const listed = !now || choices.some(({ value }) => value === now);
+  return (
+    <form action={base} className="flex flex-wrap items-end gap-3">
+      <label className="block min-w-60">
+        Place
+        <select className={FIELD} defaultValue={now} key={now} name="place">
+          <option value="">All places</option>
+          {listed ? null : (
+            <option value={now}>
+              {place.kind === "at" ? place.name : "No place given"} (0)
+            </option>
+          )}
+          {choices.map(({ count, name, value }) => (
+            <option key={value} value={value}>
+              {name} ({count})
+            </option>
+          ))}
+        </select>
+      </label>
+      <button className={BUTTON} type="submit">
+        Show
+      </button>
+    </form>
+  );
+}
+
+/** An empty list: nothing open here, or only a page that is no longer there. */
+function Nothing({
+  count,
+  hasPlaces,
+  whole,
+}: {
+  count: number;
+  hasPlaces: boolean;
+  whole: boolean;
+}) {
+  if (count > 0) {
+    return <p>The list became shorter. Go to the page before.</p>;
+  }
+  return hasPlaces ? (
+    <p>Nothing is open here now{whole ? "" : " that you may read"}.</p>
+  ) : null;
+}
+
+function Links({
+  finding,
+  org,
+  orders,
+}: {
+  finding: FindingPublic;
+  org: string;
+  /** Whether this person may open work orders. */
+  orders: boolean;
+}) {
+  const { inspection_id, title, work_order_id, work_order_number } = finding;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {inspection_id ? (
+        <a
+          className={LINK}
+          href={`${org}/inspections/${encodeURIComponent(inspection_id)}`}
+        >
+          Inspection <span className="sr-only">{title}</span>
+        </a>
+      ) : null}
+      {work_order_id && !orders ? <p>Work order {work_order_number}</p> : null}
+      {work_order_id && orders ? (
+        <a
+          className={LINK}
+          href={`${org}/work/${encodeURIComponent(work_order_id)}`}
+        >
+          Work order {work_order_number}{" "}
+          <span className="sr-only">{title}</span>
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
+function Row({
+  finding,
+  me,
+  now,
+  orders,
+  org,
+}: {
+  finding: FindingPublic;
+  me: string;
+  now: number;
+  orders: boolean;
+  org: string;
+}) {
+  const late = isOverdue(finding.solve_before, now);
+  const day = shortDay(finding.solve_before);
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 py-4">
+      <div className="min-w-0 space-y-1">
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <strong>{SEVERITY_WORDS[finding.severity]}</strong>
+          <span>{openFor(finding.raised_at, now)}</span>
+          {late ? (
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <TriangleAlert aria-hidden="true" className="size-4" />
+              Late: to be solved by {day}
+            </span>
+          ) : (
+            <span>To be solved by {day}</span>
+          )}
+        </p>
+        <p className="text-lg font-semibold break-words">{finding.title}</p>
+        <p className="break-words">{finding.location || "No place given"}</p>
+        <p className="break-words">Who has it: {whoHasIt(finding, me)}</p>
+        <p className="text-muted-foreground break-words">
+          Found {when(finding.raised_at)}
+          {finding.raised_by_name ? ` by ${finding.raised_by_name}` : ""}
+          {finding.safety_case_reference
+            ? `. Safety issue ${finding.safety_case_reference}`
+            : ""}
+        </p>
+      </div>
+      <Links finding={finding} orders={orders} org={org} />
+    </li>
+  );
+}
+
+function Turn({
+  base,
+  count,
+  page,
+  place,
+}: {
+  base: string;
+  count: number;
+  page: number;
+  place: PlaceAsked;
+}) {
+  const last = Math.max(1, Math.ceil(count / FINDINGS_ON_PAGE));
+  const to = (n: number) =>
+    `${base}?${new URLSearchParams({ page: String(n), place: placeValue(place) })}`;
+  return last === 1 && page === 1 ? null : (
+    <nav aria-label="Pages" className="flex flex-wrap items-center gap-3">
+      {page > 1 ? (
+        <a className={LINK} href={to(Math.min(page - 1, last))}>
+          Page before
+        </a>
+      ) : null}
+      <span>
+        Page {page} of {last}
+      </span>
+      {page < last ? (
+        <a className={LINK} href={to(page + 1)}>
+          Next page
+        </a>
+      ) : null}
+    </nav>
+  );
+}
+
+export default async function FindingsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ org: string }>;
+  searchParams: Promise<{ page?: string; place?: string | string[] }>;
+}) {
+  const { org } = await params;
+  const asked = await searchParams;
+  const place = placeAsked(asked.place);
+  const page = PAGE.test(asked.page ?? "") ? Number(asked.page) : 1;
+  const path = `/${org}/inspections/findings`;
+  const { userId } = await requireSession(path);
+  const home = `/${encodeURIComponent(org)}`;
+  const base = `${home}/inspections/findings`;
+  const now = Date.now();
+  return (
+    <ReportFrame
+      load={(token) => loadFindings(token, org, { page, place })}
+      org={org}
+      part="Inspections"
+      path={path}
+      title="open findings"
+      what="The findings"
+    >
+      {({ by_place, by_severity, count, data, reads }) => (
+        <>
+          <header className="space-y-2">
+            <a className={LINK} href={`${home}/inspections`}>
+              Inspections
+            </a>
+            <h1 className="text-2xl font-semibold">Open findings</h1>
+            <p>As of {when(new Date(now).toISOString())}.</p>
+            <Totals counts={by_severity} whole={reads.persons} />
+            {reads.persons ? null : (
+              <p>
+                Findings about the work of one person are left out, here and in
+                the counts, unless you raised them or started the inspection
+                yourself. Your role may not read them.
+              </p>
+            )}
+          </header>
+          <Filter base={base} place={place} places={by_place} />
+          {data.length === 0 ? (
+            <Nothing
+              count={count}
+              hasPlaces={by_place.length > 0}
+              whole={reads.persons}
+            />
+          ) : null}
+          <ol className="divide-y">
+            {data.map((finding) => (
+              <Row
+                finding={finding}
+                key={finding.id}
+                me={userId}
+                now={now}
+                orders={reads.orders}
+                org={home}
+              />
+            ))}
+          </ol>
+          <Turn base={base} count={count} page={page} place={place} />
+          <p className="text-muted-foreground">
+            The worst stand first, then the oldest. A finding that is solved, or
+            accepted as it is, is not in this list.
+          </p>
+        </>
+      )}
+    </ReportFrame>
+  );
+}

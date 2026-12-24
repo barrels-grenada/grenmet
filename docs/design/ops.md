@@ -160,6 +160,76 @@ it waits for text that is not saved yet.
    - No `loading.tsx`: with scripts off a streamed page would keep its skeleton.
      The Now card streams, and its waiting state is a working link.
 
+11. **Inspections (`/<org>/inspections`, `.../<id>`):** the rounds of today, in the
+   menu only for a person who may read them. One column. "To do now" (under way, late,
+   due), then later today, missed and done; FastAPI decides the state. A state is an
+   icon with words. A planned round starts with one press: checklist, version, plan and
+   time go along from the page. A round without a plan asks for the checklist and,
+   if it is about one place, the place, with the places of today to pick from. One
+   inspection shows every point; a point without an answer says "Not answered", and a
+   finished one is "in order" only when FastAPI gave it that result.
+   - *Answering:* nothing is chosen beforehand. "In order" saves with one press; a
+     fault, "Not checked" and "Does not apply here" first open what they need. A fault
+     takes its level from the checklist and its place from the inspection, and offers the
+     open faults of earlier rounds. Every point saves by itself, under a key and time
+     that stay the same when the same answer goes again; a wrong device clock is put
+     right with the server's.
+   - *Photos:* a photo goes out as soon as it is taken, made smaller by the browser
+     (1600 px, 2 MB at most), and the answer carries its id. One that did not go out stays
+     on the page to be sent again; until it is sent or left out, the answer cannot be
+     saved and a link does not leave the page. The bytes pass through `/api/photos/<org>`, so the page
+     policy stays "nothing beyond self". `proxy.ts` leaves that address out, because it
+     would cut a body at the 64 KB of the forms, and the Worker entry gives it 2 MB; the route checks origin, session, type
+     and size itself. A photo is read through the same address and never cached.
+   - *Finishing (`/finish`):* first what is still needed, then faults, points not checked,
+     and the rest, each a link to its point. The signature is never filled in. It covers
+     the answers that were on the page: a newer one refuses it.
+   - *Pausing:* a paused inspection keeps its answers and shows them without the form,
+     until somebody who may fill it in goes on. FastAPI has no reason and no name for a
+     pause, and the list of the day still says "Under way".
+   - *Corrections:* a finished inspection never changes. A person who may correct adds a
+     text about one point or the whole; it stands under the answers with name and time, the
+     point links to it, and nobody can change it. It changes no result and reports no fault.
+   - *Checklists (`/checklists`, `.../<id>`, `.../points/<key>`):* for the people who set
+     up the rounds. A change goes to the draft of the next version; the version in use never
+     changes. Each point is one form on its own page, saved by itself; a print of what was
+     shown (`drafts.ts`) refuses a save over a change of somebody else to the same point. The
+     level of a fault starts empty on a new point and must be there before publishing, which
+     also asks for a tick that the airport approved the checklist. The ready drafts
+     (`starters.ts`) come with levels: the pages call them suggestions, and say that nobody
+     approved the draft. They were not compared with ICAO Doc 9137: the airport must do that
+     before it approves one, and the pages say so.
+   - *Plans (`/plans`):* which checklist, where, on which days and times, and when a round is
+     late or missed. A plan is for whoever is on duty, or for one person from FastAPI's
+     list of members who may do a round. FastAPI takes no key for a new checklist or plan, so a second
+     send is known by its name.
+   - *Open findings (`/<org>/inspections/findings`):* every finding that is not solved
+     or accepted, the worst first and then the oldest, 50 at a time: what, where, how
+     serious, who has it, how many days it is open and the day to solve it by. The place
+     filter is a plain form, so the address can be kept; its choices are the places that
+     have an open finding. FastAPI leaves out what the person may not read, and names who
+     has the work order only to somebody who may read work orders. The page changes
+     nothing. The link on Inspections shows for a person who may read findings.
+
+12. **Work orders (`/<org>/work`, `.../<id>`):** in the menu only for a person who may
+   read them. The list opens with "Yours" and "Nobody has these yet", late ones first;
+   two links show all that is under way and all that is over, 50 at a time. A row has at
+   most one filled button, the next step this person may take. One order: what it is,
+   the next step, the checklist, then notes and photos, and the history closed. Each
+   check saves by itself; the button to finish comes once the needed ones are done, and
+   until then the page names them. A tick goes with how often the order was opened, as
+   the screen showed it; when the answer shows that it was not kept, because the order was
+   opened again or the item changed, the page says so. A photo goes on the order as soon
+   as it is taken; while one waits, the order cannot be finished or closed.
+   Whoever may start work may take an order nobody has.
+   *Giving it out:* a person who may assign work gives it to one member, or to somebody
+   else until it is done. FastAPI's list holds every active member by name, not who may do
+   the work, so the page says to choose somebody whose role allows it. Nobody is chosen
+   beforehand.
+   *Closing:* a person who may close work also gets "Finished, to be checked" on the
+   list. The order offers them "close it" or "send it back" with a reason, never to the
+   person who did the work; FastAPI refuses that too.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

@@ -4,14 +4,24 @@ import { useEffect, useRef, useState } from "react";
 import { WriterField } from "@/components/writer";
 import { goTo, nextPage } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
+import { underWay, unsaved, unsentPhotos } from "@/lib/unsaved";
 
-/** Forms on this page with text that is not saved yet. */
-const unsaved = new Set<HTMLFormElement>();
+/** Longer than the server waits for FastAPI, twice. */
+const STAY_TIMEOUT_MS = 30_000;
 
 interface Said {
+  good?: boolean;
   /** What helps now: this page in a new tab, or read again in this one. */
   next?: "look" | "reload";
   text: string;
+}
+
+/** For a form that is one of many on its page: saving it leaves the page open. */
+export interface Stay {
+  /** Puts in what is only known at the moment of sending. */
+  prepare: (data: FormData) => void;
+  /** Called once it is saved, with what was sent; returns the words to show. */
+  saved: (data: FormData) => string;
 }
 
 interface Answer {
@@ -24,13 +34,54 @@ const TYPED_SINCE: Said = {
   next: "reload",
   text: "Saved as it was when you pressed the button. What you typed after that is not saved: copy it, then read the page again.",
 };
+const TYPED_SINCE_HERE: Said = {
+  text: "Saved as it was when you pressed the button. What you changed after that is not saved yet: save again.",
+};
 const OTHER_FORM: Said = {
-  text: "Saved. Another form on this page has text that is not saved yet, so the page was not refreshed. Save that text too.",
+  text: "Saved. Another part of this page has text or a photo that is not saved yet, so the page was not refreshed. Save that too, or copy the text if this record is closed now.",
+};
+const OTHER_FORM_LAST: Said = {
+  next: "reload",
+  text: "This went through. Another part of this page has text or a photo that is not saved: copy the text, then read the page again.",
+};
+const STILL_SENDING: Said = {
+  text: "Another part of this page is still being saved, so nothing was sent. Wait a moment, then press the button again.",
+};
+const PHOTO_WAITS: Said = {
+  text: "A photo on this page did not go out yet, so nothing was sent. Wait for it, send it again or leave it out first.",
 };
 const NO_ANSWER: Said = {
   next: "look",
   text: "No answer came back, so we do not know whether this was saved. Your text is still here. Check your connection, then look at the page in a new tab before you send it again.",
 };
+
+function post(action: string, data: FormData, bounded: boolean) {
+  return fetch(action, {
+    body: JSON.stringify(Object.fromEntries(data)),
+    headers: { "content-type": "application/json" },
+    method: "POST",
+    // The form is locked meanwhile, so the wait must end.
+    ...(bounded ? { signal: AbortSignal.timeout(STAY_TIMEOUT_MS) } : {}),
+  });
+}
+
+/** Sends it, and counts it as under way until the answer is read. */
+async function ask(
+  form: HTMLFormElement,
+  action: string,
+  data: FormData,
+  bounded: boolean,
+  last: boolean
+) {
+  underWay.set(form, last);
+  try {
+    const response = await post(action, data, bounded);
+    const answer = (await response.json().catch(() => null)) as Answer | null;
+    return { answer, status: response.status };
+  } finally {
+    underWay.delete(form);
+  }
+}
 
 /** After these the page has changed or may have; reading it here would drop the text. */
 const LOOK_FIRST: ReadonlySet<string | undefined> = new Set([
@@ -117,6 +168,8 @@ export function KeptForm({
   className,
   keep,
   once,
+  last = false,
+  stay,
 }: Readonly<{
   action: string;
   children: React.ReactNode;
@@ -125,6 +178,9 @@ export function KeptForm({
   keep?: string;
   /** For a form that makes a record: its own id, so a second send makes no second one. */
   once?: string;
+  /** For a form that ends or pauses the record: what still waits would be lost. */
+  last?: boolean;
+  stay?: Stay;
 }>) {
   const [said, setSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
@@ -145,8 +201,15 @@ export function KeptForm({
     return () => {
       window.removeEventListener("beforeunload", warn);
       if (form) unsaved.delete(form);
+      if (form) underWay.delete(form);
     };
   }, []);
+
+  function savedHere(form: HTMLFormElement, data: FormData, same: boolean) {
+    const text = stay?.saved(data) ?? "";
+    if (same) unsaved.delete(form);
+    setSaid(same ? { good: true, text } : TYPED_SINCE_HERE);
+  }
 
   function wentIn(form: HTMLFormElement, to: string | undefined) {
     unsaved.delete(form);
@@ -156,7 +219,7 @@ export function KeptForm({
     }
     setDone(true);
     setBusy(false);
-    setSaid(OTHER_FORM);
+    setSaid(last ? OTHER_FORM_LAST : OTHER_FORM);
   }
 
   useEffect(() => {
@@ -166,7 +229,8 @@ export function KeptForm({
   // The answer stands under the button, which can be at the edge of the screen: the
   // focus brings it into view, as in the safety forms.
   useEffect(() => {
-    if (said) words.current?.focus();
+    // Saved in place: the pressed button may be gone, but nothing should move.
+    if (said) words.current?.focus({ preventScroll: said.good });
   }, [said]);
 
   async function send(event: React.SubmitEvent<HTMLFormElement>) {
@@ -180,23 +244,26 @@ export function KeptForm({
     const typed = () => JSON.stringify([...new FormData(form, submitter)]);
     const data = new FormData(form, submitter);
     const sent = typed();
+    stay?.prepare(data);
     try {
-      const response = await fetch(action, {
-        body: JSON.stringify(Object.fromEntries(data)),
-        headers: { "content-type": "application/json" },
-        method: "POST",
-      });
-      const answer = (await response.json().catch(() => null)) as Answer | null;
+      const { answer, status } = await ask(
+        form,
+        action,
+        data,
+        stay !== undefined,
+        last
+      );
       const same = typed() === sent;
-      if (answer?.kind === "ok" && same) {
+      if (answer?.kind === "ok" && same && !stay) {
         wentIn(form, answer.to);
         return;
       }
       // Only a part went through, but the text did.
       if (answer?.kind === "partial" && same) unsaved.delete(form);
-      if (answer?.kind === "ok") setSaid(TYPED_SINCE);
+      if (answer?.kind === "ok" && stay) savedHere(form, data, same);
+      else if (answer?.kind === "ok") setSaid(TYPED_SINCE);
       else if (once && answer?.kind === "unsure") setSaid({ text: SEND_AGAIN });
-      else setSaid(refused(response.status, answer));
+      else setSaid(refused(status, answer));
     } catch {
       setSaid(once ? { text: SEND_AGAIN } : NO_ANSWER);
     }
@@ -204,26 +271,46 @@ export function KeptForm({
     setBusy(false);
   }
 
+  function start(event: React.SubmitEvent<HTMLFormElement>) {
+    const others = [...underWay].some(
+      ([form, ends]) => form !== event.currentTarget && (last || ends)
+    );
+    const waits = others ? STILL_SENDING : PHOTO_WAITS;
+    if (!(others || (last && unsentPhotos.size > 0))) {
+      send(event);
+      return;
+    }
+    event.preventDefault();
+    // A new object each time, so that the focus comes back to the words.
+    setSaid({ ...waits });
+  }
+
   return (
     <form
       action={action}
       aria-busy={busy}
-      className={className}
+      className={className ?? "space-y-3"}
       method="post"
       onInput={(event) => unsaved.add(event.currentTarget)}
-      onSubmit={send}
+      onReset={(event) => {
+        // The form takes its own fields back; here only the warning goes.
+        if (!stay) return;
+        event.preventDefault();
+        unsaved.delete(event.currentTarget);
+      }}
+      onSubmit={start}
       ref={own}
     >
       <WriterField />
       {request ? <input name="request" type="hidden" value={request} /> : null}
-      <div className="space-y-4" inert={done}>
+      <div className="space-y-4" inert={done || (busy && stay !== undefined)}>
         {children}
       </div>
       {said ? (
         <p
-          className={`scroll-my-24 rounded-md border px-4 py-3 outline-none ${done ? "border-primary" : "border-destructive"}`}
+          className={`scroll-my-24 rounded-md border px-4 py-3 outline-none ${done || said.good ? "border-primary" : "border-destructive"}`}
           ref={words}
-          role={done ? "status" : "alert"}
+          role={done || said.good ? "status" : "alert"}
           tabIndex={-1}
         >
           {said.text}{" "}

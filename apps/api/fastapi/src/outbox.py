@@ -207,11 +207,12 @@ async def enqueue(
     dedupe_key: str,
     organisation_id: str | None = None,
     run_at: datetime | None = None,
+    settled: bool = False,
 ) -> bool:
     """Add a row to the caller's transaction (no commit).
 
     A repeated ``(topic, dedupe_key)`` is ignored; returns True when a row was
-    added."""
+    added. A ``settled`` row is final from the start: it only keeps the key."""
     now = utc_now()
     result = await session.execute(
         pg_insert(Outbox)
@@ -224,7 +225,7 @@ async def enqueue(
             attempts=0,
             rearms=0,
             next_attempt_at=run_at or now,
-            status=OutboxStatus.PENDING.value,
+            status=(OutboxStatus.DONE if settled else OutboxStatus.PENDING).value,
             created_at=now,
             updated_at=now,
         )

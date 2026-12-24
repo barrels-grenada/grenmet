@@ -1,6 +1,8 @@
 """Sentry Cron check-ins wrap key ARQ jobs and can never break them."""
 
+import logging
 from typing import Any
+from unittest.mock import AsyncMock, call
 
 import pytest
 
@@ -139,6 +141,79 @@ def test_booking_jobs_are_tracked_by_the_operational_metrics() -> None:
         "complete_finished_bookings",
         "evaluate_paused_businesses",
     } <= operational_metrics.JOBS
+
+
+@pytest.mark.parametrize("job", ["check_feed_freshness", "check_nhc_failures"])
+async def test_missing_database_warns_once_but_fails_every_run(
+    job: str,
+    monkeypatch: pytest.MonkeyPatch,
+    checkins: list[dict[str, Any]],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from src import operational_metrics
+
+    _enable(monkeypatch)
+    monkeypatch.setattr("src.wxwatch.database.create_session", lambda: None)
+    record = AsyncMock()
+    monkeypatch.setattr(operational_metrics, "record_job", record)
+    run = getattr(main, job)
+    setting = "WXWATCH_DATABASE_URL"
+    for job_id in ("first", "next"):
+        with pytest.raises(RuntimeError, match=setting):
+            await run({"job_id": job_id})
+
+    assert job in operational_metrics.JOBS
+    assert record.await_args_list == [
+        call(None, job, "first", False),
+        call(None, job, "next", False),
+    ]
+    assert [c["status"] for c in checkins] == ["in_progress", "error"] * 2
+    warnings = [r.message for r in caplog.records if r.levelno == logging.WARNING]
+    assert warnings == [f"{job} requires {setting}"]
+
+
+@pytest.mark.parametrize("environment", ["local", "test"])
+async def test_optional_local_database_is_quiet(
+    environment: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(cron_monitor, "_environment", lambda: environment)
+    monkeypatch.setattr("src.wxwatch.database.create_session", lambda: None)
+    assert await main.check_feed_freshness({}) == 0
+    assert "WXWATCH_DATABASE_URL" not in caplog.text
+
+
+async def test_missing_sweep_databases_fail_the_job_after_other_sweeps_run(
+    monkeypatch: pytest.MonkeyPatch,
+    checkins: list[dict[str, Any]],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from src import database, domains, operational_metrics
+    from src.wxproducts import gms_sweeps as products
+    from src.wxwatch import gms_sweeps as archive
+
+    _enable(monkeypatch)
+    monkeypatch.setattr(database, "async_session_factory", _Session)
+    monkeypatch.setattr("src.wxproducts.database.create_session", lambda: None)
+    monkeypatch.setattr("src.wxwatch.database.create_session", lambda: None)
+    healthy = AsyncMock(return_value=1)
+    monkeypatch.setattr(
+        domains, "notification_sweeps", lambda: [products.run, archive.run, healthy]
+    )
+    record = AsyncMock()
+    monkeypatch.setattr(operational_metrics, "record_job", record)
+
+    with pytest.raises(RuntimeError, match="DATABASE_URL"):
+        await main.run_gms_notification_sweeps({"job_id": "sweep"})
+
+    healthy.assert_awaited_once()
+    job = "run_gms_notification_sweeps"
+    assert job in operational_metrics.JOBS
+    record.assert_awaited_once_with(None, job, "sweep", False)
+    assert [c["status"] for c in checkins] == ["in_progress", "error"]
+    assert [r.message for r in caplog.records if r.levelno == logging.WARNING] == [
+        f"{job} requires WXPRODUCTS_DATABASE_URL",
+        f"{job} requires WXWATCH_DATABASE_URL",
+    ]
 
 
 async def test_booking_jobs_report_check_ins_with_their_cron_schedule(

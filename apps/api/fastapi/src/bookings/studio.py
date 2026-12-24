@@ -480,6 +480,7 @@ async def confirm(
         managed,
         emails.customer_confirmed(public.build_mail(managed)),
         f"booking-confirmed:{booking.id}",
+        kind="requested",
     )
     await session.flush()
     return await _detail(session, managed, accepted_without_payment=waived)
@@ -561,6 +562,7 @@ async def _accept_for_payment(
             pay_url=(mail.manage_url or checkout_url) if checkout_url else None,
         ),
         f"booking-accepted:{booking.id}",
+        kind="requested",
     )
     await session.flush()
     return await _detail(session, managed)
@@ -683,6 +685,7 @@ async def _cancel(
         managed,
         email(public.build_mail(managed), booking.cancel_reason),
         dedupe_key,
+        kind="broadcast",
     )
     await session.flush()
     return await _detail(session, managed)
@@ -751,6 +754,7 @@ async def reschedule(
             public.build_mail(managed), confirmed=current is BookingStatus.CONFIRMED
         ),
         f"booking-rescheduled-by-studio:{booking.id}:{move}",
+        kind="broadcast",
     )
     await session.flush()
     return await _detail(session, managed)
@@ -908,6 +912,7 @@ async def create_booking(
                 public.build_mail(managed, issued.token), confirmed=True
             ),
             f"booking-confirmation:{booking.id}",
+            kind="broadcast",
         )
     await session.flush()
     detail = await _detail(session, managed)

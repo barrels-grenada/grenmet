@@ -141,6 +141,14 @@ describe("the forecasts an office saved", () => {
     expect(times).toEqual([at("2026-12-24T05:30"), at("2026-12-24T11:00")]);
   });
 
+  it("are looked for on both days of a shift that ends at midnight", () => {
+    const { current } = shiftsAround(at("2026-12-24T17:00"), {
+      ...FALLBACK_HOURS,
+      evening: { end: "00:00", start: "16:00" },
+    });
+    expect(daysToRead(current).grenada).toEqual(["2026-12-24", "2026-12-25"]);
+  });
+
   it("start from the usual ones without a change", () => {
     expect(dutiesFor("undecided", USUAL_SETTING)).toHaveLength(
       dutiesFor("undecided").length

@@ -460,8 +460,10 @@ export function daysToRead(shifts: readonly ShiftWindow[]): {
   utc: string[];
 } {
   const due = shifts.flatMap((shift) => dutiesOf(shift).map(({ at }) => at));
+  // A forecast the office saved can be due at the very start or end of a shift.
+  const edges = shifts.flatMap(({ end, start }) => [start, end]);
   return {
-    grenada: [...new Set(due.map(grenadaDay))].sort(),
+    grenada: [...new Set([...due, ...edges].map(grenadaDay))].sort(),
     utc: [...new Set(due.map((at) => at.toISOString().slice(0, 10)))].sort(),
   };
 }

@@ -49,6 +49,7 @@ class WorkOrderStep(str, Enum):
     EDITED = "edited"
     FINDING_SOLVED = "finding_solved"
     FINDING_CHANGED = "finding_changed"
+    FINDING_ACCEPTED = "finding_accepted"
 
 
 class WorkOrderRow:

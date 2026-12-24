@@ -4,18 +4,28 @@ import uuid
 from datetime import date
 
 from pydantic import ConfigDict, Field, ValidationError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
 from src.audit import service as audit_service
 from src.integration_events import IntegrationEvent
 from src.models import BaseModel
+from src.notifications import service as notification_service
+from src.organisations import grants
 
-from . import history, photos, service
+from . import history, notifications, photos, service
 from .dates import end_of_day
-from .models import WorkOrder, WorkOrderPriority, WorkOrderStatus, WorkOrderStep
+from .models import (
+    WorkOrder,
+    WorkOrderEvent,
+    WorkOrderPriority,
+    WorkOrderStatus,
+    WorkOrderStep,
+)
 
 FINDING_KIND = "inspections.finding"
+CANCEL_KEY = "workorders.orders.cancel"
 
 
 class FindingSolved(BaseModel):
@@ -44,7 +54,17 @@ class FindingChanged(BaseModel):
     changed_by: uuid.UUID | None = None
 
 
-def _read[T: (FindingSolved, FindingChanged)](
+class FindingAccepted(BaseModel):
+    """What this module reads of ``inspections.finding_accepted``."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    organisation_id: str
+    finding_id: str
+    accepted_by: uuid.UUID
+
+
+def _read[T: (FindingSolved, FindingChanged, FindingAccepted)](
     model: type[T], event: IntegrationEvent
 ) -> T:
     try:
@@ -122,3 +142,51 @@ def _follow(order: WorkOrder, body: FindingChanged) -> bool:
     order.source_priority = body.priority.value
     order.source_solve_before = body.solve_before
     return (order.priority, order.due_at) != before
+
+
+async def finding_accepted(session: AsyncSession, event: IntegrationEvent) -> None:
+    """Note it on the order and tell whoever has it. If the work goes on is theirs to
+    decide: the order keeps its status."""
+    body = _read(FindingAccepted, event)
+    org = body.organisation_id
+    # An order that is being opened now is waited for.
+    await service.lock_source(session, org, FINDING_KIND, body.finding_id)
+    order = await service.unfinished_for(session, org, FINDING_KIND, body.finding_id)
+    if order is None or await _noted(session, order, WorkOrderStep.FINDING_ACCEPTED):
+        return
+    audit_service.set_actor(session, body.accepted_by)
+    history.record(session, order, WorkOrderStep.FINDING_ACCEPTED, body.accepted_by)
+    await session.flush()
+    if order.status == WorkOrderStatus.DONE.value:
+        return
+    if order.assigned_to is not None:
+        told = [order.assigned_to]
+    else:
+        told = list(
+            await grants.holders(
+                session, organisation_id=org, permission_keys=[CANCEL_KEY]
+            )
+        )
+    await notification_service.notify(
+        session,
+        event_key=notifications.FINDING_ACCEPTED,
+        organisation_id=org,
+        recipients=told,
+        context={"number": order.number, "title": order.title},
+        entity_type="work_order",
+        entity_id=order.id,
+        exclude=[body.accepted_by],
+    )
+
+
+async def _noted(session: AsyncSession, order: WorkOrder, step: WorkOrderStep) -> bool:
+    found = await session.scalar(
+        select(WorkOrderEvent.id)
+        .where(
+            WorkOrderEvent.organisation_id == order.organisation_id,
+            WorkOrderEvent.order_id == order.id,
+            WorkOrderEvent.what == step.value,
+        )
+        .limit(1)
+    )
+    return found is not None

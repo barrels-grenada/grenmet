@@ -36,6 +36,9 @@ DOMAIN = Domain(
         EventDef(
             "inspections.finding_changed", "src.inspections.messages:FindingChanged"
         ),
+        EventDef(
+            "inspections.finding_accepted", "src.inspections.messages:FindingAccepted"
+        ),
     ),
     consumes=(
         EventConsumer(

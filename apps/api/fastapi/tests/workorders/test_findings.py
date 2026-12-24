@@ -11,7 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
 from src.auth.models import User
+from src.notifications.models import Notification
 from src.utils.datetime import utc_now
+from tests.inspections.support import grant
 from tests.inspections.test_inspections import CRITERIA, Org
 from tests.organisations.support import headers_for
 
@@ -20,7 +22,8 @@ pytestmark = pytest.mark.asyncio
 OPEN = "workorders.open"
 NEWS = "event:inspections:workorders.order_changed"
 CHANGED = "event:workorders:inspections.finding_changed"
-ALL = (OPEN, NEWS, CHANGED)
+ACCEPTED = "event:workorders:inspections.finding_accepted"
+ALL = (OPEN, NEWS, CHANGED, ACCEPTED)
 
 
 class Pair:
@@ -195,3 +198,62 @@ async def test_the_photos_of_a_persons_work_stay_where_they_are(org: Org) -> Non
     await pair.drain()
     order = await pair.order()
     assert (order["priority"], order["lines"]) == ("high", [])
+
+
+async def _told(org: Org) -> list[uuid.UUID]:
+    rows = await org.db.scalars(
+        select(Notification.recipient_user_id).where(
+            Notification.organisation_id == org.id,
+            Notification.event_key == "workorders.finding_accepted",
+        )
+    )
+    return list(rows)
+
+
+async def _accept(org: Org, pair: Pair) -> None:
+    # The inspector raised it, so the owner may accept it.
+    await org.call(
+        "POST", f"/findings/{pair.finding}/accept", {"reason": "No aircraft uses it"}
+    )
+
+
+async def test_who_has_the_order_hears_that_the_finding_was_accepted(
+    org: Org, pair: Pair
+) -> None:
+    await pair.drain()
+    await pair.press("", assigned_to=str(org.plain.id))
+    await pair.drain()
+    await _accept(org, pair)
+    await pair.drain()
+    order = await pair.order()
+    last = order["history"][-1]
+    assert (order["status"], order["version"]) == ("assigned", 2)
+    assert (last["what"], last["by"]) == ("finding_accepted", str(org.owner.id))
+    # The reason stays with the finding.
+    assert last["reason"] is None
+    assert await _told(org) == [org.plain.id]
+
+
+async def test_an_accepted_finding_reaches_an_order_nobody_has(
+    org: Org, pair: Pair
+) -> None:
+    await grant(org.db, org.id, org.viewer, "workorders-manager")
+    await grant(org.db, org.id, org.plain, "workorders-officer")
+    await _accept(org, pair)
+    # Heard before there is an order, and again with the first news of it.
+    await pair.drain(ACCEPTED)
+    await pair.drain(OPEN)
+    await pair.drain(NEWS)
+    await pair.drain(ACCEPTED)
+    order = await pair.order()
+    assert _steps(order) == ["opened", "finding_accepted"]
+    assert await _told(org) == [org.viewer.id]
+
+
+async def test_one_acceptance_is_noted_once(org: Org, pair: Pair) -> None:
+    await pair.drain(OPEN)
+    # The order is there, but its news has not been heard: both are published.
+    await _accept(org, pair)
+    await pair.drain(ACCEPTED)
+    await pair.drain()
+    assert _steps(await pair.order()) == ["opened", "finding_accepted"]

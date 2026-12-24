@@ -158,6 +158,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   `inspections.finding_changed` with how the finding stands now: `number` (one higher
   for every change), `priority`, `solve_before` and every photo. It is said once more when
   the first news of an order arrives. The finding of a person's work sends no photos.
+- Accepting a finding an order was asked for publishes `inspections.finding_accepted`,
+  without the reason, and once more when the first news of an order arrives after that.
 - Solving publishes `inspections.finding_solved` with the order and the last version of
   it that was heard of.
 - Every 409 of a change carries `code` where the phone must act:

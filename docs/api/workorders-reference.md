@@ -185,6 +185,12 @@ yet. What a person set on the order stays until the finding itself changes there
 with a `number` that is not higher is ignored. A change adds a `finding_changed` step and
 raises the version, except on done work, whose version the check names.
 
+`event_handlers.finding_accepted` reads the event `inspections.finding_accepted`
+(`organisation_id`, `finding_id`, `accepted_by`). The unfinished order gets a
+`finding_accepted` step once and keeps its status. The person who has it is notified
+(`workorders.finding_accepted`); without a person, the members who may cancel orders.
+Nobody is notified about work that is done.
+
 `event_handlers.finding_solved` reads the event `inspections.finding_solved`
 (`organisation_id`, `finding_id`, `order_id`, `order_version`, `solved_by`). It closes the
 order of that finding when the work is done, in the name of the person who solved it. An

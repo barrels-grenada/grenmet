@@ -1526,7 +1526,8 @@ a finding raised by hand or a correction carries a `client_key`. A 409 of a
 change may carry `code` and data beside `detail`.
 Publishing needs `severity` and `fault_label` on every point that can fail,
 solving a finding publishes `inspections.finding_solved`, and a change of its severity,
-date or photos after an order was asked for publishes `inspections.finding_changed`.
+date or photos after an order was asked for publishes `inspections.finding_changed`,
+and accepting it then publishes `inspections.finding_accepted`.
 
 ## Pagination
 

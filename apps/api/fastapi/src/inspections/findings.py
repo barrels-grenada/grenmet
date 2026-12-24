@@ -26,6 +26,7 @@ from .exceptions import (
 )
 from .messages import (
     DONE_STATUSES,
+    FINDING_ACCEPTED_EVENT,
     FINDING_CHANGED_EVENT,
     FINDING_KIND,
     FINDING_SOLVED_EVENT,
@@ -34,6 +35,7 @@ from .messages import (
     REFUSED_STATUS,
     WORK_ORDER_OPEN_TOPIC,
     WORK_ORDERS_APP,
+    FindingAccepted,
     FindingChanged,
     FindingSolved,
     WorkOrderOpen,
@@ -327,6 +329,28 @@ async def tell_the_order(
     )
 
 
+async def tell_accepted(
+    session: AsyncSession, finding: Finding, *, first_news: bool = False
+) -> None:
+    """Tell whoever has the order that the fault was accepted. ``first_news`` says it
+    again to an order that was not there yet."""
+    assert finding.closed_by is not None  # an accepted finding
+    await integration_events.publish(
+        session,
+        publisher="inspections",
+        event=FINDING_ACCEPTED_EVENT,
+        organisation_id=finding.organisation_id,
+        key=f"{finding.id}:{finding.work_order_request_id}"
+        if first_news
+        else finding.id,
+        data=FindingAccepted(
+            organisation_id=finding.organisation_id,
+            finding_id=finding.id,
+            accepted_by=finding.closed_by,
+        ),
+    )
+
+
 async def _person_work_label(session: AsyncSession, finding: Finding) -> str | None:
     """For a finding of a person's work, the checklist's own name of the fault."""
     sections: list[dict[str, Any]] | None = await session.scalar(
@@ -459,6 +483,8 @@ async def close(
     finding.closed_at = utc_now()
     finding.closing_note = note
     await session.flush()
+    if target is FindingStatus.ACCEPTED and finding.work_order_requests > 0:
+        await tell_accepted(session, finding)
     if target is FindingStatus.SOLVED:
         await integration_events.publish(
             session,

@@ -21,6 +21,8 @@ WORK_ORDER_CHANGED_EVENT = "workorders.order_changed"
 FINDING_SOLVED_EVENT = "inspections.finding_solved"
 #: Published here when what an order was asked for changes.
 FINDING_CHANGED_EVENT = "inspections.finding_changed"
+#: Published here when a finding an order was asked for is accepted as it is.
+FINDING_ACCEPTED_EVENT = "inspections.finding_accepted"
 #: The product that has to be on for a request to be sent.
 WORK_ORDERS_APP = "workorders"
 FINDING_KIND = "inspections.finding"
@@ -98,6 +100,14 @@ class FindingChanged(BaseModel):
     #: Every photo it has. None for the finding of a person's work.
     photo_ids: list[str]
     changed_by: uuid.UUID | None = None
+
+
+class FindingAccepted(BaseModel):
+    """The reason stays in the finding, which not everybody may read."""
+
+    organisation_id: str
+    finding_id: str
+    accepted_by: uuid.UUID
 
 
 class FindingSolved(BaseModel):

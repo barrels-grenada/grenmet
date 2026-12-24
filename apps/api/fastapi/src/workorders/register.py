@@ -35,10 +35,18 @@ DOMAIN = Domain(
             "inspections.finding_changed",
             "src.workorders.event_handlers:finding_changed",
         ),
+        EventConsumer(
+            "inspections.finding_accepted",
+            "src.workorders.event_handlers:finding_accepted",
+        ),
     ),
     schemas=("workorders",),
     model_modules=("src.workorders.models",),
-    registrations=("src.workorders.audit", "src.workorders.holds"),
+    registrations=(
+        "src.workorders.audit",
+        "src.workorders.holds",
+        "src.workorders.notifications",
+    ),
     account_deletion=("src.workorders.account_deletion:on_account_deleted",),
     upload_references=(
         "src.workorders.models:WorkOrderLine.file_id",

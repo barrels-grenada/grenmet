@@ -101,10 +101,10 @@ async def _changed(
         return
     if finding.status == FindingStatus.OPEN.value:
         move_finding(finding, FindingStatus.WORK_ORDERED)
-    if (
-        stored is None
-        and finding.work_order_changes
-        and finding.status in findings.UNSOLVED
-    ):
-        # It may have changed while there was no order to hear of it.
+    if stored is not None:
+        return
+    # What happened to the finding while there was no order to hear of it.
+    if finding.status == FindingStatus.ACCEPTED.value:
+        await findings.tell_accepted(session, finding, first_news=True)
+    elif finding.work_order_changes and finding.status in findings.UNSOLVED:
         await findings.tell_the_order(session, finding, first_news=True)

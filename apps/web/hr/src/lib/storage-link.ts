@@ -1,4 +1,6 @@
 import "server-only";
+import type { ClientInstance } from "@barrelsgd/api-client";
+import { createFetch, toRequestInit } from "@barrelsgd/api-client";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import type { DownloadReason } from "@/lib/download-reason";
@@ -44,15 +46,57 @@ const DOWNLOAD_REASONS: Record<number, DownloadReason | undefined> = {
 };
 
 interface StorageLink {
-  /** The API path under `/api/v1` for a checked id. */
-  apiPath: (id: string) => string;
+  /** The generated download operation, called with a checked id. */
+  ask: (client: ClientInstance, id: string) => PromiseLike<unknown>;
   id: string;
   orgSlug: string;
   scope: string;
 }
 
+/** The prefix written into every generated operation. */
+const GENERATED_PREFIX = "/api/v1/";
+
+/**
+ * The API's answer itself. `requestApiClient` makes an error of a redirect and
+ * drops its address, which is what a download needs, so this client keeps the
+ * answer and gives the operation an empty one.
+ */
+async function askForLink(
+  accessToken: string,
+  ask: (client: ClientInstance) => PromiseLike<unknown>
+): Promise<Response> {
+  const config = getAuthConfig();
+  const answers: Response[] = [];
+  await ask(
+    createFetch({
+      baseURL: config.authApiBaseUrl,
+      headers: { authorization: `Bearer ${accessToken}` },
+      transport: async (resolved) => {
+        const url = resolved.url.replace(
+          `${config.authApiBaseUrl}${GENERATED_PREFIX}`,
+          `${config.authApiBaseUrl}${config.authApiPrefix}/`
+        );
+        answers.push(
+          await fetch(url, {
+            ...toRequestInit(resolved),
+            cache: "no-store",
+            redirect: "manual",
+            signal: AbortSignal.timeout(API_TIMEOUT_MS),
+          })
+        );
+        return new Response(null, { status: 204 });
+      },
+    })
+  );
+  const [answer] = answers;
+  if (!answer) {
+    throw new Error("The download was not asked for");
+  }
+  return answer;
+}
+
 async function openStorageLink({
-  apiPath,
+  ask,
   id,
   orgSlug,
   scope,
@@ -69,17 +113,10 @@ async function openStorageLink({
     return notFound();
   }
 
-  const config = getAuthConfig();
   let response: Response;
   try {
-    response = await fetch(
-      `${config.authApiBaseUrl}${config.authApiPrefix}${apiPath(id)}`,
-      {
-        headers: { authorization: `Bearer ${session.accessToken}` },
-        redirect: "manual",
-        cache: "no-store",
-        signal: AbortSignal.timeout(API_TIMEOUT_MS),
-      }
+    response = await askForLink(session.accessToken, (client) =>
+      ask(client, id)
     );
   } catch (error) {
     reportError(error, scope);

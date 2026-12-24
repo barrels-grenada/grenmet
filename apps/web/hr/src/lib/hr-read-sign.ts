@@ -1,5 +1,7 @@
 import "server-only";
 import type {
+  BodyHrCreateReadSignDocument,
+  BodyHrCreateReadSignVersion,
   MyReadSignList,
   MyReadSignPublic,
   ReadSignConfirmationList,
@@ -9,28 +11,34 @@ import type {
   ReadSignRemindersPublic,
 } from "@barrelsgd/api-client";
 import {
+  hrConfirmMyReadSignDocument,
   hrConfirmMyReadSignDocumentStatus200Schema,
+  hrCreateReadSignDocument,
   hrCreateReadSignDocumentStatus201Schema,
+  hrCreateReadSignReminders,
   hrCreateReadSignRemindersStatus200Schema,
+  hrCreateReadSignVersion,
+  hrGetMyReadSignDocuments,
   hrGetMyReadSignDocumentsStatus200Schema,
+  hrGetReadSignConfirmations,
   hrGetReadSignConfirmationsStatus200Schema,
+  hrGetReadSignDocument,
   hrGetReadSignDocumentStatus200Schema,
+  hrGetReadSignDocuments,
   hrGetReadSignDocumentsStatus200Schema,
+  hrGetReadSignReaders,
   hrGetReadSignReadersStatus200Schema,
+  hrWithdrawReadSignDocument,
   hrWithdrawReadSignDocumentStatus200Schema,
 } from "@barrelsgd/api-client";
-import { authApiFetch } from "@barrelsgd/auth/server";
-import { getAuthConfig } from "@/lib/auth-config";
 import type { HrLoad } from "@/lib/hr-load";
-import { readHr } from "@/lib/hr-load";
+import { loadHr } from "@/lib/hr-load";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
-import { runWrite } from "@/lib/hr-setup-write";
-import { reportError } from "@/lib/report-error";
+import { sendHr } from "@/lib/hr-setup-write";
 
 export const READ_SIGN_PAGE_SIZE = 20;
 /** Long enough for a file on a slow line, short enough to end. */
 const UPLOAD_TIMEOUT_MS = 60_000;
-const REFUSED = new Set([400, 403, 404, 409]);
 
 /** What the person must read and confirm (`GET /hr/me/read-sign`). */
 export function loadMyReadSign(
@@ -38,16 +46,15 @@ export function loadMyReadSign(
   organisationId: string,
   page = 1
 ): Promise<HrLoad<MyReadSignList>> {
-  return readHr(
-    "hr-my-read-sign",
-    "/hr/me/read-sign",
-    {
-      organisation_id: organisationId,
-      page: String(page),
-      size: String(READ_SIGN_PAGE_SIZE),
-    },
-    (payload) => hrGetMyReadSignDocumentsStatus200Schema.parse(payload),
-    accessToken
+  const query = {
+    organisation_id: organisationId,
+    page,
+    size: READ_SIGN_PAGE_SIZE,
+  };
+  return loadHr("hr-my-read-sign", accessToken, async (client) =>
+    hrGetMyReadSignDocumentsStatus200Schema.parse(
+      await hrGetMyReadSignDocuments({ client, query }).unwrap()
+    )
   );
 }
 
@@ -57,17 +64,16 @@ export function loadReadSignDocuments(
   organisationId: string,
   options: { page?: number; withdrawn?: boolean } = {}
 ): Promise<HrLoad<ReadSignDocumentList>> {
-  return readHr(
-    "hr-read-sign-documents",
-    "/hr/read-sign-documents",
-    {
-      include_withdrawn: String(options.withdrawn ?? false),
-      organisation_id: organisationId,
-      page: String(options.page ?? 1),
-      size: String(READ_SIGN_PAGE_SIZE),
-    },
-    (payload) => hrGetReadSignDocumentsStatus200Schema.parse(payload),
-    accessToken
+  const query = {
+    include_withdrawn: options.withdrawn ?? false,
+    organisation_id: organisationId,
+    page: options.page ?? 1,
+    size: READ_SIGN_PAGE_SIZE,
+  };
+  return loadHr("hr-read-sign-documents", accessToken, async (client) =>
+    hrGetReadSignDocumentsStatus200Schema.parse(
+      await hrGetReadSignDocuments({ client, query }).unwrap()
+    )
   );
 }
 
@@ -76,12 +82,11 @@ export function loadReadSignDocument(
   accessToken: string,
   documentId: string
 ): Promise<HrLoad<ReadSignDocumentPublic>> {
-  return readHr(
-    "hr-read-sign-document",
-    `/hr/read-sign-documents/${encodeURIComponent(documentId)}`,
-    {},
-    (payload) => hrGetReadSignDocumentStatus200Schema.parse(payload),
-    accessToken
+  const path = { document_id: documentId };
+  return loadHr("hr-read-sign-document", accessToken, async (client) =>
+    hrGetReadSignDocumentStatus200Schema.parse(
+      await hrGetReadSignDocument({ client, path }).unwrap()
+    )
   );
 }
 
@@ -91,16 +96,16 @@ export function loadReadSignReaders(
   documentId: string,
   options: { page?: number; waiting?: boolean } = {}
 ): Promise<HrLoad<ReadSignReaderList>> {
-  return readHr(
-    "hr-read-sign-readers",
-    `/hr/read-sign-documents/${encodeURIComponent(documentId)}/readers`,
-    {
-      page: String(options.page ?? 1),
-      size: String(READ_SIGN_PAGE_SIZE),
-      waiting_only: String(options.waiting ?? false),
-    },
-    (payload) => hrGetReadSignReadersStatus200Schema.parse(payload),
-    accessToken
+  const path = { document_id: documentId };
+  const query = {
+    page: options.page ?? 1,
+    size: READ_SIGN_PAGE_SIZE,
+    waiting_only: options.waiting ?? false,
+  };
+  return loadHr("hr-read-sign-readers", accessToken, async (client) =>
+    hrGetReadSignReadersStatus200Schema.parse(
+      await hrGetReadSignReaders({ client, path, query }).unwrap()
+    )
   );
 }
 
@@ -114,34 +119,15 @@ export function loadReadSignConfirmations(
   documentId: string,
   options: { page?: number; version?: number } = {}
 ): Promise<HrLoad<ReadSignConfirmationList>> {
-  const query: Record<string, string> = {
-    page: String(options.page ?? 1),
-    size: String(READ_SIGN_PAGE_SIZE),
+  const path = { document_id: documentId };
+  const query = {
+    page: options.page ?? 1,
+    size: READ_SIGN_PAGE_SIZE,
+    version_number: options.version || undefined,
   };
-  if (options.version) {
-    query.version_number = String(options.version);
-  }
-  return readHr(
-    "hr-read-sign-confirmations",
-    `/hr/read-sign-documents/${encodeURIComponent(documentId)}/confirmations`,
-    query,
-    (payload) => hrGetReadSignConfirmationsStatus200Schema.parse(payload),
-    accessToken
-  );
-}
-
-function post<T>(
-  scope: string,
-  path: string,
-  parse: (payload: unknown) => T,
-  accessToken: string
-): Promise<WriteOutcome<T>> {
-  return runWrite(scope, () =>
-    authApiFetch(
-      getAuthConfig(),
-      path,
-      { parse },
-      { accessToken, method: "POST" }
+  return loadHr("hr-read-sign-confirmations", accessToken, async (client) =>
+    hrGetReadSignConfirmationsStatus200Schema.parse(
+      await hrGetReadSignConfirmations({ client, path, query }).unwrap()
     )
   );
 }
@@ -150,11 +136,11 @@ export function confirmReadSign(
   accessToken: string,
   versionId: string
 ): Promise<WriteOutcome<MyReadSignPublic>> {
-  return post(
-    "hr-read-sign-confirm",
-    `/hr/me/read-sign/${encodeURIComponent(versionId)}/confirm`,
-    (payload) => hrConfirmMyReadSignDocumentStatus200Schema.parse(payload),
-    accessToken
+  const path = { version_id: versionId };
+  return sendHr("hr-read-sign-confirm", accessToken, async (client) =>
+    hrConfirmMyReadSignDocumentStatus200Schema.parse(
+      await hrConfirmMyReadSignDocument({ client, path }).unwrap()
+    )
   );
 }
 
@@ -162,11 +148,11 @@ export function withdrawReadSign(
   accessToken: string,
   documentId: string
 ): Promise<WriteOutcome<ReadSignDocumentPublic>> {
-  return post(
-    "hr-read-sign-withdraw",
-    `/hr/read-sign-documents/${encodeURIComponent(documentId)}/withdraw`,
-    (payload) => hrWithdrawReadSignDocumentStatus200Schema.parse(payload),
-    accessToken
+  const path = { document_id: documentId };
+  return sendHr("hr-read-sign-withdraw", accessToken, async (client) =>
+    hrWithdrawReadSignDocumentStatus200Schema.parse(
+      await hrWithdrawReadSignDocument({ client, path }).unwrap()
+    )
   );
 }
 
@@ -174,67 +160,40 @@ export function remindReadSign(
   accessToken: string,
   documentId: string
 ): Promise<WriteOutcome<ReadSignRemindersPublic>> {
-  return post(
-    "hr-read-sign-remind",
-    `/hr/read-sign-documents/${encodeURIComponent(documentId)}/reminders`,
-    (payload) => hrCreateReadSignRemindersStatus200Schema.parse(payload),
-    accessToken
+  const path = { document_id: documentId };
+  return sendHr("hr-read-sign-remind", accessToken, async (client) =>
+    hrCreateReadSignRemindersStatus200Schema.parse(
+      await hrCreateReadSignReminders({ client, path }).unwrap()
+    )
   );
 }
 
-function detailOf(body: unknown): string | null {
-  const detail =
-    typeof body === "object" && body !== null && "detail" in body
-      ? body.detail
-      : null;
-  return typeof detail === "string" ? detail : null;
-}
-
 /**
- * Put out a document, or a new version of `documentId`. The body is multipart
- * (the API reads the file from it), which `authApiFetch` does not send. The
- * API checks the file, the audience and the caller's scope.
+ * Put out a document, or a new version of `documentId`. The generated client
+ * sends a ready form as it is, hence the casts; the API checks the fields, the
+ * file, the audience and the caller's scope.
  */
-export async function publishReadSign(
+export function publishReadSign(
   accessToken: string,
-  body: FormData,
+  form: FormData,
   documentId?: string
 ): Promise<WriteOutcome<ReadSignDocumentPublic>> {
-  const config = getAuthConfig();
-  const path = documentId
-    ? `/hr/read-sign-documents/${encodeURIComponent(documentId)}/versions`
-    : "/hr/read-sign-documents";
-  try {
-    const response = await fetch(
-      `${config.authApiBaseUrl}${config.authApiPrefix}${path}`,
-      {
-        body,
-        cache: "no-store",
-        headers: { authorization: `Bearer ${accessToken}` },
-        method: "POST",
-        signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
-      }
-    );
-    if (response.ok) {
-      return {
-        ok: true,
-        value: hrCreateReadSignDocumentStatus201Schema.parse(
-          await response.json()
-        ),
-      };
-    }
-    if (response.status === 422) {
-      return { ok: false, reason: "invalid" };
-    }
-    if (REFUSED.has(response.status)) {
-      const detail = detailOf(await response.json().catch(() => null));
-      if (detail) {
-        return { ok: false, reason: "refused", message: detail };
-      }
-    }
-    throw new Error(`Read and sign upload answered ${response.status}`);
-  } catch (error) {
-    reportError(error, "hr-read-sign-publish");
-    return { ok: false, reason: "unavailable" };
-  }
+  return sendHr(
+    "hr-read-sign-publish",
+    accessToken,
+    async (client) =>
+      hrCreateReadSignDocumentStatus201Schema.parse(
+        documentId
+          ? await hrCreateReadSignVersion({
+              body: form as unknown as BodyHrCreateReadSignVersion,
+              client,
+              path: { document_id: documentId },
+            }).unwrap()
+          : await hrCreateReadSignDocument({
+              body: form as unknown as BodyHrCreateReadSignDocument,
+              client,
+            }).unwrap()
+      ),
+    UPLOAD_TIMEOUT_MS
+  );
 }

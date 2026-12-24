@@ -1,6 +1,7 @@
 import "server-only";
+import type { ClientInstance } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
-import { authApiFetch } from "@barrelsgd/auth/server";
+import { authApiFetch, requestApiClient } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
@@ -11,22 +12,12 @@ export type HrLoad<T> =
   /** Any other failure. Never shown as an empty list. */
   | { ok: false; reason: "unavailable" };
 
-/** One GET with the person's token; `scope` names it in an error report. */
-export async function readHr<T>(
+async function settle<T>(
   scope: string,
-  path: string,
-  query: Record<string, string>,
-  parse: (payload: unknown) => T,
-  accessToken: string
+  read: () => Promise<T>
 ): Promise<HrLoad<T>> {
   try {
-    const value = await authApiFetch(
-      getAuthConfig(),
-      `${path}?${new URLSearchParams(query)}`,
-      { parse },
-      { accessToken }
-    );
-    return { ok: true, value };
+    return { ok: true, value: await read() };
   } catch (error) {
     if (isAuthApiError(error) && [403, 404].includes(error.status)) {
       return { ok: false, reason: "not-granted" };
@@ -34,4 +25,37 @@ export async function readHr<T>(
     reportError(error, scope);
     return { ok: false, reason: "unavailable" };
   }
+}
+
+/** One GET with the person's token; `scope` names it in an error report. */
+export function readHr<T>(
+  scope: string,
+  path: string,
+  query: Record<string, string>,
+  parse: (payload: unknown) => T,
+  accessToken: string
+): Promise<HrLoad<T>> {
+  return settle(scope, () =>
+    authApiFetch(
+      getAuthConfig(),
+      `${path}?${new URLSearchParams(query)}`,
+      { parse },
+      { accessToken }
+    )
+  );
+}
+
+/**
+ * One generated read operation with the person's token: `read` gets a client
+ * made for this request only. New reads use this instead of `readHr`, so the
+ * API's address and parameters are checked by types.
+ */
+export function loadHr<T>(
+  scope: string,
+  accessToken: string,
+  read: (client: ClientInstance) => Promise<T>
+): Promise<HrLoad<T>> {
+  return settle(scope, async () =>
+    read(await requestApiClient(getAuthConfig(), { accessToken }))
+  );
 }

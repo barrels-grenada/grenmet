@@ -1,3 +1,4 @@
+import { hrDownloadReadSignDocument } from "@barrelsgd/api-client";
 import type { NextRequest, NextResponse } from "next/server";
 import { storageLinkResponse } from "@/lib/storage-link";
 
@@ -13,7 +14,8 @@ export async function GET(
   const { orgSlug, documentId } = await params;
   return storageLinkResponse({
     backTo: `/${encodeURIComponent(orgSlug)}/read-and-sign/${encodeURIComponent(documentId)}`,
-    apiPath: (id) => `/hr/read-sign-documents/${id}/download`,
+    ask: (client, id) =>
+      hrDownloadReadSignDocument({ client, path: { document_id: id } }),
     id: documentId,
     orgSlug,
     scope: "hr-read-sign-download",

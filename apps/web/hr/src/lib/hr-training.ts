@@ -8,20 +8,24 @@ import type {
 import {
   hrCreateTrainingRecordBodySchema,
   hrCreateTrainingRecordStatus201Schema,
+  hrCreateTrainingRequirement,
   hrCreateTrainingRequirementBodySchema,
   hrCreateTrainingRequirementStatus201Schema,
   hrGetTrainingEmployeesStatus200Schema,
+  hrGetTrainingMatrix,
   hrGetTrainingMatrixStatus200Schema,
   hrGetTrainingRecordsStatus200Schema,
+  hrGetTrainingRequirements,
   hrGetTrainingRequirementsStatus200Schema,
+  hrRemoveTrainingRequirement,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
-import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
+import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import type { HrLoad } from "@/lib/hr-load";
-import { readHr } from "@/lib/hr-load";
+import { loadHr, readHr } from "@/lib/hr-load";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
-import { runWrite } from "@/lib/hr-setup-write";
+import { sendHr } from "@/lib/hr-setup-write";
 import { reportError } from "@/lib/report-error";
 
 export const TRAINING_PAGE_SIZE = 20;
@@ -138,29 +142,19 @@ export function loadTrainingMatrix(
   organisationId: string,
   filters: MatrixFilters = {}
 ): Promise<TrainingLoad<TrainingMatrixPublic>> {
-  const query: Record<string, string> = {
+  const query = {
+    department_id: filters.departmentId || undefined,
+    needs_action: filters.needsAction || undefined,
     organisation_id: organisationId,
-    page: String(filters.page ?? 1),
-    size: String(MATRIX_PAGE_SIZE),
+    own_only: filters.ownOnly || undefined,
+    page: filters.page ?? 1,
+    search: filters.search || undefined,
+    size: MATRIX_PAGE_SIZE,
   };
-  if (filters.departmentId) {
-    query.department_id = filters.departmentId;
-  }
-  if (filters.search) {
-    query.search = filters.search;
-  }
-  if (filters.needsAction) {
-    query.needs_action = "true";
-  }
-  if (filters.ownOnly) {
-    query.own_only = "true";
-  }
-  return readHr(
-    "hr-training-matrix",
-    "/hr/training-matrix",
-    query,
-    (payload) => hrGetTrainingMatrixStatus200Schema.parse(payload),
-    accessToken
+  return loadHr("hr-training-matrix", accessToken, async (client) =>
+    hrGetTrainingMatrixStatus200Schema.parse(
+      await hrGetTrainingMatrix({ client, query }).unwrap()
+    )
   );
 }
 
@@ -176,16 +170,17 @@ export async function loadTrainingRequirements(
   organisationId: string
 ): Promise<TrainingLoad<TrainingRequirementList>> {
   const readPage = (page: number) =>
-    readHr(
-      "hr-training-requirements",
-      "/hr/training-requirements",
-      {
-        organisation_id: organisationId,
-        page: String(page),
-        size: String(REQUIREMENTS_PAGE_SIZE),
-      },
-      (payload) => hrGetTrainingRequirementsStatus200Schema.parse(payload),
-      accessToken
+    loadHr("hr-training-requirements", accessToken, async (client) =>
+      hrGetTrainingRequirementsStatus200Schema.parse(
+        await hrGetTrainingRequirements({
+          client,
+          query: {
+            organisation_id: organisationId,
+            page,
+            size: REQUIREMENTS_PAGE_SIZE,
+          },
+        }).unwrap()
+      )
     );
   const start = await readPage(1);
   if (!start.ok) {
@@ -216,16 +211,14 @@ export async function saveTrainingRequirement(
   if (!parsed.success) {
     return { ok: false, reason: "invalid" };
   }
-  return await runWrite("hr-training-requirement-save", () =>
-    authApiFetch(
-      getAuthConfig(),
-      "/hr/training-requirements",
-      {
-        parse: (payload: unknown) =>
-          hrCreateTrainingRequirementStatus201Schema.parse(payload),
-      },
-      { accessToken, body: parsed.data, method: "POST" }
-    )
+  const body = parsed.data;
+  return await sendHr(
+    "hr-training-requirement-save",
+    accessToken,
+    async (client) =>
+      hrCreateTrainingRequirementStatus201Schema.parse(
+        await hrCreateTrainingRequirement({ body, client }).unwrap()
+      )
   );
 }
 
@@ -234,11 +227,8 @@ export function removeTrainingRequirement(
   accessToken: string,
   requirementId: string
 ): Promise<WriteOutcome<unknown>> {
-  return runWrite("hr-training-requirement-remove", () =>
-    authApiFetchResponse(
-      getAuthConfig(),
-      `/hr/training-requirements/${encodeURIComponent(requirementId)}`,
-      { accessToken, method: "DELETE" }
-    )
+  const path = { requirement_id: requirementId };
+  return sendHr("hr-training-requirement-remove", accessToken, (client) =>
+    hrRemoveTrainingRequirement({ client, path }).unwrap()
   );
 }

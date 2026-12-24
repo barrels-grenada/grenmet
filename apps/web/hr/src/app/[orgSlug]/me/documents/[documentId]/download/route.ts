@@ -1,3 +1,4 @@
+import { hrDownloadDocument } from "@barrelsgd/api-client";
 import type { NextRequest, NextResponse } from "next/server";
 import { storageLinkResponse } from "@/lib/storage-link";
 
@@ -12,7 +13,8 @@ export async function GET(
 ): Promise<NextResponse> {
   const { orgSlug, documentId } = await params;
   return storageLinkResponse({
-    apiPath: (id) => `/hr/documents/${id}/download`,
+    ask: (client, id) =>
+      hrDownloadDocument({ client, path: { document_id: id } }),
     id: documentId,
     orgSlug,
     scope: "hr-document-download",

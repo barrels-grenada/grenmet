@@ -498,14 +498,17 @@ describe("the action that ran last is the one shown", () => {
 describe("one switch change at a time", () => {
   it("accepts the next switch change once the first has finished", async () => {
     actions.setExternalCalendarEnabledAction.mockImplementation(async () => ({
-      status: "idle",
+      status: "success",
+      message: "Calendar changed.",
     }));
     section({ feed: feed({ enabled: true }) });
     fireEvent.click(screen.getByRole("switch"));
     await waitFor(() =>
       expect(actions.setExternalCalendarEnabledAction).toHaveBeenCalledTimes(1)
     );
-    await waitFor(() => expect(screen.getByRole("switch")).toBeEnabled());
+    // The message is shown only once the change has finished.
+    expect(await screen.findByText("Calendar changed.")).toBeInTheDocument();
+    expect(screen.getByRole("switch")).toBeEnabled();
     fireEvent.click(screen.getByRole("switch"));
     await waitFor(() =>
       expect(actions.setExternalCalendarEnabledAction).toHaveBeenCalledTimes(2)

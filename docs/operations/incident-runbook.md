@@ -12,7 +12,8 @@ apps. It deliberately links to existing text instead of repeating it:
 - Diagnosis commands and health checks: [infrastructure, incident triage](../infrastructure.md#incident-triage).
 - Redeploy and rollback: [release runbook, rollback](release-runbook.md#rollback--redeploy).
 - Backups and restore: [infrastructure](../infrastructure.md#backups-and-restore)
-  and [restore drill](restore-drill.md).
+  and [restore drill](restore-drill.md). A backup in the place of the live database:
+  [restore-live.md](restore-live.md), only with the owner's yes.
 - Privileged sign-in lockout: [privileged MFA](privileged-mfa.md#recovery-acceptance-and-break-glass-procedure).
 - Host and network hardening: [host hardening](host-hardening.md).
 

@@ -331,7 +331,8 @@ drill. If it was the database container, it still holds restored data and up to 
 restore host and leaves the databases for a person to inspect. The drill automates the
 same restore with the same safe flags (fatal on error, no owners or privileges) in a
 container it creates and removes, and adds the migration, row-floor and timing checks.
-Use the manual script for a real recovery and the drill to prove the process works.
+Use the manual script to look at a backup, and the drill to prove the process works. To put a
+backup in the place of the live database, follow [restore-live.md](restore-live.md).
 
 ## Optional API check
 

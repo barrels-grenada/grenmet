@@ -142,11 +142,54 @@ branch's security scans current; production deploys only images staging verified
 
 A deploy skips a migration service (prestart, cms-migrate) whose image and
 configuration already completed against the same database: same volume, same
-databases and the same Alembic revision (#1239). After any manual change to a
-database outside a deploy (a restore, a dropped table, a hand-run migration),
-delete `~/.local/state/grenmet-deploy/<project>/migrated` on the host before the next
-deploy. (`core.sh` also knows `FORCE_MIGRATIONS=1`, but the Deploy workflow does not pass
-it on, so a GitHub environment variable of that name does nothing.)
+databases and the same Alembic revision of the main database (#1239). For the volume,
+`core.sh` looks only at `<project>_pgdata`. The database can be on another volume: on
+staging it is `grenmet-staging_pgdata18`. The skip then does not notice a changed volume,
+so do not count on it to see what you did.
+
+### Make the next deploy run the migrations
+
+Do this after any manual change to a database outside a deploy (a dropped table, a
+hand-run migration) and before the next deploy. A
+[restore of the live database](restore-live.md) does it by itself. The record of finished
+migrations is in the home folder of the account that runs the deploys. That is not the
+account you sign in with, so `~` is the wrong folder, and its name can differ per server.
+On the server:
+
+```bash
+# 1. The account that runs the deploys. This must print exactly one name.
+ps -o user:32= -C Runner.Listener | sort -u
+
+# 2. Its home folder. Put the name from step 1 in place of <account>.
+getent passwd <account> | cut -d: -f6
+
+# 3. The record. <home> is the answer of step 2, <project> is grenmet (production)
+#    or grenmet-staging. This must list prestart, cms-migrate or both.
+sudo ls <home>/.local/state/grenmet-deploy/<project>/migrated
+
+# 4. Delete it.
+sudo rm -r <home>/.local/state/grenmet-deploy/<project>/migrated
+```
+
+**Step 1 prints nothing:** the runner is not running. Look at
+`systemctl list-units 'actions.runner.*' --all`, start it, and begin again. **It prints
+several names:** more than one runner is on this server; the right one has `production` or
+`staging` in the `.runner` file of its folder. If that does not tell you, ask.
+
+**Step 3 says that the folder does not exist:** check the account and the project name.
+If both are right, somebody deleted it already or no deploy has written it yet. Then there
+is nothing to delete: go on with the deploy.
+
+Then deploy and read the log of the migrations phase. It must not say
+`Unchanged prestart` or `Unchanged cms-migrate`. If it does, the migrations did not run,
+because the wrong folder was deleted. The new release then runs on a database that may be
+behind it, so do not leave it: stop the services that write
+(`docker stop $(docker ps -q --filter label=com.docker.compose.project=<project> --filter label=com.docker.compose.service=<service>)`
+for `api`, `worker`, `nhc-worker` and `web-cms`), delete the right folder with steps 1 to 4,
+and deploy again. The deploy starts them.
+
+`core.sh` also knows `FORCE_MIGRATIONS=1`, but the Deploy workflow does not pass it on, so
+a GitHub environment variable of that name does nothing.
 
 ## Pull-request check selection
 
@@ -757,8 +800,9 @@ the revision that the newer release recorded, when the older image does not ship
 revision, and when no contract migration removed something that the older image needs.
 So a database that was restored to an older state is migrated again by the next release
 whose prestart runs. A deploy of the same release can skip prestart, so after any restore
-first delete the `migrated` folder on the host, as after every manual change to a database
-(above).
+first [make the next deploy run the migrations](#make-the-next-deploy-run-the-migrations).
+The whole order of a restore is in
+[infrastructure](../infrastructure.md#restore-a-live-database).
 
 Never reuse or rewrite a revision ID that reached staging or production, also not after a
 rollback: the next release would take the database for finished and skip the new content.
@@ -786,7 +830,6 @@ Two limits:
   forward or restore from backup (this section). An image from before #2120 has no
   preflight: its prestart fails part-way, on an Alembic error for the first
   database that is ahead, instead of this message; the recovery is the same.
-  Check the release's migration list before rolling back to such an image.
 
   To see which kind the release you want to go back to is:
 
@@ -797,6 +840,9 @@ Two limits:
   No output: it accepts a newer revision only in the main database. `v1.28.1` is such
   a release, and the release after it adds `eregister_0014`. So the first release that
   calls `ahead-others` does not go back to `v1.28.1` by itself.
+
+  Check the release's migration list before every manual rollback, whichever image you
+  go back to.
 - **Not before the lineage release.** An image from before the lineage tables
   existed (PR #2063) has no such check: rolling back to it fails in prestart and
   its readiness answers 503. Roll back only to releases that include #2063.

@@ -78,8 +78,16 @@ def test_no_product_is_taken_out_before_its_data_is_settled() -> None:
       delivered and never purged;
     - warning emails: ``cap/mail_check.py`` stops a queued email about a warning
       that is over; without cap it is sent;
-    - audit: hr registers the record of a changed contact phone on the platform's
-      ``User`` (``hr/audit.py``); without hr that change leaves no record.
+    - audit: hr registers the change history of the platform's own records
+      (``hr/audit.py``): the contact phone on ``User``, and ``EmploymentRecord``,
+      ``Department``, ``Grade`` and ``Organisation``; without hr those changes leave
+      no field history;
+    - scheduled jobs: its jobs stop. hr ends employment and its roles after the last
+      day and clears former staff's personal details; bookings ends old manage
+      links; events and ticketing purge scan data;
+    - everything else its manifest declares (``registrations``, ``jobs``,
+      ``consumes``, ``notification_sweeps``, ``account_deletion``): go through each
+      entry and decide what replaces it.
     """
     assert not REMOVED_PRODUCTS, "settle the open points first (see this docstring)"
 

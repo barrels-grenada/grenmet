@@ -104,9 +104,10 @@ else should operate properly."
   This check covers products only: a missing platform module fails where it is
   imported, which need not be every process.
 - No product may be named yet. The deployed start, the data a product leaves in the
-  database, its queued messages and the audit of account changes are not ready for
-  it; `test_no_product_is_taken_out_before_its_data_is_settled` lists the open
-  points and fails on the first name.
+  database, its queued messages, its scheduled jobs and the audit of account and
+  staff records are not ready for it;
+  `test_no_product_is_taken_out_before_its_data_is_settled` lists the open points
+  and fails on the first name.
 - Running every other module's tests without the product is a later slice of
   #2873. Until then, the import ratchet below is the other guard.
 

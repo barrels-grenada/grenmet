@@ -54,6 +54,10 @@ function Points({
   ));
 }
 
+/** A browser without scripts gets one sentence for every refused answer. */
+const NOT_SAVED =
+  "The answer was not saved. A fault needs how serious it is; not checked and does not apply need a note that says why.";
+
 function Sheet({
   inspection,
   org,
@@ -93,7 +97,9 @@ export default async function InspectionPage({
       path={`/${org}/inspections/${id}`}
       title="inspection"
       what="The inspection"
-      words={{ "inspection-answer": { conflict: ANSWER_CONFLICT } }}
+      words={{
+        "inspection-answer": { conflict: ANSWER_CONFLICT, failed: NOT_SAVED },
+      }}
     >
       {({ inspection, may }) => {
         const filling = inspection.status !== "finished" && may.write;

@@ -12,6 +12,7 @@ import { when } from "@/lib/report-format";
 export function FaultFields({
   criterion,
   known,
+  plain,
   place,
   saved,
 }: Readonly<{
@@ -20,6 +21,8 @@ export function FaultFields({
   known: OpenFinding[];
   /** Where the whole inspection is. */
   place: string | null;
+  /** For a browser without scripts: it cannot tell a fault from another answer. */
+  plain?: boolean;
   saved: Shown | undefined;
 }>) {
   const own = criterion.severity ?? "medium";
@@ -52,9 +55,15 @@ export function FaultFields({
         <select
           className={FIELD}
           name="severity"
-          onChange={(event) => setLevel(event.target.value as Severity)}
-          value={level}
+          {...(plain
+            ? { defaultValue: saved?.severity ?? "" }
+            : {
+                onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                  setLevel(event.target.value as Severity),
+                value: level,
+              })}
         >
+          {plain ? <option value="">Choose…</option> : null}
           {Object.entries(SEVERITY_WORDS).map(([value, words]) => (
             <option key={value} value={value}>
               {words}
@@ -63,15 +72,16 @@ export function FaultFields({
           ))}
         </select>
       </label>
-      {lower ? (
+      {lower || plain ? (
         <label className="block">
           Why is it lower than the checklist says?
+          {plain ? " (only then)" : ""}
           <input
             className={FIELD}
             defaultValue={saved?.severity_reason ?? ""}
             maxLength={2000}
             name="severity_reason"
-            required
+            required={!plain}
           />
         </label>
       ) : null}
@@ -99,7 +109,7 @@ export function FaultFields({
           rows={2}
         />
       </label>
-      {level === "critical" ? (
+      {level === "critical" && !plain ? (
         <p>A critical fault is reported as soon as you save it.</p>
       ) : (
         <label className="flex min-h-12 items-center gap-3">

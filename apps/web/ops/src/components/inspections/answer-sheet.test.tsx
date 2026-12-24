@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AnswerSheet } from "./answer-sheet";
 
@@ -36,29 +37,31 @@ function reply(status: number, body: object) {
 const sent = (call: number) =>
   JSON.parse(post.mock.calls[call]?.[1].body as string);
 
+const sheet = (now: number) => (
+  <AnswerSheet
+    action="/api/org/gaa/inspections/ins_1/answer"
+    answers={{}}
+    known={[
+      {
+        criterion_key: "lights",
+        finding_id: "fnd_1",
+        raised_at: "2026-12-20T10:00:00Z",
+        title: "Light 14 out",
+        work_order_number: "WO-7",
+      },
+    ]}
+    now={now}
+    once={{}}
+    photos="/api/photos/gaa"
+    place="Runway 10/28"
+    sections={[
+      { criteria: [LIGHTS, FRICTION], key: "runway", title: "Runway" },
+    ]}
+  />
+);
+
 function draw(now = Date.now()) {
-  render(
-    <AnswerSheet
-      action="/api/org/gaa/inspections/ins_1/answer"
-      answers={{}}
-      known={[
-        {
-          criterion_key: "lights",
-          finding_id: "fnd_1",
-          raised_at: "2026-12-20T10:00:00Z",
-          title: "Light 14 out",
-          work_order_number: "WO-7",
-        },
-      ]}
-      now={now}
-      once={{}}
-      photos="/api/photos/gaa"
-      place="Runway 10/28"
-      sections={[
-        { criteria: [LIGHTS, FRICTION], key: "runway", title: "Runway" },
-      ]}
-    />
-  );
+  render(sheet(now));
   const [lights, friction] = screen.getAllByRole("listitem");
   return {
     friction: within(friction as HTMLElement),
@@ -163,6 +166,23 @@ describe("answering a point", () => {
   });
 });
 
+describe("a browser without scripts", () => {
+  it("has the level of a fault in the form, with nothing chosen", () => {
+    const page = new DOMParser().parseFromString(
+      renderToStaticMarkup(sheet(Date.now())),
+      "text/html"
+    );
+    const level = page.querySelector<HTMLSelectElement>(
+      "noscript select[name=severity]"
+    );
+    expect(level?.value).toBe("");
+    expect(
+      page.querySelector<HTMLInputElement>("noscript input[name=location]")
+        ?.value
+    ).toBe("Runway 10/28");
+  });
+});
+
 describe("changing one's mind", () => {
   it("takes the note of a cancelled fault away with it", async () => {
     const { lights } = draw();
@@ -208,6 +228,12 @@ describe("changing one's mind", () => {
     fireEvent.click(friction.getByRole("button", { name: "Save" }));
     expect(post).toHaveBeenCalledTimes(1);
     expect(friction.getByLabelText(NOTE)).toHaveValue("Dry");
+    fireEvent.click(friction.getByRole("button", { name: "Cancel" }));
+    // The same number in other writing is the same answer.
+    fireEvent.change(field, { target: { value: "0.60" } });
+    reply(201, { kind: "ok" });
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
   });
 
   it("cannot change the form while it is on its way", async () => {
@@ -257,5 +283,25 @@ describe("an answer that got no reply", () => {
     await screen.findByText(COUNT);
     const ahead = Date.parse(sent(0).at) - Date.now();
     expect(Math.abs(ahead - HOUR)).toBeLessThan(HOUR / 60);
+  });
+
+  it.each([
+    ["this page", window.location.pathname, HOUR],
+    ["another page", "/gaa/log", 0],
+  ])("measures the clock from the arrival of %s", async (_, path, behind) => {
+    // The document came an hour ago; only its own page counts from there.
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+      {
+        name: new URL(path, window.location.href).href,
+        responseStart: Date.now() - HOUR - performance.timeOrigin,
+      },
+    ] as never);
+    const { lights } = draw();
+    vi.mocked(performance.getEntriesByType).mockRestore();
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights.getByRole("button", { name: "In order" }));
+    await screen.findByText(COUNT);
+    const ahead = Date.parse(sent(0).at) - Date.now();
+    expect(Math.abs(ahead - behind)).toBeLessThan(HOUR / 60);
   });
 });

@@ -86,6 +86,7 @@ describe("keeping a photo", () => {
     expect(ask("/api/photos/gaa?product=inspections")).toBe(PHOTO_MAX_BYTES);
     expect(ask("/api/photos/gaa", { origin: "https://evil.test" })).toBeNull();
     expect(ask("/api/photos/gaa", { cookie: "not_ops_session=x" })).toBeNull();
+    expect(ask("/api/photos/gaa", { host: "other.test" })).toBeNull();
     expect(ask("/api/photos/gaa/f1")).toBeNull();
     expect(ask("/api/org/gaa/incident")).toBeNull();
     expect(ask("/api/photos/gaa", {}, "PUT")).toBeNull();

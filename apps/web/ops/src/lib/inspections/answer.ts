@@ -75,6 +75,10 @@ export const answerSchema = z.object({
 });
 export type AnswerForm = z.output<typeof answerSchema>;
 
+/** Also the notice for a browser without scripts, which gets no other words. */
+export const FAULT_LEVEL =
+  "This is a fault. Say how serious it is and where, then save it again.";
+
 const UNJUDGED = new Set(["not_applicable", "not_checked"]);
 
 /** What stops this answer, in words for the person, or null. */
@@ -91,9 +95,10 @@ export function answerProblem(
       return "Write a number, with a point for decimals.";
     }
   }
-  return fails(criterion, form) &&
-    form.severity &&
-    criterion.severity &&
+  if (!fails(criterion, form)) return null;
+  // Without scripts the button "Fault" sends the form at once.
+  if (!form.severity) return FAULT_LEVEL;
+  return criterion.severity &&
     isBelow(form.severity, criterion.severity) &&
     !form.severity_reason
     ? "Say why the level is lower than the checklist's."

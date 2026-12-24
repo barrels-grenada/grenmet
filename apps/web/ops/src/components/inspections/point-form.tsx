@@ -193,6 +193,13 @@ function savedValue(saved: Shown | undefined) {
   return String(saved?.number ?? saved?.text ?? "");
 }
 
+/** "0.60" is the 0.6 that was saved. */
+function sameValue(criterion: Criterion, value: string, saved: Shown) {
+  return criterion.kind === "number"
+    ? Number(value) === saved.number
+    : value === savedValue(saved);
+}
+
 const UNJUDGED = new Set(["not_applicable", "not_checked"]);
 
 /** Why the note is asked for, or null when it is free. */
@@ -249,6 +256,34 @@ function NoteAndPhotos({
   );
 }
 
+/** What a fault needs, for a browser without scripts: it cannot be asked later. */
+function PlainFault({
+  criterion,
+  known,
+  place,
+  saved,
+}: Readonly<{
+  criterion: Criterion;
+  known: OpenFinding[];
+  place: string | null;
+  saved: Shown | undefined;
+}>) {
+  return criterion.kind === "text" ? null : (
+    <noscript>
+      <details>
+        <summary>For a fault: how serious, and where</summary>
+        <FaultFields
+          criterion={criterion}
+          known={known}
+          place={place}
+          plain
+          saved={saved?.result === "fail" ? saved : undefined}
+        />
+      </details>
+    </noscript>
+  );
+}
+
 /**
  * One point of the checklist. An answer that needs no more words is saved by one
  * press; the others open what they need first. Nothing is chosen beforehand.
@@ -302,7 +337,7 @@ export function PointForm({
     const changed =
       saved !== undefined &&
       (answer !== answerOf(saved) ||
-        (measured && value !== savedValue(saved))) &&
+        (measured && !sameValue(criterion, value, saved))) &&
       (note !== "" || photos.length > 0);
     const more =
       changed ||
@@ -369,6 +404,12 @@ export function PointForm({
             saved={saved?.result === "fail" ? saved : undefined}
           />
         ) : null}
+        <PlainFault
+          criterion={criterion}
+          known={known}
+          place={place}
+          saved={saved}
+        />
         <NoteAndPhotos
           asked={{ note: needed, photo: photo && photos.length === 0 }}
           drafting={draft !== null}

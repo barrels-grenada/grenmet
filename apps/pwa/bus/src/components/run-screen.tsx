@@ -128,9 +128,7 @@ function BeforeStart({
   work,
 }: RunScreenProps & { readonly onStart: () => void }) {
   const first = nextRun(driver.runs);
-  const notFirst =
-    first !== null &&
-    (first.tripId !== run.tripId || first.serviceDate !== run.serviceDate);
+  const notFirst = first !== null && first.runId !== run.runId;
   const more = run.stops.length - STOPS_BEFORE_START;
   // One stop too many is shown rather than called "1 more".
   const shown = more > 1 ? run.stops.slice(0, STOPS_BEFORE_START) : run.stops;

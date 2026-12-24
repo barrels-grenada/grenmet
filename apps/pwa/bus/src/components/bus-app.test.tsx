@@ -407,6 +407,47 @@ describe("a driver", () => {
   });
 });
 
+describe("a corrected timetable", () => {
+  it("keeps the open run on screen with its new stops", async () => {
+    const server = busServer({
+      runs: () => driverRuns(),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open this run" })
+    );
+    expect(screen.getByText("Fern Valley")).toBeInTheDocument();
+
+    const corrected = run({
+      stops: run().stops.map((stop) =>
+        stop.sequence === 1 ? { ...stop, stopName: "Fern Valley, top" } : stop
+      ),
+      tripId: 901,
+    });
+    server.world.runs = () => driverRuns([corrected, SECOND_RUN]);
+    setOnline(true);
+    expect(await screen.findByText("Fern Valley, top")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: RE_START })).toBeInTheDocument();
+  });
+
+  it("says so when Transport took the open run away", async () => {
+    const server = busServer({
+      runs: () => driverRuns(),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open this run" })
+    );
+    server.world.runs = () => driverRuns([SECOND_RUN]);
+    setOnline(true);
+    expect(
+      await screen.findByText("This run is not yours any more")
+    ).toBeInTheDocument();
+  });
+});
+
 describe("a driver's mistake", () => {
   const open = async () =>
     fireEvent.click(

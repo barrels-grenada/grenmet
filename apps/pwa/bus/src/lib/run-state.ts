@@ -254,7 +254,3 @@ export function stillToday(runs: readonly RunView[], now: Date): RunView[] {
       (run.serviceDate === addDays(today, -1) && openPastMidnight(run, now))
   );
 }
-
-export function sameRun(run: RunView, tripId: number, day: string): boolean {
-  return run.tripId === tripId && run.serviceDate === day;
-}

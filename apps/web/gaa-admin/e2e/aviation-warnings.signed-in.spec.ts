@@ -51,6 +51,9 @@ test("a warning is drafted, checked by a second forecaster, issued and cancelled
   await a.goto(PATH);
   await a.getByRole("button", { name: "Draft a warning" }).click();
   await a.getByLabel("Aerodrome (ICAO)").fill("TGPY");
+  // The form starts with no hazard and no trend: the forecaster chooses.
+  await a.getByLabel("Phenomenon").selectOption("thunderstorm");
+  await a.getByLabel("Trend").selectOption("no_change");
   await a.getByLabel("Remarks").fill(MARKER);
   await a.getByRole("button", { name: "Save draft" }).click();
   await expect(

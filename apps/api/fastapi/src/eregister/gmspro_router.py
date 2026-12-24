@@ -61,7 +61,9 @@ _LATEST_METAR = text(
     description=(
         "The newest accepted METAR of Maurice Bishop International (TGPY): the text, "
         "the observation time and the decoded wind, visibility, ceiling and flight "
-        "category. `metar` is null when none is accepted. Requires GMS Pro access "
+        "category. `ceiling_unknown` is true when the report does not give the height "
+        "of a ceiling or says nothing about the cloud: `ceiling_ft` null is then not a "
+        "sky without a ceiling. `metar` is null when none is accepted. Requires GMS Pro access "
         "(`X-Barrels-Organisation` of an entitled organisation, or GMS staff with "
         "`gmsdash.guidance.view`)."
     ),
@@ -108,6 +110,7 @@ async def latest_metar(
             wind=wind,
             visibility_m=decoded.visibility_m,
             ceiling_ft=decoded.ceiling_ft,
+            ceiling_unknown=decoded.ceiling_unknown,
             flight_category=decoded.flight_category,
         )
     )

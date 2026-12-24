@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const flash = vi.hoisted(() => vi.fn());
 vi.mock("next/headers", () => ({
+  headers: () => Promise.resolve(new Headers()),
   cookies: () => Promise.resolve({ get: flash }),
 }));
 vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));

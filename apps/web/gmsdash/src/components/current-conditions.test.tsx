@@ -168,4 +168,42 @@ describe("CurrentConditions at the edges", () => {
     expect(screen.queryByText(A_SPEED)).toBeNull();
     expect(screen.queryByText("Calm")).toBeNull();
   });
+
+  it("does not call a ceiling that was not observed no ceiling", () => {
+    const report = metar(ago(10), null);
+    render(
+      <CurrentConditions
+        metar={{
+          metar: {
+            ...(report.metar as NonNullable<GmsProLatestMetar["metar"]>),
+            ceiling_unknown: true,
+          },
+        }}
+        now={NOW}
+      />
+    );
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(screen.queryByText("No ceiling")).toBeNull();
+  });
+
+  it("keeps IFR and its attention colour when the ceiling is not known", () => {
+    const report = metar(ago(10), "IFR");
+    render(
+      <CurrentConditions
+        metar={{
+          metar: {
+            ...(report.metar as NonNullable<GmsProLatestMetar["metar"]>),
+            ceiling_unknown: true,
+            visibility_m: 3000,
+          },
+        }}
+        now={NOW}
+      />
+    );
+    expect(screen.getByText("IFR")).toBeInTheDocument();
+    expect(screen.getByText("Instrument conditions or worse")).toHaveClass(
+      "text-destructive"
+    );
+    expect(screen.getByText("Cloud not fully reported")).toBeInTheDocument();
+  });
 });

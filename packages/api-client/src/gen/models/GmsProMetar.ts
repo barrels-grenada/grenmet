@@ -16,5 +16,9 @@ export type GmsProMetar = {
   wind?: GmsProMetarWind | null;
   visibility_m?: number | null;
   ceiling_ft?: number | null;
+  /**
+   * @default false
+   */
+  ceiling_unknown?: boolean;
   flight_category?: GmsProMetarPropertiesFlightCategoryAnyOfEnum | null;
 };

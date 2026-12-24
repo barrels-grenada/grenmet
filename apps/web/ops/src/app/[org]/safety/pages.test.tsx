@@ -551,6 +551,32 @@ describe("one issue", () => {
     expect(button("Send for approval")).toBeVisible();
   });
 
+  it("sends nothing for approval while a part has text that is not saved", async () => {
+    await showIssue(
+      anIssue({ investigation: anInvestigation(), status: "investigating" })
+    );
+    const post = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(Response.json({ message: "Not now" }, { status: 409 }))
+      );
+    vi.stubGlobal("fetch", post);
+    const send = screen.getByRole("button", { name: "Send for approval" });
+    fireEvent.click(send);
+    expect(await screen.findByText("Not now")).toBeVisible();
+    expect(post).toHaveBeenCalledOnce();
+    const field = document.querySelector("#root-cause") as HTMLElement;
+    fireEvent.input(field, { target: { value: "A corrected cause" } });
+    fireEvent.click(send);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "text that is not saved"
+      )
+    );
+    expect(post).toHaveBeenCalledOnce();
+    expect(field).toHaveValue("A corrected cause");
+  });
+
   it("locks a closed issue: only opening it again is left", async () => {
     await showIssue(
       anIssue({

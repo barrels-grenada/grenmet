@@ -40,6 +40,9 @@ const unsaved = new Set<HTMLFormElement>();
 const UNSURE =
   "We could not confirm whether this was saved. Your text is still here. Open the issue in a new tab and check before you send it again.";
 
+const OTHERS_FIRST =
+  "Nothing was sent yet. Another part of this page has text that is not saved, and it could not be saved after this step. Save that text first, or reload the page to drop it.";
+
 /**
  * A real HTML form: with scripts off it posts to its route, which answers by
  * itself. With scripts it posts in place, so a refusal shows here and every
@@ -47,12 +50,15 @@ const UNSURE =
  */
 export function SafetyForm({
   action,
+  afterOthers = false,
   children,
   className = "space-y-4",
   label,
   seen,
 }: {
   action: string;
+  /** For a step that locks the page's other forms: they must be saved first. */
+  afterOthers?: boolean;
   children: ReactNode;
   className?: string;
   label?: string;
@@ -106,6 +112,10 @@ export function SafetyForm({
     event.preventDefault();
     if (state.kind === "busy" || state.kind === "saved") return;
     const own = event.currentTarget;
+    if (afterOthers && [...unsaved].some((other) => other !== own)) {
+      setState({ kind: "kept", text: OTHERS_FIRST });
+      return;
+    }
     const { submitter } = event.nativeEvent as SubmitEvent;
     const body = Object.fromEntries(new FormData(own, submitter));
     setState({ kind: "busy" });

@@ -304,7 +304,7 @@ export function Closing({
         </p>
       )}
       {ready && rights.close ? (
-        <SafetyForm action={`${api}/close`} seen={seen}>
+        <SafetyForm action={`${api}/close`} afterOthers seen={seen}>
           <TextField
             id="close-reason"
             label="Closing note"
@@ -317,7 +317,7 @@ export function Closing({
       ) : null}
       {!ready && rights.close && mayCloseAsNoRisk(issue) ? (
         <Fold title="No risk found? Close it with a reason">
-          <SafetyForm action={`${api}/close`} seen={seen}>
+          <SafetyForm action={`${api}/close`} afterOthers seen={seen}>
             <input name="no_risk" type="hidden" value="yes" />
             <TextField
               id="no-risk-reason"

@@ -35,6 +35,16 @@ const PERIOD_ENDED = (
   </p>
 );
 
+/** The page asks nothing again, so it cannot say that the warning did begin. */
+const START_PASSED = (
+  <p role="status">
+    A warning was due to start.{" "}
+    <a className={link} href={ALERTS_URL}>
+      Check the latest warnings
+    </a>
+  </p>
+);
+
 /** What the line above the areas says: a level only for a live warning that has one. */
 function kindOf(alert: PublicWarning): string {
   if (alert.status !== "Actual") return `${alert.status}: not a live warning`;
@@ -91,9 +101,11 @@ function Warnings({
   const later = warnings?.later ?? [];
   // CAP counts only actual warnings. Exercises and tests still need labels.
   const complete = warnings?.activeCount === alerts.filter(isLive).length;
-  const none = later.some(isLive)
-    ? "No warning is in effect yet"
-    : "No warnings in effect";
+  // The list can be up to 30 seconds old: a start may have passed on arrival too.
+  const starts = later.filter(isLive).map((alert) => Date.parse(alert.starts));
+  const firstStart = starts.length
+    ? new Date(Math.min(...starts)).toISOString()
+    : null;
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">Warnings</h2>
@@ -103,7 +115,15 @@ function Warnings({
         </p>
       ) : null}
       {complete ? null : <p role="alert">Warnings unavailable.</p>}
-      {complete && alerts.length === 0 ? <p role="status">{none}</p> : null}
+      {complete && alerts.length === 0 ? (
+        <ValidUntil end={firstStart} expired={START_PASSED} readAt={readAt}>
+          <p role="status">
+            {firstStart
+              ? "No warning is in effect yet"
+              : "No warnings in effect"}
+          </p>
+        </ValidUntil>
+      ) : null}
       {alerts.map((alert) => (
         <WarningCard alert={alert} key={alert.identifier} readAt={readAt} />
       ))}

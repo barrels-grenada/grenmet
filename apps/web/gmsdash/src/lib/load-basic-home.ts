@@ -12,10 +12,13 @@ import { reportError } from "@/lib/report-error";
 
 const TIMEOUT_MS = 3000;
 
-/** Public reads: no cookie, and never an answer from another address. */
+/**
+ * Public reads: no cookie, and never an answer from another address. A redirect
+ * comes back as its 3xx and is refused below; Workers has no `redirect: "error"`.
+ */
 const PUBLIC_READ = {
   credentials: "omit",
-  options: { redirect: "error" },
+  options: { redirect: "manual" },
 } as const;
 
 async function readPublic<T>(

@@ -36,6 +36,8 @@ const ENABLE = /can ask GMS to enable the dashboard/u;
 const PUBLIC_LINK = "Read warnings without signing in";
 const ALERTS_PAGE = /^https:\/\/.+\/alerts$/u;
 const NO_WARNINGS = "No warnings in effect";
+const NOT_YET = "No warning is in effect yet";
+const DUE = /^A warning was due to start\./u;
 const NO_FORECAST = "Forecast unavailable.";
 const NO_FEED = "Warnings unavailable.";
 const STARTS = /^Starts .*18:00 \(Grenada\)$/u;
@@ -219,7 +221,7 @@ describe("home page states", () => {
         expect(options).toMatchObject({
           cache: "no-store",
           credentials: "omit",
-          redirect: "error",
+          redirect: "manual",
           signal: expect.anything(),
         });
         const sent = new Headers(options?.headers);
@@ -302,9 +304,73 @@ describe("home page states", () => {
       expect(screen.getByText("Red · Take action now")).toBeVisible();
       expect(screen.getByText("Grenada")).toBeVisible();
       expect(screen.getByText(STARTS)).toBeVisible();
-      expect(screen.getByText("No warning is in effect yet")).toBeVisible();
+      expect(screen.getByText(NOT_YET)).toBeVisible();
       expect(screen.queryByText(NO_WARNINGS)).toBeNull();
       expect(screen.queryByText(NO_FEED)).toBeNull();
+    });
+
+    it("stops saying that no warning is in effect at the earliest start", async () => {
+      // Its own moment: the page's clock goes on for every page read at one moment.
+      vi.setSystemTime(Date.parse(AS_OF) - 2000);
+      const start = (
+        identifier: string,
+        starts: string,
+        status = "Actual"
+      ) => ({
+        ...WARNING,
+        expires: "2026-12-24T13:00:00Z",
+        group: "Flood",
+        identifier,
+        starts,
+        status,
+      });
+      const later = [
+        start("sample/3", "2026-12-23T22:00:00Z"),
+        start("sample/4", "2026-12-23T12:20:00Z"),
+        // A drill that starts changes nothing for the reader.
+        start("sample/5", "2026-12-23T12:16:00Z", "Exercise"),
+      ];
+      ask.mockResolvedValueOnce(Response.json({ ...EMPTY, later }));
+      ask.mockResolvedValueOnce(Response.json(forecast()));
+      render(await Home());
+      await advance(3 * 60_000);
+      expect(screen.getByText(NOT_YET)).toBeVisible();
+      await advance(2 * 60_000 + 2000);
+      expect(screen.queryByText(NOT_YET)).toBeNull();
+      expect(screen.queryByText(NO_WARNINGS)).toBeNull();
+      expect(screen.getByText(DUE)).toBeVisible();
+      expect(
+        screen.getByRole("link", { name: "Check the latest warnings" })
+      ).toHaveAttribute("href", expect.stringMatching(ALERTS_PAGE));
+      expect(ask).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not say so on arrival when a stored list is past the start", async () => {
+      vi.setSystemTime(Date.parse(AS_OF) + 20_000);
+      const later = [
+        {
+          ...WARNING,
+          group: "Flood",
+          starts: "2026-12-23T12:15:10Z",
+        },
+      ];
+      ask.mockResolvedValueOnce(Response.json({ ...EMPTY, later }));
+      ask.mockResolvedValueOnce(Response.json(forecast()));
+      render(await Home());
+      expect(screen.queryByText(NOT_YET)).toBeNull();
+      expect(screen.queryByText(NO_WARNINGS)).toBeNull();
+      expect(screen.getByText(DUE)).toBeVisible();
+    });
+
+    it.each([302, 307])("refuses a %i answer", async (status) => {
+      const headers = { location: "https://elsewhere.example.test/" };
+      ask.mockImplementation(
+        async () => new Response(null, { headers, status })
+      );
+      render(await Home());
+      expect(screen.getByText(NO_FEED)).toBeVisible();
+      expect(screen.getByText(NO_FORECAST)).toBeVisible();
+      expect(ask).toHaveBeenCalledTimes(2);
     });
 
     it("gives an outlook no colour and nothing to do, also an extreme one", async () => {

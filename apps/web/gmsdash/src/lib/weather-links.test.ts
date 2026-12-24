@@ -14,7 +14,7 @@ it("links to the weather site of this environment", async () => {
 });
 
 it("links to the public site without the setting", async () => {
-  vi.stubEnv("NEXT_PUBLIC_GMS_APP_URL", "");
+  vi.stubEnv("NEXT_PUBLIC_GMS_APP_URL", undefined);
   vi.resetModules();
   const { ALERTS_URL } = await import("./weather-links");
   expect(ALERTS_URL).toBe("https://weather.barrels.gd/alerts");

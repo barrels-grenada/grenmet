@@ -61,7 +61,7 @@ airport authority is simply the first organisation switched on.
 | Operations logbook, shift handover report | `opslog` API: logs, categories, entries, comments, automatic entries, photos, daily summary (#1911, #1924, #1941) | `opslog`, phase 1 | GAA-13 |
 | Daily operations report, action list | `opslog` API and `apps/web/ops`: report of an airport and a day with versions and PDF, open items with an owner and a last day, weekly project notes (#1873) | `opslog`, phase 1 | |
 | Incidents (occurrence, response timeline, checklists, review) | `incidents` API: lifecycle, timeline, notes, checklists, lock on close, persons, witnesses, damage, resources, manager alert, weather at the time, photos, record links (#1915, #1924, #1935, #1936) | `incidents`, phase 1 | GAA-12, GAA-14 |
-| Safety, security, occupational health and safety, environmental management | `cases` safety core API: risk grid, assessments, corrective actions, investigation with contributing factors, 5 whys and approval (ADR-0069, #1919, #1942) | `cases` engine, phase 1 | GAA-12 |
+| Safety, security, occupational health and safety, environmental management | `cases` safety core API: risk grid, assessments, corrective actions, investigation with contributing factors, 5 whys and approval (ADR-0069, #1919, #1942); hazard register with classes, reviews, controls and checks, links to cases and overdue lists; report places and a public report form without sign-in, with sorting into cases, incidents or closed (#1878, API only) | `cases` engine, phase 1 | GAA-12 |
 | Work orders, assets, preventive maintenance | [Maintenance API](../api/workorders-reference.md) (#1880) | `workorders`, phase 2 | GAA-10 |
 | Inspections (quality, pre-operational, ad hoc) | `inspections` API: checklists, plans, offline answers, findings (#1881); janitorial plans | `inspections`, phase 2 | GAA-10 |
 | Keys and vehicles | [Key custody, vehicle checks, defects and reminders](../api/fleet-reference.md) (API only) | `fleet`, phase 2 | GAA-10 |
@@ -120,6 +120,19 @@ One record per significant occurrence, from first report to manager review.
   apart from **notes** (detail, correspondence, photos). Private notes.
 - Sections for persons involved, witnesses, damage, resources and the weather
   at the time (from Met Service observations, a Grenmet advantage).
+- The report's classification, all optional: kind (near miss, incident,
+  accident), severity (no harm to fatal), the immediate causes and how likely
+  it is to recur. The list filters by kind and severity.
+- For an injured person, the treatment given and who gave it: health data,
+  shown only with the private key, like the injury notes.
+- Two comments, one of the department and one of the safety office, each with
+  its own permission; a later comment stands above the earlier, which stay
+  readable. Corrective actions with an owner and a date live in the case made
+  from the incident, not on the incident.
+- The report is due at the safety office within 48 hours of the occurrence:
+  the answer says when, whether it is overdue (still a draft) and whether it
+  was handed over late. A late entry is accepted, not refused; an exercise has
+  no due time. The list filters by `report_overdue`.
 - Start a work order or a safety case from the incident; link several
   incidents to one case.
 - Public report form (no sign-in, protected by the Cloudflare Turnstile bot check) and QR codes. Exercises use the
@@ -143,7 +156,13 @@ One engine, several programmes, each its own entitlement and permissions.
 - Corrective actions, short and long term, each with owner, due date,
   progress, evidence and an optional work order; plan approval and reminders.
 - Hazard register with controls and responsible people; copy the last
-  assessment forward when reviewing.
+  assessment forward when reviewing. Built in the API (#1878): classes,
+  reviews, controls with checks, links to cases, overdue reviews and checks.
+  Reports without sign-in come in through a place's printed code and wait to be
+  sorted; those who sort get a bell, and the name and contact are removed a set
+  number of months after sorting (12 unless the organisation sets another;
+  counted from arrival while nobody has sorted it). The words and photo stay
+  until staff remove them. Not yet: the web screens.
 - Performance indicators as rates (for example per 100,000 aircraft
   movements) with alert levels; goals; audit templates whose answers create
   findings with their own corrective actions.

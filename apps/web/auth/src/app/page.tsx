@@ -18,6 +18,7 @@ import {
   GoogleSignInLink,
   MoreWaysToSignIn,
 } from "@/components/sign-in-options";
+import { WhoIsSigningIn } from "@/components/who-is-signing-in";
 import { accountPageUrl } from "@/lib/account-links";
 import { getAppHrefs } from "@/lib/app-links";
 import {
@@ -143,6 +144,9 @@ export async function generateMetadata({
   const reauthenticating = readQueryParam(params.reauth) === "1";
   const hasSessionCookie = await readSessionCookie();
   if (hasSessionCookie && !reauthenticating) {
+    if (readQueryParam(params.ask) === "1") {
+      return { title: "Who is signing in?" };
+    }
     return { title: "Your account" };
   }
   const appLabel = getAppDisplayName(
@@ -155,6 +159,8 @@ export async function generateMetadata({
 }
 
 interface ScreenProps {
+  /** False where the page keeps its form while a session exists, or it would ask forever. */
+  askWhenSignedIn: boolean;
   iconKey: ReturnType<typeof frontDoorKey>;
   notice: string | null;
   requestedApp: string | null;
@@ -189,6 +195,7 @@ function PublicWarningsLink({ app }: { app: string | null }) {
 }
 
 function PasswordScreen({
+  askWhenSignedIn,
   heading,
   iconKey,
   notice,
@@ -205,6 +212,7 @@ function PasswordScreen({
       <NoticeBanner notice={notice} />
       <SignInForm
         appName={requestedApp}
+        askWhenSignedIn={askWhenSignedIn}
         codeHref={
           // On a reauthentication step the link keeps `reauth`, or the existing
           // session would send the person straight back to /continue.
@@ -215,7 +223,7 @@ function PasswordScreen({
                 reauth: true,
                 returnTo,
               })
-            : signInPath("/", { app: requestedApp, returnTo })
+            : signInPath("/", { app: requestedApp, ask: true, returnTo })
         }
         returnTo={returnTo}
       />
@@ -228,6 +236,7 @@ function PasswordScreen({
 // One screen for a new and a returning person: the same emailed code signs
 // in or creates the account, so nothing here depends on which it is.
 function CodeScreen({
+  askWhenSignedIn,
   heading,
   iconKey,
   notice,
@@ -248,8 +257,12 @@ function CodeScreen({
 
       <NoticeBanner notice={notice} />
 
-      <EmailCodeForm agreement={false} returnTo={returnTo} />
-      <PasskeySignIn returnTo={returnTo} />
+      <EmailCodeForm
+        agreement={false}
+        askWhenSignedIn={askWhenSignedIn}
+        returnTo={returnTo}
+      />
+      <PasskeySignIn askWhenSignedIn={askWhenSignedIn} returnTo={returnTo} />
       <OrDivider />
       <GoogleSignInLink agreement={false} returnTo={returnTo} />
       {/* One agreement line for both buttons, not one above each (audit, 15 Dec 2026). */}
@@ -257,6 +270,7 @@ function CodeScreen({
       <MoreWaysToSignIn
         passwordHref={signInPath("/", {
           app: requestedApp,
+          ask: !reauthenticating,
           method: "password",
           reauth: reauthenticating,
           returnTo,
@@ -282,6 +296,18 @@ export default async function Home({ searchParams }: PageProps) {
     readQueryParam(params.reauth) === "1"
       ? { pageError: null, sessionData: null }
       : await loadSessionState();
+
+  // A sign-in action found a session: ask who it is instead of going on.
+  if (sessionData && readQueryParam(params.ask) === "1") {
+    const { user } = sessionData;
+    return (
+      <WhoIsSigningIn
+        account={user.id}
+        name={user.full_name.trim() || user.email}
+        returnTo={returnTo}
+      />
+    );
+  }
 
   // A new Terms or Privacy Notice version shows the one "Agree" screen first (#3419).
   if (sessionData) {
@@ -319,7 +345,14 @@ export default async function Home({ searchParams }: PageProps) {
     ? `Sign in to ${appLabel}`
     : "Sign in to your account";
 
-  const screen = { iconKey, notice, requestedApp, returnTo };
+  const screen = {
+    // With no account home to go to, a signed-in visitor stays on this form.
+    askWhenSignedIn: !(reauthenticating || sessionData),
+    iconKey,
+    notice,
+    requestedApp,
+    returnTo,
+  };
   if (passwordMode) {
     return (
       <PasswordScreen

@@ -70,6 +70,10 @@ export type WorkOrderDetail = {
   source_id: string | null;
   schedule_id: string | null;
   scheduled_for: string | null;
+  /**
+   * @description 1, and one more each time the order is opened again, which clears the checklist
+   */
+  opening: number;
   checks: WorkOrderCheckPublic[];
   lines: WorkOrderLinePublic[];
   history: WorkOrderEventPublic[];

@@ -17,4 +17,9 @@ export const workOrderCheckUpdateSchema = z.strictObject({
    * Done
    */
   done: z.boolean(),
+  /**
+   * Opening
+   * `opening` of the order as the page showed it. A tick made before the order was opened again is refused with 409
+   */
+  opening: z.union([z.int().min(1), z.null().nullable()]).optional(),
 });

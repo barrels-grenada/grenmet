@@ -3767,6 +3767,7 @@ export { briefingRecipientSchema } from "./briefingRecipientSchema.js";
 export { browserSessionSchema } from "./browserSessionSchema.js";
 export { budgetApproveSchema } from "./budgetApproveSchema.js";
 export { budgetBasisSchema } from "./budgetBasisSchema.js";
+export { budgetCancelSchema } from "./budgetCancelSchema.js";
 export { budgetCurrencySchema } from "./budgetCurrencySchema.js";
 export { budgetDecisionKindSchema } from "./budgetDecisionKindSchema.js";
 export { budgetDecisionPublicSchema } from "./budgetDecisionPublicSchema.js";
@@ -4637,6 +4638,24 @@ export {
   casesChangeCaseStatusStatus422Schema,
 } from "./casesChangeCaseStatusSchema.js";
 export {
+  casesCheckHazardControlBodySchema,
+  casesCheckHazardControlErrorSchema,
+  casesCheckHazardControlHeadersSchema,
+  casesCheckHazardControlHeaderXBarrelsOrganisationSchema,
+  casesCheckHazardControlPathControlIdSchema,
+  casesCheckHazardControlPathHazardIdSchema,
+  casesCheckHazardControlPathProgrammeSchema,
+  casesCheckHazardControlPathSchema,
+  casesCheckHazardControlResponseSchema,
+  casesCheckHazardControlStatus201Schema,
+  casesCheckHazardControlStatus400Schema,
+  casesCheckHazardControlStatus401Schema,
+  casesCheckHazardControlStatus403Schema,
+  casesCheckHazardControlStatus404Schema,
+  casesCheckHazardControlStatus409Schema,
+  casesCheckHazardControlStatus422Schema,
+} from "./casesCheckHazardControlSchema.js";
+export {
   casesCreateActionBodySchema,
   casesCreateActionErrorSchema,
   casesCreateActionHeaderIdempotencyKeySchema,
@@ -4688,6 +4707,71 @@ export {
   casesCreateContributingFactorStatus422Schema,
 } from "./casesCreateContributingFactorSchema.js";
 export {
+  casesCreateHazardClassBodySchema,
+  casesCreateHazardClassErrorSchema,
+  casesCreateHazardClassHeadersSchema,
+  casesCreateHazardClassHeaderXBarrelsOrganisationSchema,
+  casesCreateHazardClassPathProgrammeSchema,
+  casesCreateHazardClassPathSchema,
+  casesCreateHazardClassResponseSchema,
+  casesCreateHazardClassStatus201Schema,
+  casesCreateHazardClassStatus400Schema,
+  casesCreateHazardClassStatus401Schema,
+  casesCreateHazardClassStatus403Schema,
+  casesCreateHazardClassStatus404Schema,
+  casesCreateHazardClassStatus409Schema,
+  casesCreateHazardClassStatus422Schema,
+} from "./casesCreateHazardClassSchema.js";
+export {
+  casesCreateHazardControlBodySchema,
+  casesCreateHazardControlErrorSchema,
+  casesCreateHazardControlHeadersSchema,
+  casesCreateHazardControlHeaderXBarrelsOrganisationSchema,
+  casesCreateHazardControlPathHazardIdSchema,
+  casesCreateHazardControlPathProgrammeSchema,
+  casesCreateHazardControlPathSchema,
+  casesCreateHazardControlResponseSchema,
+  casesCreateHazardControlStatus201Schema,
+  casesCreateHazardControlStatus400Schema,
+  casesCreateHazardControlStatus401Schema,
+  casesCreateHazardControlStatus403Schema,
+  casesCreateHazardControlStatus404Schema,
+  casesCreateHazardControlStatus409Schema,
+  casesCreateHazardControlStatus422Schema,
+} from "./casesCreateHazardControlSchema.js";
+export {
+  casesCreateHazardBodySchema,
+  casesCreateHazardErrorSchema,
+  casesCreateHazardHeadersSchema,
+  casesCreateHazardHeaderXBarrelsOrganisationSchema,
+  casesCreateHazardPathProgrammeSchema,
+  casesCreateHazardPathSchema,
+  casesCreateHazardResponseSchema,
+  casesCreateHazardStatus201Schema,
+  casesCreateHazardStatus400Schema,
+  casesCreateHazardStatus401Schema,
+  casesCreateHazardStatus403Schema,
+  casesCreateHazardStatus404Schema,
+  casesCreateHazardStatus409Schema,
+  casesCreateHazardStatus422Schema,
+} from "./casesCreateHazardSchema.js";
+export {
+  casesCreateReportPlaceBodySchema,
+  casesCreateReportPlaceErrorSchema,
+  casesCreateReportPlaceHeadersSchema,
+  casesCreateReportPlaceHeaderXBarrelsOrganisationSchema,
+  casesCreateReportPlacePathProgrammeSchema,
+  casesCreateReportPlacePathSchema,
+  casesCreateReportPlaceResponseSchema,
+  casesCreateReportPlaceStatus201Schema,
+  casesCreateReportPlaceStatus400Schema,
+  casesCreateReportPlaceStatus401Schema,
+  casesCreateReportPlaceStatus403Schema,
+  casesCreateReportPlaceStatus404Schema,
+  casesCreateReportPlaceStatus409Schema,
+  casesCreateReportPlaceStatus422Schema,
+} from "./casesCreateReportPlaceSchema.js";
+export {
   casesCreateRiskAssessmentBodySchema,
   casesCreateRiskAssessmentErrorSchema,
   casesCreateRiskAssessmentHeaderIdempotencyKeySchema,
@@ -4706,6 +4790,42 @@ export {
   casesCreateRiskAssessmentStatus422Schema,
 } from "./casesCreateRiskAssessmentSchema.js";
 export {
+  casesEndHazardControlBodySchema,
+  casesEndHazardControlErrorSchema,
+  casesEndHazardControlHeadersSchema,
+  casesEndHazardControlHeaderXBarrelsOrganisationSchema,
+  casesEndHazardControlPathControlIdSchema,
+  casesEndHazardControlPathHazardIdSchema,
+  casesEndHazardControlPathProgrammeSchema,
+  casesEndHazardControlPathSchema,
+  casesEndHazardControlResponseSchema,
+  casesEndHazardControlStatus200Schema,
+  casesEndHazardControlStatus400Schema,
+  casesEndHazardControlStatus401Schema,
+  casesEndHazardControlStatus403Schema,
+  casesEndHazardControlStatus404Schema,
+  casesEndHazardControlStatus409Schema,
+  casesEndHazardControlStatus422Schema,
+} from "./casesEndHazardControlSchema.js";
+export {
+  casesEraseReportBodySchema,
+  casesEraseReportErrorSchema,
+  casesEraseReportHeadersSchema,
+  casesEraseReportHeaderXBarrelsOrganisationSchema,
+  casesEraseReportPathProgrammeSchema,
+  casesEraseReportPathReportIdSchema,
+  casesEraseReportPathSchema,
+  casesEraseReportResponseSchema,
+  casesEraseReportStatus200Schema,
+  casesEraseReportStatus400Schema,
+  casesEraseReportStatus401Schema,
+  casesEraseReportStatus403Schema,
+  casesEraseReportStatus404Schema,
+  casesEraseReportStatus409Schema,
+  casesEraseReportStatus422Schema,
+  casesEraseReportStatus503Schema,
+} from "./casesEraseReportSchema.js";
+export {
   casesGetCaseErrorSchema,
   casesGetCaseHeadersSchema,
   casesGetCaseHeaderXBarrelsOrganisationSchema,
@@ -4720,6 +4840,21 @@ export {
   casesGetCaseStatus404Schema,
   casesGetCaseStatus422Schema,
 } from "./casesGetCaseSchema.js";
+export {
+  casesGetHazardErrorSchema,
+  casesGetHazardHeadersSchema,
+  casesGetHazardHeaderXBarrelsOrganisationSchema,
+  casesGetHazardPathHazardIdSchema,
+  casesGetHazardPathProgrammeSchema,
+  casesGetHazardPathSchema,
+  casesGetHazardResponseSchema,
+  casesGetHazardStatus200Schema,
+  casesGetHazardStatus400Schema,
+  casesGetHazardStatus401Schema,
+  casesGetHazardStatus403Schema,
+  casesGetHazardStatus404Schema,
+  casesGetHazardStatus422Schema,
+} from "./casesGetHazardSchema.js";
 export {
   casesGetInvestigationErrorSchema,
   casesGetInvestigationHeadersSchema,
@@ -4764,6 +4899,50 @@ export {
   casesGetMyWorkStatus422Schema,
 } from "./casesGetMyWorkSchema.js";
 export {
+  casesGetReportContactErrorSchema,
+  casesGetReportContactHeadersSchema,
+  casesGetReportContactHeaderXBarrelsOrganisationSchema,
+  casesGetReportContactPathProgrammeSchema,
+  casesGetReportContactPathReportIdSchema,
+  casesGetReportContactPathSchema,
+  casesGetReportContactResponseSchema,
+  casesGetReportContactStatus200Schema,
+  casesGetReportContactStatus400Schema,
+  casesGetReportContactStatus401Schema,
+  casesGetReportContactStatus403Schema,
+  casesGetReportContactStatus404Schema,
+  casesGetReportContactStatus422Schema,
+} from "./casesGetReportContactSchema.js";
+export {
+  casesGetReportErrorSchema,
+  casesGetReportHeadersSchema,
+  casesGetReportHeaderXBarrelsOrganisationSchema,
+  casesGetReportPathProgrammeSchema,
+  casesGetReportPathReportIdSchema,
+  casesGetReportPathSchema,
+  casesGetReportResponseSchema,
+  casesGetReportStatus200Schema,
+  casesGetReportStatus400Schema,
+  casesGetReportStatus401Schema,
+  casesGetReportStatus403Schema,
+  casesGetReportStatus404Schema,
+  casesGetReportStatus422Schema,
+} from "./casesGetReportSchema.js";
+export {
+  casesGetReportSettingsErrorSchema,
+  casesGetReportSettingsHeadersSchema,
+  casesGetReportSettingsHeaderXBarrelsOrganisationSchema,
+  casesGetReportSettingsPathProgrammeSchema,
+  casesGetReportSettingsPathSchema,
+  casesGetReportSettingsResponseSchema,
+  casesGetReportSettingsStatus200Schema,
+  casesGetReportSettingsStatus400Schema,
+  casesGetReportSettingsStatus401Schema,
+  casesGetReportSettingsStatus403Schema,
+  casesGetReportSettingsStatus404Schema,
+  casesGetReportSettingsStatus422Schema,
+} from "./casesGetReportSettingsSchema.js";
+export {
   casesGetRiskGridErrorSchema,
   casesGetRiskGridHeadersSchema,
   casesGetRiskGridHeaderXBarrelsOrganisationSchema,
@@ -4777,6 +4956,23 @@ export {
   casesGetRiskGridStatus404Schema,
   casesGetRiskGridStatus422Schema,
 } from "./casesGetRiskGridSchema.js";
+export {
+  casesLinkHazardCaseBodySchema,
+  casesLinkHazardCaseErrorSchema,
+  casesLinkHazardCaseHeadersSchema,
+  casesLinkHazardCaseHeaderXBarrelsOrganisationSchema,
+  casesLinkHazardCasePathHazardIdSchema,
+  casesLinkHazardCasePathProgrammeSchema,
+  casesLinkHazardCasePathSchema,
+  casesLinkHazardCaseResponseSchema,
+  casesLinkHazardCaseStatus201Schema,
+  casesLinkHazardCaseStatus400Schema,
+  casesLinkHazardCaseStatus401Schema,
+  casesLinkHazardCaseStatus403Schema,
+  casesLinkHazardCaseStatus404Schema,
+  casesLinkHazardCaseStatus409Schema,
+  casesLinkHazardCaseStatus422Schema,
+} from "./casesLinkHazardCaseSchema.js";
 export {
   casesListCasesErrorSchema,
   casesListCasesHeadersSchema,
@@ -4816,6 +5012,41 @@ export {
   casesListContributingFactorsStatus422Schema,
 } from "./casesListContributingFactorsSchema.js";
 export {
+  casesListHazardClassesErrorSchema,
+  casesListHazardClassesHeadersSchema,
+  casesListHazardClassesHeaderXBarrelsOrganisationSchema,
+  casesListHazardClassesPathProgrammeSchema,
+  casesListHazardClassesPathSchema,
+  casesListHazardClassesResponseSchema,
+  casesListHazardClassesStatus200Schema,
+  casesListHazardClassesStatus400Schema,
+  casesListHazardClassesStatus401Schema,
+  casesListHazardClassesStatus403Schema,
+  casesListHazardClassesStatus404Schema,
+  casesListHazardClassesStatus422Schema,
+} from "./casesListHazardClassesSchema.js";
+export {
+  casesListHazardsErrorSchema,
+  casesListHazardsHeadersSchema,
+  casesListHazardsHeaderXBarrelsOrganisationSchema,
+  casesListHazardsPathProgrammeSchema,
+  casesListHazardsPathSchema,
+  casesListHazardsQueryBandSchema,
+  casesListHazardsQueryClassIdSchema,
+  casesListHazardsQueryPageSchema,
+  casesListHazardsQueryQSchema,
+  casesListHazardsQuerySchema,
+  casesListHazardsQuerySizeSchema,
+  casesListHazardsQueryStatusSchema,
+  casesListHazardsResponseSchema,
+  casesListHazardsStatus200Schema,
+  casesListHazardsStatus400Schema,
+  casesListHazardsStatus401Schema,
+  casesListHazardsStatus403Schema,
+  casesListHazardsStatus404Schema,
+  casesListHazardsStatus422Schema,
+} from "./casesListHazardsSchema.js";
+export {
   casesListMembersErrorSchema,
   casesListMembersHeadersSchema,
   casesListMembersHeaderXBarrelsOrganisationSchema,
@@ -4834,6 +5065,131 @@ export {
   casesListMembersStatus422Schema,
 } from "./casesListMembersSchema.js";
 export {
+  casesListOverdueHazardWorkErrorSchema,
+  casesListOverdueHazardWorkHeadersSchema,
+  casesListOverdueHazardWorkHeaderXBarrelsOrganisationSchema,
+  casesListOverdueHazardWorkPathProgrammeSchema,
+  casesListOverdueHazardWorkPathSchema,
+  casesListOverdueHazardWorkQueryPageSchema,
+  casesListOverdueHazardWorkQuerySchema,
+  casesListOverdueHazardWorkQuerySizeSchema,
+  casesListOverdueHazardWorkResponseSchema,
+  casesListOverdueHazardWorkStatus200Schema,
+  casesListOverdueHazardWorkStatus400Schema,
+  casesListOverdueHazardWorkStatus401Schema,
+  casesListOverdueHazardWorkStatus403Schema,
+  casesListOverdueHazardWorkStatus404Schema,
+  casesListOverdueHazardWorkStatus422Schema,
+} from "./casesListOverdueHazardWorkSchema.js";
+export {
+  casesListReportPlacesErrorSchema,
+  casesListReportPlacesHeadersSchema,
+  casesListReportPlacesHeaderXBarrelsOrganisationSchema,
+  casesListReportPlacesPathProgrammeSchema,
+  casesListReportPlacesPathSchema,
+  casesListReportPlacesResponseSchema,
+  casesListReportPlacesStatus200Schema,
+  casesListReportPlacesStatus400Schema,
+  casesListReportPlacesStatus401Schema,
+  casesListReportPlacesStatus403Schema,
+  casesListReportPlacesStatus404Schema,
+  casesListReportPlacesStatus422Schema,
+} from "./casesListReportPlacesSchema.js";
+export {
+  casesListReportsErrorSchema,
+  casesListReportsHeadersSchema,
+  casesListReportsHeaderXBarrelsOrganisationSchema,
+  casesListReportsPathProgrammeSchema,
+  casesListReportsPathSchema,
+  casesListReportsQueryPageSchema,
+  casesListReportsQuerySchema,
+  casesListReportsQuerySizeSchema,
+  casesListReportsQueryStatusSchema,
+  casesListReportsResponseSchema,
+  casesListReportsStatus200Schema,
+  casesListReportsStatus400Schema,
+  casesListReportsStatus401Schema,
+  casesListReportsStatus403Schema,
+  casesListReportsStatus404Schema,
+  casesListReportsStatus422Schema,
+} from "./casesListReportsSchema.js";
+export {
+  casesPublicReportPlaceInfoErrorSchema,
+  casesPublicReportPlaceInfoPathCodeSchema,
+  casesPublicReportPlaceInfoPathSchema,
+  casesPublicReportPlaceInfoResponseSchema,
+  casesPublicReportPlaceInfoStatus200Schema,
+  casesPublicReportPlaceInfoStatus404Schema,
+  casesPublicReportPlaceInfoStatus422Schema,
+  casesPublicReportPlaceInfoStatus429Schema,
+} from "./casesPublicReportPlaceInfoSchema.js";
+export {
+  casesPublicReportSendBodySchema,
+  casesPublicReportSendErrorSchema,
+  casesPublicReportSendPathCodeSchema,
+  casesPublicReportSendPathSchema,
+  casesPublicReportSendResponseSchema,
+  casesPublicReportSendStatus202Schema,
+  casesPublicReportSendStatus400Schema,
+  casesPublicReportSendStatus404Schema,
+  casesPublicReportSendStatus409Schema,
+  casesPublicReportSendStatus411Schema,
+  casesPublicReportSendStatus413Schema,
+  casesPublicReportSendStatus422Schema,
+  casesPublicReportSendStatus429Schema,
+  casesPublicReportSendStatus503Schema,
+} from "./casesPublicReportSendSchema.js";
+export {
+  casesRenewReportPlaceCodeErrorSchema,
+  casesRenewReportPlaceCodeHeadersSchema,
+  casesRenewReportPlaceCodeHeaderXBarrelsOrganisationSchema,
+  casesRenewReportPlaceCodePathPlaceIdSchema,
+  casesRenewReportPlaceCodePathProgrammeSchema,
+  casesRenewReportPlaceCodePathSchema,
+  casesRenewReportPlaceCodeResponseSchema,
+  casesRenewReportPlaceCodeStatus200Schema,
+  casesRenewReportPlaceCodeStatus400Schema,
+  casesRenewReportPlaceCodeStatus401Schema,
+  casesRenewReportPlaceCodeStatus403Schema,
+  casesRenewReportPlaceCodeStatus404Schema,
+  casesRenewReportPlaceCodeStatus409Schema,
+  casesRenewReportPlaceCodeStatus422Schema,
+} from "./casesRenewReportPlaceCodeSchema.js";
+export {
+  casesReopenHazardBodySchema,
+  casesReopenHazardErrorSchema,
+  casesReopenHazardHeadersSchema,
+  casesReopenHazardHeaderXBarrelsOrganisationSchema,
+  casesReopenHazardPathHazardIdSchema,
+  casesReopenHazardPathProgrammeSchema,
+  casesReopenHazardPathSchema,
+  casesReopenHazardResponseSchema,
+  casesReopenHazardStatus200Schema,
+  casesReopenHazardStatus400Schema,
+  casesReopenHazardStatus401Schema,
+  casesReopenHazardStatus403Schema,
+  casesReopenHazardStatus404Schema,
+  casesReopenHazardStatus409Schema,
+  casesReopenHazardStatus422Schema,
+} from "./casesReopenHazardSchema.js";
+export {
+  casesRetireHazardBodySchema,
+  casesRetireHazardErrorSchema,
+  casesRetireHazardHeadersSchema,
+  casesRetireHazardHeaderXBarrelsOrganisationSchema,
+  casesRetireHazardPathHazardIdSchema,
+  casesRetireHazardPathProgrammeSchema,
+  casesRetireHazardPathSchema,
+  casesRetireHazardResponseSchema,
+  casesRetireHazardStatus200Schema,
+  casesRetireHazardStatus400Schema,
+  casesRetireHazardStatus401Schema,
+  casesRetireHazardStatus403Schema,
+  casesRetireHazardStatus404Schema,
+  casesRetireHazardStatus409Schema,
+  casesRetireHazardStatus422Schema,
+} from "./casesRetireHazardSchema.js";
+export {
   casesReturnInvestigationBodySchema,
   casesReturnInvestigationErrorSchema,
   casesReturnInvestigationHeadersSchema,
@@ -4851,6 +5207,39 @@ export {
   casesReturnInvestigationStatus422Schema,
 } from "./casesReturnInvestigationSchema.js";
 export {
+  casesReviewHazardBodySchema,
+  casesReviewHazardErrorSchema,
+  casesReviewHazardHeadersSchema,
+  casesReviewHazardHeaderXBarrelsOrganisationSchema,
+  casesReviewHazardPathHazardIdSchema,
+  casesReviewHazardPathProgrammeSchema,
+  casesReviewHazardPathSchema,
+  casesReviewHazardResponseSchema,
+  casesReviewHazardStatus201Schema,
+  casesReviewHazardStatus400Schema,
+  casesReviewHazardStatus401Schema,
+  casesReviewHazardStatus403Schema,
+  casesReviewHazardStatus404Schema,
+  casesReviewHazardStatus409Schema,
+  casesReviewHazardStatus422Schema,
+} from "./casesReviewHazardSchema.js";
+export {
+  casesSetReportSettingsBodySchema,
+  casesSetReportSettingsErrorSchema,
+  casesSetReportSettingsHeadersSchema,
+  casesSetReportSettingsHeaderXBarrelsOrganisationSchema,
+  casesSetReportSettingsPathProgrammeSchema,
+  casesSetReportSettingsPathSchema,
+  casesSetReportSettingsResponseSchema,
+  casesSetReportSettingsStatus200Schema,
+  casesSetReportSettingsStatus400Schema,
+  casesSetReportSettingsStatus401Schema,
+  casesSetReportSettingsStatus403Schema,
+  casesSetReportSettingsStatus404Schema,
+  casesSetReportSettingsStatus409Schema,
+  casesSetReportSettingsStatus422Schema,
+} from "./casesSetReportSettingsSchema.js";
+export {
   casesSetRiskGridBodySchema,
   casesSetRiskGridErrorSchema,
   casesSetRiskGridHeadersSchema,
@@ -4866,6 +5255,23 @@ export {
   casesSetRiskGridStatus409Schema,
   casesSetRiskGridStatus422Schema,
 } from "./casesSetRiskGridSchema.js";
+export {
+  casesSortReportBodySchema,
+  casesSortReportErrorSchema,
+  casesSortReportHeadersSchema,
+  casesSortReportHeaderXBarrelsOrganisationSchema,
+  casesSortReportPathProgrammeSchema,
+  casesSortReportPathReportIdSchema,
+  casesSortReportPathSchema,
+  casesSortReportResponseSchema,
+  casesSortReportStatus200Schema,
+  casesSortReportStatus400Schema,
+  casesSortReportStatus401Schema,
+  casesSortReportStatus403Schema,
+  casesSortReportStatus404Schema,
+  casesSortReportStatus409Schema,
+  casesSortReportStatus422Schema,
+} from "./casesSortReportSchema.js";
 export {
   casesSubmitInvestigationBodySchema,
   casesSubmitInvestigationErrorSchema,
@@ -4936,6 +5342,58 @@ export {
   casesUpdateContributingFactorStatus422Schema,
 } from "./casesUpdateContributingFactorSchema.js";
 export {
+  casesUpdateHazardClassBodySchema,
+  casesUpdateHazardClassErrorSchema,
+  casesUpdateHazardClassHeadersSchema,
+  casesUpdateHazardClassHeaderXBarrelsOrganisationSchema,
+  casesUpdateHazardClassPathClassIdSchema,
+  casesUpdateHazardClassPathProgrammeSchema,
+  casesUpdateHazardClassPathSchema,
+  casesUpdateHazardClassResponseSchema,
+  casesUpdateHazardClassStatus200Schema,
+  casesUpdateHazardClassStatus400Schema,
+  casesUpdateHazardClassStatus401Schema,
+  casesUpdateHazardClassStatus403Schema,
+  casesUpdateHazardClassStatus404Schema,
+  casesUpdateHazardClassStatus409Schema,
+  casesUpdateHazardClassStatus422Schema,
+} from "./casesUpdateHazardClassSchema.js";
+export {
+  casesUpdateHazardControlBodySchema,
+  casesUpdateHazardControlErrorSchema,
+  casesUpdateHazardControlHeadersSchema,
+  casesUpdateHazardControlHeaderXBarrelsOrganisationSchema,
+  casesUpdateHazardControlPathControlIdSchema,
+  casesUpdateHazardControlPathHazardIdSchema,
+  casesUpdateHazardControlPathProgrammeSchema,
+  casesUpdateHazardControlPathSchema,
+  casesUpdateHazardControlResponseSchema,
+  casesUpdateHazardControlStatus200Schema,
+  casesUpdateHazardControlStatus400Schema,
+  casesUpdateHazardControlStatus401Schema,
+  casesUpdateHazardControlStatus403Schema,
+  casesUpdateHazardControlStatus404Schema,
+  casesUpdateHazardControlStatus409Schema,
+  casesUpdateHazardControlStatus422Schema,
+} from "./casesUpdateHazardControlSchema.js";
+export {
+  casesUpdateHazardBodySchema,
+  casesUpdateHazardErrorSchema,
+  casesUpdateHazardHeadersSchema,
+  casesUpdateHazardHeaderXBarrelsOrganisationSchema,
+  casesUpdateHazardPathHazardIdSchema,
+  casesUpdateHazardPathProgrammeSchema,
+  casesUpdateHazardPathSchema,
+  casesUpdateHazardResponseSchema,
+  casesUpdateHazardStatus200Schema,
+  casesUpdateHazardStatus400Schema,
+  casesUpdateHazardStatus401Schema,
+  casesUpdateHazardStatus403Schema,
+  casesUpdateHazardStatus404Schema,
+  casesUpdateHazardStatus409Schema,
+  casesUpdateHazardStatus422Schema,
+} from "./casesUpdateHazardSchema.js";
+export {
   casesUpdateInvestigationBodySchema,
   casesUpdateInvestigationErrorSchema,
   casesUpdateInvestigationHeadersSchema,
@@ -4952,6 +5410,23 @@ export {
   casesUpdateInvestigationStatus409Schema,
   casesUpdateInvestigationStatus422Schema,
 } from "./casesUpdateInvestigationSchema.js";
+export {
+  casesUpdateReportPlaceBodySchema,
+  casesUpdateReportPlaceErrorSchema,
+  casesUpdateReportPlaceHeadersSchema,
+  casesUpdateReportPlaceHeaderXBarrelsOrganisationSchema,
+  casesUpdateReportPlacePathPlaceIdSchema,
+  casesUpdateReportPlacePathProgrammeSchema,
+  casesUpdateReportPlacePathSchema,
+  casesUpdateReportPlaceResponseSchema,
+  casesUpdateReportPlaceStatus200Schema,
+  casesUpdateReportPlaceStatus400Schema,
+  casesUpdateReportPlaceStatus401Schema,
+  casesUpdateReportPlaceStatus403Schema,
+  casesUpdateReportPlaceStatus404Schema,
+  casesUpdateReportPlaceStatus409Schema,
+  casesUpdateReportPlaceStatus422Schema,
+} from "./casesUpdateReportPlaceSchema.js";
 export {
   casesWaiveInvestigationBodySchema,
   casesWaiveInvestigationErrorSchema,
@@ -5656,6 +6131,7 @@ export { contractorUpdateSchema } from "./contractorUpdateSchema.js";
 export { contributingFactorCreateSchema } from "./contributingFactorCreateSchema.js";
 export { contributingFactorPublicSchema } from "./contributingFactorPublicSchema.js";
 export { contributingFactorUpdateSchema } from "./contributingFactorUpdateSchema.js";
+export { controlStatusSchema } from "./controlStatusSchema.js";
 export { coordinationCreateSchema } from "./coordinationCreateSchema.js";
 export { coordinationDirectionSchema } from "./coordinationDirectionSchema.js";
 export { coordinationPageSchema } from "./coordinationPageSchema.js";
@@ -8066,6 +8542,28 @@ export { guidanceSourceSchema } from "./guidanceSourceSchema.js";
 export { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemPropertiesFeatureTypeEnumSchema.js";
 export { guidanceSystemSchema } from "./guidanceSystemSchema.js";
 export { handOverSchema } from "./handOverSchema.js";
+export { hazardAssessmentKindSchema } from "./hazardAssessmentKindSchema.js";
+export { hazardAssessmentPublicSchema } from "./hazardAssessmentPublicSchema.js";
+export { hazardCaseLinkCreateSchema } from "./hazardCaseLinkCreateSchema.js";
+export { hazardClassCreateSchema } from "./hazardClassCreateSchema.js";
+export { hazardClassPublicSchema } from "./hazardClassPublicSchema.js";
+export { hazardClassUpdateSchema } from "./hazardClassUpdateSchema.js";
+export { hazardControlCheckCreateSchema } from "./hazardControlCheckCreateSchema.js";
+export { hazardControlCheckDoneSchema } from "./hazardControlCheckDoneSchema.js";
+export { hazardControlCheckPublicSchema } from "./hazardControlCheckPublicSchema.js";
+export { hazardControlCreateSchema } from "./hazardControlCreateSchema.js";
+export { hazardControlEndSchema } from "./hazardControlEndSchema.js";
+export { hazardControlPublicSchema } from "./hazardControlPublicSchema.js";
+export { hazardControlUpdateSchema } from "./hazardControlUpdateSchema.js";
+export { hazardCreateSchema } from "./hazardCreateSchema.js";
+export { hazardDetailSchema } from "./hazardDetailSchema.js";
+export { hazardPageSchema } from "./hazardPageSchema.js";
+export { hazardPublicSchema } from "./hazardPublicSchema.js";
+export { hazardReviewCreateSchema } from "./hazardReviewCreateSchema.js";
+export { hazardRiskInputSchema } from "./hazardRiskInputSchema.js";
+export { hazardStatusReasonSchema } from "./hazardStatusReasonSchema.js";
+export { hazardStatusSchema } from "./hazardStatusSchema.js";
+export { hazardUpdateSchema } from "./hazardUpdateSchema.js";
 export {
   hrActionLeaveRequestBodySchema,
   hrActionLeaveRequestErrorSchema,
@@ -10793,11 +11291,14 @@ export { incidentChecklistItemPublicSchema } from "./incidentChecklistItemPublic
 export { incidentChecklistItemUpdateSchema } from "./incidentChecklistItemUpdateSchema.js";
 export { incidentCheckPublicSchema } from "./incidentCheckPublicSchema.js";
 export { incidentCheckUpdateSchema } from "./incidentCheckUpdateSchema.js";
+export { incidentCommentCreateSchema } from "./incidentCommentCreateSchema.js";
 export { incidentCreateSchema } from "./incidentCreateSchema.js";
 export { incidentDamageCreateSchema } from "./incidentDamageCreateSchema.js";
 export { incidentDamagePublicSchema } from "./incidentDamagePublicSchema.js";
 export { incidentDetailSchema } from "./incidentDetailSchema.js";
+export { incidentKindSchema } from "./incidentKindSchema.js";
 export { incidentNoteCreateSchema } from "./incidentNoteCreateSchema.js";
+export { incidentNoteKindSchema } from "./incidentNoteKindSchema.js";
 export { incidentNotePublicSchema } from "./incidentNotePublicSchema.js";
 export { incidentPageSchema } from "./incidentPageSchema.js";
 export { incidentPartyCreateSchema } from "./incidentPartyCreateSchema.js";
@@ -10805,9 +11306,11 @@ export { incidentPartyKindSchema } from "./incidentPartyKindSchema.js";
 export { incidentPartyPublicSchema } from "./incidentPartyPublicSchema.js";
 export { incidentPartyUpdateSchema } from "./incidentPartyUpdateSchema.js";
 export { incidentPublicSchema } from "./incidentPublicSchema.js";
+export { incidentRecurrenceSchema } from "./incidentRecurrenceSchema.js";
 export { incidentReopenSchema } from "./incidentReopenSchema.js";
 export { incidentResourceCreateSchema } from "./incidentResourceCreateSchema.js";
 export { incidentResourcePublicSchema } from "./incidentResourcePublicSchema.js";
+export { incidentSeveritySchema } from "./incidentSeveritySchema.js";
 export { incidentStatusSchema } from "./incidentStatusSchema.js";
 export {
   incidentsCloseIncidentErrorSchema,
@@ -10887,6 +11390,22 @@ export {
   incidentsCreateDamageStatus422Schema,
 } from "./incidentsCreateDamageSchema.js";
 export {
+  incidentsCreateDepartmentCommentBodySchema,
+  incidentsCreateDepartmentCommentErrorSchema,
+  incidentsCreateDepartmentCommentHeadersSchema,
+  incidentsCreateDepartmentCommentHeaderXBarrelsOrganisationSchema,
+  incidentsCreateDepartmentCommentPathIncidentIdSchema,
+  incidentsCreateDepartmentCommentPathSchema,
+  incidentsCreateDepartmentCommentResponseSchema,
+  incidentsCreateDepartmentCommentStatus201Schema,
+  incidentsCreateDepartmentCommentStatus400Schema,
+  incidentsCreateDepartmentCommentStatus401Schema,
+  incidentsCreateDepartmentCommentStatus403Schema,
+  incidentsCreateDepartmentCommentStatus404Schema,
+  incidentsCreateDepartmentCommentStatus409Schema,
+  incidentsCreateDepartmentCommentStatus422Schema,
+} from "./incidentsCreateDepartmentCommentSchema.js";
+export {
   incidentsCreateIncidentBodySchema,
   incidentsCreateIncidentErrorSchema,
   incidentsCreateIncidentHeadersSchema,
@@ -10949,6 +11468,22 @@ export {
   incidentsCreateResourceStatus422Schema,
 } from "./incidentsCreateResourceSchema.js";
 export {
+  incidentsCreateSafetyCommentBodySchema,
+  incidentsCreateSafetyCommentErrorSchema,
+  incidentsCreateSafetyCommentHeadersSchema,
+  incidentsCreateSafetyCommentHeaderXBarrelsOrganisationSchema,
+  incidentsCreateSafetyCommentPathIncidentIdSchema,
+  incidentsCreateSafetyCommentPathSchema,
+  incidentsCreateSafetyCommentResponseSchema,
+  incidentsCreateSafetyCommentStatus201Schema,
+  incidentsCreateSafetyCommentStatus400Schema,
+  incidentsCreateSafetyCommentStatus401Schema,
+  incidentsCreateSafetyCommentStatus403Schema,
+  incidentsCreateSafetyCommentStatus404Schema,
+  incidentsCreateSafetyCommentStatus409Schema,
+  incidentsCreateSafetyCommentStatus422Schema,
+} from "./incidentsCreateSafetyCommentSchema.js";
+export {
   incidentsCreateTimelineEntryBodySchema,
   incidentsCreateTimelineEntryErrorSchema,
   incidentsCreateTimelineEntryHeadersSchema,
@@ -10998,9 +11533,12 @@ export {
   incidentsListIncidentsHeaderXBarrelsOrganisationSchema,
   incidentsListIncidentsQueryCategoryIdSchema,
   incidentsListIncidentsQueryExerciseSchema,
+  incidentsListIncidentsQueryKindSchema,
   incidentsListIncidentsQueryPageSchema,
   incidentsListIncidentsQueryQSchema,
+  incidentsListIncidentsQueryReportOverdueSchema,
   incidentsListIncidentsQuerySchema,
+  incidentsListIncidentsQuerySeveritySchema,
   incidentsListIncidentsQuerySizeSchema,
   incidentsListIncidentsQueryStatusSchema,
   incidentsListIncidentsResponseSchema,
@@ -12235,6 +12773,8 @@ export { legacyProductPreviewSchema } from "./legacyProductPreviewSchema.js";
 export { legacyProductWritePropertiesActionEnumSchema } from "./legacyProductWritePropertiesActionEnumSchema.js";
 export { legacyProductWriteSchema } from "./legacyProductWriteSchema.js";
 export { legacyStoredProductSchema } from "./legacyStoredProductSchema.js";
+export { linkedCasePublicSchema } from "./linkedCasePublicSchema.js";
+export { linkedHazardPublicSchema } from "./linkedHazardPublicSchema.js";
 export { listingCardListSchema } from "./listingCardListSchema.js";
 export { listingCardPropertiesAccessTypeEnumSchema } from "./listingCardPropertiesAccessTypeEnumSchema.js";
 export { listingCardPropertiesAdmissionEnumSchema } from "./listingCardPropertiesAdmissionEnumSchema.js";
@@ -12630,6 +13170,7 @@ export { opsLogActionDropSchema } from "./opsLogActionDropSchema.js";
 export { opsLogActionPageSchema } from "./opsLogActionPageSchema.js";
 export { opsLogActionPublicSchema } from "./opsLogActionPublicSchema.js";
 export { opsLogActionSourceSchema } from "./opsLogActionSourceSchema.js";
+export { opsLogActionStartSchema } from "./opsLogActionStartSchema.js";
 export { opsLogActionUpdateSchema } from "./opsLogActionUpdateSchema.js";
 export { opsLogAttachmentCreateSchema } from "./opsLogAttachmentCreateSchema.js";
 export { opsLogAttachmentPublicSchema } from "./opsLogAttachmentPublicSchema.js";
@@ -13131,6 +13672,7 @@ export {
   opslogSetSummarySubscriptionStatus422Schema,
 } from "./opslogSetSummarySubscriptionSchema.js";
 export {
+  opslogStartActionBodySchema,
   opslogStartActionErrorSchema,
   opslogStartActionHeadersSchema,
   opslogStartActionHeaderXBarrelsOrganisationSchema,
@@ -13311,6 +13853,7 @@ export {
   organisationsAcceptInvitationStatus401Schema,
   organisationsAcceptInvitationStatus403Schema,
   organisationsAcceptInvitationStatus422Schema,
+  organisationsAcceptInvitationStatus429Schema,
 } from "./organisationsAcceptInvitationSchema.js";
 export {
   organisationsAddMemberAdminBodySchema,
@@ -13924,6 +14467,9 @@ export { outlookProductPreviewSchema } from "./outlookProductPreviewSchema.js";
 export { outlookProductWriteSchema } from "./outlookProductWriteSchema.js";
 export { outlookStoredProductSchema } from "./outlookStoredProductSchema.js";
 export { outlookValuesDraftSchema } from "./outlookValuesDraftSchema.js";
+export { overdueItemPublicSchema } from "./overdueItemPublicSchema.js";
+export { overdueKindSchema } from "./overdueKindSchema.js";
+export { overduePageSchema } from "./overduePageSchema.js";
 export { overtimeBandPublicSchema } from "./overtimeBandPublicSchema.js";
 export { pageFeedbackAcceptedSchema } from "./pageFeedbackAcceptedSchema.js";
 export { pageFeedbackCreateSchema } from "./pageFeedbackCreateSchema.js";
@@ -14777,6 +15323,10 @@ export { publicProblemAcceptedSchema } from "./publicProblemAcceptedSchema.js";
 export { publicProblemCreateSchema } from "./publicProblemCreateSchema.js";
 export { publicProductDetailSchema } from "./publicProductDetailSchema.js";
 export { publicPublishedProductSchema } from "./publicPublishedProductSchema.js";
+export { publicReportAcceptedSchema } from "./publicReportAcceptedSchema.js";
+export { publicReportEntrySchema } from "./publicReportEntrySchema.js";
+export { publicReportFormSchema } from "./publicReportFormSchema.js";
+export { publicReportPlaceInfoSchema } from "./publicReportPlaceInfoSchema.js";
 export { publicSatelliteImageSchema } from "./publicSatelliteImageSchema.js";
 export { publicSatelliteLatestSchema } from "./publicSatelliteLatestSchema.js";
 export { publicSiteAdminSchema } from "./publicSiteAdminSchema.js";
@@ -14875,12 +15425,24 @@ export { registerObservationReadPropertiesStateEnumSchema } from "./registerObse
 export { registerObservationReadSchema } from "./registerObservationReadSchema.js";
 export { releaseSchema } from "./releaseSchema.js";
 export { repairSchema } from "./repairSchema.js";
+export { reportContactSchema } from "./reportContactSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./reportCreatePropertiesSubjectTypeEnumSchema.js";
 export { reportCreateSchema } from "./reportCreateSchema.js";
+export { reportErasedSchema } from "./reportErasedSchema.js";
+export { reportEraseSchema } from "./reportEraseSchema.js";
+export { reportOutcomeSchema } from "./reportOutcomeSchema.js";
+export { reportPageSchema } from "./reportPageSchema.js";
 export { reportPartStateSchema } from "./reportPartStateSchema.js";
+export { reportPlaceCreateSchema } from "./reportPlaceCreateSchema.js";
+export { reportPlacePublicSchema } from "./reportPlacePublicSchema.js";
+export { reportPlaceUpdateSchema } from "./reportPlaceUpdateSchema.js";
 export { reportPublicPropertiesStatusEnumSchema } from "./reportPublicPropertiesStatusEnumSchema.js";
 export { reportPublicSchema } from "./reportPublicSchema.js";
 export { reportSchema } from "./reportSchema.js";
+export { reportSettingsPublicSchema } from "./reportSettingsPublicSchema.js";
+export { reportSettingsUpdateSchema } from "./reportSettingsUpdateSchema.js";
+export { reportSortSchema } from "./reportSortSchema.js";
+export { reportStatusSchema } from "./reportStatusSchema.js";
 export { reportUpdatePropertiesStatusEnumSchema } from "./reportUpdatePropertiesStatusEnumSchema.js";
 export { reportUpdateSchema } from "./reportUpdateSchema.js";
 export { requestActionSchema } from "./requestActionSchema.js";
@@ -16242,6 +16804,7 @@ export {
   storesApproveRequisitionStatus422Schema,
 } from "./storesApproveRequisitionSchema.js";
 export {
+  storesCancelBudgetRequestBodySchema,
   storesCancelBudgetRequestErrorSchema,
   storesCancelBudgetRequestPathRequestIdSchema,
   storesCancelBudgetRequestPathSchema,

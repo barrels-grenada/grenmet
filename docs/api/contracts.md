@@ -23,7 +23,7 @@ enforces these and names the reason):
 
 This document must stay in sync with the code. Do not mark a gap as resolved until the implementation exists.
 
-[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`), a release names the block it lifts (`block_id`); a stale one is 409.
+[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the movement that gave the key to the person the page showed (`custody_id` of the key), a release names the block it lifts (`block_id`); a stale one is 409.
 
 ## Scoped HR account administration
 
@@ -234,6 +234,41 @@ unsubscribe it from every mailing list. Non-transactional outbox mail skips
 suppressed addresses; transactional mail does not.
 
 ## Public forms
+
+**Reports without sign-in (#1878, additive).** `GET /api/v1/cases/public/report-places/{code}`
+(`casesPublicReportPlaceInfo`, 60 a minute per visitor) answers the organisation and place
+names, whether a name and contact are required, whether a photo is taken, and
+`contact_kept_months` (how long a name and contact are kept after the report is
+sorted, or after it was sent while nobody has sorted it; the report stores it when it is
+saved). The page must say, before anything is sent: "We do not store who you are unless you
+tell us." (never "nobody can know who you are"); "A bot check by Cloudflare runs on this page
+and sees your internet address."; and "We remove your name and contact N months after we
+have dealt with your report, or N months after you sent it if nobody has by then. Your words
+and photo stay until staff remove them." The
+first sentence is about the report only; the second is why it promises no more.
+`POST /api/v1/cases/public/report-places/{code}/reports` (`casesPublicReportSend`) takes a
+multipart form (`words`, `where`, `when`, `anonymous`, `name`, `contact`, `photo` (a file,
+`Blob` in the client), `turnstile_token`, a **required** `submission_id`, and an optional
+`contact_kept_months`, 1 to 60: the number the form showed; the report keeps the smaller of it
+and the setting). A repeat of the same id with the same content at the same place is answered
+the same and saved once; the same id with another content passes the bot check and the limits
+and is then a 409; another photo, or a photo added or left out, is another content. It answers 202 `{received: true}` and nothing else. A code no place can
+have is the same 404 as an unknown one and counts for the limit. The
+length of the request is required (411) and bounded (413). A photo may be 10 MiB at most. Each address may try 20 a minute
+before the bot check, and 60 an hour counting only what passed it (429). The number of reports
+a place has saved never refuses one: the 61st in a clock hour rings one bell for the people
+who sort. A photo that cannot be stored is a 503 and nothing is saved. Every reason the form is unavailable (unknown code, place off,
+reports off, suspended organisation, programme not held) is the same 404. Neither route
+looks at who is signed in. Staff routes under `/api/v1/cases/org/{programme}`: hazards,
+controls, hazard classes, `report-places`, `report-settings` and `reports` (list, read,
+`/contact`, `/sort`); keys `<programme>.hazards.*`, `.report_places.manage` and
+`.reports.read|sort|delete|contact` (`.contact` is grant-only: owners and admins hold it
+only by a grant). `POST .../reports/{id}/erase` (`casesEraseReport`, key `.reports.delete`)
+removes the words, name, contact and photo at once with a reason, closes a waiting report, and
+clears the copy in a case already made from it while that text is still what sorting wrote;
+the answer holds only `id`, `words_removed_at`, `status`, `case_id`, `case_reference` and
+`case_text_removed` (null without a case, false when the case text is no longer what sorting
+wrote: it stays, so look at it). A second removal is a 409 and a storage failure a 503.
 
 Anonymous, rate-limited (per IP) endpoints back public site forms. They
 never read existing data and return a fixed acknowledgement. Since PF1
@@ -1133,7 +1168,7 @@ All routes below need `OrgContext` with at least the `admin` role, and the path
 | `DELETE /organisations/{id}/invitations/{invitation_id}` | Revoke (409 once accepted)                                                                                                                     |
 | `PATCH /organisations/{id}/members/{membership_id}`      | `{role}`                                                                                                                                       |
 | `DELETE /organisations/{id}/members/{membership_id}`     | Sets the membership to `removed`                                                                                                               |
-| `POST /organisations/invitations/accept`                 | `{token}` in the body, any signed-in account; 400 unknown, expired, used or revoked; 403 when the invitation was sent to another email address |
+| `POST /organisations/invitations/accept`                 | `{token}` in the body, any signed-in account; 400 unknown, expired, used or revoked; 403 when the invitation was sent to another email address; 429 after 5 requests in 10 seconds per account |
 
 Admins manage members and admins; only owners invite owners or grant, change or
 remove the owner role. The last active owner cannot be demoted or removed (409).
@@ -3551,8 +3586,8 @@ accounts office receives it. All under `/stores`.
   balance and `over_budget` are worked out in the answer. A `substitute` needs
   `replaces_item` and `substitute_reason` (422).
 - `POST …/{id}/submit` (`stores.budget_request.submit`), `POST …/{id}/cancel` (asker
-  only, until the first yes of the round). A submit names the `revision` and `round` of
-  the draft the asker was looking at (required; every change of the draft moves
+  only, until the first yes of the round). A change, a submit and a cancel name the
+  `revision` and `round` the asker was looking at (required; every change of the draft moves
   `revision` on); another one is 409. A submit starts a round: a step the asker
   holds for that department is recorded as `not_needed` and nobody signs it. When
   the asker holds the last step, the organisation's deputy signs it; with no deputy
@@ -4273,9 +4308,10 @@ Same organisation header and `opslog` entitlement; one key for each step. Bundle
   cut). A private action given to somebody who may not see private entries is 422. Done and open again stay
   `PUT /entries/{entry_id}/follow-up`. A closed action answers 409. `source` links the
   record it comes from by kind and id; one the writer may not read is 422.
-  `PATCH`, `drop` and `PUT /entries/{entry_id}/follow-up` take an optional
+  `PATCH`, `start`, `drop` and `PUT /entries/{entry_id}/follow-up` take an optional
   `expected_updated_at`: the `updated_at` you read. When the action was changed since
-  they answer 409 with the current `updated_at`; a form always sends it.
+  they answer 409 with the current `updated_at`; a form always sends it. A repeated
+  `start` of an action already started answers it unchanged.
 - `GET /logs` answers `can_manage`: whether the reader holds `opslog.settings.manage`.
 - `PATCH /logs/{log_id}`: a log without an `airport` can be given one. Once a daily
   report of its airport was sent for a day since the log's first entry, changing or
@@ -4329,6 +4365,21 @@ Another organisation's records are 404.
 - Response: `POST /incidents/{incident_id}/timeline` (time-stamped actions, insert only),
   `/notes` (insert only; private needs `.private` to write and to see),
   `PATCH /incidents/{incident_id}/checks/{check_id}` (`done`, open incidents only).
+- Report fields (#1878, all optional, set on create and change, locked on close):
+  `kind` (`near_miss`, `incident`, `accident`), `severity` (`no_harm`, `minor`,
+  `moderate`, `severe`, `fatal`), `immediate_causes` (up to 5,000 characters),
+  `recurrence` (`unlikely`, `possible`, `likely`); the list filters by `kind` and
+  `severity`. A person carries `treatment` (1,000) and `treated_by` (120): health data,
+  returned only with `incidents.incidents.private` (null otherwise), never in the list.
+- Two comments: `POST /incidents/{incident_id}/department/comments`
+  (`incidents.department.comment`) and `POST /incidents/{incident_id}/safety/comments`
+  (`incidents.safety.comment`). Notes with `kind` `department` or `safety`, insert only;
+  the detail names the latest of each (`department_comment`, `safety_comment`) and all stay
+  in `notes`. Bundles `incidents-department-commenter` and `incidents-safety-office`;
+  closed incidents refuse (409).
+- Due at the safety office within 48 hours of `occurred_at`, worked out and never stored:
+  `report_due_at`, `report_overdue` (still a draft past it) and `reported_late` (opened
+  after it); an exercise has none. The list takes `report_overdue`. A late entry is accepted.
 - Opening, closing and reopening enqueue `opslog.entry_post` with record
   `incidents.incident`, so the operations log gets an automatic entry when the
   organisation has it.

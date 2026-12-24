@@ -306,6 +306,12 @@ describe("photo proof", () => {
           i + 1
         )
       );
+      // The photo is in the queue a moment before the next one can be taken.
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "Take a photo" })
+        ).toBeEnabled()
+      );
     }
     pick("Take a photo");
     expect(await screen.findByText(RE_LIMIT)).toBeInTheDocument();

@@ -101,7 +101,7 @@ async def test_places_that_are_not_exported_are_not_in_the_file(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Every other marked value stays out, unless an exported place holds the same
-    value (the account's own address)."""
+    value; the account's own address is in the file whichever table also holds it."""
     first, _, extras = await _two_persons(db_async, monkeypatch)
     _, dump = await _export_text(db_async, first)
     places = {**first.places, **extras.places}
@@ -115,7 +115,9 @@ async def test_places_that_are_not_exported_are_not_in_the_file(
     leaked = [
         place
         for place, value in places.items()
-        if value != first.mark and value not in exported_values and value in dump
+        if value not in (first.mark, first.email)
+        and value not in exported_values
+        and value in dump
     ]
     assert not leaked, f"Declared out of the export, and in the file: {sorted(leaked)}"
 

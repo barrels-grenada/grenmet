@@ -179,7 +179,7 @@ async def _made(db: AsyncSession, b: Business, made_at: datetime, ref: str) -> N
                 organisation_id=b.org_id,
                 service_id=b.service_id,
                 contact_id=b.contact_id,
-                wanted_on=date(2027, 2, 3),
+                wanted_on=date(2027, 2, 3) + timedelta(days=b.count),
                 window_from=540,
                 window_to=720,
                 expires_at=utc_now() + timedelta(days=5),

@@ -1280,7 +1280,7 @@ async def _create_booking(
         checkout_url = await deposit_payments.start_deposit(
             session,
             booking,
-            contact.email,
+            contact.mail_address,
             title=deposit_payments.checkout_title(booking, svc, profile, deposit),
             profile=profile,
         )

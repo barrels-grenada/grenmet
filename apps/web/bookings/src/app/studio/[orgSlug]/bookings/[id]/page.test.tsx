@@ -91,6 +91,8 @@ const NOTHING_PAID =
   /Nothing has been paid yet\. When you confirm this request/u;
 const ACCEPTED_NOTE =
   /You accepted this request\s+and the customer was emailed/u;
+const NO_MAIL_CAN_GO = /no mail can go to the customer, so tell them to pay/u;
+const NO_MAIL_WENT = /no mail went to the customer, so tell them to pay/u;
 const NOT_IN_USE = /Not in use any more\. No mail goes to this address/u;
 const props = (id = BOOKING_ID) => ({
   params: Promise.resolve({ id, orgSlug: "sea-salt" }),
@@ -772,6 +774,26 @@ describe("request paid after acceptance", () => {
     expect(screen.getByText(ACCEPTED_NOTE)).toBeVisible();
     expect(screen.queryByText(NOTHING_PAID)).toBeNull();
   });
+
+  it.each([
+    ["pending", null, NO_MAIL_CAN_GO],
+    ["pending_payment", "2026-10-19T12:00:00Z", NO_MAIL_WENT],
+  ] as const)(
+    "tells staff to ask for the payment when no mail reaches them (%s)",
+    async (status, accepted_at, words) => {
+      vi.mocked(getBookingByAddress).mockResolvedValue(
+        detail({
+          accepted_at,
+          customer: { ...detail().customer, gets_mail: false },
+          events: [],
+          pay_after_acceptance: true,
+          status,
+        })
+      );
+      render(await StudioBookingPage(props()));
+      expect(screen.getByText(words)).toBeVisible();
+    }
+  );
 
   it("says neither for a payment taken at booking", async () => {
     vi.mocked(getBookingByAddress).mockResolvedValue(

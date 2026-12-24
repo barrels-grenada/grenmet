@@ -1,7 +1,6 @@
 import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
 import type { AdminNavGroup } from "@barrelsgd/admin-kit/lib/navigation";
 import { filterNavigation } from "@barrelsgd/admin-kit/lib/navigation";
-import { Logo } from "@barrelsgd/gms/components/logo";
 import {
   MAIN_CONTENT_ID,
   SkipLink,
@@ -136,6 +135,21 @@ export function opsNavigation(
 }
 
 /**
+ * Every organisation in Ops sees the same mark, because none can hold a logo of
+ * its own yet. Decorative: the name beside it says "Ops".
+ */
+function OpsMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg text-base font-bold"
+    >
+      O
+    </span>
+  );
+}
+
+/**
  * The Ops frame: the shared admin shell (`@barrelsgd/admin-kit`, ADR-0068) with
  * the GMS palette from `globals.css`. The wall screen (#3785, `?wall=1`) is the
  * one route without chrome: it is read at 3 m on an unattended screen.
@@ -179,7 +193,7 @@ export async function Shell({
     <AdminShell
       brand={{
         href: "/",
-        logo: <Logo alt="" className="h-8 w-auto" variant="monogram" />,
+        logo: <OpsMark />,
         name: "Ops",
       }}
       breadcrumb={

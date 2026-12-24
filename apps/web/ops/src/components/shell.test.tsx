@@ -113,6 +113,15 @@ describe("ops shell", () => {
     expect(screen.getAllByText("Ada").length).toBeGreaterThan(0);
   });
 
+  it("shows a mark that belongs to no organisation", async () => {
+    render(
+      await Shell({ children: null, email: "a@b.c", org: "gaa", title: "T" })
+    );
+    const [home] = screen.getAllByRole("link", { name: "Ops home" });
+    expect(home).toHaveTextContent("OOps");
+    expect(home?.querySelector("img, svg")).toBeNull();
+  });
+
   it("keeps the wall screen free of chrome", async () => {
     render(
       await Shell({

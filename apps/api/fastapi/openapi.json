@@ -103044,7 +103044,7 @@
           "opslog"
         ],
         "summary": "Say how a project stands this week",
-        "description": "State, percent, next step and risk. A second note for the same week replaces the first in the report; both stay on record.",
+        "description": "State, percent, next step and risk. A second note for the same week replaces the first in the report; both stay on record. With `expected_latest_id` a note that is not written over the latest one is 409.",
         "operationId": "opslogCreateProjectNote",
         "security": [
           {
@@ -187109,6 +187109,19 @@
               }
             ],
             "title": "Risk"
+          },
+          "expected_latest_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Latest Id",
+            "description": "The id of the project's `latest` note as you read it, null when there was none. A newer one answers 409. Leave it out for no check."
           }
         },
         "type": "object",
@@ -187122,6 +187135,10 @@
       },
       "OpsLogProjectNotePublic": {
         "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
           "week_of": {
             "type": "string",
             "format": "date",
@@ -187157,6 +187174,7 @@
         },
         "type": "object",
         "required": [
+          "id",
           "week_of",
           "state",
           "percent",

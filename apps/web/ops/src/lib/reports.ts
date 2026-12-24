@@ -430,12 +430,12 @@ export function changeProject(
       );
       return { kind: "ok", message: "The project left the report." };
     }
-    const { change: _change, request, ...note } = input;
+    const { change: _change, latest, request, ...note } = input;
     await orgRequest(token, orgId, opsLogProjectPublicSchema, (client) =>
       opslogCreateProjectNote({
         client,
         path,
-        body: note,
+        body: { ...note, expected_latest_id: latest },
         headers: onceHeaders(request),
       }).unwrap()
     );

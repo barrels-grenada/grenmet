@@ -6,6 +6,7 @@
 import type { ProjectState } from "./ProjectState.js";
 
 export type OpsLogProjectNotePublic = {
+  id: string;
   /**
    * Format: `date`
    */

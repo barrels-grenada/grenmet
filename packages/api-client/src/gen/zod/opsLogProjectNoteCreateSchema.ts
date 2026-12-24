@@ -32,4 +32,11 @@ export const opsLogProjectNoteCreateSchema = z.object({
    * Risk
    */
   risk: z.union([z.string().min(1).max(500), z.null().nullable()]).optional(),
+  /**
+   * Expected Latest Id
+   * The id of the project's `latest` note as you read it, null when there was none. A newer one answers 409. Leave it out for no check.
+   */
+  expected_latest_id: z
+    .union([z.string().max(100), z.null().nullable()])
+    .optional(),
 });

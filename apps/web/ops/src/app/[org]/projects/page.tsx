@@ -60,6 +60,7 @@ function NoteForm({
       </summary>
       <KeptForm action={api} className="mt-3 space-y-4" once={randomUUID()}>
         <input name="change" type="hidden" value="note" />
+        <input name="latest" type="hidden" value={latest?.id ?? ""} />
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             How does it stand?

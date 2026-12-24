@@ -116,7 +116,8 @@ async def _get(
         OpsLogProject.organisation_id == organisation_id,
     )
     if for_update:
-        # Two people restoring it at once must not record the period twice.
+        # Two people restoring it at once must not record the period twice, and of
+        # two notes written at once the second must see the first.
         query = query.with_for_update()
     project = await session.scalar(query)
     if project is None:
@@ -217,7 +218,7 @@ async def add_note(
     payload: OpsLogProjectNoteCreate,
 ) -> OpsLogProjectPublic:
     project = await _get(
-        session, organisation_id=organisation_id, project_id=project_id
+        session, organisation_id=organisation_id, project_id=project_id, for_update=True
     )
     if project.archived_at is not None:
         raise OpsLogConflictError("This project is archived")
@@ -225,6 +226,15 @@ async def add_note(
     week = monday_of(payload.week_of or today)
     if week > today:
         raise AppValidationError("The week has not begun yet")
+    if "expected_latest_id" in payload.model_fields_set:
+        latest = (await latest_notes(session, [project.id], until=today)).get(
+            project.id
+        )
+        if (latest.id if latest else None) != payload.expected_latest_id:
+            raise OpsLogConflictError(
+                "Somebody wrote a newer note for this project after you opened the "
+                "page, so yours was not saved. Read it first, then write yours."
+            )
     session.add(
         OpsLogProjectNote(
             project_id=project.id,

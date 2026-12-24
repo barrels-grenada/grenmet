@@ -503,6 +503,7 @@ describe("the projects", () => {
 
   it("start the next note from the last one, so a risk stays until it is cleared", async () => {
     const latest = {
+      id: "oln_1",
       next_step: "Lay the cable",
       percent: 40,
       risk: "The cable is late",
@@ -516,6 +517,7 @@ describe("the projects", () => {
       })
     );
     await show(ProjectsPage({ params }));
+    expect(document.querySelector('[name="latest"]')).toHaveValue("oln_1");
     expect(screen.getByLabelText("Next step")).toHaveValue("Lay the cable");
     expect(screen.getByLabelText("Risk, if there is one")).toHaveValue(
       "The cable is late"

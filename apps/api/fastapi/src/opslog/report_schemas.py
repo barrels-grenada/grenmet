@@ -165,9 +165,18 @@ class OpsLogProjectNoteCreate(BaseModel):
     percent: int = Field(ge=0, le=100)
     next_step: Annotated[str, _words(500), NoNul]
     risk: Annotated[str, _words(500), NoNul] | None = None
+    expected_latest_id: str | None = Field(
+        default=None,
+        max_length=100,
+        description=(
+            "The id of the project's `latest` note as you read it, null when there "
+            "was none. A newer one answers 409. Leave it out for no check."
+        ),
+    )
 
 
 class OpsLogProjectNotePublic(BaseModel):
+    id: str
     #: The Monday of the week.
     week_of: date
     state: ProjectState

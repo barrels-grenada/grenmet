@@ -396,7 +396,8 @@ async def update_project(
     summary="Say how a project stands this week",
     description=(
         "State, percent, next step and risk. A second note for the same week "
-        "replaces the first in the report; both stay on record."
+        "replaces the first in the report; both stay on record. With "
+        "`expected_latest_id` a note that is not written over the latest one is 409."
     ),
     operation_id="opslogCreateProjectNote",
     responses=WRITE_ERRORS,

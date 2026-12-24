@@ -310,6 +310,7 @@ describe("the same form sent twice, or an old one", () => {
     await addProject("tok", "gaa", newProjectSchema.parse(project));
     const note = {
       change: "note",
+      latest: "",
       next_step: "Lay it",
       percent: "4",
       request: KEY,
@@ -318,6 +319,30 @@ describe("the same form sent twice, or an old one", () => {
     await changeProject("tok", "gaa", "olp_1", changeProjectSchema.parse(note));
     expect(calls().map((c) => c.key)).toEqual([KEY, KEY, KEY]);
     for (const { body } of calls()) expect(body).not.toHaveProperty("request");
+  });
+
+  it("says which note of the project it was written over", async () => {
+    const note = {
+      change: "note",
+      next_step: "Lay it",
+      percent: "4",
+      request: KEY,
+      state: "on_track",
+    };
+    const newer = "Somebody wrote a newer note.";
+    request.mockResolvedValueOnce({});
+    request.mockRejectedValueOnce(new OpsApiError(409, newer));
+    const results: unknown[] = [];
+    for (const latest of ["", "oln_1"]) {
+      const input = changeProjectSchema.parse({ ...note, latest });
+      results.push(await changeProject("tok", "gaa", "olp_1", input));
+    }
+    expect(calls().map(({ body }) => body)).toEqual([
+      expect.objectContaining({ expected_latest_id: null }),
+      expect.objectContaining({ expected_latest_id: "oln_1" }),
+    ]);
+    expect(calls().at(0)?.body).not.toHaveProperty("latest");
+    expect(results.at(1)).toEqual({ kind: "conflict", message: newer });
   });
 
   it("says that it was saved when it comes again with other words", async () => {
@@ -418,6 +443,7 @@ describe("the forms", () => {
         change: "note",
         state: "on_track",
         percent: "101",
+        latest: "",
         next_step: "Go on",
         request: KEY,
       }).success
@@ -434,7 +460,8 @@ describe("the forms", () => {
       changeActionSchema.safeParse({ change: "assign", team: "Roads" }),
       newActionSchema.safeParse({ log_id: "olg_1", text: "Order" }),
       newProjectSchema.safeParse({ name: "Fence" }),
-      changeProjectSchema.safeParse({ ...note, change: "note" }),
+      changeProjectSchema.safeParse({ ...note, change: "note", latest: "" }),
+      changeProjectSchema.safeParse({ ...note, change: "note", request: KEY }),
     ]) {
       expect(parsed.error?.issues.map((issue) => issue.message)).toEqual([
         STALE_FORM,

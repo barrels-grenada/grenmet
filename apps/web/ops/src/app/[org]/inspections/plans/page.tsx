@@ -121,10 +121,6 @@ function When({ plan }: { plan: PlanPublic | undefined }) {
   );
 }
 
-/** For a plain form post, which carries no reason. */
-const PLAN_REFUSED =
-  "The plan was not changed. If it names somebody who is no longer on the list, choose somebody else. Then try again.";
-
 const ROLES = { inspector: "inspector", supervisor: "supervisor" } as const;
 
 const personWords = ({ name, role }: PlanAssignee) =>
@@ -156,7 +152,7 @@ function WhoDoesIt({
         <option value="">Whoever is on duty</option>
         {listed ? null : (
           <option value={now}>
-            No longer on the list: choose somebody else
+            The person named now, no longer on the list
           </option>
         )}
         {people.map((person) => (
@@ -377,11 +373,7 @@ export default async function PlansPage({
       title="plans of the rounds"
       what="The plans"
       words={{
-        "plan-change": {
-          conflict: PLAN_CONFLICT,
-          invalid: PLAN_REFUSED,
-          failed: PLAN_REFUSED,
-        },
+        "plan-change": { conflict: PLAN_CONFLICT },
         "plan-new": { conflict: NOT_MADE },
       }}
     >

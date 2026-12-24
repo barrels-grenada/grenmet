@@ -27,6 +27,12 @@ const optionalPerson = z
   .union([z.literal(""), z.uuid("Choose a person")])
   .optional()
   .transform((v) => (v ? v : null));
+/** What a form showed when it was opened; undefined when it did not say. */
+const shown = z
+  .string()
+  .max(200)
+  .transform((v) => v || null)
+  .optional();
 const OWN_MAX = 2000;
 
 export const startReportSchema = z.object({ day, airport });
@@ -67,6 +73,10 @@ export const changeActionSchema = z.discriminatedUnion("change", [
     owner_id: optionalPerson,
     team: optionalWords(80),
     due_on: optionalDay,
+    // What the form showed: only a field that differs is a change.
+    was_owner_id: shown,
+    was_team: shown,
+    was_due_on: shown,
   }),
 ]);
 export type ChangeAction = z.output<typeof changeActionSchema>;

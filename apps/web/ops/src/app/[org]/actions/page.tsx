@@ -294,6 +294,21 @@ function ActionRow({
               </summary>
               <KeptForm action={api} className="mt-3 space-y-4">
                 <input name="change" type="hidden" value="assign" />
+                <input
+                  name="was_owner_id"
+                  type="hidden"
+                  value={action.owner_id ?? ""}
+                />
+                <input
+                  name="was_team"
+                  type="hidden"
+                  value={action.team ?? ""}
+                />
+                <input
+                  name="was_due_on"
+                  type="hidden"
+                  value={action.due_on ?? ""}
+                />
                 <WhoAndWhen action={action} leftOut={leftOut} people={people} />
                 <button className={BUTTON} type="submit">
                   Save

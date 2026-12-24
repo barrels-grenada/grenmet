@@ -186,6 +186,31 @@ describe("changing an action", () => {
     ]);
   });
 
+  const shown = {
+    was_due_on: "2026-12-20",
+    was_owner_id: "",
+    was_team: "Roads",
+  };
+  const old = { change: "assign", due_on: "2026-12-20", owner_id: "" };
+
+  it("sends only the field that differs from what the form showed", async () => {
+    request.mockResolvedValueOnce({});
+    const input = { ...old, ...shown, due_on: "2027-01-08", team: "Roads" };
+    await changeAction("tok", "gaa", "ole_1", changeActionSchema.parse(input));
+    expect(calls().at(0)?.body).toEqual({ due_on: "2027-01-08" });
+  });
+
+  it("clears a field the person emptied, and writes nothing without a change", async () => {
+    request.mockResolvedValueOnce({});
+    const cleared = changeActionSchema.parse({ ...old, ...shown, team: "" });
+    await changeAction("tok", "gaa", "ole_1", cleared);
+    expect(calls()).toHaveLength(1);
+    expect(calls().at(0)?.body).toEqual({ team: null });
+    const same = changeActionSchema.parse({ ...old, ...shown, team: "Roads" });
+    expect((await changeAction("tok", "gaa", "ole_1", same)).kind).toBe("ok");
+    expect(calls()).toHaveLength(1);
+  });
+
   it.each([
     ["done", false],
     ["reopen", true],

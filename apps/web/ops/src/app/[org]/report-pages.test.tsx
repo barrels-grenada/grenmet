@@ -340,6 +340,15 @@ describe("the actions", () => {
     );
   });
 
+  it("say in the form what it showed, so an old form changes only its own field", async () => {
+    loads.loadActions.mockResolvedValue(actionData([]));
+    await show(ActionsPage({ params, searchParams: none }));
+    const value = (name: string) => document.querySelector(`[name="${name}"]`);
+    expect(value("was_owner_id")).toHaveValue("u-1");
+    expect(value("was_team")).toHaveValue("Electrical");
+    expect(value("was_due_on")).toHaveValue("2026-12-20");
+  });
+
   it("keep giving and dropping away from a person who may not", async () => {
     loads.loadActions.mockResolvedValue(actionData(null));
     await show(ActionsPage({ params, searchParams: none }));

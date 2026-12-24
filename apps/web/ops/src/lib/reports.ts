@@ -310,6 +310,22 @@ export function addAction(token: string, slug: string, input: NewAction) {
   });
 }
 
+type Assignment = Extract<ChangeAction, { change: "assign" }>;
+
+/**
+ * Only what the person changed, so an old form cannot put back an owner or a
+ * date that a colleague changed after it was opened.
+ */
+function reassigned(input: Assignment) {
+  return {
+    ...(input.owner_id === input.was_owner_id
+      ? {}
+      : { owner_id: input.owner_id }),
+    ...(input.team === input.was_team ? {} : { team: input.team }),
+    ...(input.due_on === input.was_due_on ? {} : { due_on: input.due_on }),
+  };
+}
+
 export function changeAction(
   token: string,
   slug: string,
@@ -330,7 +346,10 @@ export function changeAction(
         opslogDropAction({ client, path, body }).unwrap()
       );
     } else {
-      const { change: _change, ...body } = input;
+      const body = reassigned(input);
+      if (Object.keys(body).length === 0) {
+        return { kind: "ok", message: "Nothing was changed." };
+      }
       await change((client) =>
         opslogUpdateAction({ client, path, body }).unwrap()
       );

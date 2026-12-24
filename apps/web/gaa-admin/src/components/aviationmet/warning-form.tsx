@@ -40,7 +40,11 @@ function Field({
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {hint ? <p className="text-muted-foreground text-xs">{hint}</p> : null}
+      {hint ? (
+        <p className="text-muted-foreground text-xs" id={`${id}-hint`}>
+          {hint}
+        </p>
+      ) : null}
       {error ? (
         <p className="text-destructive text-xs" id={`${id}-error`} role="alert">
           {error}
@@ -145,7 +149,9 @@ export function WarningForm({
         >
           <Input
             aria-describedby={
-              errors.aerodrome ? "w-aerodrome-error" : undefined
+              errors.aerodrome
+                ? "w-aerodrome-hint w-aerodrome-error"
+                : "w-aerodrome-hint"
             }
             aria-invalid={Boolean(errors.aerodrome)}
             className="w-28 uppercase"
@@ -161,6 +167,7 @@ export function WarningForm({
               errors.phenomenon ? "w-phenomenon-error" : undefined
             }
             aria-invalid={Boolean(errors.phenomenon)}
+            aria-required
             className={SELECT_CLASS}
             id="w-phenomenon"
             onChange={(e) => set("phenomenon", e.target.value)}
@@ -233,6 +240,7 @@ export function WarningForm({
           <select
             aria-describedby={errors.trend ? "w-trend-error" : undefined}
             aria-invalid={Boolean(errors.trend)}
+            aria-required
             className={SELECT_CLASS}
             id="w-trend"
             onChange={(e) => set("trend", e.target.value)}

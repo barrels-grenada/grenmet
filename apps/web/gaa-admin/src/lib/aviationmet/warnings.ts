@@ -55,12 +55,12 @@ export interface WarningFormValues {
 
 export type FieldErrors = Partial<Record<keyof WarningFormValues, string>>;
 
-/** MBIA, the aerodrome GMS warns for. A form starts on it; it stays editable. */
+/** MBIA, the aerodrome a new form starts on. It stays editable. */
 export const HOME_AERODROME = "TGPY";
 
 /**
- * A new warning. What the forecaster judges (phenomenon, trend, wind, observed)
- * starts unset, so nobody saves a hazard they did not choose.
+ * A new warning. The phenomenon, the trend and the wind start unset, so
+ * nobody saves a hazard they did not choose. `observed` starts off: forecast.
  */
 export const EMPTY_FORM: WarningFormValues = {
   aerodrome: HOME_AERODROME,

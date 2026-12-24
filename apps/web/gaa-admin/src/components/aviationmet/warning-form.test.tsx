@@ -52,8 +52,15 @@ describe("WarningForm", () => {
   it("fills the aerodrome and leaves the hazard for the forecaster", async () => {
     renderForm();
     expect(screen.getByLabelText("Aerodrome (ICAO)")).toHaveValue("TGPY");
+    expect(
+      screen.getByLabelText("Aerodrome (ICAO)")
+    ).toHaveAccessibleDescription(
+      "Starts on MBIA; change it for another aerodrome."
+    );
     expect(screen.getByLabelText("Phenomenon")).toHaveValue("");
+    expect(screen.getByLabelText("Phenomenon")).toBeRequired();
     expect(screen.getByLabelText("Trend")).toHaveValue("");
+    expect(screen.getByLabelText("Trend")).toBeRequired();
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     expect(await screen.findByText("Choose the phenomenon")).toBeTruthy();
     expect(screen.getByText("Choose the trend")).toBeTruthy();

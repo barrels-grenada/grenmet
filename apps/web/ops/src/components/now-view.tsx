@@ -2,6 +2,7 @@
 
 import type { PictureItemPublic } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { LogChoice } from "@/components/quick-actions";
 import { QuickActions } from "@/components/quick-actions";
 import { AviationPanel, PublicPanel } from "@/components/warning-panels";
 import type { AirportChoices } from "@/lib/form-choices";
@@ -38,7 +39,8 @@ interface NowViewProps {
   choices?: {
     airports?: AirportChoices | null;
     categories: readonly { id: string; name: string }[];
-    logs: readonly { id: string; name: string }[];
+    logs: readonly LogChoice[];
+    places?: readonly string[];
   };
   initialNotice?: { good: boolean; text: string } | null;
   initialPicture: ScreenPicture;
@@ -508,6 +510,7 @@ export function NowView({
           logs={choices.logs}
           onDone={refresh}
           org={org}
+          places={choices.places}
         />
       ) : null}
     </div>

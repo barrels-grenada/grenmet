@@ -4,7 +4,9 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QuickActions } from "@/components/quick-actions";
 import { noticeFrom, noticeFromFlash } from "@/lib/notice";
@@ -93,6 +95,57 @@ describe("QuickActions", () => {
     unmount();
     render(<QuickActions {...props} airports={{ known: null, options }} />);
     expect(screen.getByLabelText("Airport (optional)")).toHaveValue("");
+  });
+
+  it("offers the categories of the chosen log, and places used before", () => {
+    const one = {
+      categories: [{ id: "k1", name: "Fuel" }],
+      id: "l1",
+      name: "A",
+    };
+    const two = {
+      categories: [{ id: "k2", name: "Birds" }],
+      id: "l2",
+      name: "B",
+    };
+    const bare = { categories: [], id: "l3", name: "C" };
+    render(
+      <QuickActions
+        {...props}
+        categories={[]}
+        logs={[one, two, bare]}
+        places={["Stand 2"]}
+      />
+    );
+    const names = () =>
+      within(screen.getByLabelText("Category (optional)"))
+        .getAllByRole("option")
+        .map((option) => option.textContent);
+    expect(names()).toEqual(["No category", "Fuel"]);
+    const category = screen.getByLabelText("Category (optional)");
+    fireEvent.change(category, { target: { value: "k1" } });
+    const log = screen.getByLabelText("Log");
+    fireEvent.change(log, { target: { value: "l2" } });
+    expect(names()).toEqual(["No category", "Birds"]);
+    expect(screen.getByLabelText("Category (optional)")).toHaveValue("");
+    fireEvent.change(log, { target: { value: "l3" } });
+    expect(screen.queryByLabelText("Category (optional)")).toBeNull();
+    const [place] = screen.getAllByLabelText<HTMLInputElement>(
+      "Location (optional)"
+    );
+    expect(place?.list?.options[0]?.value).toBe("Stand 2");
+  });
+
+  it("names the log of each category in the page without scripts", () => {
+    const logs = [
+      { categories: [{ id: "k1", name: "Fuel" }], id: "l1", name: "A" },
+      { categories: [{ id: "k2", name: "Birds" }], id: "l2", name: "B" },
+    ];
+    const page = renderToString(
+      <QuickActions {...props} categories={[]} logs={logs} />
+    );
+    expect(page).toContain('<optgroup label="A">');
+    expect(page).toContain('<optgroup label="B">');
   });
 
   it("shows the refusal and keeps what was typed", async () => {

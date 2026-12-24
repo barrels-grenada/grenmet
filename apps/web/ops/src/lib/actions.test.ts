@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   listIncidents: vi.fn(),
   createLogEntry: vi.fn(),
   listIncidentCategories: vi.fn(),
+  listLogCategories: vi.fn(),
   listLogs: vi.fn(),
   listMyMemberships: vi.fn(),
   openIncident: vi.fn(),
@@ -32,6 +33,7 @@ import {
   addLogComment,
   addLogEntry,
   closeIncidentById,
+  loadFormChoices,
   loadIncident,
   loadIncidentList,
   loadLogEntry,
@@ -139,6 +141,23 @@ describe("reportIncident", () => {
     api.createIncident.mockRejectedValue(new OpsApiError(403));
     expect((await reportIncident("tok", "gaa", input)).kind).toBe("forbidden");
     expect(api.openIncident).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadFormChoices", () => {
+  it("does without the extras that fail or hang", async () => {
+    vi.useFakeTimers();
+    api.listLogs.mockResolvedValue([log]);
+    api.listIncidentCategories.mockResolvedValue([]);
+    api.listLogCategories.mockRejectedValue(new OpsApiError(500));
+    api.listLogEntries.mockReturnValue(new Promise(() => undefined));
+    const loading = loadFormChoices("tok", "gaa");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await loading).toMatchObject({
+      logs: [{ categories: [], id: "log-1" }],
+      places: [],
+    });
+    vi.useRealTimers();
   });
 });
 

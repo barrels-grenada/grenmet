@@ -22,7 +22,7 @@ shift. It is a GAA/GMS client surface, so it carries the GMS palette
 
 A duty controller or a supervisor with the screen in the corner of their eye. So:
 
-- The picture follows events as they happen. Below it sit two forms for the duty manager, "Add a log entry" and "Open an incident". Each reports the outcome. With scripts on, a failed submission keeps the fields on screen while the page stays open.
+- The picture follows events as they happen. Below it sit two forms for the duty manager, "Add a log entry" and "Open an incident". Each reports the outcome. Both ask when it happened: empty, with the line that the time of sending is then recorded. The airport of an incident is filled in only when every open log names the same one, and says so. Places used before are offered while typing. With scripts on, a failed submission keeps the fields on screen while the page stays open.
 - Two panels sit at the top, above every section, side by side (one below the
   other on a phone): "Aviation warnings" and "Public weather warnings". Each says
   under its title for whom it is, so an empty one never speaks for the other.
@@ -64,7 +64,9 @@ at the foot of the sidebar. Colours stay the GMS palette.
 4. **Incidents (`/<org>/incidents`, `/<org>/incidents/<id>`):** a list filtered
    Open (default), Drafts, Closed, then one incident with its checklist and
    shared timeline. Drafts are read only here. On an open incident the officer
-   can tick or undo a check, record an action, add a note or close the incident.
+   can tick or undo a check, record an action, add a note, attach the weather report or close the incident.
+   "Weather at the time" always says how far the observation is from the incident, and
+   whether it was looked up or typed in.
    Completed checks show the date and time in Grenada. Notes are separate and
    private notes are labelled. The private checkbox warns that a role without
    access will be refused and the text discarded.

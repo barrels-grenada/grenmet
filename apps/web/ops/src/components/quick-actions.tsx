@@ -1,13 +1,12 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useId, useState } from "react";
-import type { AirportChoices } from "@/lib/form-choices";
+import { useEffect, useId, useState } from "react";
+import type { AirportChoices, Choice } from "@/lib/form-choices";
 import { occurredWords } from "@/lib/occurred";
 
-interface Choice {
-  id: string;
-  name: string;
+export interface LogChoice extends Choice {
+  categories?: readonly Choice[];
 }
 
 interface QuickActionsProps {
@@ -16,11 +15,13 @@ interface QuickActionsProps {
   categories: readonly Choice[];
   /** A no-script outcome from the address, shown until the next submit. */
   initialNotice?: { good: boolean; text: string } | null;
-  logs: readonly Choice[];
+  logs: readonly LogChoice[];
   /** Called after a write went through, so the Now view can re-read at once. */
   onDone?: () => void;
   /** The organisation's address segment. */
   org: string;
+  /** Places on earlier log entries, offered while a person types. */
+  places?: readonly string[];
 }
 
 /** A typed time is said back: a wrong day would hide the record in another day. */
@@ -56,6 +57,66 @@ function WhenField() {
         Grenada time. Left empty, the time you send it is recorded.
       </p>
     </div>
+  );
+}
+
+function Options({ choices = [] }: { choices?: readonly Choice[] }) {
+  return choices.map(({ id, name }) => (
+    <option key={id} value={id}>
+      {name}
+    </option>
+  ));
+}
+
+/**
+ * The log, and a category of that log. With scripts off the list can't follow
+ * the log, so it then shows each log's categories under the log's name.
+ */
+function LogFields({ logs }: { logs: readonly LogChoice[] }) {
+  const [logId, setLogId] = useState(logs[0]?.id);
+  const [running, setRunning] = useState(false);
+  useEffect(() => setRunning(true), []);
+  const sorted = logs.filter(({ categories }) => categories?.length);
+  const chosen = logs.find(({ id }) => id === logId);
+  const follow = running || logs.length === 1;
+  return (
+    <>
+      {logs.length > 1 ? (
+        <label className="block text-sm">
+          Log
+          <select
+            className={FIELD}
+            name="logId"
+            onChange={(event) => setLogId(event.target.value)}
+            value={logId}
+          >
+            <Options choices={logs} />
+          </select>
+        </label>
+      ) : null}
+      {(follow ? chosen?.categories?.length : sorted.length) ? (
+        <label className="block text-sm">
+          Category (optional)
+          <select
+            className={FIELD}
+            defaultValue=""
+            key={follow ? logId : "all"}
+            name="category_id"
+          >
+            <option value="">No category</option>
+            {follow ? (
+              <Options choices={chosen?.categories} />
+            ) : (
+              sorted.map(({ categories, id, name }) => (
+                <optgroup key={id} label={name}>
+                  <Options choices={categories} />
+                </optgroup>
+              ))
+            )}
+          </select>
+        </label>
+      ) : null}
+    </>
   );
 }
 
@@ -102,7 +163,9 @@ export function QuickActions({
   logs,
   onDone,
   org,
+  places = [],
 }: QuickActionsProps) {
+  const placesId = useId();
   const [status, setStatus] = useState<Status>(initialNotice);
   const [busy, setBusy] = useState(false);
   const base = `/api/org/${encodeURIComponent(org)}`;
@@ -164,6 +227,11 @@ export function QuickActions({
           </p>
         ) : null}
       </div>
+      <datalist id={placesId}>
+        {places.map((place) => (
+          <option key={place} value={place} />
+        ))}
+      </datalist>
       <div className="grid gap-4 md:grid-cols-2">
         <form
           action={`${base}/log-entry`}
@@ -172,18 +240,7 @@ export function QuickActions({
           onSubmit={(e) => submit(e, "log-entry", "Entry added.")}
         >
           <h2 className="font-semibold">Add a log entry</h2>
-          {logs.length > 1 ? (
-            <label className="block text-sm">
-              Log
-              <select className={FIELD} name="logId">
-                {logs.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
+          <LogFields logs={logs} />
           <label className="block text-sm">
             What happened
             <textarea
@@ -196,7 +253,12 @@ export function QuickActions({
           </label>
           <label className="block text-sm">
             Location (optional)
-            <input className={FIELD} maxLength={200} name="location" />
+            <input
+              className={FIELD}
+              list={placesId}
+              maxLength={200}
+              name="location"
+            />
           </label>
           <WhenField />
           <button className={BUTTON} disabled={busy} type="submit">
@@ -221,11 +283,7 @@ export function QuickActions({
               Category (optional)
               <select className={FIELD} defaultValue="" name="category_id">
                 <option value="">No category</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                <Options choices={categories} />
               </select>
             </label>
           ) : null}
@@ -240,7 +298,12 @@ export function QuickActions({
           </label>
           <label className="block text-sm">
             Location (optional)
-            <input className={FIELD} maxLength={200} name="location" />
+            <input
+              className={FIELD}
+              list={placesId}
+              maxLength={200}
+              name="location"
+            />
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input name="exercise" type="checkbox" value="true" />

@@ -25,6 +25,7 @@ import {
   incidentsUpdateCheck,
   incidentTimelinePublicSchema,
   myMembershipPublicSchema,
+  opsLogCategoryListSchema,
   opsLogCommentPublicSchema,
   opsLogEntryDetailSchema,
   opsLogEntryPageSchema,
@@ -39,6 +40,7 @@ import {
   opslogGetEntry,
   opslogGetHandover,
   opslogGetHandoverPdf,
+  opslogListCategories,
   opslogListEntries,
   opslogListHandovers,
   opslogListLogs,
@@ -162,13 +164,31 @@ export async function createLogEntry(
   accessToken: string,
   organisationId: string,
   logId: string,
-  body: { text: string; location?: string; occurred_at?: string }
+  body: {
+    text: string;
+    category_id?: string;
+    location?: string;
+    occurred_at?: string;
+  }
 ) {
   const path = { log_id: safeId(logId) };
   const answer = await send(accessToken, organisationId, (client) =>
     opslogCreateEntry({ client, path, body }).unwrap()
   );
   return opsLogEntryPublicSchema.parse(answer);
+}
+
+/** The categories of one log (`GET /opslog/org/logs/{id}/categories`). */
+export async function listLogCategories(
+  accessToken: string,
+  organisationId: string,
+  logId: string
+) {
+  const path = { log_id: safeId(logId) };
+  const answer = await send(accessToken, organisationId, (client) =>
+    opslogListCategories({ client, path }).unwrap()
+  );
+  return opsLogCategoryListSchema.parse(answer).data;
 }
 
 /** Incident categories (`GET /incidents/org/categories`). */

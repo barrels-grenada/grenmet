@@ -21,6 +21,7 @@ import {
   getLogEntry,
   listIncidentCategories,
   listIncidents,
+  listLogCategories,
   listLogEntries,
   listLogs,
   listMyMemberships,
@@ -30,7 +31,12 @@ import {
   reopenIncident,
   updateIncidentCheck,
 } from "@/lib/api";
-import { incidentAirports } from "@/lib/form-choices";
+import type { Choice } from "@/lib/form-choices";
+import {
+  categoryChoices,
+  incidentAirports,
+  usedPlaces,
+} from "@/lib/form-choices";
 import type { WeatherForm } from "@/lib/inputs";
 import { findMembership } from "@/lib/organisations";
 
@@ -59,6 +65,7 @@ export type ActionResult =
   | { kind: "failed"; message: string };
 
 export interface EntryInput {
+  category_id?: string;
   location?: string;
   /** When it happened; the API takes the moment of sending without it. */
   occurred_at?: string;
@@ -95,7 +102,37 @@ export async function organisationId(accessToken: string, slug: string) {
   return membership?.organisation.id ?? null;
 }
 
-const NO_CHOICES = { airports: null, categories: [], logs: [] };
+const NO_CHOICES = { airports: null, categories: [], logs: [], places: [] };
+
+/** Extras must not hold up the Now view: without them the forms still work. */
+const EXTRAS_MS = 2000;
+const PLACES_BACK_MS = 30 * 24 * 60 * 60 * 1000;
+
+function orNothing<T>(extra: Promise<T[]>): Promise<T[]> {
+  const late = new Promise<T[]>((resolve) => {
+    setTimeout(resolve, EXTRAS_MS, []);
+  });
+  return Promise.race([extra.catch(() => []), late]);
+}
+
+/** A log with its own categories, and the places its last month names. */
+async function logExtras(accessToken: string, orgId: string, log: Choice) {
+  const from = new Date(Date.now() - PLACES_BACK_MS).toISOString();
+  const [categories, entries] = await Promise.all([
+    orNothing(listLogCategories(accessToken, orgId, log.id)),
+    orNothing(
+      listLogEntries(accessToken, orgId, log.id, { from }).then((p) => p.data)
+    ),
+  ]);
+  return {
+    entries,
+    log: {
+      categories: categoryChoices(categories),
+      id: log.id,
+      name: log.name,
+    },
+  };
+}
 
 /** What the forms offer: the writable logs and the incident categories. */
 export async function loadFormChoices(accessToken: string, slug: string) {
@@ -107,9 +144,13 @@ export async function loadFormChoices(accessToken: string, slug: string) {
       listIncidentCategories(accessToken, orgId).catch(() => []),
     ]);
     const open = logs.filter((l) => !l.archived_at);
+    const extras = await Promise.all(
+      open.map((log) => logExtras(accessToken, orgId, log))
+    );
     return {
       airports: incidentAirports(open),
-      logs: open.map((l) => ({ id: l.id, name: l.name })),
+      logs: extras.map(({ log }) => log),
+      places: usedPlaces(extras.flatMap(({ entries }) => entries)),
       categories: categories
         .filter((c) => !c.archived_at)
         .map((c) => ({ id: c.id, name: c.name })),
@@ -140,6 +181,7 @@ export async function addLogEntry(
     }
     await createLogEntry(accessToken, orgId, log.id, {
       text: input.text,
+      ...(input.category_id ? { category_id: input.category_id } : {}),
       ...(input.location ? { location: input.location } : {}),
       ...(input.occurred_at ? { occurred_at: input.occurred_at } : {}),
     });

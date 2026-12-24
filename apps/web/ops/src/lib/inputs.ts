@@ -21,6 +21,7 @@ const optional = (max: number) =>
 export const entryFormSchema = z.object({
   text: z.string().trim().min(1, "Write what happened").max(5000),
   location: optional(200),
+  category_id: optional(100),
   logId: optional(100),
   occurred_at: occurredField,
 });

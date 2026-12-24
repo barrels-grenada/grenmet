@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { incidentAirports } from "@/lib/form-choices";
+import {
+  categoryChoices,
+  incidentAirports,
+  usedPlaces,
+} from "@/lib/form-choices";
 
 const log = (name: string, airport: string | null) => ({ airport, name });
 
@@ -19,5 +23,49 @@ describe("incidentAirports", () => {
     expect(incidentAirports([log("Abroad", "TBPB")])?.options).toHaveLength(3);
     expect(incidentAirports([log("Office", null)])).toBeNull();
     expect(incidentAirports([])).toBeNull();
+  });
+});
+
+describe("categoryChoices", () => {
+  it("names a category with its parents and leaves archived ones out", () => {
+    const category = (
+      id: string,
+      parent_id: string | null,
+      archived = false
+    ) => ({
+      archived_at: archived ? "2026-12-01T00:00:00Z" : null,
+      id,
+      name: id.toUpperCase(),
+      parent_id,
+    });
+    expect(
+      categoryChoices([
+        category("b", "a"),
+        category("a", null),
+        category("old", null, true),
+        category("under", "old"),
+      ])
+    ).toEqual([
+      { id: "a", name: "A" },
+      { id: "b", name: "A / B" },
+    ]);
+  });
+});
+
+describe("usedPlaces", () => {
+  it("puts the most used first and never shows a private one", () => {
+    const at = (location: string | null, hidden = false) => ({
+      location,
+      private: hidden,
+    });
+    expect(
+      usedPlaces([
+        at("Gate 1"),
+        at("Stand 2"),
+        at(" stand 2 "),
+        at(null),
+        at("Room 9", true),
+      ])
+    ).toEqual(["Stand 2", "Gate 1"]);
   });
 });

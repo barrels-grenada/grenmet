@@ -1,4 +1,8 @@
-import type { OpsLogPublic } from "@barrelsgd/api-client";
+import type {
+  OpsLogCategoryPublic,
+  OpsLogEntryPublic,
+  OpsLogPublic,
+} from "@barrelsgd/api-client";
 import { airportName } from "@/lib/report-format";
 
 /** The airports Grenada has; a log can name another one. */
@@ -31,4 +35,52 @@ export function incidentAirports(
       name: airportName(code),
     })),
   };
+}
+
+export interface Choice {
+  id: string;
+  name: string;
+}
+
+/** The open categories of a log, each named with the ones it stands under. */
+export function categoryChoices(
+  categories: Pick<
+    OpsLogCategoryPublic,
+    "archived_at" | "id" | "name" | "parent_id"
+  >[]
+): Choice[] {
+  const byId = new Map(categories.map((one) => [one.id, one]));
+  const choices: Choice[] = [];
+  for (const { id } of categories) {
+    const names: string[] = [];
+    let at = byId.get(id);
+    // An archived parent closes what stands under it; the length stops a loop.
+    while (at && !at.archived_at && names.length < categories.length) {
+      names.unshift(at.name);
+      at = at.parent_id ? byId.get(at.parent_id) : undefined;
+    }
+    if (!at) choices.push({ id, name: names.join(" / ") });
+  }
+  return choices.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const PLACES = 30;
+
+/** Places written on earlier entries, the most used first. Never of a private one. */
+export function usedPlaces(
+  entries: Pick<OpsLogEntryPublic, "location" | "private">[]
+): string[] {
+  const found = new Map<string, { count: number; name: string }>();
+  for (const { location, private: hidden } of entries) {
+    const name = location?.trim();
+    if (!name || hidden) continue;
+    const key = name.toLowerCase();
+    const known = found.get(key);
+    if (known) known.count += 1;
+    else found.set(key, { count: 1, name });
+  }
+  return [...found.values()]
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, PLACES)
+    .map(({ name }) => name);
 }

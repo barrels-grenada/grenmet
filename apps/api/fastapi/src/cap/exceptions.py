@@ -70,10 +70,15 @@ class CapValidationFailedError(AppException):
 
 
 class CapImportError(AppException):
-    """Raised when external CAP XML cannot be parsed/imported (400)."""
+    """Raised when external CAP XML cannot be parsed/imported (400).
 
-    def __init__(self, message: str) -> None:
+    ``temporary`` says that the source did not answer just now (no connection, a timeout,
+    a server error): the same address may work later, so a feed is read again.
+    """
+
+    def __init__(self, message: str, *, temporary: bool = False) -> None:
         super().__init__(f"CAP import failed: {message}", 400)
+        self.temporary = temporary
 
 
 class CapHostRefusedError(CapImportError):

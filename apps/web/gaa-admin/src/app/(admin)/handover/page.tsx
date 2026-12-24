@@ -1,6 +1,7 @@
 import type { HandoverPage, HandoverPublic } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { grenadaClock } from "@/lib/shift/clock";
@@ -331,6 +332,15 @@ export default async function ShiftHandoverPage({
   return (
     <div className="space-y-6">
       <PageHeader
+        actions={
+          <Button
+            nativeButton={false}
+            render={<Link href="/handover/duties" />}
+            variant="outline"
+          >
+            What each shift owes
+          </Button>
+        }
         description={`What one shift tells the next. Times are Grenada time. ${INSTRUMENT_CONTACT}`}
         title="Shift handover"
       />

@@ -2,14 +2,19 @@ import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { switchedOn } from "@/lib/switched-on";
 import { dualClock, upcomingDeadlines } from "./next-issues";
-import { loadTafIssueTime } from "./shift-loaders";
+import { readShiftSettings } from "./shift-loaders";
 
 /** What is due next, soonest first; the one due within the hour is tinted. */
 export async function NextIssuesPanel() {
   const on = (await switchedOn(["met-shift-page"])).has("met-shift-page");
-  const tafIssueTime = on ? await loadTafIssueTime() : "two_hours";
+  const settings = on ? await readShiftSettings() : null;
   const now = new Date();
-  const deadlines = upcomingDeadlines(now, 5, tafIssueTime);
+  const deadlines = upcomingDeadlines(
+    now,
+    5,
+    settings?.ok ? settings.data.tafIssueTime : undefined,
+    settings?.ok ? settings.data.shiftDuties : undefined
+  );
 
   return (
     <section
@@ -46,6 +51,11 @@ export async function NextIssuesPanel() {
           </li>
         ))}
       </ol>
+      {settings && !settings.ok ? (
+        <p className="text-muted-foreground border-t px-4 py-2 text-xs">
+          {settings.message} These are the usual times.
+        </p>
+      ) : null}
     </section>
   );
 }

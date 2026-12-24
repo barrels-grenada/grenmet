@@ -20,6 +20,7 @@ from src.utils.timezones import GRENADA
 
 from . import rendering, service
 from .models import AviationWarning, Taf, TafMessageType, WarningStatus
+from .schemas import ShiftDuty
 from .schemas_handover import (
     ShiftHour,
     ShiftMetar,
@@ -30,6 +31,7 @@ from .schemas_handover import (
     ShiftTimes,
     ShiftWarning,
 )
+from .taf_schedule import TafIssueTime
 
 #: The shift before the one at work began less than two days ago, and the one at work
 #: ends tomorrow at the latest.
@@ -91,6 +93,7 @@ async def shift_records(session: AsyncSession, *, organisation_id: str) -> Shift
         )
         .order_by(AviationWarning.valid_from, AviationWarning.id)
     )
+    settings = await service.get_settings(session, organisation_id)
     return ShiftRecords(
         first_day=first,
         last_day=last,
@@ -107,7 +110,10 @@ async def shift_records(session: AsyncSession, *, organisation_id: str) -> Shift
             ShiftTimes(code=s.code, start_time=s.start, end_time=s.end) for s in shifts
         ],
         tafs=[ShiftTaf.model_validate(taf, from_attributes=True) for taf in tafs],
-        taf_issue_time=await service.taf_issue_time(session, organisation_id),
+        taf_issue_time=TafIssueTime(settings.taf_issue_time),
+        shift_duties=None
+        if settings.shift_duties is None
+        else [ShiftDuty.model_validate(duty) for duty in settings.shift_duties],
         warnings=[
             ShiftWarning(
                 text=warning.issued_text or rendering.render_warning(warning),

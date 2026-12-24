@@ -242,6 +242,7 @@ async def get_settings(session: AsyncSession, organisation_id: str) -> AviationS
         organisation_id=organisation_id,
         require_second_person=False,
         taf_issue_time=TafIssueTime.UNDECIDED.value,
+        shift_duties=None,
         updated_by=None,
     )
 
@@ -267,6 +268,12 @@ async def update_settings(
         row.require_second_person = changes.require_second_person
     if changes.taf_issue_time is not None:
         row.taf_issue_time = changes.taf_issue_time.value
+    if "shift_duties" in changes.model_fields_set:
+        row.shift_duties = (
+            None
+            if changes.shift_duties is None
+            else [duty.model_dump() for duty in changes.shift_duties]
+        )
     row.updated_by = actor.id
     row.updated_at = utc_now()
     await session.flush()

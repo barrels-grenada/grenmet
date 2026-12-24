@@ -3,7 +3,7 @@ import { ISSUE_TIMES } from "@barrelsgd/gms/products";
 import { describe, expect, it } from "vitest";
 import { START_HOURS } from "@/lib/aviationmet/taf";
 import { grenadaClock } from "./clock";
-import { dutiesFor, FALLBACK_HOURS } from "./duties";
+import { dutiesFor, FALLBACK_HOURS, USUAL_SETTING } from "./duties";
 import type {
   DutyStatus,
   ProductRecord,
@@ -13,6 +13,7 @@ import type {
 import {
   daysToRead,
   dutiesOf,
+  inShift,
   shiftHours,
   shiftStatus,
   shiftsAround,
@@ -92,6 +93,66 @@ describe("the duty settings", () => {
     expect(hours.sort((a, b) => a - b)).toEqual(
       Array.from({ length: 24 }, (_, hour) => hour)
     );
+  });
+});
+
+describe("the forecasts an office saved", () => {
+  const saved = [
+    {
+      grace_minutes: 30,
+      kind: "midday" as const,
+      season_from: "11-01",
+      season_to: "02-28",
+      shift: "morning" as const,
+      time: "11:00",
+    },
+  ];
+  const forecasts = (now: string) =>
+    shiftStatus(shiftAt(now), { ...NONE, shiftDuties: saved }, at(now)).filter(
+      (one) => one.type === "product"
+    );
+
+  it("replace the usual ones, with their own time and grace", () => {
+    expect(forecasts("2026-12-24T11:29")).toMatchObject([
+      { at: at("2026-12-24T11:00"), state: "not-started" },
+    ]);
+    expect(forecasts("2026-12-24T11:30")[0]?.state).toBe("late");
+  });
+
+  it("are owed in a season that runs over the new year", () => {
+    expect(forecasts("2027-01-10T11:00")).toHaveLength(1);
+    expect(forecasts("2026-10-31T11:00")).toHaveLength(0);
+  });
+
+  it("stay on the shift's own day when the roster moves its hours", () => {
+    const [shift] = shiftsAround(at("2026-12-24T10:00"), {
+      ...FALLBACK_HOURS,
+      morning: { end: "10:30", start: "06:00" },
+    }).current;
+    const times = dutiesOf(
+      shift as NonNullable<typeof shift>,
+      dutiesFor("undecided", [
+        { kind: "morning", shift: "morning", time: "05:30" },
+        { kind: "midday", shift: "morning", time: "11:00" },
+      ])
+    )
+      .filter(({ duty }) => duty.type === "product")
+      .map((one) => one.at);
+    expect(times).toEqual([at("2026-12-24T05:30"), at("2026-12-24T11:00")]);
+  });
+
+  it("start from the usual ones without a change", () => {
+    expect(dutiesFor("undecided", USUAL_SETTING)).toHaveLength(
+      dutiesFor("undecided").length
+    );
+  });
+
+  it("knows whether a time is in the shift, also over midnight", () => {
+    const { morning, night } = FALLBACK_HOURS;
+    expect(inShift("14:00", morning)).toBe(true);
+    expect(inShift("14:01", morning)).toBe(false);
+    expect(inShift("00:10", night)).toBe(true);
+    expect(inShift("06:01", night)).toBe(false);
   });
 });
 

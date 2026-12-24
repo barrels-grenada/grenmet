@@ -34,7 +34,8 @@ ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
         "`require_second_person` is off by default: a forecaster may check and "
         "issue their own work, and the record still names who did each step. "
         "`taf_issue_time` says when a routine TAF goes out: two hours before its "
-        "validity, one hour, or `undecided`, when both are accepted."
+        "validity, one hour, or `undecided`, when both are accepted. `shift_duties` "
+        "are the forecasts each Met Office shift owes; null means the usual ones."
     ),
     operation_id="aviationmetGetSettings",
     responses=ERRORS,
@@ -50,7 +51,7 @@ async def get_settings(*, session: SessionDep, org: Reader) -> Any:
     description=(
         "Turn the second-person rule on (the drafter never checks and the checker "
         "never issues, for warnings and TAFs) or off, or set when routine TAFs go "
-        "out. What is left out stays as it is. Needs "
+        "out or which forecasts each shift owes. What is left out stays as it is. Needs "
         "`aviationmet.settings.manage`; the change is in the organisation history."
     ),
     operation_id="aviationmetUpdateSettings",

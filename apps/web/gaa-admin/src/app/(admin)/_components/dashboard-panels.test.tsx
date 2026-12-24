@@ -6,10 +6,13 @@ vi.mock("./home-loaders", () => ({
   loadLatestMetar: () => loadLatestMetar(),
 }));
 
-const mocks = vi.hoisted(() => ({ on: new Set<string>() }));
+const mocks = vi.hoisted(() => ({
+  on: new Set<string>(),
+  settings: {} as Record<string, unknown>,
+}));
 vi.mock("@/lib/switched-on", () => ({ switchedOn: async () => mocks.on }));
 vi.mock("./shift-loaders", () => ({
-  loadTafIssueTime: async () => "undecided",
+  readShiftSettings: async () => mocks.settings,
 }));
 
 import { MetarPanel } from "./metar-panel";
@@ -39,6 +42,10 @@ describe("NextIssuesPanel", () => {
 
   it("keeps a TAF until one hour before while no issue time is chosen", async () => {
     mocks.on = new Set(["met-shift-page"]);
+    mocks.settings = {
+      data: { shiftDuties: null, tafIssueTime: "undecided" },
+      ok: true,
+    };
     vi.setSystemTime(new Date("2026-12-19T15:30:00Z"));
     render(await NextIssuesPanel());
     expect(screen.getByText("17:00Z")).toBeTruthy();
@@ -48,6 +55,40 @@ describe("NextIssuesPanel", () => {
     render(await NextIssuesPanel());
     expect(screen.getByText("TAF TGPY 1918/2018")).toBeTruthy();
   });
+});
+
+it("lists the forecasts at the times that the office saved", async () => {
+  mocks.on = new Set(["met-shift-page"]);
+  mocks.settings = {
+    data: {
+      shiftDuties: [
+        { kind: "morning", shift: "morning", time: "08:30" },
+        {
+          kind: "evening",
+          season_from: "06-01",
+          season_to: "11-30",
+          shift: "evening",
+          time: "08:45",
+        },
+      ],
+      tafIssueTime: "undecided",
+    },
+    ok: true,
+  };
+  render(await NextIssuesPanel());
+  expect(screen.getByText("08:30 AST")).toBeTruthy();
+  expect(screen.queryByText("Midday Forecast")).toBeNull();
+  // Out of its season.
+  expect(screen.queryByText("08:45 AST")).toBeNull();
+});
+
+it("says that the times are the usual ones when the saved ones cannot be read", async () => {
+  mocks.on = new Set(["met-shift-page"]);
+  mocks.settings = { message: "Could not read them.", ok: false };
+  render(await NextIssuesPanel());
+  expect(
+    screen.getByText("Could not read them. These are the usual times.")
+  ).toBeTruthy();
 });
 
 describe("MetarPanel", () => {

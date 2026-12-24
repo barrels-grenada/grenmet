@@ -100,6 +100,10 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   roster, so this gives them states only, never a draft's text or a name. Those sources meet in
   the kernel hook `src/shift_records.py`; they are the Met Service's, so only its organisation
   (`NOTIFICATIONS_GMS_ORGANISATION_ID`) gets them. Null is "could not be read", never "nothing".
+- **What a shift owes** (`settings.shift_duties`, #4977): the forecasts of each shift, saved by an
+  owner or admin on `/handover/duties`, with a change history. Null means the usual ones, which
+  only the page knows (`lib/shift/duties.ts`). Each forecast once a day and outlooks six hours
+  apart, because the page finds what was issued by day and hour. Overdue notices do not read it.
 - **Release switch** `MET_SHIFT_PAGE` (`src/feature_flags/releases.py`): while it is off, the
   routes of the handover, `shift-records` and `sent-reports` are 404 and `look_for_reports`
   asks nothing. Not behind it: `…/removals` and the daily `remove_handover_names`, because what

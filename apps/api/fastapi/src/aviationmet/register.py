@@ -201,7 +201,7 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "aviationmet.settings.manage",
-            "Aviation met: change the second-person rule and when routine TAFs go out",
+            "Aviation met: change the second-person rule, when routine TAFs go out and what each shift owes",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),

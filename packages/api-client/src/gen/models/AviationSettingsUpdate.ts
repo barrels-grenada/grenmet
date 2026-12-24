@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { ShiftDuty } from "./ShiftDuty.js";
 import type { TafIssueTime } from "./TafIssueTime.js";
 
 /**
@@ -11,4 +12,8 @@ import type { TafIssueTime } from "./TafIssueTime.js";
 export type AviationSettingsUpdate = {
   require_second_person?: boolean | null;
   taf_issue_time?: TafIssueTime | null;
+  /**
+   * @description Null goes back to the usual ones.
+   */
+  shift_duties?: ShiftDuty[] | null;
 };

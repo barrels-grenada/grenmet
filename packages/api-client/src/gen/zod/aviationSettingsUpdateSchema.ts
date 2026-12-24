@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { shiftDutySchema } from "./shiftDutySchema.js";
 import { tafIssueTimeSchema } from "./tafIssueTimeSchema.js";
 
 /**
@@ -16,4 +17,11 @@ export const aviationSettingsUpdateSchema = z.object({
    */
   require_second_person: z.union([z.boolean(), z.null().nullable()]).optional(),
   taf_issue_time: z.union([tafIssueTimeSchema, z.null().nullable()]).optional(),
+  /**
+   * Shift Duties
+   * Null goes back to the usual ones.
+   */
+  shift_duties: z
+    .union([z.array(shiftDutySchema).max(20), z.null().nullable()])
+    .optional(),
 });

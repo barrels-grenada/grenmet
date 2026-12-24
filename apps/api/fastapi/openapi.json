@@ -135193,7 +135193,7 @@
           "aviationmet"
         ],
         "summary": "Aviation met settings",
-        "description": "`require_second_person` is off by default: a forecaster may check and issue their own work, and the record still names who did each step. `taf_issue_time` says when a routine TAF goes out: two hours before its validity, one hour, or `undecided`, when both are accepted.",
+        "description": "`require_second_person` is off by default: a forecaster may check and issue their own work, and the record still names who did each step. `taf_issue_time` says when a routine TAF goes out: two hours before its validity, one hour, or `undecided`, when both are accepted. `shift_duties` are the forecasts each Met Office shift owes; null means the usual ones.",
         "operationId": "aviationmetGetSettings",
         "security": [
           {
@@ -135288,7 +135288,7 @@
           "aviationmet"
         ],
         "summary": "Change aviation met settings",
-        "description": "Turn the second-person rule on (the drafter never checks and the checker never issues, for warnings and TAFs) or off, or set when routine TAFs go out. What is left out stays as it is. Needs `aviationmet.settings.manage`; the change is in the organisation history.",
+        "description": "Turn the second-person rule on (the drafter never checks and the checker never issues, for warnings and TAFs) or off, or set when routine TAFs go out or which forecasts each shift owes. What is left out stays as it is. Needs `aviationmet.settings.manage`; the change is in the organisation history.",
         "operationId": "aviationmetUpdateSettings",
         "security": [
           {
@@ -150581,6 +150581,21 @@
             "$ref": "#/components/schemas/TafIssueTime",
             "description": "When routine TAFs go out before their validity. While `undecided`, they are accepted from two hours before and are not late until one hour before."
           },
+          "shift_duties": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShiftDuty"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift Duties",
+            "description": "The forecasts each Met Office shift owes. Null until they are changed: the usual ones count."
+          },
           "updated_by": {
             "anyOf": [
               {
@@ -150612,6 +150627,7 @@
         "required": [
           "require_second_person",
           "taf_issue_time",
+          "shift_duties",
           "updated_by",
           "updated_at"
         ],
@@ -150640,6 +150656,22 @@
                 "type": "null"
               }
             ]
+          },
+          "shift_duties": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShiftDuty"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift Duties",
+            "description": "Null goes back to the usual ones."
           }
         },
         "type": "object",
@@ -221664,6 +221696,63 @@
         ],
         "title": "ShiftCategory"
       },
+      "ShiftDuty": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ShiftDutyPropertiesKindEnum"
+          },
+          "shift": {
+            "$ref": "#/components/schemas/ShiftDutyPropertiesShiftEnum"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Time",
+            "description": "When it is due, `HH:MM`."
+          },
+          "grace_minutes": {
+            "type": "integer",
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Grace Minutes",
+            "description": "Minutes after it before it is late.",
+            "default": 15
+          },
+          "season_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season From",
+            "description": "First day of the year it is owed, `MM-DD`; null for all year."
+          },
+          "season_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "shift",
+          "time"
+        ],
+        "title": "ShiftDuty",
+        "description": "A forecast that a Met Office shift owes every day. Times are Grenada time."
+      },
       "ShiftHour": {
         "properties": {
           "hour": {
@@ -221969,6 +222058,20 @@
           "taf_issue_time": {
             "$ref": "#/components/schemas/TafIssueTime"
           },
+          "shift_duties": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShiftDuty"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift Duties"
+          },
           "warnings": {
             "items": {
               "$ref": "#/components/schemas/ShiftWarning"
@@ -221987,6 +222090,7 @@
           "shifts",
           "tafs",
           "taf_issue_time",
+          "shift_duties",
           "warnings"
         ],
         "title": "ShiftRecords",
@@ -247922,6 +248026,24 @@
           "till_open",
           "refund_without_till",
           "online_ledger_mismatch"
+        ]
+      },
+      "ShiftDutyPropertiesKindEnum": {
+        "type": "string",
+        "enum": [
+          "morning",
+          "midday",
+          "evening",
+          "marine-forecast",
+          "outlook"
+        ]
+      },
+      "ShiftDutyPropertiesShiftEnum": {
+        "type": "string",
+        "enum": [
+          "morning",
+          "evening",
+          "night"
         ]
       },
       "StaffMePublicPropertiesCmsAccessEnum": {

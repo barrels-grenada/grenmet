@@ -1,11 +1,13 @@
-import type { TafIssueTime } from "@barrelsgd/api-client";
+import type { ShiftDuty, TafIssueTime } from "@barrelsgd/api-client";
 import type { ProductKind } from "@barrelsgd/gms/products";
 
 /**
- * What each Met Office shift owes, as settings: change a duty here and nowhere
- * else. The rules that read it are in `shift-status.ts`. The hours of a shift
- * are not here: they come from the roster's shift list (HR Setup), and
- * `FALLBACK_HOURS` counts only while that list cannot be read.
+ * What each Met Office shift owes. The forecasts here are the usual ones: they
+ * count until an administrator changes them on `/handover/duties` (the setting
+ * `shift_duties` of the API). Observations and TAFs follow the clock. The rules
+ * that read it are in `shift-status.ts`. The hours of a shift are not here: they
+ * come from the roster's shift list (HR Setup), and `FALLBACK_HOURS` counts only
+ * while that list cannot be read.
  *
  * Every duty names its shift instead of following from the shift hours,
  * because some fall exactly on a change of shift: the 14:00 observation is the
@@ -99,7 +101,7 @@ const observations = (
     type: "observation",
   }));
 
-const OTHER_DUTIES: readonly Duty[] = [
+const USUAL_FORECASTS: readonly ProductDuty[] = [
   { kind: "morning", shift: "morning", time: "07:00", type: "product" },
   {
     kind: "outlook",
@@ -109,7 +111,6 @@ const OTHER_DUTIES: readonly Duty[] = [
     type: "product",
   },
   { kind: "midday", shift: "morning", time: "12:00", type: "product" },
-  ...observations("morning", [7, 8, 9, 10, 11, 12, 13, 14]),
 
   {
     graceMinutes: 30,
@@ -127,7 +128,6 @@ const OTHER_DUTIES: readonly Duty[] = [
     time: "20:00",
     type: "product",
   },
-  ...observations("evening", [15, 16, 17, 18, 19, 20, 21, 22]),
 
   {
     kind: "outlook",
@@ -137,8 +137,40 @@ const OTHER_DUTIES: readonly Duty[] = [
     type: "product",
   },
   { kind: "marine-forecast", shift: "night", time: "05:00", type: "product" },
+];
+
+const OBSERVATIONS = [
+  ...observations("morning", [7, 8, 9, 10, 11, 12, 13, 14]),
+  ...observations("evening", [15, 16, 17, 18, 19, 20, 21, 22]),
   ...observations("night", [23, 0, 1, 2, 3, 4, 5, 6]),
 ];
+
+/** The usual forecasts as the API writes them, to start a change from. */
+export const USUAL_SETTING: readonly ShiftDuty[] = USUAL_FORECASTS.map(
+  (duty) => ({
+    grace_minutes: duty.graceMinutes ?? DEFAULT_GRACE_MINUTES,
+    kind: duty.kind as ShiftDuty["kind"],
+    season_from: duty.season?.from ?? null,
+    season_to: duty.season?.to ?? null,
+    shift: duty.shift,
+    time: duty.time,
+  })
+);
+
+/** The forecasts an office saved, as duties. */
+export function forecastsOf(saved: readonly ShiftDuty[]): ProductDuty[] {
+  return saved.map((duty) => ({
+    graceMinutes: duty.grace_minutes,
+    kind: duty.kind,
+    season:
+      duty.season_from && duty.season_to
+        ? { from: duty.season_from, to: duty.season_to }
+        : undefined,
+    shift: duty.shift,
+    time: duty.time,
+    type: "product",
+  }));
+}
 
 /** The shift that sends each TAF, for the two times an office can choose. */
 const TWO_HOURS_BEFORE = [
@@ -171,8 +203,16 @@ const TAF_DUTIES: Record<TafIssueTime, readonly TafDuty[]> = {
   undecided: tafs(TWO_HOURS_BEFORE, 2, 1),
 };
 
-export function dutiesFor(issueTime: TafIssueTime): readonly Duty[] {
-  return [...OTHER_DUTIES, ...TAF_DUTIES[issueTime]];
+/** Every duty of a day. `saved` are the forecasts of the office; null: the usual ones. */
+export function dutiesFor(
+  issueTime: TafIssueTime,
+  saved: readonly ShiftDuty[] | null = null
+): readonly Duty[] {
+  return [
+    ...(saved ? forecastsOf(saved) : USUAL_FORECASTS),
+    ...OBSERVATIONS,
+    ...TAF_DUTIES[issueTime],
+  ];
 }
 
 /** Who a shift calls when an instrument fails. A role, never a name. */

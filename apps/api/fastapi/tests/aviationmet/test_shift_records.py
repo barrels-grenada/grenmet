@@ -126,6 +126,7 @@ async def test_the_shift_role_alone_fills_in_every_line(
     assert [warning["text"] for warning in found["warnings"]] == ["TGPY AD WRNG 1"]
     assert [taf["status"] for taf in found["tafs"]] == ["issued"]
     assert found["taf_issue_time"] == "undecided"
+    assert found["shift_duties"] is None
     # States only: no draft text, and nobody's account.
     assert "SECRET" not in answer.text
     assert str(world.forecaster.id) not in answer.text

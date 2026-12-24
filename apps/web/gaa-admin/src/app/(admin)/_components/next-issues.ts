@@ -1,7 +1,9 @@
-import type { TafIssueTime } from "@barrelsgd/api-client";
+import type { ShiftDuty, TafIssueTime } from "@barrelsgd/api-client";
 import type { ProductKind } from "@barrelsgd/gms/products";
 import { ISSUE_TIMES, productTitle } from "@barrelsgd/gms/products";
 import { START_HOURS } from "@/lib/aviationmet/taf";
+import { forecastsOf } from "@/lib/shift/duties";
+import { inSeason } from "@/lib/shift/shift-status";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -118,19 +120,30 @@ function metarDeadline(now: Date): Deadline {
   };
 }
 
-function productDeadlines(now: Date): Deadline[] {
+function productDeadlines(
+  now: Date,
+  duties: readonly ShiftDuty[] | null
+): Deadline[] {
   const out: Deadline[] = [];
+  const saved = duties && forecastsOf(duties);
   // Start a day back: a product issued at 20:00 AST or later falls on the
   // next UTC day, so between 00Z and its issue time it belongs to "yesterday".
   for (const dayOffset of [-1, 0, 1, 2]) {
     for (const kind of DESK_PRODUCTS) {
-      for (const time of ISSUE_TIMES[kind] ?? []) {
+      const owed = saved
+        ? saved.filter((duty) => duty.kind === kind)
+        : (ISSUE_TIMES[kind] ?? []).map((time) => ({
+            season: undefined,
+            time,
+          }));
+      for (const { season, time } of owed) {
         const [hour = 0, minute = 0] = time.split(":").map(Number);
         const at = new Date(
           utcMidnight(now, dayOffset) +
             (hour + AST_OFFSET_HOURS) * HOUR +
             minute * MINUTE
         );
+        if (!inSeason(season, at)) continue;
         out.push({
           at,
           clock: astClock(at),
@@ -148,19 +161,21 @@ function productDeadlines(now: Date): Deadline[] {
 /**
  * The next `count` things the desk has to issue, soonest first: routine TAFs
  * (the same 00/06/12/18Z windows the TAF desk enforces), the hourly METAR and
- * the daily products at the product desk's own issue times. Anything within
+ * the daily products at the times the office saved, or else at the product
+ * desk's own issue times. Anything within
  * the hour is marked due. These are the desk's schedules, not issue records:
  * the page does not claim a draft was started or a product sent.
  */
 export function upcomingDeadlines(
   now: Date,
   count = 5,
-  tafIssueTime: TafIssueTime = "two_hours"
+  tafIssueTime: TafIssueTime = "two_hours",
+  shiftDuties: readonly ShiftDuty[] | null = null
 ): Deadline[] {
   return [
     ...tafDeadlines(now, tafIssueTime),
     metarDeadline(now),
-    ...productDeadlines(now),
+    ...productDeadlines(now, shiftDuties),
   ]
     .filter((deadline) => deadline.at.getTime() >= now.getTime())
     .sort((a, b) => a.at.getTime() - b.at.getTime())

@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { shiftDutySchema } from "./shiftDutySchema.js";
 import { tafIssueTimeSchema } from "./tafIssueTimeSchema.js";
 
 /**
@@ -21,6 +22,11 @@ export const aviationSettingsPublicSchema = z.object({
    * When routine TAFs go out before their validity. While `undecided`, they are accepted from two hours before and are not late until one hour before.
    */
   taf_issue_time: tafIssueTimeSchema,
+  /**
+   * Shift Duties
+   * The forecasts each Met Office shift owes. Null until they are changed: the usual ones count.
+   */
+  shift_duties: z.union([z.array(shiftDutySchema), z.null().nullable()]),
   /**
    * Updated By
    * Who last changed the setting.

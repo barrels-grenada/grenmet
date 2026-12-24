@@ -1,5 +1,6 @@
 import type {
   MissingHour,
+  ShiftDuty,
   ShiftReportsPage,
   TafIssueTime,
   TafPublic,
@@ -70,6 +71,8 @@ export interface ShiftRecords {
   products: Reading<ProductRecord[]>;
   /** Which METARs, SPECIs and TAFs left the office. */
   reports: Reading<ShiftReportsPage>;
+  /** The forecasts the shifts owe, as saved; null: the usual ones. */
+  shiftDuties?: readonly ShiftDuty[] | null;
   /** When the office sends its routine TAFs. */
   tafIssueTime: TafIssueTime;
   tafs: Reading<TafRecord[]>;
@@ -173,10 +176,31 @@ export function shiftsAround(
   };
 }
 
-function inSeason(duty: Duty, at: Date): boolean {
-  if (duty.type !== "product" || !duty.season) return true;
+/** Whether something with this season, none being all year, is owed that day. */
+export function inSeason(season: ProductDuty["season"], at: Date): boolean {
+  if (!season) return true;
   const day = grenadaDay(at).slice(5);
-  return duty.season.from <= day && day <= duty.season.to;
+  const { from, to } = season;
+  // A season can run over the new year.
+  return from <= to ? from <= day && day <= to : from <= day || day <= to;
+}
+
+/** Whether a clock time falls in a shift, its last minute included. */
+export function inShift(clock: string, { end, start }: ShiftHours): boolean {
+  return start < end
+    ? start <= clock && clock <= end
+    : start <= clock || clock <= end;
+}
+
+/**
+ * When a duty falls in its shift. A time outside it, after the roster moved the
+ * shift, counts on the side it is nearest to, so that it is not lost a day later.
+ */
+function dueIn(shift: ShiftWindow, clock: string): Date {
+  const after = firstAfter(shift.start, clock);
+  const before = new Date(after.getTime() - DAY);
+  const late = after.getTime() - shift.end.getTime();
+  return late > shift.start.getTime() - before.getTime() ? before : after;
 }
 
 /** The duties of one shift with the moment each is due, soonest first. */
@@ -186,8 +210,10 @@ export function dutiesOf(
 ): { at: Date; duty: Duty }[] {
   return duties
     .filter((duty) => duty.shift === shift.key)
-    .map((duty) => ({ at: firstAfter(shift.start, duty.time), duty }))
-    .filter(({ at, duty }) => inSeason(duty, at))
+    .map((duty) => ({ at: dueIn(shift, duty.time), duty }))
+    .filter(({ at, duty }) =>
+      inSeason(duty.type === "product" ? duty.season : undefined, at)
+    )
     .sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
@@ -343,7 +369,7 @@ export function shiftStatus(
   records: ShiftRecords,
   now: Date,
   {
-    duties = dutiesFor(records.tafIssueTime),
+    duties = dutiesFor(records.tafIssueTime, records.shiftDuties),
     tafsIssuedHere = TAFS_ARE_ISSUED_HERE,
   }: { duties?: readonly Duty[]; tafsIssuedHere?: boolean } = {}
 ): DutyStatus[] {

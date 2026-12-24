@@ -447,6 +447,11 @@ class AviationSettings(Base):
     taf_issue_time: Mapped[str] = mapped_column(
         String(20), default="undecided", server_default="undecided"
     )
+    #: The forecasts each shift owes (``schemas.ShiftDuty``). Null: the usual ones,
+    #: which the page knows (``lib/shift/duties.ts``).
+    shift_duties: Mapped[list[dict[str, Any]] | None] = mapped_column(
+        JSONB(none_as_null=True)
+    )
     updated_by: Mapped[uuid.UUID | None]
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 

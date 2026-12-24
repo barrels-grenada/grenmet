@@ -2,10 +2,10 @@
 
 import re
 import uuid
-from datetime import UTC, datetime, timedelta
-from typing import Self
+from datetime import UTC, date, datetime, timedelta
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import AfterValidator, Field, field_validator, model_validator
 
 from src.models import BaseModel, UtcDateTime
 
@@ -210,6 +210,61 @@ class AviationAccess(BaseModel):
     permission_keys: list[str] = Field(description="Effective aviationmet.* keys.")
 
 
+_CLOCK = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
+_YEAR_DAY = r"^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+#: Outlooks closer than this could not be told apart by their time of issue.
+_OUTLOOKS_APART = 6 * 60
+
+
+class ShiftDuty(BaseModel):
+    """A forecast that a Met Office shift owes every day. Times are Grenada time."""
+
+    kind: Literal["morning", "midday", "evening", "marine-forecast", "outlook"]
+    shift: Literal["morning", "evening", "night"]
+    time: str = Field(pattern=_CLOCK, description="When it is due, `HH:MM`.")
+    grace_minutes: int = Field(
+        default=15, ge=0, le=180, description="Minutes after it before it is late."
+    )
+    season_from: str | None = Field(
+        default=None,
+        pattern=_YEAR_DAY,
+        description="First day of the year it is owed, `MM-DD`; null for all year.",
+    )
+    season_to: str | None = Field(default=None, pattern=_YEAR_DAY)
+
+    @model_validator(mode="after")
+    def _whole_season(self) -> Self:
+        if (self.season_from is None) != (self.season_to is None):
+            raise ValueError("A season needs a first and a last day")
+        for day in filter(None, (self.season_from, self.season_to)):
+            # 2000 is a leap year: 29 February is a day, 31 April is not.
+            date.fromisoformat(f"2000-{day}")
+        return self
+
+
+def _tell_apart(duties: list[ShiftDuty]) -> list[ShiftDuty]:
+    """The page finds what was issued by its kind and day, an outlook by its hour."""
+    others = [duty.kind for duty in duties if duty.kind != "outlook"]
+    if len(set(others)) < len(others):
+        raise ValueError("Each forecast is owed once a day; only outlooks repeat")
+    outlooks = sorted(
+        int(duty.time[:2]) * 60 + int(duty.time[3:])
+        for duty in duties
+        if duty.kind == "outlook"
+    )
+    after = [*outlooks[1:], *(at + 24 * 60 for at in outlooks[:1])]
+    if any(
+        later - at < _OUTLOOKS_APART for at, later in zip(outlooks, after, strict=True)
+    ):
+        raise ValueError("Outlooks are at least six hours apart")
+    return duties
+
+
+ShiftDuties = Annotated[
+    list[ShiftDuty], Field(max_length=20), AfterValidator(_tell_apart)
+]
+
+
 class AviationSettingsPublic(BaseModel):
     """The organisation's aviation met settings."""
 
@@ -225,6 +280,12 @@ class AviationSettingsPublic(BaseModel):
             "are accepted from two hours before and are not late until one hour before."
         )
     )
+    shift_duties: list[ShiftDuty] | None = Field(
+        description=(
+            "The forecasts each Met Office shift owes. Null until they are changed: "
+            "the usual ones count."
+        )
+    )
     updated_by: uuid.UUID | None = Field(description="Who last changed the setting.")
     updated_at: UtcDateTime | None = Field(description="When it was last changed.")
 
@@ -234,9 +295,16 @@ class AviationSettingsUpdate(BaseModel):
 
     require_second_person: bool | None = None
     taf_issue_time: TafIssueTime | None = None
+    shift_duties: ShiftDuties | None = Field(
+        default=None, description="Null goes back to the usual ones."
+    )
 
     @model_validator(mode="after")
     def _changes_something(self) -> Self:
-        if self.require_second_person is None and self.taf_issue_time is None:
+        if (
+            self.require_second_person is None
+            and self.taf_issue_time is None
+            and "shift_duties" not in self.model_fields_set
+        ):
             raise ValueError("Say which setting to change")
         return self

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@barrelsgd/api-client", () => ({
+  aviationmetGetMyAccess: vi.fn(),
   aviationmetGetSettings: mocks.settings,
   aviationmetGetShiftRecords: mocks.summary,
   aviationmetListSentReports: mocks.sent,
@@ -43,7 +44,6 @@ import {
   loadShiftCatalogue,
   loadShiftMetar,
   loadShiftRecords,
-  loadTafIssueTime,
 } from "./shift-loaders";
 
 const DAYS = { grenada: ["2026-12-24", "2026-12-25"], utc: ["2026-12-25"] };
@@ -60,7 +60,7 @@ const product = {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.summary.mockResolvedValue({ error: {}, response: { status: 403 } });
-  mocks.settings.mockResolvedValue({ error: {}, response: { status: 403 } });
+  mocks.settings.mockResolvedValue(ok({}));
   mocks.products.mockResolvedValue(ok({ products: [] }));
   mocks.hours.mockResolvedValue({ data: { hours: [] }, ok: true });
   mocks.mine.mockResolvedValue(
@@ -204,13 +204,39 @@ it("reads the records themselves for a source or a day it leaves out", async () 
   expect(mocks.hours).toHaveBeenCalledWith("2026-12-20");
 });
 
-it("counts the issue time of TAFs as not decided when nobody can read it", async () => {
-  mocks.settings.mockResolvedValue({ error: {}, response: { status: 403 } });
-  expect(await loadTafIssueTime()).toBe("undecided");
-  mocks.settings.mockResolvedValue(ok({ taf_issue_time: "one_hour" }));
-  expect(await loadTafIssueTime()).toBe("one_hour");
-  mocks.summary.mockResolvedValue(ok({}));
-  expect(await loadTafIssueTime()).toBe("undecided");
-  mocks.summary.mockResolvedValue(ok({ taf_issue_time: "two_hours" }));
-  expect(await loadTafIssueTime()).toBe("two_hours");
+it("judges no forecast by the usual ones while the settings cannot be read", async () => {
+  mocks.settings.mockResolvedValue({ error: {}, response: { status: 500 } });
+  expect(await loadShiftRecords(DAYS)).toMatchObject({
+    products: {
+      message: "We could not read the settings of the Met Office.",
+      ok: false,
+    },
+    shiftDuties: null,
+    tafIssueTime: "undecided",
+    tafs: { ok: true },
+  });
+});
+
+it("reads the settings of the office, also from an API of before them", async () => {
+  const saved = async () => {
+    const { shiftDuties, tafIssueTime } = await loadShiftRecords(DAYS);
+    return { shiftDuties, tafIssueTime };
+  };
+  mocks.settings.mockResolvedValue(
+    ok({ shift_duties: [], taf_issue_time: "one_hour" })
+  );
+  expect(await saved()).toEqual({ shiftDuties: [], tafIssueTime: "one_hour" });
+  const duty = { kind: "morning", shift: "morning", time: "08:00" };
+  mocks.summary.mockResolvedValue(
+    ok({ ...SUMMARY, shift_duties: [duty], taf_issue_time: "two_hours" })
+  );
+  expect(await saved()).toEqual({
+    shiftDuties: [duty],
+    tafIssueTime: "two_hours",
+  });
+  mocks.summary.mockResolvedValue(ok(SUMMARY));
+  expect(await saved()).toEqual({
+    shiftDuties: null,
+    tafIssueTime: "undecided",
+  });
 });

@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { shiftDutySchema } from "./shiftDutySchema.js";
 import { shiftHourSchema } from "./shiftHourSchema.js";
 import { shiftMetarReadingSchema } from "./shiftMetarReadingSchema.js";
 import { shiftProductSchema } from "./shiftProductSchema.js";
@@ -50,6 +51,10 @@ export const shiftRecordsSchema = z.object({
    * ``UNDECIDED`` is the default: nothing was chosen, so both times are accepted.
    */
   taf_issue_time: tafIssueTimeSchema,
+  /**
+   * Shift Duties
+   */
+  shift_duties: z.union([z.array(shiftDutySchema), z.null().nullable()]),
   /**
    * Warnings
    */

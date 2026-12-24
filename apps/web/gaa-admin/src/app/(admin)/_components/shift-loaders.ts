@@ -2,10 +2,13 @@ import "server-only";
 
 import type {
   HandoverPage,
+  ShiftDuty,
+  ShiftRecords as ShiftSummary,
   TafIssueTime,
   WarningPublic,
 } from "@barrelsgd/api-client";
 import {
+  aviationmetGetMyAccess,
   aviationmetGetSettings,
   aviationmetGetShiftRecords,
   aviationmetListHandovers,
@@ -17,6 +20,7 @@ import {
   wxproductsLoadProducts,
 } from "@barrelsgd/api-client";
 import { cache } from "react";
+import { SETTINGS_KEY } from "@/lib/aviationmet/taf";
 import { loadMissingHours } from "@/lib/missing-hours/missing-hours";
 import { reportError } from "@/lib/report-error";
 import { HANDOVERS_ON_A_PAGE } from "@/lib/shift/handover";
@@ -192,25 +196,49 @@ const loadSummary = cache(async () => {
   return summary.ok ? summary.data : null;
 });
 
-/**
- * When the office sends its routine TAFs. Unread it counts as not decided, which
- * calls nobody late too soon.
- */
-export async function loadTafIssueTime(): Promise<TafIssueTime> {
+export interface ShiftSettings {
+  /** The forecasts the shifts owe; null: the usual ones. */
+  shiftDuties: ShiftDuty[] | null;
+  tafIssueTime: TafIssueTime;
+}
+
+/** An API of before a setting does not send it. */
+const settingsOf = (
+  found: Partial<Pick<ShiftSummary, "shift_duties" | "taf_issue_time">>
+): ShiftSettings => ({
+  shiftDuties: found.shift_duties ?? null,
+  tafIssueTime: found.taf_issue_time ?? "undecided",
+});
+
+/** The settings of the office, for shift staff and for who may read the warnings. */
+export async function readShiftSettings(): Promise<Reading<ShiftSettings>> {
   const summary = await loadSummary();
-  // An API of before the setting does not send it.
-  if (summary) return summary.taf_issue_time ?? "undecided";
-  const settings = await readMet(
-    "when TAFs go out",
+  if (summary) return ok(settingsOf(summary));
+  return await readMet(
+    "the settings of the Met Office",
     async (organisationId) =>
       aviationmetGetSettings({
         client: await signedInClient(),
         headers: { "X-Barrels-Organisation": organisationId },
         throwOnError: false,
       }),
-    (found) => found.taf_issue_time ?? "undecided"
+    settingsOf
   );
-  return settings.ok ? settings.data : "undecided";
+}
+
+/** Whether the person may change the settings of the office. */
+export async function mayChangeSettings(): Promise<boolean> {
+  const access = await readMet(
+    "what you may do",
+    async (organisationId) =>
+      aviationmetGetMyAccess({
+        client: await signedInClient(),
+        headers: { "X-Barrels-Organisation": organisationId },
+        throwOnError: false,
+      }),
+    (found) => found.permission_keys.includes(SETTINGS_KEY)
+  );
+  return access.ok && access.data;
 }
 
 /** The active shifts of the roster's list. */
@@ -298,26 +326,33 @@ export async function loadShiftRecords(days: {
   // A day outside the answer would read as "nothing done".
   const found =
     summary && covers(days.grenada) && covers(days.utc) ? summary : null;
-  const [products, tafs, observations, reports, tafIssueTime] =
-    await Promise.all([
-      found?.products
-        ? ok(
-            found.products.map((product) => ({
-              issuedAt: product.issued_at,
-              kind: product.kind as ProductRecord["kind"],
-              publishedRevision: product.published_revision,
-              revision: product.revision,
-            }))
-          )
-        : Promise.all(days.grenada.map(loadProducts)).then(together),
-      found
-        ? ok(found.tafs.filter((taf) => taf.aerodrome === AERODROME))
-        : loadTafs(),
-      found?.hours
-        ? ok(found.hours)
-        : Promise.all(days.utc.map(loadObservations)).then(together),
-      loadSentReports(),
-      loadTafIssueTime(),
-    ]);
-  return { observations, products, reports, tafIssueTime, tafs };
+  const [products, tafs, observations, reports, settings] = await Promise.all([
+    found?.products
+      ? ok(
+          found.products.map((product) => ({
+            issuedAt: product.issued_at,
+            kind: product.kind as ProductRecord["kind"],
+            publishedRevision: product.published_revision,
+            revision: product.revision,
+          }))
+        )
+      : Promise.all(days.grenada.map(loadProducts)).then(together),
+    found
+      ? ok(found.tafs.filter((taf) => taf.aerodrome === AERODROME))
+      : loadTafs(),
+    found?.hours
+      ? ok(found.hours)
+      : Promise.all(days.utc.map(loadObservations)).then(together),
+    loadSentReports(),
+    readShiftSettings(),
+  ]);
+  return {
+    observations,
+    // The usual forecasts may not be the ones owed, so none is judged by them. The
+    // TAF time counts as not chosen, which calls nobody late too soon.
+    products: settings.ok ? products : settings,
+    reports,
+    tafs,
+    ...(settings.ok ? settings.data : settingsOf({})),
+  };
 }

@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { ShiftDuty } from "./ShiftDuty.js";
 import type { ShiftHour } from "./ShiftHour.js";
 import type { ShiftMetarReading } from "./ShiftMetarReading.js";
 import type { ShiftProduct } from "./ShiftProduct.js";
@@ -35,5 +36,6 @@ export type ShiftRecords = {
    * ``UNDECIDED`` is the default: nothing was chosen, so both times are accepted.
    */
   taf_issue_time: TafIssueTime;
+  shift_duties: ShiftDuty[] | null;
   warnings: ShiftWarning[];
 };

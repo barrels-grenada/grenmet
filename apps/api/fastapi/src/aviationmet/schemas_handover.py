@@ -10,6 +10,7 @@ from pydantic import Field, StringConstraints, field_validator, model_validator
 from src.models import BaseModel, TextInput, UtcDateTime
 
 from .models import TafMessageType, TafStatus
+from .schemas import ShiftDuty
 from .taf_schedule import TafIssueTime
 
 Text = StringConstraints(strip_whitespace=True, min_length=1)
@@ -283,4 +284,6 @@ class ShiftRecords(BaseModel):
     tafs: list[ShiftTaf]
     #: When routine TAFs go out, so that nobody is called late too soon.
     taf_issue_time: TafIssueTime
+    #: The forecasts each shift owes; null: the usual ones.
+    shift_duties: list[ShiftDuty] | None
     warnings: list[ShiftWarning]

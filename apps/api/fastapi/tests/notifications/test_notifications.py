@@ -287,7 +287,7 @@ async def test_owner_gets_their_page_and_officers_the_officer_link(
     assert theirs.link_path == "/hr/documents"
 
 
-async def test_training_expiry_links_the_employee_to_the_portal_and_hr_to_the_hr_app(
+async def test_training_expiry_links_the_employee_to_their_page_and_hr_to_the_list(
     db_async: AsyncSession,
 ) -> None:
     dept = await make_department(db_async, "dept_ntf_train_links")
@@ -317,7 +317,7 @@ async def test_training_expiry_links_the_employee_to_the_portal_and_hr_to_the_hr
     await hr_notifications.sweep_training_expiry(db_async)
     await db_async.commit()
     [mine] = await _inbox(db_async, employee)
-    assert mine.link_path == "/hr/training"  # the HR page is the officers' list
+    assert mine.link_path == "https://hr.test.example/gaa/me/training"
     officer_links = {
         n.link_path for n in await _inbox(db_async, officer) if "First aid" in n.title
     }

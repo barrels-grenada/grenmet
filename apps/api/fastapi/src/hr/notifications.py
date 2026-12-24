@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, select
+from sqlalchemy import DateTime, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -33,9 +33,12 @@ from .exchange.models import ShiftSwapRequest
 from .leave.models import LeaveRequest
 from .models import Department, EmploymentRecord, live_employment_clause
 from .parking.models import ParkingPermit
+from .read_sign.audience import in_audience, is_current
+from .read_sign.models import ReadSignDocument, ReadSignReceipt, ReadSignVersion
 from .roster.models import RosterPeriod
 from .timesheet.models import Timesheet
-from .training.models import TrainingRecord
+from .training import validity
+from .training.models import TrainingRecord, TrainingRequirement
 from .workflow.models import (
     ApprovalActionLog,
     WorkflowAction,
@@ -107,7 +110,11 @@ def _usable_hr_app_url() -> str | None:
 
 
 async def hr_link(
-    session: AsyncSession, organisation_id: str | None, portal_path: str
+    session: AsyncSession,
+    organisation_id: str | None,
+    portal_path: str,
+    *,
+    page: str | None = None,
 ) -> str:
     """Link for a notification: the HR app page when it has one, else the portal path.
 
@@ -116,9 +123,10 @@ async def hr_link(
     list otherwise join a path to the portal address. The portal path is kept
     while the ``hr-app-notification-links`` flag is off for the organisation,
     when the URL is unusable (see ``_usable_hr_app_url``), when the organisation
-    has no slug, or when the HR app has no such page.
+    has no slug, or when the HR app has no such page. ``page`` names another HR
+    page than the portal path's own (the person's page instead of the officers').
     """
-    page = HR_APP_PAGES.get(portal_path)
+    page = page or HR_APP_PAGES.get(portal_path)
     base = _usable_hr_app_url()
     if page is None or base is None or organisation_id is None:
         return portal_path
@@ -146,6 +154,10 @@ RETURNED_VARIABLES = (*REQUEST_VARIABLES, "reason")
 
 # A person hears of changes to one roster period at most this often.
 ROSTER_CHANGED_QUIET = timedelta(minutes=30)
+# How long after their first day a newcomer is still told of waiting documents, when the
+# daily job missed days; and how long a corrected start date tells nobody again.
+NEWCOMER_WINDOW = timedelta(days=14)
+NEWCOMER_QUIET = timedelta(days=60)
 
 
 def _day(value: date | datetime | None) -> str:
@@ -299,14 +311,44 @@ def register() -> None:
         EventDef(
             key="training.expiring",
             label="Training certificate expiring",
-            description="A training certificate is close to its expiry date.",
-            audience="The employee and HR (configurable roles)",
+            description="Training that a person holds is close to its end date.",
+            audience="The employee, their supervisor and HR (configurable roles)",
             title="{{ course_name }} expires on {{ expiry_date }}",
             body="{{ employee_name }} — {{ days_left }} days left.",
             variables=("course_name", "employee_name", "expiry_date", "days_left"),
             receivers=HR_RECEIVERS,
             default_roles=("hr-admin",),
-            default_params={"expiry_days_before": [30, 7]},
+            default_params={"expiry_days_before": [60, 30, 7]},
+        ),
+        EventDef(
+            key="read_sign.requested",
+            label="Document to read and sign",
+            description="A document or a new version of one was put out for you to read and confirm.",
+            audience="The staff who must read the document",
+            title="Please read and sign: {{ document_title }}",
+            body="Read it and confirm by {{ due_date }}.",
+            variables=("document_title", "due_date"),
+            receivers=HR_RECEIVERS,
+        ),
+        EventDef(
+            key="read_sign.newcomer",
+            label="Documents to read and sign for a newcomer",
+            description="On your first day, documents already wait for you to read and confirm.",
+            audience="Staff who start and have documents to read",
+            title="You have {{ documents }} to read and sign",
+            body="Open each one, read it, then confirm it under Read and sign.",
+            variables=("documents",),
+            receivers=HR_RECEIVERS,
+        ),
+        EventDef(
+            key="read_sign.reminder",
+            label="Reminder to read and sign",
+            description="You have not yet confirmed a document you must read.",
+            audience="The staff who have not confirmed the document",
+            title="Reminder: please read and sign {{ document_title }}",
+            body="It is waiting for you. Confirm by {{ due_date }}.",
+            variables=("document_title", "due_date"),
+            receivers=HR_RECEIVERS,
         ),
         EventDef(
             key="parking.insurance_expiring",
@@ -326,6 +368,7 @@ def register() -> None:
         sweep_overdue_approvals,
         sweep_document_expiry,
         sweep_training_expiry,
+        sweep_read_sign_newcomers,
         sweep_parking_insurance,
     ):
         events.register_sweep(sweep)
@@ -832,9 +875,11 @@ async def _notify_owner_and_officers(
     organisation_id: str | None,
     event_key: str,
     department_id: str | None = None,
+    also: set[uuid.UUID] | None = None,
     **kwargs: Any,
 ) -> int:
-    """Tell the record's owner and the event's role holders (HR officers), each
+    """Tell the record's owner and the event's role holders (HR officers) with the
+    people in ``also`` (the owner's supervisor, who gets the officers' link), each
     with the link that suits them. The owner's own HR app page is wrong for an
     officer, and an officer's page may be refused to the owner, so the two get
     separate notifications. Equal links need only one."""
@@ -844,7 +889,7 @@ async def _notify_owner_and_officers(
             event_key=event_key,
             organisation_id=organisation_id,
             department_id=department_id,
-            recipients=(owner_id,),
+            recipients={owner_id, *(also or ())},
             link_path=owner_link,
             **kwargs,
         )
@@ -872,7 +917,7 @@ async def _notify_owner_and_officers(
         event_key=event_key,
         organisation_id=organisation_id,
         department_id=department_id,
-        recipients=(),
+        recipients=also or (),
         link_path=officer_link,
         exclude=(owner_id,),
         **kwargs,
@@ -885,6 +930,7 @@ async def sweep_document_expiry(session: AsyncSession) -> int:
         await session.execute(
             select(EmployeeDocument).where(
                 EmployeeDocument.archived_at.is_(None),
+                EmployeeDocument.user_id.is_not(None),
                 EmployeeDocument.expiry_date.is_not(None),
                 EmployeeDocument.expiry_date >= start,
             )
@@ -893,6 +939,7 @@ async def sweep_document_expiry(session: AsyncSession) -> int:
     notified = 0
     for document in documents:
         assert document.expiry_date is not None
+        assert document.user_id is not None
         days_left = (document.expiry_date - start).days
         lead = reminder_lead(
             days_left,
@@ -928,52 +975,235 @@ async def sweep_document_expiry(session: AsyncSession) -> int:
     return notified
 
 
+async def training_reminder_days(
+    session: AsyncSession, organisation_id: str
+) -> list[int]:
+    """The days before its end that this organisation is reminded of training."""
+    leads = await _leads(session, organisation_id, "training.expiring")
+    return sorted(set(leads), reverse=True)
+
+
 async def sweep_training_expiry(session: AsyncSession) -> int:
+    """Remind the person, their supervisor and HR before training ends (#1890).
+
+    Only people employed today are reminded. The end is the one the training matrix
+    shows: the certificate's own date or the organisation's period for that course,
+    whichever comes first, on the record that counts longest. The dedupe key holds
+    the record, its end and the lead, so each reminder goes out once however often
+    the job runs, and after a missed day the current one still goes out.
+    """
     start = today()
-    records = list(
-        (
-            await session.execute(
-                select(TrainingRecord).where(
-                    TrainingRecord.archived_at.is_(None),
-                    TrainingRecord.expires_on.is_not(None),
-                )
-            )
-        ).scalars()
-    )
-    # A renewed course supersedes the old certificate; only remind on the latest.
-    latest: dict[tuple[uuid.UUID, str], TrainingRecord] = {}
-    for record in records:
-        key = (record.user_id, record.course_name.strip().lower())
-        current = latest.get(key)
-        if current is None or record.completed_on > current.completed_on:
-            latest[key] = record
-    notified = 0
-    for record in latest.values():
-        assert record.expires_on is not None
-        days_left = (record.expires_on - start).days
-        lead = reminder_lead(
-            days_left,
-            await _leads(session, record.organisation_id, "training.expiring"),
+    rows = await session.execute(
+        select(TrainingRecord, EmploymentRecord)
+        .join(
+            EmploymentRecord,
+            (EmploymentRecord.user_id == TrainingRecord.user_id)
+            & (EmploymentRecord.organisation_id == TrainingRecord.organisation_id),
         )
+        .where(
+            TrainingRecord.archived_at.is_(None),
+            TrainingRecord.result == "completed",
+            live_employment_clause(start),
+        )
+        .order_by(TrainingRecord.completed_on, TrainingRecord.id)
+    )
+    people: dict[uuid.UUID, EmploymentRecord] = {}
+    courses: dict[tuple[uuid.UUID, str], list[TrainingRecord]] = {}
+    for record, employment in rows:
+        people[record.user_id] = employment
+        key = (record.user_id, validity.text_key(record.course_name))
+        courses.setdefault(key, []).append(record)
+    required: dict[str, list[TrainingRequirement]] = {}
+    for requirement in await session.scalars(
+        select(TrainingRequirement).where(TrainingRequirement.ended_at.is_(None))
+    ):
+        required.setdefault(requirement.organisation_id, []).append(requirement)
+    leads: dict[str, list[int]] = {}
+    notified = 0
+    for (user_id, course), records in courses.items():
+        employment = people[user_id]
+        organisation_id = employment.organisation_id
+        need = validity.needs_for(
+            required.get(organisation_id, []),
+            department_id=employment.department_id,
+            position=employment.position,
+        ).get(course)
+        held = validity.best_record(records, need.valid_months if need else None)
+        if held is None or held.ends_on is None:
+            continue
+        if organisation_id not in leads:
+            leads[organisation_id] = await _leads(
+                session, organisation_id, "training.expiring"
+            )
+        days_left = (held.ends_on - start).days
+        lead = reminder_lead(days_left, leads[organisation_id])
         if lead is None:
             continue
         notified += await _notify_owner_and_officers(
             session,
             event_key="training.expiring",
-            organisation_id=record.organisation_id,
-            owner_id=record.user_id,
+            organisation_id=organisation_id,
+            owner_id=user_id,
+            also=await _supervisors_of(session, {user_id}, organisation_id),
             context={
-                "course_name": record.course_name,
-                "employee_name": await _name(session, record.user_id),
-                "expiry_date": _day(record.expires_on),
+                "course_name": held.record.course_name,
+                "employee_name": await _name(session, user_id),
+                "expiry_date": _day(held.ends_on),
                 "days_left": days_left,
             },
-            owner_link="/hr/training",
-            officer_link=await hr_link(session, record.organisation_id, "/hr/training"),
+            owner_link=await hr_link(
+                session, organisation_id, "/hr/training", page="/me/training"
+            ),
+            officer_link=await hr_link(session, organisation_id, "/hr/training"),
             entity_type="training_record",
-            entity_id=str(record.id),
-            department_id=record.department_id,
-            dedupe_key=f"training.expiring:{record.id}:{record.expires_on}:{lead}",
+            entity_id=str(held.record.id),
+            department_id=employment.department_id,
+            dedupe_key=f"training.expiring:{held.record.id}:{held.ends_on}:{lead}",
+        )
+    return notified
+
+
+# ── Read and sign ─────────────────────────────────────────────────────────────
+
+
+async def read_sign_requested(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    version_id: uuid.UUID,
+    title: str,
+    due_on: date,
+    recipients: set[uuid.UUID],
+) -> int:
+    """Ask the audience to read a new document or version (same transaction)."""
+    return await _read_sign_notify(
+        session,
+        event_key="read_sign.requested",
+        organisation_id=organisation_id,
+        version_id=version_id,
+        title=title,
+        due_on=due_on,
+        recipients=recipients,
+    )
+
+
+async def read_sign_reminder(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    version_id: uuid.UUID,
+    title: str,
+    due_on: date,
+    recipients: set[uuid.UUID],
+    quiet: timedelta,
+) -> int:
+    return await _read_sign_notify(
+        session,
+        event_key="read_sign.reminder",
+        organisation_id=organisation_id,
+        version_id=version_id,
+        title=title,
+        due_on=due_on,
+        recipients=recipients,
+        suppress_within=quiet,
+    )
+
+
+async def _read_sign_notify(
+    session: AsyncSession,
+    *,
+    event_key: str,
+    organisation_id: str,
+    version_id: uuid.UUID,
+    title: str,
+    due_on: date,
+    recipients: set[uuid.UUID],
+    suppress_within: timedelta | None = None,
+) -> int:
+    return await notification_service.notify(
+        session,
+        event_key=event_key,
+        organisation_id=organisation_id,
+        recipients=recipients,
+        context={"document_title": title, "due_date": _day(due_on)},
+        link_path=await hr_link(
+            session, organisation_id, "/hr", page="/me/read-and-sign"
+        ),
+        entity_type="read_sign_version",
+        entity_id=str(version_id),
+        suppress_within=suppress_within,
+        recipients_only=True,
+    )
+
+
+async def sweep_read_sign_newcomers(session: AsyncSession) -> int:
+    """Tell a newcomer once which documents wait for them, on their first day (#1890).
+
+    The first day is the start of employment, or the day HR entered the person when
+    that was later. Only what was already out by then counts: the audience of a later
+    document is told when it is put out. After missed days the message still goes out
+    within ``NEWCOMER_WINDOW``. The dedupe key holds the start date, so somebody who
+    comes back later is told again; a corrected start date alone tells nobody twice.
+    """
+    start = today()
+    first_day = func.greatest(
+        EmploymentRecord.created_at,
+        # Midnight in Grenada as naive UTC, like every stored time.
+        func.timezone(
+            "UTC",
+            func.timezone(GRENADA.key, cast(EmploymentRecord.start_date, DateTime)),
+        ),
+    )
+    confirmed = (
+        select(ReadSignReceipt.id)
+        .where(
+            ReadSignReceipt.version_id == ReadSignVersion.id,
+            ReadSignReceipt.user_id == EmploymentRecord.user_id,
+            ReadSignReceipt.confirmed_at.is_not(None),
+        )
+        .correlate(ReadSignVersion, EmploymentRecord)
+        .exists()
+    )
+    rows = await session.execute(
+        select(EmploymentRecord, func.count(ReadSignVersion.id))
+        .join(
+            ReadSignDocument,
+            ReadSignDocument.organisation_id == EmploymentRecord.organisation_id,
+        )
+        .join(ReadSignVersion, ReadSignVersion.document_id == ReadSignDocument.id)
+        .where(
+            live_employment_clause(start),
+            or_(
+                EmploymentRecord.start_date.is_(None),
+                EmploymentRecord.start_date <= start,
+            ),
+            first_day >= utc_now() - NEWCOMER_WINDOW,
+            ReadSignDocument.withdrawn_at.is_(None),
+            is_current(),
+            ReadSignVersion.published_at < first_day,
+            in_audience(EmploymentRecord.department_id),
+            ~confirmed,
+        )
+        .group_by(EmploymentRecord.id)
+    )
+    notified = 0
+    for employment, waiting in rows.all():
+        notified += await notification_service.notify(
+            session,
+            event_key="read_sign.newcomer",
+            organisation_id=employment.organisation_id,
+            recipients={employment.user_id},
+            context={
+                "documents": "1 document" if waiting == 1 else f"{waiting} documents"
+            },
+            link_path=await hr_link(
+                session, employment.organisation_id, "/hr", page="/me/read-and-sign"
+            ),
+            entity_type="employment_record",
+            entity_id=str(employment.id),
+            dedupe_key=f"read_sign.newcomer:{employment.id}:{employment.start_date}",
+            suppress_within=NEWCOMER_QUIET,
+            recipients_only=True,
         )
     return notified
 

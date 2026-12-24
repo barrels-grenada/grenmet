@@ -2,9 +2,9 @@
 
 **Status:** Active reference  
 **Owner:** GAA (institutional content); maintained by Barrels Grenada  
-**Last updated:** 2026-09-11
+**Last updated:** 2026-12-23
 
-Single-feature scope: record a course name and provider, training end date, result,
+Record a course name and provider, training end date, result,
 optional certificate expiry and notes against an employee. HR adds records;
 employees read their own history. This does not certify operational competency.
 
@@ -35,15 +35,80 @@ this is a maintained register, not an approval request. The new public API contr
 is documented in [contracts](../api/contracts.md#employee-training-history).
 
 A daily notification sweep (`sweep_training_expiry` in `hr/notifications.py`) reminds
-the employee before a certificate expires, at the lead times set for the
-`training.expiring` event (30 and 7 days by default), and only for the latest record
-of each course.
+the employee, their working supervisor and the HR roles before training ends, at the
+lead times set for the `training.expiring` event (60, 30 and 7 days by default). Each
+reminder goes out once per record, end date and lead time, also when the job runs twice
+or missed a day. People who left get none.
 
-No course catalogue, competency assessments, role training profiles, skills matrix
-or storage setup is included. Certificate files remain separately
-managed in Employee Documents. No deployed-database migration has been performed.
+## Required training and the matrix (#1890)
 
-Backend integration tests live in `tests/hr/test_training.py`, covering scope,
+A **requirement** says that a department, or one position in it, needs a course, and
+for how many months it counts (empty: it does not end by itself). It is ended, never
+deleted. Only HR sets required training: of the default roles only `hr-admin` holds
+`hr.training_requirements.set` and `hr.training_requirements.remove`. A manager records
+training and sees what is required. Each key reaches only its holder's own scope.
+
+The **matrix** compares everybody employed today with what they need:
+
+| Status | Meaning |
+| --- | --- |
+| Valid | Completed, more than 60 days left or no end |
+| Ends soon | 60 days or fewer left; the last day itself still counts |
+| Ended | The last day has passed |
+| Missing | No completed record |
+| Not needed | No requirement for this person |
+
+- Only the result "completed" counts. The end is the date on the certificate or the
+  required period after completion, whichever comes first. Of several records the one
+  that counts longest is used, but one without an end gives way to a newer one that
+  ends. When a department rule and a position rule name the same
+  course, the shorter period holds.
+- Courses and positions are matched by name; letter case and extra spaces do not
+  matter. A record under another name does not count, so the form for a record
+  suggests the names of the required courses.
+- HR sees the organisation, a manager the departments in their scope, everybody else
+  only themselves. People who left drop out of the matrix and keep their records.
+- Medical checks are not training and do not belong here.
+
+The matrix does not certify competency and does not stop anybody from being rostered.
+Training sessions (date, place, seats, attendance) are not built yet.
+
+## Read and sign (#1890)
+
+HR puts out a document with a date to confirm by, for everybody or for chosen
+departments. Staff open it, then confirm "I have read and understood it": the name on
+their account, the time and the department they work in then are kept. A new version asks everybody again; earlier
+confirmations stay with the earlier version. HR and managers see who has not confirmed
+within their own scope and can send a reminder (per version one in 20 hours at most).
+The change history names everybody who confirmed, so it is only for somebody who may
+follow up on the whole audience of every version.
+
+- **The proof** (`/read-and-sign/<id>/confirmations`) lists who confirmed each version,
+  also of people who moved or left. A confirmation belongs to the department in which it
+  was given.
+- One rule for whose confirmations somebody sees: the departments where they hold
+  `hr.read_sign.read`. Counts, readers, the proof and the change history all use it. The
+  other keys show the document, without counts.
+- Keys: `hr.read_sign.publish`, `.withdraw`, `.read`, `.remind`. Publishing to everybody
+  needs an organisation-wide assignment.
+- Who must read is worked out from today's employment: a newcomer is asked too, somebody
+  who left drops out.
+- A newcomer gets one message about the documents that wait for them, on the morning of
+  their first day of employment (`sweep_read_sign_newcomers`; event
+  `read_sign.newcomer`). It goes out once, also when the job runs twice; after missed
+  days it still goes out within two weeks. Withdrawn documents, confirmed ones and those
+  put out after that first day do not count: the audience of a new one is told at once.
+- The file is stored as a row of Employee Documents without a person, with the same
+  checks and the same private storage. The employee document screens never show it.
+- A confirmation is a name and a time, not a drawn signature (`hr/signatures` stays the
+  store for signed forms). No period is set for keeping confirmations and no job removes
+  them.
+
+No course catalogue or competency assessment is included. Certificate files remain
+separately managed in Employee Documents.
+
+Backend integration tests live in `tests/hr/test_training.py`,
+`tests/hr/test_training_matrix.py` and `tests/hr/test_read_sign.py`, covering scope,
 validation, history, transfers, pagination and concurrent archival. They require a
 disposable PostgreSQL service with database-creation privileges. The application's
 restricted database role must not be elevated for tests. Run the repository's

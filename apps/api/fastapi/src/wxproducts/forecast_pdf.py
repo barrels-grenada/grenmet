@@ -356,7 +356,8 @@ def _sheet_item(item: dict[str, str], as_of: datetime | None) -> dict[str, Any]:
         and item.get("otherParts") != "now",
         "sent": moment(sent) if sent else "",
         "clipped": any(
-            str(item.get(key, "")).endswith("…") for key in ("impacts", "response")
+            str(item.get(key, "")).endswith("…")
+            for key in ("impacts", "response", "areas")
         ),
     }
 
@@ -545,7 +546,7 @@ def _valid_line(values: dict[str, str]) -> str:
     start, end = values.get("validFrom", ""), values.get("validTo", "")
     ends = _local(end)
     if ends and start == values.get("issuedAt"):
-        return f"until {moment(ends)}"
+        return f"until {period_end(ends)}"
     return _span_text(start, end)
 
 

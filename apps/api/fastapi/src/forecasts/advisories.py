@@ -18,7 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import advisory_sources, published_products
-from src.advisory_snapshot import ITEM_LIMIT, is_all_clear
+from src.advisory_snapshot import ITEM_LIMIT, SIZE_LIMIT, is_all_clear
 from src.sectors import SECTORS_PARAMETER, parse_sectors
 from src.utils.timezones import GRENADA
 
@@ -55,12 +55,18 @@ IMPACT_FROM_SEVERITY = {
     "Severe": "Severe",
     "Extreme": "Severe",
 }
+# Every free text in an item has a bound. Advice and areas shorten further, down
+# to the floor, when the whole would not fit (`_document`).
 TEXT_LIMIT = 400
+TEXT_FLOOR = 100
+AREAS_LIMIT = 200
+TITLE_LIMIT = 100
+WORD_LIMIT = 40
 
 
-def _clip(text: str | None) -> str:
+def _clip(text: str | None, limit: int = TEXT_LIMIT) -> str:
     value = " ".join((text or "").split())
-    return value if len(value) <= TEXT_LIMIT else f"{value[: TEXT_LIMIT - 1]}…"
+    return value if len(value) <= limit else f"{value[: limit - 1]}…"
 
 
 def _iso(value: datetime | None) -> str:
@@ -84,8 +90,8 @@ async def _cap_items(
         items.append(
             {
                 "source": "CAP",
-                "title": alert.event,
-                "product": product,
+                "title": _clip(alert.event, TITLE_LIMIT),
+                "product": _clip(product, WORD_LIMIT),
                 "colour": _colour(awareness[1]) if len(awareness) > 1 else "",
                 "likelihood": LIKELIHOOD_FROM_CERTAINTY.get(alert.certainty, ""),
                 "impact": IMPACT_FROM_SEVERITY.get(alert.severity, ""),
@@ -95,7 +101,7 @@ async def _cap_items(
                 "validTo": _iso(alert.expires),
                 "reference": f"CAP {alert.identifier}",
                 "identifier": alert.identifier,
-                "areas": ", ".join(alert.areas),
+                "areas": _clip(", ".join(alert.areas), AREAS_LIMIT),
                 "issuedAt": _iso(alert.sent),
                 **({"otherParts": alert.other_parts} if alert.other_parts else {}),
                 "sectors": ",".join(
@@ -106,9 +112,13 @@ async def _cap_items(
     return items
 
 
-async def _bulletin_items(session: AsyncSession) -> list[dict[str, str]]:
+async def _bulletin_items(
+    session: AsyncSession, at: datetime | None = None
+) -> list[dict[str, str]]:
+    """The bulletins in force now or, for a product issued later, at its issue."""
     items = []
-    for product in await published_products.list_current(session):
+    instant = max(datetime.now(UTC), at) if at else None
+    for product in await published_products.list_current(session, now=instant):
         if product.kind not in BULLETIN_TITLES:
             continue
         values = product.values
@@ -119,18 +129,18 @@ async def _bulletin_items(session: AsyncSession) -> list[dict[str, str]]:
                 "title": title,
                 "product": "Bulletin",
                 "colour": _colour(values.get("level", "")),
-                "likelihood": values.get("likelihood", ""),
-                "impact": values.get("impact", ""),
+                "likelihood": _clip(values.get("likelihood"), WORD_LIMIT),
+                "impact": _clip(values.get("impact"), WORD_LIMIT),
                 "impacts": _clip(values.get("impacts")),
                 "response": _clip(values.get("response")),
-                "validFrom": values.get("validFrom", ""),
-                "validTo": values.get("validTo", ""),
+                "validFrom": _clip(values.get("validFrom"), WORD_LIMIT),
+                "validTo": _clip(values.get("validTo"), WORD_LIMIT),
                 "reference": f"GMS {title} bulletin r{product.revision}",
                 "productId": str(product.id),
-                "areas": values.get("area", "").strip(),
-                "issuedAt": values.get("issuedAt", ""),
+                "areas": _clip(values.get("area"), AREAS_LIMIT),
+                "issuedAt": _clip(values.get("issuedAt"), WORD_LIMIT),
                 "sectors": ",".join(parse_sectors(values.get("sectors"))),
-                "noticeType": values.get("notice", "").strip(),
+                "noticeType": _clip(values.get("notice"), WORD_LIMIT),
             }
         )
     return items
@@ -146,7 +156,7 @@ async def snapshot(
     complete = True
     for loader, session in (
         (partial(_cap_items, at=at), cap_session),
-        (_bulletin_items, weather_session),
+        (partial(_bulletin_items, at=at), weather_session),
     ):
         if session is None:
             complete = False
@@ -166,16 +176,57 @@ async def snapshot(
     # the advisory places.
     in_force = [item for item in items if not is_all_clear(item)]
     all_clear = [item for item in items if is_all_clear(item)]
-    omitted = max(0, len(in_force) - ITEM_LIMIT)
-    return json.dumps(
-        {
-            "capturedAt": datetime.now(UTC).isoformat(),
-            "complete": complete,
-            "items": in_force[:ITEM_LIMIT] + all_clear[:ITEM_LIMIT],
-            **({"omitted": omitted} if omitted else {}),
-        },
-        ensure_ascii=False,
-    )
+    return _document(in_force, all_clear, complete=complete)
+
+
+def _document(
+    in_force: list[dict[str, str]],
+    all_clear: list[dict[str, str]],
+    *,
+    complete: bool,
+) -> str:
+    """The snapshot as one product value: at most SIZE_LIMIT characters.
+
+    It is measured as stored, so quotes and escapes count. Too long, the advice
+    and areas are shortened; then All Clear lines are dropped, and last of all
+    alerts, lowest colour first, which the sheet counts as left out.
+    """
+    kept = in_force[:ITEM_LIMIT]
+    # An All clear is one line on a sheet: its advice and areas are not printed.
+    cleared = [
+        item | {"impacts": "", "response": "", "areas": ""}
+        for item in all_clear[:ITEM_LIMIT]
+    ]
+    captured_at = datetime.now(UTC).isoformat()
+    limit = TEXT_LIMIT
+    while True:
+        omitted = len(in_force) - len(kept)
+        document = json.dumps(
+            {
+                "capturedAt": captured_at,
+                "complete": complete,
+                "items": kept + cleared,
+                **({"omitted": omitted} if omitted else {}),
+            },
+            ensure_ascii=False,
+        )
+        if len(document) <= SIZE_LIMIT:
+            return document
+        if limit > TEXT_FLOOR:
+            limit -= 50
+            kept = [
+                item
+                | {
+                    "impacts": _clip(item["impacts"], limit),
+                    "response": _clip(item["response"], limit),
+                    "areas": _clip(item["areas"], min(limit, AREAS_LIMIT)),
+                }
+                for item in kept
+            ]
+        elif cleared:
+            cleared.pop()
+        else:
+            kept.pop()
 
 
 def _moment(value: str) -> datetime | None:

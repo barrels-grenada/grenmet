@@ -178,7 +178,9 @@ async def test_a_part_that_outlasts_the_strongest_keeps_the_warning_listed(
         onset=now + timedelta(hours=second_start) if second_start else None,
         expires=now + timedelta(hours=20),
     )
-    other.effective = other.onset
+    # CAP's effective is when the message counts; the onset is when the weather
+    # begins, and may be later.
+    other.effective = now - timedelta(hours=1) if second_start else other.onset
 
     async def latest(**_):
         return SimpleNamespace(

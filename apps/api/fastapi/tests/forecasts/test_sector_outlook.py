@@ -61,7 +61,7 @@ def _sources(monkeypatch, alerts, bulletins):
     async def active(*_):
         return alerts
 
-    async def published(*_):
+    async def published(*_, **__):
         return bulletins
 
     monkeypatch.setattr(advisory_sources, "active_warnings", active)

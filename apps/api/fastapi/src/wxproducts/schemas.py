@@ -44,7 +44,7 @@ LocalDateTime = Annotated[
 ValuesT = TypeVar("ValuesT")
 WriteValues = dict[
     Annotated[str, StringConstraints(max_length=80)],
-    Annotated[str, StringConstraints(max_length=12_000)],
+    Annotated[str, StringConstraints(max_length=advisory_snapshot.SIZE_LIMIT)],
 ]
 
 

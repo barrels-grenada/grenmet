@@ -163,3 +163,17 @@ def test_a_title_that_names_its_own_row_is_printed_once():
     values = sheet_values("morning", long=False, items=[part])
     text = printed(render("morning", values))
     assert text.replace("CAP Hurricane Warning", "").count("Hurricane Warning") == 1
+
+
+@pytest.mark.parametrize(
+    ("end", "expected"),
+    [
+        ("2026-09-25T00:00", "until 12:00 midnight at the end of Thu 24 Sep"),
+        ("2026-09-25T07:00", "until 7:00 a.m., Fri 25 Sep"),
+    ],
+)
+def test_the_valid_line_names_the_day_of_a_midnight_like_the_period(end, expected):
+    start = "2026-09-24T07:00"
+    values = {"issuedAt": start, "validFrom": start, "validTo": end}
+    context = forecast_pdf.forecast_context("morning", values, status="", revision="r")
+    assert context["valid"] == expected

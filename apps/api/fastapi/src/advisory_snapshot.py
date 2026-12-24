@@ -20,6 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 #: Newest items kept per list (in force, and "All clear" information).
 ITEM_LIMIT = 8
 
+#: The snapshot is stored as one product value, and a value holds this many
+#: characters (``wxproducts.schemas.WriteValues``).
+SIZE_LIMIT = 12_000
+
 #: Item keys the sheets print that public product responses do not carry.
 SHEET_ONLY_KEYS = ("areas", "issuedAt", "otherParts")
 

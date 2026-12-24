@@ -30,7 +30,7 @@ async def test_snapshot_maps_cap_and_bulletins(monkeypatch):
     async def active(*_):
         return [warning]
 
-    async def published(*_):
+    async def published(*_, **__):
         return [
             SimpleNamespace(
                 id=uuid4(),
@@ -90,7 +90,7 @@ async def test_snapshot_keeps_all_clear_out_of_the_advisory_limit(monkeypatch):
     async def active(*_):
         return []
 
-    async def published(*_):
+    async def published(*_, **__):
         return [cleared, *in_force]
 
     monkeypatch.setattr(advisory_sources, "active_warnings", active)
@@ -133,7 +133,7 @@ async def test_snapshot_counts_what_it_leaves_out(monkeypatch):
         asked.append(args[2])
         return [warning(n) for n in range(advisory_snapshot.ITEM_LIMIT + 2)]
 
-    async def published(*_):
+    async def published(*_, **__):
         return []
 
     monkeypatch.setattr(advisory_sources, "active_warnings", active)

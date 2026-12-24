@@ -48,7 +48,7 @@ def span_text(start: str, end: str) -> str:
     a, b = local(start), local(end)
     if not (a and b):
         return "—"
-    return f"{moment(a)} to {moment(b)}"
+    return f"{period_end(a, starting=True)} to {period_end(b)}"
 
 
 def period_end(value: datetime, *, starting: bool = False) -> str:

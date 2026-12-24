@@ -13,7 +13,6 @@ from src.advisory_sources import ActiveWarning
 from src.cap.common import _as_naive
 from src.cap.leading import (
     has_ended,
-    has_started,
     is_all_clear,
     other_parts,
     part_to_tell,
@@ -22,8 +21,13 @@ from src.cap.schemas import CapInfoPublic
 from src.utils.datetime import utc_now
 
 
+def _start(info: CapInfoPublic) -> datetime | None:
+    """When its weather begins, as the sheets say it."""
+    return info.onset or info.effective
+
+
 def _begins_by(info: CapInfoPublic, until: datetime | None) -> bool:
-    start = info.onset or info.effective
+    start = _start(info)
     return until is None or start is None or _as_naive(start) <= _as_naive(until)
 
 
@@ -75,7 +79,10 @@ async def active_warnings(
                 other_parts=""
                 if not others
                 else "now"
-                if any(has_started(other, instant) for other in others)
+                if any(
+                    (start := _start(other)) is None or _as_naive(start) <= instant
+                    for other in others
+                )
                 else "later",
             )
         )

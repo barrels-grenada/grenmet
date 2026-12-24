@@ -5,6 +5,7 @@ import { OrderLine } from "@/components/work/order-line";
 import { StepForm } from "@/components/work/step-form";
 import type { WorkMe } from "@/lib/work/data";
 import { loadAllWork, loadMyWork, ORDERS_ON_PAGE } from "@/lib/work/data";
+import { placeWords } from "@/lib/work/words";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +56,7 @@ function Orders({
             <OrderLine me={me.id} now={now} order={order} />
             <p className="text-lg font-semibold break-words">{order.title}</p>
             <p className="text-muted-foreground break-words">
-              {order.number}, {order.place}
+              {order.number}, {placeWords(order.place)}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

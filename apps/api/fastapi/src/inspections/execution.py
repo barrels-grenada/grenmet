@@ -8,7 +8,18 @@ import uuid
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import ColumnElement, Date, Select, and_, cast, func, or_, select, true
+from sqlalchemy import (
+    ColumnElement,
+    Date,
+    Select,
+    and_,
+    cast,
+    false,
+    func,
+    or_,
+    select,
+    true,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -502,11 +513,20 @@ def _speaks_for(level: Severity) -> ColumnElement[bool]:
 
 
 def _same_round(inspection: Inspection) -> tuple[ColumnElement[bool], ...]:
-    """Another inspection with the same checklist of the same thing in the same place."""
+    """Another inspection with the same checklist of the same thing in the same place.
+
+    A place is known by its location. Any other subject without a reference could be
+    any one of its kind, so no earlier round is about the same one."""
+    if (
+        inspection.subject_kind not in (None, SubjectKind.PLACE.value)
+        and not inspection.subject_reference
+    ):
+        return (false(),)
     return (
         Inspection.template_id == inspection.template_id,
         Inspection.id != inspection.id,
         Inspection.location.is_not_distinct_from(inspection.location),
+        Inspection.subject_kind.is_not_distinct_from(inspection.subject_kind),
         Inspection.subject_reference.is_not_distinct_from(inspection.subject_reference),
     )
 

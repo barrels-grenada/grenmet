@@ -42,7 +42,7 @@ import {
 } from "@/lib/work/data";
 import { WORK_STEPS } from "@/lib/work/inputs";
 import { WORK_PAGE, workFormPage } from "@/lib/work/pages";
-import { holder, isLate } from "@/lib/work/words";
+import { holder, isLate, placeWords } from "@/lib/work/words";
 
 const KEY = "00000000-0000-4000-8000-0000000000aa";
 const PHOTO = "00000000-0000-4000-8000-0000000000bb";
@@ -156,7 +156,7 @@ describe("a step on a work order", () => {
     "compares a tick (%s) with the answer (%s)",
     async (done, done_at, kind) => {
       request.mockResolvedValue({ checks: [{ done_at, id: "chk_1" }] });
-      const input = { check: "chk_1", done, request: KEY, version: "4" };
+      const input = { check: "chk_1", done, opening: "2", request: KEY };
       const said = await WORK_CHANGES.check(WORK_STEPS.check.parse(input))(
         "tok",
         "gaa",
@@ -166,13 +166,26 @@ describe("a step on a work order", () => {
         kind === "ok" ? { kind } : { kind, message: TICK_NOT_KEPT }
       );
       expect(request).toHaveBeenCalledWith({
-        body: { done: done === "yes", version: 4 },
+        body: { done: done === "yes", opening: 2 },
         key: KEY,
         method: "PATCH",
         path: `${AT}/checks/chk_1`,
       });
     }
   );
+
+  it("does not keep a tick from before the order was opened again", async () => {
+    request.mockRejectedValue(
+      new OpsApiError(
+        409,
+        "The work order was opened again meanwhile. Read it before you tick"
+      )
+    );
+    const input = { check: "chk_1", done: "yes", opening: "1", request: KEY };
+    await expect(
+      WORK_CHANGES.check(WORK_STEPS.check.parse(input))("tok", "gaa", ORDER)
+    ).resolves.toEqual({ kind: "conflict", message: TICK_NOT_KEPT });
+  });
 
   it("gives it to one person, and says it when that person is gone", async () => {
     const input = WORK_STEPS.give.parse({ person: PHOTO, version: "4" });
@@ -258,6 +271,11 @@ describe("the words of a work order", () => {
     expect(isLate({ due_at: null, status: "open" }, now)).toBe(false);
     const later = "2026-12-24T13:00:00Z";
     expect(isLate({ due_at: later, status: "open" }, now)).toBe(false);
+  });
+
+  it("say it when the place is left out", () => {
+    expect(placeWords("Not given")).toBe("No place given");
+    expect(placeWords("Apron 2")).toBe("Apron 2");
   });
 
   it("say who has it", () => {

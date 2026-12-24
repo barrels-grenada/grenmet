@@ -22,8 +22,9 @@ export const WORK_STEPS = {
   check: z.object({
     check: recordId,
     done: z.enum(["no", "yes"], STALE_FORM).transform((said) => said === "yes"),
+    /** How often the order was opened, as the page showed it. */
+    opening: version,
     request,
-    version,
   }),
   close: move,
   complete: move,

@@ -14,7 +14,7 @@ function Check({
   may,
   once,
   onSaved,
-  version,
+  opening,
 }: Readonly<{
   action: string;
   check: WorkOrderCheckPublic;
@@ -22,7 +22,7 @@ function Check({
   may: boolean;
   once: string;
   onSaved: (done: boolean) => void;
-  version: number;
+  opening: number;
 }>) {
   const send = useSameSend();
   const Icon = done ? CircleCheck : CircleDashed;
@@ -51,7 +51,7 @@ function Check({
       {may ? (
         <KeptForm action={`${action}/check`} once={once} stay={stay}>
           <input name="check" type="hidden" value={check.id} />
-          <input name="version" type="hidden" value={version} />
+          <input name="opening" type="hidden" value={opening} />
           <button
             className={LINK}
             name="done"
@@ -74,6 +74,7 @@ export function WorkSheet({
   finishing,
   may,
   once,
+  opening,
   version,
 }: Readonly<{
   /** `/api/org/<org>/work/<id>`. */
@@ -84,6 +85,8 @@ export function WorkSheet({
   may: { complete: boolean; tick: boolean };
   /** One id for the end and one per check, for a browser without scripts. */
   once: Record<string, string>;
+  /** Goes with a tick: opening the order again raises it, a note does not. */
+  opening: number;
   version: number;
 }>) {
   const [done, setDone] = useState<Record<string, boolean>>(() =>
@@ -109,7 +112,7 @@ export function WorkSheet({
                 onSaved={(now) =>
                   setDone((all) => ({ ...all, [check.id]: now }))
                 }
-                version={version}
+                opening={opening}
               />
             ))}
           </ul>

@@ -80,3 +80,10 @@ export function holder(
   if (order.assigned_to) return `With ${order.assigned_to_name ?? "somebody"}`;
   return order.team ? `Team ${order.team}` : null;
 }
+
+/** FastAPI's words for work about a person: the place is left out on purpose. */
+const NO_PLACE = "Not given";
+
+export function placeWords(place: string): string {
+  return place === NO_PLACE ? "No place given" : place;
+}

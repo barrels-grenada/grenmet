@@ -289,8 +289,8 @@ async def test_the_photos_of_a_persons_work_stay_where_they_are(org: Org) -> Non
     await pair.drain()
     order = await pair.order()
     assert (order["priority"], order["lines"]) == ("high", [])
-    # The place of the round, not the one written with the fault.
-    assert (order["place"], order["latitude"]) == ("Terminal", None)
+    # Neither the place written with the fault nor that of the round.
+    assert (order["place"], order["latitude"]) == ("Not given", None)
 
 
 async def _told(org: Org) -> list[uuid.UUID]:

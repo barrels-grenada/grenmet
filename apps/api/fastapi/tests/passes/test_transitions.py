@@ -12,6 +12,7 @@ ALLOWED = {
     "approved": {"issued", "refused"},
     "issued": {"expired", "lost", "revoked", "returned", "replaced"},
     "replaced": {"returned"},
+    "expired": {"returned"},
 }
 
 

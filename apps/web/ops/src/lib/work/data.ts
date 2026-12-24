@@ -182,6 +182,10 @@ export function loadOrder(token: string, slug: string, id: string) {
   });
 }
 
+/** FastAPI's words for a tick from before the order was opened again. */
+const OPENED_AGAIN =
+  "The work order was opened again meanwhile. Read it before you tick";
+
 /** FastAPI's words when the order moved on meanwhile (`service.py`). */
 const MOVED_ON = new Set([
   "The work order cannot make that change",
@@ -212,6 +216,9 @@ function change(
         if (error instanceof OpsApiError && MOVED_ON.has(error.detail ?? "")) {
           return { kind: "conflict", message: WORK_CONFLICT };
         }
+        if (error instanceof OpsApiError && error.detail === OPENED_AGAIN) {
+          return { kind: "conflict", message: TICK_NOT_KEPT };
+        }
         throw error;
       }
       return { kind: "ok", message: WORK_SUBJECT[form] };
@@ -223,12 +230,12 @@ export const WORK_CHANGES: {
   [S in WorkStep]: (input: WorkInput<S>) => ReturnType<typeof change>;
 } = {
   // No `occurred_at`: Ops never holds a tick back, so the server's time counts.
-  check: ({ check, done, request, version }) =>
+  check: ({ check, done, opening, request }) =>
     change(
       "work-check",
       (client, path) =>
         workordersUpdateCheck({
-          body: { done, version },
+          body: { done, opening },
           client,
           headers: onceHeaders(request),
           path: { ...path, check_id: safeId(check) },

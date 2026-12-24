@@ -12,7 +12,13 @@ import { WorkSheet } from "@/components/work/work-sheet";
 import { shortDay, when } from "@/lib/report-format";
 import type { WorkMe, WorkOrder } from "@/lib/work/data";
 import { loadOrder, TICK_REFUSED, WORK_CONFLICT } from "@/lib/work/data";
-import { holder, isLocked, isOver, stepWords } from "@/lib/work/words";
+import {
+  holder,
+  isLocked,
+  isOver,
+  placeWords,
+  stepWords,
+} from "@/lib/work/words";
 
 export const dynamic = "force-dynamic";
 
@@ -238,7 +244,7 @@ function Order({
       <header className="space-y-1">
         <p className="text-muted-foreground">{order.number}</p>
         <h1 className="text-2xl font-semibold break-words">{order.title}</h1>
-        <p className="break-words">{order.place}</p>
+        <p className="break-words">{placeWords(order.place)}</p>
         <OrderLine me={me.id} now={Date.now()} order={order} />
         <p className="text-muted-foreground">
           Reported {when(order.created_at)}
@@ -265,6 +271,7 @@ function Order({
         finishing={working}
         may={{ complete: me.complete, tick: me.tick && working }}
         once={Object.fromEntries(ids.map((id) => [id, randomUUID()]))}
+        opening={order.opening}
         version={order.version}
       />
       {working && me.pause ? <Pause order={order} org={org} /> : null}

@@ -54,9 +54,10 @@ pause, complete and a tick take `occurred_at` for work done without signal. It
 counts unless it is in the future or before the step before it. Of the changes to
 one check the newest `occurred_at` counts (the server's time without it): an older
 one that arrives later changes nothing and answers 200 with the order as it is.
-Reopening clears every check. Send the `version` on the screen with a tick: one made
+Reopening clears every check. Send the `opening` on the screen with a tick: one made
 after the reopening then counts even when the phone's clock is wrong, and one made
-before it never does. Without `version` the clock decides. Send `occurred_at` only for
+before it answers 409. Without `opening` the clock decides, and a tick from before the
+reopening is not kept. Send `occurred_at` only for
 a tick that waited for signal. The check in the answer says how it stands, so a tick
 that was not kept shows there.
 
@@ -95,7 +96,9 @@ The organisation audit retains actor ids and status changes, excluding free text
 - `GET /assignees` (not under an order) lists active members, id and name only,
   for who holds the assign key.
 - PATCH `/checks/{check_id}` with `done` before completion. It needs no `version`
-  and does not raise it. Setting what is set already changes nothing.
+  and does not raise it. Setting what is set already changes nothing. Send the
+  `opening` the order showed: a reopening clears the checklist, and a tick made
+  before it answers 409.
 - POST `/comments` with `text`, or `/lines` with positive `minutes` or a `part`
   and positive `quantity`. Comments, lines and photos need no `version` and do
   not raise it.

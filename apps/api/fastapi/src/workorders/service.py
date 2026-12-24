@@ -597,7 +597,6 @@ async def change_status(
             check.done_recorded_at = None
         for check in await _checks(session, order):
             check.changed_at = None
-            check.cleared_version = order.version + 1
     order.version += 1
     await announce(session, order)
     await session.flush()
@@ -804,8 +803,8 @@ async def tick(
     body: schemas.WorkOrderCheckUpdate,
 ) -> WorkOrder:
     """Set one item. Like a line it does not raise the version. The newest change
-    counts, whatever the order in which phones deliver them, and opening the order
-    again clears only what was set before it."""
+    counts, whatever the order in which phones deliver them. A change made before the
+    order was opened again does not count: ``opening`` says so, or the clock."""
     order = await _locked(session, org, order_id, None)
     check = await by_id(session, WorkOrderCheck, org, check_id)
     if check.order_id != order.id:
@@ -814,16 +813,20 @@ async def tick(
     claimed = body.occurred_at
     if claimed is None or claimed > now:
         claimed = now
-    if check.cleared_version is not None:
-        if body.version is not None:
-            before_clearing = body.version < check.cleared_version
-        else:
-            before_clearing = claimed < await history.last_opened(session, order)
-        if before_clearing:
+    same = (check.done_by is not None) == body.done
+    if body.opening is None:
+        opened = await history.last_opened(session, order)
+        if opened is not None and claimed < opened:
             return order
+    elif body.opening != history.opening(await history.of(session, order)):
+        if same:
+            return order
+        raise WorkOrderConflictError(
+            "The work order was opened again meanwhile. Read it before you tick"
+        )
     if check.changed_at is not None and claimed < check.changed_at:
         return order
-    if (check.done_by is not None) == body.done:
+    if same:
         check.changed_at = claimed
         await session.flush()
         return order

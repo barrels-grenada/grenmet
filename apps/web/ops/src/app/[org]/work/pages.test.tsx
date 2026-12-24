@@ -104,6 +104,7 @@ const order = (extra: object = {}) => ({
   id: "wor_1",
   lines: [],
   number: "WO-2026-0001",
+  opening: 2,
   place: "Apron 2",
   status: "open",
   team: null,
@@ -230,7 +231,7 @@ describe("one work order", () => {
       string,
       { body: string },
     ];
-    expect(JSON.parse(sent.body)).toMatchObject({ done: "yes", version: "4" });
+    expect(JSON.parse(sent.body)).toMatchObject({ done: "yes", opening: "2" });
   });
 
   it("stays not done when the tick was not kept", async () => {

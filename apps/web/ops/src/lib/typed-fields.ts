@@ -1,8 +1,16 @@
 import { ANSWER_FIELD, REMARK_FIELD } from "@/lib/fleet/inputs";
 
-/** What a person fills in on the vehicle, key and pass forms, by field name. */
+/** What a person fills in on the vehicle, key, pass, tenant and budget forms, by field name. */
 const LABELS: Record<string, string> = {
   activity: "What the company does",
+  budget_line: "Budget line",
+  budget_year: "Year of the budget",
+  budgeted: "Amount in the budget",
+  details: "Details",
+  item: "What you ask for",
+  replaces_item: "The item in the budget",
+  requested: "Amount you ask for",
+  substitute_reason: "Why this one instead",
   code: "Code",
   company_name: "Company",
   description: "What it is",
@@ -52,17 +60,28 @@ const ROW_LABELS: Record<string, string> = {
   role: "Role",
 };
 
+/** Which row it is: the item of a hand-over check by name, others by number. */
+function rowName(row: string, form: Record<string, unknown>): string {
+  const item = form[`item.${row}`];
+  return typeof item === "string"
+    ? `of ${form[`area.${row}`]}, ${item}`
+    : String(Number(row) + 1);
+}
+
 /** The label of a typed field for the page that gives a refused text back. */
-export function typedField(name: string): string | undefined {
+export function typedField(
+  name: string,
+  form: Record<string, unknown> = {}
+): string | undefined {
   if (name.startsWith(ANSWER_FIELD)) {
     return `Answer: ${point(name.slice(ANSWER_FIELD.length))}`;
   }
   if (name.startsWith(REMARK_FIELD)) {
     return `Remark: ${point(name.slice(REMARK_FIELD.length))}`;
   }
-  const [, field = "", row] = ROW.exec(name) ?? [];
+  const [, field = "", row = ""] = ROW.exec(name) ?? [];
   if (Object.hasOwn(ROW_LABELS, field)) {
-    return `${ROW_LABELS[field]} ${Number(row) + 1}`;
+    return `${ROW_LABELS[field]} ${rowName(row, form)}`;
   }
   return Object.hasOwn(LABELS, name) ? LABELS[name] : undefined;
 }

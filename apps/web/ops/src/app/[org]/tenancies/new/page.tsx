@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
@@ -39,7 +40,7 @@ function DraftForm({
   const theCompany = known(company, before?.tenant_id);
   const theUnit = known(unit, before?.unit_id);
   return (
-    <KeptForm action={action} className="max-w-xl">
+    <KeptForm action={action} className="max-w-xl" once={randomUUID()}>
       <Choice
         hint={source(
           theCompany,

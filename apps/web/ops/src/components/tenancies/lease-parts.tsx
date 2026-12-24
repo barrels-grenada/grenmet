@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   TenancyDocumentPublic,
   TenancyItemPublic,
@@ -257,7 +258,7 @@ export function Items({
       </ul>
       {running(lease) && can.has("tenancies.items.issue") ? (
         <Fold title="Hand out a key or equipment">
-          <KeptForm action={`${api}/item`} className={CARD}>
+          <KeptForm action={`${api}/item`} className={CARD} once={randomUUID()}>
             <Choice
               label="Key or equipment"
               name="kind"

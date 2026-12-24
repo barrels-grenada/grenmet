@@ -78,7 +78,7 @@ function Check({
       <h2 className="text-lg font-semibold" id={check.id}>
         {CHECK_WORDS[check.kind]}
       </h2>
-      <CheckFacts check={check} />
+      <CheckFacts check={check} open={open} />
       {open && can.has("tenancies.handovers.update") ? (
         <CheckForm api={api} check={check} key={check.revision} />
       ) : (

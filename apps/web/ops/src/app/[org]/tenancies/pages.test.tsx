@@ -34,6 +34,8 @@ import DraftPage from "./new/page";
 import TenanciesPage from "./page";
 
 const SOURCE = /^From the tenancy that ends on/u;
+const WAITS = /waits for another colleague/u;
+const STAYS = /stays without a confirmation/u;
 const STILL_OUT = /still out/u;
 
 async function show(page: Promise<React.ReactElement>) {
@@ -106,12 +108,12 @@ afterEach(() => {
 
 describe("a hand-over check", () => {
   const all = can("handovers.update", "handovers.confirm");
-  const open = (item: object) =>
+  const open = (item: object, of: object = lease) =>
     loads.loadChecks.mockResolvedValue(
       ok({
         can: all,
         checks: [item],
-        lease,
+        lease: of,
         lists: [],
         me: { can: [], name: "Fay Example", user_id: "u-me" },
         people: ["Pat One"],
@@ -154,6 +156,17 @@ describe("a hand-over check", () => {
       ).toBeNull();
       cleanup();
     }
+  });
+
+  it("does not wait for a colleague after the tenancy ended", async () => {
+    open(check());
+    await show(ChecksPage({ params }));
+    expect(screen.getByText(WAITS)).toBeVisible();
+    cleanup();
+    open(check(), { ...lease, status: "ended" });
+    await show(ChecksPage({ params }));
+    expect(screen.queryByText(WAITS)).toBeNull();
+    expect(screen.getByText(STAYS)).toBeVisible();
   });
 });
 
@@ -226,6 +239,7 @@ it("starts the next draft where the present tenancy ends, and says so", async ()
   expect(sent("Save the draft")).toMatchObject({
     end_date: "",
     notice_days: "30",
+    request: expect.any(String),
     start_date: "2027-06-01",
     tenant_id: "c-1",
     unit_id: "",

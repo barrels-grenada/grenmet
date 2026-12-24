@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { changesOf, orNull, required } from "@/lib/fleet/inputs";
-import { STALE_FORM } from "@/lib/once";
+import { requestId, STALE_FORM } from "@/lib/once";
 
 const REASON = 500;
 const NAME = 120;
@@ -112,6 +112,7 @@ export const draftSchema = z
       .int("Give whole days")
       .min(0, "Give the notice in days")
       .max(36_500, "Give at most 36,500 days"),
+    request: requestId,
     start_date: day,
     tenant_id: z.uuid("Choose the company"),
     unit_id: z.uuid("Choose the unit"),
@@ -157,6 +158,7 @@ export const itemSchema = z
       .int("Give a whole number")
       .min(1, "Say how many")
       .max(1_000_000, "That is too many"),
+    request: requestId,
   })
   .refine((form) => form.kind !== "key" || form.number, {
     message: "A key needs its number",

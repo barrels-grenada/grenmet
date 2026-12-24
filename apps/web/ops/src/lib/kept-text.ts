@@ -58,14 +58,18 @@ function headingFor(message: string, status: number): string {
  */
 export function keptTextPage(
   back: string | ((raw: unknown) => string),
-  labelOf: (name: string) => string | undefined = labelled
+  labelOf: (
+    name: string,
+    form: Record<string, unknown>
+  ) => string | undefined = labelled
 ) {
   return ({ message, now, raw, status }: Refusal): NextResponse => {
     const address = typeof back === "string" ? back : back(raw);
     const heading = headingFor(message, status);
-    const typed = Object.entries((raw ?? {}) as Record<string, unknown>)
+    const form = (raw ?? {}) as Record<string, unknown>;
+    const typed = Object.entries(form)
       .flatMap(([name, value]) => {
-        const label = labelOf(name);
+        const label = labelOf(name, form);
         return label && typeof value === "string" && value.trim() !== ""
           ? `<label>${escaped(label)}<textarea readonly rows="4">\n${escaped(value)}</textarea></label>`
           : [];

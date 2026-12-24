@@ -11,6 +11,7 @@ import {
 } from "@/lib/tenancies/inputs";
 import { TENANCY_PAGE, tenancyFormPage } from "@/lib/tenancies/pages";
 import { insuredUntil, overdue } from "@/lib/tenancies/words";
+import { typedField } from "@/lib/typed-fields";
 
 const ID = "00000000-0000-4000-8000-0000000000aa";
 const said = (result: { error?: { issues: { message: string }[] } }) =>
@@ -129,6 +130,16 @@ describe("the forms", () => {
     expect(
       said(checkSaveSchema.safeParse({ ...check, "condition.3": "" }))
     ).toBe("Record the condition of every item");
+  });
+
+  it("gives a refused condition back under the name of its item", () => {
+    const form = {
+      "area.11": "Hall",
+      "condition.11": "Good",
+      "item.11": "Door",
+    };
+    expect(typedField("condition.11", form)).toBe("Condition of Hall, Door");
+    expect(typedField("name.0", { "name.0": "Pat" })).toBe("Name 1");
   });
 
   it("reads a list line by line and names the line that is wrong", () => {

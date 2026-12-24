@@ -52,6 +52,7 @@ import { cache } from "react";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
+import { onceHeaders } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 import type {
   changeCompanySchema,
@@ -458,10 +459,19 @@ export const addList: Register<typeof listSchema> = (token, slug, _, body) =>
     (client) => tenanciesCreateTemplate({ body, client }).unwrap()
   );
 
-export const draft: Register<typeof draftSchema> = (token, slug, _, body) =>
+export const draft: Register<typeof draftSchema> = (
+  token,
+  slug,
+  _,
+  { request, ...body }
+) =>
   write(token, slug, CONFLICT, async (orgId) => {
     const made = await orgRequest(token, orgId, tenancyPublicSchema, (client) =>
-      tenanciesCreateLease({ body, client }).unwrap()
+      tenanciesCreateLease({
+        body,
+        client,
+        headers: onceHeaders(request),
+      }).unwrap()
     );
     // Drafting is a role of its own, which may not open the tenancies.
     const can = await rights(token, orgId).catch(() => new Set<string>());
@@ -558,7 +568,12 @@ export const withdrawDocument: Step<typeof withdrawSchema> = (
       }).unwrap()
   );
 
-export const handOut: Step<typeof itemSchema> = (token, slug, id, input) =>
+export const handOut: Step<typeof itemSchema> = (
+  token,
+  slug,
+  id,
+  { request, ...input }
+) =>
   save(
     token,
     slug,
@@ -569,6 +584,7 @@ export const handOut: Step<typeof itemSchema> = (token, slug, id, input) =>
       tenanciesIssueItem({
         body: { ...input, tenancy_id: safeId(id) },
         client,
+        headers: onceHeaders(request),
       }).unwrap()
   );
 

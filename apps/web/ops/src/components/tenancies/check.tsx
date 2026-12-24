@@ -147,7 +147,12 @@ export function Confirm({
 /** Who recorded and who confirmed, with the names both sides gave. */
 export function CheckFacts({
   check,
-}: Readonly<{ check: TenancyHandoverPublic }>) {
+  open,
+}: Readonly<{
+  check: TenancyHandoverPublic;
+  /** Whether the check can still be recorded and confirmed. */
+  open: boolean;
+}>) {
   if (check.confirmed_at) {
     return (
       <p className="break-words">
@@ -157,11 +162,24 @@ export function CheckFacts({
       </p>
     );
   }
+  const recorded =
+    check.revision === 0
+      ? "No conditions are recorded yet."
+      : `Recorded by ${check.recorded_by_name ?? "a former account"}.`;
+  if (!open) {
+    return (
+      <p>
+        {recorded} The tenancy ended, so this check stays without a
+        confirmation.
+      </p>
+    );
+  }
   return (
     <p>
-      {check.revision === 0
-        ? "No conditions are recorded yet."
-        : `Recorded by ${check.recorded_by_name ?? "a former account"}. It waits for another colleague to confirm it.`}
+      {recorded}
+      {check.revision > 0
+        ? " It waits for another colleague to confirm it."
+        : ""}
     </p>
   );
 }

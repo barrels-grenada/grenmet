@@ -2,7 +2,11 @@ import type {
   AdminNavGroup,
   AdminSearchEntry,
 } from "@barrelsgd/admin-kit/lib/navigation";
-import { filterNavigation } from "@barrelsgd/admin-kit/lib/navigation";
+import {
+  filterNavigation,
+  releaseSwitchesIn,
+  withoutSwitchedOff,
+} from "@barrelsgd/admin-kit/lib/navigation";
 import {
   AlertTriangle,
   BookOpen,
@@ -312,8 +316,22 @@ export const NO_MENU_RIGHTS: MenuRights = {
   janitorProblems: false,
 };
 
-/** One person's sidebar: Janitor comes back for who has the janitor rights. */
-export function sidebarFor(rights: MenuRights): NavGroup[] {
+/** What the layout asks the API: the switches of unfinished features in the menu. */
+export const MENU_SWITCHES: readonly string[] =
+  releaseSwitchesIn(allSidebarItems);
+
+/**
+ * One person's sidebar: Janitor comes back for who has the janitor rights, and an
+ * item with a `releaseSwitch` shows only while that is in `switchedOn`.
+ */
+export function sidebarFor(
+  rights: MenuRights,
+  switchedOn: ReadonlySet<string>
+): NavGroup[] {
+  return withoutSwitchedOff(groupsFor(rights), switchedOn);
+}
+
+function groupsFor(rights: MenuRights): NavGroup[] {
   if (!rights.janitor) return sidebarItems;
   const hidden = new Set(HIDDEN_SIDEBAR_ITEM_IDS);
   hidden.delete("janitor");

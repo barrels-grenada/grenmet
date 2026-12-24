@@ -4,6 +4,7 @@ import { AuthApiError } from "@barrelsgd/auth";
 import { render, screen } from "@testing-library/react";
 import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MENU_SWITCHES } from "@/navigation/sidebar-items";
 import AdminLayout from "./layout";
 
 const exchange = vi.hoisted(() => vi.fn());
@@ -11,7 +12,12 @@ const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
 const readCookie = vi.hoisted(() => vi.fn());
 const staffCheck = vi.hoisted(() => vi.fn());
 const myAccess = vi.hoisted(() => vi.fn());
-const shell = vi.hoisted(() => ({ menuRights: undefined as unknown }));
+const shell = vi.hoisted(() => ({
+  menuRights: undefined as unknown,
+  switchedOn: undefined as unknown,
+}));
+const askSwitches = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/switched-on", () => ({ switchedOn: askSwitches }));
 vi.mock("@/lib/server-session", () => ({
   isAuthApiError: (error: unknown) => error instanceof AuthApiError,
   authApiFetch: staffCheck,
@@ -26,8 +32,10 @@ vi.mock("@/components/layout/gms-admin-shell", () => ({
   GmsAdminShell: (props: {
     children: React.ReactNode;
     menuRights: unknown;
+    switchedOn: unknown;
   }) => {
     shell.menuRights = props.menuRights;
+    shell.switchedOn = props.switchedOn;
     return <div>{props.children}</div>;
   },
 }));
@@ -47,6 +55,7 @@ beforeEach(() => {
   requestHeaders.current = new Headers();
   readCookie.mockResolvedValue("admin-session");
   staffCheck.mockResolvedValue({});
+  askSwitches.mockResolvedValue(new Set());
 });
 
 describe("shared staff MFA admission", () => {
@@ -124,6 +133,14 @@ describe("the menu of the signed-in person", () => {
     });
     render(await AdminLayout({ children: <p>page</p> }));
     expect(shell.menuRights).toEqual({ janitor: true, janitorProblems: true });
+  });
+
+  it("gets the release switches that are on", async () => {
+    signIn();
+    askSwitches.mockResolvedValue(new Set(["met-shift-page"]));
+    render(await AdminLayout({ children: <p>page</p> }));
+    expect(askSwitches).toHaveBeenCalledWith(MENU_SWITCHES);
+    expect(shell.switchedOn).toEqual(new Set(["met-shift-page"]));
   });
 
   it("opens the page without it when the rights cannot be read", async () => {

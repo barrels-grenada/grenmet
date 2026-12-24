@@ -26,7 +26,7 @@ need a release switch. A bug fix or a change nobody can see needs none.
 The first part declares the switch; later parts only use it.
 
 ```python
-SHIFT_PAGE = ReleaseSwitch(key="met-shift-page", issue=1234, remove_by=date(2027, 2, 26))
+SHIFT_PAGE = ReleaseSwitch(key="met-shift-page", issue=<number>, remove_by=date(2027, 3, 12))
 RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (SHIFT_PAGE,)
 ```
 
@@ -36,8 +36,13 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (SHIFT_PAGE,)
 | New job, sweep or outbox handler | First line: `if not await is_enabled(session, SHIFT_PAGE.key): return`. Off means no message, no email and no request to outside. What was queued while on is dropped, not kept for later |
 | Changed job, sweep or handler | Ask `is_enabled` only around the new step. Never return early: that would stop what already works live and lose its messages |
 | Screen | Its API call answers 404, and the page calls `notFound()`. The page never decides by itself |
-| Menu item | Shown only when the API answered for its screen, like Safety in Ops (`hasSafety`). Without such a call, ask `GET /api/v1/feature-flags/public/evaluate?keys=…` on the server; an error or a missing key is off |
+| Menu item | GMS Admin: `releaseSwitch: "met-shift-page"` on the item in `sidebar-items.tsx`; the layout asks the API and leaves it out of the menu and the search. Another staff app: the same two calls, `switchedOn` (`@barrelsgd/auth/server`) and `withoutSwitchedOff` (`@barrelsgd/admin-kit/lib/navigation`) |
+| New panel on an existing page | `if (!(await switchedOn(["met-shift-page"])).has("met-shift-page")) return null;` (`@/lib/switched-on` in GMS Admin), before the panel reads anything |
+| Job that deletes personal data | Never switched off: what was written while on must still go in time |
 | Migration | Not switched. It only adds, so the live version runs with it ([workflow](workflow.md)) |
+
+`switchedOn` asks the API once per page view and reads an error as off, so use it in
+staff apps, not on public pages with many visitors: those follow their own API call.
 
 Test both sides: on, it works; off, the route is 404 and the old behaviour is unchanged.
 Tests run as `local`, where the switch is on. A read route that is still off on staging

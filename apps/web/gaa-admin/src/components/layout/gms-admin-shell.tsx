@@ -25,10 +25,13 @@ export interface GmsAdminShellUser {
 export function GmsAdminShell({
   children,
   menuRights,
+  switchedOn,
   user,
 }: Readonly<{
   children: ReactNode;
   menuRights: MenuRights;
+  /** The release switches of the menu that are on. */
+  switchedOn: ReadonlySet<string>;
   user: GmsAdminShellUser;
 }>) {
   return (
@@ -42,7 +45,7 @@ export function GmsAdminShell({
           name: "GMS Admin",
         }}
         layoutControls={{ fontOptions }}
-        navigation={sidebarFor(menuRights)}
+        navigation={sidebarFor(menuRights, switchedOn)}
         notifications={<NotificationBell />}
         search={{
           extraEntries: offNavSearchEntries,

@@ -30,6 +30,7 @@ describe("GmsAdminShell", () => {
     render(
       <GmsAdminShell
         menuRights={{ janitor: true, janitorProblems: true }}
+        switchedOn={new Set()}
         user={{ email: "staff@example.com", name: "Staff" }}
       >
         <p>x</p>
@@ -47,6 +48,7 @@ describe("GmsAdminShell", () => {
     render(
       <GmsAdminShell
         menuRights={NO_MENU_RIGHTS}
+        switchedOn={new Set()}
         user={{ email: "staff@example.com", name: "Staff" }}
       >
         <p>page body</p>
@@ -63,6 +65,7 @@ describe("GmsAdminShell", () => {
     render(
       <GmsAdminShell
         menuRights={NO_MENU_RIGHTS}
+        switchedOn={new Set()}
         user={{ email: "staff@example.com", name: "Staff" }}
       >
         <p>x</p>
@@ -87,6 +90,7 @@ describe("GmsAdminShell", () => {
     render(
       <GmsAdminShell
         menuRights={NO_MENU_RIGHTS}
+        switchedOn={new Set()}
         user={{ email: "staff@example.com", name: "Staff" }}
       >
         <p>x</p>

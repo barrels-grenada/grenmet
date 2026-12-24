@@ -34,4 +34,5 @@ export {
   requestPasswordRecovery,
   resetPassword,
 } from "./session";
+export { switchedOn } from "./switched-on";
 export { addressHeaders } from "./visitor-forward";

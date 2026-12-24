@@ -9,6 +9,8 @@ import {
   visibleSidebarGroups,
 } from "./sidebar-items";
 
+const NONE: ReadonlySet<string> = new Set();
+
 const ids = (groups: typeof sidebarItems) =>
   groups.flatMap((group) => group.items.map((item) => item.id));
 
@@ -48,18 +50,20 @@ describe("sidebar visibility", () => {
         .find((item) => item.id === "janitor")
         ?.subItems?.map((item) => item.title);
 
-    expect(janitorOf(sidebarFor(NO_MENU_RIGHTS))).toBeUndefined();
+    expect(janitorOf(sidebarFor(NO_MENU_RIGHTS, NONE))).toBeUndefined();
     expect(
-      janitorOf(sidebarFor({ janitor: true, janitorProblems: true }))
+      janitorOf(sidebarFor({ janitor: true, janitorProblems: true }, NONE))
     ).toEqual(["Today", "Problems", "Areas", "Shifts", "Staff", "Setup"]);
     // Reports are for supervisors; a viewer gets no way into a closed page.
     expect(
-      janitorOf(sidebarFor({ janitor: true, janitorProblems: false }))
+      janitorOf(sidebarFor({ janitor: true, janitorProblems: false }, NONE))
     ).toEqual(["Today", "Areas", "Shifts", "Staff", "Setup"]);
   });
 
   it("brings back nothing else with it", () => {
-    const shown = ids(sidebarFor({ janitor: true, janitorProblems: true }));
+    const shown = ids(
+      sidebarFor({ janitor: true, janitorProblems: true }, NONE)
+    );
     expect(shown.filter((id) => !ids(sidebarItems).includes(id))).toEqual([
       "janitor",
     ]);

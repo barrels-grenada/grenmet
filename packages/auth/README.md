@@ -345,6 +345,10 @@ const picture = await opspictureGetPicture({
 
 `request` also takes `idempotencyKey`, `background` and `timeoutMs`. Make a new client for every request and never keep it: it carries that person's token. Never put a token into `configureApiClient`.
 
+### `switchedOn(config, keys, report)`
+
+Which release switches are on, for a menu item or a panel of an unfinished feature in a staff app ([landing switched off](../../docs/agents/landing-switched-off.md)). Never rejects: an error goes to `report` and reads as off.
+
 ## Types
 
 ```ts

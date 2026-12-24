@@ -27,6 +27,11 @@ interface AdminNavItemBase {
   id: string;
   newTab?: boolean;
   /**
+   * Key of the release switch of an unfinished feature. `withoutSwitchedOff`
+   * leaves the item out while it is off (docs/agents/landing-switched-off.md).
+   */
+  releaseSwitch?: string;
+  /**
    * A hint for the app's own filter (a permission key, a plan name). The kit
    * never reads it: `filterNavigation` hands it to the app's predicate.
    */
@@ -239,6 +244,26 @@ export function filterNavigation(
     }
   }
   return result;
+}
+
+/** The release switches that the items name, each once. */
+export function releaseSwitchesIn(groups: readonly AdminNavGroup[]): string[] {
+  const keys = groups
+    .flatMap((group) => group.items)
+    .flatMap((item) => [item, ...(hasSubItems(item) ? item.subItems : [])])
+    .flatMap((item) => item.releaseSwitch ?? []);
+  return [...new Set(keys)];
+}
+
+/** The navigation without the items whose release switch is not in `on`. */
+export function withoutSwitchedOff(
+  groups: readonly AdminNavGroup[],
+  on: ReadonlySet<string>
+): AdminNavGroup[] {
+  return filterNavigation(
+    groups,
+    ({ releaseSwitch }) => releaseSwitch === undefined || on.has(releaseSwitch)
+  );
 }
 
 export interface AdminSearchEntry {

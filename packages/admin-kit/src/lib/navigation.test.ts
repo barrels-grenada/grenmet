@@ -7,6 +7,8 @@ import {
   getSearchEntries,
   getTabItems,
   MAX_TAB_ITEMS,
+  releaseSwitchesIn,
+  withoutSwitchedOff,
 } from "./navigation";
 
 describe("getActiveIds", () => {
@@ -125,6 +127,40 @@ describe("filterNavigation", () => {
       (item) => item.requires !== "admin"
     );
     expect(result.map((group) => group.id)).toEqual(["h"]);
+  });
+});
+
+describe("release switches", () => {
+  const groups: AdminNavGroup[] = [
+    {
+      id: "g",
+      items: [
+        { id: "a", title: "A", url: "/a" },
+        { id: "b", releaseSwitch: "new-b", title: "B", url: "/b" },
+        {
+          id: "p",
+          subItems: [
+            { id: "p1", releaseSwitch: "new-p", title: "P1", url: "/p1" },
+            { id: "p2", releaseSwitch: "new-b", title: "P2", url: "/p2" },
+          ],
+          title: "P",
+        },
+      ],
+    },
+  ];
+  const ids = (on: string[]) =>
+    getSearchEntries(withoutSwitchedOff(groups, new Set(on))).map(
+      (entry) => entry.id
+    );
+
+  it("names each switch once, those of sub-items too", () => {
+    expect(releaseSwitchesIn(groups)).toEqual(["new-b", "new-p"]);
+  });
+
+  it("leaves out what is off, from the menu and so from the search", () => {
+    expect(ids([])).toEqual(["a"]);
+    expect(ids(["new-p"])).toEqual(["a", "p1"]);
+    expect(ids(["new-b", "new-p"])).toEqual(["a", "b", "p1", "p2"]);
   });
 });
 

@@ -8,9 +8,10 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return admitStaff(
-    ({ avatar, menuRights, user }) => (
+    ({ avatar, menuRights, switchedOn, user }) => (
       <GmsAdminShell
         menuRights={menuRights}
+        switchedOn={switchedOn}
         user={{
           avatar,
           email: user.email,

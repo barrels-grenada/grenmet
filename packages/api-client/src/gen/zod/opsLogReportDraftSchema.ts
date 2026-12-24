@@ -42,6 +42,10 @@ export const opsLogReportDraftSchema = z.object({
    */
   cannot_send: z.union([z.string(), z.null().nullable()]),
   /**
+   * Seen Key
+   */
+  seen_key: z.string(),
+  /**
    * OpsLogReportContent
    */
   content: opsLogReportContentSchema,

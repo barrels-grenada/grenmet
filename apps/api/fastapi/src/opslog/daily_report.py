@@ -22,6 +22,7 @@ Private entries never enter a report. People are stored as ids and named at read
 Service functions flush; routers commit.
 """
 
+import hashlib
 import uuid
 from collections.abc import Iterable, Sequence
 from datetime import date, datetime, time, timedelta
@@ -519,6 +520,13 @@ async def _gather(
     )
 
 
+def _seen_key(content: StoredContent) -> str:
+    """The same for as long as the gathered parts stay the same."""
+    return hashlib.sha256(
+        content.model_dump_json(include={"parts"}).encode()
+    ).hexdigest()
+
+
 # --- reading ------------------------------------------------------------------------
 
 
@@ -909,6 +917,7 @@ async def _draft(
         updated_at=report.updated_at,
         updated_by_name=names.get(editor),
         cannot_send=cannot_send,
+        seen_key=_seen_key(gathered),
         content=await _content(session, gathered, membership),
     )
 
@@ -1005,8 +1014,10 @@ async def submit_report(
     author: User,
     revision: int,
     reason: str | None,
+    seen_key: str | None = None,
 ) -> OpsLogReportPublic:
-    """Keep the report as it stands now. The row lock numbers the versions."""
+    """Keep the report as it stands now. The row lock numbers the versions.
+    ``seen_key`` is the draft's: the sender vouches only for what they read."""
     report = await _get(
         session,
         organisation_id=membership.organisation_id,
@@ -1029,6 +1040,11 @@ async def submit_report(
         moved = await _moved_away(session, report, *last)
         if moved is not None:
             raise OpsLogConflictError(moved)
+    if seen_key is not None and seen_key != _seen_key(content):
+        raise OpsLogConflictError(
+            "The log or another part of this report changed after you read it. Read "
+            "it again, then send it."
+        )
     session.add(
         OpsLogDailyReportVersion(
             report_id=report.id,

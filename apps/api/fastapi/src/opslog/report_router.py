@@ -569,7 +569,8 @@ async def update_daily_report(
     description=(
         "Keeps the report as it stands now. The first time is version 1; after that "
         "every send is a new version and needs a `reason`. No version is ever "
-        "changed or removed."
+        "changed or removed. With `seen_key` it is 409 when the gathered parts "
+        "changed since you read the draft."
     ),
     operation_id="opslogSubmitDailyReport",
     responses=WRITE_ERRORS,
@@ -588,6 +589,7 @@ async def submit_daily_report(
         author=org.user,
         revision=payload.revision,
         reason=payload.reason,
+        seen_key=payload.seen_key,
     )
     await session.commit()
     return report

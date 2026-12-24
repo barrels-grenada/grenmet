@@ -251,6 +251,14 @@ class OpsLogReportSubmit(BaseModel):
     revision: int = Field(ge=1, le=1_000_000)
     #: Required once the report was sent: why it changes.
     reason: Annotated[str, _words(500), NoNul] | None = None
+    seen_key: str | None = Field(
+        default=None,
+        max_length=64,
+        description=(
+            "The `seen_key` of the draft you read. 409 when what the system gathers "
+            "changed since; a form always sends it."
+        ),
+    )
 
 
 class OpsLogReportVersionSummary(BaseModel):
@@ -307,4 +315,7 @@ class OpsLogReportDraft(OpsLogReportSummary):
     updated_by_name: str | None
     #: Why you cannot send it, in words; null when nothing stands in the way.
     cannot_send: str | None
+    #: Stands for what the system gathered, without the four own fields. Send it back
+    #: with the report, so nothing goes out that you did not see.
+    seen_key: str
     content: OpsLogReportContent

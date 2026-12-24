@@ -300,11 +300,14 @@ code of a pull request.
    the code). Never add a longer wait or time limit, a retry, a skip or a
    quarantine. A cause you cannot name, or one that needs an Ask First or
    human-only area, is reported and left alone.
-4. Run each repaired test at least 50 times in a row, on its own and then with
-   its file. Every run must pass; if one fails, the repair is not done. Where a
-   quarantine line or tag exists for a repaired test, remove it.
+4. Remove the repaired test's quarantine line or tag, if it has one, before you
+   count: a quarantined test can fail, or not run at all, and still look green.
+   Then run it at least 50 times in a row, on its own and then with its file, and
+   read in each result that this test ran and passed. If one run fails, the repair
+   is not done.
 5. Run `pnpm verify:changed`, push the branch and open one draft PR into dev with
-   `gh pr create --draft --base dev`; do not use /commit, which marks it ready. For
+   the REST call in docs/agents/tool-usage.md plus `-F draft=true` (`gh pr create`
+   is blocked in the cloud sandbox); do not use /commit, which marks it ready. For
    each test give the run links, the cause, the repair and how many times it
    passed, and list the tests you left alone and why. Send the phone alert
    naming the draft PR, and finish with that summary.

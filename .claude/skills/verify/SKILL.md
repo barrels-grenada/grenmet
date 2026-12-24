@@ -23,7 +23,10 @@ it refuses real email. On any other running stack, only read.
    curl -s -o /dev/null -w '%{http_code}\n' http://localhost:3003
    ```
 
-   Use a running server as it is; start a missing one with the `preview` skill.
+   If the check needs a sign-in or a write, use the journeys' own stack (see
+   Limits and step 2) from the start: the shared development stack refuses the
+   test person. Otherwise use a running server as it is, and start a missing one
+   with the `preview` skill. If the ports are taken, that part is not checked.
    Never start a second one or stop one you did not start. A running server may
    serve another checkout: if it does not have your change, that is not checked.
 
@@ -40,11 +43,14 @@ it refuses real email. On any other running stack, only read.
    ~/.local/bin/heavy pnpm exec playwright screenshot --viewport-size=390,844 --color-scheme=dark http://localhost:3003 /tmp/verify-390-dark.png
    ```
 
-4. **For an API change** call the real route: signed out (401), as a seeded
-   person without the permission (403) and with it (success).
+4. **For an API change** call the real route with valid parameters and compare
+   with the access the route declares. A `public` route answers anyone. A `me`
+   route answers 401 signed out. An `org` or `admin` route answers 401 signed
+   out, 403 to a seeded person without the permission, and succeeds with it.
+   A 422 means the call was wrong, not that access was checked. Signed out:
 
    ```bash
-   curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8000/api/v1/auth/org/roles
+   curl -s -o /dev/null -w '%{http_code}\n' 'http://localhost:8000/api/v1/auth/org/roles?organisation_id=<id>'
    ```
 
 5. **Try to break it**, whichever apply: empty; very long; the same button

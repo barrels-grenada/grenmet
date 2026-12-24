@@ -1,0 +1,277 @@
+"""Lessons, paths and levels; included by ``router.py`` under ``/hr``."""
+
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query
+
+from src.dependencies import CurrentUser, SessionDep
+from src.feature_flags.dependencies import require_flag
+from src.feature_flags.releases import TRAINING_COURSE
+from src.models import ApiError
+from src.openapi_responses import AUTHENTICATED, NOT_FOUND
+from src.pagination import PaginationDep
+
+from . import lessons, levels
+from .lesson_schemas import (
+    TrainingCoursePublic,
+    TrainingLessonChange,
+    TrainingLessonInput,
+    TrainingLessonPublic,
+    TrainingLevelInput,
+    TrainingLevelPublic,
+    TrainingLevelWithdrawInput,
+    TrainingPathChange,
+    TrainingPathInput,
+    TrainingPathPublic,
+    TrainingProgressPublic,
+)
+from .models import TrainingLesson, TrainingPath
+
+router = APIRouter()
+
+# The last parameter of every route, so authentication answers first.
+CourseOn = Annotated[None, Depends(require_flag(TRAINING_COURSE.key))]
+
+OrganisationId = Annotated[str, Query(min_length=1, max_length=100)]
+DepartmentId = Annotated[
+    str | None,
+    Query(max_length=100, description="Left out, the caller's own department."),
+]
+REFUSED: dict[int | str, dict[str, Any]] = {
+    403: {"model": ApiError, "description": "Department access denied"}
+}
+INVALID: dict[int | str, dict[str, Any]] = {
+    400: {"model": ApiError, "description": "Not possible for this department"}
+}
+TAKEN: dict[int | str, dict[str, Any]] = {
+    409: {"model": ApiError, "description": "Number or name already used"}
+}
+
+
+@router.get(
+    "/training-course",
+    response_model=TrainingCoursePublic,
+    status_code=200,
+    summary="Read the lessons and paths of a department",
+    description="For everybody who works in the department and for whoever may read its training. Who is on a path is shown only to a caller who may change it.",
+    responses={**REFUSED, **NOT_FOUND},
+)
+async def read_training_course(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    organisation_id: OrganisationId,
+    department_id: DepartmentId = None,
+    _on: CourseOn,
+) -> Any:
+    return await lessons.read_course(
+        session=session,
+        actor=current_user,
+        organisation_id=organisation_id,
+        department_id=department_id,
+    )
+
+
+@router.post(
+    "/training-lessons",
+    response_model=TrainingLessonPublic,
+    status_code=201,
+    summary="Add a lesson to a department",
+    description="Requires hr.training_course.set for the department.",
+    responses={**NOT_FOUND, **REFUSED, **TAKEN},
+)
+async def create_training_lesson(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    payload: TrainingLessonInput,
+    _on: CourseOn,
+) -> Any:
+    saved = await lessons.add_lesson(
+        session=session, actor=current_user, payload=payload
+    )
+    await session.commit()
+    return saved
+
+
+@router.put(
+    "/training-lessons/{lesson_id}",
+    response_model=TrainingLessonPublic,
+    status_code=200,
+    summary="Change a lesson",
+    description="Requires hr.training_course.set for the department. Replaces number, title, minutes and link; levels that people reached stay.",
+    responses={**AUTHENTICATED, **NOT_FOUND, **TAKEN},
+)
+async def update_training_lesson(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    lesson_id: uuid.UUID,
+    payload: TrainingLessonChange,
+    _on: CourseOn,
+) -> Any:
+    saved = await lessons.change_lesson(
+        session=session, actor=current_user, lesson_id=lesson_id, payload=payload
+    )
+    await session.commit()
+    return saved
+
+
+@router.delete(
+    "/training-lessons/{lesson_id}",
+    status_code=204,
+    summary="End a lesson",
+    description="Requires hr.training_course.remove for the department. The lesson leaves every path; it and its levels are kept.",
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def remove_training_lesson(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    lesson_id: uuid.UUID,
+    _on: CourseOn,
+) -> None:
+    await lessons.end(
+        session=session, actor=current_user, model=TrainingLesson, row_id=lesson_id
+    )
+    await session.commit()
+
+
+@router.post(
+    "/training-paths",
+    response_model=TrainingPathPublic,
+    status_code=201,
+    summary="Add a path through the lessons of a department",
+    description="Requires hr.training_course.set for the department. For everybody in the department or for chosen people who work there.",
+    responses={**NOT_FOUND, **INVALID, **REFUSED, **TAKEN},
+)
+async def create_training_path(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    payload: TrainingPathInput,
+    _on: CourseOn,
+) -> Any:
+    saved = await lessons.add_path(session=session, actor=current_user, payload=payload)
+    await session.commit()
+    return saved
+
+
+@router.put(
+    "/training-paths/{path_id}",
+    response_model=TrainingPathPublic,
+    status_code=200,
+    summary="Change a path",
+    description="Requires hr.training_course.set for the department. Replaces the name, the lessons in order and the people.",
+    responses={**INVALID, **AUTHENTICATED, **NOT_FOUND, **TAKEN},
+)
+async def update_training_path(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    path_id: uuid.UUID,
+    payload: TrainingPathChange,
+    _on: CourseOn,
+) -> Any:
+    saved = await lessons.change_path(
+        session=session, actor=current_user, path_id=path_id, payload=payload
+    )
+    await session.commit()
+    return saved
+
+
+@router.delete(
+    "/training-paths/{path_id}",
+    status_code=204,
+    summary="End a path",
+    description="Requires hr.training_course.remove for the department. Lessons and levels stay.",
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def remove_training_path(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    path_id: uuid.UUID,
+    _on: CourseOn,
+) -> None:
+    await lessons.end(
+        session=session, actor=current_user, model=TrainingPath, row_id=path_id
+    )
+    await session.commit()
+
+
+@router.get(
+    "/training-progress",
+    response_model=TrainingProgressPublic,
+    status_code=200,
+    summary="Read how far people are in their lessons",
+    description="People who work in one department now, furthest behind first. A caller with training access sees every lesson, a trainer the lessons they can teach, everybody else only themselves. behind_only keeps people with a lesson not yet done alone.",
+    responses={**REFUSED, **NOT_FOUND},
+)
+async def read_training_progress(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    pagination: PaginationDep,
+    organisation_id: OrganisationId,
+    department_id: DepartmentId = None,
+    behind_only: bool = False,
+    own_only: bool = False,
+    _on: CourseOn,
+) -> Any:
+    return await levels.read_progress(
+        session=session,
+        actor=current_user,
+        organisation_id=organisation_id,
+        department_id=department_id,
+        behind_only=behind_only,
+        own_only=own_only,
+        page=pagination.page,
+        size=pagination.size,
+    )
+
+
+@router.post(
+    "/training-levels",
+    response_model=TrainingLevelPublic,
+    status_code=201,
+    summary="Record how far a colleague came in a lesson",
+    description="For a holder of hr.training_levels.record in the department, or for somebody who can teach this lesson and works there; never for oneself. Only the key gives or replaces the level can_teach, and only it names another trainer. Refused for a day before the newest entry that counts.",
+    responses={**NOT_FOUND, **INVALID, **REFUSED},
+)
+async def create_training_level(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    payload: TrainingLevelInput,
+    _on: CourseOn,
+) -> Any:
+    saved = await levels.record_level(
+        session=session, actor=current_user, payload=payload
+    )
+    await session.commit()
+    return saved
+
+
+@router.post(
+    "/training-levels/{entry_id}/withdraw",
+    response_model=TrainingLevelPublic,
+    status_code=200,
+    summary="Withdraw a wrongly recorded level",
+    description="Requires hr.training_levels.withdraw for the lesson's department; never for an entry about oneself. The entry is kept with the reason; the level before it counts again.",
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def withdraw_training_level(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    entry_id: uuid.UUID,
+    payload: TrainingLevelWithdrawInput,
+    _on: CourseOn,
+) -> Any:
+    saved = await levels.withdraw_level(
+        session=session, actor=current_user, entry_id=entry_id, reason=payload.reason
+    )
+    await session.commit()
+    return saved

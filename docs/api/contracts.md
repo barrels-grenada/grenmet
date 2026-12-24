@@ -1903,7 +1903,7 @@ worker jobs) and to how they signed in: `actor_session` (`account` or `app`) and
 
 HR `entity_type` values: `employee` (user id; profile, address, employment, approval
 authority), `leave_request`, `absentee_report`, `shift_swap`, `status_report`,
-`timesheet` (incl. entries), `parking_permit`, `training_record`, `training_requirement`,
+`timesheet` (incl. entries), `parking_permit`, `training_record`, `training_requirement`, `training_lesson`, `training_path`, `training_level_entry`,
 `read_sign_document` (incl. versions and confirmations), `employee_document`,
 `department`, `grade`, `workflow_template` (incl. steps), `calendar_event`,
 `public_holiday`.
@@ -2636,6 +2636,17 @@ Certificate files remain in Employee Documents; a record does not grant document
 - `GET /api/v1/hr/training-requirements`: requirements in force in the caller's scope, and `departments` (with the positions held there) the caller may set training for.
 - `POST /api/v1/hr/training-requirements`: requires `hr.training_requirements.set` for the department (403 otherwise, also for an unknown one). Sending a course already required for the same department and position changes `valid_months` (1 to 120, or null).
 - `DELETE /api/v1/hr/training-requirements/{requirement_id}`: requires `hr.training_requirements.remove`; ends the requirement and keeps the row. 404 outside the scope.
+
+### HR lessons
+
+One department has one course: numbered lessons and paths through them. A path is for everybody in the department or for chosen people. Levels are `seen`, `with_help`, `alone` and `can_teach`; the newest entry (by `taught_on`, then time of recording) that is not withdrawn counts. Separate from training records and required training.
+
+- `GET /api/v1/hr/training-course` (`organisation_id`, optional `department_id`): lessons and paths for whoever works in the department or may read its training. `member_ids` and `people` are empty without `hr.training_course.set`. 403 for another department.
+- `POST /api/v1/hr/training-lessons`, `PUT .../{lesson_id}` and `POST /api/v1/hr/training-paths`, `PUT .../{path_id}`: `hr.training_course.set`. PUT replaces the whole lesson or path. 400 for a lesson or person outside the department, 409 for a number or name in use. `link_url` is https only.
+- `DELETE /api/v1/hr/training-lessons/{lesson_id}` and `DELETE /api/v1/hr/training-paths/{path_id}`: `hr.training_course.remove`; ended, never deleted.
+- `GET /api/v1/hr/training-progress` (`organisation_id`, optional `department_id`, `behind_only`, `own_only`, `page`, `size`): people who work in the department now, furthest behind first. `left` counts the lessons not yet `alone` or `can_teach`. Everything with training access, the lessons they can teach for a trainer, otherwise only the caller's row. `may_give` names the levels the caller may record.
+- `POST /api/v1/hr/training-levels`: `hr.training_levels.record` in the department, or an own level `can_teach` in this lesson while working there; never for oneself (403). Only the key gives or replaces `can_teach` and names another `trained_by`. 400 for a future date or a day before the newest entry that counts. An entry about oneself cannot be withdrawn (404).
+- `POST /api/v1/hr/training-levels/{entry_id}/withdraw`: `hr.training_levels.withdraw`, with a reason; the entry is kept.
 
 ### HR read and sign
 

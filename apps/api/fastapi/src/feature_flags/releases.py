@@ -33,8 +33,13 @@ class ReleaseSwitch:
         return ["local", "staging"] if self.staging else ["local"]
 
 
+#: Lessons, paths and levels in the HR app.
+TRAINING_COURSE = ReleaseSwitch(
+    key="hr-training-course", issue=1890, remove_by=date(2027, 3, 19)
+)
+
 #: Every switch of this file, one a line. Remove its constant with its line.
-RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = ()
+RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (TRAINING_COURSE,)
 
 
 def find(key: str) -> ReleaseSwitch | None:

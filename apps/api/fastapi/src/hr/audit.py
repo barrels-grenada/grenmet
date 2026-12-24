@@ -62,7 +62,13 @@ from .payroll.models import (
 from .read_sign.models import ReadSignDocument, ReadSignVersion
 from .roster.models import PublicHoliday, RosterPeriod, RosterRuleSet
 from .timesheet.models import DepartmentPolicy, Timesheet, TimesheetEntry
-from .training.models import TrainingRecord, TrainingRequirement
+from .training.models import (
+    TrainingLesson,
+    TrainingLevelEntry,
+    TrainingPath,
+    TrainingRecord,
+    TrainingRequirement,
+)
 from .workflow.models import (
     WorkflowInstance,
     WorkflowStepInstance,
@@ -233,6 +239,25 @@ def _department_permission(
         return department_id in permitted
 
     return check
+
+
+async def _training_level(session: AsyncSession, actor: User, entity_id: str) -> bool:
+    """The person, and who may read the training of the lesson's department. Where the
+    person works now does not matter: the entry stays with the lesson."""
+    entry_id = parse_uuid(entity_id)
+    entry = await session.get(TrainingLevelEntry, entry_id) if entry_id else None
+    if entry is None:
+        return False
+    if entry.user_id == actor.id:
+        return True
+    lesson = await session.get_one(TrainingLesson, entry.lesson_id)
+    return any(
+        [
+            lesson.department_id
+            in await permitted_departments(session, actor, lesson.organisation_id, key)
+            for key in ("hr.training.read.department", "hr.training.manage")
+        ]
+    )
 
 
 async def _employee(session: AsyncSession, actor: User, entity_id: str) -> bool:
@@ -584,6 +609,36 @@ def register() -> None:
         record_type="training_requirement",
         label="Required training",
         exclude=("position_key", "course_key"),
+    )
+
+    registry.register_entity(
+        "training_lesson",
+        _department_permission(
+            TrainingLesson, "hr.training.read.department", uuid_id=True
+        ),
+    )
+    registry.track(TrainingLesson, record_type="training_lesson", label="Lesson")
+    registry.register_entity(
+        "training_path",
+        _department_permission(
+            TrainingPath, "hr.training.read.department", uuid_id=True
+        ),
+    )
+    registry.track(
+        TrainingPath,
+        record_type="training_path",
+        label="Lesson path",
+        exclude=("name_key",),
+    )
+    registry.register_entity(
+        "training_level_entry",
+        _training_level,
+    )
+    registry.track(
+        TrainingLevelEntry,
+        record_type="training_level_entry",
+        label="Lesson level",
+        sensitive=("withdraw_reason",),
     )
 
     registry.register_entity("read_sign_document", _read_sign_document)

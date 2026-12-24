@@ -74,6 +74,35 @@ The **matrix** compares everybody employed today with what they need:
 The matrix does not certify competency and does not stop anybody from being rostered.
 Training sessions (date, place, seats, attendance) are not built yet.
 
+## Lessons and paths (#1890)
+
+A department's own course on its daily work, taught by one colleague to the next. It is
+separate from training records: a certificate is completed or not and may end, a lesson
+is learned in steps and does not end.
+
+It is off on staging and on the live site until the release switch `hr-training-course`
+is on ([how that works](../agents/landing-switched-off.md)). Off, its addresses answer
+"not found" and its screens are not shown.
+
+- A **lesson** has a number, a title, the minutes it takes and a link to where it can be
+  read. A **path** is a list of lessons in order, for everybody in the department or for
+  chosen people. HR or the manager sets both.
+- Four **levels**: seen, done with help, done alone, can teach. The one with the
+  latest day counts, so a level can also go down; a day before it is refused. A lesson is done from "done alone".
+- **Who records a level:** HR and managers in their scope, and anybody who can teach the
+  lesson, for colleagues in the same department. Nobody records their own. Only HR or a
+  manager makes somebody a trainer ("can teach") or changes the level of a trainer.
+- Each entry keeps the day, who taught and who recorded it. A wrong one is withdrawn
+  with a reason and kept, never by the person it is about.
+- The change history names who was put on or taken off a path, and who did it.
+- **Who sees it:** everybody their own lessons; a trainer the colleagues who need the
+  lessons they teach; HR, managers and supervisors the whole department, furthest behind
+  first.
+- Somebody who changes department keeps their levels. A chosen path of the old
+  department no longer applies to them.
+- No period is set for keeping levels, as for training records.
+- It shows that somebody can use a system or do a task. It does not certify competency.
+
 ## Read and sign (#1890)
 
 HR puts out a document with a date to confirm by, for everybody or for chosen
@@ -125,11 +154,12 @@ follow up on the whole audience of every version.
   store for signed forms). No period is set for keeping confirmations and no job removes
   them.
 
-No course catalogue or competency assessment is included. Certificate files remain
+No competency assessment is included. Certificate files remain
 separately managed in Employee Documents.
 
 Backend integration tests live in `tests/hr/test_training.py`,
-`tests/hr/test_training_matrix.py` and `tests/hr/test_read_sign.py`, covering scope,
+`tests/hr/test_training_matrix.py`, `tests/hr/test_training_lessons.py` and
+`tests/hr/test_read_sign.py`, covering scope,
 validation, history, transfers, pagination and concurrent archival. They require a
 disposable PostgreSQL service with database-creation privileges. The application's
 restricted database role must not be elevated for tests. Run the repository's

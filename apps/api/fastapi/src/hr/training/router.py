@@ -9,6 +9,7 @@ from src.openapi_responses import AUTHENTICATED, NOT_FOUND
 from src.pagination import PaginationDep
 
 from . import matrix, requirements, service
+from .lesson_router import router as lesson_router
 from .schemas import (
     TrainingArchiveInput,
     TrainingEmployeeList,
@@ -22,6 +23,7 @@ from .schemas import (
 )
 
 router = APIRouter(prefix="/hr", tags=["hr-training"])
+router.include_router(lesson_router)
 
 
 @router.get(

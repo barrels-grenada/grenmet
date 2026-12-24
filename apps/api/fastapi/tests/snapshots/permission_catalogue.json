@@ -40,14 +40,6 @@
       "audit_reads": false,
       "description": "Open the Barrels admin console (admin.barrels.gd); each action still needs its own key"
     },
-    "app.bus.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
-      "audit_reads": false,
-      "description": "Sign in to the Bus app"
-    },
     "app.bookings.access": {
       "binding": "global",
       "entitlement": "app",
@@ -55,6 +47,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Sign in to Barrels Bookings"
+    },
+    "app.bus.access": {
+      "binding": "global",
+      "entitlement": "app",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign in to the Bus app"
     },
     "app.docs.access": {
       "binding": "global",
@@ -2071,6 +2071,38 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Read training history within assigned departments"
+    },
+    "hr.training_course.remove": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "End a lesson or a path of a department"
+    },
+    "hr.training_course.set": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Set the lessons of a department and the paths of people through them"
+    },
+    "hr.training_levels.record": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record how far somebody came in a lesson, and who may teach it"
+    },
+    "hr.training_levels.withdraw": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Withdraw a wrongly recorded lesson level"
     },
     "hr.training_requirements.remove": {
       "binding": "global",
@@ -4534,6 +4566,12 @@
         "app.bookings.access"
       ]
     },
+    "bus-member": {
+      "description": "Bus app member: sign in to the Bus app; transport roles are separate",
+      "keys": [
+        "app.bus.access"
+      ]
+    },
     "cap-admin": {
       "description": "CAP administrator: full alert lifecycle + settings",
       "keys": [
@@ -4680,6 +4718,10 @@
         "hr.read_sign.remind",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_course.remove",
+        "hr.training_course.set",
+        "hr.training_levels.record",
+        "hr.training_levels.withdraw",
         "leave.request.action",
         "leave.request.create.self",
         "parking.permit.create",
@@ -4733,6 +4775,10 @@
         "hr.read_sign.remind",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_course.remove",
+        "hr.training_course.set",
+        "hr.training_levels.record",
+        "hr.training_levels.withdraw",
         "leave.request.action",
         "leave.request.create.self",
         "parking.permit.create",
@@ -4953,6 +4999,10 @@
         "hr.staff.read",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_course.remove",
+        "hr.training_course.set",
+        "hr.training_levels.record",
+        "hr.training_levels.withdraw",
         "hr.training_requirements.remove",
         "hr.training_requirements.set",
         "leave.request.action",
@@ -5021,12 +5071,6 @@
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
-      ]
-    },
-    "bus-member": {
-      "description": "Bus app member: sign in to the Bus app; transport roles are separate",
-      "keys": [
-        "app.bus.access"
       ]
     },
     "janitor-member": {
@@ -5376,6 +5420,10 @@
     "attendance.terminals.manage",
     "roster.import",
     "hr.training.manage",
+    "hr.training_course.set",
+    "hr.training_course.remove",
+    "hr.training_levels.record",
+    "hr.training_levels.withdraw",
     "hr.read_sign.remind"
   ]
 }

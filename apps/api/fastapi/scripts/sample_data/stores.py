@@ -198,11 +198,14 @@ async def _requisition(
     result: SeedResult,
 ) -> None:
     """Made once and moved to its end. A run that broke off is finished by the next
-    one, unless somebody else has decided."""
+    one, unless somebody else has decided or changed it. A requisition of anybody else
+    is never touched, also when it has the same purpose."""
     purpose, end, wanted = sample
     held = await session.scalar(
         select(Requisition).where(
-            Requisition.department_id == DEPARTMENT_ID, Requisition.purpose == purpose
+            Requisition.department_id == DEPARTMENT_ID,
+            Requisition.requester_user_id == officer.user.id,
+            Requisition.purpose == purpose,
         )
     )
     started = held.status if held is not None else None
@@ -211,6 +214,11 @@ async def _requisition(
         or started == end
         or held.decided_by_user_id not in (None, manager.user.id)
     ):
+        return
+    if held is not None and {
+        line.item_id: line.requested_quantity for line in held.lines
+    } != {items[sku].id: quantity for sku, quantity in wanted.items()}:
+        result.skipped.append(f"{purpose}: somebody changed its lines")
         return
     if not room.is_active or not all(items[sku].is_active for sku in wanted):
         result.skipped.append(f"{purpose}: somebody closed the store room or an item")

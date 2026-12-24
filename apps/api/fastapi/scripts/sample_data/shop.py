@@ -52,6 +52,8 @@ NAMESPACE: Final = UUID("0b0b7b52-6f1e-4d5e-8a43-0c6f0d1f7a11")
 ORGANISATION_ID: Final = "org_sample_shop"
 NAME: Final = "Sample Corner Shop (made-up data)"
 SHOPKEEPER: Final[Account] = ("shopkeeper", "Sample", "Shopkeeper")
+#: The shared catalogue, and the two apps that open the shop.
+APP_KEYS: Final = (APP_KEY, "shopkeeper", "salesbus")
 SLUG: Final = "sample-corner-shop"
 ROUTE: Final = "Sample south route"
 STOPS: Final = ("Sample Mini Mart", "Sample Beach Bar", "Sample Bakery")
@@ -121,12 +123,12 @@ async def _business(session: AsyncSession, result: SeedResult) -> None:
             slug=SLUG,
             organisation_id=ORGANISATION_ID,
         )
+        # Only now: an app that somebody switches off later stays off.
+        for app_key in APP_KEYS:
+            await organisations.set_app_enabled(
+                session, organisation_id=ORGANISATION_ID, app_key=app_key, enabled=True
+            )
         result.created.append(f"business:{NAME}")
-    # Only when nobody has decided about it yet: one switched off stays off.
-    if await session.get(OrganisationApp, (ORGANISATION_ID, APP_KEY)) is None:
-        await organisations.set_app_enabled(
-            session, organisation_id=ORGANISATION_ID, app_key=APP_KEY, enabled=True
-        )
 
 
 async def _products(

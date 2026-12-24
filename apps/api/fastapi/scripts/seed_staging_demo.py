@@ -66,7 +66,7 @@ from datetime import UTC, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Iterator, Sequence
+    from collections.abc import AsyncIterator, Iterator
 
     from sqlalchemy import CursorResult
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -82,9 +82,7 @@ STUDIO_NAME = "Demo Glow Studio (synthetic)"
 STUDIO_SLUG = "demo-glow-studio"
 DEMO_DEPOSIT_LINK = "https://paypal.me/demo-deposit"
 ORGANISER_SLUG = "demo-island-events"
-ORGANISER_NAME = "Demo Island Events"
 PENDING_ORGANISER_SLUG = "demo-pending-promoters"
-PENDING_ORGANISER_NAME = "Demo Pending Promoters"
 EMAIL_DOMAIN = "example.com"
 GRENADA_OFFSET = timedelta(hours=-4)
 _LOCK_ID = 73190508
@@ -116,9 +114,6 @@ PROVIDERS = (
     ("Demo Ana", (0, 1, 2, 3, 4), time(9), time(17)),
     ("Demo Bea", (1, 2, 3, 4, 5), time(10), time(18)),
 )
-
-type BookingSpec = tuple[str, int, int, int, int, str, str]
-type ListingSpec = tuple[str, str, str, str, int, tuple[tuple[str, int, int], ...]]
 
 # key, service index, provider index, nearest day offset, local hour, kind, customer.
 # The day moves on to the provider's next (or, for a negative offset, previous)
@@ -435,11 +430,7 @@ async def seed_studio(
 
 
 async def seed_bookings(
-    session: AsyncSession,
-    actor: User,
-    now: datetime,
-    result: SeedResult,
-    bookings: Sequence[BookingSpec] = BOOKINGS,
+    session: AsyncSession, actor: User, now: datetime, result: SeedResult
 ) -> None:
     from sqlalchemy import select
 
@@ -475,7 +466,7 @@ async def seed_bookings(
             )
         )
     )
-    for key, s_idx, p_idx, days, hour, kind, who in bookings:
+    for key, s_idx, p_idx, days, hour, kind, who in BOOKINGS:
         note = f"{NOTE_PREFIX}{key}"
         if note in done:
             continue
@@ -578,7 +569,6 @@ async def seed_events(
     member: User | None,
     result: SeedResult,
     now: datetime,
-    specs: Sequence[ListingSpec] = LISTINGS,
 ) -> None:
     from sqlalchemy import select
 
@@ -602,7 +592,7 @@ async def seed_events(
         organiser = await create_organiser(
             session,
             organiser_user,
-            name=ORGANISER_NAME,
+            name="Demo Island Events",
             slug=ORGANISER_SLUG,
             bio="Synthetic organiser for staging demos.",
         )
@@ -641,7 +631,7 @@ async def seed_events(
         await create_organiser(
             session,
             pending_user,
-            name=PENDING_ORGANISER_NAME,
+            name="Demo Pending Promoters",
             slug=PENDING_ORGANISER_SLUG,
             bio="Waiting in the moderation queue.",
         )
@@ -649,7 +639,7 @@ async def seed_events(
         result.add("events:pending-organiser")
 
     listings: list[Listing] = []
-    for title, summary, category, venue, days, tiers in specs:
+    for title, summary, category, venue, days, tiers in LISTINGS:
         listing = await session.scalar(
             select(Listing).where(
                 Listing.organiser_id == organiser.id, Listing.title == title
@@ -788,77 +778,9 @@ async def silence_outbox(session: AsyncSession, started: datetime) -> int:
     return int(cast("CursorResult[Any]", outcome).rowcount or 0)
 
 
-async def close_later_mail(session: AsyncSession) -> None:
-    """Take the keys of the mail that the hourly jobs would queue later: the reminder
-    of each demo booking and demo ticket, and the notices that a request or a deposit
-    ran out. Those jobs queue each mail once, so a row that is already done stops it.
-    Bookings and tickets of anybody else keep their mail."""
-    from sqlalchemy import select
-
-    from src.auth.models import User
-    from src.bookings.models import Booking
-    from src.bookings.reminders import REMINDER_DEDUPE_PREFIX
-    from src.events.models import Listing, Organiser, Ticket
-    from src.events.reminders import reminder_key
-    from src.notifications.outbox_handlers import EMAIL_SEND
-    from src.outbox import Outbox, OutboxStatus
-    from src.utils.datetime import utc_now
-
-    now = utc_now()
-    bookings = await session.scalars(
-        select(Booking.id).where(
-            Booking.organisation_id == STUDIO_ID,
-            Booking.notes.like(f"{NOTE_PREFIX}%"),
-            Booking.starts_at > now,
-        )
-    )
-    keys = [
-        f"{prefix}{booking_id}"
-        for booking_id in bookings
-        for prefix in (
-            REMINDER_DEDUPE_PREFIX,
-            "booking-expired:",
-            "booking-payment-lapsed:",
-        )
-    ]
-    tickets = await session.execute(
-        select(Listing.id, User.id, Listing.starts_at)
-        .join(Ticket, Ticket.listing_id == Listing.id)
-        .join(User, User.id == Ticket.user_id)
-        .join(Organiser, Organiser.id == Listing.organiser_id)
-        .where(
-            Organiser.slug == ORGANISER_SLUG,
-            User.email.like(f"demo-%@{EMAIL_DOMAIN}"),
-            Listing.starts_at > now,
-        )
-        .distinct()
-    )
-    keys += [reminder_key(*row) for row in tickets.tuples()]
-    held = set(
-        await session.scalars(
-            select(Outbox.dedupe_key).where(
-                Outbox.topic == EMAIL_SEND, Outbox.dedupe_key.in_(keys)
-            )
-        )
-    )
-    session.add_all(
-        Outbox(
-            topic=EMAIL_SEND,
-            payload={},
-            dedupe_key=key,
-            status=OutboxStatus.DONE.value,
-            last_error="demo seed: not delivered",
-        )
-        for key in keys
-        if key not in held
-    )
-    await session.flush()
-
-
 async def _commit(session: AsyncSession, result: SeedResult) -> None:
     """Silence the demo's outbox rows, then commit, so nothing the seed queued
     is ever visible as pending to the ``drain_outbox`` job."""
-    await close_later_mail(session)
     silenced = await silence_outbox(session, result.started)
     if silenced:
         result.add(f"outbox:silenced:{silenced}")

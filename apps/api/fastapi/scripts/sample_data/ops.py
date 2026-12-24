@@ -49,7 +49,8 @@ LOG_NAME: Final = "Sample duty log (made-up data)"
 CATEGORY_NAME: Final = "Sample incidents (made-up data)"
 MARK: Final = "SAMPLE:"
 ACCOUNTS: Final = PEOPLE_ACCOUNTS[:3]
-#: Days up to today that get entries. A later run fills the days since the last one.
+#: Days up to today that get entries. A later run fills the
+#: gaps in them, and leaves older days empty.
 DAYS: Final = 3
 
 #: Grenada hour, log category, place, text.

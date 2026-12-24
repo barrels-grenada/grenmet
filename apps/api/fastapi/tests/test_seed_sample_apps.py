@@ -1,29 +1,44 @@
 """The sample log, incidents, stores and shop: added once, and nobody is told."""
 
 from collections.abc import Awaitable, Callable
+from contextlib import nullcontext
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from scripts import seed_sample
 from scripts.sample_data import common, ops, people, shop, stores
 from src import outbox
+from src.commerce import service as commerce
 from src.commerce.models import Product, Sale
 from src.incidents.models import Incident, IncidentStatus
 from src.notifications import service as notification_service
 from src.notifications.models import Notification, OutboundEmail
 from src.opslog import service as opslog
 from src.opslog.models import OpsLog, OpsLogEntry
-from src.organisations.models import Membership, PlatformOrganisation
+from src.organisations import service as organisations
+from src.organisations.models import (
+    Membership,
+    MembershipRole,
+    PlatformOrganisation,
+)
 from src.outbox import Outbox
 from src.salesbus.models import SalesbusRun, SalesbusVisit
 from src.staff.models import Department
 from src.stores import service as stores_service
-from src.stores.models import Requisition, StockLevel, StockMovement, StoreItem
+from src.stores.models import (
+    Requisition,
+    RequisitionLine,
+    RequisitionStatus,
+    StockLevel,
+    StockMovement,
+    StoreItem,
+)
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_today
+from tests.factories import make_user
 
 type Seed = Callable[[AsyncSession, common.SeedResult], Awaitable[None]]
 
@@ -211,8 +226,90 @@ async def test_the_shop_is_a_business_of_its_own_that_nobody_can_open(
     assert await db_async.scalar(members) is None
 
 
-def test_queueing_works_again_after_the_block() -> None:
-    before = (notification_service.notify, outbox.enqueue)
-    with common.nothing_queued():
-        assert (notification_service.notify, outbox.enqueue) != before
-    assert (notification_service.notify, outbox.enqueue) == before
+async def test_a_tester_who_is_added_sees_the_shop_in_both_apps(
+    db_async: AsyncSession,
+) -> None:
+    await load(db_async, shop.seed)
+    tester = await make_user(db_async)
+    await organisations.add_member(
+        db_async,
+        organisation_id=shop.ORGANISATION_ID,
+        user_id=tester.id,
+        role=MembershipRole.MEMBER,
+    )
+    await db_async.commit()
+
+    async def seen(app_key: str) -> list[str]:
+        rows = await commerce.list_my_organisations(
+            db_async, user_id=tester.id, app_key=app_key
+        )
+        return [organisation.id for organisation, _role in rows]
+
+    assert await seen("shopkeeper") == [shop.ORGANISATION_ID]
+    assert await seen("salesbus") == [shop.ORGANISATION_ID]
+
+    # An app that an admin switches off stays off.
+    await organisations.set_app_enabled(
+        db_async,
+        organisation_id=shop.ORGANISATION_ID,
+        app_key="salesbus",
+        enabled=False,
+    )
+    await db_async.commit()
+    await load(db_async, shop.seed)
+    assert await seen("salesbus") == []
+
+
+async def test_a_requisition_of_somebody_else_is_left_alone(
+    db_async: AsyncSession,
+) -> None:
+    """One with the same purpose, and a sample one whose lines were changed."""
+    await load(db_async, stores.seed)
+    [copied, changed] = [
+        purpose
+        for purpose, end, _ in stores.REQUISITIONS
+        if end in ("DELIVERED", "REJECTED")
+    ][:2]
+    tester = await make_user(db_async)
+    waiting = {"status": RequisitionStatus.SUBMITTED, "decided_by_user_id": None}
+    await db_async.execute(
+        update(Requisition)
+        .where(Requisition.purpose == copied)
+        .values(requester_user_id=tester.id, **waiting)
+    )
+    line = select(Requisition.id).where(Requisition.purpose == changed)
+    await db_async.execute(
+        update(RequisitionLine)
+        .where(RequisitionLine.requisition_id.in_(line))
+        .values(requested_quantity=RequisitionLine.requested_quantity + 1)
+    )
+    await db_async.execute(
+        update(Requisition).where(Requisition.purpose == changed).values(**waiting)
+    )
+    await db_async.commit()
+
+    result = await load(db_async, stores.seed)
+
+    assert result.skipped == [f"{changed}: somebody changed its lines"]
+    left = await db_async.scalars(
+        select(Requisition.purpose).where(
+            Requisition.status == RequisitionStatus.SUBMITTED,
+            Requisition.purpose.in_([copied, changed]),
+        )
+    )
+    assert sorted(p or "" for p in left) == sorted([copied, changed])
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_queueing_works_again_after_the_block(fails: bool) -> None:
+    notify, enqueue = notification_service.notify, outbox.enqueue
+    with (
+        pytest.raises(RuntimeError, match="stopped") if fails else nullcontext(),
+        common.nothing_queued(),
+    ):
+        assert notification_service.notify is not notify
+        assert outbox.enqueue is not enqueue
+        if fails:
+            raise RuntimeError("stopped")
+    assert notification_service.notify is notify
+    assert outbox.enqueue is enqueue

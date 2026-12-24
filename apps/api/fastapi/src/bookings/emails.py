@@ -214,16 +214,18 @@ def _non_refundable_line(hours: int | None, confirmed: bool) -> str:
 
 def _invite(mail: BookingEmail) -> dict[str, object]:
     """The optional invitation, as a quiet paragraph with one link. It promises
-    only what the code does: the customer's bookings with this business are listed
-    under My bookings once they are signed in with the same email and book again."""
+    only what the code does: the customer's bookings with this business can be listed
+    under My bookings once they are signed in with the same email and book again. The
+    link in the mail opens a booking that is missing there."""
     if not mail.account_invite_url:
         return {}
     return {
         "quiet": (
             "Booking never needs an account. If you would like one, it is free. "
             "Once you are signed in with this email address and book with "
-            f"{mail.business}, your bookings with them, including this one, are "
-            "listed under My bookings."
+            f"{mail.business}, your bookings with them, including this one, can be "
+            "listed under My bookings. If one is missing there, open it with the link "
+            "in its email."
         ),
         "quiet_link": layout.Action(
             "Create a free account or sign in", mail.account_invite_url

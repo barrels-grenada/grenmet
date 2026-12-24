@@ -588,7 +588,7 @@ def build_mail(managed: Managed, token: str | None = None) -> emails.BookingEmai
         manage_url=(
             manage_url(profile, token) if token else signed_manage_url(managed)
         ),
-        customer_email=managed.contact.email,
+        customer_email=managed.contact.mail_address,
         customer_phone=managed.contact.phone,
         notes=managed.booking.notes,
         account_invite_url=account_invite_for(profile, managed.contact),
@@ -623,7 +623,8 @@ async def queue_customer_email(
     kind: recipients.EmailKind,
 ) -> None:
     """``kind`` is ``requested`` for the answer to what the customer did or asked for."""
-    if not managed.contact.email:
+    to_email = managed.contact.mail_address
+    if not to_email:
         return
     sender = await business_identity(
         session,
@@ -633,7 +634,7 @@ async def queue_customer_email(
     )
     await outbox_handlers.enqueue_email(
         session,
-        to_email=managed.contact.email,
+        to_email=to_email,
         kind=kind,
         subject=message.subject,
         template=layout.CARD_TEMPLATE,
@@ -1117,7 +1118,12 @@ async def _create_booking(
 
     if payer is not None:
         # Lock order: account, then contact (the contact upsert below, then the link).
-        await contacts_service.lock_account(session, payer.id)
+        await contacts_service.start_own_record(
+            session,
+            profile.organisation_id,
+            account=await contacts_service.lock_account(session, payer.id),
+            email=str(payload.customer_email),
+        )
     customer, contact = await _upsert_customer(session, profile, payload, moment)
     await _require_under_open_cap(session, profile, customer, moment)
     if payer is not None:

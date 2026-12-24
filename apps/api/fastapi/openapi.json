@@ -1004,6 +1004,16 @@
               }
             }
           },
+          "503": {
+            "description": "The daily reminders are being written, and nothing was deleted: try again after `Retry-After` seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -2450,6 +2460,16 @@
           },
           "409": {
             "description": "Would leave no active superuser",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The daily reminders are being written, and nothing was deleted: try again after `Retry-After` seconds",
             "content": {
               "application/json": {
                 "schema": {
@@ -121195,7 +121215,7 @@
               }
             ],
             "title": "Account Invite Url",
-            "description": "Where a guest can create a free account or sign in, so this booking is listed under My bookings. Null once the booking's contact is linked to an account."
+            "description": "Where a guest can create a free account or sign in, so this booking can be listed under My bookings. Null once the booking's contact is linked to an account."
           },
           "new_clients_only": {
             "type": "boolean",
@@ -122887,6 +122907,11 @@
               }
             ],
             "title": "Phone"
+          },
+          "gets_mail": {
+            "type": "boolean",
+            "title": "Gets Mail",
+            "description": "False when there is no address to write to. If `email` is set, it is an earlier address that is not in use any more: show it, never write to it."
           }
         },
         "type": "object",
@@ -122894,7 +122919,8 @@
           "id",
           "name",
           "email",
-          "phone"
+          "phone",
+          "gets_mail"
         ],
         "title": "BookingStudioCustomer"
       },
@@ -132355,6 +132381,11 @@
             ],
             "title": "Email"
           },
+          "gets_mail": {
+            "type": "boolean",
+            "title": "Gets Mail",
+            "description": "False when there is no address to write to. If `email` is set, it is an earlier address that is not in use any more: show it, never write to it."
+          },
           "name": {
             "anyOf": [
               {
@@ -132428,6 +132459,7 @@
           "id",
           "organisation_id",
           "email",
+          "gets_mail",
           "name",
           "phone",
           "user_id",
@@ -132626,6 +132658,11 @@
             ],
             "title": "Email"
           },
+          "gets_mail": {
+            "type": "boolean",
+            "title": "Gets Mail",
+            "description": "False when there is no address to write to. If `email` is set, it is an earlier address that is not in use any more: show it, never write to it."
+          },
           "name": {
             "anyOf": [
               {
@@ -132692,6 +132729,7 @@
           "id",
           "organisation_id",
           "email",
+          "gets_mail",
           "name",
           "phone",
           "user_id",

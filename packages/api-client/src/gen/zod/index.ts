@@ -852,6 +852,7 @@ export {
   authDeleteUserMeStatus401Schema,
   authDeleteUserMeStatus403Schema,
   authDeleteUserMeStatus422Schema,
+  authDeleteUserMeStatus503Schema,
 } from "./authDeleteUserMeSchema.js";
 export {
   authDeleteUserErrorSchema,
@@ -864,6 +865,7 @@ export {
   authDeleteUserStatus404Schema,
   authDeleteUserStatus409Schema,
   authDeleteUserStatus422Schema,
+  authDeleteUserStatus503Schema,
 } from "./authDeleteUserSchema.js";
 export {
   authDescribeStepUpBodySchema,

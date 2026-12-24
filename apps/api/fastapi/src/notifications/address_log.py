@@ -135,7 +135,11 @@ CONTACT_ERASED_SUBJECT: Final = "Email to an erased contact"
 
 
 async def clear_contact_mail(
-    session: AsyncSession, *, organisation_id: str, email: str
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    email: str,
+    before: datetime | None = None,
 ) -> int:
     """Erase one business's mail to a contact who asked it to forget them (#1963), in
     the caller's transaction. Returns the number of rows changed.
@@ -152,15 +156,20 @@ async def clear_contact_mail(
     contact's own, matched on the same normalised form the tombstone hash uses, and
     nothing else (no name, no phone). Locks follow the drain's order (outbox rows, then
     the delivery log), so a send in flight finishes first and its log row is then
-    redacted. A second run finds nothing."""
+    redacted. A second run finds nothing.
+
+    ``before``: since then the address is another contact's, whose mail is not touched."""
     clean = service.normalise_email(email)
     now = utc_now()
+    logged_before = [] if before is None else [OutboundEmail.created_at < before]
+    queued_before = [] if before is None else [Outbox.created_at < before]
     placeholder = placeholders.placeholder_email(placeholders.new_placeholder_token())
     changed = 0
     # Delivery-log rows of this organisation at this address.
     logged_ids = select(cast(OutboundEmail.id, String)).where(
         _address_is(OutboundEmail.to_email, clean),
         OutboundEmail.organisation_id == organisation_id,
+        *logged_before,
     )
     # The outbox first, the order the drain takes its locks in.
     deliver_rows = (
@@ -185,6 +194,7 @@ async def clear_contact_mail(
                 Outbox.topic == outbox_handlers.EMAIL_SEND,
                 Outbox.organisation_id == organisation_id,
                 _address_is(Outbox.payload["to_email"].astext, clean),
+                *queued_before,
             )
             .order_by(Outbox.id)
             .with_for_update()
@@ -203,6 +213,7 @@ async def clear_contact_mail(
             .where(
                 _address_is(OutboundEmail.to_email, clean),
                 OutboundEmail.organisation_id == organisation_id,
+                *logged_before,
             )
             .with_for_update()
         )

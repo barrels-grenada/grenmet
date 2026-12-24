@@ -32,12 +32,19 @@ export const authDeleteUserMeStatus403Schema = apiErrorSchema;
  */
 export const authDeleteUserMeStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDeleteUserMeStatus503Schema = apiErrorSchema;
+
 export const authDeleteUserMeResponseSchema = authDeleteUserMeStatus200Schema;
 
 export const authDeleteUserMeErrorSchema = z.union([
   authDeleteUserMeStatus401Schema,
   authDeleteUserMeStatus403Schema,
   authDeleteUserMeStatus422Schema,
+  authDeleteUserMeStatus503Schema,
 ]);
 
 /**

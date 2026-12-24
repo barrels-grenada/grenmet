@@ -31,6 +31,8 @@ const REAUTH_FALLBACK =
 const CONFIRM_FAILED = "We could not check that. Try again in a moment.";
 const TOO_MANY = "Too many attempts. Wait a few minutes and try again.";
 const FAILED = "Your account could not be deleted. Try again in a moment.";
+const BUSY =
+  "Your account is not deleted yet: something is being saved right now. Try again in a minute.";
 /** Where a deleted account lands: public, since no session is left. */
 const DELETED_PATH = "/account-deleted";
 
@@ -107,6 +109,11 @@ async function refusal(
   if (caught.status === 403 && detail) return error(detail);
   if (caught.status === 429) {
     return error("Too many attempts. Wait a few minutes and try again.");
+  }
+  // The API says when to come back: nothing was deleted, by design. A 503 without
+  // that is an outage, and is reported.
+  if (caught.status === 503 && caught.headers.get("retry-after")) {
+    return error(BUSY);
   }
   return null;
 }

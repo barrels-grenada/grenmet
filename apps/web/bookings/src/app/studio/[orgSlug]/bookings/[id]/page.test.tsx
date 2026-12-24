@@ -91,6 +91,7 @@ const NOTHING_PAID =
   /Nothing has been paid yet\. When you confirm this request/u;
 const ACCEPTED_NOTE =
   /You accepted this request\s+and the customer was emailed/u;
+const NOT_IN_USE = /Not in use any more\. No mail goes to this address/u;
 const props = (id = BOOKING_ID) => ({
   params: Promise.resolve({ id, orgSlug: "sea-salt" }),
 });
@@ -111,6 +112,7 @@ function detail(
       name: "Ada Lovelace",
       email: "ada@example.com",
       phone: null,
+      gets_mail: true,
     },
     starts_at: "2026-10-21T14:00:00Z",
     ends_at: "2026-10-21T15:30:00Z",
@@ -473,6 +475,18 @@ describe("studio booking detail", () => {
         "due=false"
       );
     });
+  });
+
+  it("shows an address that is not in use without a link to write to it", async () => {
+    vi.mocked(getBookingByAddress).mockResolvedValue(
+      detail({ customer: { ...detail().customer, gets_mail: false } })
+    );
+    render(await StudioBookingPage(props()));
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "ada@example.com" })
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(NOT_IN_USE)).toBeInTheDocument();
   });
 
   describe("Call and WhatsApp", () => {

@@ -43,7 +43,7 @@ const CONTACT_LIST = /contact/iu;
 const INSTAGRAM_LINK = /Instagram @teststudio/u;
 const KEEP_BOOKINGS = /Keep your bookings in one place/u;
 const MY_BOOKINGS =
-  /your bookings with them, including this one, are listed under My bookings/u;
+  /your bookings with them, including this one, can be listed under My bookings\. If one is missing there, open it with the link in its email/u;
 const NEVER_NEEDS = /Booking never needs an account/u;
 const DATE_RANGE = /^\w{3} \d{1,2} \w{3} to \w{3} \d{1,2} \w{3}$/u;
 const EMAIL_ERROR = /Enter a valid email address/u;

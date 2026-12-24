@@ -3,7 +3,7 @@
 
 import re
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 import httpx
 import pytest
@@ -27,6 +27,7 @@ from src.notifications.named_people import (
 )
 from src.stores import notifications as stores
 from src.stores.models import Requisition
+from src.utils.datetime import utc_now
 from tests.factories import make_department, make_employee, make_user
 from tests.notifications.test_notices import URL, _headers, _inbox, _sender
 
@@ -295,3 +296,61 @@ async def test_a_notice_that_somebody_wrote_stays_without_the_name(
     assert left[mine].title == "Fire drill"
     assert left[mine].body == f"{FORMER_SENDER}At 10:00: use gate 2"
     assert (left[theirs].title, left[theirs].body) == before
+
+
+@pytest.mark.parametrize("who_leaves", [0, 1])
+async def test_each_sending_of_one_record_has_its_own_notices(
+    db_async: AsyncSession, who_leaves: int
+) -> None:
+    """A pay period is sent by one person, returned, and sent again by another. The notices
+    about both point to the same period."""
+    senders = [await make_user(db_async) for _ in range(2)]
+    colleague = await make_user(db_async)
+    department = await make_department(db_async)
+    template = WorkflowTemplate(
+        department_id=department.id, workflow_type="PAYROLL_RUN", name="Any"
+    )
+    db_async.add(template)
+    await db_async.flush()
+    period_id = uuid.uuid4()
+    notices_of: list[uuid.UUID] = []
+    for number, sender in enumerate(senders):
+        sent_at = utc_now() - timedelta(hours=3 - number)
+        notice = Notification(
+            recipient_user_id=colleague.id,
+            event_key="workflow.step_awaiting",
+            entity_type="pay_period",
+            entity_id=str(period_id),
+            title="Pay period waiting for your approval",
+            body=f"Sender {number}",
+            link_path="/hr/payroll",
+            created_at=sent_at + timedelta(minutes=5),
+        )
+        db_async.add_all(
+            [
+                WorkflowInstance(
+                    workflow_template_id=template.id,
+                    department_id=department.id,
+                    workflow_type="PAYROLL_RUN",
+                    entity_type="pay_period",
+                    entity_id=period_id,
+                    requested_by_user_id=sender.id,
+                    created_at=sent_at,
+                ),
+                notice,
+            ]
+        )
+        await db_async.flush()
+        notices_of.append(notice.id)
+    await db_async.commit()
+
+    await service.delete_user(session=db_async, user=senders[who_leaves])
+    db_async.expire_all()
+
+    left = [
+        (await db_async.get_one(Notification, notice_id)).body
+        for notice_id in notices_of
+    ]
+    stays = 1 - who_leaves
+    assert left[who_leaves] == ABOUT_DELETED
+    assert left[stays] == f"Sender {stays}"

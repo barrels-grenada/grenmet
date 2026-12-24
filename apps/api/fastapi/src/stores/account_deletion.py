@@ -8,7 +8,7 @@ from sqlalchemy import String, cast, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.account_deletion import AccountDeletion
-from src.notifications.named_people import forget_person
+from src.notifications.named_people import about_records, forget_person
 
 from .models import Requisition
 from .notifications import ENTITY, NAME_THE_REQUESTER
@@ -18,7 +18,9 @@ async def on_account_deleted(session: AsyncSession, deletion: AccountDeletion) -
     await forget_person(
         session,
         event_keys=NAME_THE_REQUESTER,
-        records=select(literal(ENTITY), cast(Requisition.id, String)).where(
-            Requisition.requester_user_id == deletion.user_id
+        about=about_records(
+            select(literal(ENTITY), cast(Requisition.id, String)).where(
+                Requisition.requester_user_id == deletion.user_id
+            )
         ),
     )

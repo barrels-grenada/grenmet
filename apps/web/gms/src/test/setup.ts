@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
+import { sharedAnswers } from "@/lib/shared-answers";
 
 // Keep telemetry outside component tests and avoid loading its Node bundler hooks.
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
@@ -12,3 +13,6 @@ class StillObserver implements ResizeObserver {
   unobserve = vi.fn();
 }
 globalThis.ResizeObserver ??= StillObserver;
+
+// Answers that visitors share must not pass from one test to the next.
+afterEach(() => sharedAnswers.clear());

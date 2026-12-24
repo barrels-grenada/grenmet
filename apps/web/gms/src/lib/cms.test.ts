@@ -10,6 +10,7 @@ import {
   fetchPublishedContent,
   sectionWords,
 } from "@/lib/cms";
+import { sharedAnswers } from "@/lib/shared-answers";
 
 function article(overrides: Partial<Record<string, unknown>> = {}) {
   return {
@@ -185,6 +186,7 @@ describe("home feed", () => {
     expect((await fetchHomeContent()).cardPictures).toEqual({
       briefing: picture,
     });
+    sharedAnswers.clear();
     respond("nonsense");
     const home = await fetchHomeContent();
     expect(home.cardPictures).toEqual({});

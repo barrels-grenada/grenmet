@@ -52,6 +52,40 @@ export function laterWarnings(result: AlertsResult): LaterWarning[] {
     : [];
 }
 
+/** When the next warning or part starts or ends (epoch ms); undefined when none does. */
+export function nextWarningChange(result: AlertsResult): number | undefined {
+  if (result.status !== "ok") return undefined;
+  const later = result.later ?? [];
+  const times = [
+    ...result.groups.flatMap((group) => group.alerts),
+    ...later,
+  ].flatMap((alert) => (alert.expires ? [Date.parse(alert.expires)] : []));
+  times.push(...later.map((alert) => Date.parse(alert.starts)));
+  const known = times.filter((time) => !Number.isNaN(time));
+  return known.length > 0 ? Math.min(...known) : undefined;
+}
+
+/**
+ * What a page shows of the warnings, as one text to compare: an open page asks
+ * `/api/alerts/version` for the present one and reads itself again when they differ.
+ * An Update or Cancel is a new CAP message, so the identifiers tell a change.
+ */
+export function warningVersion(result: AlertsResult): string {
+  if (result.status !== "ok") return result.status;
+  const shown = [
+    ...result.groups.flatMap((group) => group.alerts),
+    ...(result.later ?? []),
+  ];
+  return JSON.stringify(
+    shown.map((alert) => [
+      alert.identifier,
+      alert.severity,
+      alert.expires,
+      "starts" in alert ? alert.starts : null,
+    ])
+  );
+}
+
 /** The result as a page about some hazards shows it: the named groups alone. */
 export function onlyGroups(
   result: AlertsResult,

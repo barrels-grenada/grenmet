@@ -348,10 +348,18 @@ src/app/
   the API host and bucket are never exposed). No image is the "Not yet available"
   notice; an unreachable feed is the unavailable notice. The home panel and
   `/marine/sea-conditions` keep the same two cases apart for each feed (`feedToCome`).
-- **Storm mode:** alert pages (`next.config.ts` headers), the CAP feed proxies and
-  the satellite proxy send the cache headers in `lib/storm-cache.ts` so Cloudflare
-  can serve the last good copy while the origin is down; errors are `no-store`.
-  Setup: `docs/operations/cloudflare-storm-cache.md`.
+- **Storm mode:** the CAP feed proxies pass on how long the API says a feed may be kept;
+  the satellite proxy sends the header in `lib/storm-cache.ts`; alert pages and errors are
+  `no-store`. Setup: `docs/operations/cloudflare-storm-cache.md`.
+- **Shared answers:** visitors of the same 8 seconds share one read of the warnings, the
+  forecast, the outlook, readings, products, satellite list and homepage content
+  (`lib/shared-read.ts`). Only good answers, and only what is the same for everyone: a
+  module that uses it may not touch cookies, headers or tokens (`shared-answers.test.ts`).
+  A longer time breaks the 15-second rule for warnings in the storm cache runbook.
+- **Open pages:** `KeepCurrent` (root layout) asks `/api/alerts/version` about four times a
+  minute and calls `router.refresh()` when the warnings changed, or every two minutes or so.
+  It never refreshes without an answer, because Next.js would then replace the page with the
+  browser's error page; after 45 seconds of silence it says that the page stopped updating.
 
 ## Forms
 
@@ -379,7 +387,7 @@ Every form route reads its body through `src/lib/read-json-body.ts` (`applicatio
 
 ## Special conventions
 
-- Name a forecast day by its date (`relativeDay` in `src/lib/clock.ts`, Grenada time), never by its place in the list: until the 07:00 issue the first day is yesterday. Open forecast pages render `ForecastRefresh`, so a page moves on after midnight.
+- Name a forecast day by its date (`relativeDay` in `src/lib/clock.ts`, Grenada time), never by its place in the list: until the 07:00 issue the first day is yesterday. Open pages render `KeepCurrent`, so a page moves on after midnight.
 - A forecast without chosen Conditions takes its sky from known words (`conditionFor`), never from "clear"; with none it shows no condition word and no picture.
 - Forecast days come from the FastAPI public forecast (`src/lib/weather-snapshot.ts`); `src/lib/forecast-days.ts` maps them to `/weather/YYYY/MM/DD`.
 - `src/lib/utils.ts` contains date utilities shared across components.

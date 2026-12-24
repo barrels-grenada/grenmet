@@ -28,7 +28,7 @@ type CasesCorrectActionOwnerResponses = {
 
 /**
  * `POST /api/v1/cases/org/{programme}/cases/{case_id}/actions/{action_id}/owner-corrections`
- * @description With a reason and by somebody else, while the action is open. The person may then verify it. Refused for the present owner and for whoever marked the action done or owned it when it was (409).
+ * @description With a reason, while the action is open. Whoever ever owned the action or marked it done can't say it (403); an administrator without a part in it can. The person may then verify it. Refused for the present owner and for whoever marked the action done or owned it when it was (409).
  * @summary Record that an earlier owner had the action by mistake
  */
 export function casesCorrectActionOwner<ThrowOnError extends boolean = true>(

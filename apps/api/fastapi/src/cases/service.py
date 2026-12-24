@@ -1012,14 +1012,15 @@ def _did_the_work(action: CaseAction, actor_id: uuid.UUID) -> bool:
 
 def correctable_owners(action: CaseAction, viewer: Viewer) -> list[uuid.UUID]:
     """Of whom ``correct_owner`` would let the viewer say now that it was a mistake."""
-    if action.status != CaseActionStatus.OPEN.value or WRITE_KEY not in viewer.keys:
+    if (
+        action.status != CaseActionStatus.OPEN.value
+        or WRITE_KEY not in viewer.keys
+        or str(viewer.user_id) in transitions.involved(action)
+    ):
         return []
     passing = set(action.doer_ids) - set(action.worker_ids)
     return [
-        uuid.UUID(user_id)
-        for user_id in sorted(
-            passing - {str(action.owner_user_id), str(viewer.user_id)}
-        )
+        uuid.UUID(user_id) for user_id in sorted(passing - {str(action.owner_user_id)})
     ]
 
 
@@ -1034,7 +1035,9 @@ async def correct_owner(
     payload: CaseOwnerCorrectionCreate,
 ) -> CaseAction:
     """Record that an earlier owner had the action by mistake, so they may verify it.
-    Somebody else says so, and never of a person who worked on it."""
+    Whoever ever owned it or marked it done can't say so; where that leaves nobody who
+    changes cases, an administrator of the organisation, who holds every key, can.
+    It is never said of a person who worked on it."""
     case = await get_case(
         session,
         organisation_id=organisation_id,
@@ -1043,9 +1046,9 @@ async def correct_owner(
         lock=True,
     )
     action = await _get_action(session, case, action_id, payload)
-    if payload.user_id == actor.id:
+    if str(actor.id) in transitions.involved(action):
         raise CaseForbiddenError(
-            "Somebody else says that you were made the owner by mistake"
+            "Only somebody who never owned this action or marked it done can say that"
         )
     if action.status != CaseActionStatus.OPEN.value:
         raise CaseConflictError(

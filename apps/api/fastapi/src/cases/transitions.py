@@ -69,10 +69,32 @@ def move_case(
     case.status = target.value
 
 
+def involved(action: CaseAction) -> set[str]:
+    """Everybody who ever owned the action, by mistake or not, or marked it done."""
+    return {
+        str(action.owner_user_id),
+        *(action.doer_ids or []),
+        *(said["user_id"] for said in action.owner_corrections or []),
+    }
+
+
+def _keep_doers(action: CaseAction, *people: str) -> None:
+    """Add to ``doer_ids``. A correction holds only while whoever said it has no part
+    in the action: after that its person counts as an earlier owner again, until
+    somebody else says it."""
+    action.doer_ids = sorted({*(action.doer_ids or []), *people})
+    said_by = {
+        said["user_id"]: said["corrected_by"] for said in action.owner_corrections or []
+    }
+    lapsed = {person for person, actor in said_by.items() if actor in involved(action)}
+    action.doer_ids = sorted({*action.doer_ids, *lapsed})
+
+
 def change_owner(action: CaseAction, owner_id: uuid.UUID) -> None:
     """``doer_ids`` keeps every owner."""
-    action.doer_ids = sorted({*(action.doer_ids or []), str(action.owner_user_id)})
+    earlier = str(action.owner_user_id)
     action.owner_user_id = owner_id
+    _keep_doers(action, earlier)
 
 
 def move_action(
@@ -87,7 +109,7 @@ def move_action(
         action.done_at = now
         action.done_by = actor_id
         worked = {str(actor_id), str(action.owner_user_id)}
-        action.doer_ids = sorted({*(action.doer_ids or []), *worked})
+        _keep_doers(action, *worked)
         action.worker_ids = sorted({*(action.worker_ids or []), *worked})
     elif target is CaseActionStatus.VERIFIED:
         action.verified_at = now

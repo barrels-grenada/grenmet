@@ -70,7 +70,7 @@ export function whoHasIt(finding: Held, me: string): string {
     const how = CAME_BACK[finding.work_order_status ?? ""];
     return `Nobody: ${how ?? "no work order yet"}${how && why ? `. ${why}` : ""}`;
   }
-  if (!finding.work_order_id) return "A work order is asked for";
+  if (!finding.work_order_id) return "A work order is asked for and on its way";
   if (finding.work_order_assigned_to === me) return "You";
   if (finding.work_order_assigned_to) {
     return finding.work_order_assigned_to_name ?? "Somebody without a name";

@@ -2,15 +2,20 @@ import "server-only";
 
 import {
   findingPageSchema,
+  findingPublicSchema,
   inspectionMeSchema,
   inspectionsGetMe,
   inspectionsListFindings,
+  inspectionsOrderWork,
   workOrderMeSchema,
   workordersGetMe,
 } from "@barrelsgd/api-client";
-import { orgRequest } from "@/lib/api";
+import { z } from "zod";
+import type { ActionResult } from "@/lib/actions";
+import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 import type { PlaceAsked } from "@/lib/inspections/finding-words";
-import { load } from "@/lib/org-calls";
+import { INSPECTION_SUBJECT } from "@/lib/inspections/pages";
+import { load, write } from "@/lib/org-calls";
 
 export const FINDINGS_ON_PAGE = 50;
 
@@ -57,6 +62,51 @@ export function loadFindings(
       readsOrders(token, orgId),
     ]);
     const persons = can.includes("inspections.persons.read");
-    return { ...findings, reads: { orders, persons } };
+    const may = { order: can.includes("inspections.findings.order") };
+    return { ...findings, may, reads: { orders, persons } };
+  });
+}
+
+/** The part of the list that was shown, so that the same part comes back. */
+export const findingOrderSchema = z.object({
+  page: z.coerce.number().int().min(1).max(9999).catch(1),
+  place: z.string().max(203).catch(""),
+});
+
+export const ORDER_CONFLICT =
+  "No work order was asked for. The finding was solved or accepted meanwhile, or work orders are not switched on for this organisation. Look at the list as it is now.";
+
+/** Asking twice makes one order: FastAPI sends nothing the second time. */
+export function askForWork(
+  token: string,
+  slug: string,
+  id: string,
+  { page, place }: z.output<typeof findingOrderSchema>
+): Promise<ActionResult> {
+  return write(token, slug, ORDER_CONFLICT, async (orgId) => {
+    const path = { finding_id: safeId(id) };
+    try {
+      const { status } = await orgRequest(
+        token,
+        orgId,
+        findingPublicSchema,
+        (client) => inspectionsOrderWork({ client, path }).unwrap()
+      );
+      // Without work orders FastAPI answers well and leaves the finding open.
+      if (status !== "work_ordered") {
+        return { kind: "conflict", message: ORDER_CONFLICT };
+      }
+    } catch (error) {
+      if (error instanceof OpsApiError && error.status === 409) {
+        return { kind: "conflict", message: ORDER_CONFLICT };
+      }
+      throw error;
+    }
+    const shown = new URLSearchParams({ page: String(page), place });
+    return {
+      kind: "ok",
+      message: INSPECTION_SUBJECT["finding-order"],
+      to: `/${encodeURIComponent(slug)}/inspections/findings?${shown}`,
+    };
   });
 }

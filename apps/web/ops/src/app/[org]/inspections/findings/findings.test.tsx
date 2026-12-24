@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -23,6 +29,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/inspections/findings", () => ({
   FINDINGS_ON_PAGE: 50,
   loadFindings,
+  ORDER_CONFLICT: "",
 }));
 
 import { ReportFrame } from "@/components/report-frame";
@@ -36,6 +43,8 @@ import {
 import FindingsPage from "./page";
 
 const LEFT_OUT = /^Findings about the work of one person are left out/u;
+const ASK = /^Ask for a work order/u;
+const LATER = /about a minute later/u;
 const WORK_ORDER = /^Work order/u;
 const held = {
   awaiting_check: false,
@@ -72,6 +81,7 @@ async function open(data: object, asked: Record<string, string> = {}) {
       ],
       by_severity: { critical: 0, high: 2, low: 1, medium: 0 },
       count: 3,
+      may: { order: false },
       reads: { orders: true, persons: true },
       data: [finding()],
       ...data,
@@ -137,6 +147,52 @@ describe("the open findings", () => {
     ).toHaveValue("none");
   });
 
+  it("offer a work order only where there is none, to somebody who may ask", async () => {
+    const free = finding({ id: "fnd_2", status: "open", work_order_id: null });
+    const data = [finding(), free];
+    await open({ data, may: { order: true } }, { page: "2", place: "none" });
+    const button = screen.getByRole("button", { name: ASK });
+    const form = button.closest("form") as HTMLFormElement;
+    expect(form).toHaveAttribute(
+      "action",
+      "/api/org/gaa/inspections/findings/fnd_2/order"
+    );
+    const sent = new FormData(form);
+    expect([sent.get("page"), sent.get("place")]).toEqual(["2", "none"]);
+    cleanup();
+    await open({ data });
+    expect(screen.queryByRole("button", { name: ASK })).toBeNull();
+  });
+
+  it("are asked for one at a time, so that no refusal is lost", async () => {
+    const fetchMock = vi.fn().mockReturnValue(new Promise(() => undefined));
+    vi.stubGlobal("fetch", fetchMock);
+    const one = { status: "open", work_order_id: null };
+    await open({
+      data: [finding({ ...one, id: "a" }), finding({ ...one, id: "b" })],
+      may: { order: true },
+    });
+    const [first, second] = screen.getAllByRole("button", { name: ASK });
+    fireEvent.click(first as HTMLElement);
+    fireEvent.click(second as HTMLElement);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "still being saved"
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("say that news of a work order comes later", async () => {
+    await open({}, { place: "at:Apron 2" });
+    expect(screen.getByText(LATER)).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Read the list again" })
+    ).toHaveAttribute(
+      "href",
+      "/gaa/inspections/findings?page=1&place=at%3AApron+2"
+    );
+  });
+
   it("keep a chosen place whose last finding was solved", async () => {
     await open({ count: 0, data: [] }, { place: "at:Gate 4" });
     expect(screen.getByLabelText("Place")).toHaveValue("at:Gate 4");
@@ -183,7 +239,7 @@ describe("the words of a finding", () => {
       { status: "open" as const, work_order_id: null },
       "Nobody: no work order yet",
     ],
-    [{ work_order_id: null }, "A work order is asked for"],
+    [{ work_order_id: null }, "A work order is asked for and on its way"],
     [{}, "Nobody has taken the work order yet"],
     [
       { work_order_taken: true },

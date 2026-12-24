@@ -133,7 +133,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         evening = (
-            args.evening_file.read().decode("utf-8", errors="replace")
+            weather.decode_evening(args.evening_file.read())
             if args.evening_file
             else None
         )

@@ -337,6 +337,14 @@ def _drafts(now: datetime) -> dict[str, dict[str, str]]:
     }
 
 
+def decode_evening(content: bytes) -> str:
+    """Refuse a damaged file: a replacement character would be published for good."""
+    try:
+        return content.decode("utf-8")
+    except UnicodeDecodeError:
+        raise SampleSeedRefusedError("The evening file is not UTF-8 text") from None
+
+
 def read_evening(raw: str) -> dict[str, str]:
     """The values of one evening forecast from a private JSON file, marked as a sample.
 

@@ -83,7 +83,7 @@ export function WarningForm({
       if (key === "kind") {
         if (value === "wind_shear") next.phenomenon = "wind_shear";
         else if (current.phenomenon === "wind_shear") {
-          next.phenomenon = "thunderstorm";
+          next.phenomenon = "";
         }
       }
       return next;
@@ -139,6 +139,7 @@ export function WarningForm({
         </Field>
         <Field
           error={errors.aerodrome}
+          hint="Starts on MBIA; change it for another aerodrome."
           id="w-aerodrome"
           label="Aerodrome (ICAO)"
         >
@@ -165,6 +166,9 @@ export function WarningForm({
             onChange={(e) => set("phenomenon", e.target.value)}
             value={values.phenomenon}
           >
+            {values.kind === "wind_shear" ? null : (
+              <option value="">Choose…</option>
+            )}
             {phenomena.map((value) => (
               <option key={value} value={value}>
                 {value.replaceAll("_", " ")}
@@ -234,6 +238,7 @@ export function WarningForm({
             onChange={(e) => set("trend", e.target.value)}
             value={values.trend}
           >
+            <option value="">Choose…</option>
             {TRENDS.map((trend) => (
               <option key={trend.value} value={trend.value}>
                 {trend.label}

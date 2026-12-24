@@ -55,15 +55,22 @@ export interface WarningFormValues {
 
 export type FieldErrors = Partial<Record<keyof WarningFormValues, string>>;
 
+/** MBIA, the aerodrome GMS warns for. A form starts on it; it stays editable. */
+export const HOME_AERODROME = "TGPY";
+
+/**
+ * A new warning. What the forecaster judges (phenomenon, trend, wind, observed)
+ * starts unset, so nobody saves a hazard they did not choose.
+ */
 export const EMPTY_FORM: WarningFormValues = {
-  aerodrome: "",
+  aerodrome: HOME_AERODROME,
   gust: "",
   kind: "aerodrome",
   observed: false,
-  phenomenon: "thunderstorm",
+  phenomenon: "",
   remarks: "",
   runway: "",
-  trend: "no_change",
+  trend: "",
   validFrom: "",
   validTo: "",
   windDirection: "",
@@ -183,9 +190,15 @@ export function validateWarningForm(
   if (!ICAO.test(aerodrome)) {
     errors.aerodrome = "The aerodrome is a four-letter ICAO indicator";
   }
-  if ((values.kind === "wind_shear") !== (values.phenomenon === "wind_shear")) {
+  if (values.phenomenon === "") {
+    errors.phenomenon = "Choose the phenomenon";
+  } else if (
+    (values.kind === "wind_shear") !==
+    (values.phenomenon === "wind_shear")
+  ) {
     errors.phenomenon = "Only a wind-shear warning is about wind shear";
   }
+  if (values.trend === "") errors.trend = "Choose the trend";
 
   const speed = intField(values.windSpeed, "Wind speed", 250);
   const gust = intField(values.gust, "Gust", 250);

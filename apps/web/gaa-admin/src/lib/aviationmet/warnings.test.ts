@@ -28,6 +28,8 @@ const NOW = new Date("2026-12-10T14:30:00Z");
 const GOOD: WarningFormValues = {
   ...EMPTY_FORM,
   aerodrome: "tgpy",
+  phenomenon: "thunderstorm",
+  trend: "no_change",
   validFrom: "2026-12-10T14:30",
   validTo: "2026-12-10T16:30",
 };
@@ -71,6 +73,17 @@ describe("validateWarningForm", () => {
     expect(result.errors).toEqual({});
     expect(result.payload?.aerodrome).toBe("TGPY");
     expect(result.payload?.valid_to).toBe("2026-12-10T16:30:00.000Z");
+  });
+
+  it("starts on MBIA and leaves the forecaster's judgement unset", () => {
+    expect(EMPTY_FORM.aerodrome).toBe("TGPY");
+    const { errors, payload } = validateWarningForm(
+      { ...GOOD, phenomenon: "", trend: "" },
+      NOW
+    );
+    expect(errors.phenomenon).toBe("Choose the phenomenon");
+    expect(errors.trend).toBe("Choose the trend");
+    expect(payload).toBeUndefined();
   });
 
   it("refuses a start more than 10 minutes ago, allows 10", () => {

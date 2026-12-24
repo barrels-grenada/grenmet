@@ -44,7 +44,30 @@ function renderForm(onCreated = vi.fn()) {
   return onCreated;
 }
 
+function choose(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
 describe("WarningForm", () => {
+  it("fills the aerodrome and leaves the hazard for the forecaster", async () => {
+    renderForm();
+    expect(screen.getByLabelText("Aerodrome (ICAO)")).toHaveValue("TGPY");
+    expect(screen.getByLabelText("Phenomenon")).toHaveValue("");
+    expect(screen.getByLabelText("Trend")).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Choose the phenomenon")).toBeTruthy();
+    expect(screen.getByText("Choose the trend")).toBeTruthy();
+  });
+
+  it("asks for the phenomenon again after a change back from wind shear", () => {
+    renderForm();
+    choose("Phenomenon", "hail");
+    choose("Kind", "wind_shear");
+    expect(screen.getByLabelText("Phenomenon")).toHaveValue("wind_shear");
+    choose("Kind", "aerodrome");
+    expect(screen.getByLabelText("Phenomenon")).toHaveValue("");
+  });
+
   it("shows errors beside fields and sends nothing when invalid", async () => {
     server.use(
       http.post("http://localhost/api/v1/aviationmet/org/warnings", () => {
@@ -52,6 +75,7 @@ describe("WarningForm", () => {
       })
     );
     renderForm();
+    choose("Aerodrome (ICAO)", "TG1");
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     expect(await screen.findByText(RE_1)).toBeTruthy();
   });
@@ -69,15 +93,17 @@ describe("WarningForm", () => {
       )
     );
     const onCreated = renderForm();
-    fireEvent.change(screen.getByLabelText("Aerodrome (ICAO)"), {
-      target: { value: "tgpy" },
-    });
+    choose("Aerodrome (ICAO)", "tgpy");
+    choose("Phenomenon", "thunderstorm");
+    choose("Trend", "weakening");
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith("w9"));
     expect(org).toBe("org1");
     expect(body).toMatchObject({
       aerodrome: "TGPY",
       kind: "aerodrome",
+      phenomenon: "thunderstorm",
+      trend: "weakening",
     });
   });
 
@@ -88,9 +114,9 @@ describe("WarningForm", () => {
       )
     );
     renderForm();
-    fireEvent.change(screen.getByLabelText("Aerodrome (ICAO)"), {
-      target: { value: "TGPY" },
-    });
+    choose("Aerodrome (ICAO)", "TGPY");
+    choose("Phenomenon", "thunderstorm");
+    choose("Trend", "weakening");
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     expect(await screen.findByText(RE_2)).toBeTruthy();
   });

@@ -9,6 +9,7 @@ import {
   aftnTextError,
   errorStatus,
   formatDesk,
+  HOME_AERODROME,
   parseUtcInput,
 } from "./warnings";
 
@@ -101,7 +102,7 @@ export const EMPTY_GROUP: GroupValues = {
 };
 
 export const EMPTY_TAF_FORM: TafFormValues = {
-  aerodrome: "TGPY",
+  aerodrome: HOME_AERODROME,
   base: EMPTY_GROUP,
   changes: [],
   validFrom: "",

@@ -29,8 +29,8 @@ import { crc32, deflateSync } from "node:zlib";
 import * as t from "./templates.mjs";
 
 const NAME_PATTERN = /^[a-z][a-z0-9-]{1,30}$/u;
-// The name goes into code and page text as written; these would break it.
-const UNSAFE_TEXT = /["'`\\{}<>]/u;
+// The name goes into code, comments and page text as written; these would break it.
+const UNSAFE_TEXT = /["'`\\{}<>\u2028\u2029]|\*\//u;
 const HEX_PATTERN = /^#[0-9a-f]{6}$/iu;
 const PORT_ROW = /^\|\s*(\d{4,5})\s*\|/u;
 const RESERVED_STATUS = /\|\s*Reserved[^|]*\|\s*$/u;

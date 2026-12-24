@@ -29,6 +29,7 @@ export type AnswerPublic = {
    * Format: `uuid`
    */
   answered_by: string;
+  answered_by_name?: string | null;
   /**
    * Format: `date-time`
    */

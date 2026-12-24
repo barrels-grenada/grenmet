@@ -20,6 +20,7 @@ from .models import (
     Plan,
     PlanFrequency,
     PlanPeriod,
+    SubjectKind,
     Template,
     TemplateVersion,
     VersionStatus,
@@ -46,6 +47,7 @@ from .transitions import move_version
 MAX_PLANS = 200
 MAX_RANGE_DAYS = 62
 MAX_STARTED = 500
+MAX_PLACES = 100
 
 
 # Templates
@@ -369,6 +371,7 @@ async def list_plans(
 
 def _occurrence(
     plan: Plan,
+    template_name: str,
     due: datetime,
     late_after: datetime,
     missed_after: datetime,
@@ -398,6 +401,7 @@ def _occurrence(
         plan_id=plan.id,
         name=plan.name,
         template_id=plan.template_id,
+        template_name=template_name,
         location=plan.location,
         assignee_user_id=plan.assignee_user_id,
         due_at=due,
@@ -419,21 +423,23 @@ async def _started_occurrences(
 ) -> list[Occurrence]:
     """Occurrences as their inspections keep them, whatever the plan says now."""
     rows = await session.execute(
-        select(Inspection, Plan)
+        select(Inspection, Plan, Template.name)
         .join(Plan, Plan.id == Inspection.plan_id)
+        .join(Template, Template.id == Plan.template_id)
         .where(Inspection.organisation_id == organisation_id, *where)
         .order_by(Inspection.due_at.desc())
         .limit(MAX_STARTED)
     )
     now = utc_now()
     found = []
-    for inspection, plan in rows.tuples():
+    for inspection, plan, template_name in rows.tuples():
         assert inspection.due_at
         assert inspection.late_after
         assert inspection.missed_after
         found.append(
             _occurrence(
                 plan,
+                template_name,
                 inspection.due_at,
                 inspection.late_after,
                 inspection.missed_after,
@@ -457,18 +463,19 @@ async def _occurrences(
 ) -> list[Occurrence]:
     """Every occurrence with its due time in ``[start, end)``, oldest first."""
     periods: defaultdict[str, list[PlanPeriod]] = defaultdict(list)
-    plans: dict[str, Plan] = {}
+    plans: dict[str, tuple[Plan, str]] = {}
     rows = await session.execute(
-        select(Plan, PlanPeriod)
+        select(Plan, Template.name, PlanPeriod)
         .join(PlanPeriod, PlanPeriod.plan_id == Plan.id)
+        .join(Template, Template.id == Plan.template_id)
         .where(
             Plan.organisation_id == organisation_id,
             PlanPeriod.starts_at < end,
             or_(PlanPeriod.ends_at.is_(None), PlanPeriod.ends_at > start),
         )
     )
-    for plan, period in rows.tuples():
-        plans[plan.id] = plan
+    for plan, template_name, period in rows.tuples():
+        plans[plan.id] = (plan, template_name)
         periods[plan.id].append(period)
     started: dict[tuple[str | None, datetime | None], Inspection] = {
         (i.plan_id, i.due_at): i
@@ -482,8 +489,10 @@ async def _occurrences(
     }
     now = utc_now()
     found = [
-        _occurrence(plan, due, late, missed, started.get((plan_id, due)), now)
-        for plan_id, plan in plans.items()
+        _occurrence(
+            plan, template_name, due, late, missed, started.get((plan_id, due)), now
+        )
+        for plan_id, (plan, template_name) in plans.items()
         for due, late, missed in occurrences(periods[plan_id], start, end)
     ]
     # Started ones that no longer match a due time: the plan was paused or moved.
@@ -518,8 +527,9 @@ async def today(session: AsyncSession, organisation_id: str) -> Today:
             Inspection.finished_at >= start,
         ),
     )
-    ad_hoc = await session.scalars(
-        select(Inspection)
+    ad_hoc = await session.execute(
+        select(Inspection, Template.name)
+        .join(Template, Template.id == Inspection.template_id)
         .where(
             Inspection.organisation_id == organisation_id,
             Inspection.plan_id.is_(None),
@@ -547,14 +557,45 @@ async def today(session: AsyncSession, organisation_id: str) -> Today:
             AdHocInspection(
                 inspection_id=i.id,
                 template_id=i.template_id,
+                template_name=template_name,
+                location=i.location,
                 state=OccurrenceState.DONE
                 if i.status == InspectionStatus.FINISHED.value
                 else OccurrenceState.UNDER_WAY,
+                started_by=i.started_by,
                 started_at=i.started_at,
             )
-            for i in ad_hoc
+            for i, template_name in ad_hoc.tuples()
         ],
     )
+
+
+async def places(session: AsyncSession, organisation_id: str) -> list[str]:
+    """Places to suggest: those of the plans, then the ones inspected most often."""
+    planned = await session.scalars(
+        select(Plan.location)
+        .where(Plan.organisation_id == organisation_id, Plan.location.is_not(None))
+        .distinct()
+        .order_by(Plan.location)
+        .limit(MAX_PLACES)
+    )
+    used = await session.scalars(
+        select(Inspection.location)
+        .where(
+            Inspection.organisation_id == organisation_id,
+            Inspection.location.is_not(None),
+            # Where one person works is not a place of the organisation.
+            Inspection.subject_kind.is_distinct_from(SubjectKind.PERSON_WORK.value),
+        )
+        .group_by(Inspection.location)
+        .order_by(func.count().desc(), Inspection.location)
+        .limit(MAX_PLACES)
+    )
+    names: dict[str, str] = {}
+    for name in (*planned, *used):
+        if name:
+            names.setdefault(name.lower(), name)
+    return list(names.values())[:MAX_PLACES]
 
 
 async def occurrence_list(

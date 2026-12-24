@@ -85,6 +85,10 @@ export const answerPublicSchema = z.object({
    */
   answered_by: z.uuid(),
   /**
+   * Answered By Name
+   */
+  answered_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Client Time
    */
   client_time: z.iso.datetime(),

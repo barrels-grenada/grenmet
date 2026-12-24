@@ -23,6 +23,10 @@ export const occurrenceSchema = z.object({
    */
   template_id: z.string(),
   /**
+   * Template Name
+   */
+  template_name: z.string(),
+  /**
    * Location
    */
   location: z.union([z.string(), z.null().nullable()]),
@@ -30,6 +34,10 @@ export const occurrenceSchema = z.object({
    * Assignee User Id
    */
   assignee_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Assignee Name
+   */
+  assignee_name: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Due At
    */

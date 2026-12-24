@@ -64,6 +64,10 @@ export const findingPublicSchema = z.object({
    */
   raised_by: z.uuid(),
   /**
+   * Raised By Name
+   */
+  raised_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Raised At
    */
   raised_at: z.iso.datetime(),
@@ -96,6 +100,12 @@ export const findingPublicSchema = z.object({
    */
   work_order_repaired_by: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Work Order Repaired By Name
+   */
+  work_order_repaired_by_name: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
+  /**
    * Awaiting Check
    */
   awaiting_check: z.boolean(),
@@ -124,6 +134,10 @@ export const findingPublicSchema = z.object({
    * Closed By
    */
   closed_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Closed By Name
+   */
+  closed_by_name: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Closed At
    */

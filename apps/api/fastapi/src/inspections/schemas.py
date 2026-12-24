@@ -327,6 +327,7 @@ class AnswerPublic(BaseModel):
     raise_now: bool
     known_finding_id: str | None
     answered_by: uuid.UUID
+    answered_by_name: str | None = None
     client_time: UtcDateTime
     received_at: UtcDateTime
 
@@ -354,6 +355,7 @@ class CorrectionPublic(BaseModel):
     criterion_key: str | None
     text: str
     created_by: uuid.UUID
+    created_by_name: str | None = None
     created_at: UtcDateTime
 
 
@@ -425,6 +427,7 @@ class FindingPublic(BaseModel):
     immediate_action: str | None
     photo_ids: list[str]
     raised_by: uuid.UUID
+    raised_by_name: str | None = None
     raised_at: UtcDateTime
     age_days: int
     solve_before: date
@@ -436,6 +439,7 @@ class FindingPublic(BaseModel):
     work_order_reason: str | None
     #: Who did the repair, when work orders names them; they cannot solve it.
     work_order_repaired_by: uuid.UUID | None
+    work_order_repaired_by_name: str | None = None
     #: The work is reported done and a person has not yet checked it.
     awaiting_check: bool
     severity_lowered_from: Severity | None
@@ -445,6 +449,7 @@ class FindingPublic(BaseModel):
     safety_case_id: str | None
     safety_case_reference: str | None
     closed_by: uuid.UUID | None
+    closed_by_name: str | None = None
     closed_at: UtcDateTime | None
     closing_note: str | None
 
@@ -476,9 +481,11 @@ class InspectionPublic(BaseModel):
     latitude: float | None
     longitude: float | None
     started_by: uuid.UUID
+    started_by_name: str | None = None
     started_at: UtcDateTime
     client_started_at: UtcDateTime | None
     finished_by: uuid.UUID | None
+    finished_by_name: str | None = None
     finished_at: UtcDateTime | None
     signature_name: str | None
     #: ``pass`` or ``fail``; unset until finished.
@@ -529,8 +536,10 @@ class Occurrence(BaseModel):
     plan_id: str
     name: str
     template_id: str
+    template_name: str
     location: str | None
     assignee_user_id: uuid.UUID | None
+    assignee_name: str | None = None
     due_at: UtcDateTime
     late_after: UtcDateTime
     missed_after: UtcDateTime
@@ -548,7 +557,11 @@ class Occurrence(BaseModel):
 class AdHocInspection(BaseModel):
     inspection_id: str
     template_id: str
+    template_name: str
+    location: str | None
     state: OccurrenceState
+    started_by: uuid.UUID
+    started_by_name: str | None = None
     started_at: UtcDateTime
 
 
@@ -560,6 +573,15 @@ class Today(BaseModel):
 
 class OccurrenceList(BaseModel):
     occurrences: list[Occurrence]
+
+
+class InspectionMe(BaseModel):
+    user_id: uuid.UUID
+    can: list[str] = Field(description="The permission keys of this product you hold")
+
+
+class PlaceList(BaseModel):
+    data: list[str]
 
 
 class CriterionResult(BaseModel):

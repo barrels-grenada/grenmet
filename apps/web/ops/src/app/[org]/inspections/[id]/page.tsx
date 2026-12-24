@@ -2,9 +2,19 @@ import { randomUUID } from "node:crypto";
 import type { InspectionDetail } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { AnswerSheet } from "@/components/inspections/answer-sheet";
+import {
+  CorrectedNote,
+  Corrections,
+} from "@/components/inspections/corrections";
 import { Answered, Findings, Outcome } from "@/components/inspections/record";
+import { KeptForm } from "@/components/kept-form";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
-import { ANSWER_CONFLICT, loadInspection } from "@/lib/inspections/data";
+import {
+  ANSWER_CONFLICT,
+  CORRECTION_CONFLICT,
+  loadInspection,
+  PAUSE_CONFLICT,
+} from "@/lib/inspections/data";
 import { when } from "@/lib/report-format";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +32,7 @@ function Points({
   org: string;
 }) {
   const answers = new Map(inspection.answers.map((a) => [a.criterion_key, a]));
+  const corrected = new Set(inspection.corrections.map((c) => c.criterion_key));
   return inspection.sections.map((section) => (
     <section aria-labelledby={`part-${section.key}`} key={section.key}>
       <h2 className="text-lg font-semibold" id={`part-${section.key}`}>
@@ -46,6 +57,7 @@ function Points({
               ) : (
                 <p className="text-muted-foreground">Not answered</p>
               )}
+              <CorrectedNote shown={corrected.has(criterion.key)} />
             </li>
           );
         })}
@@ -82,6 +94,66 @@ function Sheet({
   );
 }
 
+function Head({ inspection }: { inspection: InspectionDetail }) {
+  return (
+    <header>
+      <h1 className="text-2xl font-semibold break-words">
+        {inspection.template_name}
+      </h1>
+      {inspection.location ? (
+        <p className="break-words">{inspection.location}</p>
+      ) : null}
+      <p className="text-muted-foreground">
+        Started {when(inspection.started_at)}
+        {inspection.started_by_name ? ` by ${inspection.started_by_name}` : ""}
+        {inspection.due_at ? `, due ${when(inspection.due_at)}` : ""}
+      </p>
+    </header>
+  );
+}
+
+/** Pausing keeps every answer; the round itself still counts as under way. */
+function Pause({ api, paused }: { api: string; paused: boolean }) {
+  return (
+    <KeptForm action={`${api}/${paused ? "resume" : "pause"}`} last>
+      <button className={paused ? BUTTON : LINK} type="submit">
+        {paused ? "Go on with the inspection" : "Pause the inspection"}
+      </button>
+    </KeptForm>
+  );
+}
+
+/** What a paused one shows in the place of the form. */
+function Paused({ api, may }: { api: string; may: boolean }) {
+  return (
+    <section aria-label="Paused" className="space-y-3">
+      <p className="text-lg font-semibold">This inspection is paused</p>
+      <p>The answers so far are saved.</p>
+      {may ? <Pause api={api} paused /> : null}
+    </section>
+  );
+}
+
+function Corrected({
+  api,
+  inspection,
+  may,
+}: {
+  api: string;
+  inspection: InspectionDetail;
+  may: boolean;
+}) {
+  return (
+    <Corrections
+      action={`${api}/correction`}
+      corrections={inspection.corrections}
+      criteria={inspection.sections.flatMap((section) => section.criteria)}
+      may={may}
+      once={randomUUID()}
+    />
+  );
+}
+
 export default async function InspectionPage({
   params,
 }: {
@@ -99,39 +171,29 @@ export default async function InspectionPage({
       what="The inspection"
       words={{
         "inspection-answer": { conflict: ANSWER_CONFLICT, failed: NOT_SAVED },
+        "inspection-correction": { conflict: CORRECTION_CONFLICT },
+        "inspection-pause": { conflict: PAUSE_CONFLICT },
+        "inspection-resume": { conflict: PAUSE_CONFLICT },
       }}
     >
       {({ inspection, may }) => {
-        const filling = inspection.status !== "finished" && may.write;
+        const { status } = inspection;
+        const filling = status === "in_progress" && may.write;
+        const api = `/api/org/${encodeURIComponent(org)}/inspections/${encodeURIComponent(id)}`;
         return (
           <>
             <a className={LINK} href={base}>
               All inspections
             </a>
-            <header>
-              <h1 className="text-2xl font-semibold break-words">
-                {inspection.template_name}
-              </h1>
-              {inspection.location ? (
-                <p className="break-words">{inspection.location}</p>
-              ) : null}
-              <p className="text-muted-foreground">
-                Started {when(inspection.started_at)}
-                {inspection.started_by_name
-                  ? ` by ${inspection.started_by_name}`
-                  : ""}
-                {inspection.due_at ? `, due ${when(inspection.due_at)}` : ""}
-              </p>
-            </header>
-            {inspection.status === "finished" ? (
-              <Outcome inspection={inspection} />
-            ) : null}
+            <Head inspection={inspection} />
+            {status === "finished" ? <Outcome inspection={inspection} /> : null}
+            {status === "paused" ? <Paused api={api} may={may.write} /> : null}
             {filling ? (
               <Sheet inspection={inspection} org={org} />
             ) : (
               <Points inspection={inspection} org={org} />
             )}
-            {inspection.status !== "finished" && (may.write || may.finish) ? (
+            {status === "in_progress" && (may.write || may.finish) ? (
               <a
                 className={BUTTON}
                 href={`${base}/${encodeURIComponent(id)}/finish`}
@@ -139,7 +201,11 @@ export default async function InspectionPage({
                 Look it over and finish
               </a>
             ) : null}
+            {filling ? <Pause api={api} paused={false} /> : null}
             <Findings findings={inspection.findings} />
+            {status === "finished" ? (
+              <Corrected api={api} inspection={inspection} may={may.correct} />
+            ) : null}
           </>
         );
       }}

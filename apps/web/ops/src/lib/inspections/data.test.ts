@@ -34,12 +34,16 @@ import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import { answerSchema } from "@/lib/inspections/answer";
 import {
+  addCorrection,
   FINISH_CONFLICT,
   finishInspection,
+  PAUSE_CONFLICT,
   recordAnswer,
+  setPaused,
   startInspection,
 } from "@/lib/inspections/data";
 import {
+  correctionSchema,
   finishInspectionSchema,
   startInspectionSchema,
 } from "@/lib/inspections/inputs";
@@ -212,10 +216,60 @@ describe("finishing an inspection", () => {
   });
 });
 
+describe("a pause and a correction", () => {
+  it("says which of the two is wanted, and that a finished one takes neither", async () => {
+    request.mockResolvedValue({});
+    await expect(setPaused("tok", "gaa", "ins_1", true)).resolves.toMatchObject(
+      { kind: "ok", message: "The inspection is paused." }
+    );
+    expect(request.mock.calls[0]?.[0].body).toEqual({ paused: true });
+    request.mockRejectedValue(
+      new OpsApiError(
+        409,
+        "An inspection that is finished cannot move to in_progress"
+      )
+    );
+    await expect(setPaused("tok", "gaa", "ins_1", false)).resolves.toEqual({
+      kind: "conflict",
+      message: PAUSE_CONFLICT,
+    });
+  });
+
+  it("goes under the key of its form, for a point or the whole", async () => {
+    request.mockResolvedValue({});
+    const form = { criterion: "", request: KEY, text: " Light 15 " };
+    await expect(
+      addCorrection("tok", "gaa", "ins_1", correctionSchema.parse(form))
+    ).resolves.toMatchObject({ kind: "ok" });
+    expect(request.mock.calls[0]?.[0].body).toEqual({
+      client_key: KEY,
+      criterion_key: null,
+      text: "Light 15",
+    });
+    request.mockRejectedValue(
+      new OpsApiError(409, "This client_key sent another correction")
+    );
+    await expect(
+      addCorrection(
+        "tok",
+        "gaa",
+        "ins_1",
+        correctionSchema.parse({ ...form, criterion: "lights" })
+      )
+    ).resolves.toEqual({ kind: "conflict", message: SAVED_ALREADY });
+    expect(correctionSchema.safeParse({ ...form, text: " " }).success).toBe(
+      false
+    );
+  });
+});
+
 describe("the pages of a form", () => {
   it("are known for a notice and for sign-in", () => {
     expect(inspectionFormPage("gaa", "inspections")).toBe("/gaa/inspections");
     expect(inspectionFormPage("gaa", "inspections/ins_1/answer")).toBe(
+      "/gaa/inspections/ins_1"
+    );
+    expect(inspectionFormPage("gaa", "inspections/ins_1/correction")).toBe(
       "/gaa/inspections/ins_1"
     );
     expect(inspectionFormPage("gaa", "other")).toBeNull();

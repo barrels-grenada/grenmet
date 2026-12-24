@@ -184,6 +184,12 @@ it waits for text that is not saved yet.
    - *Finishing (`/finish`):* first what is still needed, then faults, points not checked,
      and the rest, each a link to its point. The signature is never filled in. It covers
      the answers that were on the page: a newer one refuses it.
+   - *Pausing:* a paused inspection keeps its answers and shows them without the form,
+     until somebody who may fill it in goes on. FastAPI has no reason and no name for a
+     pause, and the list of the day still says "Under way".
+   - *Corrections:* a finished inspection never changes. A person who may correct adds a
+     text about one point or the whole; it stands under the answers with name and time, the
+     point links to it, and nobody can change it. It changes no result and reports no fault.
    - *Checklists (`/checklists`, `.../<id>`, `.../points/<key>`):* for the people who set
      up the rounds. A change goes to the draft of the next version; the version in use never
      changes. Each point is one form on its own page, saved by itself; a print of what was

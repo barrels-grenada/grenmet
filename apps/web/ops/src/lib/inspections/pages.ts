@@ -10,7 +10,10 @@ export const INSPECTION_PAGE = new RegExp(
 );
 
 /** The write routes of one inspection. */
-const ONE = new RegExp(`^inspections/(${ID})/(answer|finish)$`, "u");
+const ONE = new RegExp(
+  `^inspections/(${ID})/(answer|correction|finish|pause|resume)$`,
+  "u"
+);
 
 /** The write routes of the checklists and the plans, for the people who set them up. */
 const SETUP = new RegExp(
@@ -38,6 +41,7 @@ export const INSPECTION_TYPED = [
   "checklist-part",
   "checklist-point",
   "inspection-answer",
+  "inspection-correction",
   "plan-change",
   "plan-new",
 ] as const;
@@ -45,7 +49,10 @@ export const INSPECTION_TYPED = [
 /** Form codes for the flash cookie, with what a success reads as. */
 export const INSPECTION_SUBJECT = {
   "inspection-answer": "The answer is saved.",
+  "inspection-correction": "The correction is saved.",
   "inspection-finish": "The inspection is finished.",
+  "inspection-pause": "The inspection is paused.",
+  "inspection-resume": "The inspection goes on.",
   "inspection-start": "The inspection is started.",
   "checklist-describe": "The name and description are saved.",
   "checklist-move": "The order is changed.",

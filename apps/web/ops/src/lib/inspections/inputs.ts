@@ -52,3 +52,15 @@ export const finishInspectionSchema = z.object({
     .max(120, "Keep it to 120 characters"),
 });
 export type FinishInspection = z.output<typeof finishInspectionSchema>;
+
+export const correctionSchema = z.object({
+  /** The point it is about; empty is the whole inspection. */
+  criterion: orNone(z.string(STALE_FORM).max(100, STALE_FORM)),
+  request: requestId.unwrap(),
+  text: z
+    .string("Write the correction first")
+    .trim()
+    .min(1, "Write the correction first")
+    .max(2000, "Keep it to 2000 characters"),
+});
+export type CorrectionInput = z.output<typeof correctionSchema>;

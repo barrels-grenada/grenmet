@@ -27,7 +27,9 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/inspections/data", () => ({
   ...loads,
   ANSWER_CONFLICT: "",
+  CORRECTION_CONFLICT: "",
   FINISH_CONFLICT: "",
+  PAUSE_CONFLICT: "",
   START_CONFLICT: "",
 }));
 
@@ -150,9 +152,10 @@ describe("the inspections of today", () => {
 });
 
 const criterion = { key: "lights", kind: "pass_fail", label: "Edge lights" };
-const ALL = { finish: true, write: true };
+const ALL = { correct: true, finish: true, write: true };
 const inspection = {
   answers: [],
+  corrections: [] as object[],
   due_at: DUE,
   failed_count: null,
   findings: [],
@@ -198,6 +201,72 @@ describe("one inspection", () => {
   });
 });
 
+describe("a pause and a correction", () => {
+  const open = (extra: object, may: object = ALL) => {
+    loads.loadInspection.mockResolvedValue(
+      ok({ inspection: { ...inspection, ...extra }, may })
+    );
+    return show(InspectionPage({ params }));
+  };
+  const at = "/api/org/gaa/inspections/ins_0123456789abcdef";
+
+  it("can be paused while it is under way, and takes no answer then", async () => {
+    await open({});
+    const pause = screen.getByRole("button", { name: "Pause the inspection" });
+    expect(pause.closest("form")).toHaveAttribute("action", `${at}/pause`);
+    cleanup();
+    await open({ status: "paused" });
+    expect(screen.queryByRole("button", { name: "In order" })).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Look it over and finish" })
+    ).toBeNull();
+    const again = screen.getByRole("button", {
+      name: "Go on with the inspection",
+    });
+    expect(again.closest("form")).toHaveAttribute("action", `${at}/resume`);
+    cleanup();
+    await open({ status: "paused" }, { ...ALL, write: false });
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  const finished = {
+    corrections: [
+      {
+        created_at: DUE,
+        created_by_name: "Ada",
+        criterion_key: "lights",
+        id: "cor_1",
+        text: "It was light 15.",
+      },
+      { created_at: DUE, criterion_key: null, id: "cor_2", text: "" },
+    ],
+    result: "pass",
+    signature_name: "Bo",
+    status: "finished",
+  };
+
+  it("shows what was corrected, by whom, and beside its point", async () => {
+    await open(finished, { ...ALL, correct: false });
+    const list = within(screen.getByRole("region", { name: "Corrections" }));
+    expect(list.getByText("It was light 15.")).toBeVisible();
+    expect(list.getByText("Edge lights")).toBeVisible();
+    expect(list.getByText("The whole inspection")).toBeVisible();
+    expect(list.getByText("Your role may not read the words.")).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "There is a correction to this point" })
+    ).toHaveAttribute("href", "#corrections");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("takes one more, about a point or the whole, with nothing chosen", async () => {
+    await open({ ...finished, corrections: [] });
+    const text = screen.getByLabelText("What was wrong, and what is right?");
+    expect(text).toHaveValue("");
+    expect(text.closest("form")).toHaveAttribute("action", `${at}/correction`);
+    expect(screen.getByLabelText("Which point (optional)")).toHaveValue("");
+  });
+});
+
 describe("looking it over", () => {
   const answer = {
     client_key: "k1",
@@ -232,7 +301,7 @@ describe("looking it over", () => {
   });
 
   it("does not let somebody sign who may not", async () => {
-    await finish([answer], { finish: false, write: true });
+    await finish([answer], { ...ALL, finish: false });
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 });

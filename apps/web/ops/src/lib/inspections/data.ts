@@ -2,8 +2,10 @@ import "server-only";
 
 import {
   answerPublicSchema,
+  correctionPublicSchema,
   inspectionDetailSchema,
   inspectionMeSchema,
+  inspectionsAddCorrection,
   inspectionsFinishInspection,
   inspectionsGetInspection,
   inspectionsGetMe,
@@ -11,6 +13,7 @@ import {
   inspectionsListPlaces,
   inspectionsListTemplates,
   inspectionsSendAnswer,
+  inspectionsSetInspectionPaused,
   inspectionsStartInspection,
   placeListSchema,
   templateListSchema,
@@ -20,9 +23,11 @@ import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 import type { AnswerForm } from "@/lib/inspections/answer";
 import { answerBody, answerProblem } from "@/lib/inspections/answer";
 import type {
+  CorrectionInput,
   FinishInspection,
   StartInspection,
 } from "@/lib/inspections/inputs";
+import { INSPECTION_SUBJECT } from "@/lib/inspections/pages";
 import { SAVED_ALREADY, STALE_FORM } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 
@@ -44,6 +49,7 @@ async function keysOf(token: string, orgId: string) {
       "inspections.templates.write",
       "inspections.templates.publish"
     ),
+    correct: can.includes("inspections.inspections.correct"),
     findings: can.includes("inspections.findings.read"),
     finish: can.includes("inspections.inspections.finish"),
     plans: can.includes("inspections.plans.write"),
@@ -210,5 +216,70 @@ export function finishInspection(
     }
     const to = `/${encodeURIComponent(slug)}/inspections/${encodeURIComponent(id)}`;
     return { kind: "ok", message: "The inspection is finished.", to };
+  });
+}
+
+/** Pausing a paused inspection changes nothing; a finished one takes neither. */
+export const PAUSE_CONFLICT =
+  "This inspection is finished already. Look at it as it is now.";
+const LOCKED = "An inspection that is finished";
+
+export function setPaused(
+  token: string,
+  slug: string,
+  id: string,
+  paused: boolean
+) {
+  return write(token, slug, PAUSE_CONFLICT, async (orgId) => {
+    const path = { inspection_id: safeId(id) };
+    const body = { paused };
+    try {
+      await orgRequest(token, orgId, inspectionDetailSchema, (client) =>
+        inspectionsSetInspectionPaused({ body, client, path }).unwrap()
+      );
+    } catch (error) {
+      if (error instanceof OpsApiError && error.detail?.startsWith(LOCKED)) {
+        return { kind: "conflict", message: PAUSE_CONFLICT };
+      }
+      throw error;
+    }
+    const form = paused ? "inspection-pause" : "inspection-resume";
+    return { kind: "ok", message: INSPECTION_SUBJECT[form] };
+  });
+}
+
+/** FastAPI's words when one key comes with two corrections (`execution.py`). */
+const CORRECTION_SENT = "This client_key sent another correction";
+export const CORRECTION_CONFLICT =
+  "The correction was not saved. Look at the inspection as it is now.";
+
+export function addCorrection(
+  token: string,
+  slug: string,
+  id: string,
+  { criterion, request, text }: CorrectionInput
+) {
+  return write(token, slug, CORRECTION_CONFLICT, async (orgId) => {
+    const path = { inspection_id: safeId(id) };
+    // The same key again answers with the correction it made.
+    const body = {
+      client_key: request,
+      criterion_key: criterion ?? null,
+      text,
+    };
+    try {
+      await orgRequest(token, orgId, correctionPublicSchema, (client) =>
+        inspectionsAddCorrection({ body, client, path }).unwrap()
+      );
+    } catch (error) {
+      if (error instanceof OpsApiError && error.detail === CORRECTION_SENT) {
+        return { kind: "conflict", message: SAVED_ALREADY };
+      }
+      throw error;
+    }
+    return {
+      kind: "ok",
+      message: INSPECTION_SUBJECT["inspection-correction"],
+    };
   });
 }

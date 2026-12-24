@@ -14,6 +14,10 @@ entitlement. Errors are `{"detail": "..."}`: 400 no organisation header, 401,
 
 Keys start with `inspections.`. Roles: I inspector, S supervisor, V viewer.
 
+The role "Inspection auditor" (`inspections-auditor`) holds every read key,
+`persons.read` too, and no other: each write answers 403. For an audit give it by
+name, with an end date, together with `workorders-auditor`.
+
 | Route | Key | Roles |
 | --- | --- | --- |
 | `GET /me` | any key of this product | I S V |
@@ -77,7 +81,7 @@ times already missed stay missed.
   than 5 minutes in the future counts as the time of arrival.
 - **Offline.** Queue the start, then the answers, then finish. Resend with the
   same `client_key` until answered. A 409 on finish names what is still needed.
-- **Photos.** Upload with app `inspections`, purpose `inspection-photo`; the
+- **Photos.** Upload with app `inspections`, purpose `inspection-photo` (needs `findings.write`); the
   uploader must be the person who sends the answer or finding. Reading one needs
   `findings.read`; one about a person's work follows the rule of that inspection (404).
   One not sent with anything yet opens for its uploader and `inspections.persons.read`.

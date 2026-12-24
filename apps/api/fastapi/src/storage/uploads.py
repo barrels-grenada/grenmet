@@ -168,6 +168,7 @@ PURPOSES: dict[str, Purpose] = {
         strip_metadata=True,
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="workorders.orders.read",
+        write_key="workorders.photos.attach",
     ),
     "tenancy-document": Purpose(
         app="tenancies",
@@ -205,6 +206,7 @@ PURPOSES: dict[str, Purpose] = {
         strip_metadata=True,
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="inspections.findings.read",
+        write_key="inspections.findings.write",
     ),
     # Janitor photo proof (#2892): a cleaner's photo belongs to the contractor's
     # organisation, which must hold the janitorial product. Private, metadata stripped.

@@ -22,6 +22,7 @@ organisation key. There are no API key scopes or default grants.
 | `workorders-reporter` | Report a need and receive the new order |
 | `workorders-officer` | Also read orders, assets, templates and schedules, take an open order, start, pause and complete work, tick checks and append comments, time, parts and photos |
 | `workorders-manager` | Also assign, edit, cancel, close, send back and reopen orders, hide a line, maintain assets, create templates and manage schedules |
+| `workorders-auditor` | Read orders, assets, templates and schedules; change nothing. Goes with `inspections-auditor` for an audit |
 
 ## Orders
 

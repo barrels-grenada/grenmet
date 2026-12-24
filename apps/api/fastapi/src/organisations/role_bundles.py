@@ -448,6 +448,27 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "inspections.findings.read",
             }
         ),
+        # Reads every inspection and finding, also those about a person's work, and changes
+        # nothing. Given by name for the time of an audit, never by default, together with
+        # "workorders-auditor" (a role belongs to one product).
+        "inspections-auditor": frozenset(
+            {
+                "inspections.templates.read",
+                "inspections.plans.read",
+                "inspections.inspections.read",
+                "inspections.persons.read",
+                "inspections.findings.read",
+                "inspections.results.read",
+            }
+        ),
+        "workorders-auditor": frozenset(
+            {
+                "workorders.orders.read",
+                "workorders.assets.read",
+                "workorders.templates.read",
+                "workorders.schedules.read",
+            }
+        ),
         # Requests (#1892). The desk works the inbox; assistance, approval and one
         # person's data are separate roles, so nobody gets them by accident.
         "requests-officer": frozenset(
@@ -973,6 +994,14 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "inspections-viewer": (
             "Inspection viewer",
             "Read checklists, plans, inspections and findings.",
+        ),
+        "inspections-auditor": (
+            "Inspection auditor",
+            "Read every inspection and finding, also those about a person's work. Changes nothing.",
+        ),
+        "workorders-auditor": (
+            "Work order auditor",
+            "Read every work order, asset, template and schedule. Changes nothing.",
         ),
         "requests-officer": (
             "Requests officer",

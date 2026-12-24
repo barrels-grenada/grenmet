@@ -5,10 +5,11 @@
 
 ## Status
 
-Accepted 23 Dec 2026 (#2597), proposed 21 Dec 2026. The owner delegated the choice on
-14 Dec 2026, and the direction was set that day: one unit of work per request and per
-worker job, services only flush, the commit runs before the response. This record adds
-how it is done and how it is checked. Related:
+Accepted 23 Dec 2026 (#2597), proposed 21 Dec 2026. The lead of Sprint 4, an agent,
+accepted it on the owner's general instruction to decide technical questions that can be
+undone. The owner delegated the choice on 14 Dec 2026, and the direction was set that
+day: one unit of work per request and per worker job, services only flush, the commit
+runs before the response. This record adds how it is done and how it is checked. Related:
 [ADR-0026](0026-platform-reliability-primitives.md) (outbox),
 [ADR-0032](0032-canonical-observation-store-and-publish-gate.md) (observation store),
 [ADR-0077](0077-module-boundaries.md).
@@ -59,7 +60,8 @@ scope, since 0.118). A commit there can fail after the client was told it worked
    row, a station, a feed entry). The loop that takes the items is the entry point
    wherever it lives, and so is a command.
 2. **Services only `flush()`**, when they need an ID or a constraint check. A step that
-   may fail without failing the whole unit runs in a savepoint (`begin_nested()`).
+   may fail without failing the whole unit runs in a savepoint (`begin_nested()`). The
+   one exception is `end_transaction` before an outside call (rule 4).
 3. **No automatic commit** in `get_db` or any other session dependency.
 4. **What must survive the error that follows keeps its own commit**, and says why with
    `# commit: <reason>` on its line or in the comment directly above:

@@ -50,4 +50,5 @@ Imports point one way: `common` and `mapping` ← `public_queries` and `admin_li
 
 ## Related
 ADR-0023 (approval gate, current), ADR-0013 (bulletin linkage), ADR-0007 (CAP-XML, audit, feeds), ADR-0089 (signing), `docs/internal/warning-operations.md`, `docs/operations/gms-products.md`, `docs/api/cap-webhooks.md`, `docs/archive/fastapi-cap-audit.md`.
-- **Feeds and imports fetch with no transaction open (#2842):** `import_feed` and `import_alert` (source `url`) call `end_transaction(session)` before `_fetch_document`; `tests/cap/test_feed_fetch_no_transaction.py`. The guard `tests/test_no_outside_calls_in_transaction_guard.py` finds the next call to an outside service made with a transaction open.
+- **Feeds and imports fetch with no transaction open (#2842):** `import_feed` and `import_alert` (source `url`) call `end_transaction(session)` before `_fetch_document`; `tests/cap/test_feed_fetch_no_transaction.py`. The guard `tests/test_no_outside_calls_in_transaction_guard.py` finds the obvious next call to an outside service made with a transaction open, not one hidden in a helper or a later one in the same function.
+- **A look at a feed counts as complete** (its new ETag is kept) only when each entry was stored or is itself at fault. When the source of an entry or the database did not answer, the old ETag stays and the next look reads the feed again.

@@ -336,9 +336,6 @@ async def publish_webhooks(
     # so a partial failure only re-targets the hooks that have not yet received it.
     already_delivered = _prior_delivered(job.result)
 
-    # The hooks were read above; the first POST must not wait inside that transaction
-    # (#2842). Later rounds follow a commit in _save_progress.
-    await end_transaction(session)
     delivered: list[str] = list(already_delivered)
     failures: list[dict[str, str]] = []
     stopped_at: str | None = None
@@ -354,6 +351,7 @@ async def publish_webhooks(
         await stop_if_withdrawn(
             session=session, alert_id=job.alert_id, delivered=delivered
         )
+        # No POST waits inside a transaction, the first one included (#2842).
         await end_transaction(session)
         try:
             async with asyncio.timeout(HOOK_BUDGET_SECONDS):

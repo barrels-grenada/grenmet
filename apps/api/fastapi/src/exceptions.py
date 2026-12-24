@@ -178,20 +178,6 @@ async def integrity_error_handler(
 
 
 QUERY_CANCELED_SQLSTATE = "57014"
-#: Statement timeout, lock timeout, deadlock, serialization failure: the database could
-#: not do it just now, and the same work may succeed later.
-TRANSIENT_SQLSTATES = frozenset({"57014", "55P03", "40P01", "40001"})
-
-
-def sqlstate_of(exc: DBAPIError) -> str | None:
-    """The Postgres SQLSTATE of a driver error (asyncpg ``sqlstate``, psycopg ``pgcode``)."""
-    orig = exc.orig
-    sqlstate = getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None)
-    return sqlstate if isinstance(sqlstate, str) else None
-
-
-def is_transient_database_error(exc: BaseException) -> bool:
-    return isinstance(exc, DBAPIError) and sqlstate_of(exc) in TRANSIENT_SQLSTATES
 
 
 async def query_timeout_handler(

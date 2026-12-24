@@ -12,6 +12,7 @@ import sqlalchemy as sa
 from fastapi.concurrency import run_in_threadpool
 from lxml import etree
 from sqlalchemy import select
+from sqlalchemy.exc import DataError, DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -158,7 +159,6 @@ from src.cap.xml import alert_to_cap_xml, ensure_well_formed, xml_to_alert_data
 from src.cap.xsd import first_schema_error, gate_cap_xml
 from src.config import settings as app_config
 from src.db_io import end_transaction
-from src.exceptions import is_transient_database_error
 from src.feature_flags.keys import CAP_OASIS_EVENT_TERMS
 from src.feature_flags.service import is_enabled as is_flag_enabled
 from src.hazard_library.levels import GmsProduct
@@ -420,10 +420,14 @@ async def _fetch_document(
         async with asyncio.timeout_at(deadline):
             address = await ensure_public_host(urlparse(url).hostname or "")
     except TimeoutError as exc:
-        raise CapImportError("source did not finish within the deadline") from exc
+        raise CapImportError(
+            "source did not finish within the deadline", temporary=True
+        ) from exc
     remaining = deadline - loop.time()
     if remaining <= 0:
-        raise CapImportError("source did not finish within the deadline")
+        raise CapImportError(
+            "source did not finish within the deadline", temporary=True
+        )
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient(
         trust_env=False, timeout=IMPORT_CLIENT_TIMEOUT
@@ -2326,6 +2330,20 @@ async def _import_entry(
     )
 
 
+def _entry_is_at_fault(exc: Exception) -> bool:
+    """True when the content of an entry failed: a value that Python or the database
+    refuses, so the next look would end the same way. Anything else (no connection, a
+    full pool, a lock, a timeout, a fault of ours) says nothing about the entry."""
+    if isinstance(exc, (ValueError, IntegrityError, DataError)):
+        return True
+    # The driver itself refuses some values, such as a number too large for its column.
+    return (
+        isinstance(exc, DBAPIError)
+        and exc.orig is not None
+        and isinstance(exc.orig.__cause__, ValueError)
+    )
+
+
 async def import_feed(
     *,
     session: AsyncSession,
@@ -2337,7 +2355,8 @@ async def import_feed(
 
     The feed and every entry go through the same SSRF guard and size cap. Each entry is
     saved on its own. A bad one is undone and skipped and the loop carries on, so one
-    poison entry cannot stop the feed. The feed's etag and progress are saved at the end.
+    poison entry cannot stop the feed. The feed's progress is saved at the end, and its
+    new etag only when no entry was missed for a reason that may pass.
     """
     now = utc_now()
     if is_plain_http(feed.url) and feed.insecure_since is None:
@@ -2415,14 +2434,14 @@ async def import_feed(
                     payload=payload,
                     import_problem=import_problem,
                 )
-        except CapImportError:  # malformed, a DTD, or a duplicate: skip, keep going
+        except CapImportError as exc:
+            # Malformed, a DTD or a duplicate: skip, keep going. When its source did not
+            # answer just now, this look must not count as complete.
             skipped += 1
+            unread = unread or exc.temporary
         except Exception as exc:  # refused by the database, for example: the same
             skipped += 1
-            if is_transient_database_error(exc):
-                # Deadlock, lock or statement timeout: the entry is fine, so this look
-                # must not count as complete.
-                unread = True
+            unread = unread or not _entry_is_at_fault(exc)
             logger.warning(
                 "CAP feed entry could not be stored",
                 extra={"feed_id": str(feed.id), "error_type": type(exc).__name__},
@@ -2435,8 +2454,8 @@ async def import_feed(
     feed.last_checked_at = utc_now()
     feed.last_error = None
     if not unread:
-        # Kept when an entry failed for a reason of the database: the next look then
-        # reads the feed again (what is stored counts as a duplicate), not a 304.
+        # The old one stays when an entry was missed for a reason that may pass: the next
+        # look then reads the feed again (what is stored counts as a duplicate), not a 304.
         feed.last_etag = response_headers.get("etag") or feed.last_etag
     session.add(feed)
     await session.commit()
@@ -2467,11 +2486,17 @@ async def ingest_all_active_feeds(
     try:
         for feed_id in feed_ids:
             try:
-                # Read for each feed: a rollback expires what was read before it.
-                feed = await session.get(CapFeedImport, feed_id)
+                # Read for each feed: a rollback expires what was read before it, and
+                # somebody may have deleted the feed, switched it off or given it
+                # another address while the ones before it were read.
+                feed = await session.get(CapFeedImport, feed_id, populate_existing=True)
                 system_user = await _system_user(session=session)
-                if feed is None or system_user is None:
-                    continue  # deleted meanwhile
+                if (
+                    feed is None
+                    or feed.status != CapIntegrationStatus.ACTIVE
+                    or system_user is None
+                ):
+                    continue
                 await import_feed(
                     session=session,
                     feed=feed,

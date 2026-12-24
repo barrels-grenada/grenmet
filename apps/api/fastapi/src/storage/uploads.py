@@ -23,7 +23,8 @@ its lock, because the other request may have finished and removed the original: 
 finished row wins. A row removed meanwhile (the sweep) answers as an unknown file and
 the copy is removed.
 
-Service functions flush and never commit; the router owns the transaction.
+Service functions flush, and the router commits. The one exception is
+``end_transaction`` before storage is asked; nothing of the upload has changed there.
 Pixel limits apply only where a purpose sets ``strip_metadata``: those images are
 decoded by Pillow at completion (``image_metadata.py``) and refused above the purpose's
 ``max_pixels`` (per purpose), re-encoded without their metadata, and refused when the
@@ -437,7 +438,6 @@ async def complete_upload(
         if (
             done := await _finished_row(session, organisation_id, upload_id)
         ) is not None:
-            await end_transaction(session)
             return done, None
         raise UploadStateError("The file has not been uploaded yet")
     try:
@@ -499,12 +499,10 @@ async def _delete_unless_finished(
     completed it meanwhile (its answer wins and nothing is deleted here), else None
     after the transaction ended and the original was deleted. The row stays pending."""
     done = await _finished_row(session, organisation_id, upload_id)
-    if done is not None:
-        await end_transaction(session)
-        return done
     await end_transaction(session)
-    await run_in_threadpool(storage.storage_service.delete_object, original_key)
-    return None
+    if done is None:
+        await run_in_threadpool(storage.storage_service.delete_object, original_key)
+    return done
 
 
 def public_path(row: OrgUpload) -> str | None:

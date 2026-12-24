@@ -284,12 +284,16 @@ async def test_the_loser_removes_its_own_copy_and_the_winner_keeps_the_original_
     assert list(byte_store.blobs) == [row.object_key]
 
 
-async def test_a_row_removed_meanwhile_answers_as_unknown_and_leaves_no_copy(
+@pytest.mark.parametrize(("change", "status_code"), [("removed", 404), ("moved", 409)])
+async def test_a_row_changed_meanwhile_is_refused_and_leaves_no_copy(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     byte_store: ByteStore,
     monkeypatch: pytest.MonkeyPatch,
+    change: str,
+    status_code: int,
 ) -> None:
+    """Removed by the sweep, or pointed at another key: the copy belongs to nobody."""
     owner, org = await _bookings_owner(db_async, "Swept Co")
     headers = headers_for(owner, org.id)
     upload_id, original_key = await _upload(
@@ -304,12 +308,15 @@ async def test_a_row_removed_meanwhile_answers_as_unknown_and_leaves_no_copy(
         async with async_session_factory() as other:
             row = await other.get(OrgUpload, uuid.UUID(upload_id))
             assert row is not None
-            await other.delete(row)
+            if change == "removed":
+                await other.delete(row)
+            else:
+                row.object_key = f"{original_key}.moved"
             await other.commit()
     finally:
         gate.release.set()
     answer = await task
-    assert answer.status_code == 404, answer.text
+    assert answer.status_code == status_code, answer.text
     assert list(byte_store.blobs) == [original_key]
 
 

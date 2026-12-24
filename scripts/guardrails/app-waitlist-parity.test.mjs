@@ -184,7 +184,7 @@ const INSTALLS = ["open", "pwa"];
 // Self-service registry apps with no catalogue entry, on purpose. Each is a
 // launcher or staff tool that the store does not list. A catalogue entry for one
 // of them must remove it from this set (checked below).
-export const UNLISTED_SELF_SERVICE = new Set(["cms", "gmsdash", "mbia"]);
+export const UNLISTED_SELF_SERVICE = new Set(["bus", "cms", "gmsdash", "mbia"]);
 
 // A listed app's registry key equals its catalogue id, except for these
 // (catalogue id -> registry key). Anything else is a swapped binding.

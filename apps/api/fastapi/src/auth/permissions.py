@@ -107,12 +107,18 @@ SCOPE_BOUNDED_KEYS: frozenset[str] = frozenset(
         "hr.payroll.read.self",
         "hr.payroll.tables.confirm",
         "hr.profile_photo.remove",
+        "hr.read_sign.publish",
+        "hr.read_sign.read",
+        "hr.read_sign.remind",
+        "hr.read_sign.withdraw",
         "hr.setup.manage",
         "hr.staff.approve_registration",
         "hr.staff.offboard",
         "hr.staff.read",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_requirements.remove",
+        "hr.training_requirements.set",
         "leave.request.action",
         "leave.request.create.self",
         "parking.permit.create",
@@ -179,6 +185,12 @@ EMPLOYMENT_SPLIT_KEYS: tuple[str, ...] = ("hr.employment.transfer", "hr.employme
 # Held by every default role that holds the broad key; migration
 # hrprofilephotoremove20270112 copies it to existing roles.
 PROFILE_PHOTO_REMOVE_KEY = "hr.profile_photo.remove"
+# Which training is needed (#1890): HR only. Department managers record training and
+# remind people who have not confirmed a document, but do not decide what is required.
+TRAINING_PLAN_KEYS: tuple[str, ...] = (
+    "hr.training_requirements.set",
+    "hr.training_requirements.remove",
+)
 ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
 # Shift types and public holidays, shared by every organisation, split from
 # ``roster.manage`` (#3424); migration rostersharedkeys20270113 copies them to existing
@@ -338,6 +350,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.document.create",
             "hr.document.read.department",
             "hr.training.read.department",
+            "hr.read_sign.read",
             "calendar.view",
             "calendar.event.create",
             "calendar.manage",
@@ -361,6 +374,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.document.create",
             "hr.document.read.department",
             "hr.training.read.department",
+            "hr.read_sign.read",
             "calendar.view",
             "calendar.event.create",
             "calendar.manage",
@@ -390,6 +404,11 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.document.read.restricted",
             "hr.document.manage",
             "hr.training.manage",
+            *TRAINING_PLAN_KEYS,
+            "hr.read_sign.remind",
+            "hr.read_sign.read",
+            "hr.read_sign.publish",
+            "hr.read_sign.withdraw",
             "calendar.view",
             "calendar.event.create",
             "calendar.manage",
@@ -625,6 +644,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "Janitor app member: sign in to the Janitor app; janitorial roles are separate",
         ("app.janitor.access",),
     ),
+    # Bus app access (ADR-0079, #2894). Not self-service: an administrator grants it.
+    # Sign-in only: driving and riding need the transport roles.
+    "bus-member": (
+        "Bus app member: sign in to the Bus app; transport roles are separate",
+        ("app.bus.access",),
+    ),
     "bookings-member": (
         "Barrels Bookings member: granted on first sign-in",
         ("app.bookings.access",),
@@ -743,6 +768,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "hr.training.manage",
+            "hr.read_sign.remind",
         )
     )
 )

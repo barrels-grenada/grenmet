@@ -149,10 +149,11 @@ cutover for GMS.
 
 ### Phase 5: competency and qualification layer (held)
 
-Held until GAA defines which qualifications each role needs. Training records are
-free text and do not certify operational competency. Expiry reminders to the
-employee already exist (daily sweep); reminders to supervisors, role requirements and
-rostering eligibility do not. Needed for ATS before it joins the pilot.
+Training each department or position needs, the matrix, reminders to the person and the
+supervisor, and read and sign exist (#1890, `docs/hr/training-records.md`). GAA still
+defines which qualifications each role needs. Records are free text and do not certify
+operational competency; training sessions and rostering eligibility are not built.
+Needed for ATS before it joins the pilot.
 
 ### Phase 6: second department, reporting and wider rollout
 

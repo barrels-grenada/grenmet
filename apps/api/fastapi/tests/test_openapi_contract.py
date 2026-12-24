@@ -256,6 +256,8 @@ def _missing_response_models(application: FastAPI) -> list[str]:
     raw_response_exemptions = {
         # File/image downloads and XML feeds deliberately return Response objects.
         "download_document",
+        "download_my_read_sign_document",
+        "download_read_sign_document",
         "download_signed_document",
         "download_blank_form",
         "weather_image",

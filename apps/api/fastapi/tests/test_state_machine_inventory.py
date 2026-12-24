@@ -156,6 +156,8 @@ INVENTORY: dict[str, Decision] = {
         "src/ticketing/transitions.py"
     ),
     "src/incidents/models.py:Incident.status": _table("src/incidents/transitions.py"),
+    "src/requests/models.py:SenderRequest.state": _table("src/requests/transitions.py"),
+    "src/requests/models.py:FoundItem.state": _table("src/requests/transitions.py"),
     "src/cases/models.py:Case.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseAction.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseInvestigation.status": _table("src/cases/transitions.py"),
@@ -243,6 +245,7 @@ INVENTORY: dict[str, Decision] = {
     "src/subscriptions/models.py:ListSubscription.status": _table(
         "src/subscriptions/transitions.py"
     ),
+    "src/transport/models.py:Run.status": _table("src/transport/runs/transitions.py"),
     "src/transport/models.py:TimetableVersion.status": _table(
         "src/transport/timetable/transitions.py"
     ),

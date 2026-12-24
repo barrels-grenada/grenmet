@@ -6,13 +6,28 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="transport",
     mounts=(Mount("transport.transport", "src.transport.router:router"),),
+    events=tuple(
+        EventDef(f"transport.run.{what}", "src.transport.runs.events:RunEvent")
+        for what in ("started", "stop.reached", "ended")
+    ),
+    jobs=(
+        # Check-in retention; does nothing until switched on.
+        WorkerJob(
+            "src.transport.jobs:purge_check_ins", cron={"hour": {4}, "minute": {20}}
+        ),
+    ),
+    # Deletes the person's saved stop and check-ins.
+    account_deletion=("src.transport.account_deletion:on_account_deleted",),
+    worker_modules=("src.transport.outbox_handlers",),
     permissions=(
         # Transport — staff bus service (admin portal, driver app, staff app)
+        # Sign-in to apps/pwa/bus (ADR-0079, #2894); held through bus-member.
+        PermissionDef("app.bus.access", "Sign in to the Bus app"),
         PermissionDef("transport.view", "View the bus admin portal"),
         PermissionDef("transport.ride", "Register for and ride the staff bus"),
         PermissionDef("transport.drive", "Operate runs in the bus driver app"),

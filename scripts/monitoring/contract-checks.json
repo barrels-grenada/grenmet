@@ -311,6 +311,9 @@
       "/api/v1/payments/org/merchant-accounts",
       "/api/v1/profile-images/me",
       "/api/v1/push/vapid-public-key",
+      "/api/v1/requests/org/found-items",
+      "/api/v1/requests/org/requests",
+      "/api/v1/requests/org/settings",
       "/api/v1/rewards/admin/flags",
       "/api/v1/rewards/admin/programs",
       "/api/v1/rewards/me",
@@ -428,6 +431,30 @@
       ]
     },
     "skip": [
+      {
+        "path": "/api/v1/transport/admin/runs",
+        "reason": "needs transport.view; lists driver names, so no monitoring account reads it"
+      },
+      {
+        "path": "/api/v1/transport/me/runs",
+        "reason": "needs transport.drive, which no monitoring account holds"
+      },
+      {
+        "path": "/api/v1/transport/me/access",
+        "reason": "answers only what the signed-in person can do on the staff bus"
+      },
+      {
+        "path": "/api/v1/transport/me/stops",
+        "reason": "needs transport.ride, which no monitoring account holds"
+      },
+      {
+        "path": "/api/v1/transport/me/saved-stop",
+        "reason": "a person's saved stop; needs transport.ride"
+      },
+      {
+        "path": "/api/v1/transport/admin/drivers",
+        "reason": "lists driver names, so no monitoring account reads it"
+      },
       {
         "path": "/api/v1/notifications/notices/options",
         "reason": "needs notifications.notice.send, which no default role or monitoring account holds; counts the recipients of every department and role"

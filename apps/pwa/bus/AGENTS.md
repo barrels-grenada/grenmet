@@ -44,7 +44,7 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
   gives what comes after the three buses of the answer. A cancelled bus never comes
   back from the timetable: the phone keeps the cancellations (`bus.kept.<id>.cancelled`)
   until a live answer for that stop and way replaces them. A newer timetable gives the
-  same bus another trip id, so `planOf` also matches route, shift and departure. "Home" needs no second stop: it is the outbound bus that
+  same bus another trip id, so `planOf` also matches route, shift and departure. A check-in keeps its run id (`runId`), and `cancellationOf` goes by that: two buses can leave together. "Home" needs no second stop: it is the outbound bus that
   calls at my stop.
 - **Me** (`me-tab.tsx`): weather warnings only. The notices route refuses the Bus
   sign-in, and that 401 would sign the person out, so Bus never calls it.

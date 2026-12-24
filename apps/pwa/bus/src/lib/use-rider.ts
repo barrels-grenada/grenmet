@@ -70,13 +70,13 @@ function openingWay(checkIn: KeptCheckIn | null, now: Date): Way {
     : "work";
 }
 
-/** The check-in on screen, with the undo time the server just gave for this press. */
-function withUndoTime(
+/** The check-in on screen, with what the server just answered to this press. */
+function withAnswerOf(
   checkIn: KeptCheckIn | null,
   confirmed: ConfirmedCheckIn | null
 ): KeptCheckIn | null {
   return checkIn && confirmed?.madeAt === checkIn.madeAt
-    ? { ...checkIn, undoUntil: confirmed.undoUntil }
+    ? { ...checkIn, runId: confirmed.runId, undoUntil: confirmed.undoUntil }
     : checkIn;
 }
 
@@ -288,6 +288,7 @@ export function useRider(options: {
       departsAt: bus.departsAt.toISOString(),
       madeAt,
       routeNumber: bus.routeNumber,
+      runId: null,
       tripId: bus.tripId,
       undoUntil: null,
       way: onWay,
@@ -326,7 +327,7 @@ export function useRider(options: {
   return {
     askingStop: myStop.asking,
     board: boardFor(way),
-    checkIn: withUndoTime(checkIn, options.confirmed),
+    checkIn: withAnswerOf(checkIn, options.confirmed),
     checkInAt,
     choose(next) {
       setProblem(null);

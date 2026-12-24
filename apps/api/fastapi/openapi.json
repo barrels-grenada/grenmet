@@ -126125,6 +126125,11 @@
       },
       "CancelledBus": {
         "properties": {
+          "runId": {
+            "type": "integer",
+            "title": "Runid",
+            "description": "The run of a check-in on this bus."
+          },
           "tripId": {
             "type": "integer",
             "title": "Tripid"
@@ -126175,6 +126180,7 @@
         },
         "type": "object",
         "required": [
+          "runId",
           "tripId",
           "serviceDate",
           "routeNumber",
@@ -132274,6 +132280,11 @@
       },
       "CheckInView": {
         "properties": {
+          "runId": {
+            "type": "integer",
+            "title": "Runid",
+            "description": "Stays the same when a new timetable moves the run."
+          },
           "tripId": {
             "type": "integer",
             "title": "Tripid"
@@ -132300,6 +132311,7 @@
         },
         "type": "object",
         "required": [
+          "runId",
           "tripId",
           "serviceDate",
           "stopId",

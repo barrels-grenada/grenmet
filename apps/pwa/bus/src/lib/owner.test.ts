@@ -135,6 +135,7 @@ describe("waiting work on a shared phone", () => {
         json(200, {
           ...(await request.json()),
           checkedInAt: AT,
+          runId: 11,
           undoUntil: AT,
         }),
     });

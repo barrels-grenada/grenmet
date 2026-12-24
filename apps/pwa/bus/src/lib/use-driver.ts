@@ -71,7 +71,8 @@ export function useSentMarks(ownerId: string | null) {
       onCheckIn(confirmed) {
         const kept = ownerId && readKept("check-in", ownerId);
         if (kept && kept.value.madeAt === confirmed.madeAt) {
-          const value = { ...kept.value, undoUntil: confirmed.undoUntil };
+          const { runId, undoUntil } = confirmed;
+          const value = { ...kept.value, runId, undoUntil };
           keep("check-in", ownerId, value, kept.savedAt);
         }
         setCheckIn(confirmed);

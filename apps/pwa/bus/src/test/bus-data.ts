@@ -329,6 +329,7 @@ export function cancelledBus(over: Partial<CancelledBus> = {}): CancelledBus {
     reason: "The bus has broken down.",
     routeName: "North coast",
     routeNumber: 2,
+    runId: 11,
     scheduledAt: at("04:38"),
     serviceDate: TUESDAY,
     shiftName: "6:00 am",

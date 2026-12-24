@@ -1067,6 +1067,7 @@ def _cancelled_calls(items: list[DayRun], stop_id: int) -> list[schemas.Cancelle
             if stop.stop_id == stop_id:
                 found.append(
                     schemas.CancelledBus(
+                        runId=run.id,
                         tripId=item.trip.id,
                         serviceDate=item.day,
                         routeNumber=item.route.number,
@@ -1183,6 +1184,7 @@ async def add_check_in(
     row = await session.get(CheckIn, (run.id, user.id))
     assert row is not None
     return schemas.CheckInView(
+        runId=run.id,
         tripId=payload.tripId,
         serviceDate=payload.serviceDate,
         stopId=row.stop_id,

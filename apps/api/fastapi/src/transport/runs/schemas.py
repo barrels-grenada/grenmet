@@ -201,6 +201,7 @@ class CheckInInput(BaseModel):
 
 
 class CheckInView(BaseModel):
+    runId: int = Field(description="Stays the same when a new timetable moves the run.")
     tripId: int
     serviceDate: date
     stopId: int
@@ -209,6 +210,7 @@ class CheckInView(BaseModel):
 
 
 class CancelledBus(BaseModel):
+    runId: int = Field(description="The run of a check-in on this bus.")
     tripId: int
     serviceDate: date
     routeNumber: int

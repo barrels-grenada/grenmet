@@ -3464,6 +3464,8 @@ A run is one published trip on one service date. Service dates are from
   `/check-in-undos` names one check-in. An undo that names an older one leaves a newer
   check-in alone (`removed: false`); a check-in that was taken back answers 409 when it is
   sent again.
+- `runId` in the answer to a check-in and in `cancelled` of the next-bus answer is the
+  run. It stays the same when a new timetable gives the run another `tripId`.
 - `PUT /transport/me/saved-stop`, check-ins and undos answer 409 when the account was
   deleted meanwhile.
 - `GET /transport/me/stops/{stop_id}/timetable`: all times at a stop; `departs` is when

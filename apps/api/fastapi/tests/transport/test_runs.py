@@ -1433,6 +1433,7 @@ async def test_the_office_cancels_a_run_with_a_reason(
     assert 1 not in [bus["tripId"] for bus in board["buses"]]
     [gone] = board["cancelled"]
     assert (gone["tripId"], gone["reason"]) == (1, "Bus broke down")
+    assert gone["runId"] == run
 
 
 async def test_an_ended_run_is_not_cancelled(world: World) -> None:
@@ -1454,6 +1455,7 @@ async def test_a_rider_takes_a_check_in_back_for_a_short_time(
     clock["now"] = at(f"{TUESDAY}T10:45")
     first = await world.check_in(1)
     assert instant(first.json()["undoUntil"]) == at(f"{TUESDAY}T10:50")
+    assert first.json()["runId"] == (await world.board())[1]["runId"]
     assert (await take_back(world.plain)).status_code == 403
     assert (await take_back(world.rider)).json()["removed"] is True
     assert (await take_back(world.rider)).json()["removed"] is False

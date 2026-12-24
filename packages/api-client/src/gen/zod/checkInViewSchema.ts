@@ -10,6 +10,11 @@ import * as z from "zod";
  */
 export const checkInViewSchema = z.object({
   /**
+   * Runid
+   * Stays the same when a new timetable moves the run.
+   */
+  runId: z.int(),
+  /**
    * Tripid
    */
   tripId: z.int(),

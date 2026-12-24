@@ -2,7 +2,7 @@
 
 They send the outbox message ``workorders.open``, read here only, and hear the
 integration event ``workorders.order_changed`` (ADR-0078, ADR-0079): once when the order
-opens and at every later status. ``version`` only rises, so a reader ignores a
+opens, at every later status and whenever somebody else gets the work. ``version`` only rises, so a reader ignores a
 message whose version is not higher than the one it has. ``refused`` means no order
 was made; the order fields and the version are then null and ``reason`` says why.
 
@@ -41,6 +41,9 @@ class WorkOrderChanged(BaseModel):
     reason: str | None = None
     #: Account id of the person who completed the work, and nothing else of them.
     repaired_by: uuid.UUID | None = None
+    #: Who has the work: the account id of one member, or a team, or neither.
+    assigned_to: uuid.UUID | None = None
+    team: str | None = None
 
 
 async def publish(session: AsyncSession, change: WorkOrderChanged, *, key: str) -> None:

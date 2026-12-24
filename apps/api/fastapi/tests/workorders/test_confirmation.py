@@ -574,6 +574,8 @@ async def test_the_source_hears_a_refusal_when_the_product_is_off(
         "source_id": source_id,
         "request_id": None,
         "repaired_by": None,
+        "assigned_to": None,
+        "team": None,
     }
     assert await heard() == [
         {

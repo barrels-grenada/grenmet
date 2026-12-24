@@ -104,9 +104,20 @@ async def test_open_delivery_and_status_feedback(
         "order_number": order.number,
         "reason": None,
         "repaired_by": None,
+        "assigned_to": None,
     }
-    assert opened.payload["data"] == {**shared, "status": "open", "version": 1}
-    assert event.payload["data"] == {**shared, "status": "assigned", "version": 2}
+    assert opened.payload["data"] == {
+        **shared,
+        "status": "open",
+        "version": 1,
+        "team": None,
+    }
+    assert event.payload["data"] == {
+        **shared,
+        "status": "assigned",
+        "version": 2,
+        "team": "Electrical",
+    }
 
 
 async def test_wrong_tenant_or_disabled_module_creates_nothing(

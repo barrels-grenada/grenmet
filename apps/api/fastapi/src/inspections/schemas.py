@@ -455,6 +455,12 @@ class FindingPublic(BaseModel):
     #: Who did the repair, when work orders names them; they cannot solve it.
     work_order_repaired_by: uuid.UUID | None
     work_order_repaired_by_name: str | None = None
+    #: Who has the order now, a member or a team. Null for a caller who may not read
+    #: work orders; ``work_order_taken`` still says that somebody has it.
+    work_order_assigned_to: uuid.UUID | None
+    work_order_assigned_to_name: str | None = None
+    work_order_team: str | None
+    work_order_taken: bool
     #: The work is reported done and a person has not yet checked it.
     awaiting_check: bool
     severity_lowered_from: Severity | None
@@ -476,11 +482,18 @@ class SeverityCounts(BaseModel):
     low: int = 0
 
 
+class PlaceCount(BaseModel):
+    location: str | None
+    count: int
+
+
 class FindingPage(BaseModel):
     data: list[FindingPublic]
     count: int
     #: Unsolved findings of the organisation by severity, whatever the filters.
     by_severity: SeverityCounts
+    #: The same findings by place, most first; ``location`` null for those without one.
+    by_place: list[PlaceCount]
 
 
 class InspectionPublic(BaseModel):

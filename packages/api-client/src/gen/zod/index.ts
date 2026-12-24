@@ -11341,6 +11341,8 @@ export {
   inspectionsListFindingsHeadersSchema,
   inspectionsListFindingsHeaderXBarrelsOrganisationSchema,
   inspectionsListFindingsQueryAwaitingCheckSchema,
+  inspectionsListFindingsQueryLocationSchema,
+  inspectionsListFindingsQueryNoLocationSchema,
   inspectionsListFindingsQueryOpenOnlySchema,
   inspectionsListFindingsQueryPageSchema,
   inspectionsListFindingsQuerySchema,
@@ -14681,6 +14683,7 @@ export { photoLinkSchema } from "./photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./photoUploadSetupSchema.js";
 export { pictureItemPublicSchema } from "./pictureItemPublicSchema.js";
 export { pictureSectionSchema } from "./pictureSectionSchema.js";
+export { placeCountSchema } from "./placeCountSchema.js";
 export { placeListSchema } from "./placeListSchema.js";
 export { placeSearchSchema } from "./placeSearchSchema.js";
 export { plainSummarySchema } from "./plainSummarySchema.js";

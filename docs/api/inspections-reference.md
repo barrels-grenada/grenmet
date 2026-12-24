@@ -83,8 +83,10 @@ times already missed stay missed.
   Location metadata is removed.
 - **Finish.** `{"signature_name": "..."}`. Failed criteria become open findings.
 - **Lists.** `/today` has `occurrences` and `ad_hoc`; `/occurrences?date_from&date_to&state`
-  (up to 62 days); `/findings?status&severity&open_only&awaiting_check` (worst then oldest, with
-  `by_severity` of all unsolved); `/inspections?template_id&location&status`;
+  (up to 62 days); `/findings?status&severity&open_only&awaiting_check&location&no_location` (worst then
+  oldest, with `by_severity` and `by_place` of all unsolved the caller may read, whatever
+  the filters). `location` matches exactly; `by_place` is `[{location, count}]`, most
+  first, with `location` null for those without a place; `/inspections?template_id&location&status`;
   `/results/by-criterion?template_id&date_from&date_to` (`month`,
   `criterion_key`, `answered`, `failed`).
 
@@ -100,8 +102,13 @@ times already missed stay missed.
 
 The integration event `workorders.order_changed` carries `organisation_id`, `source_kind`, `source_id`,
 `request_id`, `order_id`, `order_number`, `status`, `version` and optional
-`reason` and `repaired_by` (user id), at
-opening and at each change of status.
+`reason`, `repaired_by`, `assigned_to` (user ids) and `team`, at
+opening, at each change of status and whenever somebody else gets the work.
+
+A finding shows who has its order in `work_order_assigned_to`,
+`work_order_assigned_to_name` or `work_order_team`. These are null for a caller without
+`workorders.orders.read`; `work_order_taken` says to everybody whether a member or a team
+has it. A cancelled order, a new request and `not-solved` clear them.
 
 - Another `request_id` than the latest, another `order_id` than the one heard
   of, or a `version` not higher than the stored one, is ignored.
@@ -166,7 +173,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
 - Once an order was asked for, a new severity, date to solve or photo publishes
   `inspections.finding_changed` with how the finding stands now: `number` (one higher
   for every change), `priority`, `solve_before` and every photo. It is said once more when
-  the first news of an order arrives, and when an order that was reported done goes back to work; an
+  the first news of an order arrives, and when an
+  order that was reported done goes back to work or some of its news was missed; an
   acceptance and a solving are said again then too. The finding of a person's work sends no photos,
   and its order the place of the round only.
 - Accepting a finding an order was asked for publishes `inspections.finding_accepted`,

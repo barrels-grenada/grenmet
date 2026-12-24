@@ -26,6 +26,7 @@ from .models import (
 
 FINDING_KIND = "inspections.finding"
 CANCEL_KEY = "workorders.orders.cancel"
+_BACK_TO_WORK = (WorkOrderStep.SENT_BACK.value, WorkOrderStep.REOPENED.value)
 
 
 class FindingSolved(BaseModel):
@@ -180,13 +181,16 @@ async def finding_accepted(session: AsyncSession, event: IntegrationEvent) -> No
 
 
 async def _noted(session: AsyncSession, order: WorkOrder, step: WorkOrderStep) -> bool:
-    found = await session.scalar(
-        select(WorkOrderEvent.id)
+    """Whether the order has this step since it last went back to work. After that it
+    is news again: whoever has the work now was not told."""
+    last = await session.scalar(
+        select(WorkOrderEvent.what)
         .where(
             WorkOrderEvent.organisation_id == order.organisation_id,
             WorkOrderEvent.order_id == order.id,
-            WorkOrderEvent.what == step.value,
+            WorkOrderEvent.what.in_([step.value, *_BACK_TO_WORK]),
         )
+        .order_by(WorkOrderEvent.created_at.desc(), WorkOrderEvent.id.desc())
         .limit(1)
     )
-    return found is not None
+    return last == step.value

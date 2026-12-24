@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
 from src.auth.models import User
+from src.auth.shown_names import name_of
 from src.notifications.models import Notification
 from src.organisations.models import MembershipRole
 from src.organisations.service import add_member
@@ -161,14 +162,13 @@ async def _close(org: Org, pair: Pair) -> None:
     await pair._ask("POST", f"/{order['id']}/close", version, by=checker)
 
 
-@pytest.mark.parametrize("closing_heard", [True, False])
+@pytest.mark.parametrize("late", [0, 1, 2])
 async def test_a_change_while_the_order_was_closed_reaches_it_when_it_is_reopened(
-    org: Org, pair: Pair, closing_heard: bool
+    org: Org, pair: Pair, late: int
 ) -> None:
+    """``late`` is how much of "done" and "closed" is heard only after the reopening."""
     await _close(org, pair)
-    if closing_heard:
-        await pair.drain()
-    else:
+    if late:
         news = await org.db.scalars(
             select(outbox.Outbox)
             .where(
@@ -178,10 +178,10 @@ async def test_a_change_while_the_order_was_closed_reaches_it_when_it_is_reopene
             )
             .order_by(outbox.Outbox.created_at)
         )
-        closed = news.all()[-1]
-        closed.next_attempt_at = utc_now() + timedelta(hours=1)
+        for message in news.all()[-late:]:
+            message.next_attempt_at = utc_now() + timedelta(hours=1)
         await org.db.commit()
-        await pair.drain()
+    await pair.drain()
     await pair.change(severity="critical")
     await pair.drain()
     assert (await pair.order())["priority"] == "normal"
@@ -335,6 +335,25 @@ async def test_an_accepted_finding_reaches_an_order_nobody_has(
     assert await _told(org) == [org.viewer.id]
 
 
+async def test_who_gets_accepted_work_back_is_told(org: Org, pair: Pair) -> None:
+    await pair.drain()
+    await grant(org.db, org.id, org.plain, "workorders-officer")
+    order = await pair.press("", assigned_to=str(org.plain.id))
+    for step in ("start", "complete"):
+        version = {"version": order["version"]}
+        path = f"/{order['id']}/{step}"
+        order = await pair._ask("POST", path, version, by=org.plain)
+    await pair.drain()
+    await _accept(org, pair)
+    await pair.drain()
+    # Nothing is left to do on done work, so nobody is told.
+    assert await _told(org) == []
+    await pair.press("/resume", reason="Not dry yet")
+    await pair.drain()
+    assert await _told(org) == [org.plain.id]
+    assert _steps(await pair.order()).count("finding_accepted") == 2
+
+
 async def test_one_acceptance_is_noted_once(org: Org, pair: Pair) -> None:
     await pair.drain(OPEN)
     # The order is there, but its news has not been heard: both are published.
@@ -342,3 +361,54 @@ async def test_one_acceptance_is_noted_once(org: Org, pair: Pair) -> None:
     await pair.drain(ACCEPTED)
     await pair.drain()
     assert _steps(await pair.order()) == ["opened", "finding_accepted"]
+
+
+def _holder(finding: dict[str, Any]) -> tuple[Any, ...]:
+    return tuple(
+        finding[f"work_order_{field}"]
+        for field in ("taken", "assigned_to", "assigned_to_name", "team")
+    )
+
+
+async def test_a_finding_shows_who_has_its_order(org: Org, pair: Pair) -> None:
+    nobody = (False, None, None, None)
+    path = f"/findings/{pair.finding}"
+
+    async def holder(by: User | None = None) -> tuple[Any, ...]:
+        await pair.drain()
+        (listed,) = (await org.call("GET", "/findings", by=by))["data"]
+        read = await org.call("GET", path, by=by)
+        inspection = await org.call(
+            "GET", f"/inspections/{read['inspection_id']}", by=by
+        )
+        (within,) = inspection["findings"]
+        assert _holder(listed) == _holder(read) == _holder(within)
+        return _holder(read)
+
+    assert await holder() == nobody
+    await pair.press("", assigned_to=str(org.inspector.id))
+    name = name_of(org.inspector)
+    assert await holder() == (True, str(org.inspector.id), name, None)
+    # Given to another before it is done: the status stays, the finding hears of it.
+    await pair.press("", team="Electrical")
+    assert await holder() == (True, None, None, "Electrical")
+    # Somebody who may not read work orders sees that it is taken, not by whom.
+    assert await holder(org.viewer) == (True, None, None, None)
+    await grant(org.db, org.id, org.viewer, "workorders-officer")
+    assert await holder(org.viewer) == (True, None, None, "Electrical")
+
+    await pair.press("/start")
+    await pair.press("/complete")
+    assert await holder() == (True, None, None, "Electrical")
+    await org.call("POST", f"{path}/not-solved", {"note": "Still dark"})
+    assert await holder() == nobody
+
+
+async def test_a_cancelled_order_is_with_nobody(org: Org, pair: Pair) -> None:
+    await pair.drain()
+    await pair.press("", assigned_to=str(org.inspector.id))
+    await pair.press("/cancel", reason="Replaced next week")
+    await pair.drain()
+    read = await org.call("GET", f"/findings/{pair.finding}")
+    assert read["work_order_status"] == "cancelled"
+    assert _holder(read) == (False, None, None, None)

@@ -41,6 +41,21 @@ export const inspectionsListFindingsQueryAwaitingCheckSchema = z
   .default(false);
 
 /**
+ * Location
+ */
+export const inspectionsListFindingsQueryLocationSchema = z
+  .union([z.string().max(200), z.null().nullable()])
+  .optional();
+
+/**
+ * No Location
+ */
+export const inspectionsListFindingsQueryNoLocationSchema = z
+  .boolean()
+  .optional()
+  .default(false);
+
+/**
  * Page
  * Page number (1-indexed)
  */
@@ -115,6 +130,8 @@ export const inspectionsListFindingsQuerySchema = z.object({
   severity: inspectionsListFindingsQuerySeveritySchema,
   open_only: inspectionsListFindingsQueryOpenOnlySchema,
   awaiting_check: inspectionsListFindingsQueryAwaitingCheckSchema,
+  location: inspectionsListFindingsQueryLocationSchema,
+  no_location: inspectionsListFindingsQueryNoLocationSchema,
   page: inspectionsListFindingsQueryPageSchema,
   size: inspectionsListFindingsQuerySizeSchema,
 });

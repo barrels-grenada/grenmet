@@ -413,6 +413,8 @@ async def _announce(
             version=order.version,
             reason=order.cancel_reason,
             repaired_by=order.completed_by,
+            assigned_to=order.assigned_to,
+            team=order.team,
         ),
         key=key if answering is None else f"{key}:{answering}",
     )
@@ -704,8 +706,7 @@ async def assign(
         actor_id,
     )
     order.version += 1
-    if was_open:
-        await _announce(session, order)
+    await _announce(session, order)
     await session.flush()
     return order
 

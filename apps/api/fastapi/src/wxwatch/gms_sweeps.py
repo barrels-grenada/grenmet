@@ -20,6 +20,8 @@ from src.worker import cron_monitor
 # Long enough that a slow or failed run still finds the download.
 NHC_LOOKBACK = timedelta(hours=3)
 # New products in one run: small so one run stays far inside the job's 300 s limit.
+# The sweep runs every 5 minutes, oldest first, so 50 a run clears 1800 products
+# inside the 3-hour lookback; a bigger backlog would lose its oldest products.
 NHC_MAX_ROWS = 50
 
 
@@ -61,7 +63,12 @@ async def nhc_products(
     }
     counted = await notification_service.counted_keys(session, list(keys))
     waiting = {keys[key] for key in keys.keys() - counted}
-    rows = [row for row in rows if row["id"] in waiting][:NHC_MAX_ROWS]
+    # A snoozed product is never counted, so it would take a place on every run:
+    # leave it out before the limit.
+    snoozed = await notification_service.snoozed_entity_ids(
+        session, gms.organisation_id(), gms.NHC_PRODUCT, "nhc_event", waiting
+    )
+    rows = [row for row in rows if row["id"] in waiting - snoozed][:NHC_MAX_ROWS]
     batch = notification_service.NotificationBatch(variable="product")
     told = 0
     for row in rows:

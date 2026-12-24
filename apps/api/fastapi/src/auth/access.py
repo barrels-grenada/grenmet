@@ -2,17 +2,20 @@
 
 import logging
 import uuid
+from collections.abc import Collection
 
 from fastapi.encoders import jsonable_encoder
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.auth import app_connections
 from src.auth.models import (
     AccessReview,
+    Permission,
     Role,
     RoleAssignmentScope,
+    RolePermissionLink,
     User,
     UserRoleAssignment,
     UserRoleLink,
@@ -134,6 +137,87 @@ async def org_wide_permission_keys(session: AsyncSession, user: User) -> set[str
         if p.key.lower() in SCOPE_BOUNDED_KEYS
     }
     return keys
+
+
+async def users_holding_org_wide_key(
+    session: AsyncSession, user_ids: Collection[uuid.UUID], permission_key: str
+) -> set[uuid.UUID]:
+    """Which of ``user_ids`` ``has_permission`` accepts for a global key, in a few queries.
+
+    The batched form of ``load_effective_roles`` plus ``has_permission`` for one key,
+    for recipient lists: a live ALL assignment (or any live assignment for a
+    scope-bounded key) of a role carrying the key, or an old role link with no
+    assignment history, unless the employment ended. A superuser is not added here
+    (``has_permission`` passes them without a role); the caller decides.
+    """
+    from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES
+    from src.auth.permissions import ORGANISATION_BOUND_KEYS, SCOPE_BOUNDED_KEYS
+    from src.auth.policy import active_assignments_of
+    from src.staff.models import EmploymentRecord, live_employment_clause
+    from src.utils.timezones import local_today
+
+    wanted = permission_key.strip().lower()
+    ids = list(user_ids)
+    if not ids or wanted in ORGANISATION_BOUND_KEYS:
+        return set()
+    role_rows = await session.execute(
+        select(Role.id, Role.name)
+        .join(RolePermissionLink, RolePermissionLink.role_id == Role.id)
+        .join(Permission, Permission.id == RolePermissionLink.permission_id)
+        .where(func.lower(Permission.key) == wanted)
+    )
+    roles: dict[uuid.UUID, str] = {row[0]: row[1] for row in role_rows.all()}
+    if not roles:
+        return set()
+    bounded = wanted in SCOPE_BOUNDED_KEYS
+    holders = {
+        grant.user_id
+        for grant in await active_assignments_of(session=session, user_ids=ids)
+        if grant.role_id in roles
+        and (bounded or grant.scope == RoleAssignmentScope.ALL)
+    }
+    # Old links count only for a role the person never had an assignment for.
+    links = await session.execute(
+        select(UserRoleLink.user_id, UserRoleLink.role_id).where(
+            UserRoleLink.user_id.in_(ids),
+            UserRoleLink.role_id.in_(list(roles)),
+            ~exists(
+                select(UserRoleAssignment.id).where(
+                    UserRoleAssignment.user_id == UserRoleLink.user_id,
+                    UserRoleAssignment.role_id == UserRoleLink.role_id,
+                )
+            ),
+        )
+    )
+    legacy = [
+        (user_id, role_id)
+        for user_id, role_id in links.all()
+        if roles[role_id] not in DEPARTMENT_AUTHORITY_ROLES
+    ]
+    if legacy:
+        legacy_ids = {user_id for user_id, _ in legacy}
+        with_record = set(
+            await session.scalars(
+                select(EmploymentRecord.user_id).where(
+                    EmploymentRecord.user_id.in_(legacy_ids)
+                )
+            )
+        )
+        with_live = set(
+            await session.scalars(
+                select(EmploymentRecord.user_id).where(
+                    EmploymentRecord.user_id.in_(legacy_ids),
+                    live_employment_clause(local_today()),
+                )
+            )
+        )
+        ended = with_record - with_live
+        holders |= {
+            user_id
+            for user_id, role_id in legacy
+            if user_id not in ended or roles[role_id] == ACCOUNT_APP_ROLE
+        }
+    return holders
 
 
 async def load_effective_roles(session: AsyncSession, user: User) -> list[Role]:

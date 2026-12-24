@@ -383,6 +383,28 @@ async def test_the_overdue_notice_falls_back_when_nobody_can_publish(
     assert nobody_publishes.id not in told
 
 
+async def test_a_department_only_publish_grant_is_not_told_and_nobody_logs_once(
+    sources: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    staff = await _staff(sources, can_publish=False)
+    role, _ = await make_role_with_permission(sources, PUBLISH_KEY)
+    await assign_role(
+        sources,
+        user=staff,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id="gms",
+    )
+
+    with caplog.at_level("WARNING", logger="src.notifications.gms"):
+        told = await gms.duty_forecasters(sources, "morning", now=LATE_MORNING)
+
+    assert told == set()  # the route would refuse a department-only key
+    warnings = [r for r in caplog.records if "Nobody can publish" in r.message]
+    assert len(warnings) == 1
+    assert str(staff.id) not in warnings[0].getMessage()
+
+
 async def test_duty_forecasters_is_asked_about_the_marine_kind(
     sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -929,8 +951,11 @@ async def test_announced_nhc_products_do_not_hide_later_ones(
 async def _nhc_until_quiet(sources: AsyncSession, now: datetime) -> int:
     """Run the NHC sweep as the job would, every 5 minutes, until it tells nothing."""
     total = 0
-    for _ in range(100):
-        told = await wxwatch_sweeps.nhc_products(sources, sources, now)
+    for run in range(100):
+        # The clock moves five minutes per run, as the cron does.
+        told = await wxwatch_sweeps.nhc_products(
+            sources, sources, now + timedelta(minutes=5 * run)
+        )
         await sources.commit()
         if not told:
             return total
@@ -960,6 +985,38 @@ async def test_a_backlog_of_nhc_products_is_told_in_small_runs_exactly_once(
     told = await _told(sources, staff, gms.NHC_PRODUCT)
     assert sum(notice.repeat_count for notice in told) == count
     assert await _nhc_until_quiet(sources, now) == 0
+
+
+async def test_snoozed_nhc_products_do_not_take_up_the_places(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.notifications.models import NotificationSnooze
+
+    await _staff(sources)
+    monkeypatch.setattr(wxwatch_sweeps, "NHC_MAX_ROWS", 2)
+    now = datetime.now(UTC)
+    await sources.execute(
+        text("INSERT INTO archive_nhc_events VALUES (:id, :id, 'downloaded', :at)"),
+        [
+            {"id": "snoozed-1", "at": now - timedelta(minutes=30)},
+            {"id": "snoozed-2", "at": now - timedelta(minutes=29)},
+            {"id": "open-1", "at": now - timedelta(minutes=2)},
+            {"id": "open-2", "at": now - timedelta(minutes=1)},
+        ],
+    )
+    for entity in ("snoozed-1", "snoozed-2"):
+        sources.add(
+            NotificationSnooze(
+                organisation_id=gms.organisation_id(),
+                event_key=gms.NHC_PRODUCT,
+                entity_type="nhc_event",
+                entity_id=entity,
+                until=utc_now() + timedelta(hours=1),
+            )
+        )
+    await sources.commit()
+
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 2
 
 
 async def test_announced_nhc_products_cost_one_query_not_one_each(

@@ -14,6 +14,7 @@ Domain code (CAP) calls the helpers here inside its own transaction; the
 time-based events are swept by ``gms_sweeps`` from an ARQ cron.
 """
 
+import logging
 import uuid
 from collections.abc import Awaitable, Callable, Collection
 from datetime import UTC, datetime
@@ -31,6 +32,8 @@ from . import events
 from . import service as notification_service
 from .config import notification_settings
 from .events import Audience, EventDef
+
+logger = logging.getLogger(__name__)
 
 FORECAST_OVERDUE = "gms.forecast_overdue"
 REVIEW_REQUESTED = "gms.review_requested"
@@ -303,15 +306,19 @@ async def duty_forecasters(
     """Forecasters who may author ``kind`` and publish it, on shift if the roster says.
 
     Publishing needs the grade policy and ``wxproducts.products.publish``, so a
-    person who could not publish the overdue product is not told. A superuser
-    passes ``require_permission`` without a role, so counts as holding the key.
+    person who could not publish the overdue product is not told. The key is
+    counted as the publish route counts it: organisation-wide, or an old role link;
+    a superuser passes ``require_permission`` without a role.
     """
+    from src.auth import access
     from src.baseline import product_access
     from src.baseline.product_author import PRODUCT_ACTION_KEYS
 
     staff = await gms_staff(session)
     authors = await product_access.users_who_may_author(session, kind, staff)
-    publishers = await permission_holders(session, (PRODUCT_ACTION_KEYS["publish"],))
+    publishers = await access.users_holding_org_wide_key(
+        session, authors, PRODUCT_ACTION_KEYS["publish"]
+    )
     superusers = set(
         (
             await session.execute(
@@ -329,6 +336,12 @@ async def duty_forecasters(
     candidates = allowed or await permission_holders(
         session, (*REGISTER_REVIEW_PERMISSIONS, "cap.alert.approve")
     )
+    if not candidates:
+        logger.warning(
+            "Nobody can publish %s and nobody holds the fallback permissions",
+            kind,
+            extra={"kind": kind},
+        )
     on_duty, _covered = await duty_roster(session, now)
     return (candidates & on_duty) or candidates
 

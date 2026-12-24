@@ -197,6 +197,42 @@ async def is_snoozed(
     return (await session.execute(statement.limit(1))).first() is not None
 
 
+async def snoozed_entity_ids(
+    session: AsyncSession,
+    organisation_id: str | None,
+    event_key: str,
+    entity_type: str,
+    entity_ids: Collection[str],
+) -> set[str]:
+    """Which of ``entity_ids`` ``is_snoozed`` would silence, in one query.
+
+    For a sweep that must leave snoozed items out before it applies a limit.
+    """
+    if not entity_ids or _is_urgent(event_key):
+        return set()
+    rows = await session.execute(
+        select(NotificationSnooze.entity_type, NotificationSnooze.entity_id).where(
+            NotificationSnooze.event_key == event_key,
+            NotificationSnooze.until > utc_now(),
+            NotificationSnooze.created_at > utc_now() - MAX_SNOOZE,
+            NotificationSnooze.organisation_id.is_(None)
+            if organisation_id is None
+            else (
+                NotificationSnooze.organisation_id.is_(None)
+                | (NotificationSnooze.organisation_id == organisation_id)
+            ),
+        )
+    )
+    snoozes = rows.all()
+    if any(snoozed_id is None for _type, snoozed_id in snoozes):
+        return set(entity_ids)
+    return {
+        snoozed_id
+        for snoozed_type, snoozed_id in snoozes
+        if snoozed_type == entity_type and snoozed_id in entity_ids
+    }
+
+
 async def _active_targets(
     session: AsyncSession,
     *,

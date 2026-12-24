@@ -1,5 +1,3 @@
-import { ForecastRefresh } from "@/components/forecast-refresh";
-
 /**
  * The dated weather surface — `/`, `/weather`, `/weather/YYYY/MM/DD` and the
  * per-location `/<place>` routes. Each page renders `WeatherSurface` for its
@@ -11,10 +9,5 @@ export default function WeatherLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return (
-    <>
-      <ForecastRefresh />
-      {children}
-    </>
-  );
+  return children;
 }

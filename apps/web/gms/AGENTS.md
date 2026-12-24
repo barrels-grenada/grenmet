@@ -26,7 +26,7 @@ the area you change before editing it, and update that section in the same PR.
 - **Forms:** validate and proxy only; honeypot field `website` on the data-request form; required consent on all three forms; Turnstile (when enabled) on data-request and newsletter only (alert sign-up relies on FastAPI rate limits); double opt-in for newsletter and alert lists. The service worker is registered and permission asked only on the button click. CAP stays the source; WhatsApp and SMS are not offered.
 - **Dark mode** is the one deliberate exception to follow-the-device (owner, #2506): the site opens in light, with no Auto choice; headings use `text-gm-heading`. The sky gradient and `bg-gm-scrim` are for the home hero only (`docs/design/gms.md`). The homepage sky card keeps "Moon and tides coming soon" until the owner decides otherwise.
 - **Performance:** do not import `motion/react` in anything the root layout renders; load the search dialog with a plain `import()`, not `next/dynamic` or `lazy`. Interactive components use Base UI (`@base-ui/react`, via `@barrelsgd/ui`).
-- **Storm mode:** alert pages, CAP feed proxies and the satellite proxy send the cache headers from `lib/storm-cache.ts`; errors are `no-store`.
+- **Storm mode:** CAP feed proxies pass on the API's cache header, the satellite proxy sends the one in `lib/storm-cache.ts`, alert pages and errors are `no-store`. Never add `s-maxage`: it switches the outage copy off. `sharedRead` is only for answers that are the same for everyone.
 - **Workers (ADR-0073):** the Workers build is additive and off; Docker `web-gms` stays live. Server code must not use Node APIs workerd lacks; detect with `isCloudflareWorker()`.
 
 ## Tests and e2e

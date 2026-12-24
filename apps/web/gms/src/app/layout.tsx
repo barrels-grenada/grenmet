@@ -7,6 +7,7 @@ import type { Viewport } from "next";
 import { Barlow_Condensed, Cabin, Noto_Sans } from "next/font/google";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { KeepCurrent } from "@/components/keep-current";
 import { UnitsBootScript } from "@/components/units-boot-script";
 import { fetchActiveAlerts } from "@/lib/cap";
 import { fetchGreenStatus } from "@/lib/green-status";
@@ -94,6 +95,7 @@ export default function RootLayout({
             themePreset={PREFERENCE_DEFAULTS.theme_preset}
           >
             <Header alerts={alerts} green={green} />
+            <KeepCurrent alerts={alerts} />
             <main
               className="flex-1 outline-none"
               id={MAIN_CONTENT_ID}

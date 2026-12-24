@@ -152,7 +152,7 @@ def redact_while_held(
     *,
     person: uuid.UUID,
     holder: uuid.UUID | None,
-    goes: Callable[[str, Any], bool],
+    goes: Callable[[str, Any, bool], bool],
 ) -> list[Row]:
     """The rows of ONE record that change when the person's values in them are cleared.
 
@@ -160,8 +160,8 @@ def redact_while_held(
     when it was written. So the row that hands the record over loses one side only, and in
     a later change the ``old`` value can still be the former holder's; one that no row
     has written is the first holder's. ``holder`` is who holds the record today; it counts
-    only when no row names a holder. ``goes`` says for a field and a value whether it is
-    one of those the deletion clears."""
+    only when no row names a holder. ``goes`` says for a field, a value and whether the
+    person held the record when it was written, whether the deletion clears it."""
     me = str(person)
     holds = first = _first_holder(rows, holder)
     writers: dict[str, str | None] = {}
@@ -183,9 +183,8 @@ def redact_while_held(
                 | {
                     side: REDACTED
                     for side, writer in sides.items()
-                    if writer == me
-                    and change.get(side) is not None
-                    and goes(field, change[side])
+                    if change.get(side) is not None
+                    and goes(field, change[side], writer == me)
                 }
             )
         if redacted != list(changes):

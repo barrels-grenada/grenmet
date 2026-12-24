@@ -19,7 +19,7 @@ from src.auth.config import auth_settings
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.feature_flags import service as feature_flags
 from src.feature_flags.keys import HR_APP_NOTIFICATION_LINKS
-from src.notifications import events
+from src.notifications import events, named_people
 from src.notifications import service as notification_service
 from src.notifications.events import EventDef
 from src.organisations.models import PlatformOrganisation
@@ -357,8 +357,8 @@ async def _organisation_id(session: AsyncSession, department_id: str) -> str | N
 
 
 async def _name(session: AsyncSession, user_id: uuid.UUID | None) -> str:
-    user = await session.get(User, user_id) if user_id else None
-    return (user.full_name or user.email) if user else "A staff member"
+    name = await named_people.name_now(session, user_id) if user_id else None
+    return name or "A staff member"
 
 
 async def _summary(session: AsyncSession, instance: WorkflowInstance) -> str:

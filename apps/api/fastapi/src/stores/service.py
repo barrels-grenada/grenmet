@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit_service
 from src.auth.models import User
 from src.auth.policy import has_permission
+from src.organisations import grants
 from src.staff.models import Department
 from src.utils.datetime import utc_now
 
@@ -368,6 +369,14 @@ async def _load(
     access.require(ctx, access.VIEW)
     statement = select(Requisition).where(Requisition.id == requisition_id)
     if lock:
+        # The accounts before the row, as in a deletion: the notices of a change name
+        # whoever asked, and read the name after this wait.
+        requester_id = await session.scalar(
+            select(Requisition.requester_user_id).where(
+                Requisition.id == requisition_id
+            )
+        )
+        await grants.hold_accounts(session, ctx.user.id, requester_id or ctx.user.id)
         statement = statement.with_for_update(of=Requisition).execution_options(
             populate_existing=True
         )
@@ -414,6 +423,7 @@ async def create_requisition(
     session: AsyncSession, ctx: Context, payload: RequisitionCreate
 ) -> Requisition:
     access.require(ctx, access.REQUEST)
+    await grants.refuse_deleted_account(session, ctx.user.id)
     lines = await _validated_lines(session, ctx, payload.lines)
     audit_service.set_actor(session, ctx.user.id)
     req = Requisition(

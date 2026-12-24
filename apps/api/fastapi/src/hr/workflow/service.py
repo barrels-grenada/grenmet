@@ -26,6 +26,7 @@ from src.hr.exceptions import (
     WorkflowStepNotFoundError,
     WorkflowTemplateNotFoundError,
 )
+from src.organisations import grants
 from src.utils.datetime import utc_now
 
 from . import transitions as workflow_transitions
@@ -576,6 +577,19 @@ async def apply_workflow_action(
         require_permission(
             current_user=current_user, permission_key="workflow.instance.action"
         )
+        # Both accounts come before the rows, as in a deletion: whoever asked, and whoever
+        # decides and may sign. A deleted person decides nothing; a request of a deleted
+        # person can still be decided. Not on the internal path: its caller has rows
+        # locked already, and takes the account before them (``lock_form``).
+        requester_id = await session.scalar(
+            select(WorkflowInstance.requested_by_user_id).where(
+                WorkflowInstance.id == workflow_instance_id
+            )
+        )
+        await grants.hold_accounts(
+            session, current_user.id, requester_id or current_user.id
+        )
+        await grants.refuse_deleted_account(session, current_user.id)
     await session.execute(
         select(WorkflowInstance)
         .where(WorkflowInstance.id == workflow_instance_id)

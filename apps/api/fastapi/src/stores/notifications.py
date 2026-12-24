@@ -11,8 +11,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import User
-from src.notifications import events
+from src.notifications import events, named_people
 from src.notifications import service as notification_service
 from src.notifications.events import EventDef
 from src.staff.models import Department
@@ -109,7 +108,8 @@ async def _notify(
     actor_id: uuid.UUID,
     dedupe_suffix: str = "",
 ) -> int:
-    requester = await session.get(User, req.requester_user_id)
+    # The caller holds the requester's account (``service._load``).
+    requester = await named_people.name_now(session, req.requester_user_id)
     department = await session.get(Department, req.department_id)
     return await notification_service.notify(
         session,
@@ -118,7 +118,7 @@ async def _notify(
         recipients=recipients,
         context={
             "reference": reference,
-            "requester_name": requester.full_name if requester else "",
+            "requester_name": requester or "",
             "department": department.name if department else req.department_id,
         },
         link_path=link_path,

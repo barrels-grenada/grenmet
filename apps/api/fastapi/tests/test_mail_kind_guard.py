@@ -19,6 +19,8 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
+import pytest
+
 SRC = Path(__file__).parents[1] / "src"
 # Each takes ``kind``. ``enqueue_email_once`` takes none: it only queues broadcasts.
 SENDERS = {
@@ -167,6 +169,27 @@ WRITES = {
     "turnstile.py": 1,
     "webhooks_out/delivery.py": 3,
     "webhooks_out/pinned_post.py": 1,
+}
+# Our own helpers that send without asking the rule, and each place that names one. All
+# of these places ask first, or belong to a function that does.
+UNASKED = {
+    "GraphClient",
+    "_resend_send",
+    "post_pinned",
+    "publish_facebook",
+    "publish_instagram",
+}
+NAMES_A_HELPER = {
+    "cap/publish/publishers.py": ["post_pinned"],
+    "content_distribution/meta_graph.py": ["GraphClient"] * 3,  # its own parameters
+    "content_distribution/service.py": [
+        "GraphClient",
+        "GraphClient",
+        "publish_facebook",
+        "publish_instagram",
+    ],
+    "email.py": ["_resend_send"] * 2,
+    "webhooks_out/delivery.py": ["post_pinned"],
 }
 # Every other package that ``src`` imports. None of them writes to people from here. A new
 # one fails until somebody has looked: can it send a mail, a text message or a post?
@@ -336,6 +359,17 @@ def writes(tree: ast.Module) -> int:
     )
 
 
+def names_a_helper(tree: ast.Module) -> list[str]:
+    """Each use of one of our own helpers that send without asking: a call, an import, or
+    the function handed on to somebody else."""
+    found: list[str] = []
+    for node in ast.walk(tree):
+        match node:
+            case ast.Attribute(attr=name) | ast.Name(id=name) | ast.alias(name=name):
+                found += [name] if name in UNASKED else []
+    return sorted(found)
+
+
 def test_the_guard_sees_a_call_without_a_kind() -> None:
     source = """
 async def welcome(session):
@@ -376,6 +410,26 @@ def half(actor): enqueue_email(kind=actor.kind if actor else "broadcast")
         "half",
         "variable",
     }
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from src.content_distribution.meta_graph import publish_facebook as post",
+        "meta_graph.GraphClient(access_token=a, api_version=b).post('me/feed', data=c)",
+        "meta_graph.publish_instagram(client, account_id=a, image_url=b)",
+        "pinned_post.post_pinned(client, url=a, address=b, body=c, headers=d)",
+        "later(pinned_post.post_pinned, client)",
+        "email._resend_send(params, None)",
+    ],
+)
+def test_the_guard_sees_a_new_use_of_a_helper_that_does_not_ask(source: str) -> None:
+    assert len(names_a_helper(ast.parse(source))) == 1
+
+
+def test_every_use_of_a_helper_that_does_not_ask_is_looked_at() -> None:
+    found = {name: uses for name, tree in _modules() if (uses := names_a_helper(tree))}
+    assert found == NAMES_A_HELPER, "Ask recipients.held before it, then list it above."
 
 
 def test_every_sending_place_names_its_kind() -> None:

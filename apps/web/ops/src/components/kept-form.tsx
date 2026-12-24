@@ -32,7 +32,10 @@ const NO_ANSWER: Said = {
 };
 
 /** After these the page has changed or may have; reading it here would drop the text. */
-const LOOK_FIRST: ReadonlySet<string | undefined> = new Set(["conflict"]);
+const LOOK_FIRST: ReadonlySet<string | undefined> = new Set([
+  "conflict",
+  "unsure",
+]);
 
 function refused(status: number, answer: Answer | null): Said {
   if (status === 401) {

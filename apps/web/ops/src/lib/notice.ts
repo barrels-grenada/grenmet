@@ -42,6 +42,8 @@ const WORDS: Record<string, string> = {
   "not-found": "Organisation not found.",
   conflict:
     "The incident cannot do that now: it may be closed already, or a required checklist item is not done.",
+  unsure:
+    "We could not confirm whether this was saved. Look for it on this page before you send it again.",
   failed: "That did not go through. Try again.",
 };
 
@@ -100,6 +102,7 @@ const REFUSED: ReadonlySet<string> = new Set([
   "conflict",
   "failed",
   "other-person",
+  "unsure",
 ]);
 const NOT_KEPT = " The text you typed was not kept.";
 

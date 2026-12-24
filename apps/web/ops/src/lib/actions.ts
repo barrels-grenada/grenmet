@@ -51,6 +51,8 @@ export type ActionResult =
   /** `again` helps the person decide: what the record says now, and how to save over it. */
   | { again?: Again; kind: "conflict"; message: string }
   | { kind: "no-log"; message: string }
+  /** No clear answer came back: it may be saved. */
+  | { kind: "unsure"; message: string }
   | { kind: "failed"; message: string };
 
 export interface EntryInput {

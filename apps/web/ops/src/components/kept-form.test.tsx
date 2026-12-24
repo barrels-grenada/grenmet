@@ -51,6 +51,8 @@ function draw() {
   return field;
 }
 
+const UNSURE = "We could not confirm whether this was saved.";
+
 function answer(status: number, body: object) {
   const fetchMock = vi
     .fn()
@@ -62,6 +64,15 @@ function answer(status: number, body: object) {
 }
 
 describe("KeptForm", () => {
+  it("sends the person to look first when it may be saved", async () => {
+    const field = draw();
+    answer(502, { kind: "unsure", message: UNSURE });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(UNSURE);
+    expect(screen.getByRole("link", { name: NEW_TAB })).toBeInTheDocument();
+    expect(field).toHaveValue("A long day");
+  });
+
   it("is a plain form without scripts", () => {
     draw();
     const form = document.querySelector("form");

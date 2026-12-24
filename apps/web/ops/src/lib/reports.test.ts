@@ -251,6 +251,35 @@ describe("changing an action", () => {
   });
 });
 
+describe("a save without a clear answer", () => {
+  const lost = new DOMException("The operation timed out", "TimeoutError");
+
+  it.each([lost, new OpsApiError(502), new Error("not the expected answer")])(
+    "does not say that it failed (%s)",
+    async (error) => {
+      request.mockRejectedValueOnce(error);
+      const result = await addAction("tok", "gaa", {
+        log_id: "olg_1",
+        text: "Order a lamp",
+        owner_id: null,
+        team: null,
+        due_on: null,
+      });
+      expect(result).toMatchObject({
+        kind: "unsure",
+        message: expect.stringContaining("could not confirm"),
+      });
+    }
+  );
+
+  it("says that it failed when nothing was sent yet", async () => {
+    membershipFor.mockRejectedValueOnce(lost);
+    const result = await saveReport("tok", "gaa", "olr_1", form({}));
+    expect(result.kind).toBe("failed");
+    expect(request).not.toHaveBeenCalled();
+  });
+});
+
 describe("the day offered for a report", () => {
   const nothingSent = () => false;
 

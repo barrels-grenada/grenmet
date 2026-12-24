@@ -103,18 +103,29 @@ function wasRefused(error: unknown): boolean {
   );
 }
 
+const UNSURE =
+  "We could not confirm whether this was saved. Your text is still here. Look at the page in a new tab before you send it again.";
+
+/** A failed write never says "not saved" when that is not known. */
 async function write(
   token: string,
   slug: string,
   conflict: string,
   run: (orgId: string) => Promise<ActionResult>
 ): Promise<ActionResult> {
+  let membership: Awaited<ReturnType<typeof membershipFor>>;
   try {
-    const membership = await membershipFor(token, slug);
-    if (!membership) return { kind: "not-found" };
-    return await run(membership.organisation.id);
+    membership = await membershipFor(token, slug);
   } catch (error) {
     return refusal(error, conflict);
+  }
+  if (!membership) return { kind: "not-found" };
+  try {
+    return await run(membership.organisation.id);
+  } catch (error) {
+    return wasRefused(error)
+      ? refusal(error, conflict)
+      : { kind: "unsure", message: UNSURE };
   }
 }
 

@@ -32,6 +32,7 @@ const STATUS: Record<ActionResult["kind"], number> = {
   "no-log": 409,
   conflict: 409,
   failed: 502,
+  unsure: 502,
 };
 
 export function messageOf(result: ActionResult): string {

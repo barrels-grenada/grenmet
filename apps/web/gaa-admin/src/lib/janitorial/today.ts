@@ -78,7 +78,7 @@ export function shiftsAround(
   const runs = patterns
     .filter((pattern) => pattern.active)
     .flatMap((pattern) =>
-      [-1, 0, 1].map((days) => shiftRun(pattern, addDays(today, days), now))
+      [-2, -1, 0, 1].map((days) => shiftRun(pattern, addDays(today, days), now))
     )
     .sort(
       (a, b) =>

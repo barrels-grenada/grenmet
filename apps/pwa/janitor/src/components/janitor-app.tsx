@@ -44,6 +44,8 @@ type Screen =
       readonly problem?: Problem | null;
     }
   | { readonly name: "resume-failed"; readonly problem: Problem }
+  /** Somebody else signed in on this phone in another window. */
+  | { readonly name: "replaced"; readonly person: Person }
   | { readonly name: "signed-in"; readonly person: Person };
 
 const NOT_FINISHED_NOTICE = "That sign-in did not finish. Try again.";
@@ -150,9 +152,16 @@ export function JanitorApp({
     const stopEnded = next.onEnded((reason) =>
       setScreen({ name: "sign-in", notice: ENDED_NOTICE[reason] })
     );
+    // Both windows hold the other person's session now. The first person's screens
+    // close, and the work of the first person is not shown or sent from here.
+    const stopReplaced = next.onReplaced((person) => {
+      setTab("today");
+      setScreen({ name: "replaced", person });
+    });
     const stopWatching = next.watchStorage(window);
     const stop = () => {
       stopEnded();
+      stopReplaced();
       stopWatching();
     };
     // A return from auth.barrels.gd is read once, even where React runs this
@@ -308,6 +317,27 @@ export function JanitorApp({
               type="button"
             >
               Try again
+            </button>
+          </section>
+        ) : null}
+
+        {screen.name === "replaced" ? (
+          <section className="flex flex-col gap-3">
+            <p
+              className="bg-pwa-surface rounded-xl p-4 text-lg break-words"
+              role="alert"
+            >
+              {screen.person.fullName || screen.person.email} signed in on this
+              phone. If that is not you, open Me and sign out first.
+            </p>
+            <button
+              className="bg-pwa-accent text-pwa-on-accent min-h-14 rounded-xl px-5 text-lg font-semibold"
+              onClick={() =>
+                setScreen({ name: "signed-in", person: screen.person })
+              }
+              type="button"
+            >
+              Go on
             </button>
           </section>
         ) : null}

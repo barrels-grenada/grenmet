@@ -59,11 +59,16 @@ function isoDate(epochMs: number): string {
   return new Date(epochMs).toISOString().slice(0, 10);
 }
 
-/** Grenada's calendar date as YYYY-MM-DD, and the day before it. */
-export function grenadaDates(now: Date): { today: string; yesterday: string } {
+/** Grenada's calendar date as YYYY-MM-DD, with the days around it. */
+export function grenadaDates(now: Date): {
+  today: string;
+  tomorrow: string;
+  yesterday: string;
+} {
   const local = now.getTime() - GRENADA_OFFSET_MS;
   return {
     today: isoDate(local),
+    tomorrow: isoDate(local + DAY_MINUTES * MINUTE_MS),
     yesterday: isoDate(local - DAY_MINUTES * MINUTE_MS),
   };
 }
@@ -73,52 +78,41 @@ function clockMinutes(hhmm: string): number {
   return (hours ?? 0) * 60 + (minutes ?? 0);
 }
 
-/** Whether the API counts this shift as on now (the same window as a visit). */
-export function shiftIsOn(shift: CleanerShift, now: Date): boolean {
-  const day = Date.parse(`${shift.workDate}T00:00:00Z`) / MINUTE_MS;
-  const start = day + clockMinutes(shift.startsAt);
-  let end = day + clockMinutes(shift.endsAt);
-  if (clockMinutes(shift.endsAt) <= clockMinutes(shift.startsAt)) {
-    end += DAY_MINUTES;
-  }
-  const current = Math.floor((now.getTime() - GRENADA_OFFSET_MS) / MINUTE_MS);
+/** When a shift starts and ends (epoch ms); an end at or before the start is the next day. */
+export function shiftHours(shift: CleanerShift): {
+  readonly end: number;
+  readonly start: number;
+} {
+  const day = Date.parse(`${shift.workDate}T00:00:00Z`) + GRENADA_OFFSET_MS;
+  const starts = clockMinutes(shift.startsAt);
+  const ends = clockMinutes(shift.endsAt);
+  return {
+    end: day + (ends <= starts ? ends + DAY_MINUTES : ends) * MINUTE_MS,
+    start: day + starts * MINUTE_MS,
+  };
+}
+
+/** Whether the API counts this shift as on at a time (the same window as a visit). */
+export function shiftIsOn(shift: CleanerShift, at: Date): boolean {
+  const { end, start } = shiftHours(shift);
+  const time = at.getTime();
   return (
-    start - GRACE_BEFORE_MINUTES <= current &&
-    current <= end + GRACE_AFTER_MINUTES
+    start - GRACE_BEFORE_MINUTES * MINUTE_MS <= time &&
+    time <= end + GRACE_AFTER_MINUTES * MINUTE_MS
   );
 }
 
-/**
- * Today's shifts, plus yesterday's while the API still counts them as on (an
- * overnight shift after midnight) or while a visit on them is still open.
- */
-export function relevantShifts(
-  shifts: readonly CleanerShift[],
-  visits: readonly CleanerVisit[],
-  now: Date
-): CleanerShift[] {
-  const { today } = grenadaDates(now);
-  return shifts.filter(
-    (shift) =>
-      shift.workDate === today ||
-      shiftIsOn(shift, now) ||
-      visits.some(
-        (visit) => visit.shiftAssignmentId === shift.id && !visit.completedAt
-      )
-  );
-}
-
-/** Today's and yesterday's shifts with their areas (filtered to what is relevant), and today's visits. */
+/** The shifts of yesterday, today and tomorrow with their areas, and the visits since yesterday. */
 export async function loadToday(
   session: SessionCaller,
   now: Date
 ): Promise<Outcome<TodayData>> {
-  const { today, yesterday } = grenadaDates(now);
+  const { tomorrow, yesterday } = grenadaDates(now);
   try {
     const [shifts, visits] = await Promise.all([
       session.call(async () => {
         const response = await janitorialListMyShifts({
-          query: { from: yesterday, to: today },
+          query: { from: yesterday, to: tomorrow },
           signal: signal(),
         });
         return response.data;
@@ -135,10 +129,7 @@ export async function loadToday(
     }
     return {
       ok: true,
-      value: {
-        shifts: relevantShifts(parsedShifts.data, parsedVisits.data, now),
-        visits: parsedVisits.data,
-      },
+      value: { shifts: parsedShifts.data, visits: parsedVisits.data },
     };
   } catch (error) {
     return failed(error, "janitor-today");

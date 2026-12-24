@@ -9,7 +9,7 @@ import type {
   CleanerVisit,
 } from "@barrelsgd/api-client";
 import type { TodayData } from "@/lib/cleaner-api";
-import { shiftIsOn } from "@/lib/cleaner-api";
+import { grenadaDates, shiftHours, shiftIsOn } from "@/lib/cleaner-api";
 import { labelAreaCode } from "@/lib/label";
 import type { PhotoTarget, ScanRef, WorkJobOf } from "@/lib/work-queue";
 
@@ -70,21 +70,85 @@ export function stayOf(visit: CleanerVisit, onShift = true): Stay {
   };
 }
 
-/** The area a label names, when it is on one of today's shifts (the one on now first). */
+/**
+ * Which of two shifts a scan made at `at` belongs to (negative: `a`), as the
+ * server chooses (`_nearness` in work/service.py): one that is on, then the one
+ * whose own hours hold the scan, then the nearest, then the later start.
+ */
+function byNearness(a: CleanerShift, b: CleanerShift, at: Date): number {
+  const rank = (shift: CleanerShift) => {
+    const { end, start } = shiftHours(shift);
+    const time = at.getTime();
+    return [
+      shiftIsOn(shift, at) ? 0 : 1,
+      start <= time && time < end ? 0 : 1,
+      Math.max(start - time, time - end, 0),
+      -start,
+    ];
+  };
+  const other = rank(b);
+  const difference = rank(a)
+    .map((value, index) => value - (other[index] ?? 0))
+    .find((value) => value !== 0);
+  return difference ?? (a.id < b.id ? -1 : 1);
+}
+
+/** The area a label names, on the shift that a scan made at `at` counts for. */
 export function areaOfLabel(
   data: TodayData,
   token: string,
-  now: Date
+  at: Date
 ): { readonly area: CleanerArea; readonly shiftId: string } | null {
   const code = labelAreaCode(token);
-  const found = data.shifts
+  const [found] = data.shifts
     .flatMap((shift) =>
       shift.areas
         .filter((area) => area.code === code)
-        .map((area) => ({ area, on: shiftIsOn(shift, now), shiftId: shift.id }))
+        .map((area) => ({ area, shift }))
     )
-    .sort((a, b) => Number(b.on) - Number(a.on))[0];
-  return found ?? null;
+    .sort((a, b) => byNearness(a.shift, b.shift, at));
+  return found ? { area: found.area, shiftId: found.shift.id } : null;
+}
+
+/**
+ * The loaded days without the shifts that say nothing now. Today's stay, and
+ * yesterday's or tomorrow's while the API counts them as on (a night shift after
+ * midnight, one that starts at midnight just before it), while a visit on them is
+ * open, or while a scan made on them waits on this phone.
+ */
+export function relevantDay(
+  data: TodayData,
+  jobs: readonly WorkJobOf[],
+  now: Date
+): TodayData {
+  const { today } = grenadaDates(now);
+  const kept = new Set(
+    data.visits
+      .filter((visit) => !visit.completedAt)
+      .map((visit) => visit.shiftAssignmentId)
+  );
+  for (const { place } of placedScans(data, jobs)) {
+    kept.add(place.shiftId);
+  }
+  return {
+    shifts: data.shifts.filter(
+      (shift) =>
+        shift.workDate === today || shiftIsOn(shift, now) || kept.has(shift.id)
+    ),
+    visits: data.visits,
+  };
+}
+
+/** The day with what the server answered about one visit. A finished visit stays finished. */
+export function withVisit(data: TodayData, visit: CleanerVisit): TodayData {
+  const known = data.visits.find((item) => item.id === visit.id);
+  if (known?.completedAt && !visit.completedAt) {
+    return data;
+  }
+  return {
+    shifts: data.shifts,
+    visits: [visit, ...data.visits.filter((item) => item.id !== visit.id)],
+  };
 }
 
 export function stayOfScan(area: CleanerArea, scan: ScanRef): Stay {
@@ -133,27 +197,30 @@ function placeKey(shiftId: string, areaId: number): string {
   return `${shiftId}:${areaId}`;
 }
 
+/** Labels scanned without signal, each on the shift it was scanned on. */
+function placedScans(data: TodayData, jobs: readonly WorkJobOf[]) {
+  return jobs.flatMap(({ key, payload, status, storedAt }) => {
+    if (payload.type !== "scan" || status !== "pending") {
+      return [];
+    }
+    const { qrToken, scannedAt = storedAt } = payload;
+    const place = areaOfLabel(data, qrToken, new Date(scannedAt));
+    const scan: ScanRef = { key, qrToken, scannedAt };
+    return place ? [{ place, scan }] : [];
+  });
+}
+
 /** Labels scanned without signal, by shift and area. */
 function waitingScans(
   data: TodayData,
-  pending: readonly WorkJobOf[],
-  now: Date
+  pending: readonly WorkJobOf[]
 ): Map<string, ScanRef> {
-  const scans = new Map<string, ScanRef>();
-  for (const { key, payload, storedAt } of pending) {
-    if (payload.type !== "scan") {
-      continue;
-    }
-    const place = areaOfLabel(data, payload.qrToken, now);
-    if (place) {
-      scans.set(placeKey(place.shiftId, place.area.id), {
-        key,
-        qrToken: payload.qrToken,
-        scannedAt: payload.scannedAt ?? storedAt,
-      });
-    }
-  }
-  return scans;
+  return new Map(
+    placedScans(data, pending).map(({ place, scan }) => [
+      placeKey(place.shiftId, place.area.id),
+      scan,
+    ])
+  );
 }
 
 type AreaState =
@@ -211,7 +278,7 @@ export function dayOf(
 ): Day {
   const pending = jobs.filter((job) => job.status === "pending");
   const marked = doneHere(pending);
-  const scans = waitingScans(data, pending, now);
+  const scans = waitingScans(data, pending);
   const stays: Stay[] = [];
   const shown = new Set<string>();
   const shifts = data.shifts.map((shift): ShiftDay => {

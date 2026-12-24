@@ -99,6 +99,14 @@ describe("shiftsAround", () => {
     ]);
     expect(shiftsAround([], now)).toEqual([]);
   });
+
+  it("finds last night's shift the evening after, when it is the only one", () => {
+    const now = "2027-01-14T05:00:00Z"; // 1:00 am, the 14th
+    const [last] = shiftsAround([{ ...night, startsAt: "23:00" }], now).filter(
+      (run) => run.phase === "ended"
+    );
+    expect(last?.workDate).toBe("2027-01-12");
+  });
 });
 
 describe("shiftRun", () => {

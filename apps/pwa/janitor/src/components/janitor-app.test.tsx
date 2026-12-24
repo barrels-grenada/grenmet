@@ -29,6 +29,7 @@ const RE_HAS_CODE = /code=/u;
 const RE_ISSUE_NUMBER = /#\d/u;
 const RE_ASK_YOUR_SUPERVISOR = /Ask your supervisor/u;
 const RE_NOT_CONNECTED = /not connected to its service/u;
+const RE_SECOND_SIGNED_IN = /Second Cleaner signed in on this phone/u;
 const RE_SESSION_ENDED = /session has ended/u;
 
 /** A sign-in attempt waiting for its return, as startSignIn leaves it. */
@@ -382,6 +383,32 @@ describe("Janitor Me", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(RE_SESSION_ENDED);
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  it("closes the first person's screens when a renewal answers for somebody else", async () => {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    const first = loginBody({ accessExpiresInMs: 1000, sessionToken: "s-2" });
+    const second = loginBody({ sessionToken: "s-4" });
+    const logins = [
+      first,
+      {
+        ...second,
+        user: {
+          ...second.user,
+          full_name: "Second Cleaner",
+          id: "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+        },
+      },
+    ];
+    routeFetch({ [REFRESH]: () => json(200, logins.shift()) });
+    render(<JanitorApp />);
+
+    expect(await screen.findByText(RE_SECOND_SIGNED_IN)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Today" })).toBeNull();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Me" }));
+    expect(await screen.findByText("Second Cleaner")).toBeInTheDocument();
   });
 
   it("offers a retry when there is no signal while resuming", async () => {

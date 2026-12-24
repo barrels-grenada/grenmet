@@ -83,6 +83,19 @@ def _shift_is_on(
     return start - GRACE_BEFORE <= now <= end + GRACE_AFTER
 
 
+def _nearness(
+    assignment: ShiftAssignment, pattern: ShiftPattern, at: datetime
+) -> tuple[bool, timedelta, float, UUID]:
+    """Which of two shifts that are on a scan belongs to: the smallest wins.
+
+    The shift whose own hours hold the scan, else the nearest one, else the one
+    that starts later. The phone chooses the same way (``day.ts``).
+    """
+    start, end = shift_times(assignment.work_date, pattern)
+    away = max(start - at, at - end, timedelta(0))
+    return not start <= at < end, away, -start.timestamp(), assignment.id
+
+
 def scan_time(scanned_at: datetime | None) -> datetime:
     """When the label was scanned, for choosing the shift.
 
@@ -240,7 +253,9 @@ async def assignment_for(
 async def _assignment_at(
     session: AsyncSession, staff: Staff, area_id: int, at: datetime
 ) -> ShiftAssignment | None:
-    today = at.date()
+    # A shift belongs to the date it starts on: last night's may still be on, and
+    # one that starts at midnight opens the evening before.
+    days = [at.date() + timedelta(days=days) for days in (-1, 0, 1)]
     candidates = (
         await session.execute(
             select(ShiftAssignment, ShiftPattern)
@@ -250,16 +265,21 @@ async def _assignment_at(
             .where(
                 ShiftAssignment.staff_id == staff.id,
                 ShiftAssignment.status == "scheduled",
-                ShiftAssignment.work_date.in_([today, today - timedelta(days=1)]),
+                ShiftAssignment.work_date.in_(days),
                 Zone.active.is_(True),
                 ZoneArea.area_id == area_id,
             )
-            .order_by(ShiftAssignment.work_date.desc())
+            .order_by(ShiftAssignment.id)
             # A supervisor cannot move the shift while work is being filed on it.
             .with_for_update(read=True, key_share=True, of=ShiftAssignment)
         )
     ).all()
-    return next((a for a, pattern in candidates if _shift_is_on(a, pattern, at)), None)
+    on: list[tuple[ShiftAssignment, ShiftPattern]] = [
+        (a, pattern) for a, pattern in candidates if _shift_is_on(a, pattern, at)
+    ]
+    if not on:
+        return None
+    return min(on, key=lambda pair: _nearness(pair[0], pair[1], at))[0]
 
 
 def _clock_in(row: ShiftClockIn, duplicate: bool) -> schemas.CleanerClockIn:

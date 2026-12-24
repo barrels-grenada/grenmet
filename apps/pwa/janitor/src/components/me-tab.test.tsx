@@ -388,10 +388,14 @@ describe("punchSender", () => {
 
 describe("shiftTimes", () => {
   it("marks a shift that ends after midnight", () => {
-    expect(shiftTimes("2026-12-11", "22:00", "06:00").ends).toBe(
-      "06:00 (next day)"
-    );
-    expect(shiftTimes("2026-12-11", "06:00", "14:00").ends).toBe("14:00");
+    expect(shiftTimes("2026-12-11", "22:00", "06:00")).toEqual({
+      ends: "6:00\u00a0am (next day)",
+      starts: "11 December 10:00\u00a0pm",
+    });
+    expect(shiftTimes("2026-12-11", "00:00", "23:59")).toEqual({
+      ends: "11:59\u00a0pm",
+      starts: "11 December 12:00\u00a0am",
+    });
   });
 });
 

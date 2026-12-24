@@ -1,7 +1,7 @@
 """The supervisor's shift overview, and visits a phone sends late (#2893)."""
 
 from collections.abc import Callable
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -312,8 +312,14 @@ async def test_an_area_without_a_plan_is_never_missed(
     assert (body["counts"]["missed"], body["counts"]["notPlanned"]) == (0, 2)
 
 
-async def _with_evening_shift(api: Api, ids: dict[str, UUID]) -> int:
-    """Maria also works the same zone from 14:00 to 22:00."""
+async def _with_evening_shift(
+    api: Api,
+    ids: dict[str, UUID],
+    starts: str = "14:00",
+    ends: str = "22:00",
+    day: date = TODAY,
+) -> int:
+    """Maria also works the same zone from 14:00 to 22:00, or as given."""
     async with api(*MANAGER) as client:
         board = (
             await client.get(
@@ -327,14 +333,14 @@ async def _with_evening_shift(api: Api, ids: dict[str, UUID]) -> int:
             json={
                 "siteId": 1,
                 "name": "Evening",
-                "startsAt": "14:00",
-                "endsAt": "22:00",
+                "startsAt": starts,
+                "endsAt": ends,
             },
         )
         done = await client.post(
             f"{BASE}/shift-assignments",
             json={
-                "workDate": str(TODAY),
+                "workDate": str(day),
                 "shiftPatternId": evening.json()["id"],
                 "staffId": str(ids["maria-staff"]),
                 "zoneId": zone["id"],
@@ -401,6 +407,52 @@ async def test_a_scan_that_waited_a_minute_counts_for_the_shift_it_was_made_on(
     # Two minutes is not worth a "sent late".
     assert [visit["scannedAt"] for visit in row["visits"]] == [None]
     assert (await _area(api, evening, 10))["visits"] == []
+
+
+async def _shift_of(api: Api, ids: dict[str, UUID], at: datetime) -> tuple[str, str]:
+    """The date and name of the shift a new scan made at ``at`` counts for."""
+    sent = await _scan(api, ids["maria"], scannedAt=at.isoformat())
+    assert sent.status_code == 201, sent.text
+    await _done(api, ids["maria"], sent.json()["id"])
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        shifts = await client.get(
+            f"{BASE}/me/shift-assignments",
+            params={"from": str(TODAY), "to": str(TOMORROW)},
+        )
+    return next(
+        (shift["workDate"], shift["shiftName"])
+        for shift in shifts.json()
+        if shift["id"] == sent.json()["shiftAssignmentId"]
+    )
+
+
+async def test_where_two_shifts_overlap_the_one_whose_hours_hold_the_scan_counts(
+    api: Api, accounts: Accounts, clock: Clock
+) -> None:
+    ids = await _roster(api, accounts)  # 06:00 to 14:00
+    await _with_evening_shift(api, ids, starts="14:10")
+    clock(_at(TODAY, time(15, 0)))
+    for at, name in (
+        (time(13, 59), "Day"),
+        (time(14, 4), "Day"),  # nearer to the end of the day shift
+        (time(14, 5), "Evening"),  # as near to both: the one to come
+        (time(14, 6), "Evening"),
+        (time(14, 20), "Evening"),
+    ):
+        assert await _shift_of(api, ids, _at(TODAY, at)) == (str(TODAY), name), at
+
+
+async def test_a_scan_just_before_a_midnight_shift_counts_for_it(
+    api: Api, accounts: Accounts, clock: Clock
+) -> None:
+    ids = await _roster(api, accounts)
+    await _with_evening_shift(api, ids, starts="00:00", ends="06:00", day=TOMORROW)
+    expected = (str(TOMORROW), "Evening")
+    # Sent at once, then sent after midnight.
+    clock(_at(TODAY, time(23, 50)))
+    assert await _shift_of(api, ids, _at(TODAY, time(23, 50))) == expected
+    clock(_at(TOMORROW, time(0, 5)))
+    assert await _shift_of(api, ids, _at(TODAY, time(23, 50))) == expected
 
 
 async def test_a_slow_phone_clock_does_not_refuse_a_scan_of_the_last_minutes(

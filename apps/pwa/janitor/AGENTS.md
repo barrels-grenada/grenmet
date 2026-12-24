@@ -56,7 +56,8 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   - **No signal** (ADR-0079): scans, "done", photos and reports wait in the pwa-kit work outbox (`work-queue.ts`,
     `use-work-queue.ts`), in order, each under the key of its first try. A signed label names its area
     offline; steps after a waiting scan (`complete-scan`, photo `visit-key`) start the visit again with the
-    scan's key to learn its id. Only work sent from the queue carries `scannedAt`; sent at once, the server's clock counts. Calls run only as the
+    scan's key to learn its id. A waiting scan shows on the shift its own time picks (`areaOfLabel`, the
+    server's rule); an answer about one visit goes into the day before the list is asked again (`withVisit`). Only work sent from the queue carries `scannedAt`; sent at once, the server's clock counts. Calls run only as the
     person who made the work (the kit's `callerFor` and `ownedSender`). A refusal stays until "Dismiss". Expiry 12 h pending, 24 h
     refused, purged at app start; Me warns before sign-out deletes waiting work. **Coupling (#3590):** the API sweeps
     unattached photos older than 24 h; never raise the 12 h without the sweep age. One tab per person.

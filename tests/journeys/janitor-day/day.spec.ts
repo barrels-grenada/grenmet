@@ -22,6 +22,8 @@ const QR_TITLE = /^QR code for /u;
 const AREA_PAGE = /\/janitor\/areas\/\d+/u;
 const START_CAMERA = /^(?:Start the camera|Try the camera again)$/u;
 const BAD_LABEL = "/a/v1.GND-A0001.bm90LWEtc2lnbmF0dXJl";
+const NOT_ON_SHIFT = /not on your shift now/u;
+const UNKNOWN_LABEL = /was not recognised/u;
 const SENT_LATE = /sent late/iu;
 const SORTED_BY = /^Sorted .*by Owen Marsh$/u;
 
@@ -323,7 +325,8 @@ test.describe
         const outsider = await phone(browser, "outsider");
         await expect(outsider.getByText("No shift today")).toBeVisible();
         await scan(outsider, FIRST);
-        await expect(outsider.getByRole("alert")).toBeVisible();
+        // By its words: the framework keeps an empty alert on the page too.
+        await expect(outsider.getByText(NOT_ON_SHIFT)).toBeVisible();
         await expect(
           outsider.getByRole("heading", { name: FIRST })
         ).toHaveCount(0);
@@ -333,7 +336,7 @@ test.describe
 
       await test.step("a label that was not signed", async () => {
         await spare.goto(BAD_LABEL);
-        await expect(spare.getByRole("alert").first()).toBeVisible();
+        await expect(spare.getByText(UNKNOWN_LABEL)).toBeVisible();
         await picture(spare, "23-phone-wrong-label");
         await spare.context().close();
       });

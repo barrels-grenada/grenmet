@@ -25,7 +25,9 @@ export class OwnerChangedError extends Error {
 /**
  * The session for `ownerId`'s calls only. The owner is checked inside each call,
  * so after the renewal it may have waited for and again before the second try. A
- * call for anybody else is not sent and fails with `refusal()`.
+ * call for anybody else is not sent and fails with `refusal()`. That error must not
+ * read as a 401 to the app's session: the session would renew, ask again and then
+ * end, which signs out the person who is signed in now.
  */
 export function callerFor(
   session: OwnedSession,

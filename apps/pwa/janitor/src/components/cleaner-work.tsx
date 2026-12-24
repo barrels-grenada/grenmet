@@ -1,6 +1,6 @@
 "use client";
 
-import type { CleanerArea } from "@barrelsgd/api-client";
+import type { CleanerArea, CleanerVisit } from "@barrelsgd/api-client";
 import { markInstallValue } from "@barrelsgd/pwa-kit/lib/install-state";
 import type { SessionCaller } from "@barrelsgd/pwa-kit/lib/owner-call";
 import { callerFor } from "@barrelsgd/pwa-kit/lib/owner-call";
@@ -27,9 +27,11 @@ import {
   dayOf,
   nextArea,
   photoTargetOf,
+  relevantDay,
   reportableAreas,
   stayOf,
   stayOfScan,
+  withVisit,
 } from "@/lib/day";
 import { labelAreaCode } from "@/lib/label";
 import { takePendingLabel } from "@/lib/pending-label";
@@ -39,11 +41,11 @@ import { indexedDbPhotos } from "@/lib/photo-store";
 import type { PhotoSetup } from "@/lib/photo-upload";
 import { loadPhotoSetup } from "@/lib/photo-upload";
 import type { Outcome, Problem } from "@/lib/problems";
-import { sessionEnded } from "@/lib/problems";
+import { problemMessage, sessionEnded } from "@/lib/problems";
 import type { ReportView } from "@/lib/reports";
 import type { JanitorSession } from "@/lib/session";
 import type { ScanRef, WorkJobOf, WorkPayload } from "@/lib/work-queue";
-import { refusalMessage } from "@/lib/work-queue";
+import { onQueuedVisit, refusalMessage } from "@/lib/work-queue";
 
 type Load =
   | { readonly name: "loading" }
@@ -131,31 +133,32 @@ function knownDay(load: Load, jobs: readonly WorkJobOf[], now: Date) {
     return { areas: [], data: null, day: null, next: null };
   }
   const { data } = load;
-  const day = dayOf(data, jobs, now);
-  return { areas: reportableAreas(data), data, day, next: nextArea(day, now) };
+  const shown = relevantDay(data, jobs, now);
+  const day = dayOf(shown, jobs, now);
+  return { areas: reportableAreas(shown), data, day, next: nextArea(day, now) };
 }
 
 /** What the area screen shows, from the day as it is known now and the waiting work. */
 function areaFacts(
   open: OpenArea,
   stays: readonly Stay[],
-  jobs: readonly WorkJobOf[]
+  jobs: readonly WorkJobOf[],
+  scanVisits: ReadonlyMap<string, CleanerVisit>
 ) {
   const { scanKey } = open;
-  // The list may know more by now: a scan that has gone out is a visit with an id.
-  const stay =
-    stays.find(
-      (item) =>
-        sameVisit(item.ref, open.stay.ref) ||
-        (scanKey !== null && item.areaCode === open.stay.areaCode)
-    ) ?? open.stay;
+  // A refused scan has no visit. Another open visit at the same door is not it.
+  const scan = jobs.find(
+    (job) => job.key === scanKey && job.status === "rejected"
+  );
+  // A scan that has gone out is the visit the server answered it with.
+  const visit = scanKey === null ? undefined : scanVisits.get(scanKey);
+  const own = visit ? stayOf(visit, open.stay.onShift) : open.stay;
+  const stay = scan
+    ? open.stay
+    : (stays.find((item) => sameVisit(item.ref, own.ref)) ?? own);
   const mine = photoJobs(jobs, stay.ref, scanKey);
   const photosWaiting = mine.filter((job) => job.status === "pending").length;
   const photo = mine.find((job) => job.status === "rejected");
-  const scan =
-    stay.ref.kind === "scan"
-      ? jobs.find((job) => job.key === scanKey && job.status === "rejected")
-      : undefined;
   return {
     photoRefused: photo ? refusalMessage(photo.rejectCode) : null,
     photosSent: photo ? 0 : Math.max(0, open.photos - photosWaiting),
@@ -192,6 +195,31 @@ function useToday(props: {
   // An answer that a newer one has overtaken is old news.
   const asked = useRef(0);
   const answered = useRef(0);
+  // Answers about single visits, by the last list asked for before them: such a
+  // list may be older than the answer, and the next one may not come.
+  const heard = useRef(
+    new Map<string, { readonly asked: number; readonly visit: CleanerVisit }>()
+  );
+  const hear = useCallback((visit: CleanerVisit) => {
+    heard.current.set(visit.id, { asked: asked.current, visit });
+    setLoad((previous) =>
+      previous.name === "ready"
+        ? { name: "ready", data: withVisit(previous.data, visit) }
+        : previous
+    );
+  }, []);
+  /** The list asked for as number `mine`, with the answers that may be newer. */
+  const withHeard = useCallback((data: TodayData, mine: number) => {
+    let known = data;
+    for (const [id, answer] of heard.current) {
+      if (answer.asked < mine) {
+        heard.current.delete(id);
+      } else {
+        known = withVisit(known, answer.visit);
+      }
+    }
+    return known;
+  }, []);
   const refresh = useCallback(async () => {
     asked.current += 1;
     const mine = asked.current;
@@ -212,17 +240,15 @@ function useToday(props: {
         setPhotoSetup(setup.value);
       }
     }
+    const next: Load = outcome.ok
+      ? { name: "ready", data: withHeard(outcome.value, mine) }
+      : { name: "failed", problem: outcome.problem };
     // A refresh that fails keeps what is on screen (the phone may have lost
     // signal since it loaded), so a visit can still be saved for later.
-    setLoad((previous) => {
-      if (outcome.ok) {
-        return { name: "ready", data: outcome.value };
-      }
-      return previous.name === "ready"
-        ? previous
-        : { name: "failed", problem: outcome.problem };
-    });
-  }, [session, clock, onLoaded]);
+    setLoad((previous) =>
+      next.name === "failed" && previous.name === "ready" ? previous : next
+    );
+  }, [session, clock, onLoaded, withHeard]);
 
   const loadedTab = useRef<Tab | null>(null);
   useEffect(() => {
@@ -254,7 +280,7 @@ function useToday(props: {
     lastPending.current = pendingCount;
   }, [pendingCount, refresh]);
 
-  return { load, mounted, photoSetup, refresh, setLoad };
+  return { hear, load, mounted, photoSetup, refresh, setLoad };
 }
 
 /** Runs `onChange` when the person goes to another tab, not on the first screen. */
@@ -360,13 +386,28 @@ export function CleanerWork(props: {
   // answer returns the same record. Memory only: nothing is stored on the phone.
   const clockKeys = useRef(new Map<string, string>());
   const forgetProblem = useCallback(() => setActionProblem(null), []);
-  const { load, mounted, photoSetup, refresh, setLoad } = useToday({
+  const { hear, load, mounted, photoSetup, refresh, setLoad } = useToday({
     clock,
     onLoaded: forgetProblem,
     pendingCount,
     session,
     tab,
   });
+
+  // The visits that waiting scans turned into, by the scan's key.
+  const [scanVisits, setScanVisits] = useState<
+    ReadonlyMap<string, CleanerVisit>
+  >(new Map());
+  useEffect(
+    () =>
+      onQueuedVisit((visit, scanKey) => {
+        hear(visit);
+        if (scanKey !== null) {
+          setScanVisits((previous) => new Map(previous).set(scanKey, visit));
+        }
+      }),
+    [hear]
+  );
 
   // Counts every change of screen. An answer that comes after the person has gone
   // on must not take them back: it compares the count from before it asked.
@@ -446,7 +487,9 @@ export function CleanerWork(props: {
     if (screens.current !== screen) {
       return;
     }
-    const place = data ? areaOfLabel(data, scan.qrToken, now) : null;
+    const place = data
+      ? areaOfLabel(data, scan.qrToken, new Date(scan.scannedAt))
+      : null;
     if (place) {
       enter(stayOfScan(place.area, scan));
       return;
@@ -511,6 +554,7 @@ export function CleanerWork(props: {
     }
     if (outcome.ok) {
       markInstallValue("janitor");
+      hear(outcome.value);
       enterFrom(screen, stayOf(outcome.value));
       await refresh();
       return;
@@ -526,15 +570,15 @@ export function CleanerWork(props: {
   const ready = load.name === "ready";
   useEffect(() => {
     // A label opened with the phone's own camera starts its visit once Today is
-    // up. The camera here stays off: the label has been read.
-    if (!ready) {
+    // up and on screen. The camera here stays off: the label has been read.
+    if (!(ready && tab === "today")) {
       return;
     }
     const token = takePendingLabel();
     if (token !== null) {
       void start.current(token);
     }
-  }, [ready]);
+  }, [ready, tab]);
 
   async function onClockIn(shiftId: string) {
     if (busy.current) {
@@ -569,6 +613,13 @@ export function CleanerWork(props: {
     setClockProblem({ shiftId, problem: outcome.problem });
   }
 
+  /** A refusal for someone who left the screen that would say it, but not the tab. */
+  function tellAway(screen: number, tabThen: number, words: string) {
+    if (screens.current !== screen && tabs.current === tabThen) {
+      setNotice(words);
+    }
+  }
+
   async function markDone(stay: Stay) {
     if (busy.current) {
       return;
@@ -580,7 +631,7 @@ export function CleanerWork(props: {
     setNotice(null);
     setActionProblem(null);
     const { areaName, ref } = stay;
-    let outcome: Outcome<unknown>;
+    let outcome: Outcome<CleanerVisit>;
     let payload: WorkPayload;
     if (ref.kind === "visit") {
       payload = { type: "complete", visitId: ref.id, areaName };
@@ -602,10 +653,18 @@ export function CleanerWork(props: {
     if (!(kept || outcome.ok)) {
       if (stayed) {
         setActionProblem(outcome.problem);
-      } else if (tabs.current === tabThen) {
-        setNotice(`${areaName} was not saved as done. Open it to try again.`);
       }
+      tellAway(
+        screen,
+        tabThen,
+        `${areaName} was not saved as done. Open it to try again.`
+      );
       return;
+    }
+    // Before the list is asked again: without that answer the area would stay open
+    // here, and the next scan of its label would go back to this visit.
+    if (outcome.ok) {
+      hear(outcome.value);
     }
     if (stayed) {
       show(NO_PANEL);
@@ -641,7 +700,9 @@ export function CleanerWork(props: {
     if (!refused) {
       setNotice(null);
       setOpenArea((previous) =>
-        previous ? { ...previous, photos: previous.photos + 1 } : previous
+        previous && previous.stay === openArea?.stay
+          ? { ...previous, photos: previous.photos + 1 }
+          : previous
       );
     }
     return refused;
@@ -687,6 +748,12 @@ export function CleanerWork(props: {
       SEND_LATER
     );
     if (!(kept || outcome.ok)) {
+      // Someone who went back does not see the form say it.
+      tellAway(
+        screen,
+        tabThen,
+        `Your report about ${areaName} was not sent. ${problemMessage(outcome.problem)}`
+      );
       return outcome.problem;
     }
     const refused = await queuePhotos(
@@ -747,7 +814,7 @@ export function CleanerWork(props: {
   }
 
   if (panel.name === "area" && openArea) {
-    const facts = areaFacts(openArea, day?.stays ?? [], jobs);
+    const facts = areaFacts(openArea, day?.stays ?? [], jobs, scanVisits);
     const { stay } = facts;
     const reportHere = () => {
       setNotice(null);

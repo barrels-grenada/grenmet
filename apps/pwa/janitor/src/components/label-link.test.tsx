@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CleanerWork } from "@/components/cleaner-work";
 import {
@@ -21,6 +21,7 @@ vi.mock("@barrelsgd/pwa-kit/components/barcode-camera", () => ({
   BarcodeCamera: () => null,
 }));
 
+const SETUP = "GET /api/v1/janitorial/me/photo-upload";
 const START = "POST /api/v1/janitorial/me/visits";
 
 describe("area label opened with the phone's camera", () => {
@@ -58,8 +59,7 @@ describe("area label opened with the phone's camera", () => {
     const spy = routeFetch({
       "GET /api/v1/janitorial/me/shift-assignments": () => json(200, []),
       "GET /api/v1/janitorial/me/visits": () => json(200, []),
-      "GET /api/v1/janitorial/me/photo-upload": () =>
-        json(200, { ready: false, organisationId: null }),
+      [SETUP]: () => json(200, { ready: false, organisationId: null }),
       [START]: () =>
         json(201, {
           id: "11111111-2222-4333-8444-555555555555",
@@ -73,7 +73,12 @@ describe("area label opened with the phone's camera", () => {
     });
     const session = new JanitorSession({ origin: ORIGIN, storage: null });
     session.adopt(parseLogin(loginBody({})));
-    render(<CleanerWork session={session} />);
+    // A label waits while another tab is open: its screen would be hidden there.
+    const view = render(<CleanerWork session={session} tab="me" />);
+    await waitFor(() => expect(countCalls(spy, SETUP)).toBe(1));
+    view.rerender(<CleanerWork session={session} tab="reports" />);
+    expect(countCalls(spy, START)).toBe(0);
+    view.rerender(<CleanerWork session={session} tab="today" />);
     expect(
       await screen.findByRole("heading", { name: "You are in Washroom 1" })
     ).toBeInTheDocument();

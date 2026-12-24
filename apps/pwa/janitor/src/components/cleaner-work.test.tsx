@@ -469,7 +469,7 @@ describe("Today tab", () => {
         .url ?? ""
     ).searchParams;
     expect(asked.get("from")).toBe("2026-12-09");
-    expect(asked.get("to")).toBe("2026-12-10");
+    expect(asked.get("to")).toBe("2026-12-11");
   });
 
   it("drops yesterday's finished shift with no open visit", async () => {

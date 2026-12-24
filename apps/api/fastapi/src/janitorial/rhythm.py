@@ -20,7 +20,7 @@ async def rhythms(session: AsyncSession, area_ids: list[int]) -> dict[int, int]:
         .where(AreaTask.area_id.in_(area_ids), AreaTask.active.is_(True))
         .group_by(AreaTask.area_id)
     )
-    return {area_id: int(value) for area_id, value in rows.tuples()}
+    return {area_id: max(1, round(value)) for area_id, value in rows.tuples()}
 
 
 def due_at(

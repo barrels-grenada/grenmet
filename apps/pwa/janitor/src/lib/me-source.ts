@@ -30,6 +30,7 @@ import type {
 import { sideCall } from "@barrelsgd/pwa-kit/lib/side-call";
 import { invalidResponse, isHttpError } from "@/lib/problems";
 import type { JanitorSession } from "@/lib/session";
+import { clockText, dateText } from "@/lib/times";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -52,8 +53,8 @@ export function shiftTimes(
   endsAt: string
 ): { starts: string; ends: string } {
   return {
-    starts: `${workDate} ${startsAt}`,
-    ends: endsAt <= startsAt ? `${endsAt} (next day)` : endsAt,
+    starts: `${dateText(workDate)} ${clockText(startsAt)}`,
+    ends: `${clockText(endsAt)}${endsAt <= startsAt ? " (next day)" : ""}`,
   };
 }
 

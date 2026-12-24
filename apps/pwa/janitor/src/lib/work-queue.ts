@@ -4,7 +4,10 @@
 // order, when the connection returns. Photos wait as blobs in IndexedDB
 // (`photo-store.ts`) and as `photo` jobs here.
 
-import type { CleanerProblemPropertiesCategoryEnum } from "@barrelsgd/api-client";
+import type {
+  CleanerProblemPropertiesCategoryEnum,
+  CleanerVisit,
+} from "@barrelsgd/api-client";
 import type { SessionCaller } from "@barrelsgd/pwa-kit/lib/owner-call";
 import { ownedSender } from "@barrelsgd/pwa-kit/lib/owner-call";
 import type { WorkJob, WorkResult } from "@barrelsgd/pwa-kit/lib/work-outbox";
@@ -247,6 +250,34 @@ const REPORT_REFUSALS: readonly Problem["kind"][] = [
   "forbidden",
 ];
 
+type VisitListener = (visit: CleanerVisit, scanKey: string | null) => void;
+const visitListeners = new Set<VisitListener>();
+
+/**
+ * Tells the screens what the server answered about a visit when waiting work went
+ * out, with the key of the scan that started it. The list may not load right
+ * after, and it does not say which scan a visit came from. Returns the stop.
+ */
+export function onQueuedVisit(listener: VisitListener): () => void {
+  visitListeners.add(listener);
+  return () => {
+    visitListeners.delete(listener);
+  };
+}
+
+/** Passes the answer on, and tells the screens when it holds a visit. */
+function heard(
+  outcome: Outcome<CleanerVisit>,
+  scanKey: string | null
+): Outcome<CleanerVisit> {
+  if (outcome.ok) {
+    for (const listener of visitListeners) {
+      listener(outcome.value, scanKey);
+    }
+  }
+  return outcome;
+}
+
 /** "Done" for a visit this phone knows only by its scan: ask for its id, then finish it. */
 async function finishScannedVisit(
   session: SessionCaller,
@@ -256,7 +287,7 @@ async function finishScannedVisit(
   if (!visit.ok) {
     return decide(visit.problem, SCAN_REFUSALS);
   }
-  const outcome = await completeVisit(session, visit.value.id);
+  const outcome = heard(await completeVisit(session, visit.value.id), scan.key);
   return outcome.ok
     ? { outcome: "sent" }
     : decide(outcome.problem, DONE_REFUSALS);
@@ -281,17 +312,23 @@ export function workSender(
     const { payload } = job;
     if (payload.type === "scan") {
       // The job's key matches a start whose answer was lost, exactly.
-      const outcome = await startVisit(session, {
-        key: job.key,
-        qrToken: payload.qrToken,
-        scannedAt: payload.scannedAt ?? job.storedAt,
-      });
+      const outcome = heard(
+        await startVisit(session, {
+          key: job.key,
+          qrToken: payload.qrToken,
+          scannedAt: payload.scannedAt ?? job.storedAt,
+        }),
+        job.key
+      );
       return outcome.ok
         ? { outcome: "sent" }
         : decide(outcome.problem, SCAN_REFUSALS);
     }
     if (payload.type === "complete") {
-      const outcome = await completeVisit(session, payload.visitId);
+      const outcome = heard(
+        await completeVisit(session, payload.visitId),
+        null
+      );
       return outcome.ok
         ? { outcome: "sent" }
         : decide(outcome.problem, DONE_REFUSALS);

@@ -66,6 +66,8 @@ const RE_SAVED = /Saved on this phone/u;
 const RE_UNKNOWN = /label was not recognised/u;
 const RE_JUDGED = /late|missed|due/iu;
 const RE_OLD_LABEL = /old label/u;
+const RE_NOT_SENT = /Your report about Washroom 1 was not sent/u;
+const RE_BACK_TO_AREA = /Washroom 1$/u;
 const RE_CLOCK = /date and time/u;
 const RE_NOT_THEN = /not on your shift then/u;
 const RE_REPORT_OLD = /too old to send/u;
@@ -324,6 +326,22 @@ describe("one area, with signal", () => {
     expect(countCalls(spy, COMPLETE)).toBe(1);
   });
 
+  it("starts a new visit after Done, also when the list did not load again", async () => {
+    let failing = false;
+    const { seen } = server({
+      [SHIFTS]: () => (failing ? json(503, {}) : json(200, [shift])),
+    });
+    setup();
+    await scan();
+    await screen.findByRole("heading", { name: "You are in Washroom 1" });
+    failing = true;
+    fireEvent.click(screen.getByRole("button", { name: "Done here" }));
+    expect(await screen.findByText("Washroom 1 is done.")).toBeInTheDocument();
+    expect(screen.getByText("Done 6:20 am")).toBeInTheDocument();
+    await scan();
+    await waitFor(() => expect(seen.keys.size).toBe(2));
+  });
+
   it("goes back to the area it was in, from its card and from a second scan", async () => {
     const { spy } = server();
     setup();
@@ -418,6 +436,73 @@ describe("one area, with no signal", () => {
     expect(seen.keys.size).toBe(1);
   });
 
+  it("does not take another visit at the same door for a refused scan", async () => {
+    // Started on another phone; this one learns of it only with the refusal.
+    const other = {
+      ...visit(null),
+      id: "22222222-2222-4333-8444-555555555555",
+    };
+    let visits: unknown[] = [];
+    const { spy } = server({
+      [START]: () => {
+        visits = [other];
+        return json(409, { detail: "x" });
+      },
+      [VISITS]: () => json(200, visits),
+    });
+    const { queue } = setup();
+    await screen.findByText("Go here next");
+    setOnline(false);
+    await scan();
+    await screen.findByText(RE_SAVED_SCAN);
+    setOnline(true);
+    await queue.flush();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await waitFor(() => expect(countCalls(spy, VISITS)).toBe(2));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Done here" })).toBeNull();
+  });
+
+  it("finishes the visit its own scan became, with no list to say so", async () => {
+    let failing = false;
+    const { spy } = server({
+      [SHIFTS]: () => (failing ? json(503, {}) : json(200, [shift])),
+    });
+    const { queue } = setup();
+    await screen.findByText("Go here next");
+    setOnline(false);
+    await scan();
+    await screen.findByText(RE_SAVED_SCAN);
+    failing = true;
+    setOnline(true);
+    await queue.flush();
+    await waitFor(() => expect(screen.queryByText(RE_SAVED_SCAN)).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Done here" }));
+    expect(await screen.findByText("Washroom 1 is done.")).toBeInTheDocument();
+    expect(countCalls(spy, START)).toBe(1);
+    expect(countCalls(spy, COMPLETE)).toBe(1);
+  });
+
+  it("knows a done that went out by itself, also when the list does not load", async () => {
+    let failing = false;
+    const { seen } = server({
+      [SHIFTS]: () => (failing ? json(503, {}) : json(200, [shift])),
+    });
+    const { queue } = setup();
+    await screen.findByText("Go here next");
+    await scan();
+    await screen.findByRole("heading", { name: "You are in Washroom 1" });
+    setOnline(false);
+    fireEvent.click(screen.getByRole("button", { name: "Done here" }));
+    await screen.findByText("Done, waiting to send");
+    failing = true;
+    setOnline(true);
+    await queue.flush();
+    expect(await screen.findByText("Done 6:20 am")).toBeInTheDocument();
+    await scan();
+    await waitFor(() => expect(seen.keys.size).toBe(2));
+  });
+
   it("says so in the area when the server refuses the waiting scan", async () => {
     server({ [START]: () => json(422, { detail: "x" }) });
     const { queue } = setup();
@@ -480,6 +565,18 @@ describe("a problem in the area", () => {
     );
     expect(screen.getByRole("radio", { name: "Spill or mess" })).toHaveFocus();
     expect(countCalls(spy, PROBLEMS)).toBe(0);
+  });
+
+  it("says a report was refused also to someone who went back", async () => {
+    const gate = Promise.withResolvers<Response>();
+    server({ [PROBLEMS]: () => gate.promise });
+    setup();
+    await openForm();
+    fireEvent.click(screen.getByRole("radio", { name: "Something broken" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: RE_BACK_TO_AREA }));
+    gate.resolve(json(403, { detail: "x" }));
+    expect(await screen.findByText(RE_NOT_SENT)).toBeInTheDocument();
   });
 
   it("keeps a report the server could not take, and files it once later", async () => {

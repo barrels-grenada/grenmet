@@ -47,7 +47,7 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   outbox's `send` in `ownedSender(session, send, refusal?)` and make every call through the
   `SessionCaller` it gives `send` (never the session itself): the owner is checked before the
   job, before each call and again after a token renewal. `callerFor(session, ownerId)` does the
-  same for a screen's own calls. The session needs `call` and `person()`. Used by Janitor.
+  same for a screen's own calls. `refusal()` must not read as a 401 to the app's session. The session needs `call` and `person()`. Used by Janitor.
 - `lib/work-outbox.ts`: a generic offline job queue (ADR-0079 offline amendment) for
   staff work other than punches: ordered, one run at a time, stops at the first job
   that cannot be decided, `retry` may carry a new payload (a job remembers a finished

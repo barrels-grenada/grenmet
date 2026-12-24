@@ -32,6 +32,12 @@ export function timeText(iso: string): string {
   return clockText(local.slice(11, 16));
 }
 
+/** "2026-12-07" as "7 December". */
+export function dateText(isoDate: string): string {
+  const [, month = 1, day = 1] = isoDate.split("-").map(Number);
+  return `${day} ${MONTHS[month - 1]}`;
+}
+
 /** A server time with its day: "today 9:46 am", "yesterday 1:10 pm", "7 December 6:00 am". */
 export function dayTimeText(iso: string, now: Date): string {
   const { today: date } = grenadaDates(new Date(Date.parse(iso)));
@@ -42,8 +48,7 @@ export function dayTimeText(iso: string, now: Date): string {
   if (date === yesterday) {
     return `yesterday ${timeText(iso)}`;
   }
-  const [, month = 1, day = 1] = date.split("-").map(Number);
-  return `${day} ${MONTHS[month - 1]} ${timeText(iso)}`;
+  return `${dateText(date)} ${timeText(iso)}`;
 }
 
 /** "By 11:00 am": when the area's next round should be done. Never says late. */

@@ -23,7 +23,7 @@ from src import email_layout, operational_metrics, recipients
 from src.auth import apps, placeholders
 from src.auth.models import User
 from src.email_config import email_settings
-from src.outbox import Outbox
+from src.outbox import Outbox, OutboxStatus
 from src.subscriptions.constants import NEWSLETTER_TEMPLATE
 from src.utils.datetime import utc_now
 from src.utils.retry_state import backoff_seconds, is_exhausted
@@ -95,7 +95,17 @@ def _log_failed(message: str, exc: BaseException, **ids: str) -> None:
 
 
 GAVE_UP_MESSAGE = "Email given up after its last attempt"
-SETTLED_MESSAGE = "Emails with no attempt left settled as given up"
+# The counts are in the text: the error tracker drops other fields.
+SETTLED_MESSAGE = "%s emails with no attempt left settled as given up (%s)"
+STRANDED_MESSAGE = "%s emails given up because their outbox message was dead"
+TOO_OLD_MESSAGE = "%s emails given up unsent because they were too old"
+TOO_OLD_ERROR = "Delivery failed: TooOldToSend"
+
+#: The older drain sends nothing queued longer ago. A mail it finds has lost its outbox
+#: message, so nobody expects it any more; its own retries end within minutes.
+OLDER_DRAIN_MAX_AGE = timedelta(days=1)
+#: Rows settled in one run; the next run takes the rest.
+_SETTLE_LIMIT = 1000
 
 
 def _log_gave_up(exc: BaseException, *, source: str, attempts: int, **ids: str) -> None:
@@ -129,6 +139,7 @@ async def _settle_used_up[MailT: (OutboundEmail, NotificationDelivery)](
         await session.scalars(
             select(table)
             .where(transitions.used_up(table, max_attempts=max_attempts))
+            .limit(_SETTLE_LIMIT)
             .with_for_update(skip_locked=True)
             .execution_options(populate_existing=True)
         )
@@ -139,10 +150,72 @@ async def _settle_used_up[MailT: (OutboundEmail, NotificationDelivery)](
         transitions.mark_failed(row, row.last_error or "Delivery failed", retry_at=None)
     # commit: settled rows stay settled whatever happens to the sends that follow
     await session.commit()
-    logger.error(
-        SETTLED_MESSAGE,
-        extra={"area": "email.gave_up", "source": source, "count": len(rows)},
+    logger.error(SETTLED_MESSAGE, len(rows), source, extra={"area": "email.gave_up"})
+
+
+def _deliver_message() -> ColumnElement[bool]:
+    """Joins an ``outbound_email`` row to its ``email.deliver`` outbox message."""
+    return and_(
+        Outbox.topic == service.EMAIL_DELIVER,
+        Outbox.dedupe_key == cast(OutboundEmail.id, String),
     )
+
+
+async def _settle_stranded(session: AsyncSession) -> None:
+    """Give up the waiting mails whose outbox message is dead.
+
+    ``outbox_handlers`` does this in the transaction that marks the message dead, but
+    the outbox keeps the message dead when that step fails. The mail would then wait
+    until the message is purged, and look like one the older drain has to send. It
+    takes over the message's attempts and error, because one of those tries may have
+    reached the person."""
+    found = (
+        await session.execute(
+            select(OutboundEmail, Outbox.attempts, Outbox.last_error)
+            .join(Outbox, _deliver_message())
+            .where(
+                transitions.waiting(OutboundEmail),
+                Outbox.status == OutboxStatus.DEAD.value,
+            )
+            .limit(_SETTLE_LIMIT)
+            .with_for_update(of=OutboundEmail, skip_locked=True)
+            .execution_options(populate_existing=True)
+        )
+    ).all()
+    if not found:
+        return
+    for row, attempts, error in found:
+        row.attempts = attempts
+        transitions.mark_failed(
+            row, f"Delivery failed: {error or 'Unknown'}", retry_at=None
+        )
+    # commit: settled rows stay settled whatever happens to the sends that follow
+    await session.commit()
+    logger.error(STRANDED_MESSAGE, len(found), extra={"area": "email.gave_up"})
+
+
+async def _settle_too_old(session: AsyncSession, *, now: datetime) -> None:
+    """Give up the mails without an outbox message that waited too long to be sent."""
+    rows = (
+        await session.scalars(
+            select(OutboundEmail)
+            .where(
+                transitions.waiting(OutboundEmail),
+                OutboundEmail.created_at < now - OLDER_DRAIN_MAX_AGE,
+                ~exists().where(_deliver_message()),
+            )
+            .limit(_SETTLE_LIMIT)
+            .with_for_update(skip_locked=True)
+            .execution_options(populate_existing=True)
+        )
+    ).all()
+    if not rows:
+        return
+    for row in rows:
+        transitions.mark_failed(row, TOO_OLD_ERROR, retry_at=None)
+    # commit: settled rows stay settled whatever happens to the sends that follow
+    await session.commit()
+    logger.error(TOO_OLD_MESSAGE, len(rows), extra={"area": "email.gave_up"})
 
 
 def _next_try(attempts: int, max_attempts: int) -> datetime | None:
@@ -639,6 +712,8 @@ async def process_outbound_emails(
     """Drain legacy public-flow emails (queued before the outbox move). Returns the count.
 
     Rows with an ``email.deliver`` outbox row are sent by ``outbox.drain`` instead.
+    First gives up the rows that must not be sent any more: no attempt left, a dead
+    outbox message, or older than ``OLDER_DRAIN_MAX_AGE``.
     Remove this job once no ``outbound_email`` row is pending without one."""
     limit = limit or notification_settings.NOTIFICATIONS_BATCH_SIZE
     max_attempts = max_attempts or notification_settings.NOTIFICATIONS_MAX_ATTEMPTS
@@ -646,17 +721,18 @@ async def process_outbound_emails(
     await _settle_used_up(
         session, OutboundEmail, source=LEGACY_OUTBOUND, max_attempts=max_attempts
     )
+    await _settle_stranded(session)
     now = utc_now()
+    await _settle_too_old(session, now=now)
     due = (
         select(OutboundEmail)
         .where(
             # Rows queued before the outbox move have no ``email.deliver`` row;
             # newer ones are retried by ``outbox.drain`` and left alone here.
-            ~exists().where(
-                Outbox.topic == service.EMAIL_DELIVER,
-                Outbox.dedupe_key == cast(OutboundEmail.id, String),
-            ),
+            ~exists().where(_deliver_message()),
             transitions.due(OutboundEmail, now=now, max_attempts=max_attempts),
+            # A batch too large to settle in one run is still never sent late.
+            OutboundEmail.created_at >= now - OLDER_DRAIN_MAX_AGE,
         )
         .order_by(OutboundEmail.created_at)
         .limit(1)

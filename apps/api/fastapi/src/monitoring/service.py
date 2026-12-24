@@ -192,7 +192,8 @@ async def email_backlog(session: AsyncSession, *, now: datetime) -> EmailOutboxB
 
     The dead count also holds the in-app notification emails given up after their last
     attempt: their own drain sends them, so they never have an outbox row. One the
-    provider refused is not a fault of ours and is not counted, as on the outbox."""
+    provider refused before that is not a fault of ours and is not counted, as on the
+    outbox; one refused at the very last attempt is."""
     stale_after = now - timedelta(minutes=worker_settings.OUTBOX_STALE_MINUTES)
     dead_since = now - timedelta(hours=worker_settings.OUTBOX_DEAD_WINDOW_HOURS)
     pending = await session.scalar(

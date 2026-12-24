@@ -12,8 +12,8 @@ states are stored in four words; ``failed`` is two states, told apart by the ret
 QUEUED and RETRYING wait (``WAITING``) and may go to any state but QUEUED. The other
 three are final: no step leaves them, so a mail that left is never sent again.
 
-``mark_sent``, ``mark_skipped`` and ``mark_failed`` are the only writers of a mail's
-status. Each checks the table and writes every field of the state together; a final
+``mark_sent``, ``mark_skipped`` and ``mark_failed`` are the only steps after a
+row is created (``service`` creates it as QUEUED or SKIPPED). Each checks the table and writes every field of the state together; a final
 ``outbound_email`` keeps no content, because links in it carry tokens.
 
 Call ``require_waiting`` BEFORE the provider is called. A step that is first refused

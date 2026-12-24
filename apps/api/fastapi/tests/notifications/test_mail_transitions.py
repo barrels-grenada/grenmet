@@ -220,7 +220,6 @@ async def test_a_mail_that_used_all_attempts_is_settled_and_not_sent(
         status="failed",
         attempts=limit - 1,
         next_retry_at=utc_now() + timedelta(hours=1),
-        created_at=old,
     )
     db_async.add_all([used_up, one_left])
     await db_async.commit()
@@ -236,10 +235,11 @@ async def test_a_mail_that_used_all_attempts_is_settled_and_not_sent(
         )
 
     # Counted once, in one line, whatever the number of runs. No address in it.
-    [settled] = [r for r in caplog.records if r.message == dispatch.SETTLED_MESSAGE]
+    [settled] = [r for r in caplog.records if r.msg == dispatch.SETTLED_MESSAGE]
     assert settled.levelno == logging.ERROR
-    assert settled.__dict__["count"] >= 1
-    assert settled.__dict__["source"] == dispatch.LEGACY_OUTBOUND
+    [count, source] = settled.args
+    assert count >= 1
+    assert source == dispatch.LEGACY_OUTBOUND
     assert used_up.to_email not in caplog.text
 
     await db_async.refresh(used_up)
@@ -407,3 +407,94 @@ async def test_a_crash_after_the_send_asks_again_with_the_same_key(
     assert transitions.state_of(saved) is MailState.SENT
     assert provider.calls == [f"outbound-email/{row_id}"] * 2
     assert provider.inbox == [address]
+
+
+# ── A mail whose queue message is gone ────────────────────────────────────────
+
+
+async def _queued_mail(db: AsyncSession) -> tuple[OutboundEmail, Outbox]:
+    row = service.enqueue_email(
+        session=db,
+        to_email=f"{uuid.uuid4().hex[:12]}@example.test",
+        subject="Hello",
+        transactional=True,
+        html="<p>Hello</p>",
+    )
+    await db.commit()
+    message = await db.scalar(
+        select(Outbox).where(
+            Outbox.topic == service.EMAIL_DELIVER, Outbox.dedupe_key == str(row.id)
+        )
+    )
+    assert message is not None
+    return row, message
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_a_mail_left_pending_by_a_dead_message_is_given_up_at_once(
+    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The step that settles the mail of a dead message failed. Without a second look
+    the mail stays pending, and goes out weeks later once the message is purged."""
+    stranded, message = await _queued_mail(db_async)
+    waiting, _live = await _queued_mail(db_async)
+    message.status = "dead"
+    message.attempts = 5
+    message.last_error = "TimeoutError"
+    await db_async.commit()
+    provider = _Provider()
+
+    for _run in range(2):
+        await dispatch.process_outbound_emails(
+            session=db_async, sender=provider, limit=500
+        )
+
+    await db_async.refresh(stranded)
+    await db_async.refresh(waiting)
+    assert transitions.state_of(stranded) is MailState.GAVE_UP
+    assert stranded.last_error == "Delivery failed: TimeoutError"
+    # The tries are the message's: one of them may have arrived (``sends.never_left``).
+    assert (stranded.attempts, stranded.html) == (5, None)
+    assert transitions.state_of(waiting) is MailState.QUEUED
+    [logged] = [r for r in caplog.records if r.msg == dispatch.STRANDED_MESSAGE]
+    assert logged.levelno == logging.ERROR
+    assert stranded.to_email not in caplog.text
+
+    # The message is purged after 30 days: still nothing to send.
+    await db_async.delete(message)
+    await db_async.commit()
+    await dispatch.process_outbound_emails(session=db_async, sender=provider, limit=500)
+    assert stranded.to_email not in provider.inbox
+    assert waiting.to_email not in provider.inbox
+
+
+@pytest.mark.usefixtures("email_on")
+@pytest.mark.parametrize("status", ["pending", "failed"])
+async def test_a_mail_without_a_message_is_only_sent_while_it_is_fresh(
+    db_async: AsyncSession, status: str
+) -> None:
+    now = utc_now()
+    retry = now - timedelta(minutes=1) if status == "failed" else None
+    limit = dispatch.OLDER_DRAIN_MAX_AGE
+    fresh = _mail(
+        status=status,
+        next_retry_at=retry,
+        created_at=now - limit + timedelta(minutes=5),
+    )
+    late = _mail(
+        status=status,
+        next_retry_at=retry,
+        created_at=now - limit - timedelta(minutes=5),
+    )
+    db_async.add_all([fresh, late])
+    await db_async.commit()
+    provider = _Provider()
+
+    await dispatch.process_outbound_emails(session=db_async, sender=provider, limit=500)
+
+    await db_async.refresh(fresh)
+    await db_async.refresh(late)
+    assert transitions.state_of(fresh) is MailState.SENT
+    assert transitions.state_of(late) is MailState.GAVE_UP
+    assert late.last_error == dispatch.TOO_OLD_ERROR
+    assert late.to_email not in provider.inbox

@@ -1,7 +1,7 @@
 """Operations log: actions, daily report and projects (#1873).
 
 Additive only: nullable columns on ``opslog.entry`` (who does an open item and by
-when), ``opslog.log.airport`` and ``incidents.incident.airport``, and five new
+when), ``opslog.log.airport`` and ``incidents.incident.airport``, and six new
 tables in ``opslog``. Nothing existing changes.
 
 Revision ID: opslogdailyreport20270114
@@ -179,6 +179,44 @@ def upgrade() -> None:
     )
 
     op.create_table(
+        "project_archived_period",
+        sa.Column("id", sa.String(100), primary_key=True),
+        sa.Column("project_id", sa.String(100), nullable=False),
+        sa.Column("organisation_id", sa.String(100), nullable=False),
+        sa.Column("archived_at", sa.DateTime(), nullable=False),
+        sa.Column("restored_at", sa.DateTime(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["project_id"],
+            [f"{SCHEMA}.project.id"],
+            name=op.f("project_archived_period_project_id_fkey"),
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["organisation_id"],
+            ["org.organisation.id"],
+            name=op.f("project_archived_period_organisation_id_fkey"),
+            ondelete="CASCADE",
+        ),
+        sa.CheckConstraint(
+            "restored_at >= archived_at",
+            name=op.f("project_archived_period_order_check"),
+        ),
+        schema=SCHEMA,
+    )
+    op.create_index(
+        op.f("opslog_project_archived_period_project_id_idx"),
+        "project_archived_period",
+        ["project_id"],
+        schema=SCHEMA,
+    )
+    op.create_index(
+        op.f("opslog_project_archived_period_organisation_id_idx"),
+        "project_archived_period",
+        ["organisation_id"],
+        schema=SCHEMA,
+    )
+
+    op.create_table(
         "project_note",
         sa.Column("id", sa.String(100), primary_key=True),
         sa.Column("project_id", sa.String(100), nullable=False),
@@ -228,6 +266,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     for table in (
         "project_note",
+        "project_archived_period",
         "project",
         "daily_report_version",
         "daily_report",

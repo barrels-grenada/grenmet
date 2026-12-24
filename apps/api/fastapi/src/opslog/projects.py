@@ -7,7 +7,7 @@ a week counts. Service functions flush; routers commit.
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -16,7 +16,7 @@ from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
 from .exceptions import OpsLogConflictError, OpsLogProjectNotFoundError
-from .models import OpsLogProject, OpsLogProjectNote
+from .models import OpsLogProject, OpsLogProjectArchivedPeriod, OpsLogProjectNote
 from .report_schemas import (
     OpsLogProjectCreate,
     OpsLogProjectNoteCreate,
@@ -56,10 +56,19 @@ async def latest_notes(
 async def active_projects(
     session: AsyncSession, *, organisation_id: str, at: datetime | None = None
 ) -> Sequence[OpsLogProject]:
-    """Those in the list now; with ``at`` also those archived after that moment."""
+    """Those in the list now; with ``at`` those that were in it just before then."""
     in_list: ColumnElement[bool] = OpsLogProject.archived_at.is_(None)
     if at is not None:
-        in_list = or_(in_list, OpsLogProject.archived_at >= at)
+        away = OpsLogProjectArchivedPeriod
+        in_list = and_(
+            OpsLogProject.created_at < at,
+            or_(in_list, OpsLogProject.archived_at >= at),
+            ~exists().where(
+                away.project_id == OpsLogProject.id,
+                away.archived_at < at,
+                away.restored_at >= at,
+            ),
+        )
     return (
         await session.scalars(
             select(OpsLogProject)
@@ -96,14 +105,20 @@ async def list_projects(
 
 
 async def _get(
-    session: AsyncSession, *, organisation_id: str, project_id: str
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    project_id: str,
+    for_update: bool = False,
 ) -> OpsLogProject:
-    project = await session.scalar(
-        select(OpsLogProject).where(
-            OpsLogProject.id == project_id,
-            OpsLogProject.organisation_id == organisation_id,
-        )
+    query = select(OpsLogProject).where(
+        OpsLogProject.id == project_id,
+        OpsLogProject.organisation_id == organisation_id,
     )
+    if for_update:
+        # Two people restoring it at once must not record the period twice.
+        query = query.with_for_update()
+    project = await session.scalar(query)
     if project is None:
         raise OpsLogProjectNotFoundError()
     return project
@@ -171,7 +186,7 @@ async def update_project(
     payload: OpsLogProjectUpdate,
 ) -> OpsLogProjectPublic:
     project = await _get(
-        session, organisation_id=organisation_id, project_id=project_id
+        session, organisation_id=organisation_id, project_id=project_id, for_update=True
     )
     if payload.name is not None:
         project.name = payload.name
@@ -179,6 +194,14 @@ async def update_project(
         project.archived_at = utc_now()
     elif payload.archived is False and project.archived_at is not None:
         await _require_room(session, organisation_id)
+        session.add(
+            OpsLogProjectArchivedPeriod(
+                project_id=project.id,
+                organisation_id=organisation_id,
+                archived_at=project.archived_at,
+                restored_at=utc_now(),
+            )
+        )
         project.archived_at = None
     await session.flush()
     [public] = await _public(session, [project])

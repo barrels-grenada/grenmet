@@ -11,7 +11,8 @@ later: what was open then, what was late then. (Who does an action and by when a
 as they are now; earlier values are only in the history.)
 
 Two rules of honesty. A part with nothing in it reads "not reported", because an
-empty log does not prove a quiet day. And the sender vouches for what is sent, so a
+empty log does not prove a quiet day, and a part says what it could not place because
+no airport is stated (``report_scope.not_placed``). And the sender vouches for what is sent, so a
 part the sender may not read is left out and says so; a part with another module's
 free text is also hidden from a reader who lacks that module's read key, and so is
 an automatic log entry with that module's words (``report_scope.py``). A new version
@@ -24,7 +25,7 @@ Service functions flush; routers commit.
 
 import hashlib
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import date, datetime, time, timedelta
 from typing import NamedTuple
 
@@ -33,7 +34,7 @@ from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import defer
+from sqlalchemy.orm import aliased, defer
 
 from src import aerodrome_reports
 from src.auth.models import User
@@ -73,6 +74,7 @@ from .report_schemas import (
     OpsLogReportVersionSummary,
     ReportPartState,
 )
+from .schemas import OpsLogVersion, version_stamp
 
 OWN_FIELDS = ("staffing", "equipment", "works", "remark")
 #: Older days have no records here, and arithmetic on them can fail.
@@ -119,10 +121,19 @@ class StoredPart(BaseModel):
     read_key: str | None = None
 
 
+class StoredEntry(BaseModel):
+    id: str
+    edited_at: OpsLogVersion | None = None
+
+
 class StoredContent(BaseModel):
     """``daily_report_version.content``."""
 
     parts: list[StoredPart]
+    #: Every entry of the day that was looked at, also those over the cap or left out
+    #: for want of a key. What is not here came later: a time cannot tell, because an
+    #: entry can be written before the report is sent and saved after it.
+    entries: list[StoredEntry]
     own: OpsLogReportOwn
     covers_until: UtcDateTime
     whole_day: bool
@@ -164,7 +175,8 @@ def _clock(moment: datetime, day: date) -> str:
 def _day_entries(at: Day) -> tuple[sa.ColumnElement[bool], ...]:
     return (
         OpsLogEntry.occurred_at >= at.start,
-        OpsLogEntry.occurred_at < at.stop,
+        # Not one dated later than the report goes, such as this evening's.
+        OpsLogEntry.occurred_at < at.moment,
     )
 
 
@@ -183,41 +195,55 @@ async def _scope(
     )
 
 
-async def _log_part(session: AsyncSession, at: Day, held: frozenset[str]) -> StoredPart:
+async def _log_part(
+    session: AsyncSession, at: Day, held: frozenset[str]
+) -> tuple[StoredPart, list[StoredEntry]]:
     scope = await _scope(session, at, held, _day_entries(at))
+    # The whole path: "Lights" can stand under Airside and under Landside. There are
+    # at most MAX_CATEGORY_DEPTH levels.
+    parent, top = aliased(OpsLogCategory), aliased(OpsLogCategory)
+    category_path = func.nullif(
+        func.concat_ws(" / ", top.name, parent.name, OpsLogCategory.name), ""
+    )
     rows = (
         (
             await session.execute(
-                select(
-                    OpsLogEntry, OpsLog.name, OpsLogCategory.name, func.count().over()
-                )
+                select(OpsLogEntry, OpsLog.name, category_path)
                 .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
                 .outerjoin(OpsLogCategory, OpsLogCategory.id == OpsLogEntry.category_id)
+                .outerjoin(parent, parent.id == OpsLogCategory.parent_id)
+                .outerjoin(top, top.id == parent.parent_id)
                 .where(scope.condition, *_day_entries(at))
                 .order_by(
                     OpsLog.name,
-                    OpsLogCategory.name.asc().nulls_last(),
+                    category_path.asc().nulls_last(),
                     OpsLogEntry.occurred_at,
                     OpsLogEntry.id,
                 )
-                .limit(MAX_ENTRIES)
             )
         )
         .tuples()
         .all()
     )
-    several = len({log for _, log, _, _ in rows}) > 1
-    return StoredPart(
+    unplaced = await report_scope.unplaced_entries(
+        session,
+        organisation_id=at.organisation_id,
+        airport=at.airport,
+        where=_day_entries(at),
+    )
+    several = len({log for _, log, _ in rows[:MAX_ENTRIES]}) > 1
+    part = StoredPart(
         key="log",
         title="Operations log",
-        note=None if rows else "Nothing was written in the log for this day.",
+        note=_empty(rows, unplaced, "Nothing was written in the log for this day."),
         gaps=[
             *scope.gaps,
+            *report_scope.not_placed("entry", "entries", unplaced),
             *await report_scope.logs_without_airport(
                 session, organisation_id=at.organisation_id, airport=at.airport
             ),
         ],
-        total=rows[0][3] if rows else 0,
+        total=len(rows),
         lines=[
             StoredLine(
                 text=entry.text,
@@ -230,24 +256,47 @@ async def _log_part(session: AsyncSession, at: Day, held: frozenset[str]) -> Sto
                 id=entry.id,
                 read_key=scope.read_keys.get(entry.id),
             )
-            for entry, log, category, _ in rows
+            for entry, log, category in rows[:MAX_ENTRIES]
         ],
     )
+    return part, [
+        *(StoredEntry(id=entry.id, edited_at=entry.edited_at) for entry, _, _ in rows),
+        *(StoredEntry(id=entry_id) for entry_id in scope.withheld),
+    ]
+
+
+def _empty(
+    lines: Sequence[object], unplaced: Collection[object], nothing: str
+) -> str | None:
+    """The note of a part without lines. ``nothing`` may be said only when there is
+    nothing that names no airport."""
+    if lines:
+        return None
+    return report_scope.UNPLACED if unplaced else nothing
 
 
 async def _handover_part(session: AsyncSession, at: Day) -> StoredPart:
+    of_the_day = (
+        OpsLogHandover.organisation_id == at.organisation_id,
+        OpsLogHandover.withdrawn_at.is_(None),
+        OpsLogHandover.period_from < at.stop,
+        OpsLogHandover.period_to > at.start,
+    )
+    unplaced: dict[str, int] = {}
+    if at.airport is not None:
+        found = await session.execute(
+            select(OpsLog.name, func.count())
+            .join(OpsLogHandover, OpsLogHandover.log_id == OpsLog.id)
+            .where(*of_the_day, OpsLog.airport.is_(None))
+            .group_by(OpsLog.name)
+        )
+        unplaced = dict(found.tuples().all())
     rows = (
         await session.execute(
             select(OpsLogHandover, func.count().over())
             .options(defer(OpsLogHandover.items))
             .join(OpsLog, OpsLog.id == OpsLogHandover.log_id)
-            .where(
-                OpsLogHandover.organisation_id == at.organisation_id,
-                OpsLogHandover.withdrawn_at.is_(None),
-                OpsLogHandover.period_from < at.stop,
-                OpsLogHandover.period_to > at.start,
-                report_scope.same_airport(at.airport),
-            )
+            .where(*of_the_day, report_scope.same_airport(at.airport))
             .order_by(OpsLogHandover.period_from, OpsLogHandover.id)
             .limit(MAX_HANDOVERS)
         )
@@ -274,7 +323,8 @@ async def _handover_part(session: AsyncSession, at: Day) -> StoredPart:
     return StoredPart(
         key="handovers",
         title="Shift handovers",
-        note=None if lines else "No shift was handed over on this day.",
+        note=_empty(lines, unplaced, "No shift was handed over on this day."),
+        gaps=report_scope.not_placed("handover", "handovers", unplaced),
         total=rows[0][1] if rows else 0,
         lines=lines,
     )
@@ -337,6 +387,21 @@ async def _action_parts(
         held,
         (OpsLogEntry.id.in_(select(states.entry_id).where(of_the_day)),),
     )
+    unplaced = {
+        closed: await report_scope.unplaced_entries(
+            session,
+            organisation_id=at.organisation_id,
+            airport=at.airport,
+            where=(
+                OpsLogEntry.id.in_(
+                    select(states.entry_id).where(
+                        of_the_day, is_closed if closed else sa.not_(is_closed)
+                    )
+                ),
+            ),
+        )
+        for closed in (False, True)
+    }
     ranked = (
         select(
             states.entry_id.label("entry_id"),
@@ -389,15 +454,23 @@ async def _action_parts(
         StoredPart(
             key="actions",
             title="Actions still to do",
-            note=None if lines[False] else "No action was open at the end.",
-            gaps=scope.gaps,
+            note=_empty(
+                lines[False], unplaced[False], "No action was open at the end."
+            ),
+            gaps=[
+                *scope.gaps,
+                *report_scope.not_placed("action", "actions", unplaced[False]),
+            ],
             total=totals[False],
             lines=lines[False],
         ),
         StoredPart(
             key="actions_closed",
             title="Actions done or dropped this day",
-            note=None if lines[True] else "No action was closed on this day.",
+            note=_empty(
+                lines[True], unplaced[True], "No action was closed on this day."
+            ),
+            gaps=report_scope.not_placed("action", "actions", unplaced[True]),
             total=totals[True],
             lines=lines[True],
         ),
@@ -421,20 +494,27 @@ async def _weather_part(at: Day, now: datetime) -> StoredPart:
             part.lines.append(StoredLine(text=report.text, at=report.observed_at))
     part.total = len(part.lines)
     if not part.lines:
-        part.note = f"No weather report of {at.airport} was found for this day."
+        # The lookup does not tell "there was none" from "it could not be read".
+        part.note = (
+            f"No weather report of {at.airport} could be found or read for this day."
+        )
     elif missing:
         part.total += 1
-        part.lines.append(StoredLine(text=f"Not reported at {', '.join(missing)}"))
+        part.lines.append(
+            StoredLine(text=f"No report found or read for {', '.join(missing)}")
+        )
     return part
 
 
 async def _project_part(session: AsyncSession, at: Day) -> StoredPart:
-    rows = [
-        project
-        for project in await projects.active_projects(
-            session, organisation_id=at.organisation_id, at=at.moment
-        )
-        if project.airport == at.airport
+    listed = await projects.active_projects(
+        session, organisation_id=at.organisation_id, at=at.moment
+    )
+    rows = [project for project in listed if project.airport == at.airport]
+    unplaced = [
+        project.name
+        for project in listed
+        if at.airport is not None and project.airport is None
     ]
     notes = await projects.latest_notes(session, [r.id for r in rows], until=at.day)
     oldest = projects.monday_of(at.day) - NOTE_LASTS
@@ -456,7 +536,10 @@ async def _project_part(session: AsyncSession, at: Day) -> StoredPart:
     return StoredPart(
         key="projects",
         title="Projects",
-        note=None if lines else "No project is in the list.",
+        note=_empty(lines, unplaced, "No project is in the list."),
+        gaps=[f"Not shown, because they name no airport: {', '.join(unplaced)}."]
+        if unplaced
+        else [],
         total=len(lines),
         lines=lines,
     )
@@ -505,9 +588,11 @@ async def _gather(
     now = utc_now()
     at = _day_of(report, now)
     held = await grants.effective_keys(session, membership=membership)
+    log, entries = await _log_part(session, at, held)
     return StoredContent(
+        entries=entries,
         parts=[
-            await _log_part(session, at, held),
+            log,
             *await _module_parts(session, at, held),
             await _weather_part(at, now),
             await _handover_part(session, at),
@@ -696,6 +781,25 @@ async def _airports(session: AsyncSession, organisation_id: str) -> list[str | N
     return sorted(found, key=lambda airport: (airport is None, airport or ""))
 
 
+async def _past_airports(
+    session: AsyncSession, organisation_id: str, current: Collection[str | None]
+) -> list[str | None]:
+    """The airports only archived logs and projects name. Their earlier days can still
+    be reported, but no new day waits for a report of them."""
+    logs = await session.scalars(
+        select(OpsLog.airport)
+        .where(OpsLog.organisation_id == organisation_id)
+        .distinct()
+    )
+    named = await session.scalars(
+        select(OpsLogProject.airport)
+        .where(OpsLogProject.organisation_id == organisation_id)
+        .distinct()
+    )
+    past = {*logs, *named}.difference(current)
+    return sorted(past, key=lambda airport: (airport is None, airport or ""))
+
+
 async def list_reports(
     session: AsyncSession,
     *,
@@ -721,9 +825,11 @@ async def list_reports(
     ).all()
     page = rows[:limit]
     versions = await _versions(session, [r.id for r in page])
+    airports = await _airports(session, organisation_id)
     return OpsLogReportList(
         data=[_summary(r, versions.get(r.id, [])) for r in page],
-        airports=await _airports(session, organisation_id),
+        airports=airports,
+        past_airports=await _past_airports(session, organisation_id, airports),
         today=local_today(),
         skip=skip,
         limit=limit,
@@ -731,41 +837,34 @@ async def list_reports(
     )
 
 
+def _edit_stamp(edited_at: datetime | None) -> str | None:
+    return None if edited_at is None else version_stamp(edited_at)
+
+
 async def _entries_since(
     session: AsyncSession,
     at: Day,
-    since: datetime,
     membership: Membership,
     sent: StoredContent,
 ) -> int:
-    """How many entries of the day, of those this reader may see, came or changed
-    later, and how many in the report were moved to another day since."""
+    """How many entries of the day, of those this reader may see, the version does not
+    hold as they are now, and how many in it were moved to another day since."""
     held = await grants.effective_keys(session, membership=membership)
-    reported = [
-        line.id
-        for part in sent.parts
-        if part.key == "log"
-        for line in part.lines
-        if line.id is not None
-    ]
+    seen = {entry.id: _edit_stamp(entry.edited_at) for entry in sent.entries}
     of_the_day = sa.and_(*_day_entries(at))
-    where = (
-        sa.or_(
-            sa.and_(
-                of_the_day,
-                sa.or_(OpsLogEntry.created_at > since, OpsLogEntry.edited_at > since),
-            ),
-            sa.and_(sa.not_(of_the_day), OpsLogEntry.id.in_(reported)),
-        ),
-    )
+    where = (sa.or_(of_the_day, OpsLogEntry.id.in_(seen)),)
     scope = await _scope(session, at, held, where)
-    found = await session.scalar(
-        select(func.count())
-        .select_from(OpsLogEntry)
+    rows = await session.execute(
+        select(OpsLogEntry.id, OpsLogEntry.edited_at, of_the_day)
         .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
         .where(scope.condition, *where)
     )
-    return found or 0
+    return sum(
+        not on_the_day
+        or entry_id not in seen
+        or seen[entry_id] != _edit_stamp(edited_at)
+        for entry_id, edited_at, on_the_day in rows.tuples()
+    )
 
 
 async def get_report(
@@ -808,7 +907,7 @@ async def get_report(
         content=await _content(session, stored, membership),
         versions=versions,
         entries_since=await _entries_since(
-            session, _day_of(report, utc_now()), row.submitted_at, membership, stored
+            session, _day_of(report, utc_now()), membership, stored
         ),
     )
 
@@ -853,11 +952,17 @@ async def _would_lose(
         for role, keys in role_bundles.ROLE_BUNDLES.items()
         if keys.issuperset(missing)
     )
-    other = f", or who also has one of these roles: {', '.join(roles)}" if roles else ""
+    named = f"one of these roles: {', '.join(roles)}" if roles else ""
+    if grants.GRANT_ONLY.isdisjoint(missing):
+        who = "is an owner or administrator"
+        if named:
+            who += f", or who also has {named}"
+    else:
+        # Owners and administrators do not hold these keys without a grant either.
+        who = f"also has {named}" if named else "was given the right to read these too"
     return (
         f"Version {number} holds what your role does not include: {', '.join(titles)}. "
-        "A version from you would lose it. Ask somebody who sends the report and is "
-        f"an owner or administrator{other}."
+        f"A version from you would lose it. Ask somebody who sends the report and {who}."
     )
 
 
@@ -948,7 +1053,10 @@ async def create_report(
         raise AppValidationError("The day has not begun yet")
     if day < EARLIEST_DAY:
         raise AppValidationError(f"The earliest day is {EARLIEST_DAY:%d %B %Y}")
-    if airport not in await _airports(session, organisation_id):
+    current = await _airports(session, organisation_id)
+    if airport not in current and airport not in await _past_airports(
+        session, organisation_id, current
+    ):
         raise AppValidationError("No log, project or record is set to this airport")
     same_day = select(OpsLogDailyReport).where(
         OpsLogDailyReport.organisation_id == organisation_id,
@@ -1032,7 +1140,6 @@ async def submit_report(
         lost = await _would_lose(session, membership, *last)
         if lost is not None:
             raise OpsLogForbiddenError(lost)
-    # Taken before the gathering, so an entry written meanwhile counts as "since".
     now = utc_now()
     content = await _gather(session, report, membership)
     # Asked after the gathering, so a log changed meanwhile is seen.

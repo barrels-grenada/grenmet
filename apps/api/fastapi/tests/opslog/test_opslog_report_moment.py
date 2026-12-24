@@ -24,6 +24,7 @@ from src.opslog.models import (
     OpsLogFollowUpPeriod,
     OpsLogHandover,
     OpsLogProject,
+    OpsLogProjectArchivedPeriod,
 )
 from src.opslog.report_schemas import OpsLogReportPublic
 from src.organisations import day_sections
@@ -590,7 +591,7 @@ async def test_a_restored_project_needs_a_free_place(
     await db_async.execute(
         update(OpsLogProject)
         .where(OpsLogProject.id == first.json()["id"])
-        .values(archived_at=STOP + HOUR)
+        .values(created_at=START - HOUR, archived_at=STOP + HOUR)
     )
     await db_async.commit()
     await _log(async_client, world)
@@ -717,3 +718,346 @@ async def test_nothing_goes_out_that_the_sender_did_not_see(
     assert _texts(fresh, "log") == ["Meanwhile"]
     sent = await _send(async_client, world, fresh, seen_key=fresh["seen_key"])
     assert sent.status_code == 200, sent.text
+
+
+async def test_what_names_no_airport_is_said_instead_of_nothing(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    owner = world.h(world.owner)
+    await _log(async_client, world, airport="TGPY")
+    log_id = (await _log(async_client, world, name="Old log"))["id"]
+    await _entry(
+        async_client, world, log_id, world.writer, text="Inspected", occurred_at=NOON
+    )
+    await _entry(
+        async_client,
+        world,
+        log_id,
+        world.owner,
+        text="Private matter",
+        occurred_at=NOON,
+        private=True,
+    )
+    for text, values in {
+        "Still open": {},
+        "Done that day": {"follow_up_closed_at": START + HOUR},
+    }.items():
+        made = await _action(async_client, world, log_id, text)
+        await _set(
+            db_async,
+            made["id"],
+            occurred_at=START - HOUR,
+            follow_up_at=START - HOUR,
+            **values,
+        )
+    shift = await async_client.post(
+        f"{API}/logs/{log_id}/handovers",
+        headers=owner,
+        json={
+            "period_from": "2026-11-24T10:00:00Z",
+            "period_to": "2026-11-24T18:00:00Z",
+        },
+    )
+    assert shift.status_code == 201, shift.text
+    project = await async_client.post(
+        f"{API}/projects", headers=owner, json={"name": "Roof repair"}
+    )
+    await db_async.execute(
+        update(OpsLogProject)
+        .where(OpsLogProject.id == project.json()["id"])
+        .values(created_at=START - HOUR)
+    )
+    await db_async.commit()
+
+    draft = await _start(async_client, world, airport="TGPY")
+    for key, gap in {
+        "log": "1 entry in Old log",
+        "handovers": "1 handover in Old log",
+        "actions": "1 action in Old log",
+        "actions_closed": "1 action in Old log",
+        "projects": "Roof repair",
+    }.items():
+        part = _part(draft, key)
+        assert part["state"] == "not_reported"
+        assert part["note"] == "Something is recorded, but not for which airport.", key
+        assert gap in part["gaps"][0]
+    sent = await _send(async_client, world, draft)
+    page = daily_report_pdf.render_report_html(
+        OpsLogReportPublic.model_validate(sent.json()), "Example Airport"
+    )
+    assert "1 handover in Old log" in page
+    assert "No shift was handed over" not in page
+    # In its own report everything has its place, and an empty day still reads so.
+    own = await _start(async_client, world)
+    assert _texts(own, "actions") == ["Still open"]
+    assert all(not part["gaps"] for part in own["content"]["parts"])
+    quiet = await _start(async_client, world, airport="TGPY", day="2026-11-20")
+    assert _part(quiet, "handovers")["note"] == "No shift was handed over on this day."
+
+
+async def test_an_early_report_leaves_out_what_is_dated_later(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    for text, at in (("Before", START + HOUR), ("This evening", STOP - HOUR)):
+        await _entry(
+            async_client,
+            world,
+            log_id,
+            world.writer,
+            text=text,
+            occurred_at=at.replace(tzinfo=UTC).isoformat(),
+        )
+    monkeypatch.setattr(daily_report, "utc_now", lambda: START + 12 * HOUR)
+    draft = await _start(async_client, world)
+    assert _texts(draft, "log") == ["Before"]
+    sent = await _send(async_client, world, draft)
+    assert sent.json()["content"]["whole_day"] is False
+    # Once its time has come, the page says that a new version takes it in.
+    monkeypatch.setattr(daily_report, "utc_now", lambda: STOP + HOUR)
+    read = await async_client.get(
+        f"{REPORTS}/{draft['id']}", headers=world.h(world.owner)
+    )
+    assert read.json()["entries_since"] == 1
+
+
+async def test_an_entry_saved_while_the_report_is_sent_counts_as_later(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Written before the send and committed after it: its time says nothing."""
+    monkeypatch.setattr(daily_report, "MAX_ENTRIES", 1)
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    for text in ("First", "Over the cap"):
+        await _entry(
+            async_client, world, log_id, world.writer, text=text, occurred_at=NOON
+        )
+    draft = await _start(async_client, world)
+    sent = await _send(async_client, world, draft)
+    assert _part(sent.json(), "log")["total"] == 2
+    assert sent.json()["entries_since"] == 0
+    made = await _entry(
+        async_client, world, log_id, world.writer, text="Late", occurred_at=NOON
+    )
+    await _set(db_async, made.json()["id"], created_at=START + HOUR)
+    read = await async_client.get(
+        f"{REPORTS}/{draft['id']}", headers=world.h(world.owner)
+    )
+    assert read.json()["entries_since"] == 1
+
+    # An edit the version holds is not later; one within the same second is.
+    edited = STOP + HOUR + timedelta(microseconds=5)
+    await _set(db_async, made.json()["id"], edited_at=edited)
+    fresh = await _draft(async_client, world, draft["id"])
+    again = await _send(async_client, world, fresh, reason="Late entry")
+    assert again.json()["entries_since"] == 0
+    await _set(
+        db_async, made.json()["id"], edited_at=edited + timedelta(microseconds=1)
+    )
+    read = await async_client.get(
+        f"{REPORTS}/{draft['id']}", headers=world.h(world.owner)
+    )
+    assert read.json()["entries_since"] == 1
+
+
+async def test_a_log_keeps_the_airport_it_was_reported_for(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    owner = world.h(world.owner)
+    log = await _log(async_client, world, airport="TGPY")
+    await _entry(
+        async_client, world, log["id"], world.writer, text="Closed", occurred_at=NOON
+    )
+    url = f"{API}/logs/{log['id']}"
+    # A report of a day before the log began holds nothing of it.
+    earlier = await _start(async_client, world, airport="TGPY", day="2026-11-23")
+    assert (await _send(async_client, world, earlier)).status_code == 200
+    for airport in ("TGPZ", "TGPY"):
+        changed = await async_client.patch(
+            url, headers=owner, json={"airport": airport}
+        )
+        assert changed.status_code == 200, changed.text
+    draft = await _start(async_client, world, airport="TGPY")
+    assert (await _send(async_client, world, draft)).status_code == 200
+    for airport in ("TGPZ", None):
+        refused = await async_client.patch(
+            url, headers=owner, json={"airport": airport}
+        )
+        assert refused.status_code == 409
+        assert "Archive it and start a new log" in refused.json()["detail"]
+    # A form that sends the same airport with another change is not refused.
+    renamed = await async_client.patch(
+        url, headers=owner, json={"airport": "TGPY", "name": "Tower log"}
+    )
+    assert (renamed.status_code, renamed.json()["airport"]) == (200, "TGPY")
+
+
+async def test_the_days_of_an_archived_log_can_still_be_reported(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    owner = world.h(world.owner)
+    old = await _log(async_client, world, airport="TGPZ", name="Old log")
+    await _entry(
+        async_client, world, old["id"], world.writer, text="Closed", occurred_at=NOON
+    )
+    await _log(async_client, world, airport="TGPY")
+    gone = await async_client.patch(
+        f"{API}/logs/{old['id']}", headers=owner, json={"archived": True}
+    )
+    assert gone.status_code == 200, gone.text
+    listed = (await async_client.get(REPORTS, headers=owner)).json()
+    assert (listed["airports"], listed["past_airports"]) == (["TGPY"], ["TGPZ"])
+    assert _texts(await _start(async_client, world, airport="TGPZ"), "log") == [
+        "Closed"
+    ]
+
+
+async def test_a_day_lists_the_projects_of_its_own_time(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    owner = world.h(world.owner)
+    await _log(async_client, world)
+    ids = {}
+    for name in ("Runway lights", "Began later"):
+        made = await async_client.post(
+            f"{API}/projects", headers=owner, json={"name": name}
+        )
+        ids[name] = made.json()["id"]
+    url = f"{API}/projects/{ids['Runway lights']}"
+    for archived in (True, False):
+        changed = await async_client.patch(
+            url, headers=owner, json={"archived": archived}
+        )
+        assert changed.status_code == 200, changed.text
+    # In the list from the 20th, archived on the 23rd and back on the 25th.
+    await db_async.execute(
+        update(OpsLogProject)
+        .where(OpsLogProject.id == ids["Runway lights"])
+        .values(created_at=START - timedelta(days=4))
+    )
+    await db_async.execute(
+        update(OpsLogProjectArchivedPeriod).values(
+            archived_at=START - HOUR, restored_at=STOP + HOUR
+        )
+    )
+    await db_async.commit()
+    for day, names in {
+        "2026-11-19": [],
+        "2026-11-22": ["Runway lights"],
+        "2026-11-24": [],
+        "2026-11-25": ["Runway lights"],
+    }.items():
+        assert _texts(await _start(async_client, world, day=day), "projects") == names
+    today = await async_client.get(REPORTS, headers=owner)
+    live = await _start(async_client, world, day=today.json()["today"])
+    assert _texts(live, "projects") == ["Began later", "Runway lights"]
+
+
+async def test_an_entry_about_an_access_pass_needs_its_own_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The key is grant-only: the owner of the organisation does not hold it."""
+    world = await _world(db_async, apps=("opslog", "passes"))
+    log_id = (await _log(async_client, world))["id"]
+    db_async.add(
+        OpsLogEntry(
+            log_id=log_id,
+            organisation_id=world.org_id,
+            occurred_at=START + HOUR,
+            text="Access pass P-0007 was reported lost",
+            source=OpsLogEntrySource.AUTOMATIC.value,
+            source_kind="passes.access_pass",
+            source_id="pass_1",
+        )
+    )
+    await db_async.commit()
+    for role in ("opslog-report-writer", "passes-security-desk"):
+        await _grant(db_async, world.org_id, world.writer, role)
+    await _grant(db_async, world.org_id, world.plain, "opslog-report-reader")
+
+    seen_by_owner = await _start(async_client, world)
+    assert "P-0007" not in str(seen_by_owner)
+    assert "about access passes left out" in str(_part(seen_by_owner, "log")["gaps"])
+
+    draft = await _draft(async_client, world, seen_by_owner["id"], world.writer)
+    assert _texts(draft, "log") == ["Access pass P-0007 was reported lost"]
+    sent = await async_client.post(
+        f"{REPORTS}/{draft['id']}/submit",
+        headers=world.h(world.writer),
+        json={"revision": draft["revision"], "seen_key": draft["seen_key"]},
+    )
+    assert sent.status_code == 200, sent.text
+    assert "P-0007" in sent.text
+
+    url = f"{REPORTS}/{draft['id']}"
+    for user in (world.plain, world.owner):
+        for path in (url, f"{url}?version=1"):
+            read = await async_client.get(path, headers=world.h(user))
+            assert read.status_code == 200, read.text
+            assert "P-0007" not in read.text
+            assert _part(read.json(), "log")["state"] == "hidden"
+        page = daily_report_pdf.render_report_html(
+            OpsLogReportPublic.model_validate(read.json()), "Example Airport"
+        )
+        assert "P-0007" not in page
+        assert "Your role does not include this part." in page
+    read = await async_client.get(url, headers=world.h(world.writer))
+    assert "P-0007" in read.text
+
+    # The way out names who can send it, and an owner cannot.
+    fresh = await _draft(async_client, world, draft["id"])
+    assert "Access passes" in fresh["cannot_send"]
+    assert "Security desk" in fresh["cannot_send"]
+    assert "owner or administrator" not in fresh["cannot_send"]
+
+
+async def test_categories_of_one_name_stay_apart(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+
+    async def category(name: str, parent_id: str | None = None) -> str:
+        made = await async_client.post(
+            f"{API}/logs/{log_id}/categories",
+            headers=world.h(world.owner),
+            json={"name": name, "parent_id": parent_id},
+        )
+        assert made.status_code == 201, made.text
+        return str(made.json()["id"])
+
+    airside, landside = await category("Airside"), await category("Landside")
+    lights = await category("Lights", airside)
+    for text, category_id in {
+        "Edge light out": await category("Edge", lights),
+        "Lights checked": lights,
+        "Car park dark": await category("Lights", landside),
+        "Gate shut": landside,
+        "No place": None,
+    }.items():
+        await _entry(
+            async_client,
+            world,
+            log_id,
+            world.writer,
+            text=text,
+            occurred_at=NOON,
+            category_id=category_id,
+        )
+    draft = await _start(async_client, world)
+    assert [(ln["group"], ln["text"]) for ln in _part(draft, "log")["lines"]] == [
+        ("Airside / Lights", "Lights checked"),
+        ("Airside / Lights / Edge", "Edge light out"),
+        ("Landside", "Gate shut"),
+        ("Landside / Lights", "Car park dark"),
+        ("No category", "No place"),
+    ]

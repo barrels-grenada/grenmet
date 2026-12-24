@@ -440,6 +440,30 @@ class OpsLogProject(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
 
+class OpsLogProjectArchivedPeriod(Base):
+    """A time a project was archived before it was put back in the list. The project
+    holds the latest archiving only; the report of a day gone by needs the earlier
+    ones. Rows are only ever inserted, and name nobody."""
+
+    __tablename__ = "project_archived_period"
+    __table_args__ = (
+        sa.CheckConstraint("restored_at >= archived_at", name="order"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=lambda: f"ola_{secrets.token_hex(8)}"
+    )
+    project_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.project.id", ondelete="CASCADE"), index=True
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="CASCADE"), index=True
+    )
+    archived_at: Mapped[datetime]
+    restored_at: Mapped[datetime]
+
+
 class OpsLogProjectNote(Base):
     """How a project stood in one week. Rows are only ever inserted; the newest
     note of a week counts."""

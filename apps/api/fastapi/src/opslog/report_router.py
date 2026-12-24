@@ -333,7 +333,7 @@ async def list_projects(*, session: SessionDep, org: ReportReader) -> Any:
     response_model=OpsLogProjectPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add a project to the report",
-    description="It appears in every daily report from now on until it is archived.",
+    description="It appears in the daily reports of its airport from now on until it is archived.",
     operation_id="opslogCreateProject",
     responses=WRITE_ERRORS,
 )

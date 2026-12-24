@@ -4210,6 +4210,9 @@ Same organisation header and `opslog` entitlement; one key for each step. Bundle
   `PATCH`, `drop` and `PUT /entries/{entry_id}/follow-up` take an optional
   `expected_updated_at`: the `updated_at` you read. When the action was changed since
   they answer 409 with the current `updated_at`; a form always sends it.
+- `PATCH /logs/{log_id}`: a log without an `airport` can be given one. Once a daily
+  report of its airport was sent for a day since the log's first entry, changing or
+  clearing it is 409: archive the log and start a new one.
 - A new action, project or project note takes an optional `Idempotency-Key` header
   (ADR-0026): a repeat by the same person within 24 hours makes nothing new and answers
   the record as it is now, with `Idempotency-Replayed: true`.
@@ -4227,6 +4230,8 @@ Same organisation header and `opslog` entitlement; one key for each step. Bundle
   record it is about. `gaps` says in words what a part leaves out. The draft's
   `cannot_send`, and a 403 on submit, name who can send when the sender may not read a
   part the last version holds. Days before 2000 are 422.
+  `past_airports` of the list names those of archived logs and projects only: a POST for
+  an earlier day takes them too.
   The draft's `seen_key` stands for the gathered parts; sent back on submit (optional, a
   form always sends it) it answers 409 when they changed since. A 409 also says when a
   log was set to another airport after the last version, which a new one would lose.

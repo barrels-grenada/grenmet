@@ -14,7 +14,7 @@ from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.aviationmet.models import AviationWarning
 from src.opslog import daily_report_pdf
-from src.opslog.models import OpsLogDailyReport, OpsLogEntry
+from src.opslog.models import OpsLogDailyReport, OpsLogEntry, OpsLogProject
 from src.opslog.report_schemas import OpsLogReportPublic
 from src.organisations import day_sections
 from src.organisations.day_sections import DayLine, DayPart, DaySection
@@ -346,6 +346,12 @@ async def test_actions_handovers_and_projects_stand_in_the_report(
         f"{API}/projects", headers=owner, json={"name": "Roof repair"}
     )
     assert silent.status_code == 201
+    await db_async.execute(
+        update(OpsLogProject)
+        .where(OpsLogProject.organisation_id == world.org_id)
+        .values(created_at=local_to_utc(date(2026, 11, 20), time(8), GRENADA))
+    )
+    await db_async.commit()
     note = await async_client.post(
         f"{API}/projects/{project.json()['id']}/notes",
         headers=owner,
@@ -473,9 +479,23 @@ async def test_the_weather_of_the_day(
     await db_async.commit()
     draft = await _start(async_client, world, airport="TGPY")
     texts = [ln["text"] for ln in _part(draft, "weather")["lines"]]
-    assert texts == ["METAR TGPY 10", "METAR TGPY 16", "Not reported at 18:00"]
+    assert texts == [
+        "METAR TGPY 10",
+        "METAR TGPY 16",
+        "No report found or read for 18:00",
+    ]
     [warning] = _part(draft, "aviationmet")["lines"]
     assert warning["text"] == "TGPY AD WRNG 1 TS"
+
+    async def unreadable(
+        _station: str, _at: datetime
+    ) -> aerodrome_reports.AerodromeReport | None:
+        return None
+
+    monkeypatch.setattr(aerodrome_reports, "nearest", unreadable)
+    without = await _start(async_client, world, airport="TGPY")
+    # Never that there was none: the lookup also answers so when it could not read.
+    assert "could be found or read" in _part(without, "weather")["note"]
 
 
 async def test_a_later_module_shows_only_when_it_is_switched_on(

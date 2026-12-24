@@ -8,12 +8,9 @@
 // issue forever. A lock whose issue has an open PR is never replaced, and if the
 // PR check itself fails the lock is kept.
 //
-// `beat` renews a lock while the work goes on. Once renewed, a lock is stale after
-// 30 minutes without a renewal, so a crashed run frees its issue within the hour.
-// A lock that was never renewed keeps the 24 hours. With --every <minutes> it
-// goes on by itself, and stops when the agent that started it is gone, when the
-// lock is lost, or after 6 hours. Start that as the agent's own background
-// command, not with `&`.
+// `beat` renews a lock: the agent runs it after each step of the work. Once
+// renewed, a lock is stale after 2 hours without a renewal, so a crashed run frees
+// its issue the same morning. A lock that was never renewed keeps the 24 hours.
 //
 // Cloud sandboxes can create refs but their remote refuses to delete them, so a
 // lock cannot always be released by the run that took it. `sweep` is for a
@@ -21,23 +18,20 @@
 //
 // Usage: node scripts/agents/claim-issue.mjs claim|release <issue> [--remote origin]
 //          [--as <name>] [--stale-hours 24] [--no-label]
-//        node scripts/agents/claim-issue.mjs beat <issue> --as <name> [--every 10]
+//        node scripts/agents/claim-issue.mjs beat <issue> --as <name>
 //        node scripts/agents/claim-issue.mjs sweep [--dry-run] [--remote origin]
 // Exit codes: 0 claimed/released/renewed, 3 held by another or no lock, 2 usage or git error.
 
 import { spawnSync } from "node:child_process";
 import { hostname } from "node:os";
-import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const LOCK_PREFIX = "refs/heads/agent-lock/";
 const DEFAULT_STALE_HOURS = 24;
-const SILENT_HOURS = 0.5;
-const MAX_BEAT_HOURS = 6;
+const SILENT_HOURS = 2;
 const HOUR_MS = 3_600_000;
-const MINUTE_MS = 60_000;
 const RENEWED = ", renewed";
 const HOLDER = /^agent lock for #\d+ by (.+) at \S+$/u;
 const PAGE = 100;
@@ -108,7 +102,7 @@ function inspectLock({ cwd, remote, ref }) {
   if (!sha) return null;
   must(git(["fetch", "--no-tags", remote, ref], { cwd }), "fetching the lock");
   const [seconds, ...subject] = must(
-    git(["log", "-1", "--format=%ct %s", "FETCH_HEAD"], { cwd }),
+    git(["log", "-1", "--format=%ct %s", sha], { cwd }),
     "reading the lock"
   ).split(" ");
   const text = subject.join(" ");
@@ -175,24 +169,20 @@ export function claimLock({
   return refused;
 }
 
-/**
- * Renews the claimant's own lock. `sha` is the lock this run wrote last: another
- * run may use the same name, so a different lock means this one was taken over.
- */
+/** Renews the claimant's own lock. */
 export function beatLock({
   cwd,
   remote = "origin",
   issue,
   claimant,
   now = Date.now(),
-  sha,
 }) {
   assertIssue(issue);
   const ref = lockRef(issue);
   const existing = inspectLock({ cwd, ref, remote });
   if (!existing) return { renewed: false };
-  const lost = { heldBy: existing.heldBy, renewed: false };
-  if (sha ? existing.sha !== sha : existing.claimant !== claimant) return lost;
+  if (existing.claimant !== claimant)
+    return { heldBy: existing.heldBy, renewed: false };
   const next = createLockCommit({ claimant, cwd, issue, now, renewed: true });
   const swap = git(
     [
@@ -203,61 +193,26 @@ export function beatLock({
     ],
     { cwd }
   );
-  if (swap.status === 0) return { renewed: true, sha: next };
+  if (swap.status === 0) return { renewed: true };
   const after = inspectLock({ cwd, ref, remote });
+  // The push can arrive although its answer was lost.
+  if (after?.sha === next) return { renewed: true };
   if (after?.sha === existing.sha)
     throw new Error(`renewing the lock failed: ${swap.stderr}`);
   return { heldBy: after?.heldBy, renewed: false };
 }
 
-// The processes above this one. When the agent ends, the chain changes.
-function ancestors() {
-  const chain = [];
-  let pid = process.ppid;
-  while (pid > 1) {
-    chain.push(pid);
-    const ps = spawnSync("ps", ["-o", "ppid=", "-p", String(pid)], {
-      encoding: "utf8",
-    });
-    pid = Number(ps.stdout) || 0;
-  }
-  return chain.join(" ");
-}
-
-/** Renews every `everyMs` until the agent is gone, the lock is lost or time is up. */
-export async function keepBeating({
-  beat = beatLock,
-  chain = ancestors,
-  clock = Date.now,
-  everyMs,
-  wait = sleep,
-  ...lock
-}) {
-  const start = clock();
-  const parents = chain();
-  let sha;
-  while (clock() - start < MAX_BEAT_HOURS * HOUR_MS) {
-    if (chain() !== parents) return { reason: "the agent has ended" };
-    try {
-      const result = beat({ ...lock, now: clock(), sha });
-      if (!result.renewed)
-        return { lost: true, reason: result.heldBy ?? "no lock" };
-      sha = result.sha;
-    } catch (error) {
-      // Two renewals may fail before the lock counts as silent.
-      console.error(`warning: ${error.message}`);
-    }
-    await wait(everyMs);
-  }
-  return { reason: `${MAX_BEAT_HOURS}h have passed` };
-}
-
-export function releaseLock({ cwd, remote = "origin", issue }) {
+export function releaseLock({ cwd, remote = "origin", issue, claimant }) {
   assertIssue(issue);
   const ref = lockRef(issue);
   // `push --delete` on a missing ref exits 0 with only a warning, so look first.
   const listing = must(git(["ls-remote", remote, ref], { cwd }), "ls-remote");
   if (!listing) return { released: false, reason: "absent" };
+  if (claimant) {
+    const held = inspectLock({ cwd, ref, remote });
+    if (held && held.claimant !== claimant)
+      return { released: false, reason: "other", detail: held.heldBy };
+  }
   const deleted = git(["push", remote, "--delete", ref], { cwd });
   if (deleted.status === 0) return { released: true };
   return { released: false, reason: "refused", detail: deleted.stderr };
@@ -297,18 +252,10 @@ export function sweepLocks({ cwd, remote = "origin", isClosed, dryRun }) {
   return { failed, kept, swept };
 }
 
-function assertBeat({ every }, args) {
-  if (!args.includes("--as"))
-    throw new Error("beat needs --as with the name the claim used");
-  if (every !== undefined && !(every >= 1 && every <= 15))
-    throw new Error("--every must be 1 to 15 minutes");
-}
-
 function readFlags(options, rest) {
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === "--remote") options.remote = rest[++i];
     else if (rest[i] === "--as") options.claimant = rest[++i];
-    else if (rest[i] === "--every") options.every = Number(rest[++i]);
     else if (rest[i] === "--stale-hours")
       options.staleHours = Number(rest[++i]);
     else if (rest[i] === "--no-label") options.label = false;
@@ -336,7 +283,9 @@ function parseArgs(argv) {
     throw new Error(
       "Usage: claim-issue.mjs claim|beat|release <issue> | sweep [options]"
     );
-  if (command === "beat") assertBeat(options, rest);
+  options.named = rest.includes("--as");
+  if (command === "beat" && !options.named)
+    throw new Error("beat needs --as with the name the claim used");
   if (takesIssue) assertIssue(options.issue);
   return options;
 }
@@ -369,7 +318,7 @@ function issueIsClosed(issue) {
 // True when any open PR refers to the issue: an agent/<n>-* branch, a closing
 // reference, or #<n> as a whole token in the title or body.
 export function prsMentionIssue(prs, issue) {
-  const mention = new RegExp(`#${issue}(?!\\d)`, "u");
+  const mention = new RegExp(`(?:#|/issues/)${issue}(?!\\d)`, "u");
   const branch = new RegExp(`^agent/${issue}-`, "u");
   return prs.some(
     (pr) =>
@@ -404,28 +353,24 @@ function describeRelease(issue, result) {
   if (result.released) return `released #${issue}`;
   if (result.reason === "refused")
     return `could not delete the lock for #${issue}: the remote refused. It expires after ${DEFAULT_STALE_HOURS}h, or a maintainer can run: pnpm agents:sweep`;
+  if (result.reason === "other")
+    return `kept the lock for #${issue}: another run holds it (${result.detail})`;
   return "no lock to release";
 }
 
-async function runBeat({ claimant, every, ...common }) {
-  const result = every
-    ? await keepBeating({ ...common, claimant, everyMs: every * MINUTE_MS })
-    : beatLock({ ...common, claimant });
+function runBeat({ issue, ...lock }) {
+  const result = beatLock({ issue, ...lock });
   if (result.renewed) {
-    console.log(`renewed #${common.issue}`);
+    console.log(`renewed #${issue}`);
     return;
   }
-  const lost = every ? result.lost : true;
-  const why = every ? result.reason : (result.heldBy ?? "no lock");
   console.log(
-    lost
-      ? `the lock for #${common.issue} is not yours (${why}): stop this work`
-      : `stopped renewing #${common.issue}: ${why}`
+    `the lock for #${issue} is not yours (${result.heldBy ?? "no lock"}): stop this work`
   );
-  if (lost) process.exitCode = EXIT_CLAIMED_BY_OTHER;
+  process.exitCode = EXIT_CLAIMED_BY_OTHER;
 }
 
-async function main() {
+function main() {
   const options = parseArgs(process.argv.slice(2));
   const common = { issue: options.issue, remote: options.remote };
   if (options.command === "sweep") {
@@ -444,16 +389,16 @@ async function main() {
     return;
   }
   if (options.command === "beat") {
-    await runBeat({
-      ...common,
-      claimant: options.claimant,
-      every: options.every,
-    });
+    runBeat({ ...common, claimant: options.claimant });
     return;
   }
   if (options.command === "release") {
-    const result = releaseLock(common);
-    if (options.label) setLabel(options.issue, false);
+    const result = releaseLock({
+      ...common,
+      claimant: options.named ? options.claimant : undefined,
+    });
+    if (options.label && result.reason !== "other")
+      setLabel(options.issue, false);
     console.log(describeRelease(options.issue, result));
     return;
   }
@@ -478,7 +423,7 @@ async function main() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    await main();
+    main();
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = EXIT_ERROR;

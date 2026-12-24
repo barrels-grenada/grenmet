@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -8,7 +8,6 @@ import { fileURLToPath } from "node:url";
 import {
   beatLock,
   claimLock,
-  keepBeating,
   listLocks,
   prsMentionIssue,
   releaseLock,
@@ -21,6 +20,7 @@ const HELD_BY_ALPHA = /already claimed \(agent lock for #7 by alpha/u;
 const HELD_BY_NEXT = /by next/u;
 const BY_SLOW = /by slow/u;
 const NO_LOCK = /no lock to release/u;
+const KEPT_FOR_OTHER = /kept the lock.*by beta/u;
 const NOT_YOURS = /not yours.*by alpha.*stop this work/u;
 const REFUSED = /remote refused.*pnpm agents:sweep/u;
 
@@ -349,7 +349,7 @@ test("a NaN or negative --stale-hours is rejected with exit code 2", async (t) =
 
 const MINUTE = 60_000;
 
-test("a renewed lock is free after 30 silent minutes, another keeps 24 hours", (t) => {
+test("a renewed lock is free after 2 silent hours, another keeps 24 hours", (t) => {
   const { workdirs } = createRemote(t, 2);
   const [a, b] = workdirs;
   const start = Date.now();
@@ -367,9 +367,9 @@ test("a renewed lock is free after 30 silent minutes, another keeps 24 hours", (
   assert.ok(
     beatLock({ claimant: "alpha", cwd: a, issue: 7, now: later }).renewed
   );
-  assert.equal(take(7, 49).claimed, false);
-  assert.equal(take(7, 51).stolen, true);
-  assert.equal(take(8, 51).claimed, false);
+  assert.equal(take(7, 139).claimed, false);
+  assert.equal(take(7, 141).stolen, true);
+  assert.equal(take(8, 141).claimed, false);
 });
 
 test("an open PR keeps a silent renewed lock", (t) => {
@@ -394,59 +394,7 @@ test("nobody renews a lock that is gone, or that another run holds", (t) => {
   assert.equal(beatLock(alpha).renewed, false);
   claimLock(alpha);
   assert.equal(beatLock({ claimant: "beta", cwd: b, issue: 7 }).renewed, false);
-  const mine = beatLock(alpha);
-  // Another run with the same name took the lock over.
-  beatLock({ ...alpha, cwd: b });
-  assert.equal(beatLock({ ...alpha, sha: mine.sha }).renewed, false);
-});
-
-test("beating goes on after a failed renewal and stops with its agent", async () => {
-  let now = 0;
-  let calls = 0;
-  let agents = "20 10";
-  const result = await keepBeating({
-    beat: ({ sha }) => {
-      calls += 1;
-      if (calls === 2) throw new Error("no network");
-      assert.equal(sha, calls === 1 ? undefined : "s");
-      return { renewed: true, sha: "s" };
-    },
-    chain: () => agents,
-    clock: () => now,
-    everyMs: 10 * MINUTE,
-    wait: (ms) => {
-      now += ms;
-      if (now === 30 * MINUTE) agents = "20";
-    },
-  });
-  assert.equal(calls, 3);
-  assert.equal(result.lost, undefined);
-});
-
-test("beating stops at a lost lock, and after six hours", async () => {
-  let now = 0;
-  const common = {
-    chain: () => "1",
-    clock: () => now,
-    everyMs: HOUR_MS,
-    wait: (ms) => {
-      now += ms;
-    },
-  };
-  const lost = await keepBeating({
-    ...common,
-    beat: () => ({ heldBy: "beta", renewed: false }),
-  });
-  assert.equal(lost.lost, true);
-  let calls = 0;
-  await keepBeating({
-    ...common,
-    beat: () => {
-      calls += 1;
-      return { renewed: true, sha: "s" };
-    },
-  });
-  assert.equal(calls, 6);
+  assert.equal(beatLock(alpha).renewed, true);
 });
 
 test("the beat command renews its own lock and refuses another's", async (t) => {
@@ -460,4 +408,41 @@ test("the beat command renews its own lock and refuses another's", async (t) => 
   assert.equal(other.status, 3);
   assert.match(other.stdout, NOT_YOURS);
   assert.equal((await run(workdirs[0], ["beat", "7"])).status, 2);
+});
+
+test("a renewal whose answer was lost still counts as renewed", (t) => {
+  const { workdirs } = createRemote(t);
+  const lock = { claimant: "alpha", cwd: workdirs[0], issue: 7 };
+  claimLock(lock);
+  const bin = join(workdirs[0], "..", "bin");
+  mkdirSync(bin);
+  const real = spawnSync("which", ["git"], { encoding: "utf8" }).stdout.trim();
+  writeFileSync(
+    join(bin, "git"),
+    `#!/bin/sh\n"${real}" "$@"; code=$?\n[ "$1" = push ] && exit 1\nexit $code\n`,
+    { mode: 0o755 }
+  );
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}:${path}`;
+  try {
+    assert.equal(beatLock(lock).renewed, true);
+  } finally {
+    process.env.PATH = path;
+  }
+});
+
+test("release with a name keeps the lock of another run", async (t) => {
+  const { origin, workdirs } = createRemote(t);
+  await run(workdirs[0], ["claim", "7", "--as", "beta"]);
+  const other = await run(workdirs[0], ["release", "7", "--as", "alpha"]);
+  assert.match(other.stdout, KEPT_FOR_OTHER);
+  assert.notEqual(remoteLocks(origin), "");
+  await run(workdirs[0], ["release", "7", "--as", "beta"]);
+  assert.equal(remoteLocks(origin), "");
+});
+
+test("a link to the issue in the PR body counts as a mention", () => {
+  const pr = { body: "See https://github.com/o/r/issues/7." };
+  assert.ok(prsMentionIssue([pr], 7));
+  assert.ok(!prsMentionIssue([pr], 70));
 });

@@ -60,12 +60,12 @@ Give each run its own `<agent>` name. Exit code 3 from the claim means another r
 `human: true`, relabel the issue `ready-for-human` with the reason, release the
 claim and skip.
 
-Then keep the claim alive: start this as a background command (not with `&`).
-It stops when you do, and 30 silent minutes free the issue. If it says the lock
-is not yours, stop that issue.
+Renew the claim after each step (built, tests pass, review back) and before a
+long wait. After 2 silent hours another run may take the issue. Exit code 3
+means the lock is not yours any more: stop that issue.
 
 ```bash
-node scripts/agents/claim-issue.mjs beat <n> --as <agent> --every 10
+node scripts/agents/claim-issue.mjs beat <n> --as <agent>
 ```
 
 Pin the issue text: hash its title and body and put the hash in the claim
@@ -103,7 +103,7 @@ commit so the issue closes when it reaches `dev`.
 ## 5. Record
 
 Post the run record (`node scripts/agents/run-record.mjs --kind run ... --post <n>`),
-release the claim (`node scripts/agents/claim-issue.mjs release <n>`) and run
+release the claim (`node scripts/agents/claim-issue.mjs release <n> --as <agent>`) and run
 the `file-friction` skill for anything worked around.
 
 Finish with one line per issue: number, outcome (`success`, `flawed`, `blocked`

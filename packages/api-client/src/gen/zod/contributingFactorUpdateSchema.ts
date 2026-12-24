@@ -12,6 +12,13 @@ import { factorCategorySchema } from "./factorCategorySchema.js";
  * the investigations that chose it but cannot be chosen again.
  */
 export const contributingFactorUpdateSchema = z.object({
+  /**
+   * Expected Updated At
+   * Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.
+   */
+  expected_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
   category: z.union([factorCategorySchema, z.null().nullable()]).optional(),
   /**
    * Name

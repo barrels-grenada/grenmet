@@ -13,6 +13,7 @@ import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { env } from "@/lib/env";
 import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
+import { REPORT_PAGE } from "@/lib/report-pages";
 import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 
 const PUBLIC_PATHS = [
@@ -88,7 +89,7 @@ export function proxy(request: NextRequest) {
 }
 
 const FORM_PAGE =
-  /^\/[A-Za-z0-9-]{1,100}(?:\/(?:incidents|log\/entries|log\/handovers)\/[A-Za-z0-9_-]{1,100})?$/u;
+  /^\/[A-Za-z0-9-]{1,100}(?:\/(?:incidents|log\/entries|log\/handovers|safety\/[a-z-]{1,40})\/[A-Za-z0-9_-]{1,100}|\/log\/airports|\/safety(?:\/new)?)?$/u;
 
 /**
  * A notice shows once: this request still carries the flash cookie, the next
@@ -97,9 +98,8 @@ const FORM_PAGE =
  */
 function spendFlash(request: NextRequest, response: NextResponse) {
   const { pathname } = request.nextUrl;
-  if (!(HANDOVER_LIST_PATH.test(pathname) || FORM_PAGE.test(pathname))) {
-    return;
-  }
+  const pages = [HANDOVER_LIST_PATH, FORM_PAGE, REPORT_PAGE];
+  if (!pages.some((page) => page.test(pathname))) return;
   // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
   const secure = env.NODE_ENV === "production" ? "; Secure" : "";
   for (const [name, path, flag] of [

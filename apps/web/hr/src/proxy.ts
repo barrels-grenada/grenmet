@@ -7,9 +7,11 @@ import {
   fullPageOnlyResponse,
   isClientFetch,
 } from "@barrelsgd/ui/lib/full-page-only";
+import { bodyTooLargeResponse } from "@barrelsgd/ui/lib/request-body-limit";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { env } from "@/env";
+import { bodyLimitFor } from "@/lib/body-limit";
 
 /**
  * Every page is for a signed-in staff member, so the HR app is closed by
@@ -92,6 +94,12 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
   ) {
     const plain = fullPageOnlyResponse();
     return new NextResponse(plain.body, plain);
+  }
+  // Next.js has one body limit for every form (next.config.ts), so the smaller
+  // one is held here. The Worker also counts a body that states no length.
+  if (Number(request.headers.get("content-length")) > bodyLimitFor(pathname)) {
+    const refused = bodyTooLargeResponse();
+    return new NextResponse(refused.body, refused);
   }
   if (isPublicPath(pathname)) {
     return NextResponse.next({ request: { headers: requestHeaders } });

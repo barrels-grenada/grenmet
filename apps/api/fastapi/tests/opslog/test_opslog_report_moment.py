@@ -851,6 +851,20 @@ async def test_an_entry_saved_while_the_report_is_sent_counts_as_later(
     )
     assert read.json()["entries_since"] == 1
 
+    # An edit the version holds is not later; one within the same second is.
+    edited = STOP + HOUR + timedelta(microseconds=5)
+    await _set(db_async, made.json()["id"], edited_at=edited)
+    fresh = await _draft(async_client, world, draft["id"])
+    again = await _send(async_client, world, fresh, reason="Late entry")
+    assert again.json()["entries_since"] == 0
+    await _set(
+        db_async, made.json()["id"], edited_at=edited + timedelta(microseconds=1)
+    )
+    read = await async_client.get(
+        f"{REPORTS}/{draft['id']}", headers=world.h(world.owner)
+    )
+    assert read.json()["entries_since"] == 1
+
 
 async def test_a_log_keeps_the_airport_it_was_reported_for(
     async_client: httpx.AsyncClient, db_async: AsyncSession

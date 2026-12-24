@@ -74,6 +74,7 @@ from .report_schemas import (
     OpsLogReportVersionSummary,
     ReportPartState,
 )
+from .schemas import OpsLogVersion, version_stamp
 
 OWN_FIELDS = ("staffing", "equipment", "works", "remark")
 #: Older days have no records here, and arithmetic on them can fail.
@@ -122,7 +123,7 @@ class StoredPart(BaseModel):
 
 class StoredEntry(BaseModel):
     id: str
-    edited_at: datetime | None = None
+    edited_at: OpsLogVersion | None = None
 
 
 class StoredContent(BaseModel):
@@ -836,6 +837,10 @@ async def list_reports(
     )
 
 
+def _edit_stamp(edited_at: datetime | None) -> str | None:
+    return None if edited_at is None else version_stamp(edited_at)
+
+
 async def _entries_since(
     session: AsyncSession,
     at: Day,
@@ -845,7 +850,7 @@ async def _entries_since(
     """How many entries of the day, of those this reader may see, the version does not
     hold as they are now, and how many in it were moved to another day since."""
     held = await grants.effective_keys(session, membership=membership)
-    seen = {entry.id: entry.edited_at for entry in sent.entries}
+    seen = {entry.id: _edit_stamp(entry.edited_at) for entry in sent.entries}
     of_the_day = sa.and_(*_day_entries(at))
     where = (sa.or_(of_the_day, OpsLogEntry.id.in_(seen)),)
     scope = await _scope(session, at, held, where)
@@ -855,7 +860,9 @@ async def _entries_since(
         .where(scope.condition, *where)
     )
     return sum(
-        not on_the_day or entry_id not in seen or seen[entry_id] != edited_at
+        not on_the_day
+        or entry_id not in seen
+        or seen[entry_id] != _edit_stamp(edited_at)
         for entry_id, edited_at, on_the_day in rows.tuples()
     )
 

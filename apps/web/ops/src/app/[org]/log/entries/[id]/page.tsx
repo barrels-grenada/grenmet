@@ -110,6 +110,7 @@ export default async function LogEntryPage({
           type="hidden"
           value={isOpenItem ? "close" : "open"}
         />
+        <input name="version" type="hidden" value={entry.updated_at} />
         <button
           className="hover:bg-muted min-h-11 rounded-md border px-3 text-sm font-medium"
           type="submit"
